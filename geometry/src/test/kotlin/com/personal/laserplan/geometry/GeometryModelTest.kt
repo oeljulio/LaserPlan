@@ -70,15 +70,39 @@ class GeometryModelTest {
     }
 
     @Test
-    fun modificacionDeElementoExistente() {
+    fun modificacionDeElementoExistenteSoloMetadatos() {
         val model = GeometryModel()
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
-        val updated = model.updateMetadata(id) { el ->
+        
+        // Cambio válido: solo layerId
+        val updated1 = model.updateMetadata(id) { el ->
             if (el !is PointElement) throw InvalidGeometryException("Esperaba PointElement")
-            PointElement(el.id, Point2D(10.0, 20.0), el.layerId, el.visible)
+            el.copy(layerId = LayerId("nueva-capa"))
         }
-        assertEquals(Point2D(10.0, 20.0), (updated as PointElement).position)
-        assertEquals(Point2D(10.0, 20.0), (model.get(id) as PointElement).position)
+        assertEquals(Point2D(1.0, 2.0), (updated1 as PointElement).position)
+        assertEquals(LayerId("nueva-capa"), updated1.layerId)
+        assertEquals(true, updated1.visible)
+        
+        // Cambio válido: solo visible
+        val updated2 = model.updateMetadata(id) { el ->
+            if (el !is PointElement) throw InvalidGeometryException("Esperaba PointElement")
+            el.copy(visible = false)
+        }
+        assertEquals(Point2D(1.0, 2.0), (updated2 as PointElement).position)
+        assertEquals(LayerId("nueva-capa"), updated2.layerId)
+        assertEquals(false, updated2.visible)
+        
+        // Cambio inválido: position (geometría) - debe fallar
+        assertFailsWith<InvalidGeometryException> {
+            model.updateMetadata(id) { el ->
+                if (el !is PointElement) throw InvalidGeometryException("Esperaba PointElement")
+                el.copy(position = Point2D(100.0, 200.0))
+            }
+        }
+        // Estado original intacto tras intento fallido
+        assertEquals(Point2D(1.0, 2.0), (model.get(id) as PointElement).position)
+        assertEquals(LayerId("nueva-capa"), model.get(id).layerId)
+        assertEquals(false, model.get(id).visible)
     }
 
     @Test
@@ -183,15 +207,19 @@ class GeometryModelTest {
     }
 
     @Test
-    fun actualizacionValidaConservaIdentidad() {
+    fun actualizacionValidaConservaIdentidadSoloMetadatos() {
         val model = GeometryModel()
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
+        
+        // Cambio válido: solo layerId
         val updated = model.updateMetadata(id) { el ->
             if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
-            PointElement(el.id, Point2D(10.0, 20.0), el.layerId, el.visible)
+            el.copy(layerId = LayerId("nueva-capa"))
         }
         assertEquals(id, updated.id)
-        assertEquals(Point2D(10.0, 20.0), (updated as PointElement).position)
+        assertEquals(Point2D(1.0, 2.0), (updated as PointElement).position)
+        assertEquals(LayerId("nueva-capa"), updated.layerId)
+        assertEquals(true, updated.visible)
         assertEquals(id, (model.get(id) as PointElement).id)
     }
 
