@@ -222,8 +222,6 @@ class TransactionCandidate internal constructor(
             val currentRevision = model.currentRevision()
             if (currentRevision != baseRevision) {
                 throw AssertionError("Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, diff=${currentRevision - baseRevision}")
-                System.err.println("TX COMMIT ERROR: $msg")
-                throw TransactionException(msg)
             }
 
             committed = true
