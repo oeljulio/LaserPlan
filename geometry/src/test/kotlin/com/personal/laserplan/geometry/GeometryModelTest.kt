@@ -10,15 +10,6 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 
-// Clase concreta para entidad topológica (no implementa NonTopologicalElement)
-class TopologicalElement(
-    id: GeometryId,
-    layerId: LayerId?,
-    visible: Boolean
-) : GeometryElement(id, layerId, visible) {
-    override fun bounds() = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
-}
-
 class GeometryModelTest {
 
     // ========== PRUEBAS FASE 2/2.1 (existentes, adaptadas) ==========
@@ -443,7 +434,7 @@ class GeometryModelTest {
             el.copy(visible = false)
         }
 
-        val topologicalId = model.add(TopologicalElement(GeometryId.generate(), null, true))
+        val topologicalId = model.add(TestOnlyTopologicalElement(GeometryId.generate(), null, true))
 
         val exception = assertFailsWith<InvalidGeometryException> {
             model.updateMetadata(topologicalId) { el ->
