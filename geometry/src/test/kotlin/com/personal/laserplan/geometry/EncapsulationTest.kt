@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNotSame
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -28,8 +29,9 @@ class EncapsulationTest {
         assertNotSame(snapshot1, snapshot2)
         assertNotSame(snapshot1, model.snapshot())
 
-        // Modificar el mapa devuelto no afecta al modelo
-        snapshot1.clear()
+        // Modificar una copia mutable del mapa devuelto no afecta al modelo
+        val mutableSnapshot = snapshot1.toMutableMap()
+        mutableSnapshot.clear()
         assertEquals(1, model.elementCount())
         assertTrue(model.contains(id))
     }
@@ -63,8 +65,9 @@ class EncapsulationTest {
         // Son listas distintas
         assertNotSame(list1, list2)
 
-        // Modificar la lista devuelta no afecta al modelo
-        list1.clear()
+        // Modificar una copia mutable de la lista devuelta no afecta al modelo
+        val mutableList = list1.toMutableList()
+        mutableList.clear()
         assertEquals(2, model.elementCount())
         assertTrue(model.contains(id1))
         assertTrue(model.contains(id2))
@@ -78,7 +81,8 @@ class EncapsulationTest {
         model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), layerId = layer))
 
         val list = model.elementsInLayer(layer)
-        list.clear()
+        val mutableList = list.toMutableList()
+        mutableList.clear()
 
         assertEquals(2, model.elementsInLayer(layer).size)
     }
@@ -90,7 +94,8 @@ class EncapsulationTest {
         model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), visible = true))
 
         val list = model.visibleElements()
-        list.clear()
+        val mutableList = list.toMutableList()
+        mutableList.clear()
 
         assertEquals(2, model.visibleElements().size)
     }
@@ -121,8 +126,9 @@ class EncapsulationTest {
         assertEquals(Point2D(1.0, 1.0), (preview1[id1] as PointElement).position)
         assertEquals(Point2D(100.0, 100.0), (preview1[newId] as PointElement).position)
 
-        // Modificar el preview no afecta a la transacción ni al modelo
-        preview1.clear()
+        // Modificar una copia mutable del preview no afecta a la transacción ni al modelo
+        val mutablePreview = preview1.toMutableMap()
+        mutablePreview.clear()
         val preview3 = tx.preview()
         assertEquals(2, preview3.size)
     }
@@ -134,7 +140,7 @@ class EncapsulationTest {
         val id = model.add(original)
 
         // Obtener el elemento del modelo
-        val retrieved = model.get(id)
+        val retrieved = model.get(id) as PointElement
 
         // PointElement es data class con propiedades val - inmutable por diseño
         // Cualquier "modificación" crea una nueva instancia
@@ -182,7 +188,8 @@ class EncapsulationTest {
         // El mapa del snapshot no es el mismo objeto que el mapa interno
         // (no podemos acceder al mapa interno directamente, pero verificamos
         // que modificaciones al snapshot no afectan al modelo)
-        snapshot.clear()
+        val mutableSnapshot = snapshot.toMutableMap()
+        mutableSnapshot.clear()
         assertEquals(1, model.elementCount())
         assertTrue(model.contains(id))
     }
@@ -195,7 +202,10 @@ class EncapsulationTest {
         val tx = model.beginTransaction()
 
         // Modificación externa al modelo
-        model.updateMetadata(id) { it.copy(layerId = LayerId("externo")) }
+        model.updateMetadata(id) { el ->
+            if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
+            el.copy(layerId = LayerId("externo"))
+        }
 
         // La transacción debe seguir viendo el estado original (snapshot aislado)
         val inTx = tx.get(id) as PointElement
@@ -217,7 +227,8 @@ class EncapsulationTest {
         val result = tx.commit(model)
         
         // El mapa resultado es una copia (preview), no el mapa interno
-        result.clear()
+        val mutableResult = result.toMutableMap()
+        mutableResult.clear()
 
         // Aplicar al modelo
         model.applyCommittedTransaction(result)

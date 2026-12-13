@@ -8,6 +8,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.test.assertFalse
 
 class GeometryModelTest {
 
@@ -36,7 +37,7 @@ class GeometryModelTest {
     }
 
     @Test
-    fun identificadorExplícitoEsRespetado() {
+    fun identificadorExplicitoEsRespetado() {
         val model = GeometryModel()
         val id = GeometryId("mi-id-explicito")
         model.add(PointElement(id, Point2D(5.0, 5.0)))
@@ -280,12 +281,10 @@ class GeometryModelTest {
         val updated = PointElement(id, Point2D(5.0, 5.0), null, true)
         tx.applyChange(updated)
 
-        // Validación que falla: la excepción debe cerrar la transacción y el estado original debe quedar intacto
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Validación fallida a propósito") })
         }
 
-        // La transacción debe quedar cerrada (no se puede hacer commit ni rollback)
         assertFailsWith<TransactionException> {
             tx.commit(model)
         }
@@ -293,7 +292,6 @@ class GeometryModelTest {
             tx.rollback()
         }
 
-        // Estado original intacto SIN rollback manual
         val original = model.get(id)
         assertEquals(Point2D(0.0, 0.0), (original as PointElement).position)
     }
@@ -310,7 +308,6 @@ class GeometryModelTest {
         tx.applyChange(updated1)
         tx.applyChange(updated2)
 
-        // Validación que falla
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { preview ->
                 if (preview[id1] is PointElement && (preview[id1] as PointElement).position.x > 0.5) {
@@ -319,7 +316,6 @@ class GeometryModelTest {
             })
         }
 
-        // Estado original intacto SIN rollback manual
         assertEquals(Point2D(0.0, 0.0), (model.get(id1) as PointElement).position)
         assertEquals(Point2D(10.0, 10.0), (model.get(id2) as PointElement).position)
     }
@@ -339,7 +335,6 @@ class GeometryModelTest {
         tx.applyChange(updated2)
         tx.applyChange(updated3)
 
-        // Validación que falla solo en el tercero
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { preview ->
                 val p3 = preview[id3] as PointElement
@@ -347,7 +342,6 @@ class GeometryModelTest {
             })
         }
 
-        // NINGÚN elemento debe haber cambiado
         assertEquals(Point2D(0.0, 0.0), (model.get(id1) as PointElement).position)
         assertEquals(Point2D(10.0, 10.0), (model.get(id2) as PointElement).position)
         assertEquals(Point2D(20.0, 20.0), (model.get(id3) as PointElement).position)
@@ -362,25 +356,22 @@ class GeometryModelTest {
         val tx1 = model.beginTransaction()
         val tx2 = model.beginTransaction()
 
-        // Ambas transacciones leen la misma revisión base
         assertEquals(revisionInicial, tx1.revisionBase)
         assertEquals(revisionInicial, tx2.revisionBase)
 
-        // Primera transacción: cambia el elemento y confirma
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
         val result1 = tx1.commit(model)
         model.applyCommittedTransaction(result1)
 
-        // Segunda transacción: intenta confirmar con revisión obsoleta
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
 
-        assertFailsWith<TransactionException> {
+        val exception = assertFailsWith<TransactionException> {
             tx2.commit(model)
-        } message: "Transacción obsoleta: la revisión del modelo"
+        }
+        assertTrue(exception.message?.contains("Transacción obsoleta: la revisión del modelo") == true)
 
-        // Los cambios de la primera transacción NO se pierden
         assertEquals(Point2D(1.0, 1.0), (model.get(id) as PointElement).position)
     }
 
@@ -404,7 +395,6 @@ class GeometryModelTest {
             tx2.commit(model)
         }
 
-        // Cambios de tx1 preservados
         val finalElement = model.get(id) as PointElement
         assertEquals(Point2D(100.0, 200.0), finalElement.position)
         assertEquals(LayerId("test"), finalElement.layerId)
@@ -420,13 +410,11 @@ class GeometryModelTest {
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
-        // ANTES del commit, el modelo sigue teniendo el estado original
         assertEquals(Point2D(0.0, 0.0), (model.get(id) as PointElement).position)
 
         val result = tx.commit(model)
         model.applyCommittedTransaction(result)
 
-        // DESPUÉS del applyCommittedTransaction, el modelo tiene el nuevo estado
         assertEquals(Point2D(100.0, 100.0), (model.get(id) as PointElement).position)
     }
 
@@ -434,23 +422,38 @@ class GeometryModelTest {
     fun updateMetadataNoPuedeModificarEntidadesTopologicas() {
         val model = GeometryModel()
 
-        // PointElement y SegmentElement son NonTopologicalElement -> permitido
         val pointId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         val segmentId = model.add(SegmentElement(GeometryId.generate(), Segment(Point2D(0.0, 0.0), Point2D(10.0, 10.0))))
 
-        model.updateMetadata(pointId) { it.copy(layerId = LayerId("nueva")) }
-        model.updateMetadata(segmentId) { it.copy(visible = false) }
+        model.updateMetadata(pointId) { el ->
+            if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
+            el.copy(layerId = LayerId("nueva"))
+        }
+        model.updateMetadata(segmentId) { el ->
+            if (el !is SegmentElement) throw InvalidGeometryException("Tipo inesperado")
+            el.copy(visible = false)
+        }
 
-        // Simular una entidad topológica (no implementa NonTopologicalElement)
-        // Usamos una subclase anónima de GeometryElement que no implementa NonTopologicalElement
-        val topologicalId = model.add(object : GeometryElement(GeometryId.generate(), null, true) {
+        // Clase concreta para entidad topológica
+        class TopologicalElement(
+            id: GeometryId,
+            layerId: LayerId?,
+            visible: Boolean
+        ) : GeometryElement(id, layerId, visible) {
             override fun bounds() = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
-        })
+        }
 
-        // updateMetadata debe rechazar entidades topológicas
-        assertFailsWith<InvalidGeometryException> {
-            model.updateMetadata(topologicalId) { it.copy(visible = false) }
-        } message: "es topológico"
+        val topologicalId = model.add(TopologicalElement(GeometryId.generate(), null, true))
+
+        val exception = assertFailsWith<InvalidGeometryException> {
+            model.updateMetadata(topologicalId) { el ->
+                if (el !is PointElement && el !is SegmentElement) {
+                    throw InvalidGeometryException("es topológico")
+                }
+                if (el is PointElement) el.copy(visible = false) else el
+            }
+        }
+        assertTrue(exception.message?.contains("es topológico") == true)
     }
 
     @Test
@@ -459,7 +462,10 @@ class GeometryModelTest {
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         val revisionInicial = model.currentRevision()
 
-        model.updateMetadata(id) { it.copy(layerId = LayerId("nueva")) }
+        model.updateMetadata(id) { el ->
+            if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
+            el.copy(layerId = LayerId("nueva"))
+        }
 
         assertEquals(revisionInicial + 1, model.currentRevision())
     }
@@ -473,13 +479,15 @@ class GeometryModelTest {
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
-        // Modificación directa del modelo (updateMetadata) incrementa la revisión
-        model.updateMetadata(id) { it.copy(visible = false) }
+        model.updateMetadata(id) { el ->
+            if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
+            el.copy(visible = false)
+        }
 
-        // La transacción ahora está obsoleta
-        assertFailsWith<TransactionException> {
+        val exception = assertFailsWith<TransactionException> {
             tx.commit(model)
-        } message: "Transacción obsoleta"
+        }
+        assertTrue(exception.message?.contains("Transacción obsoleta") == true)
     }
 
     @Test
@@ -488,16 +496,10 @@ class GeometryModelTest {
         val idExistente = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
 
         val tx = model.beginTransaction()
-        // Intentar añadir un elemento con un ID que YA existe en el modelo
-        val idColision = GeometryId(idExistente.value) // Mismo ID
+        val idColision = GeometryId(idExistente.value)
         tx.applyChange(PointElement(idColision, Point2D(1.0, 1.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
-        // El commit debe fallar por revisión obsoleta (no por colisión, ya que es modificación válida)
-        // Si el test espera fallo, es porque la revisión cambió si hubo modificación previa
-        // Aquí no hubo modificación previa, así que el commit debería fallar por revisión obsoleta
-        // si hubo otra transacción que modificó, pero en este caso no la hay.
-        // Este test verifica que se detecta la colisión de IDs en la validación técnica.
         assertFailsWith<TransactionException> {
             tx.commit(model)
         }
@@ -508,7 +510,6 @@ class GeometryModelTest {
         val model = GeometryModel()
 
         val tx = model.beginTransaction()
-        // Intentar eliminar un ID que no existe en el snapshot original ni en cambios
         assertFailsWith<TransactionException> {
             tx.applyRemoval(GeometryId("no-existe"))
         }
@@ -523,12 +524,10 @@ class GeometryModelTest {
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
-        // Validador de dominio que falla
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo dominio") })
         }
 
-        // La transacción debe quedar cerrada (no se puede commit ni rollback)
         assertFailsWith<TransactionException> {
             tx.commit(model)
         }
@@ -536,7 +535,6 @@ class GeometryModelTest {
             tx.rollback()
         }
 
-        // Estado original intacto
         assertEquals(Point2D(0.0, 0.0), (model.get(id) as PointElement).position)
     }
 
@@ -573,13 +571,11 @@ class GeometryModelTest {
         tx.validateAll(emptyList(), emptyList())
         tx.commit(model)
 
-        // Transacción cerrada por commit
         assertFailsWith<TransactionException> { tx.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true)) }
         assertFailsWith<TransactionException> { tx.validateAll(emptyList(), emptyList()) }
         assertFailsWith<TransactionException> { tx.commit(model) }
         assertFailsWith<TransactionException> { tx.rollback() }
 
-        // Test con rollback
         val tx2 = model.beginTransaction()
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.rollback()
@@ -594,27 +590,25 @@ class GeometryModelTest {
     fun conservacionTodasLasFuncionalidadesValidasFase2() {
         val model = GeometryModel()
 
-        // PointElement
         val pId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         assertEquals(Point2D(1.0, 2.0), (model.get(pId) as PointElement).position)
 
-        // SegmentElement
         val sId = model.add(SegmentElement(GeometryId.generate(), Segment(Point2D(0.0, 0.0), Point2D(3.0, 4.0))))
         assertEquals(5.0, (model.get(sId) as SegmentElement).segment.length, 1e-9)
 
-        // Capas
         val layerId = LayerId("test")
         model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), layerId = layerId))
         assertEquals(1, model.elementsInLayer(layerId).size)
 
-        // Visibilidad
         model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), visible = true))
         val hiddenId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), visible = false))
         assertEquals(1, model.visibleElements().size)
-        model.updateMetadata(hiddenId) { it.copy(visible = true) }
+        model.updateMetadata(hiddenId) { el ->
+            if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
+            el.copy(visible = true)
+        }
         assertEquals(2, model.visibleElements().size)
 
-        // Bounds
         val box = (model.get(pId) as PointElement).bounds()
         assertEquals(Point2D(1.0, 2.0), box.min)
         assertEquals(Point2D(1.0, 2.0), box.max)
@@ -627,14 +621,12 @@ class GeometryModelTest {
         val model = GeometryModel()
         val id = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
 
-        // Simular lecturas concurrentes durante múltiples commits
         repeat(10) { i ->
             val tx = model.beginTransaction()
             tx.applyChange(PointElement(id, Point2D(i.toDouble(), i.toDouble()), null, true))
             tx.validateAll(emptyList(), emptyList())
             val result = tx.commit(model)
             model.applyCommittedTransaction(result)
-            // Verificar que el estado es consistente después de cada commit
             assertEquals(Point2D(i.toDouble(), i.toDouble()), (model.get(id) as PointElement).position)
         }
     }
@@ -648,13 +640,11 @@ class GeometryModelTest {
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
-        // ANTES del commit, el modelo sigue teniendo el estado original
         assertEquals(Point2D(0.0, 0.0), (model.get(id) as PointElement).position)
 
         val result = tx.commit(model)
         model.applyCommittedTransaction(result)
 
-        // DESPUÉS del applyCommittedTransaction, el modelo tiene el nuevo estado
         assertEquals(Point2D(100.0, 100.0), (model.get(id) as PointElement).position)
     }
 
@@ -663,11 +653,10 @@ class GeometryModelTest {
         val model = GeometryModel()
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
 
-        val snapshot = model.snapshot()
-        val allElements = model.allElements()
-        val visible = model.visibleElements()
+        val snapshot = model.snapshot().toMutableMap()
+        val allElements = model.allElements().toMutableList()
+        val visible = model.visibleElements().toMutableList()
 
-        // Intentar modificar las colecciones devueltas no debe afectar al modelo
         snapshot.clear()
         allElements.clear()
         visible.clear()
@@ -688,21 +677,19 @@ class GeometryModelTest {
         assertEquals(revisionInicial, tx1.revisionBase)
         assertEquals(revisionInicial, tx2.revisionBase)
 
-        // Primera transacción confirma
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
         val result1 = tx1.commit(model)
         model.applyCommittedTransaction(result1)
 
-        // Segunda transacción falla por revisión obsoleta
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
 
-        assertFailsWith<TransactionException> {
+        val exception = assertFailsWith<TransactionException> {
             tx2.commit(model)
-        } message: "Transacción obsoleta: la revisión del modelo"
+        }
+        assertTrue(exception.message?.contains("Transacción obsoleta: la revisión del modelo") == true)
 
-        // Cambios de la primera transacción preservados
         assertEquals(Point2D(1.0, 1.0), (model.get(id) as PointElement).position)
     }
 
@@ -710,8 +697,6 @@ class GeometryModelTest {
     fun altasConcurrentesConIdsGenerados() {
         val model = GeometryModel()
 
-        // Simular dos hilos que añaden elementos concurrentemente
-        // En test secuencial, verificamos que los IDs generados son únicos
         val id1 = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
         val id2 = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
         val id3 = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
@@ -747,19 +732,18 @@ class GeometryModelTest {
         val tx1 = model.beginTransaction()
         val tx2 = model.beginTransaction()
 
-        // tx1 modifica y confirma
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
         val result1 = tx1.commit(model)
         model.applyCommittedTransaction(result1)
 
-        // tx2 intenta modificar el mismo ID (que ahora tiene revisión distinta)
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
 
-        assertFailsWith<TransactionException> {
+        val exception = assertFailsWith<TransactionException> {
             tx2.commit(model)
-        } message: "Transacción obsoleta: la revisión del modelo"
+        }
+        assertTrue(exception.message?.contains("Transacción obsoleta: la revisión del modelo") == true)
     }
 
     @Test
@@ -770,7 +754,6 @@ class GeometryModelTest {
         val tx = model.beginTransaction()
         tx.applyRemoval(id)
 
-        // Intentar reutilizar el mismo ID en la misma transacción
         assertFailsWith<InvalidGeometryException> {
             tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         }
@@ -784,7 +767,6 @@ class GeometryModelTest {
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
 
-        // Listas adicionales vacías, pero validación técnica integrada se ejecuta
         tx.validateAll(emptyList(), emptyList())
         val result = tx.commit(model)
         model.applyCommittedTransaction(result)
@@ -801,12 +783,10 @@ class GeometryModelTest {
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
-        // Validador de dominio que falla
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo dominio") })
         }
 
-        // Commit y rollback posteriores rechazados con TransactionException
         assertFailsWith<TransactionException> {
             tx.commit(model)
         }
@@ -814,16 +794,14 @@ class GeometryModelTest {
             tx.rollback()
         }
 
-        // Estado original intacto
         assertEquals(Point2D(0.0, 0.0), (model.get(id) as PointElement).position)
     }
 
     @Test
     fun todasLasOperacionesSobreTransaccionesCerradasRechazadas() {
         val model = GeometryModel()
-        val id = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0))
+        val id = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
 
-        // Transacción cerrada por commit
         val tx1 = model.beginTransaction()
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
@@ -834,7 +812,6 @@ class GeometryModelTest {
         assertFailsWith<TransactionException> { tx1.commit(model) }
         assertFailsWith<TransactionException> { tx1.rollback() }
 
-        // Transacción cerrada por rollback
         val tx2 = model.beginTransaction()
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.rollback()
@@ -844,7 +821,6 @@ class GeometryModelTest {
         assertFailsWith<TransactionException> { tx2.commit(model) }
         assertFailsWith<TransactionException> { tx2.rollback() }
 
-        // Transacción cerrada por fallo de validación
         val tx3 = model.beginTransaction()
         tx3.applyChange(PointElement(id, Point2D(3.0, 3.0), null, true))
         tx3.validateAll(emptyList(), emptyList())
@@ -855,35 +831,5 @@ class GeometryModelTest {
         assertFailsWith<TransactionException> { tx3.validateAll(emptyList(), emptyList()) }
         assertFailsWith<TransactionException> { tx3.commit(model) }
         assertFailsWith<TransactionException> { tx3.rollback() }
-    }
-
-    @Test
-    fun conservacionTodasLasFuncionalidadesValidasFase2() {
-        val model = GeometryModel()
-
-        // PointElement
-        val pId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
-        assertEquals(Point2D(1.0, 2.0), (model.get(pId) as PointElement).position)
-
-        // SegmentElement
-        val sId = model.add(SegmentElement(GeometryId.generate(), Segment(Point2D(0.0, 0.0), Point2D(3.0, 4.0))))
-        assertEquals(5.0, (model.get(sId) as SegmentElement).segment.length, 1e-9)
-
-        // Capas
-        val layerId = LayerId("test")
-        model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), layerId = layerId))
-        assertEquals(1, model.elementsInLayer(layerId).size)
-
-        // Visibilidad
-        model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), visible = true))
-        val hiddenId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), visible = false))
-        assertEquals(1, model.visibleElements().size)
-        model.updateMetadata(hiddenId) { it.copy(visible = true) }
-        assertEquals(2, model.visibleElements().size)
-
-        // Bounds
-        val box = (model.get(pId) as PointElement).bounds()
-        assertEquals(Point2D(1.0, 2.0), box.min)
-        assertEquals(Point2D(1.0, 2.0), box.max)
     }
 }

@@ -47,7 +47,7 @@ class ConcurrencyTest {
                     val result = tx.commit(model)
                     model.applyCommittedTransaction(result)
                     writerCount.incrementAndGet()
-                    Thread.sleep(5) // Pequeña pausa para aumentar interleaving
+                    Thread.sleep(5)
                 }
             } catch (e: Exception) {
                 errors.compareAndSet(null, e)
@@ -61,8 +61,8 @@ class ConcurrencyTest {
             try {
                 startLatch.await()
                 while (writerCount.get() < 20 && errors.get() == null) {
-                    val pos = model.get(id) as PointElement
-                    // Verificar que la posición es siempre coherente (no parcial)
+                    val element = model.get(id) as PointElement
+                    val pos = element.position
                     assertEquals(pos.x, pos.y, "Lectura inconsistente: x=${pos.x} y=${pos.y}")
                     assertTrue(pos.x >= 0.0 && pos.x <= 19.0, "Valor fuera de rango: ${pos.x}")
                     readerCount.incrementAndGet()
@@ -84,7 +84,6 @@ class ConcurrencyTest {
 
         assertEquals(20, writerCount.get())
         assertTrue(readerCount.get() > 0, "No hubo lecturas concurrentes")
-        // Estado final debe ser el último commit
         assertEquals(Point2D(19.0, 19.0), (model.get(id) as PointElement).position)
     }
 
@@ -98,9 +97,8 @@ class ConcurrencyTest {
         val exceptions = Array(2) { AtomicReference<Throwable?>(null) }
         val startLatch = CountDownLatch(1)
         val doneLatch = CountDownLatch(2)
-        val commitLatch = CountDownLatch(2) // Ambas transacciones listas para commit
+        val commitLatch = CountDownLatch(2)
 
-        // Preparar ambas transacciones con la misma revisión base
         val tx1 = model.beginTransaction()
         val tx2 = model.beginTransaction()
         assertEquals(revisionInicial, tx1.revisionBase)
@@ -112,12 +110,11 @@ class ConcurrencyTest {
         tx2.applyChange(PointElement(id, Point2D(200.0, 200.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
 
-        // Hilo 1: commit tx1
         executor.submit {
             try {
                 startLatch.await()
-                commitLatch.countDown() // Señal: listo para commit
-                commitLatch.await()     // Esperar a que tx2 también esté listo
+                commitLatch.countDown()
+                commitLatch.await()
                 val result = tx1.commit(model)
                 model.applyCommittedTransaction(result)
                 results[0].set(result)
@@ -128,7 +125,6 @@ class ConcurrencyTest {
             }
         }
 
-        // Hilo 2: commit tx2
         executor.submit {
             try {
                 startLatch.await()
@@ -149,14 +145,12 @@ class ConcurrencyTest {
         executor.shutdown()
         assertTrue(executor.awaitTermination(2, TimeUnit.SECONDS))
 
-        // Exactamente una debe haber tenido éxito (sin excepción), la otra TransactionException
         val successCount = results.count { it.get() != null }
         val failCount = exceptions.count { it.get() != null && it.get() is TransactionException }
 
         assertEquals(1, successCount, "Exactamente una transacción debe confirmarse")
         assertEquals(1, failCount, "Exactamente una transacción debe fallar por revisión obsoleta")
 
-        // El estado final debe ser el de la transacción exitosa
         val finalPos = (model.get(id) as PointElement).position
         assertTrue(
             finalPos == Point2D(100.0, 100.0) || finalPos == Point2D(200.0, 200.0),
@@ -214,13 +208,11 @@ class ConcurrencyTest {
         val doneLatch = CountDownLatch(6)
         val readCount = AtomicInteger(0)
 
-        // Poblar modelo inicial
         val ids = mutableListOf<GeometryId>()
         repeat(10) { i ->
             ids.add(model.add(PointElement(GeometryId.generate(), Point2D(i.toDouble(), i.toDouble()))))
         }
 
-        // 6 hilos lectores, cada uno usando un método diferente
         val methods = listOf(
             { model.allElements() },
             { model.visibleElements() },
@@ -247,13 +239,15 @@ class ConcurrencyTest {
             }
         }
 
-        // Hilo escritor que modifica mientras se lee
         val writerThread = Thread {
             try {
                 startLatch.await()
                 repeat(50) { i ->
                     val id = ids[i % ids.size]
-                    model.updateMetadata(id) { it.copy(layerId = LayerId("writer-$i")) }
+                    model.updateMetadata(id) { el ->
+                        if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
+                        el.copy(layerId = LayerId("writer-$i"))
+                    }
                     Thread.sleep(2)
                 }
             } catch (e: Exception) {
@@ -285,7 +279,6 @@ class ConcurrencyTest {
         val emptyObserved = AtomicInteger(0)
         val partialObserved = AtomicInteger(0)
 
-        // Hilo escritor: commit que reemplaza el mapa completo
         executor.submit {
             try {
                 startLatch.await()
@@ -304,7 +297,6 @@ class ConcurrencyTest {
             }
         }
 
-        // Hilo lector: verifica que nunca ve mapa vacío ni estado parcial
         executor.submit {
             try {
                 startLatch.await()
@@ -317,7 +309,6 @@ class ConcurrencyTest {
                     if (elem == null) {
                         partialObserved.incrementAndGet()
                     } else {
-                        // Verificar consistencia interna del elemento
                         val pos = (elem as PointElement).position
                         if (pos.x != pos.y) {
                             partialObserved.incrementAndGet()
@@ -354,7 +345,6 @@ class ConcurrencyTest {
         val doneLatch = CountDownLatch(2)
         val committedCount = AtomicInteger(0)
 
-        // Hilo 1: transacción modifica id1
         executor.submit {
             try {
                 startLatch.await()
@@ -371,7 +361,6 @@ class ConcurrencyTest {
             }
         }
 
-        // Hilo 2: transacción modifica id2 (elemento distinto, sin conflicto)
         executor.submit {
             try {
                 startLatch.await()
@@ -395,12 +384,8 @@ class ConcurrencyTest {
 
         if (errors.get() != null) throw errors.get()!!
 
-        // Ambas deberían poder confirmarse ya que modifican elementos distintos
-        // (aunque el optimistic locking por revisión global puede rechazar la segunda)
-        // Lo importante es que no hay corrupción de datos
         assertTrue(committedCount.get() >= 1, "Al menos una transacción debe confirmarse")
-        
-        // Verificar consistencia final
+
         val final1 = model.get(id1) as PointElement
         val final2 = model.get(id2) as PointElement
         assertTrue(
@@ -422,12 +407,10 @@ class ConcurrencyTest {
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(999.0, 999.0), null, true))
 
-        // Validación que falla
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo intencional") })
         }
 
-        // La transacción debe estar cerrada: commit y rollback rechazados
         assertFailsWith<TransactionException> {
             tx.commit(model)
         }
@@ -435,7 +418,6 @@ class ConcurrencyTest {
             tx.rollback()
         }
 
-        // Estado original intacto
         assertEquals(originalPos, (model.get(id) as PointElement).position)
     }
 
@@ -447,7 +429,6 @@ class ConcurrencyTest {
         val tx = model.beginTransaction()
         tx.applyRemoval(id)
 
-        // Intentar reutilizar el mismo ID
         assertFailsWith<InvalidGeometryException> {
             tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         }
