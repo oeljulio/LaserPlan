@@ -108,6 +108,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Ejecución CI 49108064149: satisfactoria; APK "LaserPlan-debug" publicado como artefacto; usuario confirmó instalación y apertura.
 - Fase 6.1 corregida definitivamente tras auditoría completa: concurrencia corregida (lecturas sincronizadas, snapshots inmutables), optimistic locking atómico, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada.
 - Bug crítico corregido: validateAll() no llamaba a markFailed() → transacción no se cerraba tras fallo validación.
+- Bug crítico corregido en TransactionCandidate.commit(): preview() se llamaba tras establecer committed=true, pero preview() llama a checkState() que rechaza cuando committed==true. Se reordenó para llamar preview() ANTES de committed=true. Todas las garantías de atomicidad y lifecycle se conservan.
 - Añadidas 37 nuevas pruebas: 8 concurrencia real con hilos, 12 encapsulación/copias defensivas, 17 validación/excepciones.
 - Pendiente: commit, ejecución CI con :geometry:test (incluyendo 111 pruebas totales) y verificación completa.
 

@@ -201,31 +201,23 @@ class TransactionCandidate internal constructor(
     fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> {
         // La validación de revisión y la aplicación deben ser atómicas
         return synchronized(model) {
-            // Verificación exhaustiva con mensajes detallados - usar Error para ver mensaje en CI
-            if (committed || rolledBack || failed) {
-                throw Error("checkState falló: committed=$committed, rolledBack=$rolledBack, failed=$failed")
-            }
-            if (!validated) {
-                throw Error("require(validated) falló: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed")
-            }
-            if (committed) {
-                throw Error("require(!committed) falló: committed=$committed")
-            }
-            if (rolledBack) {
-                throw Error("require(!rolledBack) falló: rolledBack=$rolledBack")
-            }
-            if (failed) {
-                throw Error("require(!failed) falló: failed=$failed")
-            }
+            checkState()
+            require(validated) { "La transacción debe validarse (validateAll) antes de confirmarse." }
+            require(!committed) { "La transacción ya ha sido confirmada" }
+            require(!rolledBack) { "No se puede confirmar una transacción descartada" }
+            require(!failed) { "La transacción falló en validación y no puede confirmarse." }
 
             // Optimistic locking: verificar que la revisión no ha cambiado
             val currentRevision = model.currentRevision()
-            if (currentRevision != baseRevision) {
-                throw Error("Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, diff=${currentRevision - baseRevision}")
+            require(currentRevision == baseRevision) {
+                "Transacción obsoleta: la revisión del modelo ($currentRevision) difiere de la base ($baseRevision). " +
+                "Otra transacción ha modificado el modelo. Cree una nueva transacción."
             }
 
+            // Obtener preview ANTES de marcar committed=true, porque preview() llama a checkState()
+            val result = preview()
             committed = true
-            preview()
+            result
         }
     }
 
