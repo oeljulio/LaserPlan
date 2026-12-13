@@ -160,7 +160,7 @@ class TransactionCandidate internal constructor(
             markFailed()
             throw TransactionException(
                 "Validación técnica fallida: incoherencia entre clave de mapa e ID de elemento. " +
-                "Entradas incoherentes: ${incoherentEntries.map { "${it.key} -> ${it.value.id}" }.joinToString(", ")}"
+                "Entradas incoherentes: ${incoherentEntries.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
             )
         }
         // Nota: Map<GeometryId, GeometryElement> no permite valores null por tipado,
