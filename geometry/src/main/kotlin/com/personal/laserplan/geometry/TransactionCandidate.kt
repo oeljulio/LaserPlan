@@ -201,17 +201,34 @@ class TransactionCandidate internal constructor(
     fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> {
         // La validación de revisión y la aplicación deben ser atómicas
         return synchronized(model) {
-            checkState()
-            require(validated) { "La transacción debe validarse (validateAll) antes de confirmarse. Estado: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed" }
-            require(!committed) { "La transacción ya ha sido confirmada. Estado: committed=$committed" }
-            require(!rolledBack) { "No se puede confirmar una transacción descartada. Estado: rolledBack=$rolledBack" }
-            require(!failed) { "La transacción falló en validación y no puede confirmarse. Estado: failed=$failed" }
+            // Verificación exhaustiva con mensajes detallados
+            if (committed || rolledBack || failed) {
+                throw TransactionException(
+                    "checkState falló: committed=$committed, rolledBack=$rolledBack, failed=$failed"
+                )
+            }
+            if (!validated) {
+                throw TransactionException(
+                    "require(validated) falló: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed"
+                )
+            }
+            if (committed) {
+                throw TransactionException("require(!committed) falló: committed=$committed")
+            }
+            if (rolledBack) {
+                throw TransactionException("require(!rolledBack) falló: rolledBack=$rolledBack")
+            }
+            if (failed) {
+                throw TransactionException("require(!failed) falló: failed=$failed")
+            }
 
             // Optimistic locking: verificar que la revisión no ha cambiado
             val currentRevision = model.currentRevision()
-            require(currentRevision == baseRevision) {
-                "Transacción obsoleta: la revisión del modelo ($currentRevision) difiere de la base ($baseRevision). " +
-                "Otra transacción ha modificado el modelo. Cree una nueva transacción."
+            if (currentRevision != baseRevision) {
+                throw TransactionException(
+                    "Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, " +
+                    "diff=${currentRevision - baseRevision}"
+                )
             }
 
             committed = true
