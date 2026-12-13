@@ -2,8 +2,8 @@
 
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
-Tres commits iniciales publicados en main; último commit: 8c27f65.
-Todavía no existe una compilación oficial verificada.
+Tres commits iniciales publicados en main; último commit: 633f2b4.
+Todavía no existe una compilación oficial verificada con :geometry:test.
 
 ## Entorno comprobado
 - Andronix Debian 13 ARM64.
@@ -58,9 +58,12 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Workflow android-ci.yml configurado para GitHub Actions.
 - Acciones CI fijadas a checkout v7.0.1, setup-java v6, setup-android v4.0.4, setup-gradle v6 y upload-artifact v7.0.2.
 - Workflow actualizado para instalar Android SDK 37.2, requerido por las dependencias Compose actuales; se elimina el workaround anterior de android-37.0.
+- Workflow actualizado para ejecutar :geometry:test junto con testDebugUnitTest, lintDebug y assembleDebug.
 - SHA-256 de gradle-wrapper.jar comprobado.
 - SHA-256 de distribución Gradle configurado en el Wrapper.
 - .gitignore.
+- Primitivas geométricas en :geometry: Point2D (punto inmutable en milímetros, rechaza NaN/infinito, distancia euclídea por hypot, igualdad por valor) y Segment (segmento entre dos Point2D, longitud, punto medio, permite degenerados).
+- Pruebas unitarias en :geometry: Point2DTest (10 casos) y SegmentTest (8 casos).
 
 ## Verificado
 - Los dos archivos XML parsean correctamente.
@@ -77,18 +80,21 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Kotlin 2.5.0 es compatible con AGP 9.4.1 y Gradle 9.6.0.
 - Primer commit local verificado: 1283c95.
 - Los cambios actuales de API 37.2 todavía no se han publicado en el repositorio remoto.
-- No se ha generado ningún APK.
+- La ejecución CI 49108064149 fue satisfactoria.
+- El APK "LaserPlan-debug" se publicó como artefacto de CI.
+- El usuario confirmó la instalación y apertura del APK.
+- No se ha generado un APK posterior a la inclusión de :geometry:test.
 
 ## Incidencias y correcciones en curso
-- Primera ejecución CI del proyecto nuevo: fallo en :app:checkDebugAarMetadata.
+- Primera ejecución CI del proyecto nuevo: fallo en :app:checkDebugAarMetadata (run 49105244216).
 - Evidencia: seis dependencias Compose 1.13.1 requieren compileSdk API 37.1 o superior; CI compilaba con API 37.0.
-- Corrección aplicada localmente: compileSdk API 37.2 y workflow actualizado.
-- actionlint y git diff --check finalizaron correctamente tras el cambio.
-- Pendiente: commit, ejecución CI y verificación de compilación, pruebas y APK.
+- Corrección aplicada: compileSdk API 37.2 y workflow actualizado.
+- Ejecución CI 49108064149: satisfactoria; APK "LaserPlan-debug" publicado como artefacto; usuario confirmó instalación y apertura.
+- Pendiente: commit, ejecución CI con :geometry:test y verificación de las nuevas pruebas unitarias.
 
 ## Pendiente
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
-2. Implementar primitivas geométricas y pruebas.
+2. [IMPLEMENTADO, pendiente verificación CI] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest). Pendiente: ejecución satisfactoria de :gradlew :geometry:test en GitHub Actions.
 3. Desarrollar editor 2D.
 4. Incorporar persistencia local.
 5. Integrar medición BLE.
@@ -98,5 +104,6 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Ejecución inicial: 49105244216.
 - Resultado: failure.
 - Causa confirmada: seis dependencias Compose 1.13.1 requieren compileSdk API 37.1 o superior.
-- La corrección API 37.2 está pendiente de una nueva ejecución CI.
-- No existe todavía un APK válido de esta reconstrucción.
+- Ejecución 49108064149: satisfactoria tras corrección a API 37.2.
+- Artefacto: APK "LaserPlan-debug" publicado; usuario confirmó instalación y apertura.
+- Pendiente: nueva ejecución CI que incluya :geometry:test para verificar las pruebas de Point2D y Segment.

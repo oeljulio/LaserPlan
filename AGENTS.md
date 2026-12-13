@@ -20,7 +20,7 @@ Funciones previstas:
 - Clean Architecture y MVVM.
 - Android Gradle Plugin y Gradle Kotlin DSL.
 - JDK 17.
-- compileSdk 37, minSdk 26, targetSdk 36 inicialmente.
+- compileSdk 37.2 (API 37.2), minSdk 26, targetSdk 36 inicialmente.
 - applicationId: com.personal.laserplan.
 
 ## Arquitectura

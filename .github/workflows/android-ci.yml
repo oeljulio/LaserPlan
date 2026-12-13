@@ -53,6 +53,7 @@ jobs:
       - name: Run unit tests, lint and build APK
         run: |
           ./gradlew \
+            :geometry:test \
             testDebugUnitTest \
             lintDebug \
             assembleDebug \
