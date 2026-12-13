@@ -8,8 +8,8 @@ package com.personal.laserplan.geometry
 data class Point2D(val x: Double, val y: Double) {
 
     init {
-        require(x.isFinite) { "La coordenada x no puede ser NaN ni infinito: $x" }
-        require(y.isFinite) { "La coordenada y no puede ser NaN ni infinito: $y" }
+        require(x.isFinite()) { "La coordenada x no puede ser NaN ni infinito: $x" }
+        require(y.isFinite()) { "La coordenada y no puede ser NaN ni infinito: $y" }
     }
 
     /**
