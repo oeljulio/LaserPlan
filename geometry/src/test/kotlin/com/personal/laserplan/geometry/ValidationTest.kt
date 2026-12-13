@@ -6,6 +6,15 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+// Clase concreta para entidad topológica (no implementa NonTopologicalElement)
+class TopologicalElement(
+    id: GeometryId,
+    layerId: LayerId?,
+    visible: Boolean
+) : GeometryElement(id, layerId, visible) {
+    override fun bounds() = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
+}
+
 /**
  * Pruebas de validaciones técnicas, de dominio y excepciones:
  * - Validación técnica integrada obligatoria
@@ -277,22 +286,11 @@ class ValidationTest {
     fun updateMetadataRechazaEntidadesTopologicas() {
         val model = GeometryModel()
 
-        // Crear una entidad que no implemente NonTopologicalElement
-        // Usamos una subclase concreta de GeometryElement que no es data class
-        class TopologicalElement(
-            id: GeometryId,
-            layerId: LayerId?,
-            visible: Boolean
-        ) : GeometryElement(id, layerId, visible) {
-            override fun bounds() = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
-        }
-
         val topologicalId = model.add(TopologicalElement(GeometryId.generate(), null, true))
 
         val exception = assertFailsWith<InvalidGeometryException> {
             model.updateMetadata(topologicalId) { el ->
                 if (el !is PointElement && el !is SegmentElement) {
-                    // No implementa NonTopologicalElement
                     throw InvalidGeometryException("es topológico")
                 }
                 if (el is PointElement) el.copy(visible = false) else el

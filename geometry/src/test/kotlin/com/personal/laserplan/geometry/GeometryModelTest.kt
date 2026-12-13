@@ -10,6 +10,15 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 
+// Clase concreta para entidad topológica (no implementa NonTopologicalElement)
+class TopologicalElement(
+    id: GeometryId,
+    layerId: LayerId?,
+    visible: Boolean
+) : GeometryElement(id, layerId, visible) {
+    override fun bounds() = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
+}
+
 class GeometryModelTest {
 
     // ========== PRUEBAS FASE 2/2.1 (existentes, adaptadas) ==========
@@ -432,15 +441,6 @@ class GeometryModelTest {
         model.updateMetadata(segmentId) { el ->
             if (el !is SegmentElement) throw InvalidGeometryException("Tipo inesperado")
             el.copy(visible = false)
-        }
-
-        // Clase concreta para entidad topológica
-        class TopologicalElement(
-            id: GeometryId,
-            layerId: LayerId?,
-            visible: Boolean
-        ) : GeometryElement(id, layerId, visible) {
-            override fun bounds() = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
         }
 
         val topologicalId = model.add(TopologicalElement(GeometryId.generate(), null, true))
