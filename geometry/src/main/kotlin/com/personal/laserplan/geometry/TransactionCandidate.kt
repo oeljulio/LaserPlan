@@ -155,10 +155,12 @@ class TransactionCandidate internal constructor(
 
         // 1. Validación técnica integrada (integridad estructural mínima)
         // Verifica coherencia entre claves del mapa e IDs de elementos
-        if (preview.any { (id, element) -> id != element.id }) {
+        val incoherentEntries = preview.filter { (id, element) -> id != element.id }.toList()
+        if (incoherentEntries.isNotEmpty()) {
             markFailed()
             throw TransactionException(
-                "Validación técnica fallida: incoherencia entre clave de mapa e ID de elemento."
+                "Validación técnica fallida: incoherencia entre clave de mapa e ID de elemento. " +
+                "Entradas incoherentes: ${incoherentEntries.map { "${it.key} -> ${it.value.id}" }.joinToString(", ")}"
             )
         }
         // Nota: Map<GeometryId, GeometryElement> no permite valores null por tipado,
@@ -200,10 +202,10 @@ class TransactionCandidate internal constructor(
         // La validación de revisión y la aplicación deben ser atómicas
         return synchronized(model) {
             checkState()
-            require(validated) { "La transacción debe validarse (validateAll) antes de confirmarse." }
-            require(!committed) { "La transacción ya ha sido confirmada" }
-            require(!rolledBack) { "No se puede confirmar una transacción descartada" }
-            require(!failed) { "La transacción falló en validación y no puede confirmarse." }
+            require(validated) { "La transacción debe validarse (validateAll) antes de confirmarse. Estado: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed" }
+            require(!committed) { "La transacción ya ha sido confirmada. Estado: committed=$committed" }
+            require(!rolledBack) { "No se puede confirmar una transacción descartada. Estado: rolledBack=$rolledBack" }
+            require(!failed) { "La transacción falló en validación y no puede confirmarse. Estado: failed=$failed" }
 
             // Optimistic locking: verificar que la revisión no ha cambiado
             val currentRevision = model.currentRevision()
