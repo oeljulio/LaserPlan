@@ -2,6 +2,7 @@
 
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
+Primer commit local creado: 1283c95193b4b324bc52c8d216f06de9a65f7e4c.
 Todavía no existe una compilación oficial verificada.
 
 ## Entorno comprobado
@@ -42,6 +43,8 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 ## Implementado
 - Directorio local nuevo.
 - Repositorio Git local inicializado en main.
+- Primer commit local: 1283c95 (Initial LaserPlan Android project foundation).
+- 17 archivos incluidos en el primer commit.
 - Diagnóstico del entorno.
 - Configuración Gradle raíz.
 - Catálogo de versiones.
@@ -69,7 +72,8 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - La dependencia app -> geometry está declarada.
 - AGP 9.4.1 requiere Gradle 9.6.0 como mínimo.
 - Kotlin 2.5.0 es compatible con AGP 9.4.1 y Gradle 9.6.0.
-- Git continúa sin commits.
+- Primer commit local verificado: 1283c95.
+- Árbol de trabajo limpio, sin cambios pendientes.
 - No se ha modificado el repositorio remoto.
 - No se ha generado ningún APK.
 
