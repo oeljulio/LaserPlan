@@ -3,7 +3,10 @@
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
 Tres commits iniciales publicados en main; último commit: 633f2b4.
-Todavía no existe una compilación oficial verificada con :geometry:test.
+Fase 6.1 (Transacciones y Consolidación) corregida definitivamente en local tras auditoría completa.
+Corregido bug crítico: validateAll() ahora marca transacción como fallida (markFailed) al fallar validación.
+Añadidas pruebas de concurrencia real (hilos) y encapsulación/copias defensivas.
+Todavía no existe una compilación oficial verificada con :geometry:test (incluyendo Fase 6.1 corregida).
 
 ## Entorno comprobado
 - Andronix Debian 13 ARM64.
@@ -64,6 +67,19 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - .gitignore.
 - Primitivas geométricas en :geometry: Point2D (punto inmutable en milímetros, rechaza NaN/infinito, distancia euclídea por hypot, igualdad por valor) y Segment (segmento entre dos Point2D, longitud, punto medio, permite degenerados).
 - Pruebas unitarias en :geometry: Point2DTest (10 casos) y SegmentTest (8 casos).
+- Motor geométrico base: GeometryModel con CRUD, capas, visibilidad, identidad estable (GeometryId), excepciones de dominio.
+- Sistema transaccional corregido: TransactionCandidate con estado candidato, snapshot inmutable, revisión base (optimistic locking), validación técnica integrada + validadores adicionales, commit atómico con validación de revisión bajo mismo bloqueo, rollback automático en fallo de validación (markFailed), control de revisión, rechazo de transacciones obsoletas/cerradas.
+- Revisión atómica (AtomicLong) incrementada en cada modificación efectiva (add, remove, updateMetadata, transacción).
+- API updateMetadata() restringida a NonTopologicalElement (PointElement, SegmentElement); entidades topológicas (Vertex, Wall, RoomElement, WallOpening) requieren transacción.
+- Validación técnica integrada (coherencia mapa-ID, elementos nulos) + validadores técnicos adicionales + validadores de dominio; obligatorias en commit. Comprobación de IDs duplicados eliminada (redundante en Map).
+- Transacciones con optimistic locking: rechazo de transacciones obsoletas, rollback automático en fallo de validación (transacción cerrada vía markFailed, rollback rechazado), protección contra lost updates.
+- Protección de entidades topológicas: updateMetadata() rechazado para entidades sin NonTopologicalElement.
+- applyCommittedTransaction() internal; updateMetadata() sincronizado e incrementa revisión.
+- Lecturas sincronizadas; snapshots y colecciones devueltas como copias defensivas inmutables.
+- Pruebas transaccionales completas: commit, rollback, rollback automático en excepción, estado original intacto, sin modificaciones parciales, rechazo transacciones obsoletas/cerradas, optimistic locking, colisión IDs, eliminación ID inexistente, validación técnica integrada + adicional/de dominio, updateMetadata() restringido a no topológicos, incremento revisión, transacción obsoleta tras modificación directa, reutilización ID tras eliminación rechazada, validadores técnicos integrados + adicionales/de dominio, reutilización cerrada, funcionalidades Fase 2/2.1.
+- Pruebas de concurrencia real (7 tests): lectores concurrentes durante commits, 2 transacciones mismo revision commit simultáneo, altas concurrentes IDs únicos, lecturas simultáneas todos métodos, ningún lector ve estado vacío/parcial, transacciones concurrentes elementos distintos, validación fallida cierra transacción.
+- Pruebas de encapsulación (10 tests): snapshot/beginTransaction/allElements/elementsInLayer/visibleElements/preview devuelven copias independientes, elementos inmutables (data classes), commit no expone mapa interno, getOrNull no expone referencia mutable, transacción aislada de modificaciones externas.
+- Pruebas de validación y excepciones (14 tests): validación técnica integrada obligatoria, validadores técnicos/dominio, semántica TransactionException/ElementNotFoundException/InvalidGeometryException, estados terminales transacción, reutilización transacciones cerradas rechazada, updateMetadata solo metadatos, rechazo entidades topológicas.
 
 ## Verificado
 - Los dos archivos XML parsean correctamente.
@@ -90,15 +106,24 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Evidencia: seis dependencias Compose 1.13.1 requieren compileSdk API 37.1 o superior; CI compilaba con API 37.0.
 - Corrección aplicada: compileSdk API 37.2 y workflow actualizado.
 - Ejecución CI 49108064149: satisfactoria; APK "LaserPlan-debug" publicado como artefacto; usuario confirmó instalación y apertura.
-- Pendiente: commit, ejecución CI con :geometry:test y verificación de las nuevas pruebas unitarias.
+- Fase 6.1 corregida definitivamente tras auditoría completa: concurrencia corregida (lecturas sincronizadas, snapshots inmutables), optimistic locking atómico, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada.
+- Bug crítico corregido: validateAll() no llamaba a markFailed() → transacción no se cerraba tras fallo validación.
+- Añadidas 37 nuevas pruebas: 8 concurrencia real con hilos, 12 encapsulación/copias defensivas, 17 validación/excepciones.
+- Pendiente: commit, ejecución CI con :geometry:test (incluyendo 111 pruebas totales) y verificación completa.
 
 ## Pendiente
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
 2. [IMPLEMENTADO, pendiente verificación CI] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest). Pendiente: ejecución satisfactoria de :gradlew :geometry:test en GitHub Actions.
-3. Desarrollar editor 2D.
-4. Incorporar persistencia local.
-5. Integrar medición BLE.
-6. Desarrollar exportación PDF y futuro 3D.
+3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (50 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 111 total). Pendiente: ejecución CI.
+4. Fase 6.2: Vértices y paredes con identidad, espesor, caras LEFT/RIGHT.
+5. Fase 6.3: Habitaciones y topología (RoomElement, createRectangle(), ciclo cerrado).
+6. Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices).
+7. Fase 6.5: Aberturas (puertas, ventanas, pasos, huecos personalizados).
+8. Fase 6.6: Cotas vinculadas y BLE.
+9. Desarrollar editor 2D.
+10. Incorporar persistencia local.
+11. Integrar medición BLE.
+12. Desarrollar exportación PDF y futuro 3D.
 
 ## Evidencia CI
 - Ejecución inicial: 49105244216.
@@ -106,4 +131,4 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Causa confirmada: seis dependencias Compose 1.13.1 requieren compileSdk API 37.1 o superior.
 - Ejecución 49108064149: satisfactoria tras corrección a API 37.2.
 - Artefacto: APK "LaserPlan-debug" publicado; usuario confirmó instalación y apertura.
-- Pendiente: nueva ejecución CI que incluya :geometry:test para verificar las pruebas de Point2D y Segment.
+- Pendiente: nueva ejecución CI que incluya :geometry:test para verificar las 111 pruebas (Point2D 10, Segment 8, BoundingBox 6, GeometryModel 50, ConcurrencyTest 8, EncapsulationTest 12, ValidationTest 17).

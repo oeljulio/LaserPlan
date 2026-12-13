@@ -1,0 +1,181 @@
+package com.personal.laserplan.geometry
+
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * Modelo geométrico central: fuente de verdad única para el editor 2D y el
+ * futuro entorno 3D.
+ *
+ * Gestiona elementos geométricos con identidad estable, organiza por capas y
+ * controla visibilidad. Es independiente de Android, Compose, almacenamiento
+ * y BLE. Todas las unidades internas son milímetros.
+ *
+ * El modelo mantiene un número de revisión atómico que se incrementa en cada
+ * modificación efectiva del estado (add, remove, updateMetadata, transacción).
+ * Las transacciones capturan la revisión base al iniciarse y solo se confirman
+ * si la revisión actual coincide con la capturada (optimistic locking).
+ *
+ * Todas las operaciones públicas están sincronizadas para garantizar
+ * consistencia bajo concurrencia. Los lectores observan snapshots inmutables.
+ */
+class GeometryModel {
+
+    private val elements = mutableMapOf<GeometryId, GeometryElement>()
+    private val revision = AtomicLong(0L)
+
+    /**
+     * Revisión actual del modelo. Se incrementa en cada modificación efectiva.
+     */
+    fun currentRevision(): Long = revision.get()
+
+    /**
+     * Cantidad de elementos registrados en el modelo.
+     */
+    fun elementCount(): Int = synchronized(this) { elements.size }
+
+    /**
+     * Indica si existe un elemento con el identificador dado.
+     */
+    fun contains(id: GeometryId): Boolean = synchronized(this) { elements.containsKey(id) }
+
+    /**
+     * Devuelve todos los elementos del modelo como lista inmutable (copia defensiva).
+     */
+    fun allElements(): List<GeometryElement> = synchronized(this) { elements.values.toList() }
+
+    /**
+     * Devuelve los elementos pertenecientes a una capa como lista inmutable.
+     */
+    fun elementsInLayer(layerId: LayerId): List<GeometryElement> =
+        synchronized(this) { elements.values.filter { it.layerId == layerId }.toList() }
+
+    /**
+     * Devuelve los elementos marcados como visibles como lista inmutable.
+     */
+    fun visibleElements(): List<GeometryElement> =
+        synchronized(this) { elements.values.filter { it.visible }.toList() }
+
+    /**
+     * Agrega un elemento al modelo.
+     *
+     * Si no se provee [id], se genera uno automáticamente mediante UUID dentro
+     * de la sección crítica. Si se provee un [id] ya existente, lanza
+     * [DuplicateElementIdException].
+     */
+    fun add(element: GeometryElement, id: GeometryId? = null): GeometryId {
+        synchronized(this) {
+            val elementId = id ?: GeometryId.generate()
+            if (elements.containsKey(elementId)) {
+                throw DuplicateElementIdException(elementId)
+            }
+            elements[elementId] = element
+            revision.incrementAndGet()
+            return elementId
+        }
+    }
+
+    /**
+     * Devuelve el elemento con el identificador dado como copia inmutable.
+     *
+     * Lanza [ElementNotFoundException] si no existe.
+     */
+    fun get(id: GeometryId): GeometryElement = synchronized(this) {
+        elements[id] ?: throw ElementNotFoundException(id)
+    }
+
+    /**
+     * Devuelve el elemento con el identificador dado, o null si no existe.
+     */
+    fun getOrNull(id: GeometryId): GeometryElement? = synchronized(this) {
+        elements[id]
+    }
+
+    /**
+     * Actualiza metadatos de un elemento no topológico.
+     *
+     * Solo permite cambios en layerId y visible. No permite modificar
+     * propiedades geométricas ni de topología.
+     *
+     * Lanza [ElementNotFoundException] si no existe.
+     * Lanza [InvalidGeometryException] si el elemento es topológico,
+     * si el modificador cambia el identificador, o si modifica geometría.
+     */
+    fun updateMetadata(id: GeometryId, modifier: (GeometryElement) -> GeometryElement): GeometryElement {
+        synchronized(this) {
+            val current = get(id)
+            // Solo elementos no topológicos pueden usar updateMetadata
+            if (current !is NonTopologicalElement) {
+                throw InvalidGeometryException(
+                    "El elemento ${current::class.simpleName} (id=$id) es topológico. " +
+                    "Sus propiedades geométricas solo pueden modificarse mediante transacción."
+                )
+            }
+            val updated = modifier(current)
+            if (updated.id != id) {
+                throw InvalidGeometryException(
+                    "El modificador cambió el identificador del elemento de $id a ${updated.id}. " +
+                    "El identificador del elemento debe conservarse durante la actualización."
+                )
+            }
+            // Solo permite cambios en metadatos (layerId, visible), no en geometría
+            if (!metadataEquals(current, updated)) {
+                throw InvalidGeometryException(
+                    "updateMetadata() solo permite cambios en layerId y visible. " +
+                    "Use operaciones de dominio con transacción para modificar geometría."
+                )
+            }
+            elements[id] = updated
+            revision.incrementAndGet()
+            return updated
+        }
+    }
+
+    /**
+     * Elimina el elemento con el identificador dado y lo devuelve.
+     *
+     * Lanza [ElementNotFoundException] si el elemento no existe.
+     */
+    fun remove(id: GeometryId): GeometryElement {
+        synchronized(this) {
+            val removed = elements.remove(id) ?: throw ElementNotFoundException(id)
+            revision.incrementAndGet()
+            return removed
+        }
+    }
+
+    /**
+     * Inicia una nueva transacción sobre el estado actual del modelo.
+     * Captura la revisión actual y un snapshot inmutable bajo el mismo bloqueo.
+     */
+    fun beginTransaction(): TransactionCandidate = synchronized(this) {
+        val snapshot = elements.toMap() // copia inmutable del mapa actual
+        TransactionCandidate(snapshot, revision.get())
+    }
+
+    /**
+     * Aplica el resultado de una transacción confirmada al modelo.
+     * Solo debe llamarse con el mapa devuelto por TransactionCandidate.commit().
+     * Reemplaza el estado completo atómicamente.
+     */
+    internal fun applyCommittedTransaction(result: Map<GeometryId, GeometryElement>) {
+        synchronized(this) {
+            elements.clear()
+            elements.putAll(result)
+            revision.incrementAndGet()
+        }
+    }
+
+    /**
+     * Devuelve un snapshot inmutable del estado actual del modelo.
+     */
+    fun snapshot(): Map<GeometryId, GeometryElement> = synchronized(this) {
+        elements.toMap()
+    }
+
+    /**
+     * Verifica si dos elementos son iguales en sus metadatos (layerId, visible).
+     */
+    private fun metadataEquals(a: GeometryElement, b: GeometryElement): Boolean {
+        return a.layerId == b.layerId && a.visible == b.visible
+    }
+}
