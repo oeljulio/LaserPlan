@@ -25,8 +25,10 @@ class GeometryModel {
 
     /**
      * Revisión actual del modelo. Se incrementa en cada modificación efectiva.
+     * Lectura sincronizada para garantizar visibilidad consistente con el bloqueo
+     * usado en beginTransaction/commit (optimistic locking).
      */
-    fun currentRevision(): Long = revision.get()
+    fun currentRevision(): Long = synchronized(this) { revision.get() }
 
     /**
      * Cantidad de elementos registrados en el modelo.

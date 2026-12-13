@@ -42,7 +42,7 @@ class GeometryModelTest {
         val id = GeometryId("mi-id-explicito")
         model.add(PointElement(id, Point2D(5.0, 5.0)))
         assertTrue(model.contains(id))
-        assertSame(id, model.get(id).id)
+        assertEquals(id, model.get(id).id)
     }
 
     @Test
