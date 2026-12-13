@@ -161,14 +161,8 @@ class TransactionCandidate internal constructor(
                 "Validación técnica fallida: incoherencia entre clave de mapa e ID de elemento."
             )
         }
-        // Verificar que no hay elementos nulos (el mapa no permite valores null por tipo,
-        // pero comprobación defensiva por si la construcción del preview fallara)
-        if (preview.any { it.value == null }) {
-            markFailed()
-            throw TransactionException(
-                "Validación técnica fallida: elementos nulos en el estado resultante."
-            )
-        }
+        // Nota: Map<GeometryId, GeometryElement> no permite valores null por tipado,
+        // por lo que la comprobación de nulidad es redundante y se omite.
 
         // 2. Validadores técnicos adicionales (proporcionados por el llamante)
         technicalValidators.forEach { validator ->

@@ -58,13 +58,20 @@ class GeometryModel {
     /**
      * Agrega un elemento al modelo.
      *
-     * Si no se provee [id], se genera uno automáticamente mediante UUID dentro
-     * de la sección crítica. Si se provee un [id] ya existente, lanza
-     * [DuplicateElementIdException].
+     * Si no se provee [id], se usa el identificador del propio elemento.
+     * Si se provee un [id] explícito, debe coincidir con [element.id];
+     * de lo contrario se lanza [InvalidGeometryException].
+     * Si el identificador resultante ya existe, lanza [DuplicateElementIdException].
      */
     fun add(element: GeometryElement, id: GeometryId? = null): GeometryId {
         synchronized(this) {
-            val elementId = id ?: GeometryId.generate()
+            val elementId = id ?: element.id
+            if (id != null && id != element.id) {
+                throw InvalidGeometryException(
+                    "Identificador explícito ($id) difiere del identificador del elemento (${element.id}). " +
+                    "Omita el parámetro id para usar el del elemento, o asegúrese de que coincidan."
+                )
+            }
             if (elements.containsKey(elementId)) {
                 throw DuplicateElementIdException(elementId)
             }
