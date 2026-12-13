@@ -201,27 +201,27 @@ class TransactionCandidate internal constructor(
     fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> {
         // La validación de revisión y la aplicación deben ser atómicas
         return synchronized(model) {
-            // Verificación exhaustiva con mensajes detallados - usar AssertionError para ver mensaje en CI
+            // Verificación exhaustiva con mensajes detallados - usar Exception genérico para ver mensaje en CI
             if (committed || rolledBack || failed) {
-                throw AssertionError("checkState falló: committed=$committed, rolledBack=$rolledBack, failed=$failed")
+                throw Exception("checkState falló: committed=$committed, rolledBack=$rolledBack, failed=$failed")
             }
             if (!validated) {
-                throw AssertionError("require(validated) falló: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed")
+                throw Exception("require(validated) falló: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed")
             }
             if (committed) {
-                throw AssertionError("require(!committed) falló: committed=$committed")
+                throw Exception("require(!committed) falló: committed=$committed")
             }
             if (rolledBack) {
-                throw AssertionError("require(!rolledBack) falló: rolledBack=$rolledBack")
+                throw Exception("require(!rolledBack) falló: rolledBack=$rolledBack")
             }
             if (failed) {
-                throw AssertionError("require(!failed) falló: failed=$failed")
+                throw Exception("require(!failed) falló: failed=$failed")
             }
 
             // Optimistic locking: verificar que la revisión no ha cambiado
             val currentRevision = model.currentRevision()
             if (currentRevision != baseRevision) {
-                throw AssertionError("Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, diff=${currentRevision - baseRevision}")
+                throw Exception("Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, diff=${currentRevision - baseRevision}")
             }
 
             committed = true
