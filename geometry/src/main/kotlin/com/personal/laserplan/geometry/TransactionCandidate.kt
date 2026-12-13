@@ -201,37 +201,27 @@ class TransactionCandidate internal constructor(
     fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> {
         // La validación de revisión y la aplicación deben ser atómicas
         return synchronized(model) {
-            // Verificación exhaustiva con mensajes detallados
+            // Verificación exhaustiva con mensajes detallados - usar AssertionError para ver mensaje en CI
             if (committed || rolledBack || failed) {
-                val msg = "checkState falló: committed=$committed, rolledBack=$rolledBack, failed=$failed"
-                System.err.println("TX COMMIT ERROR: $msg")
-                throw TransactionException(msg)
+                throw AssertionError("checkState falló: committed=$committed, rolledBack=$rolledBack, failed=$failed")
             }
             if (!validated) {
-                val msg = "require(validated) falló: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed"
-                System.err.println("TX COMMIT ERROR: $msg")
-                throw TransactionException(msg)
+                throw AssertionError("require(validated) falló: validated=$validated, committed=$committed, rolledBack=$rolledBack, failed=$failed")
             }
             if (committed) {
-                val msg = "require(!committed) falló: committed=$committed"
-                System.err.println("TX COMMIT ERROR: $msg")
-                throw TransactionException(msg)
+                throw AssertionError("require(!committed) falló: committed=$committed")
             }
             if (rolledBack) {
-                val msg = "require(!rolledBack) falló: rolledBack=$rolledBack"
-                System.err.println("TX COMMIT ERROR: $msg")
-                throw TransactionException(msg)
+                throw AssertionError("require(!rolledBack) falló: rolledBack=$rolledBack")
             }
             if (failed) {
-                val msg = "require(!failed) falló: failed=$failed"
-                System.err.println("TX COMMIT ERROR: $msg")
-                throw TransactionException(msg)
+                throw AssertionError("require(!failed) falló: failed=$failed")
             }
 
             // Optimistic locking: verificar que la revisión no ha cambiado
             val currentRevision = model.currentRevision()
             if (currentRevision != baseRevision) {
-                val msg = "Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, diff=${currentRevision - baseRevision}"
+                throw AssertionError("Optimistic locking falló: currentRevision=$currentRevision, baseRevision=$baseRevision, diff=${currentRevision - baseRevision}")
                 System.err.println("TX COMMIT ERROR: $msg")
                 throw TransactionException(msg)
             }
