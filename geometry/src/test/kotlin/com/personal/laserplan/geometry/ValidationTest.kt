@@ -106,7 +106,6 @@ class ValidationTest {
 
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
-        tx.validateAll(emptyList(), emptyList())
 
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo dominio") })
@@ -233,7 +232,6 @@ class ValidationTest {
 
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
-        tx.validateAll(emptyList(), emptyList())
         
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("fallo") })

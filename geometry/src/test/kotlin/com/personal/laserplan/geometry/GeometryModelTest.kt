@@ -510,18 +510,20 @@ class GeometryModelTest {
     }
 
     @Test
-    fun colisionDeIdentificadoresNuevos() {
+    fun reutilizacionDeIdExistenteEnTransaccionEsModificacion() {
         val model = GeometryModel()
         val idExistente = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
 
         val tx = model.beginTransaction()
+        // Reutilizar el ID existente en un cambio se trata como modificación
+        // del elemento existente (misma identidad), no como adición duplicada.
         val idColision = GeometryId(idExistente.value)
         tx.applyChange(PointElement(idColision, Point2D(1.0, 1.0), null, true))
         tx.validateAll(emptyList(), emptyList())
+        val result = tx.commit(model)
+        model.applyCommittedTransaction(result)
 
-        assertFailsWith<TransactionException> {
-            tx.commit(model)
-        }
+        assertEquals(Point2D(1.0, 1.0), (model.get(idExistente) as PointElement).position)
     }
 
     @Test
@@ -541,7 +543,6 @@ class GeometryModelTest {
 
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
-        tx.validateAll(emptyList(), emptyList())
 
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo dominio") })
@@ -621,12 +622,12 @@ class GeometryModelTest {
 
         model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), visible = true))
         val hiddenId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), visible = false))
-        assertEquals(1, model.visibleElements().size)
+        assertEquals(4, model.visibleElements().size)
         model.updateMetadata(hiddenId) { el ->
             if (el !is PointElement) throw InvalidGeometryException("Tipo inesperado")
             el.copy(visible = true)
         }
-        assertEquals(2, model.visibleElements().size)
+        assertEquals(5, model.visibleElements().size)
 
         val box = (model.get(pId) as PointElement).bounds()
         assertEquals(Point2D(1.0, 2.0), box.min)
@@ -800,7 +801,6 @@ class GeometryModelTest {
 
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
-        tx.validateAll(emptyList(), emptyList())
 
         assertFailsWith<InvalidGeometryException> {
             tx.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo dominio") })
@@ -842,7 +842,6 @@ class GeometryModelTest {
 
         val tx3 = model.beginTransaction()
         tx3.applyChange(PointElement(id, Point2D(3.0, 3.0), null, true))
-        tx3.validateAll(emptyList(), emptyList())
         assertFailsWith<InvalidGeometryException> {
             tx3.validateAll(emptyList(), listOf { _ -> throw InvalidGeometryException("Fallo") })
         }

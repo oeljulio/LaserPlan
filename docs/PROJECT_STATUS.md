@@ -111,6 +111,11 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Bug crítico corregido en TransactionCandidate.commit(): preview() se llamaba tras establecer committed=true, pero preview() llama a checkState() que rechaza cuando committed==true. Se reordenó para llamar preview() ANTES de committed=true. Todas las garantías de atomicidad y lifecycle se conservan.
 - Añadidas 37 nuevas pruebas: 8 concurrencia real con hilos, 12 encapsulación/copias defensivas, 17 validación/excepciones.
 - Pendiente: commit, ejecución CI con :geometry:test (incluyendo 111 pruebas totales) y verificación completa.
+- Siete pruebas de Fase 6.1 corregidas en local, alineadas al contrato real de las transacciones:
+  - conservacionTodasLasFuncionalidadesValidasFase2: los contadores de visibilidad no consideraban que PointElement y SegmentElement son visibles por defecto (4 visibles; 5 tras habilitar hiddenId).
+  - reutilizacionDeIdExistenteEnTransaccionEsModificacion (antes colisionDeIdentificadoresNuevos): reutilizar el ID existente en un cambio de transacción se trata como modificación del elemento existente (misma identidad), no como adición duplicada; la transacción valida y commitea y el modelo refleja el nuevo estado.
+  - excepcionDuranteValidacionEstadoOriginalIntactoYTransaccionCerrada, falloDeValidacionCommitYRollbackPosterioresRechazados, todasLasOperacionesSobreTransaccionesCerradasRechazadas (parte tx3), validadorDeDominioQueFallaCierraTransaccion y transaccionCerradaPorFalloValidacionNoReutilizable: llamaban validateAll dos veces en la misma transacción; el contrato exige una sola validación, así que se movió el validador fallido a la primera (única) llamada, de modo que el fallo cierra la transacción (markFailed) y commit/rollback posteriores se rechazan.
+- Implementación ajustada: validateAll() ahora lanza TransactionException (no IllegalArgumentException) cuando la transacción ya fue validada, conforme a su contrato documentado.
 
 ## Pendiente
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.

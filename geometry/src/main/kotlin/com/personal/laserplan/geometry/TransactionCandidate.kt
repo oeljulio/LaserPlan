@@ -149,7 +149,9 @@ class TransactionCandidate internal constructor(
         domainValidators: List<(Map<GeometryId, GeometryElement>) -> Unit>
     ): TransactionCandidate {
         checkState()
-        require(!validated) { "La transacción ya ha sido validada. Cree una nueva para reintentar." }
+        if (validated) {
+            throw TransactionException("La transacción ya ha sido validada. Cree una nueva para reintentar.")
+        }
 
         val preview = preview()
 
