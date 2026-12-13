@@ -8,6 +8,7 @@ import java.util.UUID
  * La identidad se genera internamente por [GeometryModel] mediante UUID,
  * garantizando unicidad sin depender de coordenadas ni de otros datos geométricos.
  */
+@JvmInline
 value class GeometryId(val value: String) {
     companion object {
         fun generate(): GeometryId = GeometryId(UUID.randomUUID().toString())

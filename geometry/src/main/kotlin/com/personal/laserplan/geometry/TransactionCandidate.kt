@@ -19,7 +19,7 @@ import java.util.LinkedHashSet
  *
  * Cualquier operación sobre una transacción cerrada lanza TransactionException.
  */
-class TransactionCandidate private constructor(
+class TransactionCandidate internal constructor(
     private val originalSnapshot: Map<GeometryId, GeometryElement>,
     private val baseRevision: Long,
     private val candidateChanges: MutableMap<GeometryId, GeometryElement> = LinkedHashMap(),
@@ -204,7 +204,7 @@ class TransactionCandidate private constructor(
      */
     fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> {
         // La validación de revisión y la aplicación deben ser atómicas
-        return model.synchronized {
+        return synchronized(model) {
             checkState()
             require(validated) { "La transacción debe validarse (validateAll) antes de confirmarse." }
             require(!committed) { "La transacción ya ha sido confirmada" }
@@ -219,7 +219,7 @@ class TransactionCandidate private constructor(
             }
 
             committed = true
-            return preview()
+            preview()
         }
     }
 
@@ -262,7 +262,7 @@ class TransactionCandidate private constructor(
  * Captura el snapshot actual y la revisión base bajo el mismo bloqueo.
  */
 fun TransactionCandidate.fromModel(model: GeometryModel): TransactionCandidate {
-    return model.synchronized {
+    return synchronized(model) {
         val snapshot = model.snapshot() // ya devuelve copia inmutable
         TransactionCandidate(snapshot, model.currentRevision())
     }
