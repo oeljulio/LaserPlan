@@ -127,7 +127,8 @@ class GeometryModel {
                 )
             }
             // Solo permite cambios en metadatos (layerId, visible), no en geometría
-            if (!metadataEquals(current, updated)) {
+            // Verifica que las propiedades geométricas no han cambiado
+            if (!geometricPropertiesEqual(current, updated)) {
                 throw InvalidGeometryException(
                     "updateMetadata() solo permite cambios en layerId y visible. " +
                     "Use operaciones de dominio con transacción para modificar geometría."
@@ -182,9 +183,15 @@ class GeometryModel {
     }
 
     /**
-     * Verifica si dos elementos son iguales en sus metadatos (layerId, visible).
+     * Verifica si dos elementos no topológicos tienen las mismas propiedades geométricas.
+     * Para PointElement compara position; para SegmentElement compara segment.
+     * Los metadatos (layerId, visible) pueden cambiar libremente vía updateMetadata.
      */
-    private fun metadataEquals(a: GeometryElement, b: GeometryElement): Boolean {
-        return a.layerId == b.layerId && a.visible == b.visible
+    private fun geometricPropertiesEqual(a: GeometryElement, b: GeometryElement): Boolean {
+        return when {
+            a is PointElement && b is PointElement -> a.position == b.position
+            a is SegmentElement && b is SegmentElement -> a.segment == b.segment
+            else -> false
+        }
     }
 }
