@@ -202,16 +202,26 @@ class TransactionCandidate internal constructor(
         // La validación de revisión y la aplicación deben ser atómicas
         return synchronized(model) {
             checkState()
-            require(validated) { "La transacción debe validarse (validateAll) antes de confirmarse." }
-            require(!committed) { "La transacción ya ha sido confirmada" }
-            require(!rolledBack) { "No se puede confirmar una transacción descartada" }
-            require(!failed) { "La transacción falló en validación y no puede confirmarse." }
+            if (!validated) {
+                throw TransactionException("La transacción debe validarse (validateAll) antes de confirmarse.")
+            }
+            if (committed) {
+                throw TransactionException("La transacción ya ha sido confirmada")
+            }
+            if (rolledBack) {
+                throw TransactionException("No se puede confirmar una transacción descartada")
+            }
+            if (failed) {
+                throw TransactionException("La transacción falló en validación y no puede confirmarse.")
+            }
 
             // Optimistic locking: verificar que la revisión no ha cambiado
             val currentRevision = model.currentRevision()
-            require(currentRevision == baseRevision) {
-                "Transacción obsoleta: la revisión del modelo ($currentRevision) difiere de la base ($baseRevision). " +
-                "Otra transacción ha modificado el modelo. Cree una nueva transacción."
+            if (currentRevision != baseRevision) {
+                throw TransactionException(
+                    "Transacción obsoleta: la revisión del modelo ($currentRevision) difiere de la base ($baseRevision). " +
+                    "Otra transacción ha modificado el modelo. Cree una nueva transacción."
+                )
             }
 
             // Obtener preview ANTES de marcar committed=true, porque preview() llama a checkState()
