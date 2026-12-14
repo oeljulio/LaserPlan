@@ -193,44 +193,45 @@ class TransactionCandidate internal constructor(
     }
 
     /**
-     * Confirma la transacción, devolviendo el mapa resultante para que el modelo lo aplique.
-     * Solo puede llamarse una vez, tras validateAll() sin excepciones, y si la revisión
-     * del modelo coincide con la capturada al iniciar la transacción (optimistic locking).
+     * Confirma la transacción de forma atómica: valida el ciclo de vida y la
+     * revisión base, y publica el resultado en el modelo bajo un único bloqueo.
+     *
+     * Al ejecutarse comprobación de revisión y publicación dentro del mismo
+     * monitor del modelo, dos transacciones iniciadas desde la misma revisión
+     * no pueden confirmarse ambas: la segunda se rechaza como obsoleta.
      *
      * Lanza [TransactionException] si la transacción está cerrada, no validada,
      * o si la revisión del modelo ha cambiado (transacción obsoleta).
      */
-    fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> {
-        // La validación de revisión y la aplicación deben ser atómicas
-        return synchronized(model) {
-            checkState()
-            if (!validated) {
-                throw TransactionException("La transacción debe validarse (validateAll) antes de confirmarse.")
-            }
-            if (committed) {
-                throw TransactionException("La transacción ya ha sido confirmada")
-            }
-            if (rolledBack) {
-                throw TransactionException("No se puede confirmar una transacción descartada")
-            }
-            if (failed) {
-                throw TransactionException("La transacción falló en validación y no puede confirmarse.")
-            }
+    fun commit(model: GeometryModel): Map<GeometryId, GeometryElement> =
+        model.applyCommittedTransaction(this)
 
-            // Optimistic locking: verificar que la revisión no ha cambiado
-            val currentRevision = model.currentRevision()
-            if (currentRevision != baseRevision) {
-                throw TransactionException(
-                    "Transacción obsoleta: la revisión del modelo ($currentRevision) difiere de la base ($baseRevision). " +
-                    "Otra transacción ha modificado el modelo. Cree una nueva transacción."
-                )
-            }
-
-            // Obtener preview ANTES de marcar committed=true, porque preview() llama a checkState()
-            val result = preview()
-            committed = true
-            result
+    /**
+     * Comprueba lifecycle y revisión base con el bloqueo del modelo ya adquirido
+     * por [GeometryModel.applyCommittedTransaction] y devuelve el estado
+     * resultante sin publicarlo ni marcar la transacción como confirmada.
+     */
+    internal fun validateCommitLocked(model: GeometryModel): Map<GeometryId, GeometryElement> {
+        checkState()
+        if (!validated) {
+            throw TransactionException("La transacción debe validarse (validateAll) antes de confirmarse.")
         }
+        val currentRevision = model.currentRevision()
+        if (currentRevision != baseRevision) {
+            throw TransactionException(
+                "Transacción obsoleta: la revisión del modelo ($currentRevision) difiere de la base ($baseRevision). " +
+                "Otra transacción ha modificado el modelo. Cree una nueva transacción."
+            )
+        }
+        // preview() exige transacción abierta; se obtiene antes de marcar committed.
+        return preview()
+    }
+
+    /**
+     * Marca la transacción como confirmada una vez publicado el resultado.
+     */
+    internal fun markCommitted() {
+        committed = true
     }
 
     /**

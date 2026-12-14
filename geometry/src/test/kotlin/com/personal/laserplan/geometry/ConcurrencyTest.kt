@@ -44,8 +44,7 @@ class ConcurrencyTest {
                     val tx = model.beginTransaction()
                     tx.applyChange(PointElement(id, Point2D(i.toDouble(), i.toDouble()), null, true))
                     tx.validateAll(emptyList(), emptyList())
-                    val result = tx.commit(model)
-                    model.applyCommittedTransaction(result)
+                    tx.commit(model)
                     writerCount.incrementAndGet()
                     Thread.sleep(5)
                 }
@@ -115,9 +114,8 @@ class ConcurrencyTest {
                 startLatch.await()
                 commitLatch.countDown()
                 commitLatch.await()
-                val result = tx1.commit(model)
-                model.applyCommittedTransaction(result)
-                results[0].set(result)
+                tx1.commit(model)
+                results[0].set(model.snapshot())
             } catch (e: Exception) {
                 exceptions[0].set(e)
             } finally {
@@ -130,9 +128,8 @@ class ConcurrencyTest {
                 startLatch.await()
                 commitLatch.countDown()
                 commitLatch.await()
-                val result = tx2.commit(model)
-                model.applyCommittedTransaction(result)
-                results[1].set(result)
+                tx2.commit(model)
+                results[1].set(model.snapshot())
             } catch (e: Exception) {
                 exceptions[1].set(e)
             } finally {
@@ -286,8 +283,7 @@ class ConcurrencyTest {
                     val tx = model.beginTransaction()
                     tx.applyChange(PointElement(id, Point2D(i.toDouble(), i.toDouble()), null, true))
                     tx.validateAll(emptyList(), emptyList())
-                    val result = tx.commit(model)
-                    model.applyCommittedTransaction(result)
+                    tx.commit(model)
                     Thread.sleep(2)
                 }
             } catch (e: Exception) {
@@ -339,41 +335,45 @@ class ConcurrencyTest {
         val model = GeometryModel()
         val id1 = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
         val id2 = model.add(PointElement(GeometryId.generate(), Point2D(10.0, 10.0)))
+        val revisionBase = model.currentRevision()
+
+        // Snapshots creados de forma determinista en el hilo principal, antes de
+        // lanzar los hilos, para que ambas transacciones partan de la misma revisión.
+        val tx1 = model.beginTransaction()
+        val tx2 = model.beginTransaction()
+        assertEquals(revisionBase, tx1.revisionBase)
+        assertEquals(revisionBase, tx2.revisionBase)
+
+        tx1.applyChange(PointElement(id1, Point2D(100.0, 100.0), null, true))
+        tx1.validateAll(emptyList(), emptyList())
+        tx2.applyChange(PointElement(id2, Point2D(200.0, 200.0), null, true))
+        tx2.validateAll(emptyList(), emptyList())
+
         val executor = Executors.newFixedThreadPool(2)
-        val errors = AtomicReference<Throwable?>(null)
         val startLatch = CountDownLatch(1)
         val doneLatch = CountDownLatch(2)
-        val committedCount = AtomicInteger(0)
+        val successes = AtomicInteger(0)
+        val staleRejections = AtomicInteger(0)
+        val unexpected = AtomicReference<Throwable?>(null)
 
-        executor.submit {
-            try {
-                startLatch.await()
-                val tx = model.beginTransaction()
-                tx.applyChange(PointElement(id1, Point2D(100.0, 100.0), null, true))
-                tx.validateAll(emptyList(), emptyList())
-                val result = tx.commit(model)
-                model.applyCommittedTransaction(result)
-                committedCount.incrementAndGet()
-            } catch (e: Exception) {
-                errors.compareAndSet(null, e)
-            } finally {
-                doneLatch.countDown()
-            }
-        }
-
-        executor.submit {
-            try {
-                startLatch.await()
-                val tx = model.beginTransaction()
-                tx.applyChange(PointElement(id2, Point2D(200.0, 200.0), null, true))
-                tx.validateAll(emptyList(), emptyList())
-                val result = tx.commit(model)
-                model.applyCommittedTransaction(result)
-                committedCount.incrementAndGet()
-            } catch (e: Exception) {
-                errors.compareAndSet(null, e)
-            } finally {
-                doneLatch.countDown()
+        listOf(tx1, tx2).forEach { tx ->
+            executor.submit {
+                try {
+                    startLatch.await()
+                    try {
+                        // commit atómico: valida revisión y publica bajo el mismo bloqueo
+                        tx.commit(model)
+                        successes.incrementAndGet()
+                    } catch (e: TransactionException) {
+                        // Esperado: exactamente una transacción queda obsoleta.
+                        if (e.message?.contains("obsoleta") != true) throw e
+                        staleRejections.incrementAndGet()
+                    }
+                } catch (e: Throwable) {
+                    unexpected.compareAndSet(null, e)
+                } finally {
+                    doneLatch.countDown()
+                }
             }
         }
 
@@ -381,21 +381,21 @@ class ConcurrencyTest {
         assertTrue(doneLatch.await(timeoutSeconds, TimeUnit.SECONDS), "Timeout en test")
         executor.shutdown()
         assertTrue(executor.awaitTermination(2, TimeUnit.SECONDS))
+        unexpected.get()?.let { throw it }
 
-        if (errors.get() != null) throw errors.get()!!
+        assertEquals(1, successes.get(), "Exactamente una transacción puede confirmar desde la misma revisión")
+        assertEquals(1, staleRejections.get(), "La otra transacción debe rechazarse como obsoleta")
 
-        assertTrue(committedCount.get() >= 1, "Al menos una transacción debe confirmarse")
-
-        val final1 = model.get(id1) as PointElement
-        val final2 = model.get(id2) as PointElement
-        assertTrue(
-            (final1.position == Point2D(0.0, 0.0) || final1.position == Point2D(100.0, 100.0)),
-            "id1 estado inconsistente: ${final1.position}"
-        )
-        assertTrue(
-            (final2.position == Point2D(10.0, 10.0) || final2.position == Point2D(200.0, 200.0)),
-            "id2 estado inconsistente: ${final2.position}"
-        )
+        // La ganadora publica su cambio; la perdedora no deja rastro (atomicidad).
+        val pos1 = (model.get(id1) as PointElement).position
+        val pos2 = (model.get(id2) as PointElement).position
+        if (pos1 == Point2D(100.0, 100.0)) {
+            assertEquals(Point2D(10.0, 10.0), pos2, "La transacción perdedora no debe publicar cambios")
+        } else {
+            assertEquals(Point2D(0.0, 0.0), pos1, "La transacción perdedora no debe publicar cambios")
+            assertEquals(Point2D(200.0, 200.0), pos2)
+        }
+        assertEquals(revisionBase + 1, model.currentRevision())
     }
 
     @Test

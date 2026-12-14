@@ -223,16 +223,14 @@ class EncapsulationTest {
         tx.applyChange(PointElement(id, Point2D(100.0, 100.0), null, true))
         tx.validateAll(emptyList(), emptyList())
 
+        // commit() devuelve el preview (copia) y publica bajo el mismo bloqueo
         val result = tx.commit(model)
-        
+
         // El mapa resultado es una copia (preview), no el mapa interno
         val mutableResult = result.toMutableMap()
         mutableResult.clear()
 
-        // Aplicar al modelo
-        model.applyCommittedTransaction(result)
-
-        // El modelo debe tener el cambio
+        // El modelo debe tener el cambio publicado
         assertEquals(Point2D(100.0, 100.0), (model.get(id) as PointElement).position)
     }
 

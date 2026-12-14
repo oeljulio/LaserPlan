@@ -25,8 +25,7 @@ class ValidationTest {
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
 
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         assertEquals(Point2D(1.0, 1.0), (model.get(id) as PointElement).position)
     }
@@ -40,8 +39,7 @@ class ValidationTest {
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
     }
 
     @Test
@@ -53,8 +51,7 @@ class ValidationTest {
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
 
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
     }
 
     @Test
@@ -76,8 +73,7 @@ class ValidationTest {
         assertTrue(technicalCalled)
         assertTrue(domainCalled)
 
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
     }
 
     @Test
@@ -198,8 +194,7 @@ class ValidationTest {
 
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
-        val result1 = tx1.commit(model)
-        model.applyCommittedTransaction(result1)
+        tx1.commit(model)
 
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())

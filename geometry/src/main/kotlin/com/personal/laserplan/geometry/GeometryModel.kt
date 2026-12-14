@@ -163,17 +163,25 @@ class GeometryModel {
     }
 
     /**
-     * Aplica el resultado de una transacción confirmada al modelo.
-     * Solo debe llamarse con el mapa devuelto por TransactionCandidate.commit().
-     * Reemplaza el estado completo atómicamente.
+     * Aplica atómicamente el resultado de una transacción confirmada.
+     *
+     * Toda la operación (comprobación de lifecycle, optimistic locking, snapshot
+     * del resultado y publicación) se ejecuta bajo un único bloqueo del modelo.
+     * Esto impide que dos transacciones iniciadas desde la misma revisión puedan
+     * superar ambas la comprobación de revisión y publicar cambios, y garantiza
+     * que los lectores nunca observen un estado parcial.
+     *
+     * Solo debe invocarse a través de TransactionCandidate.commit().
      */
-    internal fun applyCommittedTransaction(result: Map<GeometryId, GeometryElement>) {
+    internal fun applyCommittedTransaction(transaction: TransactionCandidate): Map<GeometryId, GeometryElement> =
         synchronized(this) {
+            val result = transaction.validateCommitLocked(this)
             elements.clear()
             elements.putAll(result)
             revision.incrementAndGet()
+            transaction.markCommitted()
+            result
         }
-    }
 
     /**
      * Devuelve un snapshot inmutable del estado actual del modelo.

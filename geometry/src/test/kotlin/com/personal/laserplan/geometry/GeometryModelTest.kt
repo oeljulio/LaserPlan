@@ -274,9 +274,7 @@ class GeometryModelTest {
         tx.applyChange(updated1)
         tx.applyChange(updated2)
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         assertEquals(Point2D(1.0, 1.0), (model.get(id1) as PointElement).position)
         assertEquals(LayerId("nueva"), model.get(id1).layerId)
@@ -389,8 +387,7 @@ class GeometryModelTest {
 
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
-        val result1 = tx1.commit(model)
-        model.applyCommittedTransaction(result1)
+        tx1.commit(model)
 
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
@@ -413,8 +410,7 @@ class GeometryModelTest {
 
         tx1.applyChange(PointElement(id, Point2D(100.0, 200.0), LayerId("test"), false))
         tx1.validateAll(emptyList(), emptyList())
-        val result1 = tx1.commit(model)
-        model.applyCommittedTransaction(result1)
+        tx1.commit(model)
 
         tx2.applyChange(PointElement(id, Point2D(300.0, 400.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
@@ -440,8 +436,7 @@ class GeometryModelTest {
 
         assertEquals(Point2D(0.0, 0.0), (model.get(id) as PointElement).position)
 
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         assertEquals(Point2D(100.0, 100.0), (model.get(id) as PointElement).position)
     }
@@ -520,8 +515,7 @@ class GeometryModelTest {
         val idColision = GeometryId(idExistente.value)
         tx.applyChange(PointElement(idColision, Point2D(1.0, 1.0), null, true))
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         assertEquals(Point2D(1.0, 1.0), (model.get(idExistente) as PointElement).position)
     }
@@ -577,8 +571,7 @@ class GeometryModelTest {
         assertTrue(technicalCalled)
         assertTrue(domainCalled)
 
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
     }
 
     @Test
@@ -645,8 +638,7 @@ class GeometryModelTest {
             val tx = model.beginTransaction()
             tx.applyChange(PointElement(id, Point2D(i.toDouble(), i.toDouble()), null, true))
             tx.validateAll(emptyList(), emptyList())
-            val result = tx.commit(model)
-            model.applyCommittedTransaction(result)
+            tx.commit(model)
             assertEquals(Point2D(i.toDouble(), i.toDouble()), (model.get(id) as PointElement).position)
         }
     }
@@ -662,8 +654,7 @@ class GeometryModelTest {
 
         assertEquals(Point2D(0.0, 0.0), (model.get(id) as PointElement).position)
 
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         assertEquals(Point2D(100.0, 100.0), (model.get(id) as PointElement).position)
     }
@@ -699,8 +690,7 @@ class GeometryModelTest {
 
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
-        val result1 = tx1.commit(model)
-        model.applyCommittedTransaction(result1)
+        tx1.commit(model)
 
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
@@ -735,8 +725,7 @@ class GeometryModelTest {
         val tx = model.beginTransaction()
         tx.applyChange(PointElement(id, Point2D(10.0, 20.0), LayerId("nueva"), false))
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         val updated = model.get(id) as PointElement
         assertEquals(Point2D(10.0, 20.0), updated.position)
@@ -754,8 +743,7 @@ class GeometryModelTest {
 
         tx1.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
         tx1.validateAll(emptyList(), emptyList())
-        val result1 = tx1.commit(model)
-        model.applyCommittedTransaction(result1)
+        tx1.commit(model)
 
         tx2.applyChange(PointElement(id, Point2D(2.0, 2.0), null, true))
         tx2.validateAll(emptyList(), emptyList())
@@ -788,8 +776,7 @@ class GeometryModelTest {
         tx.applyChange(PointElement(id, Point2D(1.0, 1.0), null, true))
 
         tx.validateAll(emptyList(), emptyList())
-        val result = tx.commit(model)
-        model.applyCommittedTransaction(result)
+        tx.commit(model)
 
         assertEquals(Point2D(1.0, 1.0), (model.get(id) as PointElement).position)
     }
