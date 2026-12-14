@@ -34,9 +34,12 @@ object HitTester {
             it.position.distanceTo(point) <= toleranceMm 
         }
 
-        val nearest = candidates.minWithOrNull(compareBy<VertexElement>
-            { it.position.distanceTo(point) }
-            { it.id.value }) ?: return null
+        val nearest = candidates.minWithOrNull(
+            compareBy<VertexElement>(
+                { it.position.distanceTo(point) },
+                { it.id.value }
+            )
+        ) ?: return null
 
         return Selection.Vertex(nearest.id)
     }

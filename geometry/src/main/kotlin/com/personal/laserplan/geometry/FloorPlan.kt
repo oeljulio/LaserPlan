@@ -30,9 +30,12 @@ object FloorPlan {
             it.position.distanceTo(point) <= toleranceMm 
         }
 
-        return candidates.minWithOrNull(compareBy<VertexElement> 
-            { it.position.distanceTo(point) }
-            { it.id.value })
+        return candidates.minWithOrNull(
+            compareBy<VertexElement>(
+                { it.position.distanceTo(point) },
+                { it.id.value }
+            )
+        )
     }
 
     /**

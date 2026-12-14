@@ -4,8 +4,7 @@
 Reconstrucción desde cero. Estructura Android inicial configurada.
 Tres commits iniciales publicados en main; último commit: 633f2b4.
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
-En desarrollo la Fase 7 (editor 2D de viviendas): modelo de grafo de paredes/huecos/habitaciones y editor Compose.
-Fase 7 implementada en local con pruebas automatizadas; pendiente de verificación en CI.
+Fase 7 (editor 2D de viviendas) publicada en cf439b0. La ejecución CI 49193228264 falló en :geometry:compileKotlin por uso inválido de compareBy con dos trailing lambdas (FloorPlan.kt:33; mismo patrón en Snapping.kt:40 e HitTester.kt:37). Corrección preparada en local, sin commit; pendiente de autorización para publicar y verificar. Fase 7 no terminada.
 
 ## Entorno comprobado
 - Andronix Debian 13 ARM64.
@@ -131,7 +130,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
-   - [Fase 7] Verificar en CI las 125 pruebas de :geometry y las 40 de :app (JUnit4) junto con lint y APK; no declarar la fase terminada hasta obtener éxito.
+   - [Fase 7] Verificar en CI las 125 pruebas de :geometry y las 40 de :app (JUnit4) junto con lint y APK; no declarar la fase terminada hasta obtener éxito. Primer intento 49193228264 fallido por compilación; corrección local pendiente de autorización.
    - [Fase 7] Pendientes funcionales: arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas, cotas editables, deshacer/rehacer, persistencia local y ajuste de uniones entre espesores distintos.
    - Verificado en CI 49185841332: corrección de atomicidad commit/publicación y test determinista de obsolescencia correctos.
 2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
@@ -155,4 +154,4 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - CI 49185841332: :geometry:test supera las 110 pruebas (Point2D 10, Segment 8, BoundingBox 6, GeometryModel 49, ConcurrencyTest 8, EncapsulationTest 12, ValidationTest 17); lintDebug y assembleDebug correctos.
 - Ejecución 49180986898: failure; único fallo `ConcurrencyTest.transaccionesConcurrentesDesdeSnapshotDiferente` (TransactionException en commit).
 - Ejecución 49185841332 (commit bf3c6f1): satisfactoria; 110 pruebas superadas, lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16705094755, 12.546.531 bytes).
-- Fase 7: sin ejecución CI todavía. Requiere push autorizado; el workflow ya ejecuta :geometry:test, testDebugUnitTest, lintDebug y assembleDebug.
+- Ejecución 49193228264 (commit cf439b0, Fase 7): failure en :geometry:compileKotlin. Causa confirmada en el log: `compareBy<VertexElement>` invocado con dos lambdas finales (no soportado) en FloorPlan.kt:33-35; patrón repetido en Snapping.kt:40-42 e HitTester.kt:37-39. Corrección aplicada en el árbol de trabajo (lambdas como argumentos), sin commit ni push; el APK no llegó a generarse.

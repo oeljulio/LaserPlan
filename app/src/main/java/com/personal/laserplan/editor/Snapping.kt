@@ -37,9 +37,12 @@ object Snapping {
             it.position.distanceTo(point) <= toleranceMm 
         }
 
-        val nearest = candidates.minWithOrNull(compareBy<com.personal.laserplan.geometry.VertexElement>
-            { it.position.distanceTo(point) }
-            { it.id.value }) ?: return null
+        val nearest = candidates.minWithOrNull(
+            compareBy<com.personal.laserplan.geometry.VertexElement>(
+                { it.position.distanceTo(point) },
+                { it.id.value }
+            )
+        ) ?: return null
 
         return nearest.position
     }
