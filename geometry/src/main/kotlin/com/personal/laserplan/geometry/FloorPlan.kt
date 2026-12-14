@@ -68,23 +68,23 @@ object FloorPlan {
             throw InvalidGeometryException("La tolerancia de snap no puede ser negativa: $snapToleranceMm mm")
         }
 
+        val snapshot = model.snapshot()
+
         // Resolver vértices: reutilizar uno existente o crear uno nuevo.
-        val startVertex = findVertexAt(model, start, snapToleranceMm)
+        val startVertex = findVertexAtInSnapshot(snapshot, start, snapToleranceMm)
         val startPos = startVertex?.position ?: start
-        val startVertexId = startVertex?.id ?: GeometryId.generate()
+        val startVertexId = startVertex?.id
 
-        val endVertex = findVertexAt(model, end, snapToleranceMm)
+        val endVertex = findVertexAtInSnapshot(snapshot, end, snapToleranceMm)
         val endPos = endVertex?.position ?: end
-        val endVertexId = endVertex?.id ?: GeometryId.generate()
+        val endVertexId = endVertex?.id
 
-        // Verificar que los vértices no son el mismo (después del snap)
-        if (startVertexId == endVertexId) {
+        if (startVertexId != null && startVertexId == endVertexId) {
             throw InvalidGeometryException(
                 "Los vértices de inicio y fin no pueden ser el mismo después de aplicar la tolerancia de snap ($startPos vs $endPos)"
             )
         }
 
-        // Validar longitud con las posiciones finales (después del snap)
         val finalLength = startPos.distanceTo(endPos)
         if (finalLength <= snapToleranceMm) {
             throw InvalidGeometryException(
@@ -92,29 +92,267 @@ object FloorPlan {
             )
         }
 
-        // Crear vértices nuevos y la pared de forma atómica.
-        val tx = model.beginTransaction()
-        if (startVertex == null) {
-            tx.applyChange(VertexElement(startVertexId, startPos))
+        val working = WorkingPlan(snapshot)
+        val startAnchor = if (startVertexId != null) {
+            WallAnchor.ExistingVertex(startVertexId)
+        } else {
+            WallAnchor.NewPoint(startPos)
         }
-        if (endVertex == null) {
-            tx.applyChange(VertexElement(endVertexId, endPos))
+        val endAnchor = if (endVertexId != null) {
+            WallAnchor.ExistingVertex(endVertexId)
+        } else {
+            WallAnchor.NewPoint(endPos)
         }
-        val wallId = GeometryId.generate()
-        val wall = WallElement(
-            id = wallId,
-            startVertexId = startVertexId,
-            endVertexId = endVertexId,
-            thicknessMm = thicknessMm,
-            axis = Segment(startPos, endPos),
-            layerId = layerId
+        val result = working.insertWall(startAnchor, endAnchor, thicknessMm, layerId)
+        commitWorkingMap(model, snapshot, working.elements)
+        return result.wallIds.first()
+    }
+
+    /**
+     * Crea una pared entre dos anclas de forma atómica y sin re-snapizar el
+     * punto elegido.
+     *
+     * - [WallAnchor.ExistingVertex] reutiliza exactamente esa identidad.
+     * - [WallAnchor.NewPoint] reutiliza un vértice existente dentro de la
+     *   tolerancia de identidad (1 mm) o crea uno nuevo en la misma transacción.
+     *
+     * Rechaza espesor no positivo, anclas que resuelven al mismo vértice y
+     * longitudes no mayores que la tolerancia de identidad de vértice.
+     */
+    fun createWallBetween(
+        model: GeometryModel,
+        start: WallAnchor,
+        end: WallAnchor,
+        thicknessMm: Double,
+        layerId: LayerId? = null
+    ): GeometryId = createWallBetweenDetailed(
+        model, start, end, thicknessMm, layerId
+    ).wallIds.first()
+
+    /**
+     * Igual que [createWallBetween], devolviendo todos los tramos creados en
+     * orden desde el inicio hasta el fin (puede haber varios si la nueva pared
+     * se divide en cruces o intersecciones intermedias).
+     */
+    fun createWallBetweenDetailed(
+        model: GeometryModel,
+        start: WallAnchor,
+        end: WallAnchor,
+        thicknessMm: Double,
+        layerId: LayerId? = null
+    ): WallCreationResult {
+        if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
+            throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
+        }
+        val snapshot = model.snapshot()
+        val working = WorkingPlan(snapshot)
+        val result = working.insertWall(start, end, thicknessMm, layerId)
+        commitWorkingMap(model, snapshot, working.elements)
+        return result
+    }
+
+    /**
+     * Crea un rectángulo alineado a los ejes con exactamente cuatro vértices
+     * (compartidos por las cuatro paredes) y cuatro paredes, de forma atómica.
+     *
+     * Si [createRoom] es true crea además una habitación con las cuatro
+     * paredes en la misma transacción. Rechaza dimensiones no mayores que la
+     * tolerancia de identidad de vértice o vértices duplicados.
+     */
+    fun createRectangle(
+        model: GeometryModel,
+        cornerA: Point2D,
+        cornerB: Point2D,
+        thicknessMm: Double,
+        createRoom: Boolean = false,
+        roomName: String = "Habitación",
+        layerId: LayerId? = null
+    ): RectangleResult {
+        if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
+            throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
+        }
+        val minX = minOf(cornerA.x, cornerB.x)
+        val maxX = maxOf(cornerA.x, cornerB.x)
+        val minY = minOf(cornerA.y, cornerB.y)
+        val maxY = maxOf(cornerA.y, cornerB.y)
+        val width = maxX - minX
+        val height = maxY - minY
+        if (width <= GeometryTolerances.VERTEX_IDENTITY_MM ||
+            height <= GeometryTolerances.VERTEX_IDENTITY_MM
+        ) {
+            throw InvalidGeometryException(
+                "El rectángulo es degenerado: ancho=$width mm, alto=$height mm"
+            )
+        }
+        if (createRoom && roomName.isBlank()) {
+            throw InvalidGeometryException("El nombre de la habitación no puede estar vacío")
+        }
+
+        val rawCorners = listOf(
+            Point2D(minX, minY),
+            Point2D(maxX, minY),
+            Point2D(maxX, maxY),
+            Point2D(minX, maxY)
         )
-        tx.applyChange(wall)
+        val snapshot = model.snapshot()
+        val working = WorkingPlan(snapshot)
 
-        tx.validateAll(emptyList(), listOf(::validatePlan))
-        tx.commit(model)
+        val resolvedIds = mutableListOf<GeometryId>()
+        val resolvedPositions = mutableListOf<Point2D>()
+        for (corner in rawCorners) {
+            val existing = working.findVertexWithin(
+                corner,
+                GeometryTolerances.VERTEX_IDENTITY_MM
+            )
+            if (existing != null) {
+                resolvedIds.add(existing.id)
+                resolvedPositions.add(existing.position)
+            } else {
+                val newId = working.addVertex(corner)
+                resolvedIds.add(newId)
+                resolvedPositions.add(corner)
+            }
+        }
 
-        return wallId
+        if (resolvedIds.toSet().size != 4) {
+            throw InvalidGeometryException(
+                "El rectángulo resolvería vértices duplicados dentro de la tolerancia de identidad"
+            )
+        }
+
+        for (i in 0 until 4) {
+            val a = resolvedPositions[i]
+            val b = resolvedPositions[(i + 1) % 4]
+            if (a.distanceTo(b) <= GeometryTolerances.VERTEX_IDENTITY_MM) {
+                throw InvalidGeometryException(
+                    "El rectángulo tiene un lado degenerado tras resolver vértices"
+                )
+            }
+        }
+
+        val area = PlanGeometry.polygonAreaMm2(resolvedPositions)
+        if (area <= GeometryTolerances.GEOMETRIC_EPSILON) {
+            throw InvalidGeometryException("El rectángulo tiene área cero")
+        }
+
+        val wallIds = mutableListOf<GeometryId>()
+        for (i in 0 until 4) {
+            val j = (i + 1) % 4
+            val inserted = working.insertWall(
+                start = WallAnchor.ExistingVertex(resolvedIds[i]),
+                end = WallAnchor.ExistingVertex(resolvedIds[j]),
+                thicknessMm = thicknessMm,
+                layerId = layerId
+            )
+            wallIds.addAll(inserted.wallIds)
+        }
+
+        var roomId: GeometryId? = null
+        if (createRoom) {
+            roomId = GeometryId.generate()
+            val roomWalls = wallIds.map { id ->
+                working.elements[id] as? WallElement
+                    ?: throw InvalidGeometryException("Pared de rectángulo inexistente: $id")
+            }
+            val vertexPosition: (GeometryId) -> Point2D = { id ->
+                (working.elements[id] as? VertexElement)?.position
+                    ?: throw InvalidGeometryException("Vértice de rectángulo inexistente: $id")
+            }
+            val outline = try {
+                PlanGeometry.traceClosedLoop(roomWalls, vertexPosition)
+            } catch (e: InvalidGeometryException) {
+                throw InvalidGeometryException(
+                    "No se pudo formar el contorno de la habitación del rectángulo: ${e.message}"
+                )
+            }
+            if (PlanGeometry.polygonAreaMm2(outline) <= GeometryTolerances.GEOMETRIC_EPSILON) {
+                throw InvalidGeometryException("La habitación del rectángulo tiene área cero")
+            }
+            working.elements[roomId] = RoomElement(
+                id = roomId,
+                name = roomName,
+                wallIds = wallIds.toList(),
+                outline = outline,
+                layerId = layerId
+            )
+        }
+
+        commitWorkingMap(model, snapshot, working.elements)
+        return RectangleResult(
+            vertexIds = resolvedIds.toList(),
+            wallIds = wallIds.toList(),
+            roomId = roomId
+        )
+    }
+
+    /**
+     * Divide una pared existente en dos tramos que comparten un vértice,
+     * actualizando huecos y habitaciones de forma atómica.
+     *
+     * Rechaza puntos fuera de la pared, divisiones demasiado próximas a los
+     * extremos y cortes que atraviesen un hueco.
+     */
+    fun splitWall(
+        model: GeometryModel,
+        wallId: GeometryId,
+        point: Point2D
+    ): SplitResult {
+        val snapshot = model.snapshot()
+        val working = WorkingPlan(snapshot)
+        val wall = working.wall(wallId)
+        val projected = PlanGeometry.projectPointOnSegment(wall.axis, point)
+        if (point.distanceTo(projected) > GeometryTolerances.VERTEX_IDENTITY_MM) {
+            throw InvalidGeometryException(
+                "El punto de división no está sobre la pared $wallId (distancia " +
+                    "${point.distanceTo(projected)} mm)"
+            )
+        }
+        val offset = PlanGeometry.projectOnSegment(wall.axis, projected)
+        if (offset <= GeometryTolerances.VERTEX_IDENTITY_MM ||
+            wall.lengthMm - offset <= GeometryTolerances.VERTEX_IDENTITY_MM
+        ) {
+            throw InvalidGeometryException(
+                "El punto de división debe estar en el interior de la pared y a más de " +
+                    "${GeometryTolerances.VERTEX_IDENTITY_MM} mm de sus extremos"
+            )
+        }
+        val existingVertex = working.findVertexWithin(
+            projected,
+            GeometryTolerances.GEOMETRIC_EPSILON
+        )
+        val vertexId = existingVertex?.id ?: working.addVertex(projected)
+        val result = working.splitWall(wallId, vertexId)
+        commitWorkingMap(model, snapshot, working.elements)
+        return result
+    }
+
+    /**
+     * Crea un círculo independiente y no topológico.
+     */
+    fun createCircle(
+        model: GeometryModel,
+        center: Point2D,
+        radiusMm: Double,
+        layerId: LayerId? = null
+    ): GeometryId {
+        if (radiusMm <= 0 || !radiusMm.isFinite()) {
+            throw InvalidGeometryException("El radio debe ser positivo y finito: $radiusMm mm")
+        }
+        val circleId = GeometryId.generate()
+        val tx = model.beginTransaction()
+        try {
+            tx.applyChange(CircleElement(circleId, center, radiusMm, layerId = layerId))
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+            return circleId
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por fallo de validación.
+            }
+            throw e
+        }
     }
 
     /**
@@ -489,9 +727,72 @@ object FloorPlan {
                     }
                 }
 
+                is CircleElement -> {
+                    if (!element.center.x.isFinite() || !element.center.y.isFinite()) {
+                        throw TransactionException(
+                            "CircleElement $id: centro no finito (${element.center})"
+                        )
+                    }
+                    if (element.radiusMm <= 0 || !element.radiusMm.isFinite()) {
+                        throw TransactionException(
+                            "CircleElement $id: radio inválido (${element.radiusMm})"
+                        )
+                    }
+                }
+
                 // Elementos no topológicos y auxiliares: sin invariantes de plano.
                 else -> Unit
             }
         }
+        TopologyValidation.validate(elements)
+    }
+
+    /**
+     * Publica en el modelo los cambios de una copia de trabajo dentro de una
+     * única transacción validada. Si algo falla, el modelo queda intacto.
+     */
+    internal fun commitWorkingMap(
+        model: GeometryModel,
+        original: Map<GeometryId, GeometryElement>,
+        working: Map<GeometryId, GeometryElement>
+    ) {
+        val tx = model.beginTransaction()
+        try {
+            for (id in original.keys) {
+                if (!working.containsKey(id)) {
+                    tx.applyRemoval(id)
+                }
+            }
+            for ((id, element) in working) {
+                if (original[id] != element) {
+                    tx.applyChange(element)
+                }
+            }
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por fallo de validación.
+            }
+            throw e
+        }
+    }
+
+    private fun findVertexAtInSnapshot(
+        snapshot: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
+    ): VertexElement? {
+        return snapshot.values
+            .filterIsInstance<VertexElement>()
+            .filter { it.position.distanceTo(point) <= toleranceMm }
+            .minWithOrNull(
+                compareBy<VertexElement>(
+                    { it.position.distanceTo(point) },
+                    { it.id.value }
+                )
+            )
     }
 }

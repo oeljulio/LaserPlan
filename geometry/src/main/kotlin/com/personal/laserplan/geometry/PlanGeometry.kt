@@ -11,6 +11,7 @@ package com.personal.laserplan.geometry
 object PlanGeometry {
 
     private const val EPSILON = GeometryTolerances.GEOMETRIC_EPSILON
+    private const val EPSILON_SQ = EPSILON * EPSILON
 
     /**
      * Vector unitario que apunta de start a end en la pared.
@@ -256,6 +257,170 @@ object PlanGeometry {
         }
 
         return point.distanceTo(closest)
+    }
+
+    /**
+     * Proyección ortogonal de un punto sobre la recta infinita que contiene
+     * el segmento. Si el segmento es degenerado devuelve su inicio.
+     */
+    fun projectPointOnLine(segment: Segment, point: Point2D): Point2D {
+        val dx = segment.end.x - segment.start.x
+        val dy = segment.end.y - segment.start.y
+        val lenSq = dx * dx + dy * dy
+        if (lenSq <= EPSILON_SQ) return segment.start
+        val t = ((point.x - segment.start.x) * dx + (point.y - segment.start.y) * dy) / lenSq
+        return Point2D(segment.start.x + t * dx, segment.start.y + t * dy)
+    }
+
+    /**
+     * Proyección ortogonal de un punto sobre el segmento (parámetro acotado
+     * a [0, 1]). Si el segmento es degenerado devuelve su inicio.
+     */
+    fun projectPointOnSegment(segment: Segment, point: Point2D): Point2D {
+        val dx = segment.end.x - segment.start.x
+        val dy = segment.end.y - segment.start.y
+        val lenSq = dx * dx + dy * dy
+        if (lenSq <= EPSILON_SQ) return segment.start
+        val t = ((point.x - segment.start.x) * dx + (point.y - segment.start.y) * dy) / lenSq
+        val clamped = t.coerceIn(0.0, 1.0)
+        return Point2D(segment.start.x + clamped * dx, segment.start.y + clamped * dy)
+    }
+
+    /**
+     * Intersección de las rectas infinitas que contienen dos segmentos.
+     *
+     * Devuelve null si algún segmento es degenerado o si las rectas son
+     * paralelas o coincidentes. No exige que el punto pertenezca a los
+     * segmentos; para eso usar [segmentIntersection].
+     */
+    fun lineIntersection(a: Segment, b: Segment): Point2D? {
+        val ax = a.end.x - a.start.x
+        val ay = a.end.y - a.start.y
+        val bx = b.end.x - b.start.x
+        val by = b.end.y - b.start.y
+        val lenA = kotlin.math.hypot(ax, ay)
+        val lenB = kotlin.math.hypot(bx, by)
+        if (lenA <= EPSILON_SQ || lenB <= EPSILON_SQ) return null
+
+        // Direcciones normalizadas para que el criterio de paralelismo no
+        // dependa de la longitud de los segmentos.
+        val uax = ax / lenA
+        val uay = ay / lenA
+        val ubx = bx / lenB
+        val uby = by / lenB
+        val cross = uax * uby - uay * ubx
+        if (kotlin.math.abs(cross) <= EPSILON) return null
+
+        val qpx = b.start.x - a.start.x
+        val qpy = b.start.y - a.start.y
+        val t = (qpx * uby - qpy * ubx) / cross
+        return Point2D(a.start.x + uax * t, a.start.y + uay * t)
+    }
+
+    /**
+     * Intersección válida de dos segmentos (incluye extremos).
+     *
+     * Devuelve null si no se intersectan dentro de ambos segmentos o si son
+     * paralelos/coincidentes/degenerados. Distinta de [lineIntersection], que
+     * no acota a los segmentos.
+     */
+    fun segmentIntersection(a: Segment, b: Segment): Point2D? {
+        val point = lineIntersection(a, b) ?: return null
+        if (!pointOnSegment(a, point) || !pointOnSegment(b, point)) return null
+        return point
+    }
+
+    /**
+     * Indica si un punto pertenece a un segmento dentro de la tolerancia
+     * geométrica (incluye los extremos).
+     */
+    fun pointOnSegment(segment: Segment, point: Point2D): Boolean {
+        val dx = segment.end.x - segment.start.x
+        val dy = segment.end.y - segment.start.y
+        val len = kotlin.math.hypot(dx, dy)
+        if (len <= EPSILON) {
+            return point.distanceTo(segment.start) <= EPSILON
+        }
+        val distance = distancePointToSegment(point, segment)
+        if (distance > EPSILON) return false
+        val ux = dx / len
+        val uy = dy / len
+        val projection = (point.x - segment.start.x) * ux + (point.y - segment.start.y) * uy
+        return projection >= -EPSILON && projection <= len + EPSILON
+    }
+
+    /**
+     * Ángulo agudo (0..90 grados) entre las direcciones de dos segmentos.
+     */
+    fun acuteAngleDegrees(a: Segment, b: Segment): Double {
+        val ax = a.end.x - a.start.x
+        val ay = a.end.y - a.start.y
+        val bx = b.end.x - b.start.x
+        val by = b.end.y - b.start.y
+        val lenA = kotlin.math.hypot(ax, ay)
+        val lenB = kotlin.math.hypot(bx, by)
+        if (lenA <= EPSILON_SQ || lenB <= EPSILON_SQ) return 0.0
+        val dot = (ax / lenA) * (bx / lenB) + (ay / lenA) * (by / lenB)
+        val clamped = kotlin.math.abs(dot).coerceIn(0.0, 1.0)
+        return Math.toDegrees(kotlin.math.acos(clamped))
+    }
+
+    /**
+     * Longitud de solape colineal positivo entre dos segmentos, en mm.
+     *
+     * Dos segmentos colineales que solo comparten un extremo tienen solape 0.
+     * Segmentos no colineales devuelven 0.
+     */
+    fun collinearOverlapLength(a: Segment, b: Segment): Double {
+        val lenA = a.length
+        val lenB = b.length
+        if (lenA <= EPSILON || lenB <= EPSILON) return 0.0
+
+        val uax = (a.end.x - a.start.x) / lenA
+        val uay = (a.end.y - a.start.y) / lenA
+        val ubx = (b.end.x - b.start.x) / lenB
+        val uby = (b.end.y - b.start.y) / lenB
+
+        // Direcciones no paralelas.
+        if (kotlin.math.abs(uax * uby - uay * ubx) > EPSILON) return 0.0
+
+        // b.start debe estar sobre la recta de a.
+        val dx = b.start.x - a.start.x
+        val dy = b.start.y - a.start.y
+        val perpendicular = kotlin.math.abs(dx * uay - dy * uax)
+        if (perpendicular > EPSILON) return 0.0
+
+        val t0 = dx * uax + dy * uay
+        val t1 = (b.end.x - a.start.x) * uax + (b.end.y - a.start.y) * uay
+        val bMin = minOf(t0, t1)
+        val bMax = maxOf(t0, t1)
+        val overlap = minOf(lenA, bMax) - maxOf(0.0, bMin)
+        return if (overlap > 0.0) overlap else 0.0
+    }
+
+    /**
+     * Comprueba que un polígono es simple (sin auto-intersecciones entre
+     * aristas no adyacentes ni solapes colineales).
+     */
+    fun isSimplePolygon(points: List<Point2D>): Boolean {
+        val n = points.size
+        if (n < 3) return false
+        for (i in 0 until n) {
+            val a1 = points[i]
+            val a2 = points[(i + 1) % n]
+            if (a1.distanceTo(a2) <= EPSILON) return false
+            for (j in i + 1 until n) {
+                // Aristas adyacentes comparten un vértice; no se comprueban aquí.
+                if (j == i + 1 || (i == 0 && j == n - 1)) continue
+                val b1 = points[j]
+                val b2 = points[(j + 1) % n]
+                val edgeA = Segment(a1, a2)
+                val edgeB = Segment(b1, b2)
+                if (segmentIntersection(edgeA, edgeB) != null) return false
+                if (collinearOverlapLength(edgeA, edgeB) > EPSILON) return false
+            }
+        }
+        return true
     }
 
     /**

@@ -20,8 +20,17 @@ sealed interface EditorIntent {
     data class Pan(val dxPx: Double, val dyPx: Double) : EditorIntent
     data class Zoom(val factor: Double, val focus: ScreenPoint) : EditorIntent
     data class SetGrid(val enabled: Boolean, val gridMm: Double) : EditorIntent
+    data class SetDensity(val densityPxPerDp: Double) : EditorIntent
     data object ClearMessages : EditorIntent
     data object FinishWallChain : EditorIntent
+    data object CancelDraft : EditorIntent
+    data object ConfirmDraft : EditorIntent
+    data class DragStart(val screen: ScreenPoint) : EditorIntent
+    data class DragMove(val screen: ScreenPoint) : EditorIntent
+    data object DragEnd : EditorIntent
+    data class SetDraftLengthText(val text: String) : EditorIntent
+    data class SetDraftAngleText(val text: String) : EditorIntent
+    data object ToggleOrtho : EditorIntent
     data class BeginVertexDrag(val id: GeometryId) : EditorIntent
     data class UpdateVertexDrag(val world: Point2D) : EditorIntent
     data object EndVertexDrag : EditorIntent

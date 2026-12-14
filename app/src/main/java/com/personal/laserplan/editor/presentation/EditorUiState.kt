@@ -6,13 +6,15 @@ import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.edit.PlanIntersection
+import com.personal.laserplan.geometry.edit.SnapCandidate
 
 /**
  * Estado de UI del editor (inmutable).
  *
  * Es la única entrada de la que depende la interfaz Compose: contiene el
- * estado de interacción y un snapshot de solo lectura del modelo para
- * renderizar, nunca una referencia mutable al [GeometryModel].
+ * estado de interacción, el borrador de dibujo, la previsualización de
+ * snapping/intersecciones y un snapshot de solo lectura del modelo.
  */
 data class EditorUiState(
     val mode: EditorMode = EditorMode.SELECT,
@@ -24,7 +26,20 @@ data class EditorUiState(
     val gridMm: Double = 100.0,
     val gridEnabled: Boolean = true,
     val snapToVertices: Boolean = true,
+    val densityPxPerDp: Double = 1.0,
     val wallChainStart: Point2D? = null,
+    val draftStartVertexId: GeometryId? = null,
+    val wallChainOriginVertexId: GeometryId? = null,
+    val wallChainWallCount: Int = 0,
+    val draftCursorWorld: Point2D? = null,
+    val draftCurrent: Point2D? = null,
+    val draftLengthText: String = "",
+    val draftAngleText: String = "",
+    val draftLengthMm: Double? = null,
+    val draftAngleDeg: Double? = null,
+    val orthoEnabled: Boolean = false,
+    val snapCandidate: SnapCandidate? = null,
+    val previewIntersections: List<PlanIntersection> = emptyList(),
     val dragVertexId: GeometryId? = null,
     val dragPreviewPosition: Point2D? = null,
     val statusMessage: String? = null,
@@ -35,4 +50,6 @@ data class EditorUiState(
     val canRedo: Boolean = false,
     val undoLabel: String? = null,
     val redoLabel: String? = null
-)
+) {
+    val isDraftActive: Boolean get() = wallChainStart != null
+}

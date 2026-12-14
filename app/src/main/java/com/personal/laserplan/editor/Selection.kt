@@ -7,7 +7,7 @@ import com.personal.laserplan.geometry.edit.GeometryHit
  * Modo de edición actual.
  */
 enum class EditorMode {
-    SELECT, WALL, ROOM, DOOR, WINDOW
+    SELECT, WALL, RECTANGLE, CIRCLE, ROOM, DOOR, WINDOW
 }
 
 /**

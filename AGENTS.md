@@ -54,6 +54,27 @@ Funciones previstas:
 - Mover un vértice actualiza en la misma transacción su posición, los ejes de
   las paredes incidentes, los placements de huecos y los contornos derivados
   de las habitaciones afectadas.
+- Las intersecciones entre paredes se resuelven topológicamente en la misma
+  transacción: L comparte el vértice existente; T divide la pared receptora;
+  cruz y oblicuas dividen las paredes implicadas (incluida la nueva si es
+  interior) y comparten un único vértice. No se permiten intersecciones que
+  solo coincidan por coordenadas.
+- Al dividir una pared se actualizan atómicamente sus huecos (conservando
+  identidad y posición física) y las habitaciones afectadas (wallIds ordenados
+  y contorno derivado); un corte que atraviesa un hueco se rechaza salvo
+  solución inequívoca y probada. `validatePlan` rechaza paredes duplicadas,
+  solapes colineales, intersecciones sin vértice compartido, vértices
+  duplicados dentro de 1 mm y extremos desconectados; no prohíbe encuentros
+  legales L/T/cruz/oblicuos.
+- El snapping y la detección de intersecciones viven en `:geometry`
+  (`SnapEngine`, `IntersectionDetector`) con prioridades deterministas; la
+  tolerancia táctil se expresa en dp (24 dp) y se convierte a mm en la capa de
+  presentación. Las intersecciones válidas de segmentos se distinguen de las
+  intersecciones de rectas infinitas.
+- Las operaciones `createWallBetween()` y `createRectangle()` son atómicas y
+  reutilizan vértices existentes dentro de la tolerancia de identidad (1 mm);
+  nunca duplican geometría. `CircleElement` es no topológico y no participa en
+  paredes ni habitaciones.
 - Cubrir el motor geométrico con pruebas automatizadas.
 - Evitar duplicar la fuente de verdad entre 2D y 3D.
 

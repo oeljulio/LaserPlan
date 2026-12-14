@@ -198,6 +198,11 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 
 ### F1 — Dibujo preciso y snapping geométrico (P0)
 
+> **Estado (2026-12-14):** implementado en el árbol de trabajo; verificación
+> local no oficial correcta; **CI oficial pendiente**. La resolución física de
+> caras, ingletes y biseles queda en F3; F1 resuelve la conectividad topológica
+> real (división de paredes y vértices compartidos en L/T/cruz/oblicuas).
+
 **Objetivo:** dibujar con exactitud milimétrica con el dedo o con teclado.
 
 **Cambios**
@@ -223,6 +228,12 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
   decimal); cadena de paredes y cierre explícito; Esc/finalizar.
 - Indicadores de snap en pantalla (punto, etiqueta de tipo, guía de alineación,
   línea de extensión) y lupa táctil.
+- Corrección topológica: `WorkingPlan`/`splitWall`/`createWallBetweenDetailed`
+  resuelven L/T/cruz/oblicuas dividiendo paredes y compartiendo vértices en una
+  transacción; actualizan huecos y habitaciones compartidas (rechazan cortes
+  que atraviesan huecos) y `validatePlan` rechaza duplicados, solapes,
+  intersecciones sin vértice compartido, vértices duplicados y extremos
+  desconectados.
 
 **Pruebas**
 - Snap: cada tipo, prioridad, empates, tolerancia en mm, zoom extremo, candidatos

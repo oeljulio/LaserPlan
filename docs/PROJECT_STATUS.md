@@ -2,7 +2,7 @@
 
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
-F0 publicado en commit 5bc6721 y verificado en CI 49299871956.
+F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 implementado en el árbol de trabajo; verificación CI oficial pendiente.
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
@@ -68,6 +68,111 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   correctos junto con `lintDebug` y `assembleDebug`; artefacto `LaserPlan-debug`
   publicado (ID 16760021565) y comprobado tras descarga.
 
+## F1 — Dibujo preciso y snapping (2026-12-14)
+- **Estado:** implementado en el árbol de trabajo; **verificación CI oficial
+  pendiente** (no se autorizó commit/push en esta tarea). No se declara F1
+  verificada hasta superar GitHub Actions.
+- Geometría (`:geometry`, sin Android ni dependencias nuevas):
+  - `GeometryTolerances` (F0) y `PlanGeometry` ampliados con proyección sobre
+    recta/segmento, `lineIntersection` (rectas infinitas) y
+    `segmentIntersection` (intersección válida acotada a segmentos), ángulo
+    agudo y pertenencia a segmento.
+  - `SnapEngine` (`geometry.edit`): candidatos VERTEX, WALL_ENDPOINT, MIDPOINT,
+    INTERSECTION, WALL_AXIS, WALL_FACE, OPENING_EDGE, OPENING_CENTER,
+    PERPENDICULAR, EXTENSION (limitada), GRID y ALIGNMENT. Prioridad
+    determinista: puntos explícitos > curvas > alineación > rejilla; desempate
+    por distancia, IDs de origen y tipo. Rejilla y alineación actúan como
+    fallback; nunca fusiona ni duplica geometría.
+  - `IntersectionDetector` (`geometry.edit`): clasificación L, T, CROSS y
+    OBLIQUE de intersecciones válidas de segmentos (solo segmentos, no rectas
+    infinitas), detección con el plano y ajuste/proyección sobre paredes.
+  - `FloorPlan.createWallBetween()`/`createWallBetweenDetailed()` con `WallAnchor`
+    (vértice existente o punto nuevo resuelto a vértice existente dentro de 1 mm
+    o nuevo en la misma transacción), `FloorPlan.createRectangle()` atómico con
+    vértices compartidos y paredes (opcionalmente habitación), y
+    `FloorPlan.createCircle()`.
+  - **Corrección topológica (`TopologyEditor.kt`/`WorkingPlan`, `TopologyValidation.kt`)**:
+    - `createWallAt`, `createWallBetween`/`createWallBetweenDetailed` y
+      `createRectangle` resuelven intersecciones antes de publicar: L comparte
+      el vértice existente; T divide la pared receptora; cruz y oblicuas dividen
+      las paredes afectadas (incluida la nueva si es interior) creando un único
+      vértice compartido; `createWallBetweenDetailed` devuelve todos los tramos
+      creados en orden. Todo ocurre en una copia de trabajo publicada en una
+      única transacción validada con rollback.
+    - `FloorPlan.splitWall(model, wallId, point)` público y transaccional.
+    - Al dividir una pared, los huecos conservan identidad, tipo, dimensiones,
+      cara y posición física (offset ajustado a la mitad correspondiente); si
+      el corte atraviesa un hueco, la operación se rechaza sin modificar el
+      modelo. Las habitaciones afectadas, incluidas las que comparten pared,
+      actualizan `wallIds` preservando su orden/orientación y recalculan el
+      contorno; se preservan IDs de habitación y huecos.
+    - `TopologyValidation` dentro de `validatePlan` rechaza paredes duplicadas,
+      solapes colineales, intersecciones T/cruz/oblicuas sin vértice compartido,
+      vértices duplicados dentro de 1 mm, extremos desconectados a ≤1 mm de otra
+      pared y habitaciones con contorno no simple; permite encuentros legales
+      L/T/cruz/oblicuos, continuación colineal con vértice compartido y paredes
+      finales libres.
+  - `CircleElement` no topológico (`NonTopologicalElement`), con centro, radio,
+    bounds y validación; `GeometryModel.updateMetadata` soporta metadatos de
+    círculos y rechaza cambios geométricos; no participa en paredes ni
+    habitaciones.
+- App:
+  - Tolerancia táctil de snapping de 24 dp convertida a mm con densidad y
+    escala del viewport (`InteractionTolerances.snapToleranceMm`), independiente
+    del zoom percibido; densidad enviada desde Compose con `SetDensity`.
+  - Modos nuevos `RECTANGLE` y `CIRCLE`; dibujo de pared con toque-toque y
+    arrastre, previsualización fantasma, entrada numérica de longitud/ángulo
+    con coma o punto decimal (`DecimalInput`), bloqueo numérico, orto 0°/45°/90°
+    y cierre automático de contorno al volver al vértice origen de la cadena.
+  - Casos de uso `CreateWallBetweenUseCase` (usa `createWallBetweenDetailed` y
+    la cadena continúa desde el último tramo creado), `CreateRectangleUseCase` y
+    `CreateCircleUseCase` integrados con `EditRecorder`/`EditHistory` (undo/redo
+    por deltas transaccionales). `EditorUiState`/`EditorIntent` ampliados con
+    borrador, snap, intersecciones de previsualización, densidad y orto.
+  - UI: indicadores de snapping con etiqueta, guía de alineación/extensión,
+    referencias de paredes/vértices/huecos implicados, marcadores de
+    intersecciones L/T/cruz/oblicua en la previsualización, panel de borrador y
+    lupa táctil circular durante el arrastre.
+  - La resolución física de caras, ingletes y biseles sigue correspondiendo a
+    F3; F1 resuelve la integridad topológica (división de paredes y vértices
+    compartidos).
+- Pruebas añadidas: `SnapEngineTest` (17), `IntersectionGeometryTest` (11),
+  `FloorPlanF1Test` (11) y `TopologyCorrectionTest` (17) en `:geometry`;
+  `DrawingF1Test` (17) y `DecimalInputTest` (2) en `:app`. Se corrigieron
+  pruebas previas que aceptaban solapes/cruces sin topología
+  (`FloorPlanTest.createWallAtSnappingTolerancia`, pruebas de snap/intersección
+  con mapas sintéticos y el caso T de `DrawingF1Test`, ahora con split real).
+- Corrección tras auditoría final F1 (Nemotron): se implementó la conectividad
+  topológica real para L/T/cruz/oblicuas, la actualización atómica de huecos y
+  habitaciones, la prevención de duplicados/solapes y las nuevas invariantes de
+  `validatePlan`; se añadieron pruebas de identidades compartidas, paredes
+  divididas, longitudes, huecos, habitaciones compartidas, rollback, undo/redo
+  y rechazo de geometrías inconsistentes. El arrastre de vértices sin snap es
+  comportamiento heredado de F0 y pertenece a F2 (no se adelanta en F1).
+- Verificación local no oficial (sin Gradle): compilación con `kotlinc` de la
+  caché de `:geometry` y del código no-UI de `:app` correcta; `:geometry`
+  183/183 pruebas JUnit y `:app` 71/71 pruebas JUnit correctas; se mantiene la
+  resolución de tipos de UI hasta codegen Compose. Queda pendiente CI oficial
+  (`:geometry:test`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`) tras
+  autorización de publicación.
+
+- Auditoría final F1 (2026-12-14, solo lectura, con Nemotron): **apta con
+  observaciones** antes de CI oficial; sin defectos bloqueantes detectados en
+  la corrección topológica. Comprobado: T/T inversa/cruz/oblicuas dividen
+  paredes y comparten un único vértice; huecos y habitaciones compartidas se
+  actualizan atómicamente; undo/redo y rollback restauran snapshot/IDs exactos;
+  `validatePlan` detecta duplicados, solapes, intersecciones sin vértice y
+  extremos desconectados sin rechazar uniones legales. Observaciones no
+  bloqueantes: `createWallBetween()` mantiene su firma devolviendo el primer
+  tramo (todos los tramos quedan en el modelo y `createWallBetweenDetailed()`
+  devuelve la lista completa; el ViewModel usa el detalle); el contador de
+  cadena cuenta paredes dibujadas, no tramos físicos; `moveVertex` con
+  inversión de eje y reinterpretación de huecos sigue pendiente de F3;
+  `TopologyValidation` es O(n²) (rendimiento F5); faltan pruebas automatizadas
+  específicas de splits sucesivos, >2 habitaciones compartiendo pared y
+  `splitWallIds` en la suite (verificado puntualmente fuera de la suite durante
+  la auditoría). CI oficial sigue pendiente.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.
@@ -112,7 +217,7 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 
 ## Versiones configuradas
 - AGP 9.4.1.
-- compileSdk Android 17 API 37.2, pendiente de validación CI.
+- compileSdk API 37.2 (Android 17), pendiente de validación CI.
 - Gradle Wrapper 9.6.0.
 - Kotlin 2.5.0.
 - Compose Compiler Plugin 2.5.0.
@@ -210,6 +315,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
+- [F1] Implementado en el árbol de trabajo; pendiente de autorización de commit/push y ejecución CI oficial.
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
    - [Fase 7] Verificado en CI 49196597109: 125 pruebas de :geometry y 40 de :app correctas, lint y APK publicados. Iteraciones fallidas previas: 49193228264, 49193664409, 49194214618, 49195768416 y 49196208882 (compilación y expectativas de test), todas corregidas.
    - [Fase 7] Pendientes funcionales: arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas, cotas editables, deshacer/rehacer, persistencia local y ajuste de uniones entre espesores distintos.
@@ -217,7 +323,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
 3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (49 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 110 total). Verificado en CI 49185841332.
 4. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.2: Vértices y paredes con identidad, espesor, caras LEFT/RIGHT.
-5. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.3: Habitaciones y topología (RoomElement y ciclo cerrado); createRectangle() pendiente (F1).
+5. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.3: Habitaciones y topología (RoomElement y ciclo cerrado); createRectangle() implementado en F1 (árbol de trabajo).
 6. [PENDIENTE] Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices) — planificado en F3.
 7. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.5: Aberturas (puertas, ventanas, pasos, huecos personalizados); simbología pendiente.
 8. [PENDIENTE] Fase 6.6: Cotas vinculadas y BLE — cotas planificadas en F4.

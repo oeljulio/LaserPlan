@@ -1,0 +1,25 @@
+package com.personal.laserplan.geometry
+
+/**
+ * Elemento circular independiente y no topológico (p. ej. pilar o elemento
+ * decorativo). No participa en paredes, huecos ni habitaciones.
+ */
+data class CircleElement(
+    override val id: GeometryId,
+    val center: Point2D,
+    val radiusMm: Double,
+    override val layerId: LayerId? = null,
+    override val visible: Boolean = true
+) : GeometryElement(id, layerId, visible), NonTopologicalElement {
+
+    init {
+        require(radiusMm > 0 && radiusMm.isFinite()) {
+            "El radio debe ser positivo y finito: $radiusMm mm"
+        }
+    }
+
+    override fun bounds(): BoundingBox = BoundingBox(
+        Point2D(center.x - radiusMm, center.y - radiusMm),
+        Point2D(center.x + radiusMm, center.y + radiusMm)
+    )
+}

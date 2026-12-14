@@ -1,14 +1,17 @@
 package com.personal.laserplan.editor.presentation
 
 import androidx.lifecycle.ViewModel
+import com.personal.laserplan.editor.DecimalInput
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.InteractionTolerances
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.editor.application.AddOpeningUseCase
+import com.personal.laserplan.editor.application.CreateCircleUseCase
+import com.personal.laserplan.editor.application.CreateRectangleUseCase
 import com.personal.laserplan.editor.application.CreateRoomFromWallUseCase
-import com.personal.laserplan.editor.application.CreateWallUseCase
+import com.personal.laserplan.editor.application.CreateWallBetweenUseCase
 import com.personal.laserplan.editor.application.DeleteElementUseCase
 import com.personal.laserplan.editor.application.EditHistory
 import com.personal.laserplan.editor.application.EditRecorder
@@ -25,19 +28,31 @@ import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
+import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomElement
+import com.personal.laserplan.geometry.Segment
 import com.personal.laserplan.geometry.VertexElement
+import com.personal.laserplan.geometry.WallAnchor
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallOpeningElement
 import com.personal.laserplan.geometry.edit.HitTester
-import com.personal.laserplan.geometry.edit.Snapping
+import com.personal.laserplan.geometry.edit.IntersectionDetector
+import com.personal.laserplan.geometry.edit.PlanIntersection
+import com.personal.laserplan.geometry.edit.SnapCandidate
+import com.personal.laserplan.geometry.edit.SnapContext
+import com.personal.laserplan.geometry.edit.SnapEngine
+import com.personal.laserplan.geometry.edit.SnapKind
+import com.personal.laserplan.geometry.edit.SnapResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * ViewModel del editor 2D.
@@ -54,7 +69,9 @@ class EditorViewModel(
     private val history = EditHistory()
     private val recorder = EditRecorder(model, history)
 
-    private val createWallUseCase = CreateWallUseCase(model, recorder)
+    private val createWallBetweenUseCase = CreateWallBetweenUseCase(model, recorder)
+    private val createRectangleUseCase = CreateRectangleUseCase(model, recorder)
+    private val createCircleUseCase = CreateCircleUseCase(model, recorder)
     private val createRoomUseCase = CreateRoomFromWallUseCase(model, recorder)
     private val addOpeningUseCase = AddOpeningUseCase(model, recorder)
     private val moveVertexUseCase = MoveVertexUseCase(model, recorder)
@@ -92,8 +109,17 @@ class EditorViewModel(
                 is EditorIntent.Pan -> pan(intent.dxPx, intent.dyPx)
                 is EditorIntent.Zoom -> zoom(intent.factor, intent.focus)
                 is EditorIntent.SetGrid -> setGrid(intent.enabled, intent.gridMm)
+                is EditorIntent.SetDensity -> setDensity(intent.densityPxPerDp)
                 EditorIntent.ClearMessages -> clearMessages()
                 EditorIntent.FinishWallChain -> finishWallChain()
+                EditorIntent.CancelDraft -> cancelDraft()
+                EditorIntent.ConfirmDraft -> confirmDraft()
+                is EditorIntent.DragStart -> dragStart(intent.screen)
+                is EditorIntent.DragMove -> dragMove(intent.screen)
+                EditorIntent.DragEnd -> dragEnd()
+                is EditorIntent.SetDraftLengthText -> setDraftLengthText(intent.text)
+                is EditorIntent.SetDraftAngleText -> setDraftAngleText(intent.text)
+                EditorIntent.ToggleOrtho -> toggleOrtho()
                 is EditorIntent.BeginVertexDrag -> beginVertexDrag(intent.id)
                 is EditorIntent.UpdateVertexDrag -> updateVertexDrag(intent.world)
                 EditorIntent.EndVertexDrag -> endVertexDrag()
@@ -161,10 +187,9 @@ class EditorViewModel(
     private fun setMode(mode: EditorMode) {
         if (_uiState.value.mode == mode) return
         update {
-            it.copy(
+            it.clearedDraft().copy(
                 mode = mode,
                 selection = Selection.None,
-                wallChainStart = null,
                 dragVertexId = null,
                 dragPreviewPosition = null
             )
@@ -187,10 +212,267 @@ class EditorViewModel(
         update { it.copy(gridEnabled = enabled, gridMm = gridMm) }
     }
 
+    private fun setDensity(densityPxPerDp: Double) {
+        if (!densityPxPerDp.isFinite() || densityPxPerDp <= 0.0) return
+        if (_uiState.value.densityPxPerDp == densityPxPerDp) return
+        update { it.copy(densityPxPerDp = densityPxPerDp) }
+    }
+
     private fun clearMessages() {
         val current = _uiState.value
         if (current.statusMessage == null && current.errorMessage == null) return
         update { it.copy(statusMessage = null, errorMessage = null) }
+    }
+
+    // ============================================
+    // Snapping y borrador de dibujo
+    // ============================================
+
+    private fun snapAt(world: Point2D, reference: Point2D?): SnapResult {
+        val current = _uiState.value
+        val tolerance = InteractionTolerances.snapToleranceMm(
+            current.viewport.scalePxPerMm,
+            current.densityPxPerDp
+        )
+        val context = SnapContext(
+            gridMm = current.gridMm,
+            gridEnabled = current.gridEnabled,
+            referencePoint = reference,
+            alignmentAnglesDeg = if (current.orthoEnabled) {
+                SnapContext.ORTHO_45_ANGLES
+            } else {
+                emptyList()
+            }
+        )
+        return SnapEngine.snap(model.snapshot(), world, tolerance, context)
+    }
+
+    private fun resolveAnchor(point: Point2D, candidate: SnapCandidate?): WallAnchor {
+        if (candidate != null &&
+            candidate.kind == SnapKind.VERTEX &&
+            candidate.point.distanceTo(point) <= GeometryTolerances.GEOMETRIC_EPSILON
+        ) {
+            val vertexId = candidate.sourceIds.firstOrNull()
+            if (vertexId != null) return WallAnchor.ExistingVertex(vertexId)
+        }
+        return WallAnchor.NewPoint(point)
+    }
+
+    private fun computeDraftEnd(
+        start: Point2D,
+        snapPoint: Point2D?,
+        lengthMm: Double?,
+        angleDeg: Double?
+    ): Point2D {
+        val angleRad = when {
+            angleDeg != null -> Math.toRadians(angleDeg)
+            snapPoint != null -> atan2(snapPoint.y - start.y, snapPoint.x - start.x)
+            else -> 0.0
+        }
+        val ux = cos(angleRad)
+        val uy = sin(angleRad)
+        if (lengthMm != null) {
+            return Point2D(start.x + ux * lengthMm, start.y + uy * lengthMm)
+        }
+        if (angleDeg != null && snapPoint != null) {
+            val along = (snapPoint.x - start.x) * ux + (snapPoint.y - start.y) * uy
+            val distance = if (along > 0.0) along else 0.0
+            return Point2D(start.x + ux * distance, start.y + uy * distance)
+        }
+        return snapPoint ?: start
+    }
+
+    private fun previewIntersectionsFor(
+        mode: EditorMode,
+        start: Point2D,
+        end: Point2D
+    ): List<PlanIntersection> {
+        if (start.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON) return emptyList()
+        val elements = model.snapshot()
+        return when (mode) {
+            EditorMode.WALL -> IntersectionDetector.intersectionsWithPlan(
+                elements,
+                Segment(start, end)
+            )
+            EditorMode.RECTANGLE -> {
+                val minX = minOf(start.x, end.x)
+                val maxX = maxOf(start.x, end.x)
+                val minY = minOf(start.y, end.y)
+                val maxY = maxOf(start.y, end.y)
+                if (maxX - minX <= GeometryTolerances.GEOMETRIC_EPSILON ||
+                    maxY - minY <= GeometryTolerances.GEOMETRIC_EPSILON
+                ) {
+                    emptyList()
+                } else {
+                    val corners = listOf(
+                        Point2D(minX, minY),
+                        Point2D(maxX, minY),
+                        Point2D(maxX, maxY),
+                        Point2D(minX, maxY)
+                    )
+                    val all = mutableListOf<PlanIntersection>()
+                    for (i in 0 until 4) {
+                        val edge = Segment(corners[i], corners[(i + 1) % 4])
+                        all.addAll(
+                            IntersectionDetector.intersectionsWithPlan(elements, edge)
+                        )
+                    }
+                    all
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    private fun startDraftAt(world: Point2D, status: String) {
+        val current = _uiState.value
+        val snap = snapAt(world, null)
+        val point = snap.point
+        val anchor = resolveAnchor(point, snap.candidate)
+        val vertexId = (anchor as? WallAnchor.ExistingVertex)?.vertexId
+        update {
+            it.copy(
+                wallChainStart = point,
+                draftStartVertexId = vertexId,
+                wallChainOriginVertexId = if (current.mode == EditorMode.WALL) vertexId else null,
+                wallChainWallCount = 0,
+                draftCursorWorld = null,
+                draftCurrent = null,
+                draftLengthText = "",
+                draftAngleText = "",
+                draftLengthMm = null,
+                draftAngleDeg = null,
+                snapCandidate = snap.candidate,
+                previewIntersections = emptyList(),
+                statusMessage = status,
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun recomputeDraftWith(rawWorld: Point2D) {
+        val current = _uiState.value
+        val start = current.wallChainStart ?: return
+        val snap = snapAt(rawWorld, start)
+        val end = computeDraftEnd(
+            start,
+            snap.point,
+            current.draftLengthMm,
+            current.draftAngleDeg
+        )
+        val usedSnap = end.distanceTo(snap.point) <= GeometryTolerances.GEOMETRIC_EPSILON
+        val candidate = if (usedSnap) snap.candidate else null
+        val hasGeometry = end.distanceTo(start) > GeometryTolerances.GEOMETRIC_EPSILON
+        val intersections = previewIntersectionsFor(current.mode, start, end)
+        update {
+            it.copy(
+                draftCursorWorld = rawWorld,
+                draftCurrent = if (hasGeometry) end else null,
+                snapCandidate = candidate,
+                previewIntersections = intersections
+            )
+        }
+    }
+
+    private fun recomputeDraft() {
+        val current = _uiState.value
+        val start = current.wallChainStart ?: return
+        val raw = current.draftCursorWorld
+        if (raw != null) {
+            recomputeDraftWith(raw)
+            return
+        }
+        val end = computeDraftEnd(
+            start,
+            null,
+            current.draftLengthMm,
+            current.draftAngleDeg
+        )
+        val hasGeometry = end.distanceTo(start) > GeometryTolerances.GEOMETRIC_EPSILON
+        update {
+            it.copy(
+                draftCurrent = if (hasGeometry) end else null,
+                snapCandidate = null,
+                previewIntersections = if (hasGeometry) {
+                    previewIntersectionsFor(it.mode, start, end)
+                } else {
+                    emptyList()
+                }
+            )
+        }
+    }
+
+    private fun cancelDraft() {
+        if (!_uiState.value.isDraftActive) return
+        update {
+            it.clearedDraft().copy(statusMessage = null)
+        }
+    }
+
+    private fun finishWallChain() {
+        if (_uiState.value.wallChainStart == null) return
+        update { it.clearedDraft().copy(statusMessage = null) }
+    }
+
+    private fun setDraftLengthText(text: String) {
+        val parsed = DecimalInput.parse(text)
+        when {
+            text.isNotBlank() && parsed == null -> {
+                update {
+                    it.copy(
+                        draftLengthText = text,
+                        draftLengthMm = null,
+                        errorMessage = "Longitud inválida"
+                    )
+                }
+            }
+            parsed != null && parsed <= 0.0 -> {
+                update {
+                    it.copy(
+                        draftLengthText = text,
+                        draftLengthMm = null,
+                        errorMessage = "La longitud debe ser positiva y finita"
+                    )
+                }
+            }
+            else -> {
+                update {
+                    it.copy(
+                        draftLengthText = text,
+                        draftLengthMm = parsed,
+                        errorMessage = null
+                    )
+                }
+            }
+        }
+        recomputeDraft()
+    }
+
+    private fun setDraftAngleText(text: String) {
+        val parsed = DecimalInput.parse(text)
+        if (text.isNotBlank() && parsed == null) {
+            update {
+                it.copy(
+                    draftAngleText = text,
+                    draftAngleDeg = null,
+                    errorMessage = "Ángulo inválido"
+                )
+            }
+        } else {
+            update {
+                it.copy(
+                    draftAngleText = text,
+                    draftAngleDeg = parsed,
+                    errorMessage = null
+                )
+            }
+        }
+        recomputeDraft()
+    }
+
+    private fun toggleOrtho() {
+        update { it.copy(orthoEnabled = !it.orthoEnabled) }
+        recomputeDraft()
     }
 
     private fun tap(screen: ScreenPoint) {
@@ -206,54 +488,276 @@ class EditorViewModel(
                 update { it.copy(selection = hit) }
             }
             EditorMode.WALL -> handleWallTap(world)
+            EditorMode.RECTANGLE -> handleRectangleTap(world)
+            EditorMode.CIRCLE -> handleCircleTap(world)
             EditorMode.ROOM -> handleRoomTap(world)
             EditorMode.DOOR -> handleOpeningTap(world, OpeningType.DOOR)
             EditorMode.WINDOW -> handleOpeningTap(world, OpeningType.WINDOW)
         }
     }
 
-    private fun finishWallChain() {
-        if (_uiState.value.wallChainStart == null) return
-        update { it.copy(wallChainStart = null, statusMessage = null) }
+    private fun dragStart(screen: ScreenPoint) {
+        val current = _uiState.value
+        val world = current.viewport.screenToWorld(screen)
+        when (current.mode) {
+            EditorMode.WALL -> {
+                if (current.wallChainStart == null) {
+                    startDraftAt(world, "Haga clic para terminar la pared")
+                }
+            }
+            EditorMode.RECTANGLE -> {
+                if (current.wallChainStart == null) {
+                    startDraftAt(world, "Arrastre hasta la esquina opuesta")
+                }
+            }
+            EditorMode.CIRCLE -> {
+                if (current.wallChainStart == null) {
+                    startDraftAt(world, "Arrastre hasta el borde del círculo")
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun dragMove(screen: ScreenPoint) {
+        val current = _uiState.value
+        val start = current.wallChainStart ?: return
+        val world = current.viewport.screenToWorld(screen)
+        when (current.mode) {
+            EditorMode.WALL -> recomputeDraftWith(world)
+            EditorMode.RECTANGLE, EditorMode.CIRCLE -> {
+                val snap = snapAt(world, start)
+                val end = snap.point
+                val intersections = previewIntersectionsFor(current.mode, start, end)
+                update {
+                    it.copy(
+                        draftCursorWorld = world,
+                        draftCurrent = end,
+                        snapCandidate = snap.candidate,
+                        previewIntersections = intersections
+                    )
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun dragEnd() {
+        val current = _uiState.value
+        val start = current.wallChainStart ?: return
+        when (current.mode) {
+            EditorMode.WALL -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    cancelDraft()
+                    return
+                }
+                val candidate = current.snapCandidate?.takeIf {
+                    it.point.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON
+                }
+                commitWallFromState(end, resolveAnchor(end, candidate))
+            }
+            EditorMode.RECTANGLE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    cancelDraft()
+                    return
+                }
+                commitRectangle(start, end)
+            }
+            EditorMode.CIRCLE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    cancelDraft()
+                    return
+                }
+                commitCircle(start, end)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun confirmDraft() {
+        val current = _uiState.value
+        val start = current.wallChainStart ?: return
+        when (current.mode) {
+            EditorMode.WALL -> {
+                if (current.draftCurrent == null) {
+                    recomputeDraft()
+                }
+                val updated = _uiState.value
+                val end = updated.draftCurrent
+                if (end == null) {
+                    update {
+                        it.copy(errorMessage = "Defina la longitud o el extremo de la pared")
+                    }
+                    return
+                }
+                val candidate = updated.snapCandidate?.takeIf {
+                    it.point.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON
+                }
+                commitWallFromState(end, resolveAnchor(end, candidate))
+            }
+            EditorMode.RECTANGLE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    update { it.copy(errorMessage = "Defina la esquina opuesta del rectángulo") }
+                    return
+                }
+                commitRectangle(start, end)
+            }
+            EditorMode.CIRCLE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    update { it.copy(errorMessage = "Defina el radio del círculo") }
+                    return
+                }
+                commitCircle(start, end)
+            }
+            else -> Unit
+        }
     }
 
     private fun handleWallTap(world: Point2D) {
         val current = _uiState.value
-        val vertexToleranceMm = InteractionTolerances.snapToleranceMm(
-            current.viewport.scalePxPerMm
-        )
-        val snapped = Snapping.snap(
-            model,
-            world,
-            current.gridMm,
-            current.gridEnabled,
-            vertexToleranceMm
-        )
-
         val start = current.wallChainStart
         if (start == null) {
+            startDraftAt(world, "Haga clic para terminar la pared")
+            return
+        }
+        val snap = snapAt(world, start)
+        val end = computeDraftEnd(
+            start,
+            snap.point,
+            current.draftLengthMm,
+            current.draftAngleDeg
+        )
+        val candidate = snap.candidate?.takeIf {
+            it.point.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON
+        }
+        commitWallFromState(end, resolveAnchor(end, candidate))
+    }
+
+    private fun commitWallFromState(end: Point2D, endAnchor: WallAnchor) {
+        val current = _uiState.value
+        val start = current.wallChainStart ?: return
+        if (start.distanceTo(end) <= GeometryTolerances.VERTEX_IDENTITY_MM) {
             update {
                 it.copy(
-                    wallChainStart = snapped,
-                    statusMessage = "Haga clic para terminar la pared"
+                    errorMessage = "La pared debe tener longitud mayor que la tolerancia de vértices"
+                )
+            }
+            return
+        }
+        val startAnchor = current.draftStartVertexId?.let {
+            WallAnchor.ExistingVertex(it)
+        } ?: WallAnchor.NewPoint(start)
+        val originBefore = current.wallChainOriginVertexId ?: current.draftStartVertexId
+        val endVertexId = (endAnchor as? WallAnchor.ExistingVertex)?.vertexId
+        val closingAttempt = originBefore != null && endVertexId == originBefore
+        if (closingAttempt &&
+            current.wallChainWallCount < 2 &&
+            endVertexId != current.draftStartVertexId
+        ) {
+            update {
+                it.copy(
+                    errorMessage = "Se necesitan al menos 3 paredes para cerrar el contorno"
                 )
             }
             return
         }
 
-        val wallId = createWallUseCase(
-            start,
-            snapped,
-            current.thicknessMm,
-            vertexToleranceMm
-        )
+        val creation = createWallBetweenUseCase(startAnchor, endAnchor, current.thicknessMm)
+        val wallId = creation.wallIds.last()
         val wall = model.get(wallId) as WallElement
-        val endVertex = model.get(wall.endVertexId) as VertexElement
+        val firstWall = model.get(creation.wallIds.first()) as WallElement
+        val endVertex = model.getOrNull(wall.endVertexId) as? VertexElement
+        val originId = originBefore ?: firstWall.startVertexId
+        val closesContour = originBefore != null && wall.endVertexId == originBefore
+
+        if (closesContour) {
+            refresh {
+                it.clearedDraft().copy(
+                    selection = Selection.Wall(wallId),
+                    statusMessage = "Contorno cerrado",
+                    errorMessage = null
+                )
+            }
+        } else {
+            refresh {
+                it.copy(
+                    wallChainStart = endVertex?.position ?: end,
+                    draftStartVertexId = wall.endVertexId,
+                    wallChainOriginVertexId = originId,
+                    wallChainWallCount = current.wallChainWallCount + 1,
+                    draftCursorWorld = null,
+                    draftCurrent = null,
+                    draftLengthText = "",
+                    draftAngleText = "",
+                    draftLengthMm = null,
+                    draftAngleDeg = null,
+                    snapCandidate = null,
+                    previewIntersections = emptyList(),
+                    selection = Selection.Wall(wallId),
+                    statusMessage = "Haga clic para terminar la pared",
+                    errorMessage = null
+                )
+            }
+        }
+    }
+
+    private fun handleRectangleTap(world: Point2D) {
+        val current = _uiState.value
+        val start = current.wallChainStart
+        if (start == null) {
+            startDraftAt(world, "Toque la esquina opuesta del rectángulo")
+            return
+        }
+        val snap = snapAt(world, start)
+        commitRectangle(start, snap.point)
+    }
+
+    private fun commitRectangle(cornerA: Point2D, cornerB: Point2D) {
+        val current = _uiState.value
+        createRectangleUseCase(
+            cornerA = cornerA,
+            cornerB = cornerB,
+            thicknessMm = current.thicknessMm,
+            createRoom = false
+        )
         refresh {
-            it.copy(
-                wallChainStart = endVertex.position,
-                selection = Selection.Wall(wallId),
-                statusMessage = null,
+            it.clearedDraft().copy(
+                selection = Selection.None,
+                statusMessage = "Rectángulo creado",
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun handleCircleTap(world: Point2D) {
+        val current = _uiState.value
+        val start = current.wallChainStart
+        if (start == null) {
+            startDraftAt(world, "Toque el borde del círculo")
+            return
+        }
+        val snap = snapAt(world, start)
+        commitCircle(start, snap.point)
+    }
+
+    private fun commitCircle(center: Point2D, edgePoint: Point2D) {
+        val radius = center.distanceTo(edgePoint)
+        if (radius <= GeometryTolerances.VERTEX_IDENTITY_MM) {
+            update {
+                it.copy(errorMessage = "El radio debe ser mayor que la tolerancia de vértices")
+            }
+            return
+        }
+        createCircleUseCase(center, radius)
+        refresh {
+            it.clearedDraft().copy(
+                selection = Selection.None,
+                statusMessage = "Círculo creado",
                 errorMessage = null
             )
         }
@@ -437,8 +941,7 @@ class EditorViewModel(
         try {
             val label = undoUseCase(model)
             refresh {
-                it.copy(
-                    wallChainStart = null,
+                it.clearedDraft().copy(
                     dragVertexId = null,
                     dragPreviewPosition = null,
                     statusMessage = "Deshecho: $label",
@@ -454,8 +957,7 @@ class EditorViewModel(
         try {
             val label = redoUseCase(model)
             refresh {
-                it.copy(
-                    wallChainStart = null,
+                it.clearedDraft().copy(
                     dragVertexId = null,
                     dragPreviewPosition = null,
                     statusMessage = "Rehecho: $label",
@@ -519,3 +1021,18 @@ class EditorViewModel(
         }
     }
 }
+
+private fun EditorUiState.clearedDraft(): EditorUiState = copy(
+    wallChainStart = null,
+    draftStartVertexId = null,
+    wallChainOriginVertexId = null,
+    wallChainWallCount = 0,
+    draftCursorWorld = null,
+    draftCurrent = null,
+    draftLengthText = "",
+    draftAngleText = "",
+    draftLengthMm = null,
+    draftAngleDeg = null,
+    snapCandidate = null,
+    previewIntersections = emptyList()
+)

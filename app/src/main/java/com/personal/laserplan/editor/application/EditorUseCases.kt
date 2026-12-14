@@ -9,8 +9,11 @@ import com.personal.laserplan.geometry.InvalidGeometryException
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.RectangleResult
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.WallElement
+import com.personal.laserplan.geometry.WallAnchor
+import com.personal.laserplan.geometry.WallCreationResult
 import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallOpeningElement
 import com.personal.laserplan.geometry.edit.LoopFinder
@@ -61,6 +64,56 @@ class CreateWallUseCase(
             snapToleranceMm = snapToleranceMm
         )
     }
+}
+
+class CreateWallBetweenUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        start: WallAnchor,
+        end: WallAnchor,
+        thicknessMm: Double
+    ): WallCreationResult = recorder.execute("Crear pared") {
+        FloorPlan.createWallBetweenDetailed(
+            model = model,
+            start = start,
+            end = end,
+            thicknessMm = thicknessMm
+        )
+    }
+}
+
+class CreateRectangleUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        cornerA: Point2D,
+        cornerB: Point2D,
+        thicknessMm: Double,
+        createRoom: Boolean = false,
+        roomName: String = "Habitación"
+    ): RectangleResult = recorder.execute("Crear rectángulo") {
+        FloorPlan.createRectangle(
+            model = model,
+            cornerA = cornerA,
+            cornerB = cornerB,
+            thicknessMm = thicknessMm,
+            createRoom = createRoom,
+            roomName = roomName
+        )
+    }
+}
+
+class CreateCircleUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(center: Point2D, radiusMm: Double): GeometryId =
+        recorder.execute("Crear círculo") {
+            FloorPlan.createCircle(model, center, radiusMm)
+        }
 }
 
 class CreateRoomFromWallUseCase(

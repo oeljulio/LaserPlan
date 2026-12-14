@@ -199,6 +199,8 @@ class GeometryModel {
         return when {
             a is PointElement && b is PointElement -> a.position == b.position
             a is SegmentElement && b is SegmentElement -> a.segment == b.segment
+            a is CircleElement && b is CircleElement ->
+                a.center == b.center && a.radiusMm == b.radiusMm
             else -> false
         }
     }

@@ -87,11 +87,11 @@ class FloorPlanTest {
         val wall1 = model.get(wall1Id) as WallElement
 
         // Nuevo inicio a 0.5 mm: debe reutilizar el vértice (0,0),
-        // aunque el extremo final (2000,0) sea nuevo.
+        // con un extremo final nuevo sin solapar la pared existente.
         val wall2Id = FloorPlan.createWallAt(
             model = model,
             start = Point2D(0.5, 0.0),
-            end = Point2D(2000.0, 0.0),
+            end = Point2D(0.0, 2000.0),
             thicknessMm = 200.0,
             snapToleranceMm = 1.0
         )
@@ -99,19 +99,19 @@ class FloorPlanTest {
 
         assertEquals(wall1.startVertexId, wall2.startVertexId)
         val vertexCountDentro = model.snapshot().values.count { it is VertexElement }
-        assertEquals(3, vertexCountDentro) // (0,0), (1000,0) y (2000,0)
+        assertEquals(3, vertexCountDentro) // (0,0), (1000,0) y (0,2000)
 
         // Inicio a 5 mm: fuera de tolerancia, debe crear un vértice nuevo.
         FloorPlan.createWallAt(
             model = model,
-            start = Point2D(5.0, 0.0),
-            end = Point2D(3000.0, 0.0),
+            start = Point2D(5.0, 1000.0),
+            end = Point2D(2000.0, 1000.0),
             thicknessMm = 200.0,
             snapToleranceMm = 1.0
         )
 
         val vertexCountFuera = model.snapshot().values.count { it is VertexElement }
-        assertEquals(5, vertexCountFuera) // se añaden (5,0) y (3000,0)
+        assertEquals(5, vertexCountFuera) // se añaden (5,1000) y (2000,1000)
     }
 
     // Test 4: Espesor <= 0 y longitud 0 rechazados con InvalidGeometryException
@@ -389,8 +389,8 @@ class FloorPlanTest {
         // Crear 3 paredes que NO forman ciclo cerrado
         val wall1Id = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1000.0, 0.0), 200.0)
         val wall2Id = FloorPlan.createWallAt(model, Point2D(1000.0, 0.0), Point2D(1000.0, 1000.0), 200.0)
-        // Pared 3 que no conecta con el primero
-        val wall3Id = FloorPlan.createWallAt(model, Point2D(500.0, 500.0), Point2D(1500.0, 500.0), 200.0)
+        // Pared 3 que no conecta con el ciclo ni cruza paredes existentes
+        val wall3Id = FloorPlan.createWallAt(model, Point2D(0.0, 500.0), Point2D(500.0, 500.0), 200.0)
 
         val exception = assertFailsWith<TransactionException> {
             FloorPlan.createRoom(
