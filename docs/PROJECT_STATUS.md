@@ -4,7 +4,7 @@
 Reconstrucción desde cero. Estructura Android inicial configurada.
 Tres commits iniciales publicados en main; último commit: 633f2b4.
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
-Fase 7 (editor 2D de viviendas) publicada en cf439b0 y corregida en 890ae74. La ejecución CI 49193228264 falló en :geometry:compileKotlin (compareBy con dos trailing lambdas); tras corregirlo, la ejecución 49193664409 compiló el main de :geometry pero falló en :geometry:compileTestKotlin por un assertEquals con tolerancia sobre Point2D en FloorPlanTest.kt:303. Corrección preparada en local, sin commit; Fase 7 no terminada.
+Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
 ## Entorno comprobado
 - Andronix Debian 13 ARM64.
@@ -79,14 +79,14 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Pruebas de encapsulación (12 tests): snapshot/beginTransaction/allElements/elementsInLayer/visibleElements/preview devuelven copias independientes, elementos inmutables (data classes), commit no expone mapa interno, getOrNull no expone referencia mutable, transacción aislada de modificaciones externas.
 - Pruebas de validación y excepciones (17 tests): validación técnica integrada obligatoria, validadores técnicos/dominio, semántica TransactionException/ElementNotFoundException/InvalidGeometryException, estados terminales transacción, reutilización transacciones cerradas rechazada, updateMetadata solo metadatos, rechazo entidades topológicas.
 
-### Fase 7 — Editor 2D de viviendas (implementado, pendiente de CI)
+### Fase 7 — Editor 2D de viviendas (verificado en CI 49196597109)
 - Modelo topológico en :geometry: `VertexElement` (vértices compartidos), `WallElement` (espesor, eje derivado validado, caras LEFT/RIGHT), `WallOpeningElement` (puerta/ventana/paso, offset desde el vértice inicial, ancho, alto, cara de referencia), `RoomElement` (paredes ordenadas, contorno derivado, área por cordelero en mm²).
 - `PlanGeometry`: dirección, normal izquierda, esquinas de pared, span/centro de huecos, proyección sobre segmento, área y bounds de polígono, pertenencia a polígono.
 - `FloorPlan`: creación atómica de paredes con reutilización de vértices por tolerancia, movimiento de vértices con actualización de ejes y huecos, alta de huecos validada, creación de habitaciones por ciclo cerrado de paredes (admite recorrido invertido para paredes compartidas) y `validatePlan` como validador de dominio.
 - Editor en :app: `Viewport` (mm↔px, zoom con foco, pan), `Snapping` (vértice > rejilla), `HitTester` (vértice > hueco > pared > habitación), `LoopFinder` (DFS determinista), `EditorSession` (modos SELECT/WALL/ROOM/DOOR/WINDOW, cadena de paredes, colocación y edición de huecos, edición de espesor, renombrado, borrado de huecos/habitaciones, ajuste de vista) y `EditorScreen` Compose que dibuja rejilla, habitaciones, paredes con espesor, huecos, vértices, cotas de longitud y superficies.
 - Pruebas nuevas: FloorPlanTest (15 en :geometry), ViewportTest (10), SnappingTest (7), HitTesterTest (7), LoopFinderTest (6) y EditorSessionTest (10) en :app con JUnit4.
 - Totales: 125 pruebas en :geometry y 40 en :app.
-- Verificación local: solo lectura/estática (sin Gradle). Los defectos de compilación detectados en auditoría (when no exhaustivo, imports, gestos, DFS) están corregidos.
+- Verificado en CI 49196597109: :geometry:test (125), :app:testDebugUnitTest (40), :app:lintDebug y :app:assembleDebug correctos; artefacto "LaserPlan-debug" (ID 16710138530, 12.648.317 bytes).
 
 ## Verificado
 - Los dos archivos XML parsean correctamente.
@@ -130,7 +130,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
-   - [Fase 7] Verificar en CI las 125 pruebas de :geometry y las 40 de :app (JUnit4) junto con lint y APK; no declarar la fase terminada hasta obtener éxito. Intentos: 49193228264 (compileKotlin) y 49193664409 (compileTestKotlin) fallidos; correcciones locales pendientes de autorización.
+   - [Fase 7] Verificado en CI 49196597109: 125 pruebas de :geometry y 40 de :app correctas, lint y APK publicados. Iteraciones fallidas previas: 49193228264, 49193664409, 49194214618, 49195768416 y 49196208882 (compilación y expectativas de test), todas corregidas.
    - [Fase 7] Pendientes funcionales: arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas, cotas editables, deshacer/rehacer, persistencia local y ajuste de uniones entre espesores distintos.
    - Verificado en CI 49185841332: corrección de atomicidad commit/publicación y test determinista de obsolescencia correctos.
 2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
@@ -159,3 +159,4 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Ejecución 49194214618 (commit 99220d0): failure en :geometry:test. `125 tests completed, 1 failed`: createWallAtSnappingTolerancia (FloorPlanTest.kt:100) comparaba el total de vértices esperando que no se creara ninguno, pero el extremo final de la segunda pared es un vértice nuevo legítimo. Corrección: comparar identidad del vértice compartido y recuentos exactos (3 y 5). Aplicada en local y publicada.
 - Ejecución 49195768416 (commit 14b3b8a): :geometry compila y sus 125 pruebas pasan; falla :app:compileDebugKotlin. Causas: `onSizeChanged` con dos parámetros (la API entrega IntSize), `StrokeCap` en paquete incorrecto, `wallChainStart` sin smart cast, referencias `::FloorPlan.validatePlan` inválidas y `fold<BoundingBox?>` con parámetro de tipo mal aplicado. Correcciones aplicadas en el árbol de trabajo (publicadas en el siguiente commit).
 - Ejecución 49196208882 (commit f59f5d7): :app compila; `40 tests completed, 5 failed`: cuatro pruebas de HitTester (commits de prueba sin validateAll, hueco medido a 200 mm con tolerancia 50, punto de habitación dentro del espesor de pared) y ViewportTest (esperaba sy=250 cuando la fórmula da 150). Correcciones de test aplicadas en el árbol de trabajo (publicadas en el siguiente commit).
+- Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
