@@ -300,7 +300,7 @@ class FloorPlanTest {
 
         // Verificar openingCenter
         val center = PlanGeometry.openingCenter(wall, opening)
-        assertEquals(Point2D(700.0, 0.0), center, 1e-9)
+        assertEquals(Point2D(700.0, 0.0), center)
 
         // Verificar heightMm
         assertEquals(1500.0, opening.heightMm)
