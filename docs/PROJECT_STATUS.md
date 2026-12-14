@@ -2,9 +2,85 @@
 
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
-Tres commits iniciales publicados en main; último commit: 633f2b4.
+Último commit publicado en main: 12c1c35.
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
+
+## F0 — Base de presentación y reubicación de algoritmos (2026-12-14)
+- **Estado:** implementado en el árbol de trabajo; **verificación oficial en CI
+  pendiente** (no se permite commit/push en esta tarea). No se declara F0
+  cerrada hasta disponer de ejecución CI en verde.
+- Plan aprobado con decisiones: sin `kotlinx.serialization` todavía; círculos
+  futuros como geometría no topológica; cotas derivadas; selección múltiple
+  aplazada; tolerancias resueltas explícitamente.
+- Dependencias: **sin cambios**. Se comprobó que `lifecycle-viewmodel-compose`
+  no está en el classpath de compilación (solo `lifecycle-viewmodel` vía
+  `activity-compose`); se usa la alternativa disponible `ViewModelProvider` +
+  `collectAsState`, sin añadir dependencias.
+- Arquitectura:
+  - `:geometry` incorpora `GeometryTolerances` (identidad de vértice 1 mm,
+    epsilon geométrico 1e-6, epsilon de contorno 1e-9) y el paquete
+    `geometry.edit` con `Snapping`, `HitTester` (devuelve `GeometryHit`),
+    `LoopFinder` y `GeometryHit`, sin dependencias Android.
+  - `:app` se divide en `editor/ui` (`EditorRoute`/`EditorScreen`), `editor/presentation`
+    (`EditorViewModel`, `EditorUiState`, `EditorIntent`), `editor/application`
+    (casos de uso e `EditHistory`) y `InteractionTolerances`.
+  - `EditorScreen` ya no importa `GeometryModel` ni consulta el modelo: recibe
+    `EditorUiState` con snapshot y emite intents.
+  - `MainActivity` obtiene el ViewModel con `ViewModelProvider` y fábrica explícita.
+- Edición e historial: casos de uso (`CreateWall`, `CreateRoomFromWall`,
+  `AddOpening`, `MoveVertex`, `SetWallThickness`, `SetOpeningWidth`,
+  `SetOpeningHeight`, `FlipOpeningFace`, `RenameRoom`, `DeleteElement`,
+  `Undo`, `Redo`) con `EditRecorder` y `EditHistory` (capacidad 100, deltas por
+  elemento, undo/redo mediante transacciones validadas con `FloorPlan.validatePlan`,
+  control de revisión para detectar estado obsoleto, sincronización en
+  operaciones sin cambio efectivo).
+- UI: botones Deshacer/Rehacer en barra superior conectados al historial.
+- Auditoría final F0 y corrección en `FloorPlan.moveVertex`: se reprodujo que
+  mover un vértice compartido en un plano con habitaciones fallaba con
+  `TransactionException: RoomElement ... outline no coincide con contorno derivado`
+  (el modelo quedaba intacto y la revisión no cambiaba). Causa raíz: `moveVertex`
+  actualizaba vértice, ejes de paredes y placements de huecos, pero no
+  recalculaba los contornos derivados de `RoomElement`. Corrección: en la misma
+  transacción se recalculan los contornos de las habitaciones afectadas mediante
+  `PlanGeometry.traceClosedLoop` usando las nuevas posiciones de vértices,
+  preservando `id`, `wallIds` y orientación; `validatePlan` sigue validando el
+  resultado. Añadidas pruebas de movimiento del vértice inferior y superior del
+  tabique compartido (orientación de contorno) y de undo/redo con dos
+  habitaciones compartidas.
+- Pruebas: `EditorSessionTest` sustituido por `EditorViewModelTest` (10 casos);
+  nuevos `EditHistoryTest` (12 casos: undo/redo de creación, movimiento con hueco,
+  espesor en pared compartida con dos habitaciones, movimiento de vértice con
+  habitaciones compartidas, limpieza de rehacer, estado obsoleto, undo/redo
+  múltiple, delta mixto alta/baja, capacidad, habitación, operación fallida y
+  operación sin cambio efectivo); `FloorPlanTest` ampliado a 17 casos (2 nuevos
+  de movimiento de vértice con habitaciones compartidas); tests de
+  `Snapping`/`HitTester`/`LoopFinder` adaptados a `geometry.edit`.
+- Verificación estática local (no oficial, sin Gradle): compilación con
+  `kotlinc` de la caché de `:geometry` y del código no-UI de `:app` correcta;
+  `:geometry` 127/127 pruebas y `:app` 52/52 pruebas JUnit 4 correctas; la UI
+  resuelve tipos hasta la fase de generación de código Compose (requiere plugin
+  Compose/Gradle, no invocado). Queda pendiente la ejecución CI oficial con
+  `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug`.
+
+## Diagnóstico base del editor 2D (2026-12-14)
+- **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
+  No autoriza por sí mismo commits, push, tags o releases.
+- Auditoría de solo lectura en `main` (commit `12c1c35`, árbol limpio) con
+  evidencia CI 49196597109 (`success`, commit `502978e`).
+- Documento completo: `docs/PLAN_EDITOR_2D.md` (diagnóstico, causas raíz, plan
+  F0–F6, dependencias, riesgos, pruebas y criterios de aceptación).
+- Hallazgos principales: `EditorSession` y `EditorScreen` concentran
+  responsabilidades y acoplan la UI al modelo (sin ViewModel); snapping limitado
+  a rejilla/vértice; sin operaciones topológicas (split/merge/encuentros) ni
+  cotas como entidad; sin undo/redo ni persistencia; validación sin solapes ni
+  auto-intersecciones.
+- Inconsistencias documentales detectadas y corregidas en la actualización de F0: `compileSdk 37` frente a 37.2;
+  fases 6.2–6.6 y «desarrollar editor 2D» figuran como pendientes pese a la
+  Fase 7; el último commit citado (`633f2b4`) no es el actual (`12c1c35`); los
+  XML locales de pruebas son anteriores a la Fase 7 (110 pruebas) y no
+  constituyen evidencia del estado actual.
+- No se ha ejecutado Gradle ni se ha modificado código.
 
 ## Entorno comprobado
 - Andronix Debian 13 ARM64.
@@ -26,7 +102,7 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - Unidad geométrica interna: milímetros.
 - Modelo geométrico único para 2D y futuro 3D.
 - BLE desacoplado del motor geométrico.
-- minSdk 26, compileSdk 37, targetSdk 36 inicialmente.
+- minSdk 26, compileSdk 37.2 (API 37.2), targetSdk 36 inicialmente.
 - applicationId: com.personal.laserplan.
 
 ## Versiones configuradas
@@ -82,7 +158,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 ### Fase 7 — Editor 2D de viviendas (verificado en CI 49196597109)
 - Modelo topológico en :geometry: `VertexElement` (vértices compartidos), `WallElement` (espesor, eje derivado validado, caras LEFT/RIGHT), `WallOpeningElement` (puerta/ventana/paso, offset desde el vértice inicial, ancho, alto, cara de referencia), `RoomElement` (paredes ordenadas, contorno derivado, área por cordelero en mm²).
 - `PlanGeometry`: dirección, normal izquierda, esquinas de pared, span/centro de huecos, proyección sobre segmento, área y bounds de polígono, pertenencia a polígono.
-- `FloorPlan`: creación atómica de paredes con reutilización de vértices por tolerancia, movimiento de vértices con actualización de ejes y huecos, alta de huecos validada, creación de habitaciones por ciclo cerrado de paredes (admite recorrido invertido para paredes compartidas) y `validatePlan` como validador de dominio.
+- `FloorPlan`: creación atómica de paredes con reutilización de vértices por tolerancia, movimiento de vértices con actualización de ejes, huecos y contornos de habitaciones afectadas (contornos corregidos en F0), alta de huecos validada, creación de habitaciones por ciclo cerrado de paredes (admite recorrido invertido para paredes compartidas) y `validatePlan` como validador de dominio.
 - Editor en :app: `Viewport` (mm↔px, zoom con foco, pan), `Snapping` (vértice > rejilla), `HitTester` (vértice > hueco > pared > habitación), `LoopFinder` (DFS determinista), `EditorSession` (modos SELECT/WALL/ROOM/DOOR/WINDOW, cadena de paredes, colocación y edición de huecos, edición de espesor, renombrado, borrado de huecos/habitaciones, ajuste de vista) y `EditorScreen` Compose que dibuja rejilla, habitaciones, paredes con espesor, huecos, vértices, cotas de longitud y superficies.
 - Pruebas nuevas: FloorPlanTest (15 en :geometry), ViewportTest (10), SnappingTest (7), HitTesterTest (7), LoopFinderTest (6) y EditorSessionTest (10) en :app con JUnit4.
 - Totales: 125 pruebas en :geometry y 40 en :app.
@@ -106,7 +182,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - La ejecución CI 49108064149 fue satisfactoria.
 - El APK "LaserPlan-debug" se publicó como artefacto de CI.
 - El usuario confirmó la instalación y apertura del APK.
-- No se ha generado un APK posterior a la inclusión de :geometry:test.
+- CI 49196597109 (Fase 7) generó y publicó el APK "LaserPlan-debug" (ID 16710138530) tras incluir :geometry:test. Los cambios de F0 aún no tienen ejecución CI.
 
 ## Incidencias y correcciones en curso
 - Primera ejecución CI del proyecto nuevo: fallo en :app:checkDebugAarMetadata (run 49105244216).
@@ -135,12 +211,12 @@ documentación oficial. La compilación del proyecto aún está pendiente.
    - Verificado en CI 49185841332: corrección de atomicidad commit/publicación y test determinista de obsolescencia correctos.
 2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
 3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (49 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 110 total). Verificado en CI 49185841332.
-4. Fase 6.2: Vértices y paredes con identidad, espesor, caras LEFT/RIGHT.
-5. Fase 6.3: Habitaciones y topología (RoomElement, createRectangle(), ciclo cerrado).
-6. Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices).
-7. Fase 6.5: Aberturas (puertas, ventanas, pasos, huecos personalizados).
-8. Fase 6.6: Cotas vinculadas y BLE.
-9. Desarrollar editor 2D.
+4. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.2: Vértices y paredes con identidad, espesor, caras LEFT/RIGHT.
+5. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.3: Habitaciones y topología (RoomElement y ciclo cerrado); createRectangle() pendiente (F1).
+6. [PENDIENTE] Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices) — planificado en F3.
+7. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.5: Aberturas (puertas, ventanas, pasos, huecos personalizados); simbología pendiente.
+8. [PENDIENTE] Fase 6.6: Cotas vinculadas y BLE — cotas planificadas en F4.
+9. [EN CURSO] Editor 2D: Fase 7 implementada y reestructurada en F0; continúa con F1–F6 según `docs/PLAN_EDITOR_2D.md`.
 10. Incorporar persistencia local.
 11. Integrar medición BLE.
 12. Desarrollar exportación PDF y futuro 3D.

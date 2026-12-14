@@ -1,11 +1,11 @@
-package com.personal.laserplan.editor
+package com.personal.laserplan.geometry.edit
 
-import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.WallElement
 
 /**
- * Utilidades para encontrar ciclos cerrados de paredes.
+ * Utilidades puras para encontrar ciclos cerrados de paredes.
  */
 object LoopFinder {
 
@@ -53,7 +53,7 @@ object LoopFinder {
 
         fun dfs(currentWallId: GeometryId, exitVertexId: GeometryId): Boolean {
             if (result.size >= maxWalls) return false
-            val wall = walls[currentWallId] ?: return false
+            val currentWall = walls[currentWallId] ?: return false
 
             // Vecinos no visitados desde el vértice de salida.
             val neighbors = vertexToWalls[exitVertexId].orEmpty()

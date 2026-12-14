@@ -1,9 +1,9 @@
-package com.personal.laserplan.editor
+package com.personal.laserplan.editor.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +22,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +39,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personal.laserplan.editor.EditorMode
+import com.personal.laserplan.editor.ScreenPoint
+import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.Viewport
+import com.personal.laserplan.editor.presentation.EditorIntent
+import com.personal.laserplan.editor.presentation.EditorUiState
+import com.personal.laserplan.editor.presentation.EditorViewModel
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.PlanGeometry
@@ -51,39 +56,42 @@ import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallOpeningElement
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
+/**
+ * Punto de entrada Compose: conecta el ViewModel con la pantalla.
+ */
 @Composable
-fun EditorScreen(session: EditorSession) {
-    var state by remember(session) { mutableStateOf(session.state) }
+fun EditorRoute(viewModel: EditorViewModel) {
+    val state by viewModel.state.collectAsState()
+    EditorScreen(state = state, onIntent = viewModel::onIntent)
+}
+
+/**
+ * Pantalla del editor 2D.
+ *
+ * Consume exclusivamente [EditorUiState] y emite [EditorIntent]. No conoce
+ * el modelo geométrico ni ejecuta transacciones.
+ */
+@Composable
+fun EditorScreen(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
     val textMeasurer = rememberTextMeasurer()
 
-    DisposableEffect(session) {
-        session.onChange = { state = session.state }
-        onDispose { session.onChange = null }
-    }
-    
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
         // Barra superior
         TopBar(
-            mode = state.mode,
-            onModeChange = { session.setMode(it) },
-            onZoomPlus = { 
-                val focus = ScreenPoint(state.viewport.widthPx / 2, state.viewport.heightPx / 2)
-                session.zoom(1.2, focus)
-            },
-            onZoomMinus = {
-                val focus = ScreenPoint(state.viewport.widthPx / 2, state.viewport.heightPx / 2)
-                session.zoom(0.8, focus)
-            },
-            onFitToContent = { session.fitToContent() },
-            gridEnabled = state.gridEnabled,
-            onGridToggle = { session.setGrid(!state.gridEnabled, state.gridMm) }
+            state = state,
+            onIntent = onIntent
         )
-        
+
         HorizontalDivider()
-        
+
         // Canvas principal
         Box(
             modifier = Modifier
@@ -95,24 +103,33 @@ fun EditorScreen(session: EditorSession) {
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface)
                     .onSizeChanged { size ->
-                        session.setCanvasSize(size.width.toDouble(), size.height.toDouble())
+                        onIntent(
+                            EditorIntent.SetCanvasSize(
+                                size.width.toDouble(),
+                                size.height.toDouble()
+                            )
+                        )
                     }
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
                             val focus = ScreenPoint(centroid.x.toDouble(), centroid.y.toDouble())
-                            session.zoom(zoom.toDouble(), focus)
-                            session.pan(pan.x.toDouble(), pan.y.toDouble())
+                            onIntent(EditorIntent.Zoom(zoom.toDouble(), focus))
+                            onIntent(EditorIntent.Pan(pan.x.toDouble(), pan.y.toDouble()))
                         }
                     }
                     .pointerInput(Unit) {
                         detectTapGestures { offset ->
-                            session.tap(ScreenPoint(offset.x.toDouble(), offset.y.toDouble()))
+                            onIntent(
+                                EditorIntent.Tap(
+                                    ScreenPoint(offset.x.toDouble(), offset.y.toDouble())
+                                )
+                            )
                         }
                     }
             ) {
                 val viewport = state.viewport
-                val modelSnapshot = session.model.snapshot()
-                
+                val modelSnapshot = state.planSnapshot
+
                 drawGrid(this, viewport, state.gridMm, state.gridEnabled)
                 drawRooms(this, viewport, modelSnapshot)
                 drawOpenings(this, viewport, modelSnapshot)
@@ -121,7 +138,7 @@ fun EditorScreen(session: EditorSession) {
                 drawSelectionHighlight(this, viewport, modelSnapshot, state.selection)
                 drawLabels(this, viewport, modelSnapshot, textMeasurer)
             }
-            
+
             // Mensaje de error
             state.errorMessage?.let { msg ->
                 Box(
@@ -133,7 +150,7 @@ fun EditorScreen(session: EditorSession) {
                     Text(text = msg, color = Color.Red)
                 }
             }
-            
+
             // Mensaje de estado
             state.statusMessage?.let { msg ->
                 Box(
@@ -147,27 +164,21 @@ fun EditorScreen(session: EditorSession) {
                 }
             }
         }
-        
+
         HorizontalDivider()
-        
+
         // Panel inferior
         SelectionPanel(
             state = state,
-            session = session,
-            modelSnapshot = session.model.snapshot()
+            onIntent = onIntent
         )
     }
 }
 
 @Composable
 private fun TopBar(
-    mode: EditorMode,
-    onModeChange: (EditorMode) -> Unit,
-    onZoomPlus: () -> Unit,
-    onZoomMinus: () -> Unit,
-    onFitToContent: () -> Unit,
-    gridEnabled: Boolean,
-    onGridToggle: () -> Unit
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -185,44 +196,68 @@ private fun TopBar(
                 EditorMode.WINDOW -> "Ventana"
             }
             OutlinedButton(
-                onClick = { onModeChange(m) }
+                onClick = { onIntent(EditorIntent.SetMode(m)) }
             ) {
                 Text(label)
             }
             Spacer(modifier = Modifier.width(4.dp))
         }
-        
+
         Spacer(modifier = Modifier.width(16.dp))
 
         // Zoom
-        IconButton(onClick = { onZoomMinus() }) {
+        IconButton(onClick = {
+            val focus = ScreenPoint(state.viewport.widthPx / 2, state.viewport.heightPx / 2)
+            onIntent(EditorIntent.Zoom(0.8, focus))
+        }) {
             Text("-", fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.width(8.dp))
-        IconButton(onClick = { onZoomPlus() }) {
+        IconButton(onClick = {
+            val focus = ScreenPoint(state.viewport.widthPx / 2, state.viewport.heightPx / 2)
+            onIntent(EditorIntent.Zoom(1.2, focus))
+        }) {
             Text("+", fontWeight = FontWeight.Bold)
         }
-        
+
         // Ajustar
-        IconButton(onClick = { onFitToContent() }) {
+        IconButton(onClick = { onIntent(EditorIntent.FitToContent) }) {
             Text("Ajustar", fontSize = 12.sp)
         }
-        
+
         // Rejilla
-        IconButton(onClick = { onGridToggle() }) {
-            Text(if (gridEnabled) "▣" else "▢", fontSize = 18.sp)
+        IconButton(onClick = {
+            onIntent(EditorIntent.SetGrid(!state.gridEnabled, state.gridMm))
+        }) {
+            Text(if (state.gridEnabled) "▣" else "▢", fontSize = 18.sp)
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        // Deshacer / Rehacer
+        OutlinedButton(
+            onClick = { onIntent(EditorIntent.Undo) },
+            enabled = state.canUndo
+        ) {
+            Text("Deshacer", fontSize = 12.sp)
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        OutlinedButton(
+            onClick = { onIntent(EditorIntent.Redo) },
+            enabled = state.canRedo
+        ) {
+            Text("Rehacer", fontSize = 12.sp)
         }
     }
 }
 
 @Composable
 private fun SelectionPanel(
-    state: EditorState,
-    session: EditorSession,
-    modelSnapshot: Map<GeometryId, GeometryElement>
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val selection = state.selection
-    
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -234,35 +269,35 @@ private fun SelectionPanel(
             is Selection.Vertex -> {
                 VertexPanel(
                     vertexId = selection.id,
-                    modelSnapshot = modelSnapshot,
-                    session = session
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent
                 )
             }
             is Selection.Wall -> {
                 WallPanel(
                     wallId = selection.id,
-                    modelSnapshot = modelSnapshot,
-                    session = session
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent
                 )
             }
             is Selection.Opening -> {
                 OpeningPanel(
                     openingId = selection.id,
-                    modelSnapshot = modelSnapshot,
-                    session = session
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent
                 )
             }
             is Selection.Room -> {
                 RoomPanel(
                     roomId = selection.id,
-                    modelSnapshot = modelSnapshot,
-                    session = session
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent
                 )
             }
             Selection.None -> {
                 if (state.mode == EditorMode.WALL && state.wallChainStart != null) {
                     Button(
-                        onClick = { session.finishWallChain() },
+                        onClick = { onIntent(EditorIntent.FinishWallChain) },
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     ) {
                         Text("Terminar cadena")
@@ -277,12 +312,12 @@ private fun SelectionPanel(
 private fun VertexPanel(
     vertexId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    session: EditorSession
+    onIntent: (EditorIntent) -> Unit
 ) {
     val vertex = modelSnapshot[vertexId] as? VertexElement ?: return
-    var x by remember(vertexId) { mutableStateOf(vertex.position.x.toString()) }
-    var y by remember(vertexId) { mutableStateOf(vertex.position.y.toString()) }
-    
+    var x by remember(vertexId, vertex.position.x) { mutableStateOf(vertex.position.x.toString()) }
+    var y by remember(vertexId, vertex.position.y) { mutableStateOf(vertex.position.y.toString()) }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -306,12 +341,12 @@ private fun VertexPanel(
         Button(onClick = {
             val newX = x.toDoubleOrNull() ?: return@Button
             val newY = y.toDoubleOrNull() ?: return@Button
-            session.moveSelectedVertex(newX, newY)
+            onIntent(EditorIntent.MoveSelectedVertex(newX, newY))
         }) {
             Text("Aplicar")
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { session.deleteSelected() }) {
+        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
             Text("Eliminar")
         }
     }
@@ -321,11 +356,13 @@ private fun VertexPanel(
 private fun WallPanel(
     wallId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    session: EditorSession
+    onIntent: (EditorIntent) -> Unit
 ) {
     val wall = modelSnapshot[wallId] as? WallElement ?: return
-    var thickness by remember(wallId) { mutableStateOf(wall.thicknessMm.toString()) }
-    
+    var thickness by remember(wallId, wall.thicknessMm) {
+        mutableStateOf(wall.thicknessMm.toString())
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -341,12 +378,12 @@ private fun WallPanel(
         Spacer(modifier = Modifier.width(8.dp))
         Button(onClick = {
             val mm = thickness.toDoubleOrNull() ?: return@Button
-            session.applyThickness(mm)
+            onIntent(EditorIntent.ApplyThickness(mm))
         }) {
             Text("Aplicar")
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { session.deleteSelected() }) {
+        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
             Text("Eliminar")
         }
     }
@@ -356,12 +393,16 @@ private fun WallPanel(
 private fun OpeningPanel(
     openingId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    session: EditorSession
+    onIntent: (EditorIntent) -> Unit
 ) {
     val opening = modelSnapshot[openingId] as? WallOpeningElement ?: return
-    var width by remember(openingId) { mutableStateOf(opening.widthMm.toString()) }
-    var height by remember(openingId) { mutableStateOf(opening.heightMm.toString()) }
-    
+    var width by remember(openingId, opening.widthMm) {
+        mutableStateOf(opening.widthMm.toString())
+    }
+    var height by remember(openingId, opening.heightMm) {
+        mutableStateOf(opening.heightMm.toString())
+    }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -384,23 +425,23 @@ private fun OpeningPanel(
         Spacer(modifier = Modifier.width(8.dp))
         Button(onClick = {
             val w = width.toDoubleOrNull() ?: return@Button
-            session.applyOpeningWidth(w)
+            onIntent(EditorIntent.ApplyOpeningWidth(w))
         }) {
             Text("Ancho")
         }
         Spacer(modifier = Modifier.width(4.dp))
         Button(onClick = {
             val h = height.toDoubleOrNull() ?: return@Button
-            session.applyOpeningHeight(h)
+            onIntent(EditorIntent.ApplyOpeningHeight(h))
         }) {
             Text("Alto")
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { session.flipOpeningFace() }) {
+        Button(onClick = { onIntent(EditorIntent.FlipOpeningFace) }) {
             Text("Invertir cara")
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { session.deleteSelected() }) {
+        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
             Text("Eliminar")
         }
     }
@@ -410,11 +451,11 @@ private fun OpeningPanel(
 private fun RoomPanel(
     roomId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    session: EditorSession
+    onIntent: (EditorIntent) -> Unit
 ) {
     val room = modelSnapshot[roomId] as? RoomElement ?: return
-    var name by remember(roomId) { mutableStateOf(room.name) }
-    
+    var name by remember(roomId, room.name) { mutableStateOf(room.name) }
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
@@ -428,15 +469,15 @@ private fun RoomPanel(
             modifier = Modifier.width(150.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
-        Button(onClick = { session.renameRoom(name) }) {
+        Button(onClick = { onIntent(EditorIntent.RenameRoom(name)) }) {
             Text("Renombrar")
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { session.deleteSelected() }) {
+        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
             Text("Eliminar")
         }
     }
-    
+
     Spacer(modifier = Modifier.height(4.dp))
     Text("Área: ${String.format("%.2f m²", room.areaM2())}", fontWeight = FontWeight.Bold)
 }
@@ -507,7 +548,7 @@ private fun drawGrid(
     gridEnabled: Boolean
 ) {
     if (!gridEnabled) return
-    
+
     var stepMm = gridMm
     var stepPx = viewport.scalePxPerMm * stepMm
     // Adaptar paso si es muy fina (< 24px)
@@ -515,20 +556,20 @@ private fun drawGrid(
         stepMm *= 2.0
         stepPx = viewport.scalePxPerMm * stepMm
     }
-    
+
     val bounds = viewport.visibleWorldBounds()
-    
+
     val startX = (bounds.min.x / stepMm).roundToLong() * stepMm
     val startY = (bounds.min.y / stepMm).roundToLong() * stepMm
-    
+
     val endX = max(startX, (bounds.max.x / stepMm).roundToLong() * stepMm)
     val endY = max(startY, (bounds.max.y / stepMm).roundToLong() * stepMm)
-    
+
     val color = Color(0xFFE0E0E0)
     val stepLong = stepMm.toLong()
-    
+
     if (stepLong <= 0) return
-    
+
     // Líneas verticales
     for (x in startX.toLong()..endX.toLong() step stepLong) {
         val px = x.toDouble()
@@ -541,7 +582,7 @@ private fun drawGrid(
             strokeWidth = 1f
         )
     }
-    
+
     // Líneas horizontales
     for (y in startY.toLong()..endY.toLong() step stepLong) {
         val py = y.toDouble()
@@ -561,22 +602,22 @@ private fun drawRooms(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>
 ) {
-    for ((id, element) in modelSnapshot.filter { it.value is RoomElement }) {
+    for ((_, element) in modelSnapshot.filter { it.value is RoomElement }) {
         val room = element as RoomElement
         val outline = room.outline
         if (outline.isEmpty()) continue
-        
+
         val path = Path().apply {
             val first = viewport.worldToScreen(outline.first())
             moveTo(first.x.toFloat(), first.y.toFloat())
-            
+
             for (i in 1 until outline.size) {
                 val p = viewport.worldToScreen(outline[i])
                 lineTo(p.x.toFloat(), p.y.toFloat())
             }
             close()
         }
-        
+
         // Relleno semitransparente
         canvas.drawPath(
             path = path,
@@ -590,24 +631,25 @@ private fun drawOpenings(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>
 ) {
-    for ((id, element) in modelSnapshot.filter { it.value is WallOpeningElement }) {
+    for ((_, element) in modelSnapshot.filter { it.value is WallOpeningElement }) {
         val opening = element as WallOpeningElement
-        
+
         val wall = modelSnapshot[opening.wallId] as? WallElement ?: continue
-        
+
         // Solo dibujar si está visible en el viewport
         val bounds = viewport.visibleWorldBounds()
-        if (!isPointInBounds(opening.placement.start, bounds) && 
-            !isPointInBounds(opening.placement.end, bounds)) {
+        if (!isPointInBounds(opening.placement.start, bounds) &&
+            !isPointInBounds(opening.placement.end, bounds)
+        ) {
             continue
         }
-        
+
         val p1 = viewport.worldToScreen(opening.placement.start)
         val p2 = viewport.worldToScreen(opening.placement.end)
-        
+
         // Calcular grosor de la pared en píxeles
         val thicknessPx = (wall.thicknessMm * viewport.scalePxPerMm).toFloat()
-        
+
         // Dibujar hueco como línea naranja sobre la pared
         canvas.drawLine(
             start = Offset(p1.x.toFloat(), p1.y.toFloat()),
@@ -618,9 +660,12 @@ private fun drawOpenings(
     }
 }
 
-private fun isPointInBounds(point: Point2D, bounds: com.personal.laserplan.geometry.BoundingBox): Boolean {
+private fun isPointInBounds(
+    point: Point2D,
+    bounds: com.personal.laserplan.geometry.BoundingBox
+): Boolean {
     return point.x >= bounds.min.x && point.x <= bounds.max.x &&
-           point.y >= bounds.min.y && point.y <= bounds.max.y
+        point.y >= bounds.min.y && point.y <= bounds.max.y
 }
 
 private fun drawWalls(
@@ -628,12 +673,12 @@ private fun drawWalls(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>
 ) {
-    for ((id, element) in modelSnapshot.filter { it.value is WallElement }) {
+    for ((_, element) in modelSnapshot.filter { it.value is WallElement }) {
         val wall = element as WallElement
         val corners = PlanGeometry.corners(wall)
-        
+
         val screenCorners = corners.map { viewport.worldToScreen(it) }
-        
+
         val path = Path().apply {
             moveTo(screenCorners[0].x.toFloat(), screenCorners[0].y.toFloat())
             lineTo(screenCorners[1].x.toFloat(), screenCorners[1].y.toFloat())
@@ -641,13 +686,13 @@ private fun drawWalls(
             lineTo(screenCorners[3].x.toFloat(), screenCorners[3].y.toFloat())
             close()
         }
-        
+
         // Relleno (simula contorno sólido)
         canvas.drawPath(
             path = path,
             color = Color(0xFFBDBDBD),
         )
-        
+
         // Contorno
         canvas.drawPath(
             path = path,
@@ -666,15 +711,15 @@ private fun drawVertices(
 ) {
     val radiusPx = 4f
     val color = Color(0xFF2196F3)
-    
-    for ((id, element) in modelSnapshot.filter { it.value is VertexElement }) {
+
+    for ((_, element) in modelSnapshot.filter { it.value is VertexElement }) {
         val vertex = element as VertexElement
         val position = when {
             dragVertexId == vertex.id && dragPreviewPosition != null -> dragPreviewPosition
             else -> vertex.position
         }
         val pos = viewport.worldToScreen(position)
-        
+
         canvas.drawCircle(
             center = Offset(pos.x.toFloat(), pos.y.toFloat()),
             radius = radiusPx,
@@ -694,7 +739,7 @@ private fun drawSelectionHighlight(
             val wall = modelSnapshot[selection.id] as? WallElement ?: return
             val corners = PlanGeometry.corners(wall)
             val screenCorners = corners.map { viewport.worldToScreen(it) }
-            
+
             val path = Path().apply {
                 moveTo(screenCorners[0].x.toFloat(), screenCorners[0].y.toFloat())
                 lineTo(screenCorners[1].x.toFloat(), screenCorners[1].y.toFloat())
@@ -702,7 +747,7 @@ private fun drawSelectionHighlight(
                 lineTo(screenCorners[3].x.toFloat(), screenCorners[3].y.toFloat())
                 close()
             }
-            
+
             canvas.drawPath(
                 path = path,
                 color = Color(0xFFFFEB3B),
@@ -713,7 +758,7 @@ private fun drawSelectionHighlight(
             val opening = modelSnapshot[selection.id] as? WallOpeningElement ?: return
             val p1 = viewport.worldToScreen(opening.placement.start)
             val p2 = viewport.worldToScreen(opening.placement.end)
-            
+
             canvas.drawLine(
                 start = Offset(p1.x.toFloat(), p1.y.toFloat()),
                 end = Offset(p2.x.toFloat(), p2.y.toFloat()),
@@ -724,7 +769,7 @@ private fun drawSelectionHighlight(
         is Selection.Vertex -> {
             val vertex = modelSnapshot[selection.id] as? VertexElement ?: return
             val pos = viewport.worldToScreen(vertex.position)
-            
+
             canvas.drawCircle(
                 center = Offset(pos.x.toFloat(), pos.y.toFloat()),
                 radius = 6f,
@@ -736,18 +781,18 @@ private fun drawSelectionHighlight(
             val room = modelSnapshot[selection.id] as? RoomElement ?: return
             val outline = room.outline
             if (outline.isEmpty()) return
-            
+
             val path = Path().apply {
                 val first = viewport.worldToScreen(outline.first())
                 moveTo(first.x.toFloat(), first.y.toFloat())
-                
+
                 for (i in 1 until outline.size) {
                     val p = viewport.worldToScreen(outline[i])
                     lineTo(p.x.toFloat(), p.y.toFloat())
                 }
                 close()
             }
-            
+
             canvas.drawPath(
                 path = path,
                 color = Color(0xFFFFEB3B),

@@ -1,0 +1,39 @@
+package com.personal.laserplan.editor.presentation
+
+import com.personal.laserplan.editor.EditorMode
+import com.personal.laserplan.editor.ScreenPoint
+import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.Point2D
+
+/**
+ * Intenciones que la interfaz envía al ViewModel.
+ *
+ * La UI no modifica el modelo ni conoce sus transacciones: describe lo que
+ * ha hecho el usuario y el ViewModel coordina casos de uso y estado.
+ */
+sealed interface EditorIntent {
+    data class SetCanvasSize(val widthPx: Double, val heightPx: Double) : EditorIntent
+    data class SetMode(val mode: EditorMode) : EditorIntent
+    data class SetSelection(val selection: Selection) : EditorIntent
+    data class Tap(val screen: ScreenPoint) : EditorIntent
+    data class Pan(val dxPx: Double, val dyPx: Double) : EditorIntent
+    data class Zoom(val factor: Double, val focus: ScreenPoint) : EditorIntent
+    data class SetGrid(val enabled: Boolean, val gridMm: Double) : EditorIntent
+    data object ClearMessages : EditorIntent
+    data object FinishWallChain : EditorIntent
+    data class BeginVertexDrag(val id: GeometryId) : EditorIntent
+    data class UpdateVertexDrag(val world: Point2D) : EditorIntent
+    data object EndVertexDrag : EditorIntent
+    data object CancelVertexDrag : EditorIntent
+    data class ApplyThickness(val mm: Double) : EditorIntent
+    data class ApplyOpeningWidth(val mm: Double) : EditorIntent
+    data class ApplyOpeningHeight(val mm: Double) : EditorIntent
+    data object FlipOpeningFace : EditorIntent
+    data class RenameRoom(val name: String) : EditorIntent
+    data object DeleteSelected : EditorIntent
+    data class MoveSelectedVertex(val xMm: Double, val yMm: Double) : EditorIntent
+    data object FitToContent : EditorIntent
+    data object Undo : EditorIntent
+    data object Redo : EditorIntent
+}

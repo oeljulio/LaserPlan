@@ -10,7 +10,7 @@ package com.personal.laserplan.geometry
  */
 object PlanGeometry {
 
-    private const val EPSILON = 1e-6
+    private const val EPSILON = GeometryTolerances.GEOMETRIC_EPSILON
 
     /**
      * Vector unitario que apunta de start a end en la pared.
@@ -209,7 +209,7 @@ object PlanGeometry {
         require(points.size >= 3) { "Se necesitan al menos 3 puntos para un polígono" }
         for (i in points.indices) {
             val j = (i + 1) % points.size
-            if (distancePointToSegment(point, Segment(points[i], points[j])) <= 1e-6) {
+            if (distancePointToSegment(point, Segment(points[i], points[j])) <= EPSILON) {
                 return true
             }
         }

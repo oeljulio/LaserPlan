@@ -8,7 +8,7 @@ package com.personal.laserplan.geometry
  */
 object FloorPlan {
 
-    private const val DEFAULT_TOLERANCE = 1.0
+    private const val DEFAULT_TOLERANCE = GeometryTolerances.VERTEX_IDENTITY_MM
 
     /**
      * Busca un vértice existente cercano al punto dado.
@@ -156,7 +156,7 @@ object FloorPlan {
             val newAxis = Segment(startPos, endPos)
             
             // Verificar que la longitud sigue siendo positiva
-            if (newAxis.length <= 1e-6) {
+            if (newAxis.length <= GeometryTolerances.GEOMETRIC_EPSILON) {
                 throw InvalidGeometryException(
                     "No se puede mover el vértice $vertexId: la pared ${wall.id} quedaría de longitud cero"
                 )
@@ -180,6 +180,31 @@ object FloorPlan {
                 val updatedOpening = opening.copy(placement = newPlacement)
                 tx.applyChange(updatedOpening)
             }
+        }
+
+        // Actualizar contornos derivados de las habitaciones afectadas:
+        // el contorno se recalcula desde las paredes ordenadas y las nuevas
+        // posiciones de vértices en la misma transacción.
+        val affectedWallIds = walls.map { it.id }.toSet()
+        val vertexPosition: (GeometryId) -> Point2D = { id ->
+            if (id == vertexId) {
+                newPosition
+            } else {
+                val vertex = currentSnapshot[id] as? VertexElement
+                    ?: throw ElementNotFoundException(id)
+                vertex.position
+            }
+        }
+        val affectedRooms = currentSnapshot.values
+            .filterIsInstance<RoomElement>()
+            .filter { room -> room.wallIds.any { it in affectedWallIds } }
+        for (room in affectedRooms) {
+            val roomWalls = room.wallIds.map { wallId ->
+                currentSnapshot[wallId] as? WallElement
+                    ?: throw ElementNotFoundException(wallId)
+            }
+            val newOutline = PlanGeometry.traceClosedLoop(roomWalls, vertexPosition)
+            tx.applyChange(room.copy(outline = newOutline))
         }
 
         tx.validateAll(emptyList(), listOf(::validatePlan))
@@ -226,7 +251,7 @@ object FloorPlan {
         }
 
         val endOffset = offsetFromStartMm + widthMm
-        val epsilon = 1e-6
+        val epsilon = GeometryTolerances.GEOMETRIC_EPSILON
         if (endOffset > wall.lengthMm + epsilon) {
             throw InvalidGeometryException(
                 "El hueco excede los límites de la pared: offset=$offsetFromStartMm, width=$widthMm, length=${wall.lengthMm}"
@@ -375,7 +400,7 @@ object FloorPlan {
                     }
                     
                     // Verificar longitud positiva
-                    if (element.axis.length <= 1e-6) {
+                    if (element.axis.length <= GeometryTolerances.GEOMETRIC_EPSILON) {
                         throw TransactionException(
                             "WallElement $id: longitud del eje degenerada (${element.axis.length})"
                         )
@@ -391,10 +416,10 @@ object FloorPlan {
 
                     // Verificar placement coincide con derivado
                     val expectedSpan = PlanGeometry.openingSpan(wall, element.offsetFromStartMm, element.widthMm)
-                    if (kotlin.math.abs(element.placement.start.x - expectedSpan.start.x) > 1e-9 ||
-                        kotlin.math.abs(element.placement.start.y - expectedSpan.start.y) > 1e-9 ||
-                        kotlin.math.abs(element.placement.end.x - expectedSpan.end.x) > 1e-9 ||
-                        kotlin.math.abs(element.placement.end.y - expectedSpan.end.y) > 1e-9) {
+                    if (kotlin.math.abs(element.placement.start.x - expectedSpan.start.x) > GeometryTolerances.OUTLINE_EPSILON ||
+                        kotlin.math.abs(element.placement.start.y - expectedSpan.start.y) > GeometryTolerances.OUTLINE_EPSILON ||
+                        kotlin.math.abs(element.placement.end.x - expectedSpan.end.x) > GeometryTolerances.OUTLINE_EPSILON ||
+                        kotlin.math.abs(element.placement.end.y - expectedSpan.end.y) > GeometryTolerances.OUTLINE_EPSILON) {
                         throw TransactionException(
                             "WallOpeningElement $id: placement no coincide con el span derivado de la pared"
                         )
@@ -447,8 +472,8 @@ object FloorPlan {
                     }
 
                     for (i in derivedOutline.indices) {
-                        if (kotlin.math.abs(derivedOutline[i].x - element.outline[i].x) > 1e-9 ||
-                            kotlin.math.abs(derivedOutline[i].y - element.outline[i].y) > 1e-9) {
+                        if (kotlin.math.abs(derivedOutline[i].x - element.outline[i].x) > GeometryTolerances.OUTLINE_EPSILON ||
+                            kotlin.math.abs(derivedOutline[i].y - element.outline[i].y) > GeometryTolerances.OUTLINE_EPSILON) {
                             throw TransactionException(
                                 "RoomElement $id: outline no coincide con contorno derivado"
                             )

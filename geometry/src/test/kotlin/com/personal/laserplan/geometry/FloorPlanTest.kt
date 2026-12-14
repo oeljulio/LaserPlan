@@ -514,7 +514,111 @@ class FloorPlanTest {
         assertEquals(15, model.elementCount())
     }
 
-    // Test 15: bounds de pared incluye el espesor
+    // Test 15: mover un vértice compartido actualiza contornos de ambas habitaciones
+    @Test
+    fun moveVertexActualizaContornosDeHabitacionesCompartidas() {
+        val model = GeometryModel()
+
+        val wBottomLeft = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(200.0, 0.0), 100.0)
+        val wBottomRight = FloorPlan.createWallAt(model, Point2D(200.0, 0.0), Point2D(400.0, 0.0), 100.0)
+        val wRight = FloorPlan.createWallAt(model, Point2D(400.0, 0.0), Point2D(400.0, 200.0), 100.0)
+        val wTopRight = FloorPlan.createWallAt(model, Point2D(400.0, 200.0), Point2D(200.0, 200.0), 100.0)
+        val wTopLeft = FloorPlan.createWallAt(model, Point2D(200.0, 200.0), Point2D(0.0, 200.0), 100.0)
+        val wLeft = FloorPlan.createWallAt(model, Point2D(0.0, 200.0), Point2D(0.0, 0.0), 100.0)
+        val sharedWall = FloorPlan.createWallAt(model, Point2D(200.0, 0.0), Point2D(200.0, 200.0), 100.0)
+
+        val leftRoomId = FloorPlan.createRoom(
+            model,
+            listOf(wBottomLeft, sharedWall, wTopLeft, wLeft),
+            "Izquierda"
+        )
+        val rightRoomId = FloorPlan.createRoom(
+            model,
+            listOf(wBottomRight, wRight, wTopRight, sharedWall),
+            "Derecha"
+        )
+        val leftBefore = model.get(leftRoomId) as RoomElement
+        val rightBefore = model.get(rightRoomId) as RoomElement
+
+        val sharedVertex = model.snapshot().values
+            .filterIsInstance<VertexElement>()
+            .first { it.position == Point2D(200.0, 0.0) }
+
+        FloorPlan.moveVertex(model, sharedVertex.id, Point2D(200.0, 50.0))
+
+        val leftAfter = model.get(leftRoomId) as RoomElement
+        val rightAfter = model.get(rightRoomId) as RoomElement
+        assertTrue(leftAfter.outline.contains(Point2D(200.0, 50.0)))
+        assertTrue(rightAfter.outline.contains(Point2D(200.0, 50.0)))
+        assertTrue(!leftAfter.outline.contains(Point2D(200.0, 0.0)))
+        assertTrue(!rightAfter.outline.contains(Point2D(200.0, 0.0)))
+        assertEquals(leftBefore.wallIds, leftAfter.wallIds)
+        assertEquals(rightBefore.wallIds, rightAfter.wallIds)
+        assertEquals(leftBefore.id, leftAfter.id)
+        assertEquals(rightBefore.id, rightAfter.id)
+        assertTrue(leftAfter.areaMm2() > 0.0)
+        assertTrue(rightAfter.areaMm2() > 0.0)
+
+        val sharedWallAfter = model.get(sharedWall) as WallElement
+        assertEquals(Point2D(200.0, 50.0), sharedWallAfter.axis.start)
+    }
+
+    // Test 16: mover el vértice superior compartido conserva orientación de contornos
+    @Test
+    fun moveVertexVerticeSuperiorCompartidoConservaOrientacionDeContornos() {
+        val model = GeometryModel()
+
+        val wBottomLeft = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(200.0, 0.0), 100.0)
+        val wBottomRight = FloorPlan.createWallAt(model, Point2D(200.0, 0.0), Point2D(400.0, 0.0), 100.0)
+        val wRight = FloorPlan.createWallAt(model, Point2D(400.0, 0.0), Point2D(400.0, 200.0), 100.0)
+        val wTopRight = FloorPlan.createWallAt(model, Point2D(400.0, 200.0), Point2D(200.0, 200.0), 100.0)
+        val wTopLeft = FloorPlan.createWallAt(model, Point2D(200.0, 200.0), Point2D(0.0, 200.0), 100.0)
+        val wLeft = FloorPlan.createWallAt(model, Point2D(0.0, 200.0), Point2D(0.0, 0.0), 100.0)
+        val sharedWall = FloorPlan.createWallAt(model, Point2D(200.0, 0.0), Point2D(200.0, 200.0), 100.0)
+
+        val leftRoomId = FloorPlan.createRoom(
+            model,
+            listOf(wBottomLeft, sharedWall, wTopLeft, wLeft),
+            "Izquierda"
+        )
+        val rightRoomId = FloorPlan.createRoom(
+            model,
+            listOf(wBottomRight, wRight, wTopRight, sharedWall),
+            "Derecha"
+        )
+
+        fun signedArea(outline: List<Point2D>): Double {
+            var sum = 0.0
+            for (i in outline.indices) {
+                val a = outline[i]
+                val b = outline[(i + 1) % outline.size]
+                sum += a.x * b.y - b.x * a.y
+            }
+            return sum / 2.0
+        }
+
+        val leftBefore = model.get(leftRoomId) as RoomElement
+        val rightBefore = model.get(rightRoomId) as RoomElement
+        val leftSignBefore = signedArea(leftBefore.outline) > 0.0
+        val rightSignBefore = signedArea(rightBefore.outline) > 0.0
+
+        val topSharedVertex = model.snapshot().values
+            .filterIsInstance<VertexElement>()
+            .first { it.position == Point2D(200.0, 200.0) }
+
+        FloorPlan.moveVertex(model, topSharedVertex.id, Point2D(200.0, 150.0))
+
+        val leftAfter = model.get(leftRoomId) as RoomElement
+        val rightAfter = model.get(rightRoomId) as RoomElement
+        assertEquals(leftSignBefore, signedArea(leftAfter.outline) > 0.0)
+        assertEquals(rightSignBefore, signedArea(rightAfter.outline) > 0.0)
+        assertTrue(leftAfter.outline.contains(Point2D(200.0, 150.0)))
+        assertTrue(rightAfter.outline.contains(Point2D(200.0, 150.0)))
+        assertTrue(!leftAfter.outline.contains(Point2D(200.0, 200.0)))
+        assertTrue(!rightAfter.outline.contains(Point2D(200.0, 200.0)))
+    }
+
+    // Test 17: bounds de pared incluye el espesor
     @Test
     fun wallBoundsIncluyeEspesor() {
         val model = GeometryModel()

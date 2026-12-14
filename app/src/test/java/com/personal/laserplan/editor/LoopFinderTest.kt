@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.edit.LoopFinder
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test

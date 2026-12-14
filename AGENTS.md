@@ -25,7 +25,16 @@ Funciones previstas:
 
 ## Arquitectura
 - app: interfaz, navegación e integración Android.
+  - `editor/ui`: composables; consumen `EditorUiState` y emiten `EditorIntent`.
+  - `editor/presentation`: `EditorViewModel`, `EditorUiState` y `EditorIntent`.
+  - `editor/application`: casos de uso e historial undo/redo por deltas
+    transaccionales.
 - geometry: motor geométrico Kotlin/JVM independiente de Android.
+  - Incluye los algoritmos puros de edición (snapping, hit-test y búsqueda de
+    ciclos) en `com.personal.laserplan.geometry.edit`, sin dependencias Android
+    ni tipos de presentación.
+- La interfaz no accede directamente a `GeometryModel` ni muta el modelo: todas
+  las ediciones pasan por casos de uso que usan transacciones validadas.
 - Modelo geométrico único como fuente de verdad.
 - Unidades internas en milímetros.
 - BLE desacoplado del motor geométrico.
@@ -37,6 +46,14 @@ Funciones previstas:
 - No modificar silenciosamente medidas ni geometrías contradictorias.
 - Mantener precisión y coherencia dimensional.
 - Separar cálculos geométricos de interfaz y persistencia.
+- Tolerancias explícitas y centralizadas: las geométricas en milímetros viven en
+  `GeometryTolerances`; las de interacción (píxeles de pantalla convertidos a
+  milímetros) viven en la capa de presentación (`InteractionTolerances`).
+- Toda edición del plano es atómica y validada, y se registra en el historial
+  como delta de elementos para permitir deshacer/rehacer preservando identidades.
+- Mover un vértice actualiza en la misma transacción su posición, los ejes de
+  las paredes incidentes, los placements de huecos y los contornos derivados
+  de las habitaciones afectadas.
 - Cubrir el motor geométrico con pruebas automatizadas.
 - Evitar duplicar la fuente de verdad entre 2D y 3D.
 

@@ -4,6 +4,8 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.edit.GeometryHit
+import com.personal.laserplan.geometry.edit.HitTester
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -43,7 +45,7 @@ class HitTesterTest {
         // Punto justo en el vértice
         val hit = HitTester.hit(model, vertexPos, 10.0)
         
-        assertTrue(hit is Selection.Vertex)
+        assertTrue(hit is GeometryHit.Vertex)
     }
 
     @Test
@@ -61,7 +63,7 @@ class HitTesterTest {
         
         val hit = HitTester.hit(model, point, 10.0)
         
-        assertTrue(hit is Selection.Wall)
+        assertTrue(hit is GeometryHit.Wall)
     }
 
     @Test
@@ -80,7 +82,7 @@ class HitTesterTest {
         val hit = HitTester.hit(model, point, 10.0)
         
         // El punto está lejos del eje y de los vértices: no debe detectarse nada
-        assertTrue(hit is Selection.None)
+        assertTrue(hit is GeometryHit.None)
     }
 
     @Test
@@ -109,7 +111,7 @@ class HitTesterTest {
         
         val hit = HitTester.hit(model, point, 50.0)
         
-        assertTrue(hit is Selection.Opening)
+        assertTrue(hit is GeometryHit.Opening)
     }
 
     @Test
@@ -128,7 +130,7 @@ class HitTesterTest {
         
         val hit = HitTester.hit(model, point, 10.0)
         
-        assertTrue(hit is Selection.Room)
+        assertTrue(hit is GeometryHit.Room)
     }
 
     @Test
@@ -145,7 +147,7 @@ class HitTesterTest {
         
         val hit = HitTester.hit(model, point, 10.0)
         
-        assertTrue(hit is Selection.Vertex)
+        assertTrue(hit is GeometryHit.Vertex)
     }
 
     @Test
@@ -155,6 +157,6 @@ class HitTesterTest {
         
         val hit = HitTester.hit(model, point, 10.0)
         
-        assertTrue(hit is Selection.None)
+        assertTrue(hit is GeometryHit.None)
     }
 }

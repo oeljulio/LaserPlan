@@ -1,6 +1,7 @@
 package com.personal.laserplan.editor
 
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.edit.GeometryHit
 
 /**
  * Modo de edición actual.
@@ -37,4 +38,15 @@ sealed interface Selection {
      * Una habitación está seleccionada.
      */
     data class Room(val id: GeometryId) : Selection
+}
+
+/**
+ * Convierte el resultado geométrico de un hit-test en selección de editor.
+ */
+fun GeometryHit.toSelection(): Selection = when (this) {
+    GeometryHit.None -> Selection.None
+    is GeometryHit.Vertex -> Selection.Vertex(id)
+    is GeometryHit.Wall -> Selection.Wall(id)
+    is GeometryHit.Opening -> Selection.Opening(id)
+    is GeometryHit.Room -> Selection.Room(id)
 }
