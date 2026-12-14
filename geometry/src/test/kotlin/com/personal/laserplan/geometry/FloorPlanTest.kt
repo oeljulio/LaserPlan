@@ -76,42 +76,42 @@ class FloorPlanTest {
     fun createWallAtSnappingTolerancia() {
         val model = GeometryModel()
 
-        // Creamos un vértice en (0, 0)
-        FloorPlan.createWallAt(
+        // Pared de referencia (0,0) -> (1000,0)
+        val wall1Id = FloorPlan.createWallAt(
             model = model,
             start = Point2D(0.0, 0.0),
             end = Point2D(1000.0, 0.0),
             thicknessMm = 200.0,
             snapToleranceMm = 1.0
         )
+        val wall1 = model.get(wall1Id) as WallElement
 
-        // Nuevo punto dentro de tolerancia (0.5, 0) - debe reutilizar vértice
-        val vertexBefore = model.snapshot().values.filterIsInstance<VertexElement>().size
-
-        FloorPlan.createWallAt(
+        // Nuevo inicio a 0.5 mm: debe reutilizar el vértice (0,0),
+        // aunque el extremo final (2000,0) sea nuevo.
+        val wall2Id = FloorPlan.createWallAt(
             model = model,
-            start = Point2D(0.5, 0.0), // Dentro de tolerancia 1.0
+            start = Point2D(0.5, 0.0),
             end = Point2D(2000.0, 0.0),
             thicknessMm = 200.0,
             snapToleranceMm = 1.0
         )
+        val wall2 = model.get(wall2Id) as WallElement
 
-        val vertexAfter = model.snapshot().values.filterIsInstance<VertexElement>().size
-        assertEquals(vertexBefore, vertexAfter) // No se creó nuevo vértice
+        assertEquals(wall1.startVertexId, wall2.startVertexId)
+        val vertexCountDentro = model.snapshot().values.count { it is VertexElement }
+        assertEquals(3, vertexCountDentro) // (0,0), (1000,0) y (2000,0)
 
-        // Ahora probamos con punto fuera de tolerancia (5, 0)
-        val vertexAgain = model.snapshot().values.filterIsInstance<VertexElement>().size
-
+        // Inicio a 5 mm: fuera de tolerancia, debe crear un vértice nuevo.
         FloorPlan.createWallAt(
             model = model,
-            start = Point2D(5.0, 0.0), // Fuera de tolerancia
+            start = Point2D(5.0, 0.0),
             end = Point2D(3000.0, 0.0),
             thicknessMm = 200.0,
             snapToleranceMm = 1.0
         )
 
-        val vertexAgainAfter = model.snapshot().values.filterIsInstance<VertexElement>().size
-        assertTrue(vertexAgainAfter > vertexAgain) // Se creó nuevo vértice
+        val vertexCountFuera = model.snapshot().values.count { it is VertexElement }
+        assertEquals(5, vertexCountFuera) // se añaden (5,0) y (3000,0)
     }
 
     // Test 4: Espesor <= 0 y longitud 0 rechazados con InvalidGeometryException
