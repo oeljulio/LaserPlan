@@ -198,10 +198,11 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 
 ### F1 — Dibujo preciso y snapping geométrico (P0)
 
-> **Estado (2026-12-14):** implementado en el árbol de trabajo; verificación
-> local no oficial correcta; **CI oficial pendiente**. La resolución física de
-> caras, ingletes y biseles queda en F3; F1 resuelve la conectividad topológica
-> real (división de paredes y vértices compartidos en L/T/cruz/oblicuas).
+> **Estado (2026-12-14): CERRADA Y VERIFICADA EN CI 49372566366**
+> (commit `46d06ed`, `success`; 183 pruebas `:geometry`, 71 `:app`, lint y APK
+> correctos). La resolución física de caras, ingletes y biseles queda en F3;
+> F1 resuelve la conectividad topológica real (división de paredes y vértices
+> compartidos en L/T/cruz/oblicuas).
 
 **Objetivo:** dibujar con exactitud milimétrica con el dedo o con teclado.
 
@@ -244,14 +245,15 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
   cadena de 10 paredes sin vértices duplicados dentro de 1 mm.
 - Regresión: 125 + 40 pruebas.
 
-**Criterios de aceptación**
-- [ ] Se puede crear una pared de longitud exacta sin usar el dedo (solo teclado).
-- [ ] El snap a intersección/proyección funciona con indicador visual y produce
+**Criterios de aceptación (verificados en CI 49372566366)**
+- [x] Se puede crear una pared de longitud exacta sin usar el dedo (solo teclado).
+- [x] El snap a intersección/proyección funciona con indicador visual y produce
       coordenadas estables (±0,001 mm en pruebas).
-- [ ] Un rectángulo genera exactamente 4 vértices y 4 paredes compartidas.
-- [ ] Ninguna creación duplica vértices dentro de la tolerancia de 1 mm.
-- [ ] Círculo renderizado y validado; no altera habitaciones.
-- [ ] CI verde, sin dependencias nuevas.
+- [x] Un rectángulo genera exactamente 4 vértices y 4 paredes compartidas
+      (en ausencia de intersecciones externas que lo dividan topológicamente).
+- [x] Ninguna creación duplica vértices dentro de la tolerancia de 1 mm.
+- [x] Círculo renderizado y validado; no altera habitaciones.
+- [x] CI verde, sin dependencias nuevas.
 
 ---
 

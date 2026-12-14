@@ -2,7 +2,7 @@
 
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
-F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 implementado en el árbol de trabajo; verificación CI oficial pendiente.
+F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en commit 46d06ed y verificado en CI 49372566366 (`success`).
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
@@ -69,9 +69,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   publicado (ID 16760021565) y comprobado tras descarga.
 
 ## F1 — Dibujo preciso y snapping (2026-12-14)
-- **Estado:** implementado en el árbol de trabajo; **verificación CI oficial
-  pendiente** (no se autorizó commit/push en esta tarea). No se declara F1
-  verificada hasta superar GitHub Actions.
+- **Estado:** implementado, publicado en `main` (commit `46d06ed`) y verificado
+  en CI 49372566366 (`success`): `:geometry:test` (183 pruebas),
+  `:app:testDebugUnitTest` (71 pruebas), `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 3m 27s`); artefacto
+  `LaserPlan-debug` (ID 16800223280, 12.770.121 bytes) publicado y descargado
+  (`app-debug.apk`, 13.262.455 bytes, SHA-256
+  `91ae841561b7ca03cbd598753ade35db5b33976a34c9e7e7540e8707134e5d53`).
 - Geometría (`:geometry`, sin Android ni dependencias nuevas):
   - `GeometryTolerances` (F0) y `PlanGeometry` ampliados con proyección sobre
     recta/segmento, `lineIntersection` (rectas infinitas) y
@@ -149,16 +153,21 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   divididas, longitudes, huecos, habitaciones compartidas, rollback, undo/redo
   y rechazo de geometrías inconsistentes. El arrastre de vértices sin snap es
   comportamiento heredado de F0 y pertenece a F2 (no se adelanta en F1).
-- Verificación local no oficial (sin Gradle): compilación con `kotlinc` de la
-  caché de `:geometry` y del código no-UI de `:app` correcta; `:geometry`
-  183/183 pruebas JUnit y `:app` 71/71 pruebas JUnit correctas; se mantiene la
-  resolución de tipos de UI hasta codegen Compose. Queda pendiente CI oficial
-  (`:geometry:test`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`) tras
-  autorización de publicación.
+- Verificación local no oficial previa (sin Gradle): compilación con `kotlinc`
+  de la caché de `:geometry` y del código no-UI de `:app` correcta; `:geometry`
+  183/183 pruebas JUnit y `:app` 71/71 pruebas JUnit correctas.
+- Verificación oficial: CI 49372566366 (commit `46d06ed`), `success`;
+  `:geometry:test` (183 pruebas), `:app:testDebugUnitTest` (71 pruebas),
+  `:app:lintDebug` y `:app:assembleDebug` correctos; artefacto
+  `LaserPlan-debug` publicado (ID 16800223280, 12.770.121 bytes) y comprobado
+  tras descarga (`app-debug.apk`, 13.262.455 bytes, SHA-256
+  `91ae841561b7ca03cbd598753ade35db5b33976a34c9e7e7540e8707134e5d53`).
+  Única anotación de CI: Gradle 9.6.0 notificado como out-of-date (no
+  bloqueante).
 
 - Auditoría final F1 (2026-12-14, solo lectura, con Nemotron): **apta con
-  observaciones** antes de CI oficial; sin defectos bloqueantes detectados en
-  la corrección topológica. Comprobado: T/T inversa/cruz/oblicuas dividen
+  observaciones**, sin defectos bloqueantes detectados en la corrección
+  topológica; posteriormente verificada en CI 49372566366. Comprobado: T/T inversa/cruz/oblicuas dividen
   paredes y comparten un único vértice; huecos y habitaciones compartidas se
   actualizan atómicamente; undo/redo y rollback restauran snapshot/IDs exactos;
   `validatePlan` detecta duplicados, solapes, intersecciones sin vértice y
@@ -315,7 +324,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
-- [F1] Implementado en el árbol de trabajo; pendiente de autorización de commit/push y ejecución CI oficial.
+- [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
    - [Fase 7] Verificado en CI 49196597109: 125 pruebas de :geometry y 40 de :app correctas, lint y APK publicados. Iteraciones fallidas previas: 49193228264, 49193664409, 49194214618, 49195768416 y 49196208882 (compilación y expectativas de test), todas corregidas.
    - [Fase 7] Pendientes funcionales: arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas, cotas editables, deshacer/rehacer, persistencia local y ajuste de uniones entre espesores distintos.
@@ -348,3 +357,4 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Ejecución 49196208882 (commit f59f5d7): :app compila; `40 tests completed, 5 failed`: cuatro pruebas de HitTester (commits de prueba sin validateAll, hueco medido a 200 mm con tolerancia 50, punto de habitación dentro del espesor de pared) y ViewportTest (esperaba sy=250 cuando la fórmula da 150). Correcciones de test aplicadas en el árbol de trabajo (publicadas en el siguiente commit).
 - Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
 - CI 49299871956 (commit `5bc6721`, F0): satisfactoria; `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16760021565, 12.686.020 bytes) y descargado para comprobación.
+- CI 49372566366 (commit `46d06ed`, F1): satisfactoria; `:geometry:test` (183), `testDebugUnitTest` (71), `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16800223280, 12.770.121 bytes) y descargado para comprobación.
