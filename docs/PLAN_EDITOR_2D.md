@@ -12,8 +12,8 @@
 > con colocación y presentación manuales; selección múltiple aplazada;
 > tolerancias geométricas y de interacción resueltas explícitamente. Solo se
 > autoriza implementar F0.
-> **Estado F0:** implementado en el árbol de trabajo; verificación CI oficial
-> pendiente de autorización de publicación. Ver `docs/PROJECT_STATUS.md`.
+> **Estado F0:** implementado, publicado en `main` (commit `5bc6721`) y
+> verificado en CI 49299871956. Ver `docs/PROJECT_STATUS.md`.
 > Base: auditoría de solo lectura del árbol en `main` (commit `12c1c35`, árbol
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
 

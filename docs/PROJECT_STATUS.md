@@ -2,14 +2,17 @@
 
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
-Último commit publicado en main: 12c1c35.
+F0 publicado en commit 5bc6721 y verificado en CI 49299871956.
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
 ## F0 — Base de presentación y reubicación de algoritmos (2026-12-14)
-- **Estado:** implementado en el árbol de trabajo; **verificación oficial en CI
-  pendiente** (no se permite commit/push en esta tarea). No se declara F0
-  cerrada hasta disponer de ejecución CI en verde.
+- **Estado:** implementado, publicado en `main` (commit `5bc6721`) y verificado
+  en CI 49299871956 (`success`): `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug` y `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 4m 5s`);
+  artefacto `LaserPlan-debug` (ID 16760021565, 12.686.020 bytes) publicado y
+  descargado (`app-debug.apk`, 13.180.535 bytes, SHA-256
+  `906aa51c54f524eee57f07808d0a09ad1516dba5841ab3589013d0f72414b905`).
 - Plan aprobado con decisiones: sin `kotlinx.serialization` todavía; círculos
   futuros como geometría no topológica; cotas derivadas; selección múltiple
   aplazada; tolerancias resueltas explícitamente.
@@ -56,12 +59,14 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   operación sin cambio efectivo); `FloorPlanTest` ampliado a 17 casos (2 nuevos
   de movimiento de vértice con habitaciones compartidas); tests de
   `Snapping`/`HitTester`/`LoopFinder` adaptados a `geometry.edit`.
-- Verificación estática local (no oficial, sin Gradle): compilación con
+- Verificación estática local previa (no oficial, sin Gradle): compilación con
   `kotlinc` de la caché de `:geometry` y del código no-UI de `:app` correcta;
   `:geometry` 127/127 pruebas y `:app` 52/52 pruebas JUnit 4 correctas; la UI
-  resuelve tipos hasta la fase de generación de código Compose (requiere plugin
-  Compose/Gradle, no invocado). Queda pendiente la ejecución CI oficial con
-  `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug`.
+  resuelve tipos hasta la fase de generación de código Compose.
+- Verificación oficial: CI 49299871956 (commit `5bc6721`), `success`;
+  `:geometry:test` (127 pruebas) y `:app:testDebugUnitTest` (52 pruebas)
+  correctos junto con `lintDebug` y `assembleDebug`; artefacto `LaserPlan-debug`
+  publicado (ID 16760021565) y comprobado tras descarga.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
@@ -236,3 +241,4 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Ejecución 49195768416 (commit 14b3b8a): :geometry compila y sus 125 pruebas pasan; falla :app:compileDebugKotlin. Causas: `onSizeChanged` con dos parámetros (la API entrega IntSize), `StrokeCap` en paquete incorrecto, `wallChainStart` sin smart cast, referencias `::FloorPlan.validatePlan` inválidas y `fold<BoundingBox?>` con parámetro de tipo mal aplicado. Correcciones aplicadas en el árbol de trabajo (publicadas en el siguiente commit).
 - Ejecución 49196208882 (commit f59f5d7): :app compila; `40 tests completed, 5 failed`: cuatro pruebas de HitTester (commits de prueba sin validateAll, hueco medido a 200 mm con tolerancia 50, punto de habitación dentro del espesor de pared) y ViewportTest (esperaba sy=250 cuando la fórmula da 150). Correcciones de test aplicadas en el árbol de trabajo (publicadas en el siguiente commit).
 - Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
+- CI 49299871956 (commit `5bc6721`, F0): satisfactoria; `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16760021565, 12.686.020 bytes) y descargado para comprobación.
