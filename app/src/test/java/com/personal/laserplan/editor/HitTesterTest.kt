@@ -37,6 +37,7 @@ class HitTesterTest {
         // Creamos un vértice separado
         val tx2 = model.beginTransaction()
         tx2.applyChange(com.personal.laserplan.geometry.VertexElement(vertexId, vertexPos))
+        tx2.validateAll(emptyList(), emptyList())
         tx2.commit(model)
         
         // Punto justo en el vértice
@@ -103,8 +104,8 @@ class HitTesterTest {
             com.personal.laserplan.geometry.WallFace.LEFT
         )
         
-        // Punto cerca del hueco
-        val point = Point2D(90.0, 200.0) // Dentro del hueco y fuera del espesor
+        // Punto a 40 mm del placement (tolerancia 50)
+        val point = Point2D(90.0, 40.0)
         
         val hit = HitTester.hit(model, point, 50.0)
         
@@ -114,16 +115,16 @@ class HitTesterTest {
     @Test
     fun hitroom_detectaHabitacionPorPoligono() {
         // Crear un cuadrado de 4 paredes
-        val w1 = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(100.0, 0.0), 100.0)
-        val w2 = FloorPlan.createWallAt(model, Point2D(100.0, 0.0), Point2D(100.0, 100.0), 100.0)
-        val w3 = FloorPlan.createWallAt(model, Point2D(100.0, 100.0), Point2D(0.0, 100.0), 100.0)
-        val w4 = FloorPlan.createWallAt(model, Point2D(0.0, 100.0), Point2D(0.0, 0.0), 100.0)
-        
+        val w1 = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(400.0, 0.0), 100.0)
+        val w2 = FloorPlan.createWallAt(model, Point2D(400.0, 0.0), Point2D(400.0, 400.0), 100.0)
+        val w3 = FloorPlan.createWallAt(model, Point2D(400.0, 400.0), Point2D(0.0, 400.0), 100.0)
+        val w4 = FloorPlan.createWallAt(model, Point2D(0.0, 400.0), Point2D(0.0, 0.0), 100.0)
+
         // Crear habitación
         val roomId = FloorPlan.createRoom(model, listOf(w1, w2, w3, w4), "Cuadrado")
-        
-        // Punto dentro de la habitación
-        val point = Point2D(50.0, 50.0)
+
+        // Punto en el centro, lejos del espesor de las paredes
+        val point = Point2D(200.0, 200.0)
         
         val hit = HitTester.hit(model, point, 10.0)
         
@@ -137,6 +138,7 @@ class HitTesterTest {
         
         val tx = model.beginTransaction()
         tx.applyChange(com.personal.laserplan.geometry.VertexElement(vertexId, vertexPos))
+        tx.validateAll(emptyList(), emptyList())
         tx.commit(model)
         
         val point = Point2D(105.0, 105.0)

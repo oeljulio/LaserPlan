@@ -54,7 +54,7 @@ class ViewportTest {
         val screen = viewport.worldToScreen(world)
         
         // wy = 100, sy = 250 - 100 = 150
-        assertEquals(250.0, screen.y, 0.001)
+        assertEquals(150.0, screen.y, 0.001)
     }
 
     @Test
