@@ -164,7 +164,7 @@ class EditorSession(val model: GeometryModel) {
             return
         }
 
-        val start = _state.wallChainStart
+        val start = _state.wallChainStart ?: return
         try {
             val wallId = FloorPlan.createWallAt(
                 model,
@@ -352,7 +352,7 @@ class EditorSession(val model: GeometryModel) {
         try {
             val tx = model.beginTransaction()
             tx.applyChange(wall.copy(thicknessMm = mm))
-            tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
             _state = _state.copy(errorMessage = null, statusMessage = "Espesor actualizado")
             onChange?.invoke()
@@ -390,7 +390,7 @@ class EditorSession(val model: GeometryModel) {
         try {
             val tx = model.beginTransaction()
             tx.applyChange(opening.copy(widthMm = newWidth, placement = newPlacement))
-            tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
             _state = _state.copy(errorMessage = null)
             onChange?.invoke()
@@ -417,7 +417,7 @@ class EditorSession(val model: GeometryModel) {
         try {
             val tx = model.beginTransaction()
             tx.applyChange(opening.copy(heightMm = mm))
-            tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
             _state = _state.copy(errorMessage = null)
             onChange?.invoke()
@@ -438,7 +438,7 @@ class EditorSession(val model: GeometryModel) {
         try {
             val tx = model.beginTransaction()
             tx.applyChange(opening.copy(referenceFace = opening.referenceFace.opposite()))
-            tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
             _state = _state.copy(errorMessage = null)
             onChange?.invoke()
@@ -465,7 +465,7 @@ class EditorSession(val model: GeometryModel) {
         try {
             val tx = model.beginTransaction()
             tx.applyChange(room.copy(name = name))
-            tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
             _state = _state.copy(errorMessage = null)
             onChange?.invoke()
@@ -484,7 +484,7 @@ class EditorSession(val model: GeometryModel) {
                 val tx = model.beginTransaction()
                 try {
                     tx.applyRemoval(selection.id)
-                    tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
                     tx.commit(model)
                     _state = _state.copy(selection = Selection.None, errorMessage = null)
                     onChange?.invoke()
@@ -497,7 +497,7 @@ class EditorSession(val model: GeometryModel) {
                 val tx = model.beginTransaction()
                 try {
                     tx.applyRemoval(selection.id)
-                    tx.validateAll(emptyList(), listOf(::FloorPlan.validatePlan))
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
                     tx.commit(model)
                     _state = _state.copy(selection = Selection.None, errorMessage = null)
                     onChange?.invoke()
@@ -546,7 +546,7 @@ class EditorSession(val model: GeometryModel) {
             return
         }
         
-        val bounds = elements.values.fold<BoundingBox?>(null) { acc, element ->
+        val bounds = elements.values.fold(null as BoundingBox?) { acc, element ->
             val b = element.bounds()
             if (acc == null) b else BoundingBox(
                 Point2D(minOf(acc.min.x, b.min.x), minOf(acc.min.y, b.min.y)),

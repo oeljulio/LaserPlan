@@ -94,8 +94,8 @@ fun EditorScreen(session: EditorSession) {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface)
-                    .onSizeChanged { width, height ->
-                        session.setCanvasSize(width.toDouble(), height.toDouble())
+                    .onSizeChanged { size ->
+                        session.setCanvasSize(size.width.toDouble(), size.height.toDouble())
                     }
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
@@ -613,8 +613,7 @@ private fun drawOpenings(
             start = Offset(p1.x.toFloat(), p1.y.toFloat()),
             end = Offset(p2.x.toFloat(), p2.y.toFloat()),
             color = Color(0xFFFF9800),
-            strokeWidth = thicknessPx * 0.8f,
-            cap = androidx.compose.ui.graphics.drawscope.StrokeCap.Round
+            strokeWidth = thicknessPx * 0.8f
         )
     }
 }
