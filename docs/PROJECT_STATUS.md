@@ -3,10 +3,9 @@
 ## Estado actual
 Reconstrucción desde cero. Estructura Android inicial configurada.
 Tres commits iniciales publicados en main; último commit: 633f2b4.
-Fase 6.1 (Transacciones y Consolidación) corregida definitivamente en local tras auditoría completa.
-Corregido bug crítico: validateAll() ahora marca transacción como fallida (markFailed) al fallar validación.
-Añadidas pruebas de concurrencia real (hilos) y encapsulación/copias defensivas.
-Todavía no existe una compilación oficial verificada con :geometry:test (incluyendo Fase 6.1 corregida).
+Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
+En desarrollo la Fase 7 (editor 2D de viviendas): modelo de grafo de paredes/huecos/habitaciones y editor Compose.
+Fase 7 implementada en local con pruebas automatizadas; pendiente de verificación en CI.
 
 ## Entorno comprobado
 - Andronix Debian 13 ARM64.
@@ -81,6 +80,15 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Pruebas de encapsulación (12 tests): snapshot/beginTransaction/allElements/elementsInLayer/visibleElements/preview devuelven copias independientes, elementos inmutables (data classes), commit no expone mapa interno, getOrNull no expone referencia mutable, transacción aislada de modificaciones externas.
 - Pruebas de validación y excepciones (17 tests): validación técnica integrada obligatoria, validadores técnicos/dominio, semántica TransactionException/ElementNotFoundException/InvalidGeometryException, estados terminales transacción, reutilización transacciones cerradas rechazada, updateMetadata solo metadatos, rechazo entidades topológicas.
 
+### Fase 7 — Editor 2D de viviendas (implementado, pendiente de CI)
+- Modelo topológico en :geometry: `VertexElement` (vértices compartidos), `WallElement` (espesor, eje derivado validado, caras LEFT/RIGHT), `WallOpeningElement` (puerta/ventana/paso, offset desde el vértice inicial, ancho, alto, cara de referencia), `RoomElement` (paredes ordenadas, contorno derivado, área por cordelero en mm²).
+- `PlanGeometry`: dirección, normal izquierda, esquinas de pared, span/centro de huecos, proyección sobre segmento, área y bounds de polígono, pertenencia a polígono.
+- `FloorPlan`: creación atómica de paredes con reutilización de vértices por tolerancia, movimiento de vértices con actualización de ejes y huecos, alta de huecos validada, creación de habitaciones por ciclo cerrado de paredes (admite recorrido invertido para paredes compartidas) y `validatePlan` como validador de dominio.
+- Editor en :app: `Viewport` (mm↔px, zoom con foco, pan), `Snapping` (vértice > rejilla), `HitTester` (vértice > hueco > pared > habitación), `LoopFinder` (DFS determinista), `EditorSession` (modos SELECT/WALL/ROOM/DOOR/WINDOW, cadena de paredes, colocación y edición de huecos, edición de espesor, renombrado, borrado de huecos/habitaciones, ajuste de vista) y `EditorScreen` Compose que dibuja rejilla, habitaciones, paredes con espesor, huecos, vértices, cotas de longitud y superficies.
+- Pruebas nuevas: FloorPlanTest (15 en :geometry), ViewportTest (10), SnappingTest (7), HitTesterTest (7), LoopFinderTest (6) y EditorSessionTest (10) en :app con JUnit4.
+- Totales: 125 pruebas en :geometry y 40 en :app.
+- Verificación local: solo lectura/estática (sin Gradle). Los defectos de compilación detectados en auditoría (when no exhaustivo, imports, gestos, DFS) están corregidos.
+
 ## Verificado
 - Los dos archivos XML parsean correctamente.
 - El SHA-256 del Wrapper JAR coincide con el valor de referencia.
@@ -110,7 +118,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Bug crítico corregido: validateAll() no llamaba a markFailed() → transacción no se cerraba tras fallo validación.
 - Bug crítico corregido en TransactionCandidate.commit(): preview() se llamaba tras establecer committed=true, pero preview() llama a checkState() que rechaza cuando committed==true. Se reordenó para llamar preview() ANTES de committed=true. Todas las garantías de atomicidad y lifecycle se conservan.
 - Añadidas 37 nuevas pruebas: 8 concurrencia real con hilos, 12 encapsulación/copias defensivas, 17 validación/excepciones.
-- Pendiente: commit, ejecución CI con :geometry:test (110 pruebas totales) y verificación completa.
+- Verificado en CI 49185841332: :geometry:test (110 pruebas, 0 fallos), testDebugUnitTest (sin fuentes), lintDebug y assembleDebug correctos; APK "LaserPlan-debug" publicado (12.546.531 bytes).
 - Siete pruebas de Fase 6.1 corregidas en local, alineadas al contrato real de las transacciones:
   - conservacionTodasLasFuncionalidadesValidasFase2: los contadores de visibilidad no consideraban que PointElement y SegmentElement son visibles por defecto (4 visibles; 5 tras habilitar hiddenId).
   - reutilizacionDeIdExistenteEnTransaccionEsModificacion (antes colisionDeIdentificadoresNuevos): reutilizar el ID existente en un cambio de transacción se trata como modificación del elemento existente (misma identidad), no como adición duplicada; la transacción valida y commitea y el modelo refleja el nuevo estado.
@@ -119,13 +127,15 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Fallo CI 49180986898: único test fallido `ConcurrencyTest.transaccionesConcurrentesDesdeSnapshotDiferente` con TransactionException en `commit()`. Diagnóstico: (a) `commit()` liberaba el bloqueo entre la comprobación de revisión y la publicación en `applyCommittedTransaction(result)`, dejando una ventana en la que dos transacciones de la misma revisión podían superar la validación y publicarse ambas (lost update); (b) el test creaba los snapshots dentro de los hilos, de modo que la revisión base era arbitraria y un rechazo legítimo por obsolescencia se propagaba como error inesperado.
 - Corrección aplicada: `TransactionCandidate.commit()` y `GeometryModel.applyCommittedTransaction()` fusionados en una única operación atómica bajo `synchronized(model)` que valida lifecycle, comprueba la revisión base, publica el resultado y solo entonces marca la transacción como confirmada. Eliminada la publicación manual del mapa (firma antigua `applyCommittedTransaction(Map)` suprimida); `validateCommitLocked()` y `markCommitted()` son internos.
 - Test rediseñado con sincronización determinista: snapshots creados en el hilo principal antes de lanzar los hilos y arranque simultáneo con CountDownLatch. Verifica exactamente 1 commit y 1 rechazo por obsolescencia (comportamiento esperado), que la transacción perdedora no publica cambios y que la revisión avanza exactamente +1. Número total de pruebas sin cambios: 110 (49 GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest); el commit 8ebf83f eliminó un test duplicado, por lo que la cifra anterior de 111 estaba desactualizada.
-- Pendiente de verificación en CI; la Fase 6.1 no se declara terminada hasta que la ejecución sea satisfactoria.
+- Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
-   - Verificar en CI la corrección de atomicidad commit/publicación y el test determinista de obsolescencia (Fase 6.1.1), sin declarar la fase terminada hasta obtener éxito.
-2. [IMPLEMENTADO, pendiente verificación CI] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest). Pendiente: ejecución satisfactoria de :gradlew :geometry:test en GitHub Actions.
-3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (49 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 110 total). Pendiente: ejecución CI.
+   - [Fase 7] Verificar en CI las 125 pruebas de :geometry y las 40 de :app (JUnit4) junto con lint y APK; no declarar la fase terminada hasta obtener éxito.
+   - [Fase 7] Pendientes funcionales: arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas, cotas editables, deshacer/rehacer, persistencia local y ajuste de uniones entre espesores distintos.
+   - Verificado en CI 49185841332: corrección de atomicidad commit/publicación y test determinista de obsolescencia correctos.
+2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
+3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (49 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 110 total). Verificado en CI 49185841332.
 4. Fase 6.2: Vértices y paredes con identidad, espesor, caras LEFT/RIGHT.
 5. Fase 6.3: Habitaciones y topología (RoomElement, createRectangle(), ciclo cerrado).
 6. Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices).
@@ -142,5 +152,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Causa confirmada: seis dependencias Compose 1.13.1 requieren compileSdk API 37.1 o superior.
 - Ejecución 49108064149: satisfactoria tras corrección a API 37.2.
 - Artefacto: APK "LaserPlan-debug" publicado; usuario confirmó instalación y apertura.
-- Pendiente: nueva ejecución CI que incluya :geometry:test para verificar las 110 pruebas (Point2D 10, Segment 8, BoundingBox 6, GeometryModel 49, ConcurrencyTest 8, EncapsulationTest 12, ValidationTest 17).
-- Ejecución 49180986898: failure; único fallo `ConcurrencyTest.transaccionesConcurrentesDesdeSnapshotDiferente` (TransactionException en commit). Corrección de atomicidad implementada en local, pendiente de nueva ejecución CI.
+- CI 49185841332: :geometry:test supera las 110 pruebas (Point2D 10, Segment 8, BoundingBox 6, GeometryModel 49, ConcurrencyTest 8, EncapsulationTest 12, ValidationTest 17); lintDebug y assembleDebug correctos.
+- Ejecución 49180986898: failure; único fallo `ConcurrencyTest.transaccionesConcurrentesDesdeSnapshotDiferente` (TransactionException en commit).
+- Ejecución 49185841332 (commit bf3c6f1): satisfactoria; 110 pruebas superadas, lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16705094755, 12.546.531 bytes).
+- Fase 7: sin ejecución CI todavía. Requiere push autorizado; el workflow ya ejecuta :geometry:test, testDebugUnitTest, lintDebug y assembleDebug.

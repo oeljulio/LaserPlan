@@ -1,0 +1,469 @@
+package com.personal.laserplan.geometry
+
+/**
+ * Operaciones de dominio para construcción y validación de planos de vivienda 2D.
+ *
+ * Todas las operaciones son atómicas y usan transacciones para garantizar
+ * consistencia. Las validaciones se ejecutan mediante validateAll().
+ */
+object FloorPlan {
+
+    private const val DEFAULT_TOLERANCE = 1.0
+
+    /**
+     * Busca un vértice existente cercano al punto dado.
+     *
+     * Si hay varios vértices dentro de la tolerancia, devuelve el más cercano.
+     * En caso de empate, se elige el de ID menor (determinismo).
+     */
+    fun findVertexAt(
+        model: GeometryModel,
+        point: Point2D,
+        toleranceMm: Double = DEFAULT_TOLERANCE
+    ): VertexElement? {
+        val vertices = model.snapshot()
+            .entries
+            .filter { it.value is VertexElement }
+            .map { it.value as VertexElement }
+
+        val candidates = vertices.filter { 
+            it.position.distanceTo(point) <= toleranceMm 
+        }
+
+        return candidates.minWithOrNull(compareBy<VertexElement> 
+            { it.position.distanceTo(point) }
+            { it.id.value })
+    }
+
+    /**
+     * Crea una pared entre dos puntos con el espesor especificado.
+     *
+     * Busca vértices existentes cercanos (dentro de snapToleranceMm) y los
+     * reutiliza o crean nuevos según corresponda. Todo en una sola transacción.
+     *
+     * @param model El modelo geométrico.
+     * @param start Punto inicial de la pared (en mm).
+     * @param end Punto final de la pared (en mm).
+     * @param thicknessMm Espesor de la pared (en mm).
+     * @param layerId Capa opcional para la pared.
+     * @param snapToleranceMm Tolerancia para reutilizar vértices existentes (en mm).
+     * @return El ID de la pared creada.
+     * @throws InvalidGeometryException Si thickness <= 0 o longitud <= snapTolerance.
+     */
+    fun createWallAt(
+        model: GeometryModel,
+        start: Point2D,
+        end: Point2D,
+        thicknessMm: Double,
+        layerId: LayerId? = null,
+        snapToleranceMm: Double = DEFAULT_TOLERANCE
+    ): GeometryId {
+        if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
+            throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
+        }
+        if (snapToleranceMm < 0) {
+            throw InvalidGeometryException("La tolerancia de snap no puede ser negativa: $snapToleranceMm mm")
+        }
+
+        // Resolver vértices: reutilizar uno existente o crear uno nuevo.
+        val startVertex = findVertexAt(model, start, snapToleranceMm)
+        val startPos = startVertex?.position ?: start
+        val startVertexId = startVertex?.id ?: GeometryId.generate()
+
+        val endVertex = findVertexAt(model, end, snapToleranceMm)
+        val endPos = endVertex?.position ?: end
+        val endVertexId = endVertex?.id ?: GeometryId.generate()
+
+        // Verificar que los vértices no son el mismo (después del snap)
+        if (startVertexId == endVertexId) {
+            throw InvalidGeometryException(
+                "Los vértices de inicio y fin no pueden ser el mismo después de aplicar la tolerancia de snap ($startPos vs $endPos)"
+            )
+        }
+
+        // Validar longitud con las posiciones finales (después del snap)
+        val finalLength = startPos.distanceTo(endPos)
+        if (finalLength <= snapToleranceMm) {
+            throw InvalidGeometryException(
+                "La longitud de la pared debe ser mayor que la tolerancia de snap: $finalLength mm"
+            )
+        }
+
+        // Crear vértices nuevos y la pared de forma atómica.
+        val tx = model.beginTransaction()
+        if (startVertex == null) {
+            tx.applyChange(VertexElement(startVertexId, startPos))
+        }
+        if (endVertex == null) {
+            tx.applyChange(VertexElement(endVertexId, endPos))
+        }
+        val wallId = GeometryId.generate()
+        val wall = WallElement(
+            id = wallId,
+            startVertexId = startVertexId,
+            endVertexId = endVertexId,
+            thicknessMm = thicknessMm,
+            axis = Segment(startPos, endPos),
+            layerId = layerId
+        )
+        tx.applyChange(wall)
+
+        tx.validateAll(emptyList(), listOf(::validatePlan))
+        tx.commit(model)
+
+        return wallId
+    }
+
+    /**
+     * Mueve un vértice a una nueva posición.
+     *
+     * Actualiza el vértice y el eje de todas las paredes incidentes.
+     * Si alguna apertura queda fuera de los límites de su pared, la transacción
+     * se rechaza y el modelo queda intacto.
+     */
+    fun moveVertex(
+        model: GeometryModel,
+        vertexId: GeometryId,
+        newPosition: Point2D
+    ) {
+        val currentSnapshot = model.snapshot()
+        
+        val tx = model.beginTransaction()
+
+        // Obtener vértice actual y nueva versión
+        val currentVertex = currentSnapshot[vertexId] as? VertexElement
+            ?: throw ElementNotFoundException(vertexId)
+
+        val updatedVertex = currentVertex.copy(position = newPosition)
+        tx.applyChange(updatedVertex)
+
+        // Encontrar todas las paredes que usan este vértice
+        val walls = currentSnapshot.values
+            .filterIsInstance<WallElement>()
+            .filter { it.startVertexId == vertexId || it.endVertexId == vertexId }
+
+        // Actualizar el eje de cada pared
+        for (wall in walls) {
+            // Obtener posiciones de los vértices (usar currentSnapshot para no confundir)
+            val startPos = if (wall.startVertexId == vertexId) newPosition
+                           else { val v = currentSnapshot[wall.startVertexId] as VertexElement; v.position }
+            val endPos = if (wall.endVertexId == vertexId) newPosition
+                         else { val v = currentSnapshot[wall.endVertexId] as VertexElement; v.position }
+
+            val newAxis = Segment(startPos, endPos)
+            
+            // Verificar que la longitud sigue siendo positiva
+            if (newAxis.length <= 1e-6) {
+                throw InvalidGeometryException(
+                    "No se puede mover el vértice $vertexId: la pared ${wall.id} quedaría de longitud cero"
+                )
+            }
+
+            val updatedWall = wall.copy(axis = newAxis)
+            tx.applyChange(updatedWall)
+
+            // Actualizar placements de aperturas en esta pared
+            val openings = currentSnapshot.values
+                .filterIsInstance<WallOpeningElement>()
+                .filter { it.wallId == wall.id }
+
+            for (opening in openings) {
+                if (!PlanGeometry.isWithinWall(updatedWall, opening)) {
+                    throw InvalidGeometryException(
+                        "El hueco ${opening.id} quedaría fuera de los límites de la pared ${wall.id} al mover el vértice"
+                    )
+                }
+                val newPlacement = PlanGeometry.openingSpan(updatedWall, opening)
+                val updatedOpening = opening.copy(placement = newPlacement)
+                tx.applyChange(updatedOpening)
+            }
+        }
+
+        tx.validateAll(emptyList(), listOf(::validatePlan))
+        tx.commit(model)
+    }
+
+    /**
+     * Añade un hueco a una pared existente.
+     *
+     * @param model El modelo geométrico.
+     * @param wallId ID de la pared.
+     * @param type Tipo de hueco (DOOR, WINDOW, PASSAGE).
+     * @param offsetFromStartMm Distancia desde el vértice inicial al borde del hueco (mm).
+     * @param widthMm Ancho del hueco a lo largo de la pared (mm).
+     * @param heightMm Altura del hueco (mm).
+     * @param referenceFace Cara de referencia para el anclaje.
+     * @param layerId Capa opcional.
+     * @return El ID del hueco creado.
+     * @throws InvalidGeometryException Si los parámetros son inválidos o el hueco excede la pared.
+     */
+    fun addOpening(
+        model: GeometryModel,
+        wallId: GeometryId,
+        type: OpeningType,
+        offsetFromStartMm: Double,
+        widthMm: Double,
+        heightMm: Double,
+        referenceFace: WallFace,
+        layerId: LayerId? = null
+    ): GeometryId {
+        val wall = model.get(wallId) as? WallElement
+            ?: throw ElementNotFoundException(wallId)
+
+        if (offsetFromStartMm < 0 || !offsetFromStartMm.isFinite()) {
+            throw InvalidGeometryException("El offset debe ser no negativo y finito: $offsetFromStartMm mm")
+        }
+
+        if (widthMm <= 0 || !widthMm.isFinite()) {
+            throw InvalidGeometryException("El ancho debe ser positivo y finito: $widthMm mm")
+        }
+
+        if (heightMm <= 0 || !heightMm.isFinite()) {
+            throw InvalidGeometryException("La altura debe ser positiva y finita: $heightMm mm")
+        }
+
+        val endOffset = offsetFromStartMm + widthMm
+        val epsilon = 1e-6
+        if (endOffset > wall.lengthMm + epsilon) {
+            throw InvalidGeometryException(
+                "El hueco excede los límites de la pared: offset=$offsetFromStartMm, width=$widthMm, length=${wall.lengthMm}"
+            )
+        }
+
+        // Calcular placement usando el helper de PlanGeometry
+        val placement = PlanGeometry.openingSpan(wall, offsetFromStartMm, widthMm)
+
+        val openingId = GeometryId.generate()
+        val opening = WallOpeningElement(
+            id = openingId,
+            wallId = wallId,
+            type = type,
+            offsetFromStartMm = offsetFromStartMm,
+            widthMm = widthMm,
+            heightMm = heightMm,
+            referenceFace = referenceFace,
+            placement = placement,
+            layerId = layerId
+        )
+
+        val tx = model.beginTransaction()
+        tx.applyChange(opening)
+        tx.validateAll(emptyList(), listOf(::validatePlan))
+        tx.commit(model)
+
+        return openingId
+    }
+
+    /**
+     * Crea una habitación a partir de un ciclo de paredes.
+     *
+     * @param model El modelo geométrico.
+     * @param wallIds IDs de las paredes en orden de recorrido (deben formar un ciclo cerrado).
+     * @param name Nombre de la habitación.
+     * @param layerId Capa opcional.
+     * @return El ID de la habitación creada.
+     * @throws TransactionException Si el ciclo no cierra o hay orientaciones mixtas.
+     * @throws InvalidGeometryException Si el área resultante es cero o negativa.
+     */
+    fun createRoom(
+        model: GeometryModel,
+        wallIds: List<GeometryId>,
+        name: String,
+        layerId: LayerId? = null
+    ): GeometryId {
+        if (wallIds.size < 3) {
+            throw TransactionException("Se necesitan al menos 3 paredes para una habitación")
+        }
+
+        // Verificar IDs no duplicados
+        if (wallIds.toSet().size != wallIds.size) {
+            throw TransactionException("Los IDs de paredes no pueden repetirse")
+        }
+
+        // Verificar todas las paredes existen y son WallElement
+        val walls = wallIds.map { wallId ->
+            model.get(wallId) as? WallElement
+                ?: throw ElementNotFoundException(wallId)
+        }
+
+        // Verificar que forman un ciclo cerrado usando el trazador
+        val vertexPosition: (GeometryId) -> Point2D = { id ->
+            (model.get(id) as VertexElement).position
+        }
+        
+        val outline = try {
+            PlanGeometry.traceClosedLoop(walls, vertexPosition)
+        } catch (e: InvalidGeometryException) {
+            throw TransactionException(e.message ?: "Ciclo de paredes inválido")
+        }
+
+        // Verificar que el área es positiva
+        val area = PlanGeometry.polygonAreaMm2(outline)
+        if (area <= 0) {
+            throw TransactionException("El contorno de la habitación tiene área cero")
+        }
+
+        val roomId = GeometryId.generate()
+        val room = RoomElement(
+            id = roomId,
+            name = name,
+            wallIds = wallIds,
+            outline = outline,
+            layerId = layerId
+        )
+
+        val tx = model.beginTransaction()
+        tx.applyChange(room)
+        tx.validateAll(emptyList(), listOf(::validatePlan))
+        tx.commit(model)
+
+        return roomId
+    }
+
+    /**
+     * Valida la coherencia topológica y geométrica de un plano.
+     *
+     * Se llama como validador de dominio en las transacciones. Lanza
+     * TransactionException con detalles si encuentra incoherencias.
+     *
+     * Verifica:
+     * - Para cada vértice: existe y es VertexElement.
+     * - Para cada pared: axis coincide exactamente con posiciones de vértices, longitud > 1e-6.
+     * - Para cada hueco: pared existe, placement coincide con derivado.
+     * - Para cada habitación: paredes existen, forman ciclo cerrado, outline es correcto, área > 0.
+     */
+    fun validatePlan(elements: Map<GeometryId, GeometryElement>) {
+        for ((id, element) in elements) {
+            when (element) {
+                is VertexElement -> {
+                    // Vértice válido por definición (position ya validado en init)
+                }
+
+                is WallElement -> {
+                    // Verificar vértices existen
+                    val startVertex = elements[element.startVertexId] as? VertexElement
+                        ?: throw TransactionException(
+                            "WallElement $id: vértice inicial ${element.startVertexId} no existe o no es VertexElement"
+                        )
+                    val endVertex = elements[element.endVertexId] as? VertexElement
+                        ?: throw TransactionException(
+                            "WallElement $id: vértice final ${element.endVertexId} no existe o no es VertexElement"
+                        )
+
+                    // Verificar axis coincide exactamente con posiciones de vértices
+                    if (element.axis.start != startVertex.position) {
+                        throw TransactionException(
+                            "WallElement $id: axis.start (${element.axis.start}) no coincide con " +
+                            "posición del vértice inicial (${startVertex.position})"
+                        )
+                    }
+                    if (element.axis.end != endVertex.position) {
+                        throw TransactionException(
+                            "WallElement $id: axis.end (${element.axis.end}) no coincide con " +
+                            "posición del vértice final (${endVertex.position})"
+                        )
+                    }
+
+                    // Verificar espesor positivo
+                    if (element.thicknessMm <= 0 || !element.thicknessMm.isFinite()) {
+                        throw TransactionException(
+                            "WallElement $id: espesor inválido (${element.thicknessMm})"
+                        )
+                    }
+                    
+                    // Verificar longitud positiva
+                    if (element.axis.length <= 1e-6) {
+                        throw TransactionException(
+                            "WallElement $id: longitud del eje degenerada (${element.axis.length})"
+                        )
+                    }
+                }
+
+                is WallOpeningElement -> {
+                    // Verificar pared existe
+                    val wall = elements[element.wallId] as? WallElement
+                        ?: throw TransactionException(
+                            "WallOpeningElement $id: pared ${element.wallId} no existe o no es WallElement"
+                        )
+
+                    // Verificar placement coincide con derivado
+                    val expectedSpan = PlanGeometry.openingSpan(wall, element.offsetFromStartMm, element.widthMm)
+                    if (kotlin.math.abs(element.placement.start.x - expectedSpan.start.x) > 1e-9 ||
+                        kotlin.math.abs(element.placement.start.y - expectedSpan.start.y) > 1e-9 ||
+                        kotlin.math.abs(element.placement.end.x - expectedSpan.end.x) > 1e-9 ||
+                        kotlin.math.abs(element.placement.end.y - expectedSpan.end.y) > 1e-9) {
+                        throw TransactionException(
+                            "WallOpeningElement $id: placement no coincide con el span derivado de la pared"
+                        )
+                    }
+
+                    // Verificar está dentro de la pared
+                    if (!PlanGeometry.isWithinWall(wall, element)) {
+                        throw TransactionException(
+                            "WallOpeningElement $id: fuera de los límites de la pared ${element.wallId}"
+                        )
+                    }
+                }
+
+                is RoomElement -> {
+                    // Verificar al menos 3 paredes
+                    if (element.wallIds.size < 3) {
+                        throw TransactionException(
+                            "RoomElement $id: necesita al menos 3 paredes"
+                        )
+                    }
+
+                    // Verificar paredes existen
+                    val wallElements = element.wallIds.map { wallId ->
+                        elements[wallId] as? WallElement
+                            ?: throw TransactionException(
+                                "RoomElement $id: pared $wallId no existe o no es WallElement"
+                            )
+                    }
+
+                    // Verificar ciclo cerrado usando el trazador
+                    val vertexPosition: (GeometryId) -> Point2D = { vid ->
+                        val v = elements[vid] as? VertexElement
+                        if (v == null) {
+                            throw TransactionException("RoomElement $id: vértice $vid no existe")
+                        }
+                        v.position
+                    }
+                    
+                    // Verificar ciclo cerrado y obtener el contorno derivado (una sola traza)
+                    val derivedOutline = try {
+                        PlanGeometry.traceClosedLoop(wallElements, vertexPosition)
+                    } catch (e: InvalidGeometryException) {
+                        throw TransactionException("RoomElement $id: ${e.message}")
+                    }
+
+                    if (derivedOutline.size != element.outline.size) {
+                        throw TransactionException(
+                            "RoomElement $id: outline de tamaño ${element.outline.size} vs esperado ${derivedOutline.size}"
+                        )
+                    }
+
+                    for (i in derivedOutline.indices) {
+                        if (kotlin.math.abs(derivedOutline[i].x - element.outline[i].x) > 1e-9 ||
+                            kotlin.math.abs(derivedOutline[i].y - element.outline[i].y) > 1e-9) {
+                            throw TransactionException(
+                                "RoomElement $id: outline no coincide con contorno derivado"
+                            )
+                        }
+                    }
+
+                    // Verificar área positiva
+                    val area = PlanGeometry.polygonAreaMm2(element.outline)
+                    if (area <= 0) {
+                        throw TransactionException(
+                            "RoomElement $id: área del contorno es cero"
+                        )
+                    }
+                }
+
+                // Elementos no topológicos y auxiliares: sin invariantes de plano.
+                else -> Unit
+            }
+        }
+    }
+}

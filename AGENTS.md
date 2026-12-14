@@ -40,6 +40,28 @@ Funciones previstas:
 - Cubrir el motor geométrico con pruebas automatizadas.
 - Evitar duplicar la fuente de verdad entre 2D y 3D.
 
+## Grafo de vivienda (Fase 7)
+- Los vértices (`VertexElement`) tienen identidad propia y se comparten entre
+  paredes; la coincidencia geométrica dentro de una tolerancia solo se usa para
+  reutilizar identidad al dibujar, nunca para fusionar identidades existentes.
+- Cada pared (`WallElement`) tiene id único, vértices inicio/fin y espesor. Su
+  eje es una representación derivada validada contra las posiciones de los
+  vértices; no es una segunda fuente de verdad.
+- Las caras LEFT/RIGHT se derivan del sentido del eje (LEFT = +normal izquierda
+  de start→end). Invertir el eje intercambia las caras.
+- Los huecos (`WallOpeningElement`) atraviesan todo el espesor y se definen por
+  pared, tipo, offset desde el vértice inicial, ancho, alto y cara de referencia.
+  El anclaje es estable ante cambios de espesor; al invertir el eje debe
+  reinterpretarse el offset para conservar la posición física.
+- Las habitaciones (`RoomElement`) referencian paredes ordenadas y guardan un
+  contorno derivado validado. Se permite recorrer cada pared en sentido inverso,
+  de modo que dos habitaciones adyacentes comparten la misma pared.
+- El área se calcula por la fórmula del cordelero sobre el contorno, en mm².
+- Los cuadrados y rectángulos son rectángulos; no existe una entidad Square.
+- Las operaciones de creación, movimiento y edición son atómicas: transacción,
+  validación de dominio (`FloorPlan.validatePlan`) y commit con revisión.
+- El editor no duplica geometría: dibuja y consulta siempre el modelo único.
+
 ## Restricciones
 - Funcionamiento completamente offline.
 - No incorporar dependencias sin justificar necesidad,

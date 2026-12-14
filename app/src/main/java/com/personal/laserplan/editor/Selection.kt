@@ -1,0 +1,40 @@
+package com.personal.laserplan.editor
+
+import com.personal.laserplan.geometry.GeometryId
+
+/**
+ * Modo de edición actual.
+ */
+enum class EditorMode {
+    SELECT, WALL, ROOM, DOOR, WINDOW
+}
+
+/**
+ * Estado de selección en el editor.
+ */
+sealed interface Selection {
+    /**
+     * No hay nada seleccionado.
+     */
+    data object None : Selection
+
+    /**
+     * Un vértice está seleccionado.
+     */
+    data class Vertex(val id: GeometryId) : Selection
+
+    /**
+     * Una pared está seleccionada.
+     */
+    data class Wall(val id: GeometryId) : Selection
+
+    /**
+     * Un hueco está seleccionado.
+     */
+    data class Opening(val id: GeometryId) : Selection
+
+    /**
+     * Una habitación está seleccionada.
+     */
+    data class Room(val id: GeometryId) : Selection
+}
