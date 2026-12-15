@@ -603,11 +603,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   releases.
 
 ## Corrección de cuadro informativo y vértices huérfanos (2026-12-15, rama `raw-union-candidate`)
-- **Estado:** cambios implementados en el worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit, sin push, sin
-  fusionar a `main`, sin tag ni release**; no se tocaron `main`, backups ni
-  otros worktrees. No se modificó geometría RAW_UNION, medidas ni identidades
-  válidas. CI oficial pendiente (requiere autorización para commit/push).
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`
+  (worktree `/tmp/opencode/LaserPlan-raw-union-candidate`) en el commit
+  `cc562ccecd4526af736d980fa98eddfaeabca8e5`, verificado en CI oficial run
+  `49657771609` (`success`). El commit documental posterior que registra esta
+  evidencia no fue probado por esa ejecución. **No fusionado a `main`; sin tag
+  ni release.** No se tocaron `main`, backups ni otros worktrees; no se
+  modificó geometría RAW_UNION, medidas ni identidades válidas.
 - **A. Borde superior del cuadro informativo inestable al dibujar rápido:**
   - **Causa raíz:** el `Text(draftLabel)` del panel inferior (`DraftPanel` en
     `EditorScreen.kt`) no tenía `maxLines = 1` ni `softWrap = false`; durante
@@ -652,19 +654,46 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
     estable con anchos de texto variables y que depende únicamente de la altura
     de línea.
 - **Verificación local (diagnóstica, no oficial):** Gradle local no pudo
-  configurar `:app` porque el SDK local no tiene `platforms/android-37.2`
-  (`Failed to find target with hash string 'android-37.2'`). Compilación
-  diagnóstica con Kotlin 2.5.0 de `:geometry` y del código no-UI de `:app`, y
-  ejecución JUnit 4.13.2 de `EditorF2Test`, `DraftInfoLabelPlacementTest` y
-  `EditorViewModelTest`: **28/28 pruebas correctas**. Compilación diagnóstica
-  de `EditorScreen.kt` con Kotlin 2.4.21 y plugin Compose 2.4.21 cacheado:
-  correcta (no sustituye la compilación oficial con Kotlin/Compose 2.5.0 en
-  CI). `git diff --check` correcto.
-- **Auditoría Nemotron 3.5 Super VL 120B del diff:** sin bloqueantes de código
-  en ambas correcciones; recomendó reforzar las pruebas del cuadro informativo,
-  lo que se contrastó con el árbol real y se completó con el test de dependencia
-  de altura. Queda pendiente la auditoría/ejecución CI oficial y la prueba
-  física en dispositivo Android.
+  configurar `:app` porque el SDK local solo tiene `platforms/android-37.0`
+  (el `compileSdk` con `minorApiLevel = 2` exige el hash `android-37.2`); el
+  workflow oficial instala `platforms;android-37.2` sin cambiar versiones.
+  Compilación diagnóstica con Kotlin 2.5.0 de `:geometry` y del código no-UI de
+  `:app`, y ejecución JUnit 4.13.2 de `EditorF2Test`,
+  `DraftInfoLabelPlacementTest` y `EditorViewModelTest`: **28/28 pruebas
+  correctas**. Compilación diagnóstica de `EditorScreen.kt` con Kotlin 2.5.0 +
+  plugin Compose 2.5.0 contra los artefactos del BOM 2026.12.00 (Compose
+  1.13.1, Material3 1.5.0): correcta. `git diff --check` correcto.
+- **Verificación oficial CI (run `49657771609`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-15), commit verificado
+  `cc562ccecd4526af736d980fa98eddfaeabca8e5`, conclusión `success`, job
+  `152947819946` "Build, tests and APK" (21:59:00–22:04:41 UTC).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 5m 8s`, 55 tareas: 54
+  ejecutadas y 1 de caché), sin fallos; sin tareas Release ni artefacto
+  `LaserPlan-release`. Advertencias no bloqueantes preexistentes:
+  `sdkmanager` deprecado, casts/`!!`/conversiones redundantes en tests y
+  `EditorScreen.kt:519-520` (líneas no modificadas), aviso Gradle 9.6.0
+  out-of-date y `libandroidx.graphics.path.so` empaquetada sin strip.
+- **Artefacto `LaserPlan-debug` (run `49657771609`):** ID `16935456563`
+  (13.411.682 bytes en API; digest del zip
+  `sha256:861e266acee44163b12e44fcc34005fd396089a793b993746ac74bcdddfee395`,
+  retención hasta 2026-12-29, no expirado). Descargado por API
+  (`.../artifacts/16935456563/zip`) y por `gh run download`, con APK idéntico
+  por ambas vías (`cmp`): `app-debug.apk` 13.910.133 bytes, SHA-256
+  `e879bd951c8536d68634ce79085cd7b87e51b6d8255bbdc1317a515687d0f56b`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36; firmado como Android Debug (esquema v2,
+  certificado SHA-256
+  `216ddad2a4f71ddb02399a8971434f4699eb683a2d680086dcbe2eccaaa1d010`);
+  incluye los 4 assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
+- **Auditoría Nemotron 3.5 Super VL 120B (commit, CI y APK):** **sin
+  bloqueantes**. Confirmó que `cc562cc` contiene exactamente los 6 archivos
+  revisados sin tocar RAW_UNION/medidas/identidades; que el run `49657771609`
+  corresponde al commit/rama/evento declarados y ejecutó las 4 tareas críticas
+  sin fallos; y que el artefacto `LaserPlan-debug` ID `16935456563`, su digest,
+  el APK y las dos vías de descarga son coherentes. Pendiente la prueba física
+  en dispositivo Android; no fusionado a `main`, sin tags ni releases.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
