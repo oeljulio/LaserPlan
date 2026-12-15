@@ -21,9 +21,12 @@
 > sobre F1/F2 con JTS 1.20.0 encapsulado en `:geometry`, propietarios únicos,
 > `BoundaryLoop.wallIds`, relación de habitaciones, diagnóstico/política de
 > huecos, fallback determinista, caché coherente por revisión y captura
-> atómica snapshot/revisión/resultado. **Sin commit, push ni CI oficial;
-> pendiente auditoría, R8/minificación, Android/dispositivo y licencia
-> EDL/EPL. No se declara RAW_UNION verificada ni F3 completa.**
+> atómica snapshot/revisión/resultado. Commit de código `a89084c`; CI oficial
+> `49541895703` `success` (`:geometry:test`, `:app:testDebugUnitTest`,
+> `lintDebug`, `assembleDebug`; artefacto `LaserPlan-debug` ID 16880054338).
+> **No fusionado a `main`; pendientes R8/minificación release, Android/
+> dispositivo real y licencia EDL/EPL/avisos/tamaño APK. No se declara
+> RAW_UNION verificada ni F3 completa.**
 > Base: auditoría de solo lectura del árbol en `main` (commit `12c1c35`, árbol
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
 
@@ -340,15 +343,18 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 ### F3 — Paredes compartidas, encuentros y habitaciones coherentes (P2)
 
 > **Estado RAW_UNION (2026-12-15, rama `raw-union-candidate`, candidato NO verificado):**
-> base RAW_UNION implementada localmente sobre F1/F2 (JTS 1.20.0 encapsulado en
+> base RAW_UNION implementada sobre F1/F2 (JTS 1.20.0 encapsulado en
 > `:geometry`), con propietarios únicos sin solapes, `BoundaryLoop.wallIds`,
 > relaciones de habitaciones, diagnóstico/política de huecos próximos a uniones,
 > `Success`/`Failure` con fallback determinista, caché por revisión con captura
 > coherente snapshot/revisión/resultado e integración común en
-> `EditorScreen`/`HitTester`/`EditorViewModel`. **CI oficial pendiente; sin
-> commit ni push; pendientes R8/minificación, APK/dispositivo real, licencia
-> EDL/EPL y reglas constructivas de F3 (NOMINAL_SUM, ingletes/biseles,
-> prioridades materiales, encuentros 3D). No declarar F3 cerrada.**
+> `EditorScreen`/`HitTester`/`EditorViewModel`. Commit `a89084c`; CI oficial
+> `49541895703` `success` (`:geometry:test`, `:app:testDebugUnitTest`,
+> `lintDebug`, `assembleDebug`; artefacto ID 16880054338). **No fusionado a
+> `main`; pendientes R8/minificación release, APK/dispositivo real, licencia
+> EDL/EPL/avisos/tamaño APK y reglas constructivas de F3 (NOMINAL_SUM,
+> ingletes/biseles, prioridades materiales, encuentros 3D). No declarar F3
+> cerrada.**
 
 **Objetivo:** topología de vivienda real: esquinas, T, cruz, espesores distintos
 y habitaciones que comparten muros sin corromperse.
@@ -594,10 +600,11 @@ F1 ──────────────────> F4 (anclajes y snap)
 7. **JTS 1.20.0 para RAW_UNION (candidato 2026-12-15 en rama `raw-union-candidate`):**
    aprobado arquitectónicamente RAW_UNION como semántica básica; JTS queda
    encapsulado en `:geometry` mediante adaptador interno, sin exponer tipos
-   JTS fuera del módulo. Licencia dual EPL-2.0/EDL-1.0; pendiente revisión
-   legal, avisos de terceros (`docs/THIRD_PARTY_NOTICES.md`), CI oficial,
-   R8/minificación, APK y dispositivo Android. No se han implementado
-   NOMINAL_SUM, ingletes constructivos, prioridades materiales ni 3D.
+   JTS fuera del módulo. Licencia dual EPL-2.0/EDL-1.0; CI oficial debug
+   `49541895703` superada para `a89084c`, pendientes revisión legal/avisos de
+   terceros (`docs/THIRD_PARTY_NOTICES.md`), R8/minificación, APK release y
+   dispositivo Android. No se han implementado NOMINAL_SUM, ingletes
+   constructivos, prioridades materiales ni 3D.
 
 ## 8. Fuera de alcance (explícito)
 

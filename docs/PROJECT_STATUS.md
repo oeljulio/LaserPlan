@@ -216,13 +216,18 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 
 ## Integración candidata RAW_UNION sobre F1/F2 (2026-12-15, rama `raw-union-candidate`)
 - **Estado:** implementación candidata en worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate`, rama `raw-union-candidate`,
-  creada desde `f1-f2-candidate` HEAD documental
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, rama remota
+  `raw-union-candidate`, commit de código
+  `a89084c908f6c7099cd8102fc98e1c8472ec582e`, creada desde
+  `f1-f2-candidate` HEAD documental
   `571b29981bf6c47ff40469c207de0d187f0aae45` (código F1/F2 verificado
   `1b6671520e6c207fb9a3771ba1e5a148ee847230`, CI F1/F2 `49507709796`
-  `success`). **Sin commit, push, tag ni release; CI oficial pendiente; no se
-  declara RAW_UNION verificada.** El WIP original y la copia congelada
-  permanecen intactos.
+  `success`). **CI oficial del workflow superada para `a89084c`; no fusionado
+  a `main`; sin tag ni release; no se declara RAW_UNION verificada ni F3
+  cerrada porque quedan condiciones obligatorias de `AGENTS.md` (R8/minificación
+  release, dispositivo Android real y revisión legal/licencia EDL/EPL con
+  avisos y tamaño de APK).** El WIP original y la copia congelada permanecen
+  intactos.
 - **Dependencia y aislamiento:** JTS 1.20.0 en `gradle/libs.versions.toml` y
   `geometry/build.gradle.kts` (solo `:geometry`); tipos JTS encapsulados en
   `geometry/jts/JtsOverlayAdapter.kt` (`internal`), sin exposición a `:app`.
@@ -298,23 +303,42 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   error, la caché no se consulta ni modifica, y al recuperarse la resolución se
   publica el estado actual y `Undo` sigue operativo. La prueba adicional hace
   que `WallJoinEditorIntegrationTest` tenga 7 casos.
+- **Verificación oficial CI (RAW_UNION):** GitHub Actions run `49541895703`
+  (`workflow_dispatch`, 2026-12-15), conclusión `success`, job `152533015791`
+  (`Build, tests and APK`, 12:38:58–12:45:27), commit verificado
+  `a89084c908f6c7099cd8102fc98e1c8472ec582e`: `:geometry:test`,
+  `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos
+  (`BUILD SUCCESSFUL in 6m 2s`, 55 tareas: 54 ejecutadas y 1 de caché), sin
+  fallos reportados. Artefacto `LaserPlan-debug` ID `16880054338`
+  (13.396.845 bytes en API; digest
+  `sha256:d3f7e931a438ace4c010d0db3163387a2033f75ce3eed5a675d4d34075ed7750`);
+  APK descargado `app-debug.apk`: 13.885.165 bytes, SHA-256
+  `3786b61a8bab1a801dadef4bd6c3ebcfc2585383331a43ed5f56e99969ff5062`.
+  Frente a F1/F2: artefacto +571.010 bytes (+4,45 %) y APK +573.558 bytes
+  (+4,31 %). Advertencias no bloqueantes: casts/`!!` redundantes en tests y
+  `EditorScreen`, librería nativa `libandroidx.graphics.path.so` empaquetada sin
+  strip, `sdkmanager` deprecado y aviso Gradle 9.6.0 out-of-date. No se
+  ejecutó Gradle local.
 - **Verificación de diagnóstico local (no oficial, sin Gradle):** compilación
   aislada con Kotlin 2.5.0 de la caché y `jts-core-1.20.0` para `:geometry`
   (main y tests) y código no-UI de `:app` (sin `MainActivity`/`EditorScreen`
   Compose); JUnit local **230/230** pruebas de `:geometry` y **87/87** pruebas
   de `:app` correctas, incluidas las 3 pruebas deterministas de concurrencia,
   la prueba del camino `null` de `refresh()` y `WallJoinEditorIntegrationTest`.
-  `EditorScreen`/Compose no se compiló localmente; sigue pendiente la CI
-  oficial Android/Compose. `git diff --check` correcto.
-- **Auditoría final Nemotron del diff (2026-12-15):** **APTO CON CONDICIONES
-  para solicitar CI oficial.** Confirmó el constructor con inyección mínima
-  (`wallJoinCache`/`resolveJoined`), `requireNotNull` inicial, el camino `null`
-  de `refresh()` (conserva snapshot/revisión/resultado, actualiza historial y
-  `errorMessage`), la prueba determinista y la compatibilidad de
-  `MainActivity`/F1/F2. Condiciones: CI oficial completa, R8/minificación,
-  dispositivo Android real y revisión de licencia dual EDL/EPL/tamaño APK de
-  JTS. El diagnóstico local no-Gradle (230/230 y 87/87) no es evidencia
-  oficial; no se declara la rama verificada hasta disponer de CI.
+  `git diff --check` correcto.
+- **Auditoría final Nemotron (2026-12-15):** APTO CON CONDICIONES para solicitar
+  CI (confirmó inyección mínima, `requireNotNull`, camino `null` de `refresh()`,
+  prueba determinista y compatibilidad `MainActivity`/F1/F2); **auditoría del CI
+  oficial: APTO CON CONDICIONES para declarar el CI de RAW_UNION superado**,
+  confirmando tareas sin fallos, warnings no bloqueantes, consistencia del
+  artefacto/APK, ausencia de evidencia de problemas JTS/Android en debug/dex y
+  aumento observado de ~573 KB (~4,3 %) en el APK. Condiciones pendientes:
+  `assembleRelease` con R8/minificación, validación en dispositivo Android real
+  y revisión de licencia dual EDL/EPL/avisos/tamaño APK. Recomendación no
+  bloqueante: limpiar warnings menores.
+- **Nota de alcance:** el run `49541895703` verificó el commit de código
+  `a89084c908f6c7099cd8102fc98e1c8472ec582e`; cualquier commit documental
+  posterior no fue probado por esa ejecución.
 - **Limitaciones y riesgos pendientes:** sin evidencia CI oficial de esta
   rama (`:geometry:test`, `:app:testDebugUnitTest`, `lintDebug`,
   `assembleDebug`), sin R8/minificación, APK release, dispositivo Android real
@@ -465,7 +489,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
-- [RAW_UNION candidato] Integrado en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`, CI 49507709796); incluye atomicidad snapshot/revisión/caché y pruebas deterministas. **Sin commit, push ni CI oficial; pendiente auditoría final y validaciones JTS/Android/R8/licencia/dispositivo.**
+- [RAW_UNION candidato] Commit `a89084c` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI workflow `49541895703` `success` (`:geometry:test`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, artefacto `LaserPlan-debug` ID 16880054338). **No fusionado a `main`; pendientes R8/minificación release, dispositivo Android real y revisión licencia EDL/EPL/avisos/tamaño APK; no declarar RAW_UNION verificada/F3 cerrada.**
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
