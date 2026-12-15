@@ -1,6 +1,7 @@
 package com.personal.laserplan.geometry.edit
 
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -8,6 +9,9 @@ import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.Segment
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
+import com.personal.laserplan.geometry.WallJoinGeometry
+import com.personal.laserplan.geometry.WallJoinResolver
+import com.personal.laserplan.geometry.WallJoinResult
 import com.personal.laserplan.geometry.WallOpeningElement
 
 /**
@@ -45,25 +49,69 @@ object HitTester {
     }
 
     /**
-     * Comprueba si un punto está cerca de una pared (a lo largo del eje).
-     * La distancia se mide al eje de la pared, no al contorno completo.
+     * Comprueba si un punto está dentro o cerca de una pared usando la misma
+     * geometría derivada RAW_UNION que consume el renderizado.
+     *
+     * Si [joinResult] se proporciona, se usa exactamente ese resultado; si no,
+     * se resuelve la unión del snapshot actual. En caso de fallo se usa el
+     * fallback determinista incluido en [WallJoinResult.Failure].
+     *
+     * En fronteras o regiones ambiguas se prefiere coincidencia exacta y, si
+     * varias paredes cumplen, se desempata por ID estable. Para proximidad se
+     * elige la distancia mínima al contorno y, a igualdad, el ID menor.
      */
     fun hitWall(
         model: GeometryModel,
         point: Point2D,
-        toleranceMm: Double
+        toleranceMm: Double,
+        joinResult: WallJoinResult? = null
     ): GeometryHit.Wall? {
         val snapshot = model.snapshot()
-        val walls = snapshot.values.filterIsInstance<WallElement>()
+        val walls = snapshot.values
+            .filterIsInstance<WallElement>()
+            .sortedBy { it.id.value }
+        val result = joinResult ?: WallJoinResolver.resolve(snapshot)
+        val joinGeometry: WallJoinGeometry = when (result) {
+            is WallJoinResult.Success -> result.geometry
+            is WallJoinResult.Failure -> result.fallback
+        }
 
+        // 1. Coincidencia exacta en la región propietaria (incluye borde).
         for (wall in walls) {
-            val dist = PlanGeometry.distancePointToSegment(point, wall.axis)
-            if (dist <= wall.thicknessMm / 2.0 + toleranceMm) {
-                return GeometryHit.Wall(wall.id)
+            val outline = joinGeometry.outlineFor(wall.id)
+            if (outline != null && outline.polygons.isNotEmpty()) {
+                if (outline.contains(point)) return GeometryHit.Wall(wall.id)
+            } else if (outline == null) {
+                // Pared sin geometría derivada (p. ej. oculta): conservar el
+                // criterio histórico de distancia al eje.
+                val distance = PlanGeometry.distancePointToSegment(point, wall.axis)
+                if (distance <= wall.thicknessMm / 2.0) {
+                    return GeometryHit.Wall(wall.id)
+                }
             }
         }
 
-        return null
+        // 2. Proximidad al contorno del propietario o al eje si no hay contorno.
+        var bestWallId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (wall in walls) {
+            val outline = joinGeometry.outlineFor(wall.id)
+            val distance = if (outline != null && outline.polygons.isNotEmpty()) {
+                outline.distanceToBoundary(point)
+            } else if (outline == null) {
+                PlanGeometry.distancePointToSegment(point, wall.axis) - wall.thicknessMm / 2.0
+            } else {
+                Double.POSITIVE_INFINITY
+            }
+            if (distance <= toleranceMm &&
+                (distance < bestDistance ||
+                    (distance == bestDistance && bestWallId != null && wall.id.value < bestWallId.value))
+            ) {
+                bestDistance = distance
+                bestWallId = wall.id
+            }
+        }
+        return bestWallId?.let { GeometryHit.Wall(it) }
     }
 
     /**
@@ -99,16 +147,24 @@ object HitTester {
         toleranceMm: Double
     ): GeometryHit.Opening? {
         val snapshot = model.snapshot()
-        val openings = snapshot.values.filterIsInstance<WallOpeningElement>()
+        val openings = snapshot.values
+            .filterIsInstance<WallOpeningElement>()
+            .sortedBy { it.id.value }
 
+        var bestId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
         for (opening in openings) {
             val dist = PlanGeometry.distancePointToSegment(point, opening.placement)
-            if (dist <= toleranceMm) {
-                return GeometryHit.Opening(opening.id)
+            if (dist <= toleranceMm &&
+                (dist < bestDistance ||
+                    (dist == bestDistance && bestId != null && opening.id.value < bestId.value))
+            ) {
+                bestDistance = dist
+                bestId = opening.id
             }
         }
 
-        return null
+        return bestId?.let { GeometryHit.Opening(it) }
     }
 
     /**
@@ -168,7 +224,8 @@ object HitTester {
     fun hit(
         model: GeometryModel,
         world: Point2D,
-        toleranceMm: Double
+        toleranceMm: Double,
+        joinResult: WallJoinResult? = null
     ): GeometryHit {
         // Prioridad vértice
         hitVertex(model, world, toleranceMm)?.let { return it }
@@ -177,7 +234,7 @@ object HitTester {
         hitOpening(model, world, toleranceMm)?.let { return it }
 
         // Prioridad pared
-        hitWall(model, world, toleranceMm)?.let { return it }
+        hitWall(model, world, toleranceMm, joinResult)?.let { return it }
 
         // Prioridad círculo (elemento no topológico visible)
         hitCircle(model, world, toleranceMm)?.let { return it }

@@ -214,6 +214,115 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   aviso de librería nativa no strip y Gradle 9.6.0 out-of-date.
   No se ejecutó Gradle local.
 
+## Integración candidata RAW_UNION sobre F1/F2 (2026-12-15, rama `raw-union-candidate`)
+- **Estado:** implementación candidata en worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, rama `raw-union-candidate`,
+  creada desde `f1-f2-candidate` HEAD documental
+  `571b29981bf6c47ff40469c207de0d187f0aae45` (código F1/F2 verificado
+  `1b6671520e6c207fb9a3771ba1e5a148ee847230`, CI F1/F2 `49507709796`
+  `success`). **Sin commit, push, tag ni release; CI oficial pendiente; no se
+  declara RAW_UNION verificada.** El WIP original y la copia congelada
+  permanecen intactos.
+- **Dependencia y aislamiento:** JTS 1.20.0 en `gradle/libs.versions.toml` y
+  `geometry/build.gradle.kts` (solo `:geometry`); tipos JTS encapsulados en
+  `geometry/jts/JtsOverlayAdapter.kt` (`internal`), sin exposición a `:app`.
+  `GeometryTolerances` incorpora `JOIN_BOUNDARY_MATCH_MM` y
+  `JOIN_OPENING_COVERAGE_EPSILON`.
+- **Motor y API (`WallJoinGeometry.kt`, `WallJoinCache.kt`, `JtsOverlayAdapter.kt`):**
+  - `WallPolygon`, `WallOutline`, `BoundaryLoop(points, isHole, wallIds)`,
+    `RoomWallRelation`, `WallJoinDiagnostic`/`WallJoinDiagnosticCode`,
+    `OpeningJoinPolicy` (`DIAGNOSE`/`FAIL`), `WallJoinOptions` y
+    `WallJoinResult.Success/Failure`.
+  - `WallJoinResolver.resolve(snapshot, options)` es puro: unión sólida
+    RAW_UNION de perfiles rectangulares (sin NOMINAL_SUM, ingletes
+    constructivos, biseles ni prioridades de materiales); propietarios únicos
+    disjuntos con orden espesor desc, longitud desc, ID; overlay robusto
+    flotante por defecto o rejilla fija explícita; validación de salida y
+    errores; diagnóstico de huecos próximos a uniones por cobertura de huella
+    (ancho×espesor) con `DIAGNOSE` por defecto y `FAIL` explícito; `Failure`
+    con diagnóstico y fallback determinista de perfiles crudos; `unionAreaMm2`
+    y `roomRelations`; nunca modifica el modelo ni el historial.
+  - `UNATTRIBUTED_BOUNDARY` rechaza fronteras total o parcialmente sin
+    propietario sin asignación arbitraria; `EMPTY_WALL_REGION`,
+    `INVALID_INPUT`, `INVALID_PRECISION`, `INVALID_OPTIONS`, `OVERLAY_FAILED`
+    e `INVALID_OUTPUT_GEOMETRY` se diagnostican con fallback determinista.
+  - **Atomicidad de estado y caché:** `WallJoinSnapshot(snapshot, revision,
+    result)` y `WallJoinCache.resolveConsistent(model)` capturan snapshot y
+    revisión mediante lecturas verificadas (`before == after`) con reintentos,
+    calculan exclusivamente sobre ese snapshot, comprueban que la revisión no
+    cambió durante el cálculo y solo entonces devuelven el resultado asociado
+    a esa revisión. `EditorViewModel` usa este resultado coherente en
+    inicialización y `refresh()`; si la revisión no es estable no publica un
+    resultado obsoleto (conserva el último estado coherente y notifica error)
+    y la caché nunca asocia un resultado a una clave incorrecta.
+  - No se implementaron NOMINAL_SUM, ingletes constructivos, biseles,
+    prioridades materiales ni 3D.
+- **Integración app:** `EditorUiState` incorpora `planRevision` y
+  `wallJoinResult`; `EditorViewModel` pasa el resultado coherente a
+  `HitTester`; `EditorScreen` consume la misma geometría derivada para
+  relleno/trazo/referencias/selección y muestra diagnósticos/fallback sin
+  ocultar errores. `WallJoinUiPresentation.kt` separa la información de
+  presentación pura (`isFallback`, banner y diagnósticos); en fallback el
+  render usa relleno diferenciado, trazo rojo discontinuo y banner
+  `FALLBACK: ...`, sin presentar perfiles crudos como unión correcta.
+  `HitTester.hit/hitWall` aceptan el resultado precomputado y usan propietarios
+  únicos con desempate determinista por ID; `hitOpening` desempata por
+  distancia e ID; se conservan `Selection.Circle`, `GeometryHit.Circle` y
+  `hitCircle` de F2.
+- **Pruebas RAW_UNION añadidas:** `WallJoinGeometryTest` (16),
+  `WallJoinHitTesterTest` (6), `WallJoinModelIntegrationTest` (21, incluidas
+  3 pruebas deterministas nuevas de captura/cálculo concurrente) y
+  `WallJoinEditorIntegrationTest` (7): RAW_UNION, Y/agudos/casi paralelos,
+  anillo, regiones desconectadas, determinismo, transformaciones/IDs, precisión
+  fija/inválida, habitaciones (2/3/4/L), alturas, huecos normales/cercanos,
+  pared dividida por cruces, política DIAGNOSE/FAIL con fallback, `moveVertex`
+  real, rollback, caché por revisión y concurrencia determinista, frontera sin
+  propietario, 200 paredes + 50 huecos, HitTester, presentación de fallback y
+  undo/redo en ViewModel.
+- **Investigación y validación previas (contexto histórico, prototipos aislados):**
+  la comparativa de algoritmos midió fallos de cobertura/solapes del resolver
+  local frente a la unión booleana robusta JTS; la validación en 7 escenarios
+  reales verificó `snapshot_unchanged`, propietarios sin solapes, atribución de
+  aristas 100 %, contornos de habitación estables y la limitación de huecos
+  próximos a uniones (huella dentro del propietario en fracciones 0,659–0,922
+  en 5 huecos). El benchmark JVM aislado (200 paredes + 50 huecos) midió ~58 ms
+  para atribución localizada; no es benchmark Android ni de 60 fps. La
+  evidencia D8/R8 aislada previa no sustituye la validación oficial Android.
+- **Prueba de fallo de captura en ViewModel (2026-12-15):** añadida
+  `refreshConservaEstadoYReportaErrorCuandoResolverDevuelveNull` en
+  `WallJoinEditorIntegrationTest`, con el punto de inyección mínimo
+  `resolveJoined`/`wallJoinCache` en `EditorViewModel`. Cuando la resolución
+  coherente devuelve `null`, la prueba verifica que se conservan
+  `planSnapshot`, `planRevision` y la misma instancia `wallJoinResult`, se
+  mantiene la coherencia del historial (`canUndo`/etiqueta), se comunica el
+  error, la caché no se consulta ni modifica, y al recuperarse la resolución se
+  publica el estado actual y `Undo` sigue operativo. La prueba adicional hace
+  que `WallJoinEditorIntegrationTest` tenga 7 casos.
+- **Verificación de diagnóstico local (no oficial, sin Gradle):** compilación
+  aislada con Kotlin 2.5.0 de la caché y `jts-core-1.20.0` para `:geometry`
+  (main y tests) y código no-UI de `:app` (sin `MainActivity`/`EditorScreen`
+  Compose); JUnit local **230/230** pruebas de `:geometry` y **87/87** pruebas
+  de `:app` correctas, incluidas las 3 pruebas deterministas de concurrencia,
+  la prueba del camino `null` de `refresh()` y `WallJoinEditorIntegrationTest`.
+  `EditorScreen`/Compose no se compiló localmente; sigue pendiente la CI
+  oficial Android/Compose. `git diff --check` correcto.
+- **Auditoría final Nemotron del diff (2026-12-15):** **APTO CON CONDICIONES
+  para solicitar CI oficial.** Confirmó el constructor con inyección mínima
+  (`wallJoinCache`/`resolveJoined`), `requireNotNull` inicial, el camino `null`
+  de `refresh()` (conserva snapshot/revisión/resultado, actualiza historial y
+  `errorMessage`), la prueba determinista y la compatibilidad de
+  `MainActivity`/F1/F2. Condiciones: CI oficial completa, R8/minificación,
+  dispositivo Android real y revisión de licencia dual EDL/EPL/tamaño APK de
+  JTS. El diagnóstico local no-Gradle (230/230 y 87/87) no es evidencia
+  oficial; no se declara la rama verificada hasta disponer de CI.
+- **Limitaciones y riesgos pendientes:** sin evidencia CI oficial de esta
+  rama (`:geometry:test`, `:app:testDebugUnitTest`, `lintDebug`,
+  `assembleDebug`), sin R8/minificación, APK release, dispositivo Android real
+  ni benchmark Android; revisión legal de licencia dual EDL/EPL y avisos en
+  APK pendiente; JTS contiene clases AWT/XML no usadas por el overlay que
+  deben validarse en Android/R8; el modelo no impide colocar huecos en zona de
+  unión (solo diagnóstico/FAIL del motor); no se inició F3 ni fases posteriores.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.
@@ -356,6 +465,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
+- [RAW_UNION candidato] Integrado en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`, CI 49507709796); incluye atomicidad snapshot/revisión/caché y pruebas deterministas. **Sin commit, push ni CI oficial; pendiente auditoría final y validaciones JTS/Android/R8/licencia/dispositivo.**
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.

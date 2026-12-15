@@ -1,0 +1,662 @@
+package com.personal.laserplan.geometry
+
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * Pruebas del motor RAW_UNION: unión sólida de perfiles, propietarios únicos,
+ * contornos atribuidos, determinismo, invariancia y precisión explícita.
+ */
+class WallJoinGeometryTest {
+
+    private fun resolveSuccess(
+        snapshot: Map<GeometryId, GeometryElement>,
+        options: WallJoinOptions = WallJoinOptions()
+    ): WallJoinGeometry {
+        val result = WallJoinResolver.resolve(snapshot, options)
+        assertTrue(
+            result is WallJoinResult.Success,
+            "Se esperaba Success, obtenido: $result"
+        )
+        return (result as WallJoinResult.Success).geometry
+    }
+
+    private fun rawAreaOf(snapshot: Map<GeometryId, GeometryElement>, wallId: GeometryId): Double {
+        val wall = snapshot[wallId] as WallElement
+        return wall.lengthMm * wall.thicknessMm
+    }
+
+    private fun signedDoubleArea(points: List<Point2D>): Double {
+        var sum = 0.0
+        for (i in points.indices) {
+            val j = (i + 1) % points.size
+            sum += points[i].x * points[j].y - points[j].x * points[i].y
+        }
+        return sum
+    }
+
+    private fun assertInvariants(
+        snapshot: Map<GeometryId, GeometryElement>,
+        geometry: WallJoinGeometry
+    ) {
+        val visibleWalls = snapshot.values.filterIsInstance<WallElement>().filter { it.visible }
+        assertEquals(visibleWalls.size, geometry.outlines.size, "Debe haber un outline por pared visible")
+        assertEquals(
+            visibleWalls.map { it.id }.toSet(),
+            geometry.outlines.map { it.wallId }.toSet(),
+            "Deben conservarse todos los wallId"
+        )
+        val unionArea = assertNotNull(geometry.unionAreaMm2, "Success debe exponer unionAreaMm2")
+        assertEquals(unionArea, geometry.totalAreaMm2, 1e-2, "Suma de propietarios = área de unión")
+        assertFalse(geometry.isFallback, "Success no debe ser fallback")
+        for (outline in geometry.outlines) {
+            val rawArea = rawAreaOf(snapshot, outline.wallId)
+            assertTrue(
+                outline.areaMm2() <= rawArea + 1e-3,
+                "El propietario ${outline.wallId} excede su perfil crudo: ${outline.areaMm2()} > $rawArea"
+            )
+            for (polygon in outline.polygons) {
+                assertTrue(polygon.areaMm2() >= 0.0)
+                assertTrue(
+                    signedDoubleArea(polygon.exterior) > 0.0,
+                    "El exterior de ${outline.wallId} debe ser CCW"
+                )
+                for (hole in polygon.holes) {
+                    assertTrue(
+                        signedDoubleArea(hole) < 0.0,
+                        "Los agujeros de ${outline.wallId} deben ser CW"
+                    )
+                }
+            }
+        }
+        assertTrue(geometry.boundaryLoops.isNotEmpty(), "Debe haber contornos de unión")
+        for (loop in geometry.boundaryLoops) {
+            assertTrue(loop.points.size >= 3)
+            assertTrue(loop.wallIds.isNotEmpty(), "Cada bucle debe tener al menos una pared propietaria")
+        }
+        // Todos los bucles referencian paredes existentes.
+        val wallIds = visibleWalls.map { it.id }.toSet()
+        for (loop in geometry.boundaryLoops) {
+            assertTrue(loop.wallIds.all { it in wallIds })
+        }
+    }
+
+    @Test
+    fun tExacta200_100_200RecortaRamaYConservaPropietarios() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        val branchId = FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1500.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertEquals(1, geometry.boundaryLoops.size)
+        assertEquals(1, geometry.boundaryLoops.count { !it.isHole })
+        assertEquals(710_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(710_000.0, geometry.totalAreaMm2, 0.1)
+        assertEquals(3, geometry.outlines.size)
+        val branch = geometry.outlineFor(branchId)!!
+        assertTrue(branch.polygons.isNotEmpty())
+        assertTrue(branch.polygons.flatMap { it.exterior }.all { it.y >= 100.0 - 1e-6 })
+        assertEquals(1100.0 * 100.0, branch.areaMm2(), 0.1)
+        assertTrue(geometry.diagnostics.isEmpty())
+    }
+
+    @Test
+    fun cruzDeEspesoresDistintosEsValidaYSinSolapes() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1500.0, -1000.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertEquals(1, geometry.boundaryLoops.size)
+        assertEquals(800_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(4, geometry.outlines.size)
+    }
+
+    @Test
+    fun yDeTresRamasRellenaElCentroSinHueco() {
+        val model = GeometryModel()
+        fun polar(len: Double, deg: Double): Point2D {
+            val r = Math.toRadians(deg)
+            return Point2D(len * cos(r), len * sin(r))
+        }
+        val c = Point2D(0.0, 0.0)
+        FloorPlan.createWallAt(model, c, polar(1200.0, 0.0), 200.0)
+        FloorPlan.createWallAt(model, c, polar(1200.0, 120.0), 200.0)
+        FloorPlan.createWallAt(model, c, polar(1200.0, 240.0), 200.0)
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertEquals(702_679.507, geometry.unionAreaMm2!!, 0.5)
+        assertEquals(3, geometry.outlines.size)
+        assertEquals(1, geometry.boundaryLoops.size)
+        assertTrue(geometry.boundaryLoops.single().wallIds.size >= 2)
+        // El centro debe estar cubierto por algún propietario (no queda hueco).
+        assertTrue(geometry.outlines.any { it.contains(Point2D(0.0, 0.0)) })
+    }
+
+    @Test
+    fun yConAngulosDesigualesEsValida() {
+        val model = GeometryModel()
+        fun polar(len: Double, deg: Double): Point2D {
+            val r = Math.toRadians(deg)
+            return Point2D(len * cos(r), len * sin(r))
+        }
+        val c = Point2D(0.0, 0.0)
+        FloorPlan.createWallAt(model, c, polar(1400.0, 0.0), 200.0)
+        FloorPlan.createWallAt(model, c, polar(1100.0, 100.0), 200.0)
+        FloorPlan.createWallAt(model, c, polar(900.0, 240.0), 200.0)
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertEquals(662_195.8, geometry.unionAreaMm2!!, 0.5)
+        assertEquals(1, geometry.boundaryLoops.size)
+    }
+
+    @Test
+    fun lConEspesoresDistintosSigueSemanticaRawUnion() {
+        val model = GeometryModel()
+        val hId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1500.0, 0.0), 200.0)
+        val vId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(0.0, 1200.0), 100.0)
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        // RAW_UNION: suma nominal 420000 menos solape de esquina 5000.
+        assertEquals(415_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(415_000.0, geometry.totalAreaMm2, 0.1)
+        assertEquals(1, geometry.boundaryLoops.size)
+        assertEquals(setOf(hId, vId), geometry.boundaryLoops.single().wallIds)
+        assertNotNull(geometry.outlineFor(hId))
+        assertNotNull(geometry.outlineFor(vId))
+    }
+
+    @Test
+    fun angulosAgudosYCasiParalelosSonValidosSinSolapes() {
+        fun twoWallModel(angleDeg: Double, name: String): GeometryModel {
+            val model = GeometryModel()
+            fun polar(len: Double, deg: Double): Point2D {
+                val r = Math.toRadians(deg)
+                return Point2D(len * cos(r), len * sin(r))
+            }
+            FloorPlan.createWallAt(model, Point2D(0.0, 0.0), polar(1500.0, 0.0), 200.0)
+            FloorPlan.createWallAt(model, Point2D(0.0, 0.0), polar(1200.0, angleDeg), 200.0)
+            return model
+        }
+        val expected = mapOf(15.0 to 464_042.5, 5.0 to 362_970.9, 1.0 to 312_636.6, 0.1 to 301_265.2)
+        for ((angle, area) in expected) {
+            val model = twoWallModel(angle, "angle=$angle")
+            val snapshot = model.snapshot()
+            val geometry = resolveSuccess(snapshot)
+            assertInvariants(snapshot, geometry)
+            assertEquals(area, geometry.unionAreaMm2!!, 0.5, "ángulo $angle")
+        }
+    }
+
+    @Test
+    fun longitudesAsimetricasYRegionesDesconectadas() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(-300.0, 50.0), Point2D(-700.0, 50.0), 200.0)
+        FloorPlan.createWallAt(model, Point2D(-300.0, 50.0), Point2D(2100.0, 50.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(-300.0, 50.0)),
+            WallAnchor.NewPoint(Point2D(-300.0, 950.0)),
+            thicknessMm = 100.0
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertEquals(640_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(1, geometry.boundaryLoops.size)
+
+        val disconnected = GeometryModel()
+        FloorPlan.createWallAt(disconnected, Point2D(0.0, 0.0), Point2D(1000.0, 0.0), 200.0)
+        FloorPlan.createWallAt(disconnected, Point2D(0.0, 600.0), Point2D(1000.0, 600.0), 100.0)
+        val discSnapshot = disconnected.snapshot()
+        val discGeometry = resolveSuccess(discSnapshot)
+        assertInvariants(discSnapshot, discGeometry)
+        assertEquals(300_000.0, discGeometry.unionAreaMm2!!, 0.1)
+        assertEquals(2, discGeometry.boundaryLoops.size)
+        assertTrue(discGeometry.boundaryLoops.all { !it.isHole })
+    }
+
+    @Test
+    fun anilloConservaHuecoInteriorYContornosAtribuidos() {
+        val model = GeometryModel()
+        FloorPlan.createRectangle(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(1000.0, 1000.0),
+            thicknessMm = 200.0,
+            createRoom = false
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertEquals(760_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(4, geometry.outlines.size)
+        assertEquals(2, geometry.boundaryLoops.size)
+        assertEquals(1, geometry.boundaryLoops.count { it.isHole })
+        assertEquals(1, geometry.boundaryLoops.count { !it.isHole })
+        assertTrue(geometry.boundaryLoops.all { it.wallIds.isNotEmpty() })
+    }
+
+    @Test
+    fun resolucionEsDeterminista() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1000.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1000.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val snapshot = model.snapshot()
+        val first = resolveSuccess(snapshot)
+        val second = resolveSuccess(snapshot)
+        assertEquals(first, second)
+    }
+
+    @Test
+    fun ejesInvertidosYOrdenDeMapaNoAlteranResultado() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1000.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1000.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val original = model.snapshot()
+        val baseline = resolveSuccess(original)
+
+        val reversed = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in original.entries.reversed()) {
+            reversed[id] = when (element) {
+                is WallElement -> element.copy(
+                    startVertexId = element.endVertexId,
+                    endVertexId = element.startVertexId,
+                    axis = Segment(element.axis.end, element.axis.start)
+                )
+                else -> element
+            }
+        }
+        val variant = resolveSuccess(reversed)
+        assertEquals(baseline.unionAreaMm2!!, variant.unionAreaMm2!!, 0.1)
+        assertEquals(baseline.totalAreaMm2, variant.totalAreaMm2, 0.1)
+        for (outline in baseline.outlines) {
+            assertEquals(
+                outline.areaMm2(),
+                variant.outlineFor(outline.wallId)!!.areaMm2(),
+                0.1,
+                "Área de propietario debe conservarse con ejes invertidos: ${outline.wallId}"
+            )
+        }
+        assertEquals(
+            baseline.boundaryLoops.map { it.wallIds },
+            variant.boundaryLoops.map { it.wallIds }
+        )
+    }
+
+    @Test
+    fun idsReasignadosConservanRegionYReferencias() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1000.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1000.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val original = model.snapshot()
+        val baseline = resolveSuccess(original)
+        val wallIds = original.values.filterIsInstance<WallElement>().map { it.id }
+        val remap = wallIds.mapIndexed { index, id -> id to GeometryId("remapped_${wallIds.size - index}") }.toMap()
+        val renamed = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in original) {
+            when (element) {
+                is WallElement -> {
+                    val newId = remap.getValue(id)
+                    renamed[newId] = element.copy(id = newId)
+                }
+                else -> renamed[id] = element
+            }
+        }
+        val variant = resolveSuccess(renamed)
+        assertEquals(baseline.unionAreaMm2!!, variant.unionAreaMm2!!, 0.1)
+        assertEquals(baseline.totalAreaMm2, variant.totalAreaMm2, 0.1)
+        assertEquals(remap.values.toSet(), variant.outlines.map { it.wallId }.toSet())
+    }
+
+    @Test
+    fun rotacionYTraslacionConservanAreasYPropietarios() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1500.0, 0.0), 200.0)
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(0.0, 1200.0), 100.0)
+        val original = model.snapshot()
+        val baseline = resolveSuccess(original)
+
+        val angle = Math.toRadians(37.0)
+        val cosA = cos(angle)
+        val sinA = sin(angle)
+        fun transform(p: Point2D): Point2D = Point2D(
+            p.x * cosA - p.y * sinA + 1000.0,
+            p.x * sinA + p.y * cosA - 500.0
+        )
+        val rotated = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in original) {
+            rotated[id] = when (element) {
+                is VertexElement -> element.copy(position = transform(element.position))
+                is WallElement -> {
+                    val start = transform(element.axis.start)
+                    val end = transform(element.axis.end)
+                    element.copy(axis = Segment(start, end))
+                }
+                else -> element
+            }
+        }
+        val variant = resolveSuccess(rotated)
+        assertEquals(baseline.unionAreaMm2!!, variant.unionAreaMm2!!, 0.5)
+        assertEquals(baseline.totalAreaMm2, variant.totalAreaMm2, 0.5)
+        for (outline in baseline.outlines) {
+            assertEquals(
+                outline.areaMm2(),
+                variant.outlineFor(outline.wallId)!!.areaMm2(),
+                0.5
+            )
+        }
+    }
+
+    @Test
+    fun atribucionIndependienteDeEjesOrdenEIdsConservaGeometriaYHuecos() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        val branchId = FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1500.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val openingId = FloorPlan.addOpening(
+            model,
+            branchId,
+            OpeningType.DOOR,
+            400.0,
+            300.0,
+            2100.0,
+            WallFace.LEFT
+        )
+        val original = model.snapshot()
+        val baseline = resolveSuccess(original)
+        assertInvariants(original, baseline)
+        val baselineOpening = original.getValue(openingId) as WallOpeningElement
+        val baselineAreas = baseline.outlines.associate { it.wallId to it.areaMm2() }
+        val baselineRawProfiles = original.values
+            .filterIsInstance<WallElement>()
+            .associate { it.id to it.lengthMm * it.thicknessMm }
+
+        // 1. Sentido de ejes invertido + orden de mapa invertido (mismos IDs).
+        val wallElements = original.values.filterIsInstance<WallElement>().associateBy { it.id }
+        val reversed = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in original.entries.reversed()) {
+            reversed[id] = when (element) {
+                is WallElement -> element.copy(
+                    startVertexId = element.endVertexId,
+                    endVertexId = element.startVertexId,
+                    axis = Segment(element.axis.end, element.axis.start)
+                )
+                is WallOpeningElement -> {
+                    val wall = wallElements.getValue(element.wallId)
+                    val reversedWall = wall.copy(
+                        startVertexId = wall.endVertexId,
+                        endVertexId = wall.startVertexId,
+                        axis = Segment(wall.axis.end, wall.axis.start)
+                    )
+                    val newOffset = reversedWall.lengthMm -
+                        element.offsetFromStartMm - element.widthMm
+                    element.copy(
+                        offsetFromStartMm = newOffset,
+                        placement = PlanGeometry.openingSpan(reversedWall, newOffset, element.widthMm),
+                        referenceFace = if (element.referenceFace == WallFace.LEFT) {
+                            WallFace.RIGHT
+                        } else {
+                            WallFace.LEFT
+                        }
+                    )
+                }
+                else -> element
+            }
+        }
+        val reversedGeometry = resolveSuccess(reversed)
+        val reversedOpening = reversed.getValue(openingId) as WallOpeningElement
+        assertEquals(baseline.unionAreaMm2!!, reversedGeometry.unionAreaMm2!!, 0.1)
+        assertEquals(baseline.totalAreaMm2, reversedGeometry.totalAreaMm2, 0.1)
+        assertEquals(baseline.boundaryLoops.size, reversedGeometry.boundaryLoops.size)
+        for ((wallId, area) in baselineAreas) {
+            assertEquals(area, reversedGeometry.outlineFor(wallId)!!.areaMm2(), 0.1)
+        }
+        assertEquals(
+            setOf(baselineOpening.placement.start, baselineOpening.placement.end),
+            setOf(reversedOpening.placement.start, reversedOpening.placement.end)
+        )
+        assertEquals(baselineOpening.widthMm, reversedOpening.widthMm)
+        assertEquals(baselineOpening.heightMm, reversedOpening.heightMm)
+        assertEquals(original, model.snapshot())
+
+        // 2. Orden del mapa invertido sin cambiar ejes: resultado determinista.
+        val reordered = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in original.entries.reversed()) reordered[id] = element
+        val reorderedGeometry = resolveSuccess(reordered)
+        assertEquals(baseline.unionAreaMm2!!, reorderedGeometry.unionAreaMm2!!, 0.1)
+        for ((wallId, area) in baselineAreas) {
+            assertEquals(area, reorderedGeometry.outlineFor(wallId)!!.areaMm2(), 0.1)
+        }
+
+        // 3. IDs reasignados (simula orden de creación distinto): misma superficie
+        // física, propietarios y huella del hueco.
+        val oldIds = original.values.filterIsInstance<WallElement>().map { it.id }.sortedBy { it.value }
+        val remap = oldIds.mapIndexed { index, id ->
+            id to GeometryId("created_${oldIds.size - index}")
+        }.toMap()
+        val renamed = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in original.entries.reversed()) {
+            when (element) {
+                is WallElement -> {
+                    val newId = remap.getValue(id)
+                    renamed[newId] = element.copy(id = newId)
+                }
+                is WallOpeningElement -> renamed[id] = element.copy(
+                    wallId = remap.getValue(element.wallId)
+                )
+                else -> renamed[id] = element
+            }
+        }
+        val renamedGeometry = resolveSuccess(renamed)
+        assertEquals(baseline.unionAreaMm2!!, renamedGeometry.unionAreaMm2!!, 0.1)
+        assertEquals(baseline.totalAreaMm2, renamedGeometry.totalAreaMm2, 0.1)
+        assertEquals(baseline.boundaryLoops.size, renamedGeometry.boundaryLoops.size)
+        for ((oldId, newId) in remap) {
+            assertEquals(baselineAreas.getValue(oldId), renamedGeometry.outlineFor(newId)!!.areaMm2(), 0.1)
+            val wall = original.getValue(oldId) as WallElement
+            assertEquals(baselineRawProfiles.getValue(oldId), wall.lengthMm * wall.thicknessMm, 1e-9)
+        }
+        val renamedOpening = renamed.getValue(openingId) as WallOpeningElement
+        assertEquals(remap.getValue(baselineOpening.wallId), renamedOpening.wallId)
+        assertEquals(baselineOpening.placement.start, renamedOpening.placement.start)
+        assertEquals(baselineOpening.placement.end, renamedOpening.placement.end)
+        assertEquals(baselineOpening.offsetFromStartMm, renamedOpening.offsetFromStartMm)
+        assertEquals(baselineOpening.widthMm, renamedOpening.widthMm)
+        assertEquals(baselineOpening.heightMm, renamedOpening.heightMm)
+        assertEquals(baselineOpening.referenceFace, renamedOpening.referenceFace)
+        assertEquals(original, model.snapshot())
+    }
+
+    @Test
+    fun empateSimetricoCambiaAtribucionPeroNoUnionFisicaNiHuecos() {
+        fun polar(len: Double, deg: Double): Point2D {
+            val r = Math.toRadians(deg)
+            return Point2D(len * cos(r), len * sin(r))
+        }
+        val c = GeometryId("c")
+        val e0 = GeometryId("e0")
+        val e1 = GeometryId("e1")
+        val e2 = GeometryId("e2")
+        val cPos = Point2D(0.0, 0.0)
+        val vertices = mapOf(
+            c to VertexElement(c, cPos),
+            e0 to VertexElement(e0, polar(1200.0, 0.0)),
+            e1 to VertexElement(e1, polar(1200.0, 120.0)),
+            e2 to VertexElement(e2, polar(1200.0, 240.0))
+        )
+        fun wall(id: String, end: GeometryId, endPos: Point2D): WallElement =
+            WallElement(
+                id = GeometryId(id),
+                startVertexId = c,
+                endVertexId = end,
+                thicknessMm = 200.0,
+                axis = Segment(cPos, endPos)
+            )
+        val w0 = wall("w0", e0, vertices.getValue(e0).position)
+        val w1 = wall("w1", e1, vertices.getValue(e1).position)
+        val w2 = wall("w2", e2, vertices.getValue(e2).position)
+        val openingId = GeometryId("op")
+        val opening = WallOpeningElement(
+            id = openingId,
+            wallId = w0.id,
+            type = OpeningType.WINDOW,
+            offsetFromStartMm = 500.0,
+            widthMm = 300.0,
+            heightMm = 1200.0,
+            referenceFace = WallFace.LEFT,
+            placement = PlanGeometry.openingSpan(w0, 500.0, 300.0)
+        )
+        val original = LinkedHashMap<GeometryId, GeometryElement>()
+        original.putAll(vertices)
+        original[w0.id] = w0
+        original[w1.id] = w1
+        original[w2.id] = w2
+        original[openingId] = opening
+        val originalCopy = LinkedHashMap(original)
+        val baseline = resolveSuccess(original)
+        assertInvariants(original, baseline)
+        val baselineRawArea = w0.lengthMm * w0.thicknessMm
+
+        // Reasignación cíclica de IDs: cambia el orden provisional de propietarios.
+        val cycle = mapOf(w0.id to w1.id, w1.id to w2.id, w2.id to w0.id)
+        val renamed = LinkedHashMap<GeometryId, GeometryElement>()
+        renamed[c] = vertices.getValue(c)
+        renamed[e0] = vertices.getValue(e0)
+        renamed[e1] = vertices.getValue(e1)
+        renamed[e2] = vertices.getValue(e2)
+        for (old in listOf(w0, w1, w2)) {
+            val newId = cycle.getValue(old.id)
+            renamed[newId] = old.copy(id = newId)
+        }
+        renamed[openingId] = opening.copy(wallId = cycle.getValue(opening.wallId))
+        val variant = resolveSuccess(renamed)
+        assertInvariants(renamed, variant)
+        assertEquals(baseline.unionAreaMm2!!, variant.unionAreaMm2!!, 0.5)
+        assertEquals(baseline.totalAreaMm2, variant.totalAreaMm2, 0.5)
+        assertEquals(baseline.boundaryLoops.size, variant.boundaryLoops.size)
+        val variantOpening = renamed.getValue(openingId) as WallOpeningElement
+        assertEquals(opening.placement.start, variantOpening.placement.start)
+        assertEquals(opening.placement.end, variantOpening.placement.end)
+        assertEquals(opening.offsetFromStartMm, variantOpening.offsetFromStartMm)
+        assertEquals(opening.widthMm, variantOpening.widthMm)
+        assertEquals(opening.heightMm, variantOpening.heightMm)
+        assertEquals(opening.referenceFace, variantOpening.referenceFace)
+        assertEquals(cycle.getValue(opening.wallId), variantOpening.wallId)
+        for (wallId in listOf(w0.id, w1.id, w2.id)) {
+            val wallInOriginal = original.getValue(wallId) as WallElement
+            assertEquals(baselineRawArea, wallInOriginal.lengthMm * wallInOriginal.thicknessMm, 1e-9)
+        }
+        // El área física de unión no cambia, pero la atribución entre paredes
+        // simétricas puede cambiar porque solo depende del orden provisional.
+        val attributionChanged = listOf(w0.id, w1.id, w2.id).any { oldId ->
+            val newId = cycle.getValue(oldId)
+            abs(baseline.outlineFor(oldId)!!.areaMm2() - variant.outlineFor(newId)!!.areaMm2()) > 1e-3
+        }
+        assertTrue(attributionChanged, "El cambio de orden debe poder afectar solo a la atribución")
+        assertEquals(originalCopy, original)
+        assertTrue(variant.diagnostics.isEmpty())
+    }
+
+    @Test
+    fun opcionesDePrecisionInvalidaDevuelvenFailureConFallback() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1000.0, 0.0), 200.0)
+        val snapshot = model.snapshot()
+        for (grid in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
+            val result = WallJoinResolver.resolve(snapshot, WallJoinOptions(precisionGridMm = grid))
+            assertTrue(result is WallJoinResult.Failure)
+            val failure = result as WallJoinResult.Failure
+            assertTrue(failure.diagnostics.any { it.code == WallJoinDiagnosticCode.INVALID_PRECISION })
+            assertTrue(failure.fallback.isFallback)
+            assertTrue(failure.fallback.unionAreaMm2 == null)
+            assertEquals(1, failure.fallback.outlines.size)
+        }
+        val badClearance = WallJoinResolver.resolve(
+            snapshot,
+            WallJoinOptions(minimumOpeningClearanceMm = -5.0)
+        )
+        assertTrue(badClearance is WallJoinResult.Failure)
+        assertTrue(
+            (badClearance as WallJoinResult.Failure).diagnostics.any {
+                it.code == WallJoinDiagnosticCode.INVALID_OPTIONS
+            }
+        )
+    }
+
+    @Test
+    fun precisionFijaProduceResultadoValidoYEquivalente() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1000.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1000.0, 1200.0)),
+            thicknessMm = 100.0
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot, WallJoinOptions(precisionGridMm = 1e-6))
+        assertInvariants(snapshot, geometry)
+        assertEquals(510_000.0, geometry.unionAreaMm2!!, 1.0)
+        assertTrue(abs(geometry.unionAreaMm2!! - geometry.totalAreaMm2) <= 1e-2)
+
+        val lModel = GeometryModel()
+        FloorPlan.createWallAt(lModel, Point2D(0.0, 0.0), Point2D(1500.0, 0.0), 200.0)
+        FloorPlan.createWallAt(lModel, Point2D(0.0, 0.0), Point2D(0.0, 1200.0), 100.0)
+        val lSnapshot = lModel.snapshot()
+        val lGeometry = resolveSuccess(lSnapshot, WallJoinOptions(precisionGridMm = 1e-6))
+        assertInvariants(lSnapshot, lGeometry)
+        assertEquals(415_000.0, lGeometry.unionAreaMm2!!, 1.0)
+
+        val ringModel = GeometryModel()
+        FloorPlan.createRectangle(
+            ringModel, Point2D(0.0, 0.0), Point2D(1000.0, 1000.0),
+            thicknessMm = 200.0, createRoom = false
+        )
+        val ringSnapshot = ringModel.snapshot()
+        val ringGeometry = resolveSuccess(ringSnapshot, WallJoinOptions(precisionGridMm = 1e-6))
+        assertInvariants(ringSnapshot, ringGeometry)
+        assertEquals(760_000.0, ringGeometry.unionAreaMm2!!, 1.0)
+        assertEquals(2, ringGeometry.boundaryLoops.size)
+    }
+}

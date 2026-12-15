@@ -78,6 +78,35 @@ Funciones previstas:
 - Cubrir el motor geométrico con pruebas automatizadas.
 - Evitar duplicar la fuente de verdad entre 2D y 3D.
 
+## Superficies de paredes: RAW_UNION (decisión permanente)
+- La semántica básica de superficies de paredes es **RAW_UNION**: unión sólida
+  de perfiles rectangulares (eje ± espesor/2 con cap cuadrado). No implementa
+  NOMINAL_SUM, ingletes constructivos, biseles ni prioridades de materiales en
+  el modelo básico.
+- El motor es derivado y regenerable en `:geometry`; nunca modifica ni sustituye
+  `VertexElement`, `WallElement`, `WallOpeningElement`, `RoomElement`, ejes,
+  espesores, alturas, IDs ni historial.
+- JTS 1.20.0 se encapsula exclusivamente en un adaptador interno de
+  `:geometry`; ningún tipo JTS puede exponerse fuera de `:geometry`. El control
+  de precisión, validez geométrica, errores y overlay se concentra en el
+  adaptador.
+- Cada pared visible conserva su `wallId` y una región propietaria única; las
+  regiones no se solapan y su unión coincide con la unión booleana de perfiles.
+  El orden provisional sin prioridades es espesor descendente, longitud
+  descendente e ID, y no altera la geometría física de la unión.
+- Los contornos de unión (`BoundaryLoop`) llevan los `wallIds` propietarios; las
+  habitaciones se relacionan mediante referencias de solo lectura; los huecos
+  conservan su pared, placement y referencias y se diagnostican cuando su
+  huella queda cerca de una unión según política explícita.
+- Los fallos devuelven diagnóstico y fallback determinista sin modificar el
+  modelo; renderizado y `HitTester` consumen la misma geometría derivada. El
+  fallback debe distinguirse visualmente y mostrar su diagnóstico; nunca se
+  presenta como una unión correcta. La caché se invalida por revisión
+  geométrica y nunca asocia geometría antigua a una revisión nueva.
+- La integración JTS debe validarse en CI oficial con lint, tests, APK,
+  R8/minificación y dispositivo Android real, además de revisión de licencia
+  dual EDL/EPL y tamaño del APK.
+
 ## Grafo de vivienda (Fase 7)
 - Los vértices (`VertexElement`) tienen identidad propia y se comparten entre
   paredes; la coincidencia geométrica dentro de una tolerancia solo se usa para

@@ -7,5 +7,6 @@ kotlin {
 }
 
 dependencies {
+    implementation(libs.jts.core)
     testImplementation(libs.kotlin.test)
 }

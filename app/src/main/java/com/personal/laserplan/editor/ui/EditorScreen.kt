@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,6 +67,8 @@ import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
+import com.personal.laserplan.editor.presentation.wallJoinDisplayInfo
+import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
@@ -74,7 +77,11 @@ import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
+import com.personal.laserplan.geometry.WallJoinGeometry
+import com.personal.laserplan.geometry.WallJoinResult
+import com.personal.laserplan.geometry.WallOutline
 import com.personal.laserplan.geometry.WallOpeningElement
+import com.personal.laserplan.geometry.WallPolygon
 import com.personal.laserplan.geometry.edit.IntersectionKind
 import com.personal.laserplan.geometry.edit.PlanIntersection
 import com.personal.laserplan.geometry.edit.SnapCandidate
@@ -112,6 +119,9 @@ fun EditorScreen(
     val latestState = rememberUpdatedState(state)
     val latestOnIntent = rememberUpdatedState(onIntent)
     val gripRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val joinGeometry = state.wallJoinResult.geometryOrFallback()
+    val joinDisplay = wallJoinDisplayInfo(state.wallJoinResult)
+    val joinFailure = joinDisplay.isFallback
     val requestDelete: () -> Unit = {
         if (state.selection != Selection.None) {
             deleteCandidate = state.selection
@@ -320,16 +330,16 @@ fun EditorScreen(
 
                 drawGrid(this, viewport, state.gridMm, state.gridEnabled)
                 drawRooms(this, viewport, modelSnapshot)
-                drawCircles(this, viewport, modelSnapshot)
+                drawWalls(this, viewport, joinGeometry)
                 drawOpenings(this, viewport, modelSnapshot)
-                drawWalls(this, viewport, modelSnapshot)
+                drawCircles(this, viewport, modelSnapshot)
                 drawVertices(this, viewport, modelSnapshot, state.dragPreviewPosition, state.dragVertexId)
-                drawReferences(this, viewport, modelSnapshot, state)
+                drawReferences(this, viewport, modelSnapshot, state, joinGeometry)
                 drawDraftPreview(this, viewport, state, textMeasurer)
                 drawMeasurePreview(this, viewport, state, textMeasurer)
                 drawIntersectionMarkers(this, viewport, state.previewIntersections, textMeasurer)
                 drawSnapIndicators(this, viewport, modelSnapshot, state, textMeasurer)
-                drawSelectionHighlight(this, viewport, modelSnapshot, state.selection)
+                drawSelectionHighlight(this, viewport, modelSnapshot, state.selection, joinGeometry)
                 drawGrips(this, viewport, modelSnapshot, state)
                 drawLabels(this, viewport, modelSnapshot, textMeasurer)
             }
@@ -365,9 +375,9 @@ fun EditorScreen(
                 ) {
                     drawGrid(this, loupeViewport, state.gridMm, state.gridEnabled)
                     drawRooms(this, loupeViewport, state.planSnapshot)
-                    drawCircles(this, loupeViewport, state.planSnapshot)
+                    drawWalls(this, loupeViewport, joinGeometry)
                     drawOpenings(this, loupeViewport, state.planSnapshot)
-                    drawWalls(this, loupeViewport, state.planSnapshot)
+                    drawCircles(this, loupeViewport, state.planSnapshot)
                     drawVertices(
                         this,
                         loupeViewport,
@@ -375,7 +385,13 @@ fun EditorScreen(
                         state.dragPreviewPosition,
                         state.dragVertexId
                     )
-                    drawReferences(this, loupeViewport, state.planSnapshot, state)
+                    drawReferences(
+                        this,
+                        loupeViewport,
+                        state.planSnapshot,
+                        state,
+                        joinGeometry
+                    )
                     drawDraftPreview(this, loupeViewport, state, textMeasurer)
                     drawIntersectionMarkers(
                         this,
@@ -413,6 +429,23 @@ fun EditorScreen(
                         .align(Alignment.TopEnd)
                 ) {
                     Text(text = msg, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+
+            joinDisplay.banner?.let { message ->
+                Box(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .background(
+                            if (joinFailure) Color(0x80FF0000) else Color(0x80FFC107)
+                        )
+                        .padding(8.dp)
+                        .align(Alignment.BottomStart)
+                ) {
+                    Text(
+                        text = message,
+                        color = if (joinFailure) Color.Red else Color(0xFF5D4037)
+                    )
                 }
             }
         }
@@ -1464,33 +1497,102 @@ private fun drawOpenings(
 
 private fun isPointInBounds(
     point: Point2D,
-    bounds: com.personal.laserplan.geometry.BoundingBox
+    bounds: BoundingBox
 ): Boolean {
     return point.x >= bounds.min.x && point.x <= bounds.max.x &&
         point.y >= bounds.min.y && point.y <= bounds.max.y
 }
 
+private fun addPolygonToPath(
+    path: Path,
+    polygon: List<Point2D>,
+    viewport: Viewport
+) {
+    if (polygon.size < 3) return
+    val first = viewport.worldToScreen(polygon[0])
+    path.moveTo(first.x.toFloat(), first.y.toFloat())
+    for (i in 1 until polygon.size) {
+        val point = viewport.worldToScreen(polygon[i])
+        path.lineTo(point.x.toFloat(), point.y.toFloat())
+    }
+    path.close()
+}
+
+private fun WallJoinResult?.geometryOrFallback(): WallJoinGeometry = when (this) {
+    is WallJoinResult.Success -> geometry
+    is WallJoinResult.Failure -> fallback
+    null -> WallJoinGeometry(emptyList(), emptyList(), emptyList())
+}
+
+private fun addWallPolygonToPath(
+    path: Path,
+    polygon: WallPolygon,
+    viewport: Viewport
+) {
+    addPolygonToPath(path, polygon.exterior, viewport)
+    for (hole in polygon.holes) {
+        addPolygonToPath(path, hole, viewport)
+    }
+}
+
+private fun addWallOutlineToPath(
+    path: Path,
+    outline: WallOutline?,
+    fallbackCorners: List<Point2D>,
+    viewport: Viewport
+) {
+    if (outline != null && outline.polygons.isNotEmpty()) {
+        for (polygon in outline.polygons) {
+            addWallPolygonToPath(path, polygon, viewport)
+        }
+    } else {
+        addPolygonToPath(path, fallbackCorners, viewport)
+    }
+}
+
 private fun drawWalls(
     canvas: DrawScope,
     viewport: Viewport,
-    modelSnapshot: Map<GeometryId, GeometryElement>
+    joinGeometry: WallJoinGeometry
 ) {
-    for ((_, element) in modelSnapshot.filter { it.value is WallElement }) {
-        val wall = element as WallElement
-        val corners = PlanGeometry.corners(wall)
-        val screenCorners = corners.map { viewport.worldToScreen(it) }
+    if (joinGeometry.outlines.isEmpty()) return
+    val fallback = joinGeometry.isFallback
 
-        val path = Path().apply {
-            moveTo(screenCorners[0].x.toFloat(), screenCorners[0].y.toFloat())
-            lineTo(screenCorners[1].x.toFloat(), screenCorners[1].y.toFloat())
-            lineTo(screenCorners[2].x.toFloat(), screenCorners[2].y.toFloat())
-            lineTo(screenCorners[3].x.toFloat(), screenCorners[3].y.toFloat())
-            close()
+    // Un único Path relleno con polígonos propietarios sin solape. NonZero es
+    // correcto con exteriores CCW y agujeros CW, y en fallback evita que el
+    // solape de perfiles crudos se interprete como hueco por paridad.
+    val fillPath = Path().apply {
+        fillType = PathFillType.NonZero
+        for (outline in joinGeometry.outlines) {
+            for (polygon in outline.polygons) {
+                addWallPolygonToPath(this, polygon, viewport)
+            }
         }
-
-        canvas.drawPath(path = path, color = Color(0xFFBDBDBD))
-        canvas.drawPath(path = path, color = Color(0xFF757575), style = Stroke(width = 1f))
     }
+    canvas.drawPath(
+        path = fillPath,
+        color = if (fallback) Color(0x66FF5252) else Color(0xFFBDBDBD)
+    )
+
+    // Perfilar el contorno real; en fallback se muestra en rojo discontinuo
+    // para distinguir claramente los perfiles crudos sin unir.
+    val strokePath = Path().apply {
+        for (loop in joinGeometry.boundaryLoops) {
+            addPolygonToPath(this, loop.points, viewport)
+        }
+    }
+    canvas.drawPath(
+        path = strokePath,
+        color = if (fallback) Color(0xFFD32F2F) else Color(0xFF757575),
+        style = if (fallback) {
+            Stroke(
+                width = 2f,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
+            )
+        } else {
+            Stroke(width = 1f)
+        }
+    )
 }
 
 private fun drawVertices(
@@ -1522,7 +1624,8 @@ private fun drawReferences(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    state: EditorUiState
+    state: EditorUiState,
+    joinGeometry: WallJoinGeometry
 ) {
     val ids = LinkedHashSet<GeometryId>()
     state.snapCandidate?.sourceIds?.let { ids.addAll(it) }
@@ -1533,14 +1636,13 @@ private fun drawReferences(
     for (id in ids) {
         when (val element = modelSnapshot[id]) {
             is WallElement -> {
-                val corners = PlanGeometry.corners(element)
-                val screenCorners = corners.map { viewport.worldToScreen(it) }
                 val path = Path().apply {
-                    moveTo(screenCorners[0].x.toFloat(), screenCorners[0].y.toFloat())
-                    lineTo(screenCorners[1].x.toFloat(), screenCorners[1].y.toFloat())
-                    lineTo(screenCorners[2].x.toFloat(), screenCorners[2].y.toFloat())
-                    lineTo(screenCorners[3].x.toFloat(), screenCorners[3].y.toFloat())
-                    close()
+                    addWallOutlineToPath(
+                        this,
+                        joinGeometry.outlineFor(id),
+                        PlanGeometry.corners(element),
+                        viewport
+                    )
                 }
                 canvas.drawPath(path = path, color = highlight, style = Stroke(width = 2.5f))
             }
@@ -1787,20 +1889,19 @@ private fun drawSelectionHighlight(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    selection: Selection
+    selection: Selection,
+    joinGeometry: WallJoinGeometry
 ) {
     when (selection) {
         is Selection.Wall -> {
             val wall = modelSnapshot[selection.id] as? WallElement ?: return
-            val corners = PlanGeometry.corners(wall)
-            val screenCorners = corners.map { viewport.worldToScreen(it) }
-
             val path = Path().apply {
-                moveTo(screenCorners[0].x.toFloat(), screenCorners[0].y.toFloat())
-                lineTo(screenCorners[1].x.toFloat(), screenCorners[1].y.toFloat())
-                lineTo(screenCorners[2].x.toFloat(), screenCorners[2].y.toFloat())
-                lineTo(screenCorners[3].x.toFloat(), screenCorners[3].y.toFloat())
-                close()
+                addWallOutlineToPath(
+                    this,
+                    joinGeometry.outlineFor(wall.id),
+                    PlanGeometry.corners(wall),
+                    viewport
+                )
             }
 
             canvas.drawPath(
@@ -1838,14 +1939,7 @@ private fun drawSelectionHighlight(
             if (outline.isEmpty()) return
 
             val path = Path().apply {
-                val first = viewport.worldToScreen(outline.first())
-                moveTo(first.x.toFloat(), first.y.toFloat())
-
-                for (i in 1 until outline.size) {
-                    val p = viewport.worldToScreen(outline[i])
-                    lineTo(p.x.toFloat(), p.y.toFloat())
-                }
-                close()
+                addPolygonToPath(this, outline, viewport)
             }
 
             canvas.drawPath(

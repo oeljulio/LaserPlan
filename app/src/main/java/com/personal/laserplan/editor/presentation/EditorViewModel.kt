@@ -46,6 +46,8 @@ import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallAnchor
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallFace
+import com.personal.laserplan.geometry.WallJoinCache
+import com.personal.laserplan.geometry.WallJoinSnapshot
 import com.personal.laserplan.geometry.WallOpeningElement
 import com.personal.laserplan.geometry.edit.HitTester
 import com.personal.laserplan.geometry.edit.IntersectionDetector
@@ -72,7 +74,10 @@ import kotlin.math.sin
  * geométrico y registran su delta en [EditHistory].
  */
 class EditorViewModel(
-    private val model: GeometryModel = GeometryModel()
+    private val model: GeometryModel = GeometryModel(),
+    private val wallJoinCache: WallJoinCache = WallJoinCache(),
+    private val resolveJoined: (GeometryModel) -> WallJoinSnapshot? =
+        { wallJoinCache.resolveConsistent(it) }
 ) : ViewModel() {
 
     private val history = EditHistory()
@@ -99,10 +104,17 @@ class EditorViewModel(
     private val deleteElementUseCase = DeleteElementUseCase(model, recorder)
     private val undoUseCase = UndoUseCase(history)
     private val redoUseCase = RedoUseCase(history)
+    private val initialWallJoin = requireNotNull(
+        resolveJoined(model)
+    ) {
+        "No se pudo capturar un estado coherente inicial del modelo para RAW_UNION"
+    }
 
     private val _uiState = MutableStateFlow(
         EditorUiState(
-            planSnapshot = model.snapshot(),
+            planSnapshot = initialWallJoin.snapshot,
+            planRevision = initialWallJoin.revision,
+            wallJoinResult = initialWallJoin.result,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -179,12 +191,27 @@ class EditorViewModel(
      * del historial tras una mutación.
      */
     private fun refresh(transform: (EditorUiState) -> EditorUiState = { it }) {
-        val snapshot = model.snapshot()
+        val joined = resolveJoined(model)
+        if (joined == null) {
+            // No se publica un estado de una revisión obsoleta: se conserva el
+            // último estado coherente y se informa del fallo de captura.
+            _uiState.value = _uiState.value.copy(
+                canUndo = history.canUndo,
+                canRedo = history.canRedo,
+                undoLabel = history.undoLabel,
+                redoLabel = history.redoLabel,
+                errorMessage = "No se pudo obtener un estado coherente del modelo para RAW_UNION"
+            )
+            return
+        }
+        val snapshot = joined.snapshot
         val base = transform(_uiState.value)
         val normalizedSelection = normalizeSelection(base.selection, snapshot)
         _uiState.value = base.copy(
             selection = normalizedSelection,
             planSnapshot = snapshot,
+            planRevision = joined.revision,
+            wallJoinResult = joined.result,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -529,7 +556,8 @@ class EditorViewModel(
                 val hit = HitTester.hit(
                     model,
                     world,
-                    InteractionTolerances.HIT_TOLERANCE_MM
+                    InteractionTolerances.HIT_TOLERANCE_MM,
+                    current.wallJoinResult
                 ).toSelection()
                 update { it.copy(selection = hit) }
             }
@@ -847,7 +875,8 @@ class EditorViewModel(
         val selection = HitTester.hit(
             model,
             world,
-            InteractionTolerances.HIT_TOLERANCE_MM
+            InteractionTolerances.HIT_TOLERANCE_MM,
+            current.wallJoinResult
         ).toSelection()
 
         if (selection !is Selection.Wall) {
@@ -875,7 +904,8 @@ class EditorViewModel(
         val selection = HitTester.hit(
             model,
             world,
-            InteractionTolerances.HIT_TOLERANCE_MM
+            InteractionTolerances.HIT_TOLERANCE_MM,
+            current.wallJoinResult
         ).toSelection()
 
         if (selection !is Selection.Wall) {
