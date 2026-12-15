@@ -490,12 +490,26 @@ class DeleteElementUseCase(
                     .filterIsInstance<WallOpeningElement>()
                     .filter { it.wallId == elementId }
                     .map { it.id }
+                val remainingWalls = snapshot.values
+                    .filterIsInstance<WallElement>()
+                    .filter { it.id != elementId }
+                val orphanVertexIds = listOf(element.startVertexId, element.endVertexId)
+                    .distinct()
+                    .filter { vertexId ->
+                        snapshot[vertexId] is VertexElement &&
+                            remainingWalls.none {
+                                it.startVertexId == vertexId || it.endVertexId == vertexId
+                            }
+                    }
                 recorder.execute("Eliminar pared") {
                     val tx = model.beginTransaction()
                     for (openingId in openingIds) {
                         tx.applyRemoval(openingId)
                     }
                     tx.applyRemoval(elementId)
+                    for (vertexId in orphanVertexIds) {
+                        tx.applyRemoval(vertexId)
+                    }
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
                     tx.commit(model)
                 }

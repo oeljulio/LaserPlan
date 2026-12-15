@@ -56,6 +56,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -976,7 +977,13 @@ private fun DraftPanel(
                 }
             }
             if (draftLabel != null) {
-                Text(draftLabel, fontSize = 12.sp)
+                Text(
+                    text = draftLabel,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -1706,7 +1713,12 @@ private fun drawDraftPreview(
             val length = start.distanceTo(current)
             val angle = Math.toDegrees(kotlin.math.atan2(current.y - start.y, current.x - start.x))
             val labelText = String.format(Locale.ROOT, "%.1f mm %.1f°", length, angle)
-            val labelLayout = measurer.measure(labelText, style)
+            val labelLayout = measurer.measure(
+                text = labelText,
+                style = style,
+                maxLines = 1,
+                softWrap = false
+            )
             val marginPx = canvas.run { 6.dp.toPx() }
             val gapPx = canvas.run { 8.dp.toPx() }
             val box = DraftInfoLabelPlacement.placeForWallDraft(
@@ -1720,10 +1732,8 @@ private fun drawDraftPreview(
             )
             if (box != null) {
                 canvas.drawText(
-                    textMeasurer = measurer,
-                    text = labelText,
-                    topLeft = Offset(box.leftPx, box.topPx),
-                    style = style
+                    textLayoutResult = labelLayout,
+                    topLeft = Offset(box.leftPx, box.topPx)
                 )
             }
         }

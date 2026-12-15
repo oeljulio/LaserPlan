@@ -77,6 +77,86 @@ class DraftInfoLabelPlacementTest {
     }
 
     @Test
+    fun cuadroMantieneBordeSuperiorConAnchosVariablesDeTextoDuranteArrastreRapido() {
+        val viewModel = EditorViewModel()
+        viewModel.onIntent(EditorIntent.SetCanvasSize(1000.0, 1000.0))
+        viewModel.onIntent(EditorIntent.SetMode(EditorMode.WALL))
+        viewModel.onIntent(EditorIntent.DragStart(ScreenPoint(500.0, 500.0)))
+        val initial = viewModel.state.value
+        val start = initial.wallChainStart
+        assertNotNull(start)
+
+        val labelWidths = listOf(78f, 112f, 156f)
+        val margin = 6f
+        val expectedTop = DraftInfoLabelPlacement.placeForWallDraft(
+            wallStartWorld = start,
+            viewport = initial.viewport,
+            labelWidthPx = labelWidths.first(),
+            labelHeightPx = 18f,
+            marginPx = margin,
+            gapXPx = 8f,
+            gapYPx = 8f
+        )!!.topPx
+
+        val rapidPoints = listOf(
+            ScreenPoint(520.0, 510.0),
+            ScreenPoint(900.0, 950.0),
+            ScreenPoint(120.0, 80.0),
+            ScreenPoint(999.0, 999.0)
+        )
+        for (point in rapidPoints) {
+            viewModel.onIntent(EditorIntent.DragMove(point))
+            val current = viewModel.state.value
+            assertEquals(initial.viewport.widthPx, current.viewport.widthPx, 0.0)
+            assertEquals(initial.viewport.heightPx, current.viewport.heightPx, 0.0)
+            assertEquals(start, current.wallChainStart)
+            for (width in labelWidths) {
+                val box = DraftInfoLabelPlacement.placeForWallDraft(
+                    wallStartWorld = current.wallChainStart,
+                    viewport = current.viewport,
+                    labelWidthPx = width,
+                    labelHeightPx = 18f,
+                    marginPx = margin,
+                    gapXPx = 8f,
+                    gapYPx = 8f
+                )
+                assertNotNull(box)
+                assertEquals(expectedTop, box!!.topPx, 0.0f)
+                assertEquals(18f, box.heightPx, 0.0f)
+                assertInsideCanvas(box, current.viewport, margin)
+            }
+        }
+    }
+
+    @Test
+    fun cuadroBordeSuperiorDependeSoloDeAlturaDeLinea() {
+        val viewport = Viewport(widthPx = 1000.0, heightPx = 1000.0)
+        val start = Point2D(0.0, 0.0)
+        val shortBox = DraftInfoLabelPlacement.placeForWallDraft(
+            wallStartWorld = start,
+            viewport = viewport,
+            labelWidthPx = 112f,
+            labelHeightPx = 18f,
+            marginPx = 6f,
+            gapXPx = 8f,
+            gapYPx = 8f
+        )
+        val tallBox = DraftInfoLabelPlacement.placeForWallDraft(
+            wallStartWorld = start,
+            viewport = viewport,
+            labelWidthPx = 112f,
+            labelHeightPx = 30f,
+            marginPx = 6f,
+            gapXPx = 8f,
+            gapYPx = 8f
+        )
+        assertNotNull(shortBox)
+        assertNotNull(tallBox)
+        assertEquals(shortBox!!.leftPx, tallBox!!.leftPx, 0.0f)
+        assertEquals(12f, shortBox.topPx - tallBox.topPx, 1e-4f)
+    }
+
+    @Test
     fun cuadroRespetaLimitesEnBordesYOrientacionDePantalla() {
         val margin = 6f
         val labelWidth = 112f

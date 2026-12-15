@@ -602,6 +602,70 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   superada la validación en dispositivo. No fusionado a `main`, sin tags ni
   releases.
 
+## Corrección de cuadro informativo y vértices huérfanos (2026-12-15, rama `raw-union-candidate`)
+- **Estado:** cambios implementados en el worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit, sin push, sin
+  fusionar a `main`, sin tag ni release**; no se tocaron `main`, backups ni
+  otros worktrees. No se modificó geometría RAW_UNION, medidas ni identidades
+  válidas. CI oficial pendiente (requiere autorización para commit/push).
+- **A. Borde superior del cuadro informativo inestable al dibujar rápido:**
+  - **Causa raíz:** el `Text(draftLabel)` del panel inferior (`DraftPanel` en
+    `EditorScreen.kt`) no tenía `maxLines = 1` ni `softWrap = false`; durante
+    el arrastre rápido el texto de longitud/ángulo cambiaba de ancho y podía
+    envolver en más líneas, aumentando la altura de `SelectionPanel` y
+    reduciendo el `Box`/`Canvas` con `weight(1f)`. `onSizeChanged` enviaba
+    `SetCanvasSize`, `Viewport.withSize` cambiaba `heightPx` y
+    `worldToScreen(wallChainStart).y` se desplazaba, de modo que
+    `preferredTop = anchor.y - gap - labelHeightPx` subía temporalmente y
+    volvía al tamaño original. Además `drawDraftPreview` medía el texto sin
+    `maxLines = 1` y `drawText` volvía a medirlo con constraints del canvas.
+  - **Corrección:** `DraftPanel` usa `maxLines = 1`, `softWrap = false` y
+    `overflow = TextOverflow.Ellipsis`; `drawDraftPreview` mide con
+    `maxLines = 1`, `softWrap = false` y dibuja el mismo `TextLayoutResult`
+    medido (`drawText(textLayoutResult = ...)`) en lugar de remensurarlo. El
+    ancla al inicio y el recorte de `DraftInfoLabelPlacement` no cambian.
+- **B. Vértices huérfanos al eliminar una pared:**
+  - **Causa raíz:** `DeleteElementUseCase` eliminaba la pared y sus huecos en
+    cascada, pero no eliminaba `startVertexId`/`endVertexId`; los vértices
+    quedaban sin referencias, visibles en `drawVertices` y seleccionables por
+    `HitTester`/`SnapEngine`.
+  - **Corrección:** dentro de la misma transacción de eliminación de pared se
+    calculan los extremos sin referencia en las paredes restantes y se aplica
+    `applyRemoval` solo a esos vértices, antes de `validatePlan`/commit. Los
+    vértices compartidos se preservan; las habitaciones que usan la pared
+    siguen rechazando la eliminación y las demás habitaciones no se alteran.
+    `EditRecorder` registra el delta completo (pared, huecos y vértices), por
+    lo que Undo/Redo restaura y reaplica la operación atómicamente.
+- **Pruebas añadidas:**
+  - `EditorF2Test.eliminarParedAisladaLimpiaVerticesHuerfanosYEsReversible`:
+    pared aislada con hueco; tras eliminar comprueba pared/hueco/vértices
+    ausentes del modelo y del snapshot, `HitTester.hitVertex` y
+    `SnapEngine.snap` sin candidatos, `validatePlan`, Undo exacto y Redo.
+  - `EditorF2Test.eliminarParedPreservaVerticesCompartidosYRelacionesDeHabitacion`:
+    dos paredes con vértice compartido y habitación independiente; elimina una
+    pared y verifica que solo desaparece el vértice libre, se preservan el
+    compartido, la pared restante y la habitación con su contorno, con
+    `validatePlan`, Undo y Redo.
+  - `DraftInfoLabelPlacementTest.cuadroMantieneBordeSuperiorConAnchosVariablesDeTextoDuranteArrastreRapido`
+    y `cuadroBordeSuperiorDependeSoloDeAlturaDeLinea`: verifican que el
+    viewport no cambia de tamaño durante `DragMove`, que el borde superior es
+    estable con anchos de texto variables y que depende únicamente de la altura
+    de línea.
+- **Verificación local (diagnóstica, no oficial):** Gradle local no pudo
+  configurar `:app` porque el SDK local no tiene `platforms/android-37.2`
+  (`Failed to find target with hash string 'android-37.2'`). Compilación
+  diagnóstica con Kotlin 2.5.0 de `:geometry` y del código no-UI de `:app`, y
+  ejecución JUnit 4.13.2 de `EditorF2Test`, `DraftInfoLabelPlacementTest` y
+  `EditorViewModelTest`: **28/28 pruebas correctas**. Compilación diagnóstica
+  de `EditorScreen.kt` con Kotlin 2.4.21 y plugin Compose 2.4.21 cacheado:
+  correcta (no sustituye la compilación oficial con Kotlin/Compose 2.5.0 en
+  CI). `git diff --check` correcto.
+- **Auditoría Nemotron 3.5 Super VL 120B del diff:** sin bloqueantes de código
+  en ambas correcciones; recomendó reforzar las pruebas del cuadro informativo,
+  lo que se contrastó con el árbol real y se completó con el test de dependencia
+  de altura. Queda pendiente la auditoría/ejecución CI oficial y la prueba
+  física en dispositivo Android.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.

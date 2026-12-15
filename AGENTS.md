@@ -47,7 +47,10 @@ Funciones previstas:
 - El cuadro informativo del borrador de pared se ancla al inicio de la pared y
   se recorta a los límites del canvas (`DraftInfoLabelPlacement`), no al punto
   medio del segmento en movimiento, para evitar saltos durante arrastres
-  rápidos.
+  rápidos. El texto del borrador en el panel y en el canvas se mide/dibuja en
+  una sola línea (`maxLines = 1`, `softWrap = false`) y el canvas reutiliza el
+  `TextLayoutResult` medido; así el panel inferior no cambia de altura ni
+  redimensiona el canvas/viewport durante el arrastre.
 - Modelo geométrico único como fuente de verdad.
 - Unidades internas en milímetros.
 - BLE desacoplado del motor geométrico.
@@ -150,6 +153,11 @@ Funciones previstas:
 - Los cuadrados y rectángulos son rectángulos; no existe una entidad Square.
 - Las operaciones de creación, movimiento y edición son atómicas: transacción,
   validación de dominio (`FloorPlan.validatePlan`) y commit con revisión.
+- Al eliminar una pared se eliminan en la misma transacción sus huecos en
+  cascada y solo los vértices extremos que queden sin referencia en las paredes
+  restantes; los vértices compartidos y las habitaciones se preservan y la
+  operación queda registrada como delta reversible por Undo/Redo. Si alguna
+  habitación referencia la pared, la eliminación se rechaza sin cambios.
 - El editor no duplica geometría: dibuja y consulta siempre el modelo único.
 
 ## Estrategia de APK, CI y firma

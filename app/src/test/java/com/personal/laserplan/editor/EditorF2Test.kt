@@ -13,6 +13,9 @@ import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallOpeningElement
+import com.personal.laserplan.geometry.edit.HitTester
+import com.personal.laserplan.geometry.edit.SnapContext
+import com.personal.laserplan.geometry.edit.SnapEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -377,6 +380,139 @@ class EditorF2Test {
         assertEquals(beforeCascade, model.snapshot())
         assertNotNull(model.getOrNull(wallId))
         assertNotNull(model.getOrNull(openingId))
+    }
+
+    @Test
+    fun eliminarParedAisladaLimpiaVerticesHuerfanosYEsReversible() {
+        val wallId = FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(1000.0, 0.0),
+            200.0
+        )
+        val wall = model.get(wallId) as WallElement
+        val startVertexId = wall.startVertexId
+        val endVertexId = wall.endVertexId
+        val openingId = FloorPlan.addOpening(
+            model,
+            wallId,
+            OpeningType.WINDOW,
+            200.0,
+            400.0,
+            1200.0,
+            WallFace.LEFT
+        )
+        val beforeDelete = model.snapshot()
+        viewModel = EditorViewModel(model)
+        canvas()
+
+        send(EditorIntent.SetSelection(Selection.Wall(wallId)))
+        send(EditorIntent.DeleteSelected)
+
+        assertNull(state().errorMessage)
+        assertNull(model.getOrNull(wallId))
+        assertNull(model.getOrNull(openingId))
+        assertNull(model.getOrNull(startVertexId))
+        assertNull(model.getOrNull(endVertexId))
+        assertNull(state().planSnapshot[wallId])
+        assertNull(state().planSnapshot[openingId])
+        assertNull(state().planSnapshot[startVertexId])
+        assertNull(state().planSnapshot[endVertexId])
+        FloorPlan.validatePlan(model.snapshot())
+
+        // Los vértices eliminados no son seleccionables ni candidatos de snap.
+        assertNull(HitTester.hitVertex(model, Point2D(0.0, 0.0), 50.0))
+        assertNull(HitTester.hitVertex(model, Point2D(1000.0, 0.0), 50.0))
+        val snapStart = SnapEngine.snap(
+            model,
+            Point2D(0.0, 0.0),
+            50.0,
+            SnapContext(gridEnabled = false)
+        )
+        val snapEnd = SnapEngine.snap(
+            model,
+            Point2D(1000.0, 0.0),
+            50.0,
+            SnapContext(gridEnabled = false)
+        )
+        assertNull(snapStart.candidate)
+        assertNull(snapEnd.candidate)
+
+        // Undo restaura pared, hueco y ambos vértices con sus identidades exactas.
+        assertTrue(state().canUndo)
+        send(EditorIntent.Undo)
+        assertEquals(beforeDelete, model.snapshot())
+        assertNotNull(model.getOrNull(wallId))
+        assertNotNull(model.getOrNull(openingId))
+        assertNotNull(model.getOrNull(startVertexId))
+        assertNotNull(model.getOrNull(endVertexId))
+        assertTrue(state().canRedo)
+
+        // Redo vuelve a eliminar pared, hueco y vértices huérfanos de forma atómica.
+        send(EditorIntent.Redo)
+        assertNull(model.getOrNull(wallId))
+        assertNull(model.getOrNull(openingId))
+        assertNull(model.getOrNull(startVertexId))
+        assertNull(model.getOrNull(endVertexId))
+        FloorPlan.validatePlan(model.snapshot())
+    }
+
+    @Test
+    fun eliminarParedPreservaVerticesCompartidosYRelacionesDeHabitacion() {
+        val firstWallId = FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(1000.0, 0.0),
+            200.0
+        )
+        val secondWallId = FloorPlan.createWallAt(
+            model,
+            Point2D(1000.0, 0.0),
+            Point2D(1000.0, 1000.0),
+            200.0
+        )
+        val firstWall = model.get(firstWallId) as WallElement
+        val freeVertexId = firstWall.startVertexId
+        val sharedVertexId = firstWall.endVertexId
+        assertTrue(
+            sharedVertexId == (model.get(secondWallId) as WallElement).startVertexId ||
+                sharedVertexId == (model.get(secondWallId) as WallElement).endVertexId
+        )
+        val roomRectangle = FloorPlan.createRectangle(
+            model,
+            Point2D(5000.0, 5000.0),
+            Point2D(6000.0, 6000.0),
+            thicknessMm = 200.0,
+            createRoom = true,
+            roomName = "Sala"
+        )
+        val roomId = roomRectangle.roomId!!
+        val roomOutlineBefore = (model.get(roomId) as RoomElement).outline
+        val beforeDelete = model.snapshot()
+        viewModel = EditorViewModel(model)
+        canvas()
+
+        send(EditorIntent.SetSelection(Selection.Wall(firstWallId)))
+        send(EditorIntent.DeleteSelected)
+
+        assertNull(state().errorMessage)
+        assertNull(model.getOrNull(firstWallId))
+        assertNull(model.getOrNull(freeVertexId))
+        assertNotNull(model.getOrNull(sharedVertexId))
+        assertNotNull(model.getOrNull(secondWallId))
+        assertNotNull(model.getOrNull((model.get(secondWallId) as WallElement).endVertexId))
+        assertNotNull(model.getOrNull(roomId))
+        assertEquals(roomOutlineBefore, (model.get(roomId) as RoomElement).outline)
+        FloorPlan.validatePlan(model.snapshot())
+        assertEquals(sharedVertexId, HitTester.hitVertex(model, Point2D(1000.0, 0.0), 50.0)?.id)
+
+        send(EditorIntent.Undo)
+        assertEquals(beforeDelete, model.snapshot())
+        send(EditorIntent.Redo)
+        assertNull(model.getOrNull(freeVertexId))
+        assertNotNull(model.getOrNull(sharedVertexId))
+        assertNotNull(model.getOrNull(roomId))
+        FloorPlan.validatePlan(model.snapshot())
     }
 
     @Test
