@@ -28,6 +28,13 @@
 > 16883438926). **No fusionado a `main`; pendientes validación física en
 > dispositivo Android real con APK release firmado y revisión legal final.
 > No se declara RAW_UNION verificada ni F3 completa.**
+> **Estrategia APK (2026-12-15):** durante desarrollo el CI se reduce a APK
+> Debug (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+> `:app:assembleDebug`, artefacto único `LaserPlan-debug` con retención 14
+> días); la configuración R8/Release y las reglas ProGuard se conservan para la
+> primera Release. Firma definitiva pendiente de generar; su infraestructura
+> condicional y checklist están en `docs/RELEASE_STRATEGY.md`. Cambios locales
+> sin commit/push ni verificación CI nueva.
 > Base: auditoría de solo lectura del árbol en `main` (commit `12c1c35`, árbol
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
 
@@ -352,7 +359,9 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > `EditorScreen`/`HitTester`/`EditorViewModel`. Código `a89084c`; CI
 > `49541895703` `success`; R8/release `74d1a01` verificado en CI `49548216101`
 > `success` (lintRelease, assembleRelease con R8/shrink, APK release unsigned
-> 1.430.320 bytes y avisos/licencias empaquetados). **No fusionado a `main`;
+> 1.430.320 bytes y avisos/licencias empaquetados). El CI habitual de
+> desarrollo se limita desde 2026-12-15 a APK Debug y conserva R8/Release para
+> la primera Release (ver `docs/RELEASE_STRATEGY.md`). **No fusionado a `main`;
 > pendientes validación física en dispositivo Android real con APK release
 > firmado, revisión legal final y reglas constructivas de F3 (NOMINAL_SUM,
 > ingletes/biseles, prioridades materiales, encuentros 3D). No declarar F3

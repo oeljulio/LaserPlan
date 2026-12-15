@@ -25,5 +25,13 @@
 - **Obligación legal aún no concluida:** la selección EDL-1.0 y la inclusión
   de textos/avisos en el APK deben ser revisadas por el responsable legal
   antes de la distribución pública. No se afirma aquí un dictamen jurídico.
-- Pendiente de validación: prueba física en dispositivo Android real con el
-  APK release (incluida la versión firmada que se genere fuera de CI).
+- Estrategia de trabajo (2026-12-15): durante el desarrollo el artefacto
+  habitual de CI es el APK Debug; la configuración R8/Release y las reglas
+  acotadas de `app/proguard-rules.pro` se conservan para la primera Release.
+  La compatibilidad definitiva de JTS 1.20.0 con R8, la presencia de los 4
+  assets de licencias/avisos en el APK y esta documentación deben revalidarse
+  antes de la primera Release (ver `docs/RELEASE_STRATEGY.md`).
+- Pendiente de validación: revisión legal final de la selección EDL-1.0 y
+  avisos, y prueba física en dispositivo Android real con el APK Release
+  firmado que se genere fuera de CI. El APK release histórico de CI es
+  unsigned y no satisface esa validación.

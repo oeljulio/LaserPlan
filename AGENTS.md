@@ -103,9 +103,10 @@ Funciones previstas:
   fallback debe distinguirse visualmente y mostrar su diagnóstico; nunca se
   presenta como una unión correcta. La caché se invalida por revisión
   geométrica y nunca asocia geometría antigua a una revisión nueva.
-- La integración JTS debe validarse en CI oficial con lint, tests, APK,
-  R8/minificación y dispositivo Android real, además de revisión de licencia
-  dual EDL/EPL y tamaño del APK.
+- La integración JTS se valida en desarrollo en CI oficial con lint, tests y
+  APK Debug; R8/minificación, avisos/licencias, tamaño del APK y dispositivo
+  Android real con APK Release firmado deben revalidarse antes de la primera
+  Release, además de la revisión de licencia dual EDL/EPL.
 
 ## Grafo de vivienda (Fase 7)
 - Los vértices (`VertexElement`) tienen identidad propia y se comparten entre
@@ -129,6 +130,28 @@ Funciones previstas:
   validación de dominio (`FloorPlan.validatePlan`) y commit con revisión.
 - El editor no duplica geometría: dibuja y consulta siempre el modelo único.
 
+## Estrategia de APK, CI y firma
+- Durante el desarrollo se utiliza exclusivamente **APK Debug** como artefacto
+  habitual. El workflow oficial ejecuta `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`, y publica
+  únicamente el artefacto `LaserPlan-debug` (retención de 14 días).
+- No se compila Release en cada ejecución de CI, ni se crean GitHub Releases,
+  tags o publicaciones externas sin autorización expresa.
+- La firma Debug de Android es independiente de la futura firma Release. No
+  reutilizar la clave Debug para distribución.
+- La infraestructura de firma Release (bloque condicional activado por
+  variables de entorno/propiedades fuera de Git y `.gitignore` para almacenes)
+  está preparada, pero el keystore definitivo no se genera ni se utiliza hasta
+  que LaserPlan esté estable y exista autorización.
+- No almacenar claves privadas, contraseñas ni secretos en Git; no configurar
+  secretos ficticios. Los nombres previstos y la estrategia de custodia se
+  documentan en `docs/RELEASE_STRATEGY.md`.
+- La configuración R8/ProGuard de Release se conserva sin debilitarla. Su
+  compatibilidad definitiva con JTS 1.20.0, las licencias/avisos y las pruebas
+  de aceptación se revalidan antes de la primera Release.
+- Requisitos de la primera Release y estado de RAW_UNION/CI/licencias:
+  `docs/RELEASE_STRATEGY.md`.
+
 ## Restricciones
 - Funcionamiento completamente offline.
 - No incorporar dependencias sin justificar necesidad,
@@ -137,6 +160,9 @@ Funciones previstas:
 - El repositorio GitHub debe permanecer privado.
 - APK y pruebas oficiales mediante GitHub Actions.
 - Las compilaciones locales no constituyen evidencia oficial.
+- El artefacto habitual de desarrollo es `LaserPlan-debug`; no generar ni
+  publicar APK Release rutinarios, tags ni GitHub Releases sin autorización
+  expresa.
 - No realizar operaciones destructivas en GitHub sin autorización expresa.
 - No exponer credenciales ni secretos.
 

@@ -50,74 +50,19 @@ jobs:
           ./gradlew --version
           sdkmanager --list_installed
 
-      - name: Run unit tests, lint and build APK
+      - name: Run unit tests, lint and build debug APK
         run: |
           ./gradlew \
             :geometry:test \
-            testDebugUnitTest \
-            lintDebug \
-            assembleDebug \
-            lintRelease \
-            assembleRelease \
+            :app:testDebugUnitTest \
+            :app:lintDebug \
+            :app:assembleDebug \
             --stacktrace
-
-      - name: Verify release APK (R8 and third-party notices)
-        run: |
-          python3 - <<'PY'
-          import pathlib
-          import sys
-          import zipfile
-
-          release = next(pathlib.Path("app/build/outputs/apk/release").glob("*.apk"))
-          debug = next(pathlib.Path("app/build/outputs/apk/debug").glob("*.apk"))
-          required_classes = [
-              b"Lorg/locationtech/jts/geom/GeometryFactory;",
-              b"Lorg/locationtech/jts/operation/overlayng/OverlayNG;",
-              b"Lorg/locationtech/jts/operation/overlayng/OverlayNGRobust;",
-              b"Lorg/locationtech/jts/operation/overlayng/UnaryUnionNG;",
-              b"Lorg/locationtech/jts/geom/PrecisionModel;",
-              b"Lorg/locationtech/jts/operation/valid/IsValidOp;",
-          ]
-          required_assets = [
-              "assets/third_party/THIRD_PARTY_NOTICES.txt",
-              "assets/third_party/JTS-LICENSES.md",
-              "assets/third_party/jts-core-1.20.0-LICENSE-EDL-1.0.txt",
-              "assets/third_party/jts-core-1.20.0-LICENSE-EPL-2.0.txt",
-          ]
-          with zipfile.ZipFile(release) as zf:
-              names = zf.namelist()
-              dex = b"".join(
-                  zf.read(name) for name in names if name.endswith(".dex")
-              )
-              missing_classes = [
-                  descriptor.decode()
-                  for descriptor in required_classes
-                  if descriptor not in dex
-              ]
-              missing_assets = [asset for asset in required_assets if asset not in names]
-          if missing_classes:
-              print("Missing JTS classes in release DEX:", missing_classes)
-              sys.exit(1)
-          if missing_assets:
-              print("Missing third-party notice assets in release APK:", missing_assets)
-              sys.exit(1)
-          print(f"debug APK bytes: {debug.stat().st_size}")
-          print(f"release APK bytes: {release.stat().st_size}")
-          print("Release R8/DEX classes and third-party notices verified")
-          PY
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
           name: LaserPlan-debug
           path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload release APK
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: LaserPlan-release
-          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14

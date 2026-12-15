@@ -327,10 +327,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
     `org.locationtech.jts.geom.**`, `org.locationtech.jts.operation.overlayng.**`,
     `org.locationtech.jts.operation.valid.IsValidOp` y
     `-dontwarn org.locationtech.jts.**` (sin reglas keep globales).
-  - El workflow oficial añade `lintRelease` y `assembleRelease`, verifica en el
-    APK release la presencia de clases JTS en DEX y los cuatro assets de
-    licencias/avisos, y publica los artefactos `LaserPlan-debug` y
-    `LaserPlan-release`.
+  - **[Histórico, reemplazado por la estrategia Debug del 2026-12-15]** El
+    workflow oficial de la fase R8/release añadía `lintRelease` y
+    `assembleRelease`, verificaba en el APK release la presencia de clases JTS
+    en DEX y los cuatro assets de licencias/avisos, y publicaba los artefactos
+    `LaserPlan-debug` y `LaserPlan-release`. Desde la nueva estrategia, el
+    workflow habitual solo compila y publica Debug (ver sección "Estrategia de
+    APK Debug y preparación de primera Release").
   - **CI oficial run `49548216101`** (`workflow_dispatch`, 2026-12-15),
     conclusión `success`, job `152555087174` (13:13:03–13:21:28), commit
     `74d1a0161f94435dabcbef8c1560ae179c179e51`: `:geometry:test`,
@@ -395,6 +398,53 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   APK pendiente; JTS contiene clases AWT/XML no usadas por el overlay que
   deben validarse en Android/R8; el modelo no impide colocar huecos en zona de
   unión (solo diagnóstico/FAIL del motor); no se inició F3 ni fases posteriores.
+
+## Estrategia de APK Debug y preparación de primera Release (2026-12-15, rama `raw-union-candidate`)
+- **Estado:** cambios locales en el worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push** y sin
+  nuevo run CI. No se ejecutó Gradle local, no se generó keystore, no se
+  configuraron secretos, no se crearon tags ni releases. El contrato
+  RAW_UNION no se modificó y no se inició F3 ni 3D.
+- **CI de desarrollo (`.github/workflows/android-ci.yml`):** reducido a
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug`; eliminados `lintRelease`, `assembleRelease`, el paso de
+  verificación del APK release y la subida del artefacto `LaserPlan-release`.
+  Publica únicamente `LaserPlan-debug`
+  (`app/build/outputs/apk/debug/*.apk`) con retención de 14 días. Triggers sin
+  cambios (`push`/`pull_request` sobre `main` y `workflow_dispatch`; en la rama
+  candidata se lanza a demanda). Se conservan las pruebas y protecciones de
+  calidad que no dependen de Release.
+- **Firma futura:** `app/build.gradle.kts` incorpora un bloque condicional de
+  `signingConfigs.release` que solo se activa si están definidas fuera de Git
+  `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` y
+  `RELEASE_KEY_PASSWORD` (variables de entorno o propiedades de Gradle); si
+  falta alguna, Release sigue generándose sin firmar y Debug no cambia. Sin
+  valores por defecto ni secretos ficticios. `.gitignore` excluye `/keystore/`,
+  `*.keystore`, `*.jks`, `*.p12` y `keystore.properties`. Firma Debug
+  independiente de la futura firma Release; keystore definitivo no generado.
+- **R8/JTS:** se conservan `isMinifyEnabled = true`,
+  `isShrinkResources = true` en `release` y `app/proguard-rules.pro` sin
+  debilitar. No se ejecutan verificaciones R8 en el CI de desarrollo. La
+  compatibilidad definitiva de JTS 1.20.0 con R8 deberá revalidarse antes de la
+  primera Release (evidencia histórica: run `49548216101` `success` sobre
+  commit `74d1a01`, con 6 clases JTS y 4 assets de licencias/avisos en APK
+  release unsigned).
+- **Documentación:** nueva `docs/RELEASE_STRATEGY.md` con estrategia Debug,
+  descarga e instalación del APK desde GitHub Actions, firma futura (PKCS12,
+  RSA 4096 recomendado/mínimo 2048 o EC `prime256v1`, validez ≥25 años, alias
+  `laserplan-release`, custodia y copias 3-2-1, pérdida de clave, compatibilidad
+  de actualización Android, nombres de GitHub Secrets sin valores), checklist de
+  primera Release y estado real de RAW_UNION/CI/licencias. Actualizados
+  `AGENTS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/THIRD_PARTY_NOTICES.md`.
+- **Verificación:** `actionlint` sobre el workflow y `git diff --check`
+  correctos localmente (no sustituyen CI oficial). Pendiente run CI oficial tras
+  autorización de commit/push; no se declara superado el nuevo workflow hasta
+  esa ejecución. El último artefacto Debug verificado de la rama (run
+  `49548216101`, commit `74d1a01`) es evidencia histórica y no de estos
+  cambios.
+- **Estado real:** RAW_UNION candidato no fusionado a `main`; revisión legal
+  final y validación física en dispositivo Android real con APK Release firmado
+  pendientes; no se declara RAW_UNION verificada ni F3 cerrada.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
@@ -538,7 +588,8 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
-- [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
+- [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
+- [Estrategia APK Debug y primera Release] Implementado localmente en rama `raw-union-candidate`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`. Pendiente commit/push autorizado y run CI oficial; pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa.
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.

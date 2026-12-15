@@ -3,6 +3,25 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Firma Release futura: solo se activa cuando las cuatro variables de entorno
+// (o propiedades de Gradle equivalentes) están definidas fuera del repositorio.
+// Sin ellas, la variante release sigue generándose sin firmar; Debug no cambia.
+// No se almacenan valores por defecto ni secretos en Git.
+val releaseKeystorePath: String? = System.getenv("RELEASE_KEYSTORE_PATH")
+    ?: project.findProperty("RELEASE_KEYSTORE_PATH")?.toString()
+val releaseKeystorePassword: String? = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+    ?: project.findProperty("RELEASE_KEYSTORE_PASSWORD")?.toString()
+val releaseKeyAlias: String? = System.getenv("RELEASE_KEY_ALIAS")
+    ?: project.findProperty("RELEASE_KEY_ALIAS")?.toString()
+val releaseKeyPassword: String? = System.getenv("RELEASE_KEY_PASSWORD")
+    ?: project.findProperty("RELEASE_KEY_PASSWORD")?.toString()
+val hasReleaseSigning = listOf(
+    releaseKeystorePath,
+    releaseKeystorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
     namespace = "com.personal.laserplan"
     compileSdk {
@@ -23,10 +42,24 @@ android {
         compose = true
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
