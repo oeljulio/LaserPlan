@@ -57,7 +57,6 @@ jobs:
             testDebugUnitTest \
             lintDebug \
             assembleDebug \
-            testReleaseUnitTest \
             lintRelease \
             assembleRelease \
             --stacktrace
