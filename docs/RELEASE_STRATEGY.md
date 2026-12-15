@@ -1,10 +1,13 @@
 # LaserPlan — Estrategia de APK Debug, firma futura y primera Release
 
-> **Estado (2026-12-15, rama `raw-union-candidate`):** cambios locales en el
-> worktree `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push**
-> y sin nueva ejecución CI. El keystore definitivo **no se ha generado** y no
-> se ha configurado ningún secreto. Este documento separa hechos comprobados en
-> CI previos, cambios implementados localmente y requisitos pendientes.
+> **Estado (2026-12-15, rama `raw-union-candidate`):** estrategia implementada
+> y publicada en el commit `91bc4f650fbac87f9ef27200af3a62d4de9f1975`,
+> verificada en CI oficial run `49598362757` (`success`, `workflow_dispatch`,
+> artefacto único `LaserPlan-debug` ID `16907798214`). El commit documental
+> posterior que actualiza este estado no fue probado por esa ejecución. El
+> keystore definitivo **no se ha generado** y no se ha configurado ningún
+> secreto. Este documento separa hechos comprobados, cambios implementados y
+> requisitos pendientes.
 
 ## 1. Estrategia durante el desarrollo
 
@@ -160,12 +163,16 @@ publicará con **autorización expresa**. Checklist verificable:
   sobre F1/F2; no fusionado a `main`; no se declara verificada ni F3 cerrada
   mientras falten la validación física en dispositivo con APK Release firmado y
   la revisión legal final. El contrato RAW_UNION no se ha alterado.
-- **CI:** evidencia histórica de `raw-union-candidate` en los runs
-  `49541895703` (debug/tests/lint) y `49548216101` (incluía R8/release) con
-  conclusión `success`. El workflow reducido a Debug descrito en §1 está
-  implementado localmente y **pendiente de commit/push y verificación en un
-  nuevo run oficial**; no se ha ejecutado Gradle local ni se ha generado un
-  artefacto nuevo en esta sesión.
+- **CI:** el workflow reducido a Debug descrito en §1 quedó verificado en el
+  run oficial `49598362757` (`workflow_dispatch`, 2026-12-15), conclusión
+  `success`, sobre el commit `91bc4f650fbac87f9ef27200af3a62d4de9f1975`:
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` correctos; artefacto único `LaserPlan-debug` ID
+  `16907798214` (13.406.710 bytes en API; `app-debug.apk` 13.893.749 bytes,
+  SHA-256 `113aec2f814e8cf213f159cc554d3d6ec902733de2d9b379623114aeafff2c97`).
+  Evidencia histórica previa: runs `49541895703` (debug/tests/lint) y
+  `49548216101` (incluía R8/release), también `success`. No se ejecutó Gradle
+  local.
 - **Licencias:** textos EDL-1.0, EPL-2.0, `JTS-LICENSES.md` y
   `THIRD_PARTY_NOTICES.txt` presentes en `app/src/main/assets/third_party/` y
   en `docs/THIRD_PARTY_NOTICES.md`; revisión legal final pendiente antes de

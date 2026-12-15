@@ -400,11 +400,12 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   unión (solo diagnóstico/FAIL del motor); no se inició F3 ni fases posteriores.
 
 ## Estrategia de APK Debug y preparación de primera Release (2026-12-15, rama `raw-union-candidate`)
-- **Estado:** cambios locales en el worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push** y sin
-  nuevo run CI. No se ejecutó Gradle local, no se generó keystore, no se
-  configuraron secretos, no se crearon tags ni releases. El contrato
-  RAW_UNION no se modificó y no se inició F3 ni 3D.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate` en el
+  commit `91bc4f650fbac87f9ef27200af3a62d4de9f1975`, verificado en CI oficial
+  run `49598362757` (`success`). El commit documental posterior que registra
+  esta evidencia no fue probado por esa ejecución. No se ejecutó Gradle local,
+  no se generó keystore, no se configuraron secretos, no se crearon tags ni
+  releases. El contrato RAW_UNION no se modificó y no se inició F3 ni 3D.
 - **CI de desarrollo (`.github/workflows/android-ci.yml`):** reducido a
   `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
   `:app:assembleDebug`; eliminados `lintRelease`, `assembleRelease`, el paso de
@@ -436,12 +437,28 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   de actualización Android, nombres de GitHub Secrets sin valores), checklist de
   primera Release y estado real de RAW_UNION/CI/licencias. Actualizados
   `AGENTS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/THIRD_PARTY_NOTICES.md`.
-- **Verificación:** `actionlint` sobre el workflow y `git diff --check`
-  correctos localmente (no sustituyen CI oficial). Pendiente run CI oficial tras
-  autorización de commit/push; no se declara superado el nuevo workflow hasta
-  esa ejecución. El último artefacto Debug verificado de la rama (run
-  `49548216101`, commit `74d1a01`) es evidencia histórica y no de estos
-  cambios.
+- **Verificación oficial CI (run `49598362757`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-15), commit verificado
+  `91bc4f650fbac87f9ef27200af3a62d4de9f1975`, conclusión `success`, job
+  `152734494131` "Build, tests and APK" (17:08:04–17:12:39 UTC).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 4m 9s`, 55 tareas: 54
+  ejecutadas y 1 de caché), sin fallos reportados. Se publicó únicamente el
+  artefacto `LaserPlan-debug` ID `16907798214` (13.406.710 bytes en API;
+  digest `sha256:eee5cf70e2b75c1ee630b6121936f4653b4c60c2a6d83b3a2c8cebbb76453025`,
+  retención 14 días); descargado `app-debug.apk`: 13.893.749 bytes, SHA-256
+  `113aec2f814e8cf213f159cc554d3d6ec902733de2d9b379623114aeafff2c97`.
+  Advertencias no bloqueantes: casts/`!!` redundantes en tests y
+  `EditorScreen`, `libandroidx.graphics.path.so` empaquetada sin strip y aviso
+  Gradle 9.6.0 out-of-date. No se publicó `LaserPlan-release` ni se ejecutaron
+  tareas Release.
+- **Verificación local previa:** `actionlint` y `git diff --check` correctos;
+  revisión final Nemotron sin bloqueantes tras corregir la lectura de
+  propiedades Gradle de la firma condicional a `project.findProperty(...)`.
+  `main` y `f1-f2-candidate` permanecen sin cambios.
+- **Nota de alcance:** el run `49598362757` verificó el commit `91bc4f6`; el
+  commit documental posterior que registra esta evidencia no fue probado por
+  esa ejecución.
 - **Estado real:** RAW_UNION candidato no fusionado a `main`; revisión legal
   final y validación física en dispositivo Android real con APK Release firmado
   pendientes; no se declara RAW_UNION verificada ni F3 cerrada.
@@ -589,7 +606,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 - [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
-- [Estrategia APK Debug y primera Release] Implementado localmente en rama `raw-union-candidate`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`. Pendiente commit/push autorizado y run CI oficial; pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa.
+- [Estrategia APK Debug y primera Release] Implementado en rama `raw-union-candidate` (commit `91bc4f6`) y verificado en CI oficial `49598362757` `success`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`; artefacto `LaserPlan-debug` ID `16907798214`. Pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa. No fusionado a `main` ni creados tags/releases.
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.

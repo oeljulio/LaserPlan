@@ -33,8 +33,10 @@
 > `:app:assembleDebug`, artefacto único `LaserPlan-debug` con retención 14
 > días); la configuración R8/Release y las reglas ProGuard se conservan para la
 > primera Release. Firma definitiva pendiente de generar; su infraestructura
-> condicional y checklist están en `docs/RELEASE_STRATEGY.md`. Cambios locales
-> sin commit/push ni verificación CI nueva.
+> condicional y checklist están en `docs/RELEASE_STRATEGY.md`. Publicado en
+> `91bc4f6` y verificado en CI `49598362757` `success` (artefacto único
+> `LaserPlan-debug` ID `16907798214`); el commit documental posterior no fue
+> probado por esa ejecución.
 > Base: auditoría de solo lectura del árbol en `main` (commit `12c1c35`, árbol
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
 
