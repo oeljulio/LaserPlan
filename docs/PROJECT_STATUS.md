@@ -464,11 +464,12 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   pendientes; no se declara RAW_UNION verificada ni F3 cerrada.
 
 ## Corrección de insets Android 15 (2026-12-15, rama `raw-union-candidate`)
-- **Estado:** implementado localmente en el worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push** por
-  restricción expresa de esta tarea y sin nueva ejecución CI oficial. No se
-  generó keystore, no se configuraron secretos y no se tocaron `main`, el WIP
-  original ni los backups. El contrato RAW_UNION no se modificó.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate` en el
+  commit `8b2a86a5778fa00a3dbb1715453b7137b7b83797`, verificado en CI oficial
+  run `49604602165` (`success`). El commit documental posterior que registra
+  esta evidencia no fue probado por esa ejecución. No se ejecutó Gradle local,
+  no se generó keystore, no se configuraron secretos y no se tocaron `main`, el
+  WIP original ni los backups. El contrato RAW_UNION no se modificó.
 - **Causa raíz:** con `targetSdk = 36`, Android 15 impone edge-to-edge; la
   Activity no explicitaba `enableEdgeToEdge` y `EditorScreen` usaba una
   `Column(fillMaxSize())` sin `WindowInsets` ni `Scaffold`, por lo que
@@ -492,13 +493,34 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   dependencias; las pruebas JVM existentes no cubren `WindowInsets` de Android,
   por lo que la comprobación física en dispositivo Android 15 (HONOR) queda
   pendiente para el usuario.
-- **Auditoría:** Nemotron 3.5 Super VL 120B investigó la causa raíz y revisó el
-  diff final sin bloqueantes: confirmó compatibilidad de imports/APIs con
-  activity-compose 1.13.0 y Compose BOM 2026.12.00, ausencia de doble consumo
-  de insets y corrección de las 4 pruebas nuevas.
-- **Verificación pendiente:** compilación/pruebas/lint/APK Debug en workflow
-  oficial de GitHub Actions tras autorización de commit/push; no se declara
-  verificado en dispositivo hasta la prueba física del usuario.
+- **Auditoría:** Nemotron 3.5 Super VL 120B investigó la causa raíz, revisó el
+  diff final y auditó el commit/CI sin bloqueantes: confirmó compatibilidad de
+  imports/APIs con activity-compose 1.13.0 y Compose BOM 2026.12.00, ausencia
+  de doble consumo de insets y corrección de las 4 pruebas nuevas.
+- **Verificación oficial CI (run `49604602165`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-15), commit verificado
+  `8b2a86a5778fa00a3dbb1715453b7137b7b83797`, conclusión `success`, job
+  `152756951991` "Build, tests and APK" (17:37:05–17:43:52 UTC).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 6m 13s`, 55 tareas: 54
+  ejecutadas y 1 de caché), sin fallos; no se ejecutaron tareas Release ni se
+  publicó `LaserPlan-release`. Advertencias no bloqueantes ya existentes:
+  casts/`!!` redundantes en tests y `EditorScreen`, librería
+  `libandroidx.graphics.path.so` empaquetada sin strip y aviso Gradle 9.6.0
+  out-of-date.
+- **Artefacto `LaserPlan-debug` (run `49604602165`):** ID `16909214891`
+  (13.406.976 bytes en API; digest del zip
+  `sha256:d8e99147ab305b50bb793b5e869cbbaa2181d668f1d498f69a758fd012f8f978`,
+  retención 14 días). Descargado por API (`gh api .../artifacts/16909214891/zip`)
+  y por `gh run download`, con APK idéntico por ambas vías y verificado con
+  `cmp`: `app-debug.apk` 13.893.749 bytes, SHA-256
+  `13c39eca085cb82d0b3fba47cd91fa1498a02309ff092420647db8ad2686c117`.
+  Metadatos comprobados con `aapt2`: paquete `com.personal.laserplan`,
+  `versionCode 1`, `versionName 0.1.0`, minSdk 26, targetSdk 36; firmado como
+  Android Debug (certificado SHA-256
+  `3d5faf5d87556d0ca7819c5e1598c88ed6adefe3091d24e99ad0aac16ff9f5ab`).
+  Pendiente la prueba física del usuario en HONOR Android 15; no se realizaron
+  pruebas físicas ni instalación en esta sesión.
 - **Documentación:** `AGENTS.md` actualizado con la regla de integración
   edge-to-edge/insets.
 
@@ -645,7 +667,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 - [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
-- [Insets Android 15] Corrección local en rama `raw-union-candidate` (sin commit/push todavía): `enableEdgeToEdge` con barras claras transparentes en `MainActivity`, `Modifier.safeDrawingPadding()` único en la raíz de `EditorScreen`, pruebas de orientación/redimensionado y área útil; revisión Nemotron sin bloqueantes; pendientes CI oficial y prueba física del usuario en HONOR Android 15.
+- [Insets Android 15] Corregido y publicado en rama `raw-union-candidate` (commit `8b2a86a`: `enableEdgeToEdge` con barras claras transparentes en `MainActivity`, `Modifier.safeDrawingPadding()` único en la raíz de `EditorScreen`, 4 pruebas de orientación/redimensionado y área útil) y verificado en CI oficial `49604602165` `success`; artefacto `LaserPlan-debug` ID `16909214891`, `app-debug.apk` SHA-256 `13c39eca085cb82d0b3fba47cd91fa1498a02309ff092420647db8ad2686c117`. Revisión Nemotron sin bloqueantes; pendiente prueba física del usuario en HONOR Android 15. No fusionado a `main`, sin tags ni releases.
 - [Estrategia APK Debug y primera Release] Implementado en rama `raw-union-candidate` (commit `91bc4f6`) y verificado en CI oficial `49598362757` `success`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`; artefacto `LaserPlan-debug` ID `16907798214`. Pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa. No fusionado a `main` ni creados tags/releases.
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
