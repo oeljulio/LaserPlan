@@ -218,16 +218,18 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - **Estado:** implementación candidata en worktree
   `/tmp/opencode/LaserPlan-raw-union-candidate`, rama remota
   `raw-union-candidate`, commit de código
-  `a89084c908f6c7099cd8102fc98e1c8472ec582e`, creada desde
-  `f1-f2-candidate` HEAD documental
+  `a89084c908f6c7099cd8102fc98e1c8472ec582e`, verificada en CI debug
+  (`49541895703`) y ampliada con R8/release/avisos en el commit
+  `74d1a0161f94435dabcbef8c1560ae179c179e51`, verificado en CI
+  `49548216101`; creada desde `f1-f2-candidate` HEAD documental
   `571b29981bf6c47ff40469c207de0d187f0aae45` (código F1/F2 verificado
   `1b6671520e6c207fb9a3771ba1e5a148ee847230`, CI F1/F2 `49507709796`
-  `success`). **CI oficial del workflow superada para `a89084c`; no fusionado
-  a `main`; sin tag ni release; no se declara RAW_UNION verificada ni F3
-  cerrada porque quedan condiciones obligatorias de `AGENTS.md` (R8/minificación
-  release, dispositivo Android real y revisión legal/licencia EDL/EPL con
-  avisos y tamaño de APK).** El WIP original y la copia congelada permanecen
-  intactos.
+  `success`). **CI oficial del workflow superada para `a89084c` y
+  `74d1a01`; no fusionado a `main`; sin tag ni release; no se declara
+  RAW_UNION verificada ni F3 cerrada porque quedan la validación física en
+  dispositivo Android real (el APK release de CI es unsigned) y la revisión
+  legal final de licencia/avisos.** El WIP original y la copia congelada
+  permanecen intactos.
 - **Dependencia y aislamiento:** JTS 1.20.0 en `gradle/libs.versions.toml` y
   `geometry/build.gradle.kts` (solo `:geometry`); tipos JTS encapsulados en
   `geometry/jts/JtsOverlayAdapter.kt` (`internal`), sin exposición a `:app`.
@@ -319,6 +321,53 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   `EditorScreen`, librería nativa `libandroidx.graphics.path.so` empaquetada sin
   strip, `sdkmanager` deprecado y aviso Gradle 9.6.0 out-of-date. No se
   ejecutó Gradle local.
+- **Verificación R8, release y avisos de terceros (2026-12-15):**
+  - `app/build.gradle.kts` activa `isMinifyEnabled` y `isShrinkResources` solo
+    en `release`, con `app/proguard-rules.pro` de reglas acotadas a
+    `org.locationtech.jts.geom.**`, `org.locationtech.jts.operation.overlayng.**`,
+    `org.locationtech.jts.operation.valid.IsValidOp` y
+    `-dontwarn org.locationtech.jts.**` (sin reglas keep globales).
+  - El workflow oficial añade `lintRelease` y `assembleRelease`, verifica en el
+    APK release la presencia de clases JTS en DEX y los cuatro assets de
+    licencias/avisos, y publica los artefactos `LaserPlan-debug` y
+    `LaserPlan-release`.
+  - **CI oficial run `49548216101`** (`workflow_dispatch`, 2026-12-15),
+    conclusión `success`, job `152555087174` (13:13:03–13:21:28), commit
+    `74d1a0161f94435dabcbef8c1560ae179c179e51`: `:geometry:test`,
+    `testDebugUnitTest`, `lintDebug`, `lintRelease`, `assembleDebug` y
+    `assembleRelease`/`minifyReleaseWithR8` correctos (`BUILD SUCCESSFUL in
+    7m 50s`), sin fallos; paso de verificación release correcto.
+  - Artefacto debug ID `16884825596` (13.407.711 bytes API; digest
+    `sha256:fa7f862cbf3434645e12725fbcbdfa95a669acbf9c7b336617c242871c597885`);
+    APK debug 13.893.749 bytes, SHA-256
+    `86a9d538652b2183dcc7599c6fac1ed50fd3d65c15ec3def344489d121639c8d`.
+  - Artefacto release ID `16883438926` (1.271.904 bytes API; digest
+    `sha256:e6b8fde8e08913cb3b5f484952b774d69da7f6efcc78ac4b95ab7ab161886afe`);
+    APK release **unsigned** `app-release-unsigned.apk`: 1.430.320 bytes,
+    SHA-256 `942b4ee32963c429d3efbcd2a113bcc3e34e98ff8d33f5a3e88b2e5f23c23894`.
+    Diferencia release vs debug actual: -12.463.429 bytes (-89,71 %).
+  - Licencias/avisos: `docs/THIRD_PARTY_NOTICES.md` actualizado con datos
+    contrastados; se incorporan en `app/src/main/assets/third_party/` los textos
+    EDL-1.0, EPL-2.0, `JTS-LICENSES.md` (incluye aviso GeoTools/OSGeo BSD) y
+    `THIRD_PARTY_NOTICES.txt`, verificados dentro del APK release. Se declara
+    EDL-1.0 como opción de distribución, con revisión legal final pendiente.
+  - Correcciones concretas durante la fase: `shrinkResources` →
+    `isShrinkResources` (Kotlin DSL), retirada de `testReleaseUnitTest`
+    inexistente en AGP 9, y corrección de `PrecisionModel` a
+    `org.locationtech.jts.geom.PrecisionModel` en reglas/verificación.
+  - **Auditoría final Nemotron (2026-12-15, R8/release/licencias):** **APTO CON
+    CONDICIONES** para cerrar técnicamente RAW_UNION. Confirmó configuración R8
+    acotada, log CI sin fallos (`:geometry:test`, `testDebugUnitTest`,
+    `lintDebug`, `lintRelease`, `assembleDebug`, `assembleRelease`/
+    `minifyReleaseWithR8`), presencia de las 6 clases JTS requeridas y los 4
+    assets de licencias/avisos en el APK release, coherencia de
+    `docs/THIRD_PARTY_NOTICES.md`, y ausencia de defectos bloqueantes.
+    **Condiciones pendientes:** validación física en dispositivo Android real
+    con APK release firmado, firma release (el artefacto CI es unsigned) y
+    revisión legal final EDL-1.0/EPL-2.0/avisos antes de distribución pública.
+  - **Pendiente:** validación física en dispositivo Android real con APK release
+    firmado fuera de CI; revisión legal final de licencia/avisos; no se declara
+    superada la validación en dispositivo.
 - **Verificación de diagnóstico local (no oficial, sin Gradle):** compilación
   aislada con Kotlin 2.5.0 de la caché y `jts-core-1.20.0` para `:geometry`
   (main y tests) y código no-UI de `:app` (sin `MainActivity`/`EditorScreen`
@@ -489,7 +538,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
-- [RAW_UNION candidato] Commit `a89084c` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI workflow `49541895703` `success` (`:geometry:test`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`, artefacto `LaserPlan-debug` ID 16880054338). **No fusionado a `main`; pendientes R8/minificación release, dispositivo Android real y revisión licencia EDL/EPL/avisos/tamaño APK; no declarar RAW_UNION verificada/F3 cerrada.**
+- [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.

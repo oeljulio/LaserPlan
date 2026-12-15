@@ -21,12 +21,13 @@
 > sobre F1/F2 con JTS 1.20.0 encapsulado en `:geometry`, propietarios únicos,
 > `BoundaryLoop.wallIds`, relación de habitaciones, diagnóstico/política de
 > huecos, fallback determinista, caché coherente por revisión y captura
-> atómica snapshot/revisión/resultado. Commit de código `a89084c`; CI oficial
-> `49541895703` `success` (`:geometry:test`, `:app:testDebugUnitTest`,
-> `lintDebug`, `assembleDebug`; artefacto `LaserPlan-debug` ID 16880054338).
-> **No fusionado a `main`; pendientes R8/minificación release, Android/
-> dispositivo real y licencia EDL/EPL/avisos/tamaño APK. No se declara
-> RAW_UNION verificada ni F3 completa.**
+> atómica snapshot/revisión/resultado. Código `a89084c`; CI `49541895703`
+> `success`; fase R8/release `74d1a01` verificada en CI `49548216101`
+> `success` (`lintRelease`, `assembleRelease` con R8/shrink, APK debug y
+> release unsigned, avisos/licencias empaquetados; artefactos ID 16884825596 y
+> 16883438926). **No fusionado a `main`; pendientes validación física en
+> dispositivo Android real con APK release firmado y revisión legal final.
+> No se declara RAW_UNION verificada ni F3 completa.**
 > Base: auditoría de solo lectura del árbol en `main` (commit `12c1c35`, árbol
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
 
@@ -348,11 +349,12 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > relaciones de habitaciones, diagnóstico/política de huecos próximos a uniones,
 > `Success`/`Failure` con fallback determinista, caché por revisión con captura
 > coherente snapshot/revisión/resultado e integración común en
-> `EditorScreen`/`HitTester`/`EditorViewModel`. Commit `a89084c`; CI oficial
-> `49541895703` `success` (`:geometry:test`, `:app:testDebugUnitTest`,
-> `lintDebug`, `assembleDebug`; artefacto ID 16880054338). **No fusionado a
-> `main`; pendientes R8/minificación release, APK/dispositivo real, licencia
-> EDL/EPL/avisos/tamaño APK y reglas constructivas de F3 (NOMINAL_SUM,
+> `EditorScreen`/`HitTester`/`EditorViewModel`. Código `a89084c`; CI
+> `49541895703` `success`; R8/release `74d1a01` verificado en CI `49548216101`
+> `success` (lintRelease, assembleRelease con R8/shrink, APK release unsigned
+> 1.430.320 bytes y avisos/licencias empaquetados). **No fusionado a `main`;
+> pendientes validación física en dispositivo Android real con APK release
+> firmado, revisión legal final y reglas constructivas de F3 (NOMINAL_SUM,
 > ingletes/biseles, prioridades materiales, encuentros 3D). No declarar F3
 > cerrada.**
 
@@ -600,11 +602,12 @@ F1 ──────────────────> F4 (anclajes y snap)
 7. **JTS 1.20.0 para RAW_UNION (candidato 2026-12-15 en rama `raw-union-candidate`):**
    aprobado arquitectónicamente RAW_UNION como semántica básica; JTS queda
    encapsulado en `:geometry` mediante adaptador interno, sin exponer tipos
-   JTS fuera del módulo. Licencia dual EPL-2.0/EDL-1.0; CI oficial debug
-   `49541895703` superada para `a89084c`, pendientes revisión legal/avisos de
-   terceros (`docs/THIRD_PARTY_NOTICES.md`), R8/minificación, APK release y
-   dispositivo Android. No se han implementado NOMINAL_SUM, ingletes
-   constructivos, prioridades materiales ni 3D.
+   JTS fuera del módulo. Licencia dual EPL-2.0/EDL-1.0; CI debug
+   `49541895703` y CI R8/release `49548216101` superadas para `a89084c`/
+   `74d1a01`; textos EDL/EPL/avisos empaquetados en assets y
+   `docs/THIRD_PARTY_NOTICES.md` actualizado, con revisión legal final y
+   validación física en dispositivo Android pendientes. No se han implementado
+   NOMINAL_SUM, ingletes constructivos, prioridades materiales ni 3D.
 
 ## 8. Fuera de alcance (explícito)
 
