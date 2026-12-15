@@ -463,6 +463,45 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   final y validación física en dispositivo Android real con APK Release firmado
   pendientes; no se declara RAW_UNION verificada ni F3 cerrada.
 
+## Corrección de insets Android 15 (2026-12-15, rama `raw-union-candidate`)
+- **Estado:** implementado localmente en el worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push** por
+  restricción expresa de esta tarea y sin nueva ejecución CI oficial. No se
+  generó keystore, no se configuraron secretos y no se tocaron `main`, el WIP
+  original ni los backups. El contrato RAW_UNION no se modificó.
+- **Causa raíz:** con `targetSdk = 36`, Android 15 impone edge-to-edge; la
+  Activity no explicitaba `enableEdgeToEdge` y `EditorScreen` usaba una
+  `Column(fillMaxSize())` sin `WindowInsets` ni `Scaffold`, por lo que
+  `TopBar` quedaba bajo la barra de estado, `BottomToolBar`/paneles bajo la
+  barra de navegación (gestos o tres botones) y el `Canvas` recibía en
+  `onSizeChanged` el tamaño completo de la ventana en lugar del área útil.
+- **Corrección:**
+  - `MainActivity` llama `enableEdgeToEdge` con
+    `SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)` para barras
+    transparentes e iconos oscuros coherentes con el tema claro en minSdk 26.
+  - `EditorScreen` aplica `Modifier.safeDrawingPadding()` una sola vez en la
+    `Column` raíz; cubre barras del sistema, display cutout e IME sin márgenes
+    fijos ni doble consumo, y deja el fondo de `Surface` cubriendo toda la
+    ventana. El `Canvas`, la lupa, paneles y overlays heredan el área útil.
+  - Sin `Scaffold` ni `consumeWindowInsets`; `AlertDialog` conserva el
+    comportamiento estándar de Dialog.
+- **Pruebas añadidas:** `ViewportTest` (2 casos: cambio de orientación y área
+  útil reducida por insets, preservando centro/escala y roundtrip) y
+  `EditorViewModelTest` (2 casos: `SetCanvasSize` en cambio de orientación y
+  reducción por insets con mapeo de toques y creación de pared). No se añadieron
+  dependencias; las pruebas JVM existentes no cubren `WindowInsets` de Android,
+  por lo que la comprobación física en dispositivo Android 15 (HONOR) queda
+  pendiente para el usuario.
+- **Auditoría:** Nemotron 3.5 Super VL 120B investigó la causa raíz y revisó el
+  diff final sin bloqueantes: confirmó compatibilidad de imports/APIs con
+  activity-compose 1.13.0 y Compose BOM 2026.12.00, ausencia de doble consumo
+  de insets y corrección de las 4 pruebas nuevas.
+- **Verificación pendiente:** compilación/pruebas/lint/APK Debug en workflow
+  oficial de GitHub Actions tras autorización de commit/push; no se declara
+  verificado en dispositivo hasta la prueba física del usuario.
+- **Documentación:** `AGENTS.md` actualizado con la regla de integración
+  edge-to-edge/insets.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.
@@ -606,6 +645,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 - [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
+- [Insets Android 15] Corrección local en rama `raw-union-candidate` (sin commit/push todavía): `enableEdgeToEdge` con barras claras transparentes en `MainActivity`, `Modifier.safeDrawingPadding()` único en la raíz de `EditorScreen`, pruebas de orientación/redimensionado y área útil; revisión Nemotron sin bloqueantes; pendientes CI oficial y prueba física del usuario en HONOR Android 15.
 - [Estrategia APK Debug y primera Release] Implementado en rama `raw-union-candidate` (commit `91bc4f6`) y verificado en CI oficial `49598362757` `success`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`; artefacto `LaserPlan-debug` ID `16907798214`. Pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa. No fusionado a `main` ni creados tags/releases.
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).

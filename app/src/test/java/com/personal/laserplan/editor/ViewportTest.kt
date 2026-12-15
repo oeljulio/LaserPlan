@@ -168,4 +168,51 @@ class ViewportTest {
         assertEquals(viewport.center, updated.center)
         assertEquals(viewport.scalePxPerMm, updated.scalePxPerMm, 0.001)
     }
+
+    @Test
+    fun withSize_cambioDeOrientacion_preservaCentroEscalaYMapeo() {
+        val portrait = Viewport(
+            center = Point2D(1500.0, 800.0),
+            scalePxPerMm = 0.2,
+            widthPx = 1080.0,
+            heightPx = 1920.0
+        )
+
+        val landscape = portrait.withSize(1920.0, 1080.0)
+
+        assertEquals(1920.0, landscape.widthPx, 0.001)
+        assertEquals(1080.0, landscape.heightPx, 0.001)
+        assertEquals(portrait.center, landscape.center)
+        assertEquals(portrait.scalePxPerMm, landscape.scalePxPerMm, 0.001)
+
+        val world = Point2D(2000.0, 900.0)
+        val screen = landscape.worldToScreen(world)
+        val roundtrip = landscape.screenToWorld(screen)
+        assertEquals(world.x, roundtrip.x, 0.001)
+        assertEquals(world.y, roundtrip.y, 0.001)
+        assertTrue(screen.x in 0.0..landscape.widthPx)
+        assertTrue(screen.y in 0.0..landscape.heightPx)
+    }
+
+    @Test
+    fun withSize_areaUtilReducidaPorInsets_conservaMapeo() {
+        val fullWindow = Viewport(
+            center = Point2D(300.0, 200.0),
+            scalePxPerMm = 0.25,
+            widthPx = 1080.0,
+            heightPx = 2400.0
+        )
+        val safeDrawing = fullWindow.withSize(1080.0, 2160.0)
+
+        assertEquals(1080.0, safeDrawing.widthPx, 0.001)
+        assertEquals(2160.0, safeDrawing.heightPx, 0.001)
+        assertEquals(fullWindow.center, safeDrawing.center)
+
+        val screenPoint = ScreenPoint(540.0, 1080.0)
+        val roundtrip = safeDrawing.worldToScreen(
+            safeDrawing.screenToWorld(screenPoint)
+        )
+        assertEquals(screenPoint.x, roundtrip.x, 0.001)
+        assertEquals(screenPoint.y, roundtrip.y, 0.001)
+    }
 }

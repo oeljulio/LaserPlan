@@ -226,6 +226,40 @@ class EditorViewModelTest {
     }
 
     @Test
+    fun setCanvasSize_cambioDeOrientacion_actualizaViewportYConservaCentroEscala() {
+        send(EditorIntent.SetCanvasSize(1080.0, 1920.0))
+        val portrait = state().viewport
+
+        send(EditorIntent.SetCanvasSize(1920.0, 1080.0))
+        val landscape = state().viewport
+
+        assertEquals(1920.0, landscape.widthPx, 0.001)
+        assertEquals(1080.0, landscape.heightPx, 0.001)
+        assertEquals(portrait.center, landscape.center)
+        assertEquals(portrait.scalePxPerMm, landscape.scalePxPerMm, 0.001)
+    }
+
+    @Test
+    fun setCanvasSize_areaUtilReducidaPorInsets_actualizaViewportYMapeaToques() {
+        send(EditorIntent.SetCanvasSize(1080.0, 2400.0))
+        send(EditorIntent.SetCanvasSize(1080.0, 2160.0))
+        send(EditorIntent.SetMode(EditorMode.WALL))
+
+        val viewport = state().viewport
+        assertEquals(1080.0, viewport.widthPx, 0.001)
+        assertEquals(2160.0, viewport.heightPx, 0.001)
+
+        // Centro del área útil: mundo (0, 0) con la vista inicial.
+        send(EditorIntent.Tap(ScreenPoint(540.0, 1080.0)))
+        // Desplazamiento de 100 px a escala 0.1 => 1000 mm sobre el eje X.
+        send(EditorIntent.Tap(ScreenPoint(640.0, 1080.0)))
+
+        val walls = state().planSnapshot.values.filterIsInstance<WallElement>()
+        assertEquals(1, walls.size)
+        assertEquals(1000.0, walls.first().lengthMm, 0.001)
+    }
+
+    @Test
     fun applyThickness_rechazaValorInvalidoSinRomperElModelo() {
         val wallId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 100.0)
         viewModel = EditorViewModel(model)

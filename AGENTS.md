@@ -35,6 +35,15 @@ Funciones previstas:
     ni tipos de presentación.
 - La interfaz no accede directamente a `GeometryModel` ni muta el modelo: todas
   las ediciones pasan por casos de uso que usan transacciones validadas.
+- Integración con ventanas Android: la app es edge-to-edge (`targetSdk 36`
+  impone edge-to-edge en Android 15). `MainActivity` activa
+  `enableEdgeToEdge` con barras transparentes y apariencia clara acorde al tema
+  claro; `EditorScreen` aplica `Modifier.safeDrawingPadding()` una sola vez en
+  la raíz para que barras, controles, paneles y overlays queden fuera de las
+  barras del sistema, cutout e IME, y para que el Canvas y su viewport reciban
+  el área útil real. El fondo de `Surface` cubre toda la ventana. No usar
+  márgenes fijos ni consumir insets dos veces; no reintroducir overlays raíz
+  sin esta frontera.
 - Modelo geométrico único como fuente de verdad.
 - Unidades internas en milímetros.
 - BLE desacoplado del motor geométrico.
