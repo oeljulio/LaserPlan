@@ -27,9 +27,66 @@ class WallJoinGeometryTest {
         return (result as WallJoinResult.Success).geometry
     }
 
-    private fun rawAreaOf(snapshot: Map<GeometryId, GeometryElement>, wallId: GeometryId): Double {
-        val wall = snapshot[wallId] as WallElement
-        return wall.lengthMm * wall.thicknessMm
+    private fun segmentMidpointOnBoundary(
+        segment: Segment,
+        geometry: WallJoinGeometry
+    ): Boolean {
+        val midpoint = Point2D(
+            (segment.start.x + segment.end.x) / 2.0,
+            (segment.start.y + segment.end.y) / 2.0
+        )
+        for (loop in geometry.boundaryLoops) {
+            for (i in loop.points.indices) {
+                val a = loop.points[i]
+                val b = loop.points[(i + 1) % loop.points.size]
+                val distance = PlanGeometry.distancePointToSegment(
+                    midpoint,
+                    Segment(a, b)
+                )
+                if (distance <= GeometryTolerances.JOIN_BOUNDARY_MATCH_MM) return true
+            }
+        }
+        return false
+    }
+
+    private fun assertSelectionSegmentsFollowUnionBoundary(
+        snapshot: Map<GeometryId, GeometryElement>,
+        geometry: WallJoinGeometry
+    ) {
+        val walls = snapshot.values.filterIsInstance<WallElement>().sortedBy { it.id.value }
+        assertTrue(walls.isNotEmpty())
+        val before = geometry.copy()
+        for (wall in walls) {
+            val segments = geometry.boundarySegmentsForWall(wall.id)
+            assertTrue(
+                segments.isNotEmpty(),
+                "La pared ${wall.id.value} debe tener tramos visibles seleccionables"
+            )
+            for (segment in segments) {
+                assertTrue(
+                    segmentMidpointOnBoundary(segment, geometry),
+                    "La selección de ${wall.id.value} no debe dibujar aristas internas fuera de la frontera de la unión"
+                )
+            }
+            for (other in walls) {
+                if (other.id == wall.id) continue
+                val otherOutline = geometry.outlineFor(other.id)
+                for (segment in segments) {
+                    val midpoint = Point2D(
+                        (segment.start.x + segment.end.x) / 2.0,
+                        (segment.start.y + segment.end.y) / 2.0
+                    )
+                    if (otherOutline != null && otherOutline.polygons.isNotEmpty()) {
+                        assertFalse(
+                            otherOutline.distanceToBoundary(midpoint) > GeometryTolerances.JOIN_BOUNDARY_MATCH_MM &&
+                                otherOutline.contains(midpoint),
+                            "El resaltado de ${wall.id.value} no debe atravesar el interior de ${other.id.value}"
+                        )
+                    }
+                }
+            }
+        }
+        assertEquals(before, geometry, "La consulta de selección no altera la geometría derivada")
     }
 
     private fun signedDoubleArea(points: List<Point2D>): Double {
@@ -56,10 +113,9 @@ class WallJoinGeometryTest {
         assertEquals(unionArea, geometry.totalAreaMm2, 1e-2, "Suma de propietarios = área de unión")
         assertFalse(geometry.isFallback, "Success no debe ser fallback")
         for (outline in geometry.outlines) {
-            val rawArea = rawAreaOf(snapshot, outline.wallId)
             assertTrue(
-                outline.areaMm2() <= rawArea + 1e-3,
-                "El propietario ${outline.wallId} excede su perfil crudo: ${outline.areaMm2()} > $rawArea"
+                outline.areaMm2() <= unionArea + 1e-3,
+                "El propietario ${outline.wallId} excede la unión: ${outline.areaMm2()} > $unionArea"
             )
             for (polygon in outline.polygons) {
                 assertTrue(polygon.areaMm2() >= 0.0)
@@ -171,20 +227,30 @@ class WallJoinGeometryTest {
     }
 
     @Test
-    fun lConEspesoresDistintosSigueSemanticaRawUnion() {
+    fun lConEspesoresDistintosRellenaEsquinaYSinHuecos() {
         val model = GeometryModel()
         val hId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1500.0, 0.0), 200.0)
         val vId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(0.0, 1200.0), 100.0)
         val snapshot = model.snapshot()
         val geometry = resolveSuccess(snapshot)
         assertInvariants(snapshot, geometry)
-        // RAW_UNION: suma nominal 420000 menos solape de esquina 5000.
-        assertEquals(415_000.0, geometry.unionAreaMm2!!, 0.1)
-        assertEquals(415_000.0, geometry.totalAreaMm2, 0.1)
+        // Perfil L con cap cuadrado hasta la cara exterior de la pared concurrente:
+        // 1500*200 + 1200*100 = 420000, sin hueco en la esquina convexa.
+        assertEquals(420_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(420_000.0, geometry.totalAreaMm2, 0.1)
         assertEquals(1, geometry.boundaryLoops.size)
         assertEquals(setOf(hId, vId), geometry.boundaryLoops.single().wallIds)
-        assertNotNull(geometry.outlineFor(hId))
-        assertNotNull(geometry.outlineFor(vId))
+        val hOutline = geometry.outlineFor(hId)
+        val vOutline = geometry.outlineFor(vId)
+        assertNotNull(hOutline)
+        assertNotNull(vOutline)
+        assertTrue(
+            geometry.outlines.any { it.contains(Point2D(-25.0, -50.0)) },
+            "La esquina convexa exterior debe estar cubierta por la unión L"
+        )
+        assertEquals(1, hOutline.polygons.size)
+        assertEquals(1, vOutline.polygons.size)
+        assertTrue(geometry.diagnostics.isEmpty())
     }
 
     @Test
@@ -250,12 +316,16 @@ class WallJoinGeometryTest {
         val snapshot = model.snapshot()
         val geometry = resolveSuccess(snapshot)
         assertInvariants(snapshot, geometry)
-        assertEquals(760_000.0, geometry.unionAreaMm2!!, 0.1)
+        assertEquals(800_000.0, geometry.unionAreaMm2!!, 0.1)
         assertEquals(4, geometry.outlines.size)
         assertEquals(2, geometry.boundaryLoops.size)
         assertEquals(1, geometry.boundaryLoops.count { it.isHole })
         assertEquals(1, geometry.boundaryLoops.count { !it.isHole })
         assertTrue(geometry.boundaryLoops.all { it.wallIds.isNotEmpty() })
+        assertTrue(
+            geometry.outlines.any { it.contains(Point2D(-50.0, -50.0)) },
+            "Las cuatro esquinas exteriores del anillo deben quedar cubiertas"
+        )
     }
 
     @Test
@@ -646,7 +716,7 @@ class WallJoinGeometryTest {
         val lSnapshot = lModel.snapshot()
         val lGeometry = resolveSuccess(lSnapshot, WallJoinOptions(precisionGridMm = 1e-6))
         assertInvariants(lSnapshot, lGeometry)
-        assertEquals(415_000.0, lGeometry.unionAreaMm2!!, 1.0)
+        assertEquals(420_000.0, lGeometry.unionAreaMm2!!, 1.0)
 
         val ringModel = GeometryModel()
         FloorPlan.createRectangle(
@@ -656,7 +726,98 @@ class WallJoinGeometryTest {
         val ringSnapshot = ringModel.snapshot()
         val ringGeometry = resolveSuccess(ringSnapshot, WallJoinOptions(precisionGridMm = 1e-6))
         assertInvariants(ringSnapshot, ringGeometry)
-        assertEquals(760_000.0, ringGeometry.unionAreaMm2!!, 1.0)
+        assertEquals(800_000.0, ringGeometry.unionAreaMm2!!, 1.0)
         assertEquals(2, ringGeometry.boundaryLoops.size)
+    }
+
+    @Test
+    fun seleccionL_T_cruzYOblicuaResaltanSoloFronteraVisible() {
+        val l = GeometryModel()
+        FloorPlan.createWallAt(l, Point2D(0.0, 0.0), Point2D(1500.0, 0.0), 200.0)
+        FloorPlan.createWallAt(l, Point2D(0.0, 0.0), Point2D(0.0, 1200.0), 100.0)
+        val lSnapshot = l.snapshot()
+        val lGeometry = resolveSuccess(lSnapshot)
+        assertInvariants(lSnapshot, lGeometry)
+        assertSelectionSegmentsFollowUnionBoundary(lSnapshot, lGeometry)
+
+        val t = GeometryModel()
+        FloorPlan.createWallAt(t, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        val branchId = FloorPlan.createWallBetween(
+            t,
+            WallAnchor.NewPoint(Point2D(1500.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 1200.0)),
+            100.0
+        )
+        val tSnapshot = t.snapshot()
+        val tGeometry = resolveSuccess(tSnapshot)
+        assertInvariants(tSnapshot, tGeometry)
+        assertSelectionSegmentsFollowUnionBoundary(tSnapshot, tGeometry)
+        val branchCut = tGeometry.boundarySegmentsForWall(branchId)
+        assertTrue(
+            branchCut.none { segment ->
+                abs(segment.start.x - 1500.0) < 1e-6 &&
+                    abs(segment.end.x - 1500.0) < 1e-6
+            },
+            "La rama T no debe resaltar el corte interno sobre la pared pasante"
+        )
+
+        val cross = GeometryModel()
+        FloorPlan.createWallAt(cross, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            cross,
+            WallAnchor.NewPoint(Point2D(1500.0, -1000.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 1200.0)),
+            100.0
+        )
+        val crossSnapshot = cross.snapshot()
+        val crossGeometry = resolveSuccess(crossSnapshot)
+        assertInvariants(crossSnapshot, crossGeometry)
+        assertSelectionSegmentsFollowUnionBoundary(crossSnapshot, crossGeometry)
+
+        val oblique = GeometryModel()
+        FloorPlan.createWallAt(oblique, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            oblique,
+            WallAnchor.NewPoint(Point2D(1000.0, -1000.0)),
+            WallAnchor.NewPoint(Point2D(2000.0, 1000.0)),
+            100.0
+        )
+        val obliqueSnapshot = oblique.snapshot()
+        val obliqueGeometry = resolveSuccess(obliqueSnapshot)
+        assertInvariants(obliqueSnapshot, obliqueGeometry)
+        assertSelectionSegmentsFollowUnionBoundary(obliqueSnapshot, obliqueGeometry)
+    }
+
+    @Test
+    fun paredAbsorbidaNoGeneraPerfilCrudoParaSeleccion() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(3000.0, 0.0),
+            200.0
+        )
+        val absorbedId = FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1500.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 60.0)),
+            100.0
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        val absorbed = geometry.outlineFor(absorbedId)
+        assertNotNull(absorbed)
+        assertTrue(absorbed.polygons.isEmpty())
+        assertTrue(
+            geometry.diagnostics.any {
+                it.code == WallJoinDiagnosticCode.EMPTY_WALL_REGION &&
+                    it.wallId == absorbedId
+            }
+        )
+        assertTrue(
+            geometry.boundarySegmentsForWall(absorbedId).isEmpty(),
+            "Una pared sin región visible no debe dibujar su perfil crudo al seleccionarse"
+        )
     }
 }

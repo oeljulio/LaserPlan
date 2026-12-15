@@ -5,6 +5,7 @@ import com.personal.laserplan.geometry.jts.OverlayOutcome
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * Polígono propio de una pared en la geometría derivada RAW_UNION.
@@ -169,6 +170,36 @@ data class WallJoinGeometry(
     fun outlineFor(wallId: GeometryId): WallOutline? =
         outlines.firstOrNull { it.wallId == wallId }
 
+    /**
+     * Segmentos de la frontera visible de la unión atribuidos a [wallId].
+     *
+     * Se usa para resaltar una pared seleccionada sin volver a dibujar su
+     * perfil original sobre la geometría unificada. Un segmento pertenece a la
+     * pared si su punto medio cae sobre la frontera de su región propietaria.
+     * En fallback devuelve la frontera de los perfiles crudos (la geometría de
+     * respaldo explícita). Si la pared no conserva región visible, devuelve
+     * una lista vacía.
+     */
+    fun boundarySegmentsForWall(wallId: GeometryId): List<Segment> {
+        val outline = outlineFor(wallId) ?: return emptyList()
+        if (outline.polygons.isEmpty()) return emptyList()
+        val result = ArrayList<Segment>()
+        for (loop in boundaryLoops) {
+            for (i in loop.points.indices) {
+                val a = loop.points[i]
+                val b = loop.points[(i + 1) % loop.points.size]
+                if (a.distanceTo(b) <= GeometryTolerances.GEOMETRIC_EPSILON) continue
+                val midpoint = Point2D((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
+                if (outline.distanceToBoundary(midpoint) <=
+                    GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+                ) {
+                    result.add(Segment(a, b))
+                }
+            }
+        }
+        return result
+    }
+
     fun roomsForWall(wallId: GeometryId): List<GeometryId> =
         roomRelations.filter { wallId in it.wallIds }.map { it.roomId }
 
@@ -198,6 +229,12 @@ sealed interface WallJoinResult {
 object WallJoinResolver {
 
     private const val CLEARANCE_EPS = 1e-9
+    private const val L_CORNER_ANGLE_TOLERANCE_DEG = 1.0
+
+    private data class WallEndpointExtensions(
+        val startMm: Double = 0.0,
+        val endMm: Double = 0.0
+    )
 
     fun resolve(
         elements: Map<GeometryId, GeometryElement>,
@@ -259,9 +296,10 @@ object WallJoinResolver {
             .filter { it.visible }
             .sortedBy { it.id.value }
 
+        val endpointExtensions = lCornerEndpointExtensions(visibleWalls)
         val profilesById = LinkedHashMap<GeometryId, List<Point2D>>()
         for (wall in visibleWalls) {
-            profilesById[wall.id] = rawWallProfile(wall)
+            profilesById[wall.id] = rawWallProfile(wall, endpointExtensions[wall.id])
         }
 
         val priorityOrderedWalls = visibleWalls.sortedWith(
@@ -518,8 +556,96 @@ object WallJoinResolver {
         )
     }
 
-    private fun rawWallProfile(wall: WallElement): List<Point2D> {
-        val corners = PlanGeometry.corners(wall)
+    /**
+     * Extensiones de perfil en vértices con exactamente dos paredes visibles
+     * que forman una esquina L ortogonal (o dentro de la tolerancia de L de
+     * `IntersectionDetector`). Cada perfil se prolonga hasta la cara exterior
+     * de la pared concurrente, de modo que la unión L sea homogénea y sin
+     * huecos en la esquina convexa. Los encuentros T, cruz, oblicuos y las
+     * continuaciones colineales (más de dos paredes o ángulo no ortogonal) no
+     * se alteran. El modelo, IDs, medidas y propietarios no cambian.
+     */
+    private fun lCornerEndpointExtensions(
+        walls: List<WallElement>
+    ): Map<GeometryId, WallEndpointExtensions> {
+        if (walls.size < 2) return emptyMap()
+        val incidentByVertex = LinkedHashMap<GeometryId, MutableList<WallElement>>()
+        for (wall in walls) {
+            incidentByVertex.getOrPut(wall.startVertexId) { ArrayList() }.add(wall)
+            incidentByVertex.getOrPut(wall.endVertexId) { ArrayList() }.add(wall)
+        }
+        val startExtensions = HashMap<GeometryId, Double>()
+        val endExtensions = HashMap<GeometryId, Double>()
+        fun addAtVertex(wall: WallElement, vertexId: GeometryId, extensionMm: Double) {
+            if (wall.startVertexId == vertexId) {
+                startExtensions[wall.id] = (startExtensions[wall.id] ?: 0.0) + extensionMm
+            }
+            if (wall.endVertexId == vertexId) {
+                endExtensions[wall.id] = (endExtensions[wall.id] ?: 0.0) + extensionMm
+            }
+        }
+        for ((vertexId, incident) in incidentByVertex) {
+            if (incident.size != 2) continue
+            val first = incident[0]
+            val second = incident[1]
+            if (first.id == second.id) continue
+            val angleDeg = PlanGeometry.acuteAngleDegrees(first.axis, second.axis)
+            if (abs(angleDeg - 90.0) > L_CORNER_ANGLE_TOLERANCE_DEG) continue
+            val sinAngle = sin(Math.toRadians(angleDeg))
+            if (sinAngle <= CLEARANCE_EPS) continue
+            addAtVertex(first, vertexId, second.thicknessMm / (2.0 * sinAngle))
+            addAtVertex(second, vertexId, first.thicknessMm / (2.0 * sinAngle))
+        }
+        val result = LinkedHashMap<GeometryId, WallEndpointExtensions>()
+        for (wall in walls) {
+            val start = startExtensions[wall.id] ?: 0.0
+            val end = endExtensions[wall.id] ?: 0.0
+            if (start > 0.0 || end > 0.0) {
+                result[wall.id] = WallEndpointExtensions(startMm = start, endMm = end)
+            }
+        }
+        return result
+    }
+
+    private fun rawWallProfile(
+        wall: WallElement,
+        endpointExtensions: WallEndpointExtensions? = null
+    ): List<Point2D> {
+        val startExtension = endpointExtensions?.startMm ?: 0.0
+        val endExtension = endpointExtensions?.endMm ?: 0.0
+        val corners = if (startExtension == 0.0 && endExtension == 0.0) {
+            PlanGeometry.corners(wall)
+        } else {
+            val direction = PlanGeometry.direction(wall)
+            val normal = Point2D(-direction.y, direction.x)
+            val half = wall.thicknessMm / 2.0
+            val effectiveStart = Point2D(
+                wall.axis.start.x - direction.x * startExtension,
+                wall.axis.start.y - direction.y * startExtension
+            )
+            val effectiveEnd = Point2D(
+                wall.axis.end.x + direction.x * endExtension,
+                wall.axis.end.y + direction.y * endExtension
+            )
+            listOf(
+                Point2D(
+                    effectiveStart.x + normal.x * half,
+                    effectiveStart.y + normal.y * half
+                ),
+                Point2D(
+                    effectiveEnd.x + normal.x * half,
+                    effectiveEnd.y + normal.y * half
+                ),
+                Point2D(
+                    effectiveEnd.x - normal.x * half,
+                    effectiveEnd.y - normal.y * half
+                ),
+                Point2D(
+                    effectiveStart.x - normal.x * half,
+                    effectiveStart.y - normal.y * half
+                )
+            )
+        }
         val normalized = normalizeRing(corners, wantCounterClockwise = true)
         require(normalized != null) { "Perfil degenerado para pared ${wall.id.value}" }
         return normalized

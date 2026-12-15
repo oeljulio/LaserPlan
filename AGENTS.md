@@ -44,6 +44,10 @@ Funciones previstas:
   el área útil real. El fondo de `Surface` cubre toda la ventana. No usar
   márgenes fijos ni consumir insets dos veces; no reintroducir overlays raíz
   sin esta frontera.
+- El cuadro informativo del borrador de pared se ancla al inicio de la pared y
+  se recorta a los límites del canvas (`DraftInfoLabelPlacement`), no al punto
+  medio del segmento en movimiento, para evitar saltos durante arrastres
+  rápidos.
 - Modelo geométrico único como fuente de verdad.
 - Unidades internas en milímetros.
 - BLE desacoplado del motor geométrico.
@@ -89,9 +93,18 @@ Funciones previstas:
 
 ## Superficies de paredes: RAW_UNION (decisión permanente)
 - La semántica básica de superficies de paredes es **RAW_UNION**: unión sólida
-  de perfiles rectangulares (eje ± espesor/2 con cap cuadrado). No implementa
-  NOMINAL_SUM, ingletes constructivos, biseles ni prioridades de materiales en
-  el modelo básico.
+  de perfiles rectangulares (eje ± espesor/2 con cap cuadrado). En esquinas L
+  ortogonales de exactamente dos paredes visibles, los perfiles se prolongan en
+  el vértice compartido hasta la cara exterior de la pared concurrente para
+  evitar huecos exteriores y fragmentos; T, cruz, oblicuas, Y y continuaciones
+  colineales conservan la unión directa de perfiles. No implementa NOMINAL_SUM
+  global, ingletes constructivos, biseles ni prioridades de materiales en el
+  modelo básico.
+- La selección de una pared resalta únicamente los segmentos de la frontera
+  visible de la unión atribuidos a su `wallId`
+  (`WallJoinGeometry.boundarySegmentsForWall`); nunca redibuja el perfil crudo
+  de la pared sobre la geometría unificada. Una pared sin región visible no
+  dibuja perfil crudo al seleccionarse.
 - El motor es derivado y regenerable en `:geometry`; nunca modifica ni sustituye
   `VertexElement`, `WallElement`, `WallOpeningElement`, `RoomElement`, ejes,
   espesores, alturas, IDs ni historial.

@@ -73,7 +73,6 @@ import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
-import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.VertexElement
@@ -1541,15 +1540,11 @@ private fun addWallPolygonToPath(
 private fun addWallOutlineToPath(
     path: Path,
     outline: WallOutline?,
-    fallbackCorners: List<Point2D>,
     viewport: Viewport
 ) {
-    if (outline != null && outline.polygons.isNotEmpty()) {
-        for (polygon in outline.polygons) {
-            addWallPolygonToPath(path, polygon, viewport)
-        }
-    } else {
-        addPolygonToPath(path, fallbackCorners, viewport)
+    if (outline == null || outline.polygons.isEmpty()) return
+    for (polygon in outline.polygons) {
+        addWallPolygonToPath(path, polygon, viewport)
     }
 }
 
@@ -1643,7 +1638,6 @@ private fun drawReferences(
                     addWallOutlineToPath(
                         this,
                         joinGeometry.outlineFor(id),
-                        PlanGeometry.corners(element),
                         viewport
                     )
                 }
@@ -1709,16 +1703,29 @@ private fun drawDraftPreview(
                 radius = 5f,
                 color = Color(0xFF00838F)
             )
-            val midX = ((startScreen.x + endScreen.x) / 2.0).toFloat()
-            val midY = ((startScreen.y + endScreen.y) / 2.0).toFloat()
             val length = start.distanceTo(current)
             val angle = Math.toDegrees(kotlin.math.atan2(current.y - start.y, current.x - start.x))
-            canvas.drawText(
-                textMeasurer = measurer,
-                text = String.format(Locale.ROOT, "%.1f mm %.1f°", length, angle),
-                topLeft = Offset(midX + 8f, midY - 18f),
-                style = style
+            val labelText = String.format(Locale.ROOT, "%.1f mm %.1f°", length, angle)
+            val labelLayout = measurer.measure(labelText, style)
+            val marginPx = canvas.run { 6.dp.toPx() }
+            val gapPx = canvas.run { 8.dp.toPx() }
+            val box = DraftInfoLabelPlacement.placeForWallDraft(
+                wallStartWorld = start,
+                viewport = viewport,
+                labelWidthPx = labelLayout.size.width.toFloat(),
+                labelHeightPx = labelLayout.size.height.toFloat(),
+                marginPx = marginPx,
+                gapXPx = gapPx,
+                gapYPx = gapPx
             )
+            if (box != null) {
+                canvas.drawText(
+                    textMeasurer = measurer,
+                    text = labelText,
+                    topLeft = Offset(box.leftPx, box.topPx),
+                    style = style
+                )
+            }
         }
         EditorMode.RECTANGLE -> {
             val minX = minOf(start.x, current.x)
@@ -1898,20 +1905,17 @@ private fun drawSelectionHighlight(
     when (selection) {
         is Selection.Wall -> {
             val wall = modelSnapshot[selection.id] as? WallElement ?: return
-            val path = Path().apply {
-                addWallOutlineToPath(
-                    this,
-                    joinGeometry.outlineFor(wall.id),
-                    PlanGeometry.corners(wall),
-                    viewport
+            val segments = joinGeometry.boundarySegmentsForWall(wall.id)
+            for (segment in segments) {
+                val start = viewport.worldToScreen(segment.start)
+                val end = viewport.worldToScreen(segment.end)
+                canvas.drawLine(
+                    start = Offset(start.x.toFloat(), start.y.toFloat()),
+                    end = Offset(end.x.toFloat(), end.y.toFloat()),
+                    color = Color(0xFFFFEB3B),
+                    strokeWidth = 3f
                 )
             }
-
-            canvas.drawPath(
-                path = path,
-                color = Color(0xFFFFEB3B),
-                style = Stroke(width = 3f)
-            )
         }
         is Selection.Opening -> {
             val opening = modelSnapshot[selection.id] as? WallOpeningElement ?: return

@@ -524,6 +524,63 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - **Documentación:** `AGENTS.md` actualizado con la regla de integración
   edge-to-edge/insets.
 
+## Corrección de uniones L, selección y cuadro de borrador (2026-12-15, rama `raw-union-candidate`)
+- **Estado:** implementado localmente en el worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push** por
+  restricción expresa de esta tarea y sin nueva ejecución CI oficial. No se
+  ejecutó Gradle local, no se generó keystore, no se configuraron secretos y no
+  se tocaron `main`, el WIP original ni los backups. No se realizaron pruebas
+  físicas ni instalación (las hará el usuario).
+- **A. Uniones L incorrectas:** causa raíz: en una esquina L ortogonal de dos
+  paredes los perfiles rectangulares con cap cuadrado terminaban en el eje del
+  vértice compartido, dejando sin cubrir la esquina convexa exterior (hueco
+  5.000 mm² en L 200/100 y 10.000 mm² en L 200/200) y pudiendo fragmentar
+  regiones propietarias en L con paredes cortas. Solución:
+  `WallJoinResolver.lCornerEndpointExtensions` detecta vértices con exactamente
+  dos paredes visibles y ángulo 90°±1° y prolonga cada perfil hasta la cara
+  exterior de la pared concurrente (`other.thickness/2·sin(ángulo)`). T, cruz,
+  oblicuas, Y, continuaciones colineales y el fallback crudo no se modifican;
+  no cambian modelo, IDs, medidas, ejes, habitaciones, huecos ni relaciones. El
+  contrato RAW_UNION queda documentado en `AGENTS.md` con esta extensión L.
+- **B. Solapamientos al seleccionar paredes:** causa raíz: el resaltado de
+  pared usaba `PlanGeometry.corners(wall)` como fallback crudo y el contorno
+  del propietario podía incluir aristas internas/cortes de unión; con región
+  vacía se redibujaba el perfil original sobre la geometría unificada. Solución:
+  `WallJoinGeometry.boundarySegmentsForWall(wallId)` devuelve solo segmentos de
+  `boundaryLoops` atribuidos a la frontera del propietario (vacío si no hay
+  región visible); `drawSelectionHighlight` dibuja esos segmentos y
+  `addWallOutlineToPath` deja de usar perfiles crudos como fallback (también en
+  referencias de snapping). La unión, propietarios e IDs no se alteran.
+- **C. Saltos del cuadro informativo durante el dibujo:** causa raíz: el texto
+  de longitud/ángulo del borrador se dibujaba en el punto medio del segmento
+  `start→current`, que cambia con cada `DragMove`/snap, sin anclaje ni límites
+  de pantalla. Solución: `DraftInfoLabelPlacement.placeForWallDraft` ancla el
+  cuadro al inicio de la pared (`wallChainStart`, estable durante el arrastre)
+  y lo recorta al canvas con margen; `drawDraftPreview` usa el layout medido y
+  mantiene la posición aunque el extremo se mueva rápidamente.
+- **Pruebas modificadas/añadidas:** `WallJoinGeometryTest` actualizado
+  (L 415.000→420.000, anillo 760.000→800.000, invariante de propietario contra
+  área de unión, precisión L/anillo) y nuevas
+  `seleccionL_T_cruzYOblicuaResaltanSoloFronteraVisible` y
+  `paredAbsorbidaNoGeneraPerfilCrudoParaSeleccion`;
+  `DraftInfoLabelPlacementTest` (3 casos: estabilidad con movimientos rápidos,
+  bordes/rotación, cambio de tamaño) y
+  `seleccionarParedesEnUnionesNoAlteraGeometriaYResaltaFronteraVisible` en
+  `WallJoinEditorIntegrationTest`.
+- **Verificación local de diagnóstico (no oficial, sin Gradle):** compilación
+  manual con Kotlin 2.5.0/JTS de `:geometry` y sus tests → JUnit **232/232**
+  correctas; app no-UI y tests JUnit → **95/95** correctas; compilación
+  diagnóstica de toda la UI con plugin Compose cacheado 2.4.21 correcta. No
+  sustituye la compilación oficial con Kotlin 2.5.0 en CI.
+- **Auditoría Nemotron 3.5 Super VL 120B:** investigó causas raíz, revisó
+  diseño/diff y tests: **sin bloqueantes**; riesgos no bloqueantes anotados:
+  tolerancia estricta `JOIN_BOUNDARY_MATCH_MM` (1e-4 mm) en selección,
+  inicio fuera de pantalla en zoom/pan extremo, y documentar la extensión L en
+  AGENTS (hecho).
+- **Verificación pendiente:** commit/push autorizados, workflow oficial de
+  GitHub Actions para pruebas, lint y APK Debug, descarga/verificación del
+  artefacto y prueba física del usuario en HONOR Android 15.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.
@@ -667,6 +724,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 - [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
+- [Defectos físicos: L, selección y cuadro de borrador] Corrección local en rama `raw-union-candidate` (sin commit/push todavía): extensión L hasta cara concurrente (`lCornerEndpointExtensions`), resaltado de selección solo sobre frontera visible (`boundarySegmentsForWall`, sin fallback crudo) y cuadro de borrador anclado al inicio con recorte a canvas (`DraftInfoLabelPlacement`); pruebas locales 232/232 `:geometry` y 95/95 app no-UI; revisión Nemotron sin bloqueantes; pendientes CI oficial, APK Debug y prueba física del usuario.
 - [Insets Android 15] Corregido y publicado en rama `raw-union-candidate` (commit `8b2a86a`: `enableEdgeToEdge` con barras claras transparentes en `MainActivity`, `Modifier.safeDrawingPadding()` único en la raíz de `EditorScreen`, 4 pruebas de orientación/redimensionado y área útil) y verificado en CI oficial `49604602165` `success`; artefacto `LaserPlan-debug` ID `16909214891`, `app-debug.apk` SHA-256 `13c39eca085cb82d0b3fba47cd91fa1498a02309ff092420647db8ad2686c117`. Revisión Nemotron sin bloqueantes; pendiente prueba física del usuario en HONOR Android 15. No fusionado a `main`, sin tags ni releases.
 - [Estrategia APK Debug y primera Release] Implementado en rama `raw-union-candidate` (commit `91bc4f6`) y verificado en CI oficial `49598362757` `success`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`; artefacto `LaserPlan-debug` ID `16907798214`. Pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa. No fusionado a `main` ni creados tags/releases.
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.

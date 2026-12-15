@@ -333,4 +333,33 @@ class WallJoinEditorIntegrationTest {
         assertEquals(model.currentRevision(), undone.planRevision)
         assertNull(undone.errorMessage)
     }
+
+    @Test
+    fun seleccionarParedesEnUnionesNoAlteraGeometriaYResaltaFronteraVisible() {
+        val model = GeometryModel()
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(3000.0, 0.0), 200.0)
+        FloorPlan.createWallBetween(
+            model,
+            WallAnchor.NewPoint(Point2D(1500.0, 0.0)),
+            WallAnchor.NewPoint(Point2D(1500.0, 1200.0)),
+            100.0
+        )
+        val viewModel = EditorViewModel(model)
+        val unselected = state(viewModel)
+        val geometry = geometryOf(unselected)
+        val walls = unselected.planSnapshot.values.filterIsInstance<WallElement>()
+        assertTrue(walls.isNotEmpty())
+        for (wall in walls) {
+            viewModel.onIntent(EditorIntent.SetSelection(Selection.Wall(wall.id)))
+            val selected = state(viewModel)
+            assertEquals(unselected.planRevision, selected.planRevision)
+            assertEquals(geometry, geometryOf(selected))
+            assertTrue(
+                "Cada pared visible debe conservar tramos de frontera al seleccionarse",
+                geometry.boundarySegmentsForWall(wall.id).isNotEmpty()
+            )
+        }
+        viewModel.onIntent(EditorIntent.SetSelection(Selection.None))
+        assertEquals(geometry, geometryOf(state(viewModel)))
+    }
 }
