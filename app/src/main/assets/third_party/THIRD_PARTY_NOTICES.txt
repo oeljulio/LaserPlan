@@ -1,0 +1,16 @@
+LaserPlan — Avisos de terceros
+
+JTS Topology Suite (jts-core 1.20.0)
+
+- Módulo Gradle: org.locationtech.jts:jts-core:1.20.0, usado exclusivamente
+  en :geometry a través de un adaptador interno.
+- Proyecto: https://github.com/locationtech/jts
+- Licencia dual: Eclipse Public License 2.0 (EPL-2.0) o Eclipse Distribution
+  License 1.0 (EDL-1.0, licencia estilo BSD).
+- Opción declarada para esta distribución: EDL-1.0. Se incluyen los textos
+  completos de EDL-1.0 y EPL-2.0 en app/src/main/assets/third_party/.
+- Copyright (c) 2007, Eclipse Foundation, Inc. and its licensors.
+- Se conserva el aviso de terceros del LICENSES.md de JTS (código de GeoTools
+  bajo OSGeo BSD) en JTS-LICENSES.md.
+- La selección de licencia y la inclusión de textos/avisos en el APK deben ser
+  revisadas por el responsable legal antes de la distribución pública.

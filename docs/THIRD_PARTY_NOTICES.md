@@ -5,12 +5,25 @@
 - Módulo Gradle: `org.locationtech.jts:jts-core:1.20.0`, usado exclusivamente
   en `:geometry` a través de un adaptador interno.
 - Proyecto: https://github.com/locationtech/jts
+- Distribución Maven: `org.locationtech.jts:jts-core:1.20.0`; sin
+  dependencias runtime transitivas declaradas en su POM.
 - Licencia dual: Eclipse Public License 2.0 (EPL-2.0) o Eclipse Distribution
-  License 1.0 (EDL-1.0, licencia estilo BSD). Consulte `LICENSES.md`,
-  `LICENSE_EPLv2.txt` y `LICENSE_EDLv1.txt` en el repositorio de JTS.
-- El jar contiene 732 clases (class version 52 / Java 8) y no declara
-  dependencias runtime en su POM. Incluye paquetes `org.locationtech.jts.awt.*`
-  y parsers XML no usados por el motor RAW_UNION; deben validarse en Android/R8.
-- Pendiente antes de publicación: revisión legal de la licencia elegida,
-  inclusión de avisos/texto de licencia en la distribución APK y verificación
-  de tamaño/R8 en CI y dispositivo real.
+  License 1.0 (EDL-1.0, licencia estilo BSD). Textos de referencia:
+  https://raw.githubusercontent.com/locationtech/jts/master/LICENSE_EDLv1.txt,
+  https://raw.githubusercontent.com/locationtech/jts/master/LICENSE_EPLv2.txt
+  y https://raw.githubusercontent.com/locationtech/jts/master/LICENSES.md
+- **Opción declarada para esta distribución: EDL-1.0.** Se incluyen también
+  los textos completos de EDL-1.0 y EPL-2.0 en
+  `app/src/main/assets/third_party/` para su empaquetado en el APK. Copyright
+  (c) 2007, Eclipse Foundation, Inc. and its licensors. Se conserva el aviso
+  de terceros contenido en el `LICENSES.md` de JTS (código de GeoTools bajo
+  OSGeo BSD).
+- El jar contiene 732 clases (class version 52 / Java 8). Incluye paquetes
+  `org.locationtech.jts.awt.*` y parsers XML no usados por el motor RAW_UNION;
+  R8/minificación release los descarta/valida mediante las reglas acotadas de
+  `app/proguard-rules.pro`.
+- **Obligación legal aún no concluida:** la selección EDL-1.0 y la inclusión
+  de textos/avisos en el APK deben ser revisadas por el responsable legal
+  antes de la distribución pública. No se afirma aquí un dictamen jurídico.
+- Pendiente de validación: prueba física en dispositivo Android real con el
+  APK release (incluida la versión firmada que se genere fuera de CI).
