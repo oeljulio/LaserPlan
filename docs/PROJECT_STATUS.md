@@ -525,12 +525,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   edge-to-edge/insets.
 
 ## Corrección de uniones L, selección y cuadro de borrador (2026-12-15, rama `raw-union-candidate`)
-- **Estado:** implementado localmente en el worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit ni push** por
-  restricción expresa de esta tarea y sin nueva ejecución CI oficial. No se
-  ejecutó Gradle local, no se generó keystore, no se configuraron secretos y no
-  se tocaron `main`, el WIP original ni los backups. No se realizaron pruebas
-  físicas ni instalación (las hará el usuario).
+- **Estado:** implementado y publicado en la rama `raw-union-candidate` en el
+  commit `101b0a2c054acdeaafe86653c4fbac8e91f9600a`, verificado en CI oficial
+  run `49622373406` (`success`). El commit documental posterior que registra
+  esta evidencia no fue probado por esa ejecución. No se ejecutó Gradle local,
+  no se generó keystore, no se configuraron secretos y no se tocaron `main`, el
+  WIP original ni los backups. No se realizaron pruebas físicas ni instalación
+  (las hará el usuario).
 - **A. Uniones L incorrectas:** causa raíz: en una esquina L ortogonal de dos
   paredes los perfiles rectangulares con cap cuadrado terminaban en el eje del
   vértice compartido, dejando sin cubrir la esquina convexa exterior (hueco
@@ -572,14 +573,34 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   correctas; app no-UI y tests JUnit → **95/95** correctas; compilación
   diagnóstica de toda la UI con plugin Compose cacheado 2.4.21 correcta. No
   sustituye la compilación oficial con Kotlin 2.5.0 en CI.
+- **Verificación oficial CI (run `49622373406`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-15), commit verificado
+  `101b0a2c054acdeaafe86653c4fbac8e91f9600a`, conclusión `success`, job
+  `152820883000` "Build, tests and APK" (19:03:04–19:09:40 UTC).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 6m 2s`, 55 tareas: 54
+  ejecutadas y 1 de caché), sin fallos; sin tareas Release ni artefacto
+  `LaserPlan-release`. Advertencias no bloqueantes preexistentes: casts/`!!`
+  redundantes en tests y `EditorScreen`, `libandroidx.graphics.path.so`
+  empaquetada sin strip y aviso Gradle 9.6.0 out-of-date.
+- **Artefacto `LaserPlan-debug` (run `49622373406`):** ID `16918558503`
+  (13.410.885 bytes en API; digest del zip
+  `sha256:44032e74a957c40737d7db42f7d7f95e51a0933a305d71e4470127e85b493bca`,
+  retención 14 días). Descargado por API y por `gh run download`, con APK
+  idéntico por ambas vías (`cmp`): `app-debug.apk` 13.910.133 bytes, SHA-256
+  `67d3fa7772329fe96550d128a83b96394f882d77ddc4e8d91d87ce1f0044273a`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`, minSdk 26,
+  targetSdk 36; firmado como Android Debug (certificado SHA-256
+  `bae2d21351da32a8691c470843a2f69dcdd99fcbb7adc541af795821bc56b25e`).
 - **Auditoría Nemotron 3.5 Super VL 120B:** investigó causas raíz, revisó
-  diseño/diff y tests: **sin bloqueantes**; riesgos no bloqueantes anotados:
-  tolerancia estricta `JOIN_BOUNDARY_MATCH_MM` (1e-4 mm) en selección,
-  inicio fuera de pantalla en zoom/pan extremo, y documentar la extensión L en
-  AGENTS (hecho).
-- **Verificación pendiente:** commit/push autorizados, workflow oficial de
-  GitHub Actions para pruebas, lint y APK Debug, descarga/verificación del
-  artefacto y prueba física del usuario en HONOR Android 15.
+  diseño/diff, tests y resultados CI/APK: **sin bloqueantes**; riesgos no
+  bloqueantes anotados: tolerancia estricta `JOIN_BOUNDARY_MATCH_MM` (1e-4 mm)
+  en selección, inicio fuera de pantalla en zoom/pan extremo, y extensión L
+  documentada en AGENTS (hecho).
+- **Pendiente:** prueba física del usuario en HONOR Android 15; no se declara
+  superada la validación en dispositivo. No fusionado a `main`, sin tags ni
+  releases.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
@@ -724,7 +745,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 
 ## Pendiente
 - [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
-- [Defectos físicos: L, selección y cuadro de borrador] Corrección local en rama `raw-union-candidate` (sin commit/push todavía): extensión L hasta cara concurrente (`lCornerEndpointExtensions`), resaltado de selección solo sobre frontera visible (`boundarySegmentsForWall`, sin fallback crudo) y cuadro de borrador anclado al inicio con recorte a canvas (`DraftInfoLabelPlacement`); pruebas locales 232/232 `:geometry` y 95/95 app no-UI; revisión Nemotron sin bloqueantes; pendientes CI oficial, APK Debug y prueba física del usuario.
+- [Defectos físicos: L, selección y cuadro de borrador] Corregido y publicado en rama `raw-union-candidate` (commit `101b0a2`: extensión L hasta cara concurrente `lCornerEndpointExtensions`, resaltado de selección solo sobre frontera visible `boundarySegmentsForWall` sin fallback crudo, y cuadro de borrador anclado al inicio con recorte a canvas `DraftInfoLabelPlacement`) y verificado en CI oficial `49622373406` `success`; artefacto `LaserPlan-debug` ID `16918558503`, `app-debug.apk` SHA-256 `67d3fa7772329fe96550d128a83b96394f882d77ddc4e8d91d87ce1f0044273a`. Revisión Nemotron sin bloqueantes; pendiente prueba física del usuario en HONOR Android 15. No fusionado a `main`, sin tags ni releases.
 - [Insets Android 15] Corregido y publicado en rama `raw-union-candidate` (commit `8b2a86a`: `enableEdgeToEdge` con barras claras transparentes en `MainActivity`, `Modifier.safeDrawingPadding()` único en la raíz de `EditorScreen`, 4 pruebas de orientación/redimensionado y área útil) y verificado en CI oficial `49604602165` `success`; artefacto `LaserPlan-debug` ID `16909214891`, `app-debug.apk` SHA-256 `13c39eca085cb82d0b3fba47cd91fa1498a02309ff092420647db8ad2686c117`. Revisión Nemotron sin bloqueantes; pendiente prueba física del usuario en HONOR Android 15. No fusionado a `main`, sin tags ni releases.
 - [Estrategia APK Debug y primera Release] Implementado en rama `raw-union-candidate` (commit `91bc4f6`) y verificado en CI oficial `49598362757` `success`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`; artefacto `LaserPlan-debug` ID `16907798214`. Pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa. No fusionado a `main` ni creados tags/releases.
 - [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
