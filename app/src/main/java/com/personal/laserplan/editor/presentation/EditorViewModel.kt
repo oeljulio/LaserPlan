@@ -19,12 +19,20 @@ import com.personal.laserplan.editor.application.FlipOpeningFaceUseCase
 import com.personal.laserplan.editor.application.MoveVertexUseCase
 import com.personal.laserplan.editor.application.RedoUseCase
 import com.personal.laserplan.editor.application.RenameRoomUseCase
+import com.personal.laserplan.editor.application.SetCircleCenterUseCase
+import com.personal.laserplan.editor.application.SetCircleRadiusUseCase
 import com.personal.laserplan.editor.application.SetOpeningHeightUseCase
+import com.personal.laserplan.editor.application.SetOpeningOffsetUseCase
 import com.personal.laserplan.editor.application.SetOpeningWidthUseCase
+import com.personal.laserplan.editor.application.SetWallAngleUseCase
+import com.personal.laserplan.editor.application.SetWallHeightUseCase
+import com.personal.laserplan.editor.application.SetWallLengthUseCase
+import com.personal.laserplan.editor.application.SetWallPositionUseCase
 import com.personal.laserplan.editor.application.SetWallThicknessUseCase
 import com.personal.laserplan.editor.application.UndoUseCase
 import com.personal.laserplan.editor.toSelection
 import com.personal.laserplan.geometry.BoundingBox
+import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
@@ -50,6 +58,7 @@ import com.personal.laserplan.geometry.edit.SnapResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -76,9 +85,16 @@ class EditorViewModel(
     private val addOpeningUseCase = AddOpeningUseCase(model, recorder)
     private val moveVertexUseCase = MoveVertexUseCase(model, recorder)
     private val setWallThicknessUseCase = SetWallThicknessUseCase(model, recorder)
+    private val setWallHeightUseCase = SetWallHeightUseCase(model, recorder)
+    private val setWallLengthUseCase = SetWallLengthUseCase(model, recorder)
+    private val setWallAngleUseCase = SetWallAngleUseCase(model, recorder)
+    private val setWallPositionUseCase = SetWallPositionUseCase(model, recorder)
     private val setOpeningWidthUseCase = SetOpeningWidthUseCase(model, recorder)
     private val setOpeningHeightUseCase = SetOpeningHeightUseCase(model, recorder)
+    private val setOpeningOffsetUseCase = SetOpeningOffsetUseCase(model, recorder)
     private val flipOpeningFaceUseCase = FlipOpeningFaceUseCase(model, recorder)
+    private val setCircleRadiusUseCase = SetCircleRadiusUseCase(model, recorder)
+    private val setCircleCenterUseCase = SetCircleCenterUseCase(model, recorder)
     private val renameRoomUseCase = RenameRoomUseCase(model, recorder)
     private val deleteElementUseCase = DeleteElementUseCase(model, recorder)
     private val undoUseCase = UndoUseCase(history)
@@ -104,7 +120,11 @@ class EditorViewModel(
             when (intent) {
                 is EditorIntent.SetCanvasSize -> setCanvasSize(intent.widthPx, intent.heightPx)
                 is EditorIntent.SetMode -> setMode(intent.mode)
+                is EditorIntent.SetToolCategory -> update { it.copy(toolCategory = intent.category) }
                 is EditorIntent.SetSelection -> update { it.copy(selection = intent.selection) }
+                is EditorIntent.ReportError -> update {
+                    it.copy(errorMessage = intent.message)
+                }
                 is EditorIntent.Tap -> tap(intent.screen)
                 is EditorIntent.Pan -> pan(intent.dxPx, intent.dyPx)
                 is EditorIntent.Zoom -> zoom(intent.factor, intent.focus)
@@ -125,9 +145,18 @@ class EditorViewModel(
                 EditorIntent.EndVertexDrag -> endVertexDrag()
                 EditorIntent.CancelVertexDrag -> cancelVertexDrag()
                 is EditorIntent.ApplyThickness -> applyThickness(intent.mm)
+                is EditorIntent.SetWallHeight -> applyWallHeight(intent.mm)
+                is EditorIntent.SetWallLength -> applyWallLength(intent.mm)
+                is EditorIntent.SetWallAngle -> applyWallAngle(intent.degrees)
+                is EditorIntent.SetWallPosition ->
+                    applyWallPosition(intent.xMm, intent.yMm)
                 is EditorIntent.ApplyOpeningWidth -> applyOpeningWidth(intent.mm)
                 is EditorIntent.ApplyOpeningHeight -> applyOpeningHeight(intent.mm)
+                is EditorIntent.SetOpeningOffset -> applyOpeningOffset(intent.mm)
                 EditorIntent.FlipOpeningFace -> flipOpeningFace()
+                is EditorIntent.SetCircleRadius -> applyCircleRadius(intent.mm)
+                is EditorIntent.SetCircleCenter ->
+                    applyCircleCenter(intent.xMm, intent.yMm)
                 is EditorIntent.RenameRoom -> renameRoom(intent.name)
                 EditorIntent.DeleteSelected -> deleteSelected()
                 is EditorIntent.MoveSelectedVertex ->
@@ -175,6 +204,8 @@ class EditorViewModel(
             if (snapshot[selection.id] is WallOpeningElement) selection else Selection.None
         is Selection.Room ->
             if (snapshot[selection.id] is RoomElement) selection else Selection.None
+        is Selection.Circle ->
+            if (snapshot[selection.id] is CircleElement) selection else Selection.None
         Selection.None -> Selection.None
     }
 
@@ -186,12 +217,27 @@ class EditorViewModel(
 
     private fun setMode(mode: EditorMode) {
         if (_uiState.value.mode == mode) return
+        val category = when (mode) {
+            EditorMode.WALL, EditorMode.RECTANGLE, EditorMode.CIRCLE ->
+                com.personal.laserplan.editor.ToolCategory.DRAWING
+            EditorMode.ROOM, EditorMode.DOOR, EditorMode.WINDOW ->
+                com.personal.laserplan.editor.ToolCategory.ELEMENTS
+            EditorMode.MEASURE ->
+                com.personal.laserplan.editor.ToolCategory.MEASUREMENT
+            EditorMode.SELECT -> _uiState.value.toolCategory
+        }
         update {
             it.clearedDraft().copy(
                 mode = mode,
+                toolCategory = category,
                 selection = Selection.None,
                 dragVertexId = null,
-                dragPreviewPosition = null
+                dragPreviewPosition = null,
+                measureStart = null,
+                measureEnd = null,
+                snapCandidate = null,
+                statusMessage = null,
+                errorMessage = null
             )
         }
     }
@@ -493,6 +539,39 @@ class EditorViewModel(
             EditorMode.ROOM -> handleRoomTap(world)
             EditorMode.DOOR -> handleOpeningTap(world, OpeningType.DOOR)
             EditorMode.WINDOW -> handleOpeningTap(world, OpeningType.WINDOW)
+            EditorMode.MEASURE -> handleMeasureTap(world)
+        }
+    }
+
+    private fun handleMeasureTap(world: Point2D) {
+        val current = _uiState.value
+        val snap = snapAt(world, null)
+        val point = snap.point
+        val start = current.measureStart
+        if (start == null || current.measureEnd != null) {
+            update {
+                it.copy(
+                    measureStart = point,
+                    measureEnd = null,
+                    snapCandidate = snap.candidate,
+                    statusMessage = "Medición: toque el segundo punto",
+                    errorMessage = null
+                )
+            }
+        } else {
+            val distance = start.distanceTo(point)
+            update {
+                it.copy(
+                    measureEnd = point,
+                    snapCandidate = snap.candidate,
+                    statusMessage = String.format(
+                        Locale.ROOT,
+                        "Distancia: %.1f mm",
+                        distance
+                    ),
+                    errorMessage = null
+                )
+            }
         }
     }
 
@@ -764,6 +843,7 @@ class EditorViewModel(
     }
 
     private fun handleRoomTap(world: Point2D) {
+        val current = _uiState.value
         val selection = HitTester.hit(
             model,
             world,
@@ -775,7 +855,6 @@ class EditorViewModel(
             return
         }
 
-        val current = _uiState.value
         val roomId = createRoomUseCase(
             selection.id,
             "Habitación ${current.roomCounter}"
@@ -792,6 +871,7 @@ class EditorViewModel(
     }
 
     private fun handleOpeningTap(world: Point2D, type: OpeningType) {
+        val current = _uiState.value
         val selection = HitTester.hit(
             model,
             world,
@@ -803,7 +883,6 @@ class EditorViewModel(
             return
         }
 
-        val current = _uiState.value
         val wall = model.getOrNull(selection.id) as? WallElement ?: return
         if (current.openingWidthMm > wall.lengthMm) {
             update {
@@ -843,13 +922,50 @@ class EditorViewModel(
             it.copy(
                 dragVertexId = id,
                 dragPreviewPosition = element.position,
-                selection = Selection.Vertex(id)
+                selection = Selection.Vertex(id),
+                errorMessage = null
             )
         }
     }
 
     private fun updateVertexDrag(world: Point2D) {
-        update { it.copy(dragPreviewPosition = world) }
+        val current = _uiState.value
+        val draggedId = current.dragVertexId ?: return
+        if (!world.x.isFinite() || !world.y.isFinite()) return
+
+        // Excluir el vértice arrastrado y sus paredes/huecos incidentes del
+        // snapping para evitar que el imán lo atraiga a su posición anterior.
+        val snapshot = model.snapshot()
+        val incidentWallIds = snapshot.values
+            .filterIsInstance<WallElement>()
+            .filter { it.startVertexId == draggedId || it.endVertexId == draggedId }
+            .map { it.id }
+            .toSet()
+        val snapElements = snapshot.filterKeys { id ->
+            if (id == draggedId || id in incidentWallIds) return@filterKeys false
+            val element = snapshot[id]
+            if (element is WallOpeningElement && element.wallId in incidentWallIds) {
+                return@filterKeys false
+            }
+            true
+        }
+        val tolerance = InteractionTolerances.snapToleranceMm(
+            current.viewport.scalePxPerMm,
+            current.densityPxPerDp
+        )
+        val context = SnapContext(
+            gridMm = current.gridMm,
+            gridEnabled = current.gridEnabled,
+            referencePoint = null,
+            alignmentAnglesDeg = emptyList()
+        )
+        val snap = SnapEngine.snap(snapElements, world, tolerance, context)
+        update {
+            it.copy(
+                dragPreviewPosition = snap.point,
+                snapCandidate = snap.candidate
+            )
+        }
     }
 
     private fun endVertexDrag() {
@@ -863,7 +979,8 @@ class EditorViewModel(
                 it.copy(
                     dragVertexId = null,
                     dragPreviewPosition = null,
-                    statusMessage = null,
+                    snapCandidate = null,
+                    statusMessage = "Vértice movido",
                     errorMessage = null
                 )
             }
@@ -872,14 +989,21 @@ class EditorViewModel(
                 it.copy(
                     errorMessage = e.message,
                     dragVertexId = null,
-                    dragPreviewPosition = null
+                    dragPreviewPosition = null,
+                    snapCandidate = null
                 )
             }
         }
     }
 
     private fun cancelVertexDrag() {
-        update { it.copy(dragVertexId = null, dragPreviewPosition = null) }
+        update {
+            it.copy(
+                dragVertexId = null,
+                dragPreviewPosition = null,
+                snapCandidate = null
+            )
+        }
     }
 
     // ============================================
@@ -892,43 +1016,94 @@ class EditorViewModel(
         refresh { it.copy(errorMessage = null, statusMessage = "Espesor actualizado") }
     }
 
+    private fun applyWallHeight(mm: Double) {
+        val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
+        setWallHeightUseCase(wallId, mm)
+        refresh { it.copy(errorMessage = null, statusMessage = "Altura actualizada") }
+    }
+
+    private fun applyWallLength(mm: Double) {
+        val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
+        setWallLengthUseCase(wallId, mm)
+        refresh { it.copy(errorMessage = null, statusMessage = "Longitud actualizada") }
+    }
+
+    private fun applyWallAngle(degrees: Double) {
+        val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
+        setWallAngleUseCase(wallId, degrees)
+        refresh { it.copy(errorMessage = null, statusMessage = "Ángulo actualizado") }
+    }
+
+    private fun applyWallPosition(xMm: Double, yMm: Double) {
+        val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
+        setWallPositionUseCase(wallId, xMm, yMm)
+        refresh { it.copy(errorMessage = null, statusMessage = "Posición actualizada") }
+    }
+
     private fun applyOpeningWidth(mm: Double) {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningWidthUseCase(openingId, mm)
-        refresh { it.copy(errorMessage = null) }
+        refresh { it.copy(errorMessage = null, statusMessage = "Ancho actualizado") }
     }
 
     private fun applyOpeningHeight(mm: Double) {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningHeightUseCase(openingId, mm)
-        refresh { it.copy(errorMessage = null) }
+        refresh { it.copy(errorMessage = null, statusMessage = "Alto actualizado") }
+    }
+
+    private fun applyOpeningOffset(mm: Double) {
+        val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
+        setOpeningOffsetUseCase(openingId, mm)
+        refresh { it.copy(errorMessage = null, statusMessage = "Posición actualizada") }
     }
 
     private fun flipOpeningFace() {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         flipOpeningFaceUseCase(openingId)
-        refresh { it.copy(errorMessage = null) }
+        refresh { it.copy(errorMessage = null, statusMessage = "Cara invertida") }
+    }
+
+    private fun applyCircleRadius(mm: Double) {
+        val circleId = (_uiState.value.selection as? Selection.Circle)?.id ?: return
+        setCircleRadiusUseCase(circleId, mm)
+        refresh { it.copy(errorMessage = null, statusMessage = "Radio actualizado") }
+    }
+
+    private fun applyCircleCenter(xMm: Double, yMm: Double) {
+        val circleId = (_uiState.value.selection as? Selection.Circle)?.id ?: return
+        setCircleCenterUseCase(circleId, xMm, yMm)
+        refresh { it.copy(errorMessage = null, statusMessage = "Centro actualizado") }
     }
 
     private fun renameRoom(name: String) {
         val roomId = (_uiState.value.selection as? Selection.Room)?.id ?: return
         renameRoomUseCase(roomId, name)
-        refresh { it.copy(errorMessage = null) }
+        refresh { it.copy(errorMessage = null, statusMessage = "Habitación renombrada") }
     }
 
     private fun deleteSelected() {
         when (val selection = _uiState.value.selection) {
             is Selection.Opening -> deleteAndRefresh(selection.id)
             is Selection.Room -> deleteAndRefresh(selection.id)
-            else -> update {
-                it.copy(errorMessage = "Solo se pueden eliminar huecos y habitaciones")
+            is Selection.Wall -> deleteAndRefresh(selection.id)
+            is Selection.Vertex -> deleteAndRefresh(selection.id)
+            is Selection.Circle -> deleteAndRefresh(selection.id)
+            Selection.None -> update {
+                it.copy(errorMessage = "No hay ningún elemento seleccionado")
             }
         }
     }
 
     private fun deleteAndRefresh(elementId: GeometryId) {
         deleteElementUseCase(elementId)
-        refresh { it.copy(selection = Selection.None, errorMessage = null) }
+        refresh {
+            it.copy(
+                selection = Selection.None,
+                errorMessage = null,
+                statusMessage = "Elemento eliminado"
+            )
+        }
     }
 
     private fun moveSelectedVertex(xMm: Double, yMm: Double) {

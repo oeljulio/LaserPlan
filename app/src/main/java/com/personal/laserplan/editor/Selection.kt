@@ -7,7 +7,17 @@ import com.personal.laserplan.geometry.edit.GeometryHit
  * Modo de edición actual.
  */
 enum class EditorMode {
-    SELECT, WALL, RECTANGLE, CIRCLE, ROOM, DOOR, WINDOW
+    SELECT, WALL, RECTANGLE, CIRCLE, ROOM, DOOR, WINDOW, MEASURE
+}
+
+/**
+ * Categorías compactas de herramientas de la barra inferior (F2).
+ */
+enum class ToolCategory(val label: String) {
+    DRAWING("Dibujo"),
+    ELEMENTS("Elementos"),
+    EDITING("Edición"),
+    MEASUREMENT("Medición")
 }
 
 /**
@@ -38,6 +48,11 @@ sealed interface Selection {
      * Una habitación está seleccionada.
      */
     data class Room(val id: GeometryId) : Selection
+
+    /**
+     * Un círculo no topológico está seleccionado.
+     */
+    data class Circle(val id: GeometryId) : Selection
 }
 
 /**
@@ -49,4 +64,5 @@ fun GeometryHit.toSelection(): Selection = when (this) {
     is GeometryHit.Wall -> Selection.Wall(id)
     is GeometryHit.Opening -> Selection.Opening(id)
     is GeometryHit.Room -> Selection.Room(id)
+    is GeometryHit.Circle -> Selection.Circle(id)
 }

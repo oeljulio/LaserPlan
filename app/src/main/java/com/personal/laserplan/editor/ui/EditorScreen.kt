@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,14 +23,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +46,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -52,9 +57,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personal.laserplan.editor.DecimalInput
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
@@ -73,6 +80,7 @@ import com.personal.laserplan.geometry.edit.PlanIntersection
 import com.personal.laserplan.geometry.edit.SnapCandidate
 import com.personal.laserplan.geometry.edit.SnapKind
 import java.util.Locale
+import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
@@ -100,6 +108,17 @@ fun EditorScreen(
 ) {
     val textMeasurer = rememberTextMeasurer()
     var pointerScreen by remember { mutableStateOf<Offset?>(null) }
+    var deleteCandidate by remember { mutableStateOf<Selection?>(null) }
+    val latestState = rememberUpdatedState(state)
+    val latestOnIntent = rememberUpdatedState(onIntent)
+    val gripRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val requestDelete: () -> Unit = {
+        if (state.selection != Selection.None) {
+            deleteCandidate = state.selection
+        } else {
+            onIntent(EditorIntent.ReportError("No hay ningún elemento seleccionado"))
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -113,7 +132,7 @@ fun EditorScreen(
 
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .weight(1f)
         ) {
             Canvas(
@@ -128,13 +147,59 @@ fun EditorScreen(
                             )
                         )
                     }
-                    .pointerInput(state.mode) {
-                        val isDrawingMode = state.mode == EditorMode.WALL ||
-                            state.mode == EditorMode.RECTANGLE ||
-                            state.mode == EditorMode.CIRCLE
+                    .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val downPos = down.position
+                            val currentState = latestState.value
+                            val gripId = findDraggableVertexGrip(
+                                currentState,
+                                downPos,
+                                gripRadiusPx
+                            )
+                            if (gripId != null) {
+                                var multiTouch = false
+                                latestOnIntent.value(EditorIntent.BeginVertexDrag(gripId))
+                                pointerScreen = downPos
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
+                                    if (pressed.size >= 2) {
+                                        multiTouch = true
+                                        event.changes.forEach { it.consume() }
+                                    } else if (!multiTouch) {
+                                        val change = pressed.first()
+                                        val pos = change.position
+                                        pointerScreen = pos
+                                        val st = latestState.value
+                                        val world = st.viewport.screenToWorld(
+                                            ScreenPoint(
+                                                pos.x.toDouble(),
+                                                pos.y.toDouble()
+                                            )
+                                        )
+                                        latestOnIntent.value(
+                                            EditorIntent.UpdateVertexDrag(world)
+                                        )
+                                        change.consume()
+                                    }
+                                }
+                                if (multiTouch) {
+                                    latestOnIntent.value(EditorIntent.CancelVertexDrag)
+                                } else {
+                                    latestOnIntent.value(EditorIntent.EndVertexDrag)
+                                }
+                                pointerScreen = null
+                                return@awaitEachGesture
+                            }
+
+                            val isDrawingMode = when (currentState.mode) {
+                                EditorMode.WALL,
+                                EditorMode.RECTANGLE,
+                                EditorMode.CIRCLE -> true
+                                else -> false
+                            }
                             var lastSinglePos = downPos
                             var dragging = false
                             var multiTouch = false
@@ -152,7 +217,7 @@ fun EditorScreen(
                                     val pan = event.calculatePan()
                                     val centroid = event.calculateCentroid(useCurrent = true)
                                     if (zoom != 1f) {
-                                        onIntent(
+                                        latestOnIntent.value(
                                             EditorIntent.Zoom(
                                                 zoom.toDouble(),
                                                 ScreenPoint(
@@ -163,7 +228,7 @@ fun EditorScreen(
                                         )
                                     }
                                     if (pan != Offset.Zero) {
-                                        onIntent(
+                                        latestOnIntent.value(
                                             EditorIntent.Pan(
                                                 pan.x.toDouble(),
                                                 pan.y.toDouble()
@@ -182,7 +247,7 @@ fun EditorScreen(
                                             ) {
                                                 dragging = true
                                                 pointerScreen = downPos
-                                                onIntent(
+                                                latestOnIntent.value(
                                                     EditorIntent.DragStart(
                                                         ScreenPoint(
                                                             downPos.x.toDouble(),
@@ -193,7 +258,7 @@ fun EditorScreen(
                                             }
                                             if (dragging) {
                                                 pointerScreen = pos
-                                                onIntent(
+                                                latestOnIntent.value(
                                                     EditorIntent.DragMove(
                                                         ScreenPoint(
                                                             pos.x.toDouble(),
@@ -207,7 +272,7 @@ fun EditorScreen(
                                             moved = true
                                             val delta = pos - lastSinglePos
                                             if (delta != Offset.Zero) {
-                                                onIntent(
+                                                latestOnIntent.value(
                                                     EditorIntent.Pan(
                                                         delta.x.toDouble(),
                                                         delta.y.toDouble()
@@ -224,9 +289,9 @@ fun EditorScreen(
                             if (!multiTouch) {
                                 if (isDrawingMode) {
                                     if (dragging) {
-                                        onIntent(EditorIntent.DragEnd)
+                                        latestOnIntent.value(EditorIntent.DragEnd)
                                     } else {
-                                        onIntent(
+                                        latestOnIntent.value(
                                             EditorIntent.Tap(
                                                 ScreenPoint(
                                                     downPos.x.toDouble(),
@@ -236,7 +301,7 @@ fun EditorScreen(
                                         )
                                     }
                                 } else if (!moved) {
-                                    onIntent(
+                                    latestOnIntent.value(
                                         EditorIntent.Tap(
                                             ScreenPoint(
                                                 downPos.x.toDouble(),
@@ -261,15 +326,17 @@ fun EditorScreen(
                 drawVertices(this, viewport, modelSnapshot, state.dragPreviewPosition, state.dragVertexId)
                 drawReferences(this, viewport, modelSnapshot, state)
                 drawDraftPreview(this, viewport, state, textMeasurer)
+                drawMeasurePreview(this, viewport, state, textMeasurer)
                 drawIntersectionMarkers(this, viewport, state.previewIntersections, textMeasurer)
                 drawSnapIndicators(this, viewport, modelSnapshot, state, textMeasurer)
                 drawSelectionHighlight(this, viewport, modelSnapshot, state.selection)
+                drawGrips(this, viewport, modelSnapshot, state)
                 drawLabels(this, viewport, modelSnapshot, textMeasurer)
             }
 
-            // Lupa táctil durante el dibujo
+            // Lupa táctil durante dibujo o arrastre de vértice.
             val pointer = pointerScreen
-            if (state.isDraftActive && pointer != null &&
+            if ((state.isDraftActive || state.dragVertexId != null) && pointer != null &&
                 state.viewport.widthPx > 0 && state.viewport.heightPx > 0
             ) {
                 val loupeSizeDp = 120.dp
@@ -350,11 +417,118 @@ fun EditorScreen(
             }
         }
 
+        if (state.isDraftActive || state.selection != Selection.None) {
+            HorizontalDivider()
+            SelectionPanel(
+                state = state,
+                onIntent = onIntent,
+                onRequestDelete = requestDelete
+            )
+        }
+
         HorizontalDivider()
 
-        SelectionPanel(
+        BottomToolBar(
             state = state,
-            onIntent = onIntent
+            onIntent = onIntent,
+            onRequestDelete = requestDelete
+        )
+    }
+
+    deleteCandidate?.let { candidate ->
+        AlertDialog(
+            onDismissRequest = { deleteCandidate = null },
+            title = { Text("Eliminar elemento") },
+            text = {
+                Text("¿Seguro que desea eliminar el elemento seleccionado? La acción se puede deshacer.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteCandidate = null
+                    onIntent(EditorIntent.DeleteSelected)
+                }) {
+                    Text("Eliminar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteCandidate = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+}
+
+private fun findDraggableVertexGrip(
+    state: EditorUiState,
+    screenPoint: Offset,
+    radiusPx: Float
+): GeometryId? {
+    if (state.mode != EditorMode.SELECT) return null
+    val vertexIds = when (val selection = state.selection) {
+        is Selection.Vertex -> listOf(selection.id)
+        is Selection.Wall -> {
+            val wall = state.planSnapshot[selection.id] as? WallElement
+            if (wall != null) listOf(wall.startVertexId, wall.endVertexId) else emptyList()
+        }
+        else -> emptyList()
+    }
+    if (vertexIds.isEmpty()) return null
+    var bestId: GeometryId? = null
+    var bestDistance = radiusPx
+    for (vertexId in vertexIds) {
+        val vertex = state.planSnapshot[vertexId] as? VertexElement ?: continue
+        val screen = state.viewport.worldToScreen(vertex.position)
+        val distance = kotlin.math.hypot(
+            (screen.x - screenPoint.x).toDouble(),
+            (screen.y - screenPoint.y).toDouble()
+        ).toFloat()
+        if (distance <= bestDistance) {
+            bestDistance = distance
+            bestId = vertexId
+        }
+    }
+    return bestId
+}
+
+@Composable
+private fun ToolIconButton(
+    symbol: String,
+    label: String,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit = {}
+) {
+    val latestEnabled by rememberUpdatedState(enabled)
+    val latestOnClick by rememberUpdatedState(onClick)
+    val latestOnLongPress by rememberUpdatedState(onLongPress)
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else Color.Transparent,
+                RoundedCornerShape(8.dp)
+            )
+            .semantics { contentDescription = label }
+            .pointerInput(label) {
+                detectTapGestures(
+                    onTap = { if (latestEnabled) latestOnClick() },
+                    onLongPress = { if (latestEnabled) latestOnLongPress() }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = symbol,
+            fontSize = 19.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            }
         )
     }
 }
@@ -364,120 +538,318 @@ private fun TopBar(
     state: EditorUiState,
     onIntent: (EditorIntent) -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp)
-            .horizontalScroll(rememberScrollState())
-    ) {
-        EditorMode.values().forEach { m ->
-            val label = when (m) {
-                EditorMode.SELECT -> "Seleccionar"
-                EditorMode.WALL -> "Pared"
-                EditorMode.RECTANGLE -> "Rectángulo"
-                EditorMode.CIRCLE -> "Círculo"
-                EditorMode.ROOM -> "Habitación"
-                EditorMode.DOOR -> "Puerta"
-                EditorMode.WINDOW -> "Ventana"
-            }
-            OutlinedButton(
-                onClick = { onIntent(EditorIntent.SetMode(m)) }
+    var tooltip by remember { mutableStateOf<String?>(null) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToolIconButton(
+                symbol = "↶",
+                label = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer",
+                enabled = state.canUndo,
+                onClick = { onIntent(EditorIntent.Undo) },
+                onLongPress = {
+                    tooltip = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer"
+                }
+            )
+            ToolIconButton(
+                symbol = "↷",
+                label = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer",
+                enabled = state.canRedo,
+                onClick = { onIntent(EditorIntent.Redo) },
+                onLongPress = {
+                    tooltip = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer"
+                }
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            ToolIconButton(
+                symbol = "−",
+                label = "Alejar",
+                onClick = {
+                    val focus = ScreenPoint(
+                        state.viewport.widthPx / 2,
+                        state.viewport.heightPx / 2
+                    )
+                    onIntent(EditorIntent.Zoom(0.8, focus))
+                },
+                onLongPress = { tooltip = "Alejar" }
+            )
+            ToolIconButton(
+                symbol = "+",
+                label = "Acercar",
+                onClick = {
+                    val focus = ScreenPoint(
+                        state.viewport.widthPx / 2,
+                        state.viewport.heightPx / 2
+                    )
+                    onIntent(EditorIntent.Zoom(1.2, focus))
+                },
+                onLongPress = { tooltip = "Acercar" }
+            )
+            ToolIconButton(
+                symbol = "⤢",
+                label = "Ajustar vista al contenido",
+                onClick = { onIntent(EditorIntent.FitToContent) },
+                onLongPress = { tooltip = "Ajustar vista al contenido" }
+            )
+            ToolIconButton(
+                symbol = if (state.gridEnabled) "▦" else "▢",
+                label = if (state.gridEnabled) "Ocultar rejilla" else "Mostrar rejilla",
+                selected = state.gridEnabled,
+                onClick = {
+                    onIntent(EditorIntent.SetGrid(!state.gridEnabled, state.gridMm))
+                },
+                onLongPress = {
+                    tooltip = if (state.gridEnabled) "Ocultar rejilla" else "Mostrar rejilla"
+                }
+            )
+        }
+        tooltip?.let { label ->
+            Box(
+                modifier = Modifier
+                    .padding(start = 8.dp, top = 2.dp)
+                    .background(
+                        MaterialTheme.colorScheme.inverseSurface,
+                        RoundedCornerShape(4.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
-                Text(label)
+                Text(
+                    text = label,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    fontSize = 11.sp
+                )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        IconButton(onClick = {
-            val focus = ScreenPoint(state.viewport.widthPx / 2, state.viewport.heightPx / 2)
-            onIntent(EditorIntent.Zoom(0.8, focus))
-        }) {
-            Text("-", fontWeight = FontWeight.Bold)
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        IconButton(onClick = {
-            val focus = ScreenPoint(state.viewport.widthPx / 2, state.viewport.heightPx / 2)
-            onIntent(EditorIntent.Zoom(1.2, focus))
-        }) {
-            Text("+", fontWeight = FontWeight.Bold)
-        }
-
-        IconButton(onClick = { onIntent(EditorIntent.FitToContent) }) {
-            Text("Ajustar", fontSize = 12.sp)
-        }
-
-        IconButton(onClick = {
-            onIntent(EditorIntent.SetGrid(!state.gridEnabled, state.gridMm))
-        }) {
-            Text(if (state.gridEnabled) "▣" else "▢", fontSize = 18.sp)
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        OutlinedButton(
-            onClick = { onIntent(EditorIntent.Undo) },
-            enabled = state.canUndo
-        ) {
-            Text("Deshacer", fontSize = 12.sp)
-        }
-        Spacer(modifier = Modifier.width(4.dp))
-        OutlinedButton(
-            onClick = { onIntent(EditorIntent.Redo) },
-            enabled = state.canRedo
-        ) {
-            Text("Rehacer", fontSize = 12.sp)
         }
     }
 }
 
 @Composable
+private fun BottomToolBar(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
+) {
+    var tooltip by remember { mutableStateOf<String?>(null) }
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ToolCategory.values().forEach { category ->
+                ToolIconButton(
+                    symbol = categorySymbol(category),
+                    label = category.label,
+                    selected = state.toolCategory == category,
+                    onClick = {
+                        if (state.toolCategory != category) {
+                            onIntent(EditorIntent.SetToolCategory(category))
+                            if (state.mode != EditorMode.SELECT &&
+                                categoryForMode(state.mode) != category
+                            ) {
+                                onIntent(EditorIntent.SetMode(EditorMode.SELECT))
+                            }
+                        }
+                    },
+                    onLongPress = { tooltip = category.label }
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            when (state.toolCategory) {
+                ToolCategory.DRAWING -> {
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.WALL,
+                        symbol = "▬",
+                        label = "Dibujar pared",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Dibujar pared" }
+                    )
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.RECTANGLE,
+                        symbol = "▭",
+                        label = "Dibujar rectángulo",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Dibujar rectángulo" }
+                    )
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.CIRCLE,
+                        symbol = "○",
+                        label = "Dibujar círculo",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Dibujar círculo" }
+                    )
+                }
+                ToolCategory.ELEMENTS -> {
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.ROOM,
+                        symbol = "⌂",
+                        label = "Crear habitación",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Crear habitación" }
+                    )
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.DOOR,
+                        symbol = "▯",
+                        label = "Colocar puerta",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Colocar puerta" }
+                    )
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.WINDOW,
+                        symbol = "▣",
+                        label = "Colocar ventana",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Colocar ventana" }
+                    )
+                }
+                ToolCategory.EDITING -> {
+                    ToolIconButton(
+                        symbol = "⌫",
+                        label = "Eliminar selección",
+                        enabled = state.selection != Selection.None,
+                        onClick = onRequestDelete,
+                        onLongPress = { tooltip = "Eliminar selección" }
+                    )
+                    if (state.selection is Selection.Opening) {
+                        ToolIconButton(
+                            symbol = "⇄",
+                            label = "Invertir cara del hueco",
+                            onClick = { onIntent(EditorIntent.FlipOpeningFace) },
+                            onLongPress = { tooltip = "Invertir cara del hueco" }
+                        )
+                    }
+                }
+                ToolCategory.MEASUREMENT -> {
+                    ModeToolButton(
+                        state = state,
+                        mode = EditorMode.MEASURE,
+                        symbol = "↔",
+                        label = "Medir distancia",
+                        onIntent = onIntent,
+                        onLongPress = { tooltip = "Medir distancia" }
+                    )
+                }
+            }
+        }
+        tooltip?.let { label ->
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = 8.dp, top = 2.dp)
+                    .background(
+                        MaterialTheme.colorScheme.inverseSurface,
+                        RoundedCornerShape(4.dp)
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            ) {
+                Text(
+                    text = label,
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeToolButton(
+    state: EditorUiState,
+    mode: EditorMode,
+    symbol: String,
+    label: String,
+    onIntent: (EditorIntent) -> Unit,
+    onLongPress: () -> Unit
+) {
+    val selected = state.mode == mode
+    ToolIconButton(
+        symbol = symbol,
+        label = label,
+        selected = selected,
+        onClick = {
+            if (selected) {
+                onIntent(EditorIntent.SetMode(EditorMode.SELECT))
+            } else {
+                onIntent(EditorIntent.SetMode(mode))
+            }
+        },
+        onLongPress = onLongPress
+    )
+}
+
+private fun categorySymbol(category: ToolCategory): String = when (category) {
+    ToolCategory.DRAWING -> "✎"
+    ToolCategory.ELEMENTS -> "◫"
+    ToolCategory.EDITING -> "⚒"
+    ToolCategory.MEASUREMENT -> "↔"
+}
+
+private fun categoryForMode(mode: EditorMode): ToolCategory? = when (mode) {
+    EditorMode.WALL, EditorMode.RECTANGLE, EditorMode.CIRCLE -> ToolCategory.DRAWING
+    EditorMode.ROOM, EditorMode.DOOR, EditorMode.WINDOW -> ToolCategory.ELEMENTS
+    EditorMode.MEASURE -> ToolCategory.MEASUREMENT
+    EditorMode.SELECT -> null
+}
+
+@Composable
 private fun SelectionPanel(
     state: EditorUiState,
-    onIntent: (EditorIntent) -> Unit
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val selection = state.selection
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(150.dp)
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(8.dp)
+            .padding(6.dp)
     ) {
         if (state.isDraftActive) {
             DraftPanel(state = state, onIntent = onIntent)
         } else {
             when (selection) {
-                is Selection.Vertex -> {
-                    VertexPanel(
-                        vertexId = selection.id,
-                        modelSnapshot = state.planSnapshot,
-                        onIntent = onIntent
-                    )
-                }
-                is Selection.Wall -> {
-                    WallPanel(
-                        wallId = selection.id,
-                        modelSnapshot = state.planSnapshot,
-                        onIntent = onIntent
-                    )
-                }
-                is Selection.Opening -> {
-                    OpeningPanel(
-                        openingId = selection.id,
-                        modelSnapshot = state.planSnapshot,
-                        onIntent = onIntent
-                    )
-                }
-                is Selection.Room -> {
-                    RoomPanel(
-                        roomId = selection.id,
-                        modelSnapshot = state.planSnapshot,
-                        onIntent = onIntent
-                    )
-                }
+                is Selection.Vertex -> VertexPanel(
+                    vertexId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
+                    onRequestDelete = onRequestDelete
+                )
+                is Selection.Wall -> WallPanel(
+                    wallId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
+                    onRequestDelete = onRequestDelete
+                )
+                is Selection.Opening -> OpeningPanel(
+                    openingId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
+                    onRequestDelete = onRequestDelete
+                )
+                is Selection.Room -> RoomPanel(
+                    roomId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
+                    onRequestDelete = onRequestDelete
+                )
+                is Selection.Circle -> CirclePanel(
+                    circleId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
+                    onRequestDelete = onRequestDelete
+                )
                 Selection.None -> Unit
             }
         }
@@ -575,47 +947,72 @@ private fun DraftPanel(
     }
 }
 
+private fun formatNumberInput(value: Double): String {
+    if (!value.isFinite()) return ""
+    val text = String.format(Locale.ROOT, "%.4f", value)
+        .trimEnd('0')
+        .trimEnd('.')
+    return if (text == "-0") "0" else text
+}
+
+@Composable
+private fun NumericPropertyField(
+    label: String,
+    value: String,
+    onChange: (String) -> Unit,
+    onApply: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            label = { Text(label, fontSize = 10.sp) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.width(124.dp)
+        )
+        TextButton(onClick = onApply) {
+            Text("Aplicar", fontSize = 10.sp)
+        }
+    }
+}
+
 @Composable
 private fun VertexPanel(
     vertexId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val vertex = modelSnapshot[vertexId] as? VertexElement ?: return
-    var x by remember(vertexId, vertex.position.x) { mutableStateOf(vertex.position.x.toString()) }
-    var y by remember(vertexId, vertex.position.y) { mutableStateOf(vertex.position.y.toString()) }
+    var x by remember(vertexId, vertex.position.x) {
+        mutableStateOf(formatNumberInput(vertex.position.x))
+    }
+    var y by remember(vertexId, vertex.position.y) {
+        mutableStateOf(formatNumberInput(vertex.position.y))
+    }
+    val apply = {
+        val px = DecimalInput.parse(x)
+        val py = DecimalInput.parse(y)
+        if (px == null || py == null) {
+            onIntent(EditorIntent.ReportError("Coordenadas inválidas"))
+        } else {
+            onIntent(EditorIntent.MoveSelectedVertex(px, py))
+        }
+    }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Vértice (${vertexId.value.take(8)}...)", fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.weight(1f))
-        OutlinedTextField(
-            value = x,
-            onValueChange = { x = it },
-            label = { Text("X (mm)") },
-            modifier = Modifier.width(100.dp)
-        )
+        Text("Vértice", fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(8.dp))
-        OutlinedTextField(
-            value = y,
-            onValueChange = { y = it },
-            label = { Text("Y (mm)") },
-            modifier = Modifier.width(100.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Button(onClick = {
-            val newX = x.toDoubleOrNull() ?: return@Button
-            val newY = y.toDoubleOrNull() ?: return@Button
-            onIntent(EditorIntent.MoveSelectedVertex(newX, newY))
-        }) {
-            Text("Aplicar")
-        }
-        Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
-            Text("Eliminar")
-        }
+        NumericPropertyField("X (mm)", x, { x = it }, apply)
+        NumericPropertyField("Y (mm)", y, { y = it }, apply)
+        Spacer(modifier = Modifier.width(6.dp))
+        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
     }
 }
 
@@ -623,36 +1020,97 @@ private fun VertexPanel(
 private fun WallPanel(
     wallId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val wall = modelSnapshot[wallId] as? WallElement ?: return
+    var length by remember(wallId, wall.lengthMm) {
+        mutableStateOf(formatNumberInput(wall.lengthMm))
+    }
     var thickness by remember(wallId, wall.thicknessMm) {
-        mutableStateOf(wall.thicknessMm.toString())
+        mutableStateOf(formatNumberInput(wall.thicknessMm))
+    }
+    var height by remember(wallId, wall.heightMm) {
+        mutableStateOf(formatNumberInput(wall.heightMm))
+    }
+    val currentAngle = remember(wallId, wall.axis) {
+        Math.toDegrees(
+            atan2(
+                wall.axis.end.y - wall.axis.start.y,
+                wall.axis.end.x - wall.axis.start.x
+            )
+        )
+    }
+    var angle by remember(wallId, currentAngle) {
+        mutableStateOf(formatNumberInput(currentAngle))
+    }
+    var startX by remember(wallId, wall.axis.start.x) {
+        mutableStateOf(formatNumberInput(wall.axis.start.x))
+    }
+    var startY by remember(wallId, wall.axis.start.y) {
+        mutableStateOf(formatNumberInput(wall.axis.start.y))
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Pared (${wallId.value.take(8)}...)", fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.weight(1f))
-        OutlinedTextField(
-            value = thickness,
-            onValueChange = { thickness = it },
-            label = { Text("Espesor (mm)") },
-            modifier = Modifier.width(120.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Button(onClick = {
-            val mm = thickness.toDoubleOrNull() ?: return@Button
-            onIntent(EditorIntent.ApplyThickness(mm))
-        }) {
-            Text("Aplicar")
+        Text("Pared", fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(6.dp))
+        NumericPropertyField("Longitud (mm)", length, { length = it }) {
+            val value = DecimalInput.parse(length)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Longitud inválida"))
+            } else {
+                onIntent(EditorIntent.SetWallLength(value))
+            }
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
-            Text("Eliminar")
+        NumericPropertyField("Espesor (mm)", thickness, { thickness = it }) {
+            val value = DecimalInput.parse(thickness)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Espesor inválido"))
+            } else {
+                onIntent(EditorIntent.ApplyThickness(value))
+            }
         }
+        NumericPropertyField("Altura (mm)", height, { height = it }) {
+            val value = DecimalInput.parse(height)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Altura inválida"))
+            } else {
+                onIntent(EditorIntent.SetWallHeight(value))
+            }
+        }
+        NumericPropertyField("Ángulo (°)", angle, { angle = it }) {
+            val value = DecimalInput.parse(angle)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Ángulo inválido"))
+            } else {
+                onIntent(EditorIntent.SetWallAngle(value))
+            }
+        }
+        NumericPropertyField("Inicio X (mm)", startX, { startX = it }) {
+            val px = DecimalInput.parse(startX)
+            val py = DecimalInput.parse(startY)
+            if (px == null || py == null) {
+                onIntent(EditorIntent.ReportError("Posición inválida"))
+            } else {
+                onIntent(EditorIntent.SetWallPosition(px, py))
+            }
+        }
+        NumericPropertyField("Inicio Y (mm)", startY, { startY = it }) {
+            val px = DecimalInput.parse(startX)
+            val py = DecimalInput.parse(startY)
+            if (px == null || py == null) {
+                onIntent(EditorIntent.ReportError("Posición inválida"))
+            } else {
+                onIntent(EditorIntent.SetWallPosition(px, py))
+            }
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
     }
 }
 
@@ -660,57 +1118,63 @@ private fun WallPanel(
 private fun OpeningPanel(
     openingId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val opening = modelSnapshot[openingId] as? WallOpeningElement ?: return
     var width by remember(openingId, opening.widthMm) {
-        mutableStateOf(opening.widthMm.toString())
+        mutableStateOf(formatNumberInput(opening.widthMm))
     }
     var height by remember(openingId, opening.heightMm) {
-        mutableStateOf(opening.heightMm.toString())
+        mutableStateOf(formatNumberInput(opening.heightMm))
+    }
+    var offset by remember(openingId, opening.offsetFromStartMm) {
+        mutableStateOf(formatNumberInput(opening.offsetFromStartMm))
+    }
+    val typeLabel = when (opening.type) {
+        com.personal.laserplan.geometry.OpeningType.DOOR -> "Puerta"
+        com.personal.laserplan.geometry.OpeningType.WINDOW -> "Ventana"
+        com.personal.laserplan.geometry.OpeningType.PASSAGE -> "Paso"
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Hueco (${openingId.value.take(8)}...)", fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.weight(1f))
-        OutlinedTextField(
-            value = width,
-            onValueChange = { width = it },
-            label = { Text("Ancho (mm)") },
-            modifier = Modifier.width(100.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        OutlinedTextField(
-            value = height,
-            onValueChange = { height = it },
-            label = { Text("Alto (mm)") },
-            modifier = Modifier.width(100.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Button(onClick = {
-            val w = width.toDoubleOrNull() ?: return@Button
-            onIntent(EditorIntent.ApplyOpeningWidth(w))
-        }) {
-            Text("Ancho")
+        Text(typeLabel, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(6.dp))
+        NumericPropertyField("Ancho (mm)", width, { width = it }) {
+            val value = DecimalInput.parse(width)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Ancho inválido"))
+            } else {
+                onIntent(EditorIntent.ApplyOpeningWidth(value))
+            }
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = {
-            val h = height.toDoubleOrNull() ?: return@Button
-            onIntent(EditorIntent.ApplyOpeningHeight(h))
-        }) {
-            Text("Alto")
+        NumericPropertyField("Alto (mm)", height, { height = it }) {
+            val value = DecimalInput.parse(height)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Alto inválido"))
+            } else {
+                onIntent(EditorIntent.ApplyOpeningHeight(value))
+            }
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { onIntent(EditorIntent.FlipOpeningFace) }) {
+        NumericPropertyField("Posición (mm)", offset, { offset = it }) {
+            val value = DecimalInput.parse(offset)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Posición inválida"))
+            } else {
+                onIntent(EditorIntent.SetOpeningOffset(value))
+            }
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        OutlinedButton(onClick = { onIntent(EditorIntent.FlipOpeningFace) }) {
             Text("Invertir cara")
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
-            Text("Eliminar")
-        }
+        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
     }
 }
 
@@ -718,35 +1182,95 @@ private fun OpeningPanel(
 private fun RoomPanel(
     roomId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val room = modelSnapshot[roomId] as? RoomElement ?: return
     var name by remember(roomId, room.name) { mutableStateOf(room.name) }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Habitación (${roomId.value.take(8)}...)", fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.weight(1f))
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it },
-            label = { Text("Nombre") },
-            modifier = Modifier.width(150.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Button(onClick = { onIntent(EditorIntent.RenameRoom(name)) }) {
-            Text("Renombrar")
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Habitación", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(6.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nombre") },
+                singleLine = true,
+                modifier = Modifier.width(150.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            TextButton(onClick = { onIntent(EditorIntent.RenameRoom(name)) }) {
+                Text("Renombrar")
+            }
+            OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Button(onClick = { onIntent(EditorIntent.DeleteSelected) }) {
-            Text("Eliminar")
+        Text(
+            text = String.format(
+                Locale.ROOT,
+                "Superficie: %.2f m² · Perímetro: %.2f m",
+                room.areaM2(),
+                room.perimeterM()
+            ),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+private fun CirclePanel(
+    circleId: GeometryId,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
+) {
+    val circle = modelSnapshot[circleId] as? CircleElement ?: return
+    var radius by remember(circleId, circle.radiusMm) {
+        mutableStateOf(formatNumberInput(circle.radiusMm))
+    }
+    var centerX by remember(circleId, circle.center.x) {
+        mutableStateOf(formatNumberInput(circle.center.x))
+    }
+    var centerY by remember(circleId, circle.center.y) {
+        mutableStateOf(formatNumberInput(circle.center.y))
+    }
+    val applyCenter = {
+        val px = DecimalInput.parse(centerX)
+        val py = DecimalInput.parse(centerY)
+        if (px == null || py == null) {
+            onIntent(EditorIntent.ReportError("Posición inválida"))
+        } else {
+            onIntent(EditorIntent.SetCircleCenter(px, py))
         }
     }
 
-    Spacer(modifier = Modifier.height(4.dp))
-    Text("Área: ${String.format("%.2f m²", room.areaM2())}", fontWeight = FontWeight.Bold)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Círculo", fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(6.dp))
+        NumericPropertyField("Radio (mm)", radius, { radius = it }) {
+            val value = DecimalInput.parse(radius)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Radio inválido"))
+            } else {
+                onIntent(EditorIntent.SetCircleRadius(value))
+            }
+        }
+        NumericPropertyField("Centro X (mm)", centerX, { centerX = it }, applyCenter)
+        NumericPropertyField("Centro Y (mm)", centerY, { centerY = it }, applyCenter)
+        Spacer(modifier = Modifier.width(6.dp))
+        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+    }
 }
 
 // ============================================
@@ -1330,6 +1854,135 @@ private fun drawSelectionHighlight(
                 style = Stroke(width = 3f)
             )
         }
+        is Selection.Circle -> {
+            val circle = modelSnapshot[selection.id] as? CircleElement ?: return
+            val center = viewport.worldToScreen(circle.center)
+            val radiusPx = (circle.radiusMm * viewport.scalePxPerMm).toFloat()
+            canvas.drawCircle(
+                center = Offset(center.x.toFloat(), center.y.toFloat()),
+                radius = radiusPx,
+                color = Color(0xFFFFEB3B),
+                style = Stroke(width = 3f)
+            )
+        }
         Selection.None -> {}
     }
+}
+
+private fun drawGrips(
+    canvas: DrawScope,
+    viewport: Viewport,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    state: EditorUiState
+) {
+    if (state.mode != EditorMode.SELECT) return
+    val selection = state.selection
+    val gripFill = Color.White
+    val gripStroke = Color(0xFF1565C0)
+    val fillRadius = 6f
+
+    fun drawGrip(position: Point2D) {
+        val screen = viewport.worldToScreen(position)
+        val cx = screen.x.toFloat()
+        val cy = screen.y.toFloat()
+        canvas.drawCircle(
+            center = Offset(cx, cy),
+            radius = fillRadius,
+            color = gripFill
+        )
+        canvas.drawCircle(
+            center = Offset(cx, cy),
+            radius = fillRadius,
+            color = gripStroke,
+            style = Stroke(width = 2f)
+        )
+    }
+
+    val dragPreview = state.dragPreviewPosition
+    when (selection) {
+        is Selection.Vertex -> {
+            val vertex = modelSnapshot[selection.id] as? VertexElement ?: return
+            val position = if (state.dragVertexId == selection.id && dragPreview != null) {
+                dragPreview
+            } else {
+                vertex.position
+            }
+            drawGrip(position)
+        }
+        is Selection.Wall -> {
+            val wall = modelSnapshot[selection.id] as? WallElement ?: return
+            val start = modelSnapshot[wall.startVertexId] as? VertexElement
+            val end = modelSnapshot[wall.endVertexId] as? VertexElement
+            if (start != null) {
+                val position = if (state.dragVertexId == start.id && dragPreview != null) {
+                    dragPreview
+                } else {
+                    start.position
+                }
+                drawGrip(position)
+            }
+            if (end != null) {
+                val position = if (state.dragVertexId == end.id && dragPreview != null) {
+                    dragPreview
+                } else {
+                    end.position
+                }
+                drawGrip(position)
+            }
+        }
+        is Selection.Opening -> {
+            val opening = modelSnapshot[selection.id] as? WallOpeningElement ?: return
+            drawGrip(opening.placement.start)
+            drawGrip(opening.placement.end)
+        }
+        is Selection.Room -> {
+            val room = modelSnapshot[selection.id] as? RoomElement ?: return
+            for (point in room.outline) drawGrip(point)
+        }
+        is Selection.Circle -> {
+            val circle = modelSnapshot[selection.id] as? CircleElement ?: return
+            drawGrip(circle.center)
+            drawGrip(Point2D(circle.center.x + circle.radiusMm, circle.center.y))
+        }
+        Selection.None -> Unit
+    }
+}
+
+private fun drawMeasurePreview(
+    canvas: DrawScope,
+    viewport: Viewport,
+    state: EditorUiState,
+    measurer: TextMeasurer
+) {
+    val start = state.measureStart ?: return
+    val startScreen = viewport.worldToScreen(start)
+    val dashed = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+    canvas.drawCircle(
+        center = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
+        radius = 6f,
+        color = Color(0xFF2E7D32),
+        style = Stroke(width = 2f)
+    )
+    val end = state.measureEnd ?: return
+    val endScreen = viewport.worldToScreen(end)
+    canvas.drawLine(
+        start = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
+        end = Offset(endScreen.x.toFloat(), endScreen.y.toFloat()),
+        color = Color(0xFF2E7D32),
+        strokeWidth = 2f,
+        pathEffect = dashed
+    )
+    canvas.drawCircle(
+        center = Offset(endScreen.x.toFloat(), endScreen.y.toFloat()),
+        radius = 6f,
+        color = Color(0xFF2E7D32)
+    )
+    val midX = ((startScreen.x + endScreen.x) / 2.0).toFloat()
+    val midY = ((startScreen.y + endScreen.y) / 2.0).toFloat()
+    canvas.drawText(
+        textMeasurer = measurer,
+        text = String.format(Locale.ROOT, "%.1f mm", start.distanceTo(end)),
+        topLeft = Offset(midX + 8f, midY - 18f),
+        style = TextStyle(fontSize = 11.sp, color = Color(0xFF2E7D32))
+    )
 }

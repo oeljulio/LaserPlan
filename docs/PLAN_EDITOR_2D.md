@@ -203,6 +203,10 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > correctos). La resolución física de caras, ingletes y biseles queda en F3;
 > F1 resuelve la conectividad topológica real (división de paredes y vértices
 > compartidos en L/T/cruz/oblicuas).
+> **Observaciones F1 en candidato aislado (2026-12-15):** KDoc de contratos de
+> `createWallBetween()`/`createWallBetweenDetailed()` y
+> `FloorPlanF1ObservationsTest` incorporados al worktree `f1-f2-candidate`;
+> auditoría y CI pendientes.
 
 **Objetivo:** dibujar con exactitud milimétrica con el dedo o con teclado.
 
@@ -258,6 +262,13 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 ---
 
 ### F2 — Selección táctil, propiedades y edición numérica (P1)
+
+> **Estado (2026-12-15): candidato aislado en preparación, NO verificado.**
+> Cambios F1/F2 incorporados en worktree/rama `f1-f2-candidate` desde
+> `820b082`, excluyendo uniones derivadas y dependencias nuevas; sin commit,
+> push ni CI oficial.
+> Criterios de aceptación pendientes de verificación; no se declara F2
+> implementada ni verificada. Detalle en `docs/PROJECT_STATUS.md`.
 
 **Objetivo:** editar cualquier elemento con precisión y sin miedo.
 

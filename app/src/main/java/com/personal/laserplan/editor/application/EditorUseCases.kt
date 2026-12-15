@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor.application
 
+import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.ElementNotFoundException
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryId
@@ -11,6 +12,7 @@ import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RectangleResult
 import com.personal.laserplan.geometry.RoomElement
+import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallAnchor
 import com.personal.laserplan.geometry.WallCreationResult
@@ -177,6 +179,105 @@ class SetWallThicknessUseCase(
     }
 }
 
+class SetWallHeightUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(wallId: GeometryId, heightMm: Double) {
+        if (heightMm <= 0 || !heightMm.isFinite()) {
+            throw InvalidGeometryException("La altura debe ser positiva y finita")
+        }
+        recorder.execute("Cambiar altura de pared") {
+            val wall = model.getOrNull(wallId) as? WallElement
+                ?: throw ElementNotFoundException(wallId)
+            val tx = model.beginTransaction()
+            tx.applyChange(wall.copy(heightMm = heightMm))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
+/**
+ * Cambia la longitud de una pared manteniendo fijo su vértice inicial y
+ * moviendo el vértice final a lo largo del eje. Si el vértice final es
+ * compartido, la transacción de [FloorPlan.moveVertex] actualiza de forma
+ * atómica paredes incidentes, huecos y contornos de habitaciones.
+ */
+class SetWallLengthUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(wallId: GeometryId, lengthMm: Double) {
+        if (lengthMm <= GeometryTolerances.VERTEX_IDENTITY_MM || !lengthMm.isFinite()) {
+            throw InvalidGeometryException(
+                "La longitud debe ser mayor que ${GeometryTolerances.VERTEX_IDENTITY_MM} mm y finita"
+            )
+        }
+        recorder.execute("Cambiar longitud de pared") {
+            val wall = model.getOrNull(wallId) as? WallElement
+                ?: throw ElementNotFoundException(wallId)
+            val dirX = (wall.axis.end.x - wall.axis.start.x) / wall.lengthMm
+            val dirY = (wall.axis.end.y - wall.axis.start.y) / wall.lengthMm
+            val newEnd = Point2D(
+                wall.axis.start.x + dirX * lengthMm,
+                wall.axis.start.y + dirY * lengthMm
+            )
+            FloorPlan.moveVertex(model, wall.endVertexId, newEnd)
+        }
+    }
+}
+
+/**
+ * Cambia el ángulo absoluto (grados) del eje de una pared manteniendo fijo el
+ * vértice inicial y la longitud actual. El vértice final se mueve de forma
+ * atómica con la misma validación de integridad que [SetWallLengthUseCase].
+ */
+class SetWallAngleUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(wallId: GeometryId, angleDeg: Double) {
+        if (!angleDeg.isFinite()) {
+            throw InvalidGeometryException("El ángulo debe ser finito")
+        }
+        recorder.execute("Cambiar ángulo de pared") {
+            val wall = model.getOrNull(wallId) as? WallElement
+                ?: throw ElementNotFoundException(wallId)
+            val radians = Math.toRadians(angleDeg)
+            val rawDx = kotlin.math.cos(radians) * wall.lengthMm
+            val rawDy = kotlin.math.sin(radians) * wall.lengthMm
+            val dx = if (kotlin.math.abs(rawDx) < 1e-9) 0.0 else rawDx
+            val dy = if (kotlin.math.abs(rawDy) < 1e-9) 0.0 else rawDy
+            val newEnd = Point2D(
+                wall.axis.start.x + dx,
+                wall.axis.start.y + dy
+            )
+            FloorPlan.moveVertex(model, wall.endVertexId, newEnd)
+        }
+    }
+}
+
+/**
+ * Desplaza el vértice inicial de la pared a las coordenadas indicadas (mm).
+ * La posición se define por el extremo inicial; el extremo final permanece.
+ */
+class SetWallPositionUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(wallId: GeometryId, xMm: Double, yMm: Double) {
+        if (!xMm.isFinite() || !yMm.isFinite()) {
+            throw InvalidGeometryException("La posición debe ser finita")
+        }
+        recorder.execute("Mover pared") {
+            val wall = model.getOrNull(wallId) as? WallElement
+                ?: throw ElementNotFoundException(wallId)
+            FloorPlan.moveVertex(model, wall.startVertexId, Point2D(xMm, yMm))
+        }
+    }
+}
+
 class SetOpeningWidthUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
@@ -228,6 +329,47 @@ class SetOpeningHeightUseCase(
     }
 }
 
+/**
+ * Cambia la posición (offset desde el vértice inicial de la pared) de un hueco
+ * manteniendo su ancho y validando que sigue dentro de la pared.
+ */
+class SetOpeningOffsetUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(openingId: GeometryId, offsetMm: Double) {
+        if (offsetMm < 0 || !offsetMm.isFinite()) {
+            throw InvalidGeometryException("El offset debe ser no negativo y finito")
+        }
+        recorder.execute("Cambiar posición de hueco") {
+            val snapshot = model.snapshot()
+            val opening = snapshot[openingId] as? WallOpeningElement
+                ?: throw ElementNotFoundException(openingId)
+            val wall = snapshot[opening.wallId] as? WallElement
+                ?: throw ElementNotFoundException(opening.wallId)
+            if (offsetMm + opening.widthMm >
+                wall.lengthMm + GeometryTolerances.GEOMETRIC_EPSILON
+            ) {
+                throw InvalidGeometryException("El hueco no cabe en la pared")
+            }
+            val newPlacement = PlanGeometry.openingSpan(
+                wall,
+                offsetMm,
+                opening.widthMm
+            )
+            val tx = model.beginTransaction()
+            tx.applyChange(
+                opening.copy(
+                    offsetFromStartMm = offsetMm,
+                    placement = newPlacement
+                )
+            )
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
 class FlipOpeningFaceUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
@@ -263,25 +405,120 @@ class RenameRoomUseCase(
     }
 }
 
+class SetCircleRadiusUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(circleId: GeometryId, radiusMm: Double) {
+        if (radiusMm <= 0 || !radiusMm.isFinite()) {
+            throw InvalidGeometryException("El radio debe ser positivo y finito")
+        }
+        recorder.execute("Cambiar radio de círculo") {
+            val circle = model.getOrNull(circleId) as? CircleElement
+                ?: throw ElementNotFoundException(circleId)
+            val tx = model.beginTransaction()
+            tx.applyChange(circle.copy(radiusMm = radiusMm))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
+class SetCircleCenterUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(circleId: GeometryId, xMm: Double, yMm: Double) {
+        if (!xMm.isFinite() || !yMm.isFinite()) {
+            throw InvalidGeometryException("La posición debe ser finita")
+        }
+        recorder.execute("Mover círculo") {
+            val circle = model.getOrNull(circleId) as? CircleElement
+                ?: throw ElementNotFoundException(circleId)
+            val tx = model.beginTransaction()
+            tx.applyChange(circle.copy(center = Point2D(xMm, yMm)))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
 class DeleteElementUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
 ) {
     operator fun invoke(elementId: GeometryId) {
-        val element = model.getOrNull(elementId)
+        val snapshot = model.snapshot()
+        val element = snapshot[elementId]
             ?: throw ElementNotFoundException(elementId)
-        val label = when (element) {
-            is WallOpeningElement -> "Eliminar hueco"
-            is RoomElement -> "Eliminar habitación"
+        when (element) {
+            is WallOpeningElement -> {
+                recorder.execute("Eliminar hueco") {
+                    val tx = model.beginTransaction()
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
+            is RoomElement -> {
+                recorder.execute("Eliminar habitación") {
+                    val tx = model.beginTransaction()
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
+            is CircleElement -> {
+                recorder.execute("Eliminar círculo") {
+                    val tx = model.beginTransaction()
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
+            is WallElement -> {
+                val roomsUsingWall = snapshot.values
+                    .filterIsInstance<RoomElement>()
+                    .filter { elementId in it.wallIds }
+                if (roomsUsingWall.isNotEmpty()) {
+                    throw InvalidGeometryException(
+                        "No se puede eliminar la pared: la usan ${roomsUsingWall.size} habitación(es). " +
+                            "Elimine primero las habitaciones afectadas"
+                    )
+                }
+                val openingIds = snapshot.values
+                    .filterIsInstance<WallOpeningElement>()
+                    .filter { it.wallId == elementId }
+                    .map { it.id }
+                recorder.execute("Eliminar pared") {
+                    val tx = model.beginTransaction()
+                    for (openingId in openingIds) {
+                        tx.applyRemoval(openingId)
+                    }
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
+            is VertexElement -> {
+                val usedByWall = snapshot.values
+                    .filterIsInstance<WallElement>()
+                    .any { it.startVertexId == elementId || it.endVertexId == elementId }
+                if (usedByWall) {
+                    throw InvalidGeometryException(
+                        "No se puede eliminar un vértice conectado a paredes"
+                    )
+                }
+                recorder.execute("Eliminar vértice") {
+                    val tx = model.beginTransaction()
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
             else -> throw InvalidGeometryException(
-                "Solo se pueden eliminar huecos y habitaciones"
+                "Tipo de elemento no eliminable: ${element::class.simpleName}"
             )
-        }
-        recorder.execute(label) {
-            val tx = model.beginTransaction()
-            tx.applyRemoval(elementId)
-            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
-            tx.commit(model)
         }
     }
 }

@@ -110,14 +110,26 @@ object FloorPlan {
 
     /**
      * Crea una pared entre dos anclas de forma atómica y sin re-snapizar el
-     * punto elegido.
+     * punto elegido, resolviendo las intersecciones con la topología existente.
      *
+     * Contrato:
      * - [WallAnchor.ExistingVertex] reutiliza exactamente esa identidad.
      * - [WallAnchor.NewPoint] reutiliza un vértice existente dentro de la
      *   tolerancia de identidad (1 mm) o crea uno nuevo en la misma transacción.
-     *
-     * Rechaza espesor no positivo, anclas que resuelven al mismo vértice y
-     * longitudes no mayores que la tolerancia de identidad de vértice.
+     * - Las uniones L comparten el vértice existente; las uniones T dividen la
+     *   pared receptora; cruces y oblicuas dividen las paredes implicadas y
+     *   comparten un único vértice. La pared nueva también se subdivide si
+     *   atraviesa intersecciones intermedias. En un solo commit validado con
+     *   [validatePlan], o rollback completo si algo falla.
+     * - **Valor devuelto:** el ID del primer tramo creado (en orden desde
+     *   `start` hasta `end`), por compatibilidad con F1. Todos los tramos
+     *   creados permanecen en el modelo. Para obtener la lista completa de
+     *   tramos y las paredes existentes divididas usar
+     *   [createWallBetweenDetailed].
+     * - Rechaza espesor no positivo o no finito, anclas que resuelven al mismo
+     *   vértice, longitudes no mayores que la tolerancia de identidad de
+     *   vértice, paredes duplicadas, solapes colineales y cortes que atraviesen
+     *   huecos sin solución inequívoca. Si se rechaza, el modelo no cambia.
      */
     fun createWallBetween(
         model: GeometryModel,
@@ -130,9 +142,17 @@ object FloorPlan {
     ).wallIds.first()
 
     /**
-     * Igual que [createWallBetween], devolviendo todos los tramos creados en
-     * orden desde el inicio hasta el fin (puede haber varios si la nueva pared
-     * se divide en cruces o intersecciones intermedias).
+     * Variante detallada de [createWallBetween] con el mismo contrato de
+     * atomicidad, anclas, resolución topológica y errores.
+     *
+     * Devuelve un [WallCreationResult] con:
+     * - [WallCreationResult.wallIds]: todos los tramos nuevos en orden desde
+     *   `start` hasta `end` (puede ser más de uno si hay cruces u otra
+     *   intersección interior).
+     * - [WallCreationResult.splitWallIds]: conjunto de IDs de paredes
+     *   existentes que fueron divididas por la inserción. Los huecos y
+     *   habitaciones afectados se actualizan atómicamente; si el corte
+     *   atraviesa un hueco la operación se rechaza sin modificar el modelo.
      */
     fun createWallBetweenDetailed(
         model: GeometryModel,
@@ -634,6 +654,13 @@ object FloorPlan {
                     if (element.thicknessMm <= 0 || !element.thicknessMm.isFinite()) {
                         throw TransactionException(
                             "WallElement $id: espesor inválido (${element.thicknessMm})"
+                        )
+                    }
+
+                    // Verificar altura positiva
+                    if (element.heightMm <= 0 || !element.heightMm.isFinite()) {
+                        throw TransactionException(
+                            "WallElement $id: altura inválida (${element.heightMm})"
                         )
                     }
                     

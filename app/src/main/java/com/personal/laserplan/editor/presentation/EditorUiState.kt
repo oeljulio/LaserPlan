@@ -2,6 +2,7 @@ package com.personal.laserplan.editor.presentation
 
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
@@ -18,6 +19,7 @@ import com.personal.laserplan.geometry.edit.SnapCandidate
  */
 data class EditorUiState(
     val mode: EditorMode = EditorMode.SELECT,
+    val toolCategory: ToolCategory = ToolCategory.DRAWING,
     val viewport: Viewport = Viewport(),
     val selection: Selection = Selection.None,
     val thicknessMm: Double = 200.0,
@@ -42,6 +44,8 @@ data class EditorUiState(
     val previewIntersections: List<PlanIntersection> = emptyList(),
     val dragVertexId: GeometryId? = null,
     val dragPreviewPosition: Point2D? = null,
+    val measureStart: Point2D? = null,
+    val measureEnd: Point2D? = null,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val roomCounter: Int = 1,

@@ -24,6 +24,12 @@ data class WallElement(
     val endVertexId: GeometryId,
     val thicknessMm: Double,
     val axis: Segment,
+    /**
+     * Altura libre de la pared en milímetros (propiedad de modelo, no derivada
+     * de la geometría 2D). Se usa para futuros cálculos 3D y edición de
+     * propiedades; por defecto 2600 mm.
+     */
+    val heightMm: Double = DEFAULT_WALL_HEIGHT_MM,
     override val layerId: LayerId? = null,
     override val visible: Boolean = true
 ) : GeometryElement(id, layerId, visible) {
@@ -35,9 +41,16 @@ data class WallElement(
         require(thicknessMm > 0 && thicknessMm.isFinite()) {
             "El espesor debe ser positivo y finito: $thicknessMm mm"
         }
+        require(heightMm > 0 && heightMm.isFinite()) {
+            "La altura debe ser positiva y finita: $heightMm mm"
+        }
         require(axis.length > 0) {
             "El eje debe tener longitud positiva: ${axis.length} mm"
         }
+    }
+
+    companion object {
+        const val DEFAULT_WALL_HEIGHT_MM: Double = 2600.0
     }
 
     /**

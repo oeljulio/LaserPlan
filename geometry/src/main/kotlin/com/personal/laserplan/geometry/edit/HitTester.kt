@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.edit
 
+import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -63,6 +64,29 @@ object HitTester {
         }
 
         return null
+    }
+
+    /**
+     * Comprueba si un punto está dentro o cerca de un círculo no topológico.
+     * Se devuelve el más cercano (menor distancia al borde) con desempate por
+     * ID para mantener determinismo.
+     */
+    fun hitCircle(
+        model: GeometryModel,
+        point: Point2D,
+        toleranceMm: Double
+    ): GeometryHit.Circle? {
+        val snapshot = model.snapshot()
+        val circles = snapshot.values
+            .filterIsInstance<CircleElement>()
+            .filter { it.center.distanceTo(point) <= it.radiusMm + toleranceMm }
+        val nearest = circles.minWithOrNull(
+            compareBy<CircleElement>(
+                { kotlin.math.abs(it.center.distanceTo(point) - it.radiusMm) },
+                { it.id.value }
+            )
+        ) ?: return null
+        return GeometryHit.Circle(nearest.id)
     }
 
     /**
@@ -136,7 +160,7 @@ object HitTester {
     }
 
     /**
-     * Prueba de golpe con prioridad: vértice > hueco > pared > habitación.
+     * Prueba de golpe con prioridad: vértice > hueco > pared > círculo > habitación.
      *
      * La tolerancia es obligatoria para que la capa de presentación decida
      * explícitamente su valor (mm derivados de la interacción).
@@ -154,6 +178,9 @@ object HitTester {
 
         // Prioridad pared
         hitWall(model, world, toleranceMm)?.let { return it }
+
+        // Prioridad círculo (elemento no topológico visible)
+        hitCircle(model, world, toleranceMm)?.let { return it }
 
         // Prioridad habitación
         hitRoom(model, world, toleranceMm)?.let { return it }

@@ -3,6 +3,7 @@ package com.personal.laserplan.editor.presentation
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
 
@@ -15,7 +16,9 @@ import com.personal.laserplan.geometry.Point2D
 sealed interface EditorIntent {
     data class SetCanvasSize(val widthPx: Double, val heightPx: Double) : EditorIntent
     data class SetMode(val mode: EditorMode) : EditorIntent
+    data class SetToolCategory(val category: ToolCategory) : EditorIntent
     data class SetSelection(val selection: Selection) : EditorIntent
+    data class ReportError(val message: String) : EditorIntent
     data class Tap(val screen: ScreenPoint) : EditorIntent
     data class Pan(val dxPx: Double, val dyPx: Double) : EditorIntent
     data class Zoom(val factor: Double, val focus: ScreenPoint) : EditorIntent
@@ -36,9 +39,16 @@ sealed interface EditorIntent {
     data object EndVertexDrag : EditorIntent
     data object CancelVertexDrag : EditorIntent
     data class ApplyThickness(val mm: Double) : EditorIntent
+    data class SetWallHeight(val mm: Double) : EditorIntent
+    data class SetWallLength(val mm: Double) : EditorIntent
+    data class SetWallAngle(val degrees: Double) : EditorIntent
+    data class SetWallPosition(val xMm: Double, val yMm: Double) : EditorIntent
     data class ApplyOpeningWidth(val mm: Double) : EditorIntent
     data class ApplyOpeningHeight(val mm: Double) : EditorIntent
+    data class SetOpeningOffset(val mm: Double) : EditorIntent
     data object FlipOpeningFace : EditorIntent
+    data class SetCircleRadius(val mm: Double) : EditorIntent
+    data class SetCircleCenter(val xMm: Double, val yMm: Double) : EditorIntent
     data class RenameRoom(val name: String) : EditorIntent
     data object DeleteSelected : EditorIntent
     data class MoveSelectedVertex(val xMm: Double, val yMm: Double) : EditorIntent

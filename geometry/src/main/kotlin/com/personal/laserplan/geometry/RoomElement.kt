@@ -39,6 +39,26 @@ data class RoomElement(
     fun areaM2(): Double = areaMm2() / 1_000_000.0
 
     /**
+     * Perímetro del contorno de la habitación, en milímetros.
+     *
+     * Se deriva siempre del contorno validado `outline`; nunca se almacena
+     * como una segunda fuente de verdad.
+     */
+    fun perimeterMm(): Double {
+        var total = 0.0
+        for (i in outline.indices) {
+            val j = (i + 1) % outline.size
+            total += outline[i].distanceTo(outline[j])
+        }
+        return total
+    }
+
+    /**
+     * Perímetro del contorno de la habitación, en metros.
+     */
+    fun perimeterM(): Double = perimeterMm() / 1000.0
+
+    /**
      * Caja delimitadora alineada a los ejes, en milímetros.
      */
     override fun bounds(): BoundingBox = PlanGeometry.polygonBounds(outline)

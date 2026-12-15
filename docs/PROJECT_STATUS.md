@@ -182,6 +182,27 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   `splitWallIds` en la suite (verificado puntualmente fuera de la suite durante
   la auditoría). CI oficial sigue pendiente.
 
+## Candidato aislado F1/F2 (2026-12-15, worktree sin commit)
+- **Estado:** candidato preparado en un worktree independiente
+  (`/tmp/opencode/LaserPlan-f1f2-candidate`, rama `f1-f2-candidate`) desde
+  `820b082ed853d81a490bf42da162773f1af0a591`. El árbol de trabajo original y
+  su WIP quedaron congelados intactos. **No hay commit, push, tag ni release;
+  auditoría y CI oficial pendientes; no se declara F1/F2 verificado.**
+- **Incluido (solo F1/F2):** KDoc de `FloorPlan.createWallBetween()` y
+  `createWallBetweenDetailed()`, `FloorPlanF1ObservationsTest`,
+  `WallElement.heightMm` y validación, `RoomElement.perimeterMm()`/
+  `perimeterM()`, validación de altura en `FloorPlan.validatePlan`,
+  `Selection`, `GeometryHit.Circle`, `HitTester.hitCircle`,
+  `EditorIntent`, `EditorUseCases`, `EditorUiState` (solo campos F2),
+  `EditorViewModel`, `EditorScreen` y `EditorF2Test`.
+- **Excluido:** implementación de uniones derivadas, dependencias nuevas,
+  adaptadores asociados, pruebas de integración de esa fase e integración
+  correspondiente en `HitTester`/`EditorUiState`/`EditorViewModel`/
+  `EditorScreen`; no se modificaron dependencias Gradle.
+- **Verificación:** pendiente de auditoría y de CI oficial
+  (`:geometry:test`, `:app:testDebugUnitTest`, `lintDebug`, `assembleDebug`).
+  No se ejecutó Gradle local ni GitHub Actions en esta preparación.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.
@@ -324,6 +345,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
+- [F1/F2 candidato aislado] Preparado en worktree `f1-f2-candidate` desde `820b082`, sin commit ni push; pendiente auditoría y CI oficial. Ver sección «Candidato aislado F1/F2».
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
    - [Fase 7] Verificado en CI 49196597109: 125 pruebas de :geometry y 40 de :app correctas, lint y APK publicados. Iteraciones fallidas previas: 49193228264, 49193664409, 49194214618, 49195768416 y 49196208882 (compilación y expectativas de test), todas corregidas.
