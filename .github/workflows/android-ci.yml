@@ -75,7 +75,7 @@ jobs:
               b"Lorg/locationtech/jts/operation/overlayng/OverlayNG;",
               b"Lorg/locationtech/jts/operation/overlayng/OverlayNGRobust;",
               b"Lorg/locationtech/jts/operation/overlayng/UnaryUnionNG;",
-              b"Lorg/locationtech/jts/precision/PrecisionModel;",
+              b"Lorg/locationtech/jts/geom/PrecisionModel;",
               b"Lorg/locationtech/jts/operation/valid/IsValidOp;",
           ]
           required_assets = [

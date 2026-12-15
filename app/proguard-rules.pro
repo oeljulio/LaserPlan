@@ -6,6 +6,5 @@
 
 -keep class org.locationtech.jts.geom.** { *; }
 -keep class org.locationtech.jts.operation.overlayng.** { *; }
--keep class org.locationtech.jts.precision.PrecisionModel { *; }
 -keep class org.locationtech.jts.operation.valid.IsValidOp { *; }
 -dontwarn org.locationtech.jts.**
