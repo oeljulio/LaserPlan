@@ -96,13 +96,18 @@ Funciones previstas:
 
 ## Superficies de paredes: RAW_UNION (decisión permanente)
 - La semántica básica de superficies de paredes es **RAW_UNION**: unión sólida
-  de perfiles rectangulares (eje ± espesor/2 con cap cuadrado). En esquinas L
-  ortogonales de exactamente dos paredes visibles, los perfiles se prolongan en
-  el vértice compartido hasta la cara exterior de la pared concurrente para
-  evitar huecos exteriores y fragmentos; T, cruz, oblicuas, Y y continuaciones
-  colineales conservan la unión directa de perfiles. No implementa NOMINAL_SUM
-  global, ingletes constructivos, biseles ni prioridades de materiales en el
-  modelo básico.
+  de perfiles rectangulares (eje ± espesor/2 con cap cuadrado). En vértices con
+  exactamente dos paredes visibles y ángulo no colineal, los perfiles derivados
+  se recortan por la recta de inglete determinada por la intersección de las
+  caras exteriores `P` y su opuesta `Q = 2V - P` sobre las interiores, según el
+  ángulo y los espesores; el corte solo se aplica si queda dentro de la
+  longitud real de ambas paredes (extensión individual `< L` y suma de cortes
+  en una pared `≤ L`), cubre giros convexos y cóncavos y preserva el área de
+  cada perfil sin modificar ejes, longitudes, espesores ni IDs. T, cruz, Y
+  (más de dos paredes), continuaciones colineales y casos casi paralelos donde
+  el inglete excede la longitud conservan la unión directa de perfiles. No
+  implementa NOMINAL_SUM global, ingletes constructivos generales fuera de esta
+  intersección, biseles ni prioridades de materiales en el modelo básico.
 - La selección de una pared resalta únicamente los segmentos de la frontera
   visible de la unión atribuidos a su `wallId`
   (`WallJoinGeometry.boundarySegmentsForWall`); nunca redibuja el perfil crudo

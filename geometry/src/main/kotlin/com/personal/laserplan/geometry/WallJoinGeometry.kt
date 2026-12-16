@@ -5,7 +5,6 @@ import com.personal.laserplan.geometry.jts.OverlayOutcome
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
-import kotlin.math.sin
 
 /**
  * Polígono propio de una pared en la geometría derivada RAW_UNION.
@@ -223,18 +222,50 @@ sealed interface WallJoinResult {
  *   orden provisional: espesor descendente, longitud descendente, ID.
  * - Conserva todos los IDs originales; nunca modifica el modelo, huecos,
  *   habitaciones, ejes, espesores ni alturas.
- * - No implementa NOMINAL_SUM, ingletes constructivos ni prioridades de
- *   materiales.
+ * - En vértices con exactamente dos paredes visibles y ángulo no colineal,
+ *   los perfiles derivados se recortan por la recta de inglete determinada
+ *   por la intersección de las caras exteriores (válida solo si el corte cabe
+ *   dentro de la longitud de ambas paredes), cerrando la esquina convexa y la
+ *   cóncava sin prolongar perfiles más allá de los extremos reales.
+ * - No implementa NOMINAL_SUM global, ingletes constructivos generales,
+ *   biseles ni prioridades de materiales.
  */
 object WallJoinResolver {
 
     private const val CLEARANCE_EPS = 1e-9
-    private const val L_CORNER_ANGLE_TOLERANCE_DEG = 1.0
 
-    private data class WallEndpointExtensions(
-        val startMm: Double = 0.0,
-        val endMm: Double = 0.0
+    private data class WallEndpointMiter(
+        val leftCorner: Point2D,
+        val rightCorner: Point2D
     )
+
+    private data class WallEndpointMiters(
+        val start: WallEndpointMiter? = null,
+        val end: WallEndpointMiter? = null
+    )
+
+    private data class CornerEndpoint(
+        val wall: WallElement,
+        val position: Point2D,
+        val outgoing: Point2D,
+        val lengthMm: Double
+    )
+
+    private data class CornerMiterCandidate(
+        val vertexId: GeometryId,
+        val first: CornerEndpoint,
+        val firstMiter: WallEndpointMiter,
+        val firstExtentMm: Double,
+        val second: CornerEndpoint,
+        val secondMiter: WallEndpointMiter,
+        val secondExtentMm: Double
+    ) {
+        fun extentFor(wallId: GeometryId): Double? = when (wallId) {
+            first.wall.id -> firstExtentMm
+            second.wall.id -> secondExtentMm
+            else -> null
+        }
+    }
 
     fun resolve(
         elements: Map<GeometryId, GeometryElement>,
@@ -296,10 +327,10 @@ object WallJoinResolver {
             .filter { it.visible }
             .sortedBy { it.id.value }
 
-        val endpointExtensions = lCornerEndpointExtensions(visibleWalls)
+        val endpointMiters = cornerEndpointMiters(visibleWalls)
         val profilesById = LinkedHashMap<GeometryId, List<Point2D>>()
         for (wall in visibleWalls) {
-            profilesById[wall.id] = rawWallProfile(wall, endpointExtensions[wall.id])
+            profilesById[wall.id] = rawWallProfile(wall, endpointMiters[wall.id])
         }
 
         val priorityOrderedWalls = visibleWalls.sortedWith(
@@ -557,95 +588,245 @@ object WallJoinResolver {
     }
 
     /**
-     * Extensiones de perfil en vértices con exactamente dos paredes visibles
-     * que forman una esquina L ortogonal (o dentro de la tolerancia de L de
-     * `IntersectionDetector`). Cada perfil se prolonga hasta la cara exterior
-     * de la pared concurrente, de modo que la unión L sea homogénea y sin
-     * huecos en la esquina convexa. Los encuentros T, cruz, oblicuos y las
-     * continuaciones colineales (más de dos paredes o ángulo no ortogonal) no
-     * se alteran. El modelo, IDs, medidas y propietarios no cambian.
+     * Cortes de inglete derivados en vértices con exactamente dos paredes
+     * visibles y ángulo no colineal.
+     *
+     * Para cada vértice se toman las direcciones salientes de ambas paredes
+     * (desde el vértice hacia el otro extremo) y se ordenan para que el cruce
+     * sea positivo. Las caras exteriores son la cara derecha de la primera
+     * dirección y la cara izquierda de la segunda; su intersección P define,
+     * junto con su opuesta Q = 2V - P sobre las caras interiores, la recta de
+     * inglete que pasa por V. Cada perfil se recorta por esa recta en el lado
+     * que contiene su extremo lejano, reemplazando el cap cuadrado por el
+     * segmento P-Q. El corte solo se aplica si sus intersecciones con las
+     * caras caen estrictamente dentro de la longitud de ambas paredes; así no
+     * se prolonga ninguna pared más allá de su extremo real y los casos casi
+     * paralelos o colineales conservan la unión directa de perfiles.
+     *
+     * La construcción es exacta para cualquier ángulo y combinación de
+     * espesores, cubre tanto giros convexos como cóncavos y preserva el área
+     * de cada perfil rectangular original. Si una pared recibiría inglete en
+     * ambos extremos y los cortes se solapan (`|t_start| + |t_end| > L`), se
+     * descartan esas esquinas para no producir perfiles inválidos ni recortar
+     * la pared más allá de su longitud real. Vértices con T, cruz, Y (más de
+     * dos paredes) o colineales no se alteran. El modelo, IDs, medidas y
+     * propietarios no cambian.
      */
-    private fun lCornerEndpointExtensions(
+    private fun cornerEndpointMiters(
         walls: List<WallElement>
-    ): Map<GeometryId, WallEndpointExtensions> {
+    ): Map<GeometryId, WallEndpointMiters> {
         if (walls.size < 2) return emptyMap()
         val incidentByVertex = LinkedHashMap<GeometryId, MutableList<WallElement>>()
         for (wall in walls) {
             incidentByVertex.getOrPut(wall.startVertexId) { ArrayList() }.add(wall)
             incidentByVertex.getOrPut(wall.endVertexId) { ArrayList() }.add(wall)
         }
-        val startExtensions = HashMap<GeometryId, Double>()
-        val endExtensions = HashMap<GeometryId, Double>()
-        fun addAtVertex(wall: WallElement, vertexId: GeometryId, extensionMm: Double) {
-            if (wall.startVertexId == vertexId) {
-                startExtensions[wall.id] = (startExtensions[wall.id] ?: 0.0) + extensionMm
-            }
-            if (wall.endVertexId == vertexId) {
-                endExtensions[wall.id] = (endExtensions[wall.id] ?: 0.0) + extensionMm
-            }
-        }
+        val candidates = ArrayList<CornerMiterCandidate>()
         for ((vertexId, incident) in incidentByVertex) {
             if (incident.size != 2) continue
             val first = incident[0]
             val second = incident[1]
             if (first.id == second.id) continue
-            val angleDeg = PlanGeometry.acuteAngleDegrees(first.axis, second.axis)
-            if (abs(angleDeg - 90.0) > L_CORNER_ANGLE_TOLERANCE_DEG) continue
-            val sinAngle = sin(Math.toRadians(angleDeg))
-            if (sinAngle <= CLEARANCE_EPS) continue
-            addAtVertex(first, vertexId, second.thicknessMm / (2.0 * sinAngle))
-            addAtVertex(second, vertexId, first.thicknessMm / (2.0 * sinAngle))
+            val firstEndpoint = endpointAt(first, vertexId) ?: continue
+            val secondEndpoint = endpointAt(second, vertexId) ?: continue
+            if (firstEndpoint.position.distanceTo(secondEndpoint.position) >
+                GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            ) {
+                continue
+            }
+            val vertex = firstEndpoint.position
+            var a = firstEndpoint
+            var b = secondEndpoint
+            var denominator = cross(a.outgoing, b.outgoing)
+            if (!denominator.isFinite() ||
+                abs(denominator) <= GeometryTolerances.GEOMETRIC_EPSILON
+            ) {
+                continue
+            }
+            if (denominator < 0.0) {
+                val swap = a
+                a = b
+                b = swap
+                denominator = -denominator
+            }
+            val halfA = a.wall.thicknessMm / 2.0
+            val halfB = b.wall.thicknessMm / 2.0
+            // Cara exterior de la primera pared: derecha; de la segunda: izquierda.
+            val outerNormalA = Point2D(a.outgoing.y, -a.outgoing.x)
+            val outerNormalB = Point2D(-b.outgoing.y, b.outgoing.x)
+            val offsetA = Point2D(
+                outerNormalA.x * halfA,
+                outerNormalA.y * halfA
+            )
+            val offsetB = Point2D(
+                outerNormalB.x * halfB,
+                outerNormalB.y * halfB
+            )
+            val delta = Point2D(
+                offsetB.x - offsetA.x,
+                offsetB.y - offsetA.y
+            )
+            val tA = cross(delta, b.outgoing) / denominator
+            val tB = cross(delta, a.outgoing) / denominator
+            if (!tA.isFinite() || !tB.isFinite()) continue
+            val extentA = abs(tA)
+            val extentB = abs(tB)
+            if (extentA >= a.lengthMm - GeometryTolerances.GEOMETRIC_EPSILON) continue
+            if (extentB >= b.lengthMm - GeometryTolerances.GEOMETRIC_EPSILON) continue
+            val p = Point2D(
+                vertex.x + offsetA.x + a.outgoing.x * tA,
+                vertex.y + offsetA.y + a.outgoing.y * tA
+            )
+            val q = Point2D(
+                2.0 * vertex.x - p.x,
+                2.0 * vertex.y - p.y
+            )
+            candidates.add(
+                CornerMiterCandidate(
+                    vertexId = vertexId,
+                    first = a,
+                    firstMiter = endpointMiterFor(a.wall, outerNormalA, p, q),
+                    firstExtentMm = extentA,
+                    second = b,
+                    secondMiter = endpointMiterFor(b.wall, outerNormalB, p, q),
+                    secondExtentMm = extentB
+                )
+            )
         }
-        val result = LinkedHashMap<GeometryId, WallEndpointExtensions>()
+
+        // Una pared con inglete en ambos extremos requiere que los cortes no
+        // se crucen: |t_start| + |t_end| < longitud. Si se solapan, se
+        // descartan las esquinas afectadas y se conserva la unión directa.
+        val active = BooleanArray(candidates.size) { true }
+        var changed = true
+        while (changed) {
+            changed = false
+            for (wall in walls) {
+                val activeForWall = candidates.indices.filter { index ->
+                    active[index] && candidates[index].extentFor(wall.id) != null
+                }
+                if (activeForWall.size < 2) continue
+                val totalExtent = activeForWall.sumOf { index ->
+                    candidates[index].extentFor(wall.id) ?: 0.0
+                }
+                if (totalExtent > wall.lengthMm + GeometryTolerances.GEOMETRIC_EPSILON) {
+                    for (index in activeForWall) active[index] = false
+                    changed = true
+                }
+            }
+        }
+
+        val startMiters = HashMap<GeometryId, WallEndpointMiter>()
+        val endMiters = HashMap<GeometryId, WallEndpointMiter>()
+        for (index in candidates.indices) {
+            if (!active[index]) continue
+            val candidate = candidates[index]
+            setEndpointMiter(
+                wall = candidate.first.wall,
+                vertexId = candidate.vertexId,
+                miter = candidate.firstMiter,
+                startMiters = startMiters,
+                endMiters = endMiters
+            )
+            setEndpointMiter(
+                wall = candidate.second.wall,
+                vertexId = candidate.vertexId,
+                miter = candidate.secondMiter,
+                startMiters = startMiters,
+                endMiters = endMiters
+            )
+        }
+        val result = LinkedHashMap<GeometryId, WallEndpointMiters>()
         for (wall in walls) {
-            val start = startExtensions[wall.id] ?: 0.0
-            val end = endExtensions[wall.id] ?: 0.0
-            if (start > 0.0 || end > 0.0) {
-                result[wall.id] = WallEndpointExtensions(startMm = start, endMm = end)
+            val start = startMiters[wall.id]
+            val end = endMiters[wall.id]
+            if (start != null || end != null) {
+                result[wall.id] = WallEndpointMiters(start = start, end = end)
             }
         }
         return result
     }
 
+    private fun endpointAt(
+        wall: WallElement,
+        vertexId: GeometryId
+    ): CornerEndpoint? {
+        val direction = PlanGeometry.direction(wall)
+        return when (vertexId) {
+            wall.startVertexId -> CornerEndpoint(
+                wall = wall,
+                position = wall.axis.start,
+                outgoing = direction,
+                lengthMm = wall.lengthMm
+            )
+            wall.endVertexId -> CornerEndpoint(
+                wall = wall,
+                position = wall.axis.end,
+                outgoing = Point2D(-direction.x, -direction.y),
+                lengthMm = wall.lengthMm
+            )
+            else -> null
+        }
+    }
+
+    private fun endpointMiterFor(
+        wall: WallElement,
+        outerNormal: Point2D,
+        p: Point2D,
+        q: Point2D
+    ): WallEndpointMiter {
+        val leftNormal = PlanGeometry.leftNormal(wall)
+        val exteriorIsLeft = outerNormal.x * leftNormal.x +
+            outerNormal.y * leftNormal.y >= 0.0
+        return if (exteriorIsLeft) {
+            WallEndpointMiter(leftCorner = p, rightCorner = q)
+        } else {
+            WallEndpointMiter(leftCorner = q, rightCorner = p)
+        }
+    }
+
+    private fun setEndpointMiter(
+        wall: WallElement,
+        vertexId: GeometryId,
+        miter: WallEndpointMiter,
+        startMiters: MutableMap<GeometryId, WallEndpointMiter>,
+        endMiters: MutableMap<GeometryId, WallEndpointMiter>
+    ) {
+        if (wall.startVertexId == vertexId) {
+            startMiters[wall.id] = miter
+        }
+        if (wall.endVertexId == vertexId) {
+            endMiters[wall.id] = miter
+        }
+    }
+
+    private fun cross(a: Point2D, b: Point2D): Double =
+        a.x * b.y - a.y * b.x
+
     private fun rawWallProfile(
         wall: WallElement,
-        endpointExtensions: WallEndpointExtensions? = null
+        endpointMiters: WallEndpointMiters? = null
     ): List<Point2D> {
-        val startExtension = endpointExtensions?.startMm ?: 0.0
-        val endExtension = endpointExtensions?.endMm ?: 0.0
-        val corners = if (startExtension == 0.0 && endExtension == 0.0) {
-            PlanGeometry.corners(wall)
-        } else {
-            val direction = PlanGeometry.direction(wall)
-            val normal = Point2D(-direction.y, direction.x)
-            val half = wall.thicknessMm / 2.0
-            val effectiveStart = Point2D(
-                wall.axis.start.x - direction.x * startExtension,
-                wall.axis.start.y - direction.y * startExtension
-            )
-            val effectiveEnd = Point2D(
-                wall.axis.end.x + direction.x * endExtension,
-                wall.axis.end.y + direction.y * endExtension
-            )
-            listOf(
-                Point2D(
-                    effectiveStart.x + normal.x * half,
-                    effectiveStart.y + normal.y * half
-                ),
-                Point2D(
-                    effectiveEnd.x + normal.x * half,
-                    effectiveEnd.y + normal.y * half
-                ),
-                Point2D(
-                    effectiveEnd.x - normal.x * half,
-                    effectiveEnd.y - normal.y * half
-                ),
-                Point2D(
-                    effectiveStart.x - normal.x * half,
-                    effectiveStart.y - normal.y * half
-                )
-            )
-        }
+        val direction = PlanGeometry.direction(wall)
+        val normal = Point2D(-direction.y, direction.x)
+        val half = wall.thicknessMm / 2.0
+        val startLeft = endpointMiters?.start?.leftCorner ?: Point2D(
+            wall.axis.start.x + normal.x * half,
+            wall.axis.start.y + normal.y * half
+        )
+        val startRight = endpointMiters?.start?.rightCorner ?: Point2D(
+            wall.axis.start.x - normal.x * half,
+            wall.axis.start.y - normal.y * half
+        )
+        val endLeft = endpointMiters?.end?.leftCorner ?: Point2D(
+            wall.axis.end.x + normal.x * half,
+            wall.axis.end.y + normal.y * half
+        )
+        val endRight = endpointMiters?.end?.rightCorner ?: Point2D(
+            wall.axis.end.x - normal.x * half,
+            wall.axis.end.y - normal.y * half
+        )
+        val corners = listOf(startLeft, endLeft, endRight, startRight)
         val normalized = normalizeRing(corners, wantCounterClockwise = true)
         require(normalized != null) { "Perfil degenerado para pared ${wall.id.value}" }
         return normalized

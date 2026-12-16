@@ -695,6 +695,63 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   el APK y las dos vías de descarga son coherentes. Pendiente la prueba física
   en dispositivo Android; no fusionado a `main`, sin tags ni releases.
 
+## Corrección de uniones oblicuas RAW_UNION (2026-12-15, rama `raw-union-candidate`)
+- **Estado:** implementado en el worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit, sin push, sin
+  fusionar a `main`, sin tag ni release**; no se tocaron `main`, backups ni
+  otros worktrees. Solo cambia geometría derivada y pruebas; no se modifican
+  ejes, longitudes, espesores, alturas, IDs, habitaciones, huecos ni historial.
+- **Causa raíz:** `WallJoinGeometry.lCornerEndpointExtensions` solo extendía
+  perfiles cuando el ángulo agudo era 90°±1° y usaba `t_otra / (2·sinθ)`. Para
+  uniones oblicuas no había tratamiento: los perfiles terminaban con cap
+  cuadrado en el vértice compartido y JTS unía ambos perfiles dejando una
+  muesca triangular en el ángulo exterior, entre las caras exteriores y el
+  vértice; además la fórmula anterior no tenía en cuenta la orientación
+  saliente de cada eje ni el término `cosθ` de la intersección real de caras.
+- **Solución:** en vértices con exactamente dos paredes visibles y ángulo no
+  colineal se calculan las direcciones salientes desde V, se ordenan con
+  `cross(uA,uB) > 0`, se toman como caras exteriores la derecha de A y la
+  izquierda de B, se intersectan sus rectas en `P`, se define `Q = 2V - P` y se
+  recorta cada perfil por la recta de inglete `P-Q` conservando el lado del
+  extremo lejano. Se reemplazan las esquinas del perfil según el lado
+  izquierdo/derecho y el normal exterior; el área de cada perfil se conserva
+  (`L·t`), sin extensiones arbitrarias. El corte solo se aplica si las
+  intersecciones caen estrictamente dentro de la longitud de cada pared
+  (`|t_i| < L_i - eps`); si una pared tiene inglete en ambos extremos y los
+  cortes se solapan (`|t_inicio| + |t_fin| > L + eps`), se descartan las
+  esquinas afectadas iterativamente para evitar perfiles inválidos. T, cruz, Y
+  (más de dos paredes), continuaciones colineales y casos casi paralelos donde
+  el inglete excede la longitud conservan la unión directa de perfiles (por
+  ejemplo 5°, 1° y 0,1° del test existente). La unión JTS, la partición de
+  propietarios, `boundarySegmentsForWall`, habitaciones, huecos y caché no
+  cambian.
+- **Pruebas añadidas/modificadas:** `WallJoinGeometryTest` actualizado para
+  15° (inglete válido, área 540.000 mm²) y nuevos casos
+  `oblicuoConvexoAgudoCierraInterseccionDeCarasExteriores` (60°),
+  `oblicuoConcavoOblicuoConEspesoresDesigualesCierraEsquinas` (120° 200/200,
+  45° 300/100 y 120° 400/100 con proyección negativa),
+  `oblicuoConGiroOpuestoReflejaLaMismaGeometriaLimpia` (-60°),
+  `anilloTriangularOblicuoMantieneContornosCerradosSinHuecos`,
+  `oblicuoConEjeInvertidoYOtroSentidoConservaUnionYContorno`,
+  `paredCortaConIngletesSolapadosConservaPerfilValidoYContornoCerrado`
+  (150/200/250 con espesor 200) y
+  `continuacionColinealOpuestaYOblicuoCasiRectoLimpianContorno` (180° y 179°).
+  Se añadieron comprobaciones de contorno cerrado y simple, atribución,
+  cobertura del punto P, conservación de área de cada perfil y ausencia de
+  huecos/solapamientos.
+- **Verificación local (diagnóstica, no oficial):** compilación con Kotlin
+  2.5.0 + JTS 1.20.0 de `:geometry` y ejecución JUnit 4.13.2 de toda la suite:
+  **239/239 pruebas de `:geometry` correctas**; **99/99 pruebas de `:app`
+  correctas**. `git diff --check` correcto. No se ejecutó CI oficial ni Gradle
+  local (el SDK local carece de `platforms/android-37.2`).
+- **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes demostrados en la
+  construcción P/Q, orientaciones, ángulos/espesores, preservación y pruebas;
+  señaló como no bloqueante la falta de validación conjunta de ingletes en
+  ambos extremos, que se comprobó como defecto real en una pared corta
+  (ancho 150 < espesor 200 devolvía fallback) y se corrigió con la guardia
+  iterativa y el test correspondiente. Queda pendiente la ejecución CI oficial
+  y la validación física en dispositivo Android.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.

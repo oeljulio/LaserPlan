@@ -89,6 +89,141 @@ class WallJoinGeometryTest {
         assertEquals(before, geometry, "La consulta de selección no altera la geometría derivada")
     }
 
+    private fun cross(a: Point2D, b: Point2D): Double =
+        a.x * b.y - a.y * b.x
+
+    private fun polar(lenMm: Double, deg: Double): Point2D {
+        val radians = Math.toRadians(deg)
+        return Point2D(lenMm * cos(radians), lenMm * sin(radians))
+    }
+
+    /**
+     * Intersección de las caras exteriores para dos direcciones salientes.
+     * Ordena las direcciones para que uA->uB sea antihorario y usa la cara
+     * derecha de A y la izquierda de B como caras exteriores.
+     */
+    private fun expectedOuterCorner(
+        vertex: Point2D,
+        uA: Point2D,
+        halfA: Double,
+        uB: Point2D,
+        halfB: Double
+    ): Point2D {
+        var a = uA
+        var b = uB
+        var hA = halfA
+        var hB = halfB
+        var denominator = cross(a, b)
+        if (denominator < 0.0) {
+            val swapU = a
+            a = b
+            b = swapU
+            val swapH = hA
+            hA = hB
+            hB = swapH
+            denominator = -denominator
+        }
+        val normalA = Point2D(a.y, -a.x)
+        val normalB = Point2D(-b.y, b.x)
+        val offsetA = Point2D(normalA.x * hA, normalA.y * hA)
+        val offsetB = Point2D(normalB.x * hB, normalB.y * hB)
+        val delta = Point2D(offsetB.x - offsetA.x, offsetB.y - offsetA.y)
+        val tA = cross(delta, b) / denominator
+        return Point2D(
+            vertex.x + offsetA.x + a.x * tA,
+            vertex.y + offsetA.y + a.y * tA
+        )
+    }
+
+    private fun assertBoundaryLoopsClosedAndSimple(geometry: WallJoinGeometry) {
+        for (loop in geometry.boundaryLoops) {
+            val points = loop.points
+            assertTrue(points.size >= 3)
+            for (i in points.indices) {
+                val next = points[(i + 1) % points.size]
+                assertTrue(
+                    points[i].distanceTo(next) > GeometryTolerances.GEOMETRIC_EPSILON,
+                    "El contorno debe ser continuo, sin vértices consecutivos duplicados"
+                )
+            }
+            for (i in points.indices) {
+                val a = points[i]
+                val b = points[(i + 1) % points.size]
+                for (j in i + 2 until points.size) {
+                    if (i == 0 && j == points.size - 1) continue
+                    val c = points[j]
+                    val d = points[(j + 1) % points.size]
+                    assertTrue(
+                        PlanGeometry.segmentIntersection(Segment(a, b), Segment(c, d)) == null,
+                        "El contorno no debe auto-intersectarse"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun assertObliqueMiterCorner(
+        vertex: Point2D,
+        farA: Point2D,
+        thicknessA: Double,
+        farB: Point2D,
+        thicknessB: Double,
+        expectedArea: Double
+    ) {
+        val model = GeometryModel()
+        val wallAId = FloorPlan.createWallAt(model, vertex, farA, thicknessA)
+        val wallBId = FloorPlan.createWallAt(model, vertex, farB, thicknessB)
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertBoundaryLoopsClosedAndSimple(geometry)
+        assertTrue(geometry.diagnostics.isEmpty())
+        assertEquals(1, geometry.boundaryLoops.size)
+        assertFalse(geometry.boundaryLoops.single().isHole)
+        assertEquals(expectedArea, geometry.unionAreaMm2!!, 0.5)
+        assertEquals(expectedArea, geometry.totalAreaMm2, 0.5)
+
+        val lengthA = vertex.distanceTo(farA)
+        val lengthB = vertex.distanceTo(farB)
+        assertEquals(lengthA * thicknessA, geometry.outlineFor(wallAId)!!.areaMm2(), 0.5)
+        assertEquals(lengthB * thicknessB, geometry.outlineFor(wallBId)!!.areaMm2(), 0.5)
+
+        val uA = Point2D(
+            (farA.x - vertex.x) / lengthA,
+            (farA.y - vertex.y) / lengthA
+        )
+        val uB = Point2D(
+            (farB.x - vertex.x) / lengthB,
+            (farB.y - vertex.y) / lengthB
+        )
+        val outerCorner = expectedOuterCorner(
+            vertex,
+            uA,
+            thicknessA / 2.0,
+            uB,
+            thicknessB / 2.0
+        )
+        assertTrue(
+            geometry.outlines.any { it.contains(outerCorner) },
+            "La intersección de caras exteriores debe pertenecer a la unión"
+        )
+        assertTrue(
+            geometry.boundaryLoops.single().points.any {
+                it.distanceTo(outerCorner) <= GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            },
+            "El contorno debe pasar por la intersección de las caras exteriores"
+        )
+        assertTrue(
+            geometry.boundaryLoops.single().points.none {
+                it.distanceTo(vertex) <= GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            },
+            "El vértice del eje no debe quedar como muesca en el contorno"
+        )
+        assertTrue(
+            geometry.boundaryLoops.single().wallIds.containsAll(setOf(wallAId, wallBId))
+        )
+    }
+
     private fun signedDoubleArea(points: List<Point2D>): Double {
         var sum = 0.0
         for (i in points.indices) {
@@ -265,14 +400,237 @@ class WallJoinGeometryTest {
             FloorPlan.createWallAt(model, Point2D(0.0, 0.0), polar(1200.0, angleDeg), 200.0)
             return model
         }
-        val expected = mapOf(15.0 to 464_042.5, 5.0 to 362_970.9, 1.0 to 312_636.6, 0.1 to 301_265.2)
+        // A 15° el inglete cabe dentro de ambas longitudes (extensión ≈760 mm)
+        // y la unión limpia preserva el área de cada perfil (1500*200 + 1200*200).
+        // A 5°, 1° y 0.1° el punto de inglete queda más allá del extremo real
+        // de alguna pared, por lo que se conserva la unión directa de perfiles.
+        val expected = mapOf(
+            15.0 to 540_000.0,
+            5.0 to 362_970.9,
+            1.0 to 312_636.6,
+            0.1 to 301_265.2
+        )
         for ((angle, area) in expected) {
             val model = twoWallModel(angle, "angle=$angle")
             val snapshot = model.snapshot()
             val geometry = resolveSuccess(snapshot)
             assertInvariants(snapshot, geometry)
+            assertBoundaryLoopsClosedAndSimple(geometry)
             assertEquals(area, geometry.unionAreaMm2!!, 0.5, "ángulo $angle")
         }
+    }
+
+    @Test
+    fun oblicuoConvexoAgudoCierraInterseccionDeCarasExteriores() {
+        assertObliqueMiterCorner(
+            vertex = Point2D(0.0, 0.0),
+            farA = polar(1500.0, 0.0),
+            thicknessA = 200.0,
+            farB = polar(1200.0, 60.0),
+            thicknessB = 200.0,
+            expectedArea = 540_000.0
+        )
+    }
+
+    @Test
+    fun oblicuoConcavoOblicuoConEspesoresDesigualesCierraEsquinas() {
+        // Ángulo obtuso 120° con 200/200 (giro convexo/cóncavo según el lado).
+        assertObliqueMiterCorner(
+            vertex = Point2D(0.0, 0.0),
+            farA = polar(1500.0, 0.0),
+            thicknessA = 200.0,
+            farB = polar(1200.0, 120.0),
+            thicknessB = 200.0,
+            expectedArea = 540_000.0
+        )
+        // Ángulo agudo 45° con 300/100: la fórmula usa ángulo y espesores.
+        assertObliqueMiterCorner(
+            vertex = Point2D(0.0, 0.0),
+            farA = polar(1500.0, 0.0),
+            thicknessA = 300.0,
+            farB = polar(1200.0, 45.0),
+            thicknessB = 100.0,
+            expectedArea = 570_000.0
+        )
+        // Ángulo obtuso 120° con 400/100: una proyección de miter es negativa
+        // (la cara exterior de la pared gruesa la contiene en su interior) y la
+        // construcción P-Q sigue cerrando el contorno sin recortar de más.
+        assertObliqueMiterCorner(
+            vertex = Point2D(0.0, 0.0),
+            farA = polar(1500.0, 0.0),
+            thicknessA = 400.0,
+            farB = polar(1200.0, 120.0),
+            thicknessB = 100.0,
+            expectedArea = 720_000.0
+        )
+    }
+
+    @Test
+    fun oblicuoConGiroOpuestoReflejaLaMismaGeometriaLimpia() {
+        // Giro horario (ángulo negativo): el orden de caras exteriores se
+        // invierte y el resultado debe ser el espejo del giro antihorario.
+        assertObliqueMiterCorner(
+            vertex = Point2D(0.0, 0.0),
+            farA = polar(1500.0, 0.0),
+            thicknessA = 200.0,
+            farB = polar(1200.0, -60.0),
+            thicknessB = 200.0,
+            expectedArea = 540_000.0
+        )
+    }
+
+    @Test
+    fun anilloTriangularOblicuoMantieneContornosCerradosSinHuecos() {
+        val model = GeometryModel()
+        val a = Point2D(0.0, 0.0)
+        val b = Point2D(2000.0, 0.0)
+        val c = polar(2000.0, 60.0)
+        val wallIds = listOf(
+            FloorPlan.createWallAt(model, a, b, 200.0),
+            FloorPlan.createWallAt(model, b, c, 200.0),
+            FloorPlan.createWallAt(model, c, a, 200.0)
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertBoundaryLoopsClosedAndSimple(geometry)
+        assertEquals(3, geometry.outlines.size)
+        assertEquals(2, geometry.boundaryLoops.size)
+        assertEquals(1, geometry.boundaryLoops.count { !it.isHole })
+        assertEquals(1, geometry.boundaryLoops.count { it.isHole })
+        assertEquals(1_200_000.0, geometry.unionAreaMm2!!, 0.5)
+        for (wallId in wallIds) {
+            assertTrue(
+                geometry.outlineFor(wallId)!!.areaMm2() > 0.0
+            )
+        }
+        assertTrue(geometry.diagnostics.isEmpty())
+    }
+
+    @Test
+    fun oblicuoConEjeInvertidoYOtroSentidoConservaUnionYContorno() {
+        // La pared A termina en V (extremo) y la B empieza en V (inicio).
+        val model = GeometryModel()
+        val wallAId = FloorPlan.createWallAt(
+            model,
+            polar(1500.0, 180.0),
+            Point2D(0.0, 0.0),
+            200.0
+        )
+        val wallBId = FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 0.0),
+            polar(1200.0, 60.0),
+            200.0
+        )
+        val snapshot = model.snapshot()
+        val geometry = resolveSuccess(snapshot)
+        assertInvariants(snapshot, geometry)
+        assertBoundaryLoopsClosedAndSimple(geometry)
+        assertEquals(540_000.0, geometry.unionAreaMm2!!, 0.5)
+        assertEquals(1, geometry.boundaryLoops.size)
+        assertTrue(geometry.boundaryLoops.single().wallIds.containsAll(setOf(wallAId, wallBId)))
+        assertTrue(
+            geometry.outlines.any { it.contains(Point2D(57.735, -100.0)) },
+            "La esquina exterior debe cubrirse con el vértice compartido al final de una pared"
+        )
+        assertTrue(
+            geometry.boundaryLoops.single().points.any {
+                it.distanceTo(Point2D(57.735, -100.0)) <= GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            }
+        )
+
+        // Ambas paredes terminan en V: la orientación de los ejes no altera
+        // el área ni la esquina exterior.
+        val bothEnds = GeometryModel()
+        FloorPlan.createWallAt(
+            bothEnds,
+            polar(1500.0, 0.0),
+            Point2D(0.0, 0.0),
+            200.0
+        )
+        FloorPlan.createWallAt(
+            bothEnds,
+            polar(1200.0, 120.0),
+            Point2D(0.0, 0.0),
+            200.0
+        )
+        val bothSnapshot = bothEnds.snapshot()
+        val bothGeometry = resolveSuccess(bothSnapshot)
+        assertInvariants(bothSnapshot, bothGeometry)
+        assertBoundaryLoopsClosedAndSimple(bothGeometry)
+        assertEquals(540_000.0, bothGeometry.unionAreaMm2!!, 0.5)
+        assertTrue(
+            bothGeometry.boundaryLoops.single().points.any {
+                it.distanceTo(Point2D(-57.735, -100.0)) <=
+                    GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            }
+        )
+    }
+
+    @Test
+    fun paredCortaConIngletesSolapadosConservaPerfilValidoYContornoCerrado() {
+        fun rectangleGeometry(widthMm: Double): Pair<GeometryModel, WallJoinGeometry> {
+            val model = GeometryModel()
+            FloorPlan.createRectangle(
+                model,
+                Point2D(0.0, 0.0),
+                Point2D(1000.0, widthMm),
+                200.0
+            )
+            val snapshot = model.snapshot()
+            return model to resolveSuccess(snapshot)
+        }
+
+        // Ancho 150 < espesor 200: |t_start| + |t_end| = 100 + 100 > 150;
+        // se descartan los ingletes solapados y la unión directa sigue siendo
+        // válida, cerrada y sin fallback.
+        val (shortModel, shortGeometry) = rectangleGeometry(150.0)
+        assertInvariants(shortModel.snapshot(), shortGeometry)
+        assertBoundaryLoopsClosedAndSimple(shortGeometry)
+        assertTrue(shortGeometry.diagnostics.isEmpty())
+        assertEquals(380_000.0, shortGeometry.unionAreaMm2!!, 0.5)
+        assertEquals(1, shortGeometry.boundaryLoops.size)
+
+        // Límite exacto ancho 200: los cortes se tocan en un punto y el
+        // inglete sigue siendo válido (dos triángulos de pared corta).
+        val (limitModel, limitGeometry) = rectangleGeometry(200.0)
+        assertInvariants(limitModel.snapshot(), limitGeometry)
+        assertBoundaryLoopsClosedAndSimple(limitGeometry)
+        assertTrue(limitGeometry.diagnostics.isEmpty())
+        assertEquals(480_000.0, limitGeometry.unionAreaMm2!!, 0.5)
+
+        // Ancho 250: los ingletes caben sin solaparse y forman anillo con hueco.
+        val (ringModel, ringGeometry) = rectangleGeometry(250.0)
+        assertInvariants(ringModel.snapshot(), ringGeometry)
+        assertBoundaryLoopsClosedAndSimple(ringGeometry)
+        assertTrue(ringGeometry.diagnostics.isEmpty())
+        assertEquals(500_000.0, ringGeometry.unionAreaMm2!!, 0.5)
+        assertEquals(2, ringGeometry.boundaryLoops.size)
+    }
+
+    @Test
+    fun continuacionColinealOpuestaYOblicuoCasiRectoLimpianContorno() {
+        // Continuación colineal opuesta (180°): no hay inglete; unión directa.
+        val collinear = GeometryModel()
+        FloorPlan.createWallAt(collinear, Point2D(0.0, 0.0), Point2D(1500.0, 0.0), 200.0)
+        FloorPlan.createWallAt(collinear, Point2D(0.0, 0.0), Point2D(-1200.0, 0.0), 200.0)
+        val collinearSnapshot = collinear.snapshot()
+        val collinearGeometry = resolveSuccess(collinearSnapshot)
+        assertInvariants(collinearSnapshot, collinearGeometry)
+        assertBoundaryLoopsClosedAndSimple(collinearGeometry)
+        assertEquals(540_000.0, collinearGeometry.unionAreaMm2!!, 0.5)
+        assertEquals(1, collinearGeometry.boundaryLoops.size)
+
+        // Ángulo casi recto 179°: el miter es pequeño y cabe en ambas longitudes.
+        assertObliqueMiterCorner(
+            vertex = Point2D(0.0, 0.0),
+            farA = polar(1500.0, 0.0),
+            thicknessA = 200.0,
+            farB = polar(1200.0, 179.0),
+            thicknessB = 200.0,
+            expectedArea = 540_000.0
+        )
     }
 
     @Test
