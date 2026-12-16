@@ -397,10 +397,12 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > derivado con superficie, perímetro y etiqueta para futuros listados/PDF.
 > Persistencia local F6 sigue pendiente. Verificación local diagnóstica:
 > 276 pruebas `:geometry` y 106 `:app`; auditoría Nemotron **APTO** sin
-> bloqueantes; cambios locales pendientes de publicar y ejecutar CI oficial y
-> APK Debug tras autorización expresa para `raw-union-candidate`. **No se
-> declara F3 cerrada ni verificada en dispositivo; sin merge a `main`, tag ni
-> release.**
+> bloqueantes. Publicado en commit `04f2155` tras autorización expresa para
+> `raw-union-candidate`; CI oficial `49838108278` `success`; artefacto
+> `LaserPlan-debug` ID `17018442562`; APK `app-debug.apk` SHA-256
+> `bb2d665f7e6e18aff7a29bd9a25137769791d6b6a96469d2ef6c36913ac4c4f7`
+> (13.975.669 bytes). Persistencia local F6 pendiente. **No se declara F3
+> cerrada ni verificada en dispositivo; sin merge a `main`, tag ni release.**
 
 **Objetivo:** topología de vivienda real: esquinas, T, cruz, espesores distintos
 y habitaciones que comparten muros sin corromperse.

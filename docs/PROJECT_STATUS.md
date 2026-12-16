@@ -6,6 +6,8 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
+Última actualización: habitaciones por toque interior y Listados publicados en la rama `raw-union-candidate` (commit `04f2155`), CI oficial `49838108278` `success`; sin merge a `main`, tag ni release.
+
 ## F0 — Base de presentación y reubicación de algoritmos (2026-12-14)
 - **Estado:** implementado, publicado en `main` (commit `5bc6721`) y verificado
   en CI 49299871956 (`success`): `:geometry:test`, `:app:testDebugUnitTest`,
@@ -1035,12 +1037,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   tags/releases.
 
 ## Habitaciones por toque interior y Listados (2026-12-16, rama `raw-union-candidate`)
-- **Estado:** implementado en el worktree local
-  `/tmp/opencode/LaserPlan-raw-union-candidate` sobre la rama
-  `raw-union-candidate`; cambios locales sin commit ni push (pendiente de
-  autorización expresa para publicar y ejecutar CI oficial). No se tocaron
-  `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros
-  worktrees; sin merge, tag ni release.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`
+  (commit `04f21550a1d2ece0ac3ecbad6728061171c82c04`, push
+  `6091e9c..04f2155`), con auditoría Nemotron **APTO** y CI oficial
+  `49838108278` `success`; autorización expresa recibida únicamente para
+  commit/push en `raw-union-candidate`. **Sin merge a `main`, tag ni release**;
+  no se tocaron `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni
+  otros worktrees.
 - **1. Creación por toque interior sobre cara topológica exacta:**
   - **Causa raíz:** `EditorViewModel.handleRoomTap` seleccionaba una pared por
     hit-test y `CreateRoomFromWallUseCase` usaba `LoopFinder` para inferir un
@@ -1144,11 +1147,28 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   persistencia local F6 sigue pendiente; (v) validación física en dispositivo
   y revisión legal de licencias JTS pendientes. No se consideró necesario
   modificar código adicional tras el dictamen.
-- **CI oficial y APK Debug:** pendientes de publicar y ejecutar tras la
-  autorización expresa recibida para commit y push únicamente a
-  `raw-union-candidate`; no se modificó `main`, ni se crearon tags o releases.
-- **Pendiente:** ejecutar CI oficial y verificar APK Debug/SHA-256; persistencia
-  local F6; prueba física en dispositivo Android.
+- **Verificación oficial CI (run `49838108278`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-16T15:51:07Z–15:56:10Z), commit verificado
+  `04f21550a1d2ece0ac3ecbad6728061171c82c04`, conclusión `success`, job
+  `153563985772` "Build, tests and APK" (inicio 15:51:11Z, fin 15:56:10Z).
+  Pasos `:geometry:test`, `:app:compileDebugKotlin`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y
+  `Upload debug APK` correctos (`BUILD SUCCESSFUL in 4m 31s`); sin fallos.
+  URL: https://github.com/oeljulio/LaserPlan/actions/runs/49838108278
+- **Artefacto `LaserPlan-debug` (run `49838108278`):** ID `17018442562`
+  (13.476.921 bytes en API; digest zip
+  `sha256:9d5e83976545175766b5c72df42e01b49a2af0f1262b8f9b98a62ded852934ad`,
+  creado 2026-12-16T15:56:06Z, expira 2026-12-30T15:56:05Z). Descargado con
+  `gh run download`: `app-debug.apk` 13.975.669 bytes, SHA-256
+  `bb2d665f7e6e18aff7a29bd9a25137769791d6b6a96469d2ef6c36913ac4c4f7`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado como Android Debug
+  (esquema v2); incluye los 4 assets `assets/third_party/` de licencias/avisos
+  JTS 1.20.0.
+- **Pendiente:** persistencia local F6; prueba física en dispositivo Android;
+  validación futura de Release firmado según `docs/RELEASE_STRATEGY.md` y
+  autorización expresa. No fusionar a `main`, ni crear tags/releases.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
