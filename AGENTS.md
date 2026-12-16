@@ -89,8 +89,13 @@ Funciones previstas:
   intersecciones de rectas infinitas.
 - Las operaciones `createWallBetween()` y `createRectangle()` son atómicas y
   reutilizan vértices existentes dentro de la tolerancia de identidad (1 mm);
-  nunca duplican geometría. `CircleElement` es no topológico y no participa en
-  paredes ni habitaciones.
+  nunca duplican geometría. `createRectangle()` reutiliza además tramos
+  colineales parciales o completos de paredes existentes del mismo espesor:
+  divide las paredes afectadas en los puntos de acuerdo, conserva identidades
+  únicas, reutiliza los tramos cubiertos y crea solo los descubiertos, con
+  actualización atómica de huecos, habitaciones e historial; rechaza espesores
+  incompatibles, cortes que atraviesan huecos y rectángulos duplicados.
+  `CircleElement` es no topológico y no participa en paredes ni habitaciones.
 - Cubrir el motor geométrico con pruebas automatizadas.
 - Evitar duplicar la fuente de verdad entre 2D y 3D.
 
@@ -104,17 +109,17 @@ Funciones previstas:
   longitud real de ambas paredes (extensión individual `< L` y suma de cortes
   en una pared `≤ L`), cubre giros convexos y cóncavos y preserva el área de
   cada perfil sin modificar ejes, longitudes, espesores ni IDs. En vértices con
-  tres o más paredes visibles y huecos angulares en `(0, 180°)`, para cada par
-  angular adyacente se calcula la intersección de sus caras exteriores: si cae
-  detrás del extremo real de una pared (`t < 0`) y dentro de su longitud, se
-  añade a esa pared un relleno triangular local `V–C–P` (sin recortar ni
-  prolongar el resto del perfil) que cierra la muesca/cuadro cortado del vértice
-  (p. ej. Y invertida con espesores desiguales); los propietarios y huecos se
-  recalculan sobre esa unión. T, continuaciones colineales, huecos angulares
-  `≥ 180°`, casos casi paralelos donde el inglete excede la longitud y cualquier
-  vértice con la intersección fuera de la longitud real conservan la unión
-  directa de perfiles. No implementa NOMINAL_SUM global, ingletes constructivos
-  generales fuera de esta intersección, biseles ni prioridades de materiales en
+  tres o más paredes visibles se ordenan las direcciones salientes y, para cada
+  sector angular entre paredes adyacentes, se intersecan la cara izquierda de la
+  pared inicial y la cara derecha de la siguiente; cada pared recibe esos puntos
+  en sus dos caras y el polígono central entre sectores completa el núcleo del
+  vértice, sin rellenos triangulares arbitrarios ni parches por configuración.
+  Los propietarios y huecos se recalculan sobre esa unión; el núcleo se adjunta
+  al perfil de la pared de mayor prioridad provisional. T, continuaciones
+  colineales, sectores paralelos y configuraciones donde la intersección excede
+  la longitud real conservan la unión directa de perfiles; L mantiene su
+  inglete P–Q. No implementa NOMINAL_SUM global, ingletes constructivos
+  generales fuera de esta construcción, biseles ni prioridades de materiales en
   el modelo básico.
 - La selección de una pared resalta únicamente los segmentos de la frontera
   visible de la unión atribuidos a su `wallId`
@@ -127,13 +132,14 @@ Funciones previstas:
 - JTS 1.20.0 se encapsula exclusivamente en un adaptador interno de
   `:geometry`; ningún tipo JTS puede exponerse fuera de `:geometry`. El control
   de precisión, validez geométrica, errores y overlay se concentra en el
-  adaptador. Los rellenos triangulares se unen al perfil de su pared antes del
-  overlay y de la partición. Con `precisionGridMm` fijo, cada perfil se
-  reconcilia con la unión mediante la misma rejilla antes de repartir
-  propietarios (claims recortados), manteniendo sin cambios las tolerancias de
-  partición. Una rejilla fija gruesa puede devolver `INVALID_OUTPUT_GEOMETRY` y
-  fallback determinista en vértices oblicuos arbitrarios por la
-  no-asociatividad del snap-rounding de JTS; el overlay flotante por defecto
+  adaptador. Los núcleos de unión por vértice se adjuntan al perfil de su pared
+  propietaria antes del overlay y de la partición. Con `precisionGridMm` fijo,
+  cada perfil se reconcilia con la unión mediante la misma rejilla antes de
+  repartir propietarios (claims recortados), manteniendo sin cambios las
+  tolerancias de partición. Una rejilla fija gruesa puede devolver
+  `INVALID_OUTPUT_GEOMETRY` y fallback determinista en vértices oblicuos
+  arbitrarios por la no-asociatividad del snap-rounding de JTS (p. ej. cuatro
+  paredes con espesores muy dispares); el overlay flotante por defecto
   (`precisionGridMm = null`) es el modo robusto.
 - Cada pared visible conserva su `wallId` y una región propietaria única; las
   regiones no se solapan y su unión coincide con la unión booleana de perfiles.
@@ -173,11 +179,18 @@ Funciones previstas:
 - Los cuadrados y rectángulos son rectángulos; no existe una entidad Square.
 - Las operaciones de creación, movimiento y edición son atómicas: transacción,
   validación de dominio (`FloorPlan.validatePlan`) y commit con revisión.
-- Al eliminar una pared se eliminan en la misma transacción sus huecos en
-  cascada y solo los vértices extremos que queden sin referencia en las paredes
-  restantes; los vértices compartidos y las habitaciones se preservan y la
-  operación queda registrada como delta reversible por Undo/Redo. Si alguna
-  habitación referencia la pared, la eliminación se rechaza sin cambios.
+- Eliminar una habitación (`FloorPlan.deleteRoom`) elimina solo el
+  `RoomElement`: nunca borra sus paredes ni modifica habitaciones vecinas.
+- Al eliminar una pared (`FloorPlan.deleteWall`) se eliminan en la misma
+  transacción sus huecos en cascada y solo los vértices extremos que queden sin
+  referencia en las paredes restantes; los vértices compartidos se preservan.
+  Si ninguna habitación referencia la pared, las demás habitaciones no cambian.
+  Si exactamente una habitación la referencia, la habitación amplía su contorno
+  al espacio libre y cerrado situado al otro lado de la pared (cara acotada,
+  simple y no ocupada por otra habitación), actualizando `wallIds`, contorno y
+  área en la misma transacción. Si la pared separa dos o más habitaciones o la
+  ampliación no es inequívoca/segura, se rechaza toda la operación sin cambios.
+  La operación queda registrada como delta reversible por Undo/Redo.
 - El editor no duplica geometría: dibuja y consulta siempre el modelo único.
 
 ## Estrategia de APK, CI y firma

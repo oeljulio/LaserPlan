@@ -219,6 +219,34 @@ class WallJoinGeometryTest {
         return corners
     }
 
+    private fun assertCleanMultiWallVertex(
+        geometry: WallJoinGeometry,
+        vertex: Point2D,
+        wallIds: Collection<GeometryId>,
+        wallCount: Int
+    ): List<Point2D> {
+        assertBoundaryLoopsClosedAndSimple(geometry)
+        assertTrue(geometry.diagnostics.isEmpty())
+        assertEquals(1, geometry.boundaryLoops.size)
+        val loop = geometry.boundaryLoops.single()
+        assertFalse(loop.isHole)
+        assertTrue(loop.wallIds.containsAll(wallIds))
+        assertTrue(
+            loop.points.none {
+                it.distanceTo(vertex) <= GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            },
+            "El eje del vértice no debe quedar expuesto como muesca en la cara exterior"
+        )
+        val corners = pruneCollinearCorners(loop.points)
+        assertEquals(
+            3 * wallCount,
+            corners.size,
+            "$wallCount paredes deben dejar ${3 * wallCount} esquinas exteriores limpias"
+        )
+        assertTrue(geometry.outlines.all { it.polygons.isNotEmpty() && it.areaMm2() > 0.0 })
+        return corners
+    }
+
     private fun assertCornersMatch(
         expected: List<Point2D>,
         actual: List<Point2D>,
@@ -558,7 +586,83 @@ class WallJoinGeometryTest {
     }
 
     @Test
-    fun verticeOblicuoTresParedesConRejillaGrusaDevuelveFallbackExplicito() {
+    fun unionesDeTresParedesConAngulosRecto45YOblicuosNoDejanMordiscos() {
+        fun build(
+            angles: List<Double>,
+            thicknesses: List<Double>,
+            lengths: List<Double>
+        ): Pair<Map<GeometryId, GeometryElement>, List<GeometryId>> {
+            val model = GeometryModel()
+            val center = Point2D(0.0, 0.0)
+            val ids = angles.indices.map { index ->
+                FloorPlan.createWallAt(
+                    model,
+                    center,
+                    polar(lengths[index], angles[index]),
+                    thicknesses[index]
+                )
+            }
+            return model.snapshot() to ids
+        }
+        val cases = listOf(
+            Triple(listOf(0.0, 45.0, 90.0), listOf(200.0, 200.0, 200.0), listOf(1500.0, 1400.0, 1300.0)),
+            Triple(listOf(0.0, 45.0, 90.0), listOf(100.0, 200.0, 300.0), listOf(1500.0, 1400.0, 1300.0)),
+            Triple(listOf(0.0, 45.0, 90.0), listOf(300.0, 200.0, 100.0), listOf(1300.0, 1400.0, 1500.0)),
+            Triple(listOf(0.0, 90.0, 135.0), listOf(200.0, 200.0, 200.0), listOf(1500.0, 1400.0, 1300.0)),
+            Triple(listOf(0.0, 30.0, 150.0), listOf(200.0, 200.0, 200.0), listOf(1400.0, 1100.0, 1200.0)),
+            Triple(listOf(0.0, 100.0, 240.0), listOf(250.0, 100.0, 175.0), listOf(1100.0, 1500.0, 900.0))
+        )
+        for ((angles, thicknesses, lengths) in cases) {
+            val (snapshot, ids) = build(angles, thicknesses, lengths)
+            val original = LinkedHashMap(snapshot)
+            for (options in listOf(WallJoinOptions(), WallJoinOptions(precisionGridMm = 0.1))) {
+                val geometry = resolveSuccess(snapshot, options)
+                assertInvariants(snapshot, geometry)
+                assertCleanMultiWallVertex(geometry, Point2D(0.0, 0.0), ids, 3)
+            }
+            assertEquals(original, snapshot)
+        }
+    }
+
+    @Test
+    fun unionesDeMasDeTresParedesNoDejanMordiscos() {
+        fun build(
+            angles: List<Double>,
+            thicknesses: List<Double>,
+            lengths: List<Double>
+        ): Pair<Map<GeometryId, GeometryElement>, List<GeometryId>> {
+            val model = GeometryModel()
+            val center = Point2D(0.0, 0.0)
+            val ids = angles.indices.map { index ->
+                FloorPlan.createWallAt(
+                    model,
+                    center,
+                    polar(lengths[index], angles[index]),
+                    thicknesses[index % thicknesses.size]
+                )
+            }
+            return model.snapshot() to ids
+        }
+        val cases = listOf(
+            Triple(listOf(0.0, 45.0, 90.0, 135.0), listOf(200.0), listOf(1200.0, 1150.0, 1100.0, 1050.0)),
+            Triple(listOf(0.0, 60.0, 180.0, 240.0), listOf(200.0, 100.0, 300.0), listOf(1300.0, 1000.0, 1200.0, 900.0)),
+            Triple(listOf(0.0, 90.0, 180.0, 270.0), listOf(200.0), listOf(1200.0, 1100.0, 1300.0, 1000.0)),
+            Triple(listOf(0.0, 30.0, 120.0, 250.0), listOf(150.0, 250.0, 200.0), listOf(1100.0, 1250.0, 900.0, 1400.0))
+        )
+        for ((angles, thicknesses, lengths) in cases) {
+            val (snapshot, ids) = build(angles, thicknesses, lengths)
+            val original = LinkedHashMap(snapshot)
+            for (options in listOf(WallJoinOptions(), WallJoinOptions(precisionGridMm = 0.1))) {
+                val geometry = resolveSuccess(snapshot, options)
+                assertInvariants(snapshot, geometry)
+                assertCleanMultiWallVertex(geometry, Point2D(0.0, 0.0), ids, 4)
+            }
+            assertEquals(original, snapshot)
+        }
+    }
+
+    @Test
+    fun verticeOblicuoTresParedesConRejillaGrusaMantieneUnionValida() {
         val model = GeometryModel()
         val center = Point2D(0.0, 0.0)
         val ids = listOf(
@@ -570,7 +674,44 @@ class WallJoinGeometryTest {
         val original = LinkedHashMap(snapshot)
         val floating = resolveSuccess(snapshot)
         assertInvariants(snapshot, floating)
-        assertCleanThreeWallVertex(floating, center, ids)
+        assertCleanMultiWallVertex(floating, center, ids, 3)
+        val gridGeometry = resolveSuccess(
+            snapshot,
+            WallJoinOptions(precisionGridMm = 0.1)
+        )
+        assertInvariants(snapshot, gridGeometry)
+        assertCleanMultiWallVertex(gridGeometry, center, ids, 3)
+        assertEquals(original, snapshot)
+    }
+
+    @Test
+    fun verticeCuatroParedesOblicuoConRejillaGrusaDevuelveFallbackExplicito() {
+        val model = GeometryModel()
+        val center = Point2D(0.0, 0.0)
+        val angles = listOf(0.0, 20.0, 160.0, 280.0)
+        val thicknesses = listOf(50.0, 150.0, 250.0, 50.0)
+        val lengths = listOf(800.0, 950.0, 1100.0, 1250.0)
+        val ids = angles.indices.map { index ->
+            FloorPlan.createWallAt(
+                model,
+                center,
+                polar(lengths[index], angles[index]),
+                thicknesses[index]
+            )
+        }
+        val snapshot = model.snapshot()
+        val original = LinkedHashMap(snapshot)
+        val floating = resolveSuccess(snapshot)
+        assertInvariants(snapshot, floating)
+        assertBoundaryLoopsClosedAndSimple(floating)
+        assertTrue(floating.diagnostics.isEmpty())
+        assertTrue(
+            floating.boundaryLoops.flatMap { it.points }.none {
+                it.distanceTo(center) <= GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            },
+            "El overlay flotante no debe exponer el eje del vértice"
+        )
+        assertTrue(ids.all { id -> floating.outlineFor(id)?.areaMm2() ?: 0.0 > 0.0 })
         val result = WallJoinResolver.resolve(
             snapshot,
             WallJoinOptions(precisionGridMm = 0.1)

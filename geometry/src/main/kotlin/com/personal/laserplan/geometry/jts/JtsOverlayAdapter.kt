@@ -58,7 +58,7 @@ internal object JtsOverlayAdapter {
     fun resolve(
         orderedProfiles: List<Pair<GeometryId, List<Point2D>>>,
         precisionGridMm: Double?,
-        fillerProfiles: Map<GeometryId, List<List<Point2D>>> = emptyMap()
+        junctionCoreProfiles: Map<GeometryId, List<List<Point2D>>> = emptyMap()
     ): OverlayOutcome {
         if (orderedProfiles.isEmpty()) {
             return OverlayOutcome.Success(
@@ -86,24 +86,24 @@ internal object JtsOverlayAdapter {
                     )
                 }
                 preparedParts.add(basePrepared)
-                for (filler in fillerProfiles[id].orEmpty()) {
-                    val fillerPolygon = toJtsPolygon(filler)
+                for (core in junctionCoreProfiles[id].orEmpty()) {
+                    val corePolygon = toJtsPolygon(core)
                         ?: return OverlayOutcome.Failure(
                             WallJoinDiagnosticCode.INVALID_INPUT,
                             "Perfil de pared inválido para ${id.value}"
                         )
-                    val fillerPrepared = if (precisionModel != null) {
-                        GeometryPrecisionReducer.reduce(fillerPolygon, precisionModel)
+                    val corePrepared = if (precisionModel != null) {
+                        GeometryPrecisionReducer.reduce(corePolygon, precisionModel)
                     } else {
-                        fillerPolygon
+                        corePolygon
                     }
-                    if (!fillerPrepared.isEmpty && !isValid(fillerPrepared)) {
+                    if (!corePrepared.isEmpty && !isValid(corePrepared)) {
                         return OverlayOutcome.Failure(
                             WallJoinDiagnosticCode.INVALID_INPUT,
                             "Perfil de pared inválido para ${id.value} tras aplicar precisión"
                         )
                     }
-                    preparedParts.add(fillerPrepared)
+                    preparedParts.add(corePrepared)
                 }
                 val prepared = if (preparedParts.size == 1) {
                     preparedParts[0]
@@ -135,8 +135,8 @@ internal object JtsOverlayAdapter {
             // a la diferencia secuencial global y evita overlays innecesarios.
             // Con rejilla fija, el redondeo de la unión y de las diferencias
             // puede separar ligeramente el perfil de la frontera de la unión en
-            // aristas casi coincidentes (p. ej. rellenos triangulares de un
-            // vértice de tres paredes). Reconciliar cada perfil con la unión
+            // aristas casi coincidentes (p. ej. el núcleo de un vértice de tres
+            // o más paredes). Reconciliar cada perfil con la unión
             // mediante la misma rejilla antes de repartirlo garantiza que los
             // propietarios sean disjuntos y cubran exactamente la unión, sin
             // relajar la validación de partición.

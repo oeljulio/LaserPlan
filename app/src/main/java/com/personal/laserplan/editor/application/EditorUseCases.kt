@@ -462,10 +462,7 @@ class DeleteElementUseCase(
             }
             is RoomElement -> {
                 recorder.execute("Eliminar habitación") {
-                    val tx = model.beginTransaction()
-                    tx.applyRemoval(elementId)
-                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
-                    tx.commit(model)
+                    FloorPlan.deleteRoom(model, elementId)
                 }
             }
             is CircleElement -> {
@@ -477,41 +474,8 @@ class DeleteElementUseCase(
                 }
             }
             is WallElement -> {
-                val roomsUsingWall = snapshot.values
-                    .filterIsInstance<RoomElement>()
-                    .filter { elementId in it.wallIds }
-                if (roomsUsingWall.isNotEmpty()) {
-                    throw InvalidGeometryException(
-                        "No se puede eliminar la pared: la usan ${roomsUsingWall.size} habitación(es). " +
-                            "Elimine primero las habitaciones afectadas"
-                    )
-                }
-                val openingIds = snapshot.values
-                    .filterIsInstance<WallOpeningElement>()
-                    .filter { it.wallId == elementId }
-                    .map { it.id }
-                val remainingWalls = snapshot.values
-                    .filterIsInstance<WallElement>()
-                    .filter { it.id != elementId }
-                val orphanVertexIds = listOf(element.startVertexId, element.endVertexId)
-                    .distinct()
-                    .filter { vertexId ->
-                        snapshot[vertexId] is VertexElement &&
-                            remainingWalls.none {
-                                it.startVertexId == vertexId || it.endVertexId == vertexId
-                            }
-                    }
                 recorder.execute("Eliminar pared") {
-                    val tx = model.beginTransaction()
-                    for (openingId in openingIds) {
-                        tx.applyRemoval(openingId)
-                    }
-                    tx.applyRemoval(elementId)
-                    for (vertexId in orphanVertexIds) {
-                        tx.applyRemoval(vertexId)
-                    }
-                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
-                    tx.commit(model)
+                    FloorPlan.deleteWall(model, elementId)
                 }
             }
             is VertexElement -> {

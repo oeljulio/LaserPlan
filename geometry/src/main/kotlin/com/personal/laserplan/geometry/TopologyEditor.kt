@@ -19,7 +19,12 @@ data class SplitResult(
  */
 data class WallCreationResult(
     val wallIds: List<GeometryId>,
-    val splitWallIds: Set<GeometryId>
+    val splitWallIds: Set<GeometryId>,
+    /**
+     * IDs de tramos existentes reutilizados sin duplicar geometría (solo en
+     * operaciones que permiten reutilización de paredes, como rectángulos).
+     */
+    val reusedWallIds: Set<GeometryId> = emptySet()
 )
 
 /**
@@ -382,6 +387,354 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
         }
 
         return WallCreationResult(createdWallIds, splitWallIds)
+    }
+
+    /**
+     * Inserta una pared reutilizando tramos colineales existentes.
+     *
+     * A diferencia de [insertWall], los solapes colineales no se rechazan:
+     * las paredes existentes se dividen en sus puntos de acuerdo y los tramos
+     * cubiertos se reutilizan conservando su identidad; los tramos descubiertos
+     * se crean como paredes nuevas. Las intersecciones no colineales se
+     * resuelven igual que en [insertWall]. Si el espesor solicitado no coincide
+     * con el de una pared existente solapada, o cualquier corte atraviesa un
+     * hueco sin solución, se lanza una excepción y la copia de trabajo no se
+     * publica.
+     */
+    fun insertWallReusingCollinear(
+        start: WallAnchor,
+        end: WallAnchor,
+        thicknessMm: Double,
+        layerId: LayerId?
+    ): WallCreationResult {
+        if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
+            throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
+        }
+
+        val resolvedStart = resolveAnchor(start)
+        val resolvedEnd = resolveAnchor(end)
+        val start0 = resolvedStart.point
+        val end0 = resolvedEnd.point
+
+        if (resolvedStart.vertexId != null &&
+            resolvedStart.vertexId == resolvedEnd.vertexId
+        ) {
+            throw InvalidGeometryException(
+                "Los vértices de inicio y fin no pueden ser el mismo tras resolver las anclas"
+            )
+        }
+        val initialLength = start0.distanceTo(end0)
+        if (initialLength <= identityTol) {
+            throw InvalidGeometryException(
+                "La longitud de la pared debe ser mayor que la tolerancia de vértices: $initialLength mm"
+            )
+        }
+        val initialSegment = Segment(start0, end0)
+        val existingWalls = elements.values.filterIsInstance<WallElement>()
+            .sortedBy { it.id.value }
+
+        val collinearOverlapWalls = ArrayList<WallElement>()
+        for (wall in existingWalls) {
+            val overlap = PlanGeometry.collinearOverlapLength(initialSegment, wall.axis)
+            if (overlap > eps) {
+                if (kotlin.math.abs(wall.thicknessMm - thicknessMm) >
+                    GeometryTolerances.GEOMETRIC_EPSILON
+                ) {
+                    throw InvalidGeometryException(
+                        "La pared se solapa con la pared existente ${wall.id} de espesor " +
+                            "distinto (${wall.thicknessMm} mm frente a $thicknessMm mm)"
+                    )
+                }
+                collinearOverlapWalls.add(wall)
+            }
+        }
+
+        val rawEvents = mutableListOf<RawEvent>()
+        for (wall in existingWalls) {
+            val point = PlanGeometry.segmentIntersection(initialSegment, wall.axis) ?: continue
+            val distanceToStart = point.distanceTo(wall.axis.start)
+            val distanceToEnd = point.distanceTo(wall.axis.end)
+            when {
+                distanceToStart <= identityTol -> {
+                    val v = vertex(wall.startVertexId)
+                    rawEvents.add(RawEvent(wall.id, v.id, v.position))
+                }
+                distanceToEnd <= identityTol -> {
+                    val v = vertex(wall.endVertexId)
+                    rawEvents.add(RawEvent(wall.id, v.id, v.position))
+                }
+                else -> rawEvents.add(RawEvent(wall.id, null, point))
+            }
+        }
+        // Puntos de acuerdo de paredes colineales existentes que solapan el
+        // tramo nuevo: extremos existentes interiores y extremos del tramo
+        // nuevo que caen dentro de una pared existente.
+        for (wall in collinearOverlapWalls) {
+            for (vertexId in listOf(wall.startVertexId, wall.endVertexId)) {
+                val v = vertex(vertexId)
+                if (PlanGeometry.pointOnSegment(initialSegment, v.position)) {
+                    rawEvents.add(RawEvent(wall.id, vertexId, v.position))
+                }
+            }
+            for (point in listOf(start0, end0)) {
+                if (isStrictlyInsideWallAxis(wall, point)) {
+                    rawEvents.add(RawEvent(wall.id, null, point))
+                }
+            }
+        }
+
+        val groups = mutableListOf<IntersectionGroup>()
+        for (event in rawEvents) {
+            val group = groups.firstOrNull { g ->
+                when {
+                    event.existingVertexId != null && g.existingVertexId == event.existingVertexId -> true
+                    event.existingVertexId != null && g.point.distanceTo(event.point) <= identityTol -> true
+                    g.existingVertexId != null && g.point.distanceTo(event.point) <= identityTol -> true
+                    else -> g.point.distanceTo(event.point) <= eps
+                }
+            }
+            if (group == null) {
+                groups.add(
+                    IntersectionGroup(
+                        point = event.point,
+                        existingVertexId = event.existingVertexId,
+                        events = mutableListOf(event)
+                    )
+                )
+            } else {
+                if (event.existingVertexId != null) {
+                    if (group.existingVertexId != null &&
+                        group.existingVertexId != event.existingVertexId
+                    ) {
+                        throw InvalidGeometryException(
+                            "Vértices duplicados en la intersección: " +
+                                "${group.existingVertexId} y ${event.existingVertexId}"
+                        )
+                    }
+                    group.existingVertexId = event.existingVertexId
+                    group.point = vertex(event.existingVertexId).position
+                }
+                group.events.add(event)
+            }
+        }
+
+        for (group in groups) {
+            val existingId = group.existingVertexId
+            if (existingId != null) {
+                val v = vertex(existingId)
+                group.point = v.position
+                group.vertexId = existingId
+            } else {
+                val exact = findVertexWithin(group.point, eps)
+                if (exact != null) {
+                    group.point = exact.position
+                    group.vertexId = exact.id
+                } else {
+                    val newId = addVertex(group.point)
+                    group.vertexId = newId
+                }
+            }
+        }
+
+        // Recolectar y ejecutar las divisiones de paredes existentes. Una
+        // misma pared colineal puede necesitar varias divisiones sucesivas.
+        val originalWallsById = existingWalls.associateBy { it.id }
+        val splitWallIds = LinkedHashSet<GeometryId>()
+        for (group in groups) {
+            val vertexId = group.vertexId ?: continue
+            for (event in group.events) {
+                if (event.existingVertexId != null) continue
+                val original = originalWallsById[event.wallId]
+                    ?: throw InvalidGeometryException("Pared a dividir inexistente: ${event.wallId}")
+                val current = findCurrentWallCoveringPoint(original, event.point)
+                    ?: throw InvalidGeometryException(
+                        "No se encontró la pared que contiene el punto de división ${event.point}"
+                    )
+                splitWall(current.id, vertexId)
+                splitWallIds.add(original.id)
+            }
+        }
+
+        var startGroup: IntersectionGroup? = null
+        var endGroup: IntersectionGroup? = null
+        val interiorGroups = mutableListOf<IntersectionGroup>()
+        for (group in groups) {
+            val distanceToStart = group.point.distanceTo(start0)
+            val distanceToEnd = group.point.distanceTo(end0)
+            val isStart = distanceToStart <= identityTol
+            val isEnd = distanceToEnd <= identityTol
+            if (isStart && isEnd) {
+                throw InvalidGeometryException(
+                    "Intersección ambigua en ambos extremos de la pared nueva"
+                )
+            }
+            when {
+                isStart -> {
+                    if (startGroup != null && startGroup !== group) {
+                        throw InvalidGeometryException(
+                            "Múltiples intersecciones distintas demasiado próximas al inicio de la pared"
+                        )
+                    }
+                    startGroup = group
+                }
+                isEnd -> {
+                    if (endGroup != null && endGroup !== group) {
+                        throw InvalidGeometryException(
+                            "Múltiples intersecciones distintas demasiado próximas al fin de la pared"
+                        )
+                    }
+                    endGroup = group
+                }
+                else -> interiorGroups.add(group)
+            }
+        }
+
+        fun resolveEndpoint(
+            group: IntersectionGroup?,
+            resolved: ResolvedAnchor
+        ): GeometryId {
+            if (group != null) {
+                val vertexId = group.vertexId
+                    ?: throw InvalidGeometryException("Vértice de intersección no resuelto")
+                if (resolved.vertexId != null && resolved.vertexId != vertexId) {
+                    throw InvalidGeometryException(
+                        "El ancla ${resolved.vertexId} no coincide con el vértice de intersección $vertexId"
+                    )
+                }
+                return vertexId
+            }
+            if (resolved.vertexId != null) return resolved.vertexId
+            return addVertex(resolved.point)
+        }
+
+        val startVertexId = resolveEndpoint(startGroup, resolvedStart)
+        val endVertexId = resolveEndpoint(endGroup, resolvedEnd)
+        if (startVertexId == endVertexId) {
+            throw InvalidGeometryException(
+                "Los vértices de inicio y fin no pueden ser el mismo tras resolver intersecciones"
+            )
+        }
+
+        val unitX = (end0.x - start0.x) / initialLength
+        val unitY = (end0.y - start0.y) / initialLength
+        val sortedInterior = interiorGroups.sortedBy { group ->
+            (group.point.x - start0.x) * unitX + (group.point.y - start0.y) * unitY
+        }
+        for (group in sortedInterior) {
+            val along = (group.point.x - start0.x) * unitX +
+                (group.point.y - start0.y) * unitY
+            if (along <= identityTol || along >= initialLength - identityTol) {
+                throw InvalidGeometryException(
+                    "La intersección en ${group.point} está demasiado próxima a un extremo de la pared"
+                )
+            }
+        }
+
+        val sequence = mutableListOf<GeometryId>()
+        sequence.add(startVertexId)
+        for (group in sortedInterior) {
+            val vertexId = group.vertexId
+                ?: throw InvalidGeometryException("Vértice de intersección no resuelto")
+            sequence.add(vertexId)
+        }
+        sequence.add(endVertexId)
+
+        for (i in 0 until sequence.size - 1) {
+            if (sequence[i] == sequence[i + 1]) {
+                throw InvalidGeometryException(
+                    "La subdivisión de la pared produce vértices consecutivos repetidos"
+                )
+            }
+            val segmentLength = vertexPosition(sequence[i]).distanceTo(vertexPosition(sequence[i + 1]))
+            if (segmentLength <= identityTol) {
+                throw InvalidGeometryException(
+                    "La subdivisión de la pared produce un tramo demasiado corto: $segmentLength mm"
+                )
+            }
+        }
+
+        val createdOrReused = mutableListOf<GeometryId>()
+        val reusedWallIds = LinkedHashSet<GeometryId>()
+        for (i in 0 until sequence.size - 1) {
+            val a = sequence[i]
+            val b = sequence[i + 1]
+            val existing = findWallBetween(a, b)
+            if (existing != null) {
+                if (kotlin.math.abs(existing.thicknessMm - thicknessMm) >
+                    GeometryTolerances.GEOMETRIC_EPSILON
+                ) {
+                    throw InvalidGeometryException(
+                        "La pared existente ${existing.id} tiene un espesor incompatible"
+                    )
+                }
+                createdOrReused.add(existing.id)
+                reusedWallIds.add(existing.id)
+            } else {
+                val aPos = vertexPosition(a)
+                val bPos = vertexPosition(b)
+                val newSegment = Segment(aPos, bPos)
+                for (wall in elements.values.filterIsInstance<WallElement>()) {
+                    val overlap = PlanGeometry.collinearOverlapLength(newSegment, wall.axis)
+                    if (overlap > eps) {
+                        throw InvalidGeometryException(
+                            "La pared se solapa $overlap mm con la pared existente ${wall.id}"
+                        )
+                    }
+                }
+                val wallId = GeometryId.generate()
+                elements[wallId] = WallElement(
+                    id = wallId,
+                    startVertexId = a,
+                    endVertexId = b,
+                    thicknessMm = thicknessMm,
+                    axis = newSegment,
+                    layerId = layerId
+                )
+                createdOrReused.add(wallId)
+            }
+        }
+
+        return WallCreationResult(
+            wallIds = createdOrReused,
+            splitWallIds = splitWallIds,
+            reusedWallIds = reusedWallIds
+        )
+    }
+
+    private fun isStrictlyInsideWallAxis(wall: WallElement, point: Point2D): Boolean {
+        if (PlanGeometry.distancePointToSegment(point, wall.axis) > eps) return false
+        val offset = PlanGeometry.projectOnSegment(wall.axis, point)
+        return offset > identityTol && wall.lengthMm - offset > identityTol
+    }
+
+    private fun findCurrentWallCoveringPoint(
+        original: WallElement,
+        point: Point2D
+    ): WallElement? {
+        val direct = elements[original.id] as? WallElement
+        if (direct != null && isStrictlyInsideWallAxis(direct, point)) return direct
+        val candidates = elements.values.filterIsInstance<WallElement>()
+            .filter { wall ->
+                wall.thicknessMm == original.thicknessMm &&
+                    wall.heightMm == original.heightMm &&
+                    wall.layerId == original.layerId &&
+                    isStrictlyInsideWallAxis(wall, point) &&
+                    PlanGeometry.collinearOverlapLength(wall.axis, original.axis) > eps
+            }
+            .sortedBy { it.id.value }
+        if (candidates.isEmpty()) return null
+        if (candidates.size > 1) {
+            val first = candidates[0]
+            val second = candidates[1]
+            // Dos paredes colineales del mismo espesor no deberían solaparse;
+            // si ambas contienen el punto es un estado ambiguo.
+            if (PlanGeometry.collinearOverlapLength(first.axis, second.axis) > eps) {
+                throw InvalidGeometryException(
+                    "División ambigua: varias paredes contienen el punto $point"
+                )
+            }
+        }
+        return candidates.first()
     }
 
     /**

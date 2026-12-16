@@ -889,6 +889,131 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - **Pendiente:** prueba física en dispositivo Android; no fusionar a `main`, ni
   tags/releases.
 
+## Correcciones geométricas y topológicas A/B/C (2026-12-16, rama `raw-union-candidate`)
+- **Estado:** implementado y verificado localmente (diagnóstico, no oficial) en
+  el worktree `/tmp/opencode/LaserPlan-raw-union-candidate` sobre `5f17d70`;
+  auditoría Nemotron final APTO; pendiente de commit, push y CI oficial. **Sin merge a
+  `main`, tag ni release**; no se tocaron `main`
+  (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros worktrees.
+- **A. Uniones de tres o más paredes sin mordiscos (solución general):**
+  - **Causa raíz:** `WallJoinResolver.cornerEndpointMiters` solo resolvía
+    vértices de dos paredes; en vértices de tres o más se unían perfiles con
+    cap cuadrado y `multiWallFillerProfiles` añadía triángulos `V–C–P` solo a
+    pares con hueco angular `< 180°` y `t < 0`. Eso dejaba muescas/escalones en
+    la cara exterior en configuraciones con huecos reflexivos (p. ej. paredes
+    a 0°, 45° y 90°, o 0°, 45°, 90° y 135°) y tapaba el síntoma con rellenos
+    locales dependientes del caso.
+  - **Solución:** se elimina `multiWallFillerProfiles`/`vertexFillerProfiles`.
+    Para cada vértice con tres o más paredes visibles se ordenan las
+    direcciones salientes y, por cada sector entre paredes adyacentes, se
+    intersecan la cara izquierda de la primera y la cara derecha de la segunda
+    (`multiWallVertexResult`), asignando a cada pared los puntos de los dos
+    sectores que la flanquean como esquinas de su perfil. El polígono central
+    formado por esos puntos (`núcleo`) se adjunta al perfil de la pared de
+    mayor prioridad provisional y completa la unión; los propietarios, huecos,
+    contornos y tolerancias no cambian. T/continuaciones colineales, sectores
+    paralelos y configuraciones donde una intersección excede la longitud real
+    conservan la unión directa; L mantiene su inglete P–Q. `JtsOverlayAdapter`
+    recibe los núcleos como perfiles adicionales de su pared propietaria y
+    mantiene la reconciliación de rejilla fija.
+  - **Pruebas:** `unionesDeTresParedesConAngulosRecto45YOblicuosNoDejanMordiscos`
+    (0°/45°/90° con espesores iguales y desiguales, 0°/90°/135°, 0°/30°/150°,
+    0°/100°/240°, overlay flotante y rejilla 0.1 mm; 9 esquinas exteriores,
+    sin vértice expuesto, contornos cerrados/simples, invariantes y snapshot
+    intacto), `unionesDeMasDeTresParedesNoDejanMordiscos` (0°/45°/90°/135°,
+    0°/60°/180°/240°, cruz 0°/90°/180°/270°, 0°/30°/120°/250°; 12 esquinas,
+    ambos modos), `verticeOblicuoTresParedesConRejillaGrusaMantieneUnionValida`
+    (0°/100°/240° con rejilla 0.1 mm ahora Success limpio) y
+    `verticeCuatroParedesOblicuoConRejillaGrusaDevuelveFallbackExplicito`
+    (configuración extrema 0°/20°/160°/280°, espesores 50/150/250/50: overlay
+    flotante válido sin vértice expuesto y, con rejilla 0.1 mm, `Failure` con
+    `INVALID_OUTPUT_GEOMETRY` y fallback determinista sin modificar el modelo).
+    Se mantienen las regresiones previas de L, T, cruz, Y, oblicuas, paredes
+    cortas, determinismo y atribución independiente de ejes/orden/IDs.
+  - **Casos límite:** `multiWallVertexMiters` descarta iterativamente vértices
+    multi-pared cuando la suma de extensiones de una pared en ambos extremos
+    supera su longitud, conservando la unión directa como en los ingletes P–Q.
+  - **Limitación residual:** con rejilla fija gruesa (0.1 mm) y vértices
+    oblicuos de 4+ paredes con espesores muy dispares puede persistir
+    `INVALID_OUTPUT_GEOMETRY` por no-asociatividad del snap-rounding de JTS; el
+    motor devuelve fallback determinista explícito y el overlay flotante por
+    defecto sigue siendo el modo robusto. La limitación anterior de 0°/100°/240°
+    con rejilla 0.1 mm queda resuelta por la construcción general.
+- **B. Reutilización de paredes en rectángulos interiores/exteriores:**
+  - **Causa raíz:** `WorkingPlan.insertWall` rechazaba cualquier solape
+    colineal (`collinearOverlapLength > eps`), por lo que `createRectangle` no
+    podía compartir tramos parciales o completos de paredes existentes.
+  - **Solución:** nuevo `WorkingPlan.insertWallReusingCollinear` (usado por
+    `createRectangle`): detecta paredes colineales solapadas, exige espesor
+    compatible, añade puntos de acuerdo (extremos existentes interiores,
+    extremos del tramo nuevo dentro de paredes existentes y cruces no
+    colineales), divide paredes existentes de forma sucesiva (incluidas varias
+    divisiones de la misma pared), actualiza huecos y habitaciones mediante
+    `splitWall`, reutiliza los tramos cubiertos conservando su ID y crea solo
+    los tramos descubiertos. `createRectangle` construye el perímetro ordenado
+    con tramos reutilizados y nuevos, rechaza perímetros con paredes duplicadas,
+    espesores incompatibles, cortes que atraviesan huecos y rectángulos ya
+    existentes sin geometría nueva, y conserva la atomicidad de
+    `commitWorkingMap`. `WallCreationResult` expone `reusedWallIds`.
+  - **Pruebas:** `RectangleWallReuseTest` (adyacente con pared completa
+    compartida; interior con tramo parcial y actualización de habitación
+    existente; exterior con pared existente conservada y hueco reanclado;
+    rectángulo que comparte varias paredes; división con hueco fuera de los
+    cortes; rechazo atómico de corte que atraviesa hueco, espesor incompatible
+    y rectángulo duplicado). `WallReuseRoomExpansionEditorTest` verifica el
+    flujo del editor, historial Undo/Redo y conservación de identidades.
+- **C. Habitaciones: borrado sin cascada y ampliación segura:**
+  - **Causa raíz:** `DeleteElementUseCase` eliminaba habitaciones correctamente
+    (solo el `RoomElement`), pero `deleteWall` rechazaba toda pared referenciada
+    por una habitación y no existía cálculo de la cara adyacente para ampliar
+    la vecina.
+  - **Solución:** `FloorPlan.deleteRoom` elimina solo la habitación.
+    `FloorPlan.deleteWall` usa `PlanarFaceTraversal` (recorrido determinista de
+    caras con media-arista, caras acotadas CCW) para identificar la cara de la
+    habitación y la cara opuesta de la pared. Si ninguna habitación referencia
+    la pared, mantiene la eliminación en cascada de huecos y vértices huérfanos.
+    Si exactamente una la referencia, exige que la cara opuesta sea acotada,
+    simple, de área positiva, no ocupada por otra habitación y con incorporación
+    única; construye el nuevo ciclo de paredes sin la pared eliminada,
+    recalcula contorno y área en la misma transacción y elimina huecos/vértices
+    huérfanos. Si hay dos o más habitaciones o cualquier condición no es segura
+    (pared exterior, cara no cerrada, ocupada o ambigua), rechaza atómicamente
+    sin modificar el modelo. `DeleteElementUseCase` delega en estas operaciones
+    y `EditRecorder` registra el delta reversible de pared, huecos, vértices y
+    habitación ampliada.
+  - **Pruebas:** `RoomExpansionTest` (borrado de habitación sin tocar paredes ni
+    vecina; ampliación al liberar la habitación y eliminar la divisoria, con
+    hueco en cascada; ampliación de espacio libre conservando otra habitación
+    separada; ampliación con paredes de habitación previamente divididas por un
+    ramal exterior y contorno invertido CW; rechazo atómico con dos
+    habitaciones, pared exterior y espacio adyacente ocupado por habitación
+    independiente).
+    `WallReuseRoomExpansionEditorTest` cubre borrado/ampliación con Undo/Redo y
+    rechazo sin cambios en el ViewModel. `EditAtomicityConcurrencyTest` añade
+    rollback y lectores concurrentes sin estados parciales en reutilización
+    fallida y ampliación atómica.
+- **Verificación local (diagnóstica, no oficial):** compilación manual con
+  Kotlin 2.5.0 + JTS 1.20.0 + JUnit 4.13.2: **266/266 pruebas de `:geometry`
+  correctas** y **103/103 pruebas de `:app` correctas**; `git diff --check`
+  correcto. Gradle local no se ejecutó (falta `platforms/android-37.2`); la
+  evidencia oficial será la ejecución CI tras publicar.
+- **Auditoría independiente Nemotron 3.5 Super VL 120B:** dictamen inicial
+  **NO APTO** por dos bloqueantes y una observación: B1 (división múltiple de
+  una misma pared colineal y contrato de `splitWallIds`), C1 (identificación
+  de la cara de habitación limitada a igualdad exacta de `wallIds`) y A2
+  (falta de guarda de suma de extensiones en paredes cortas de vértices 3+).
+  Se resolvieron: B1 con `findCurrentWallCoveringPoint` y prueba explícita de
+  doble división con hueco entre cortes y exactamente entre cortes; C1
+  identificando la cara por punto interior estricto y área coincidente
+  (con `interiorPointOf` corregido para CW) y prueba con paredes previamente
+  divididas y contorno invertido; A2 con descarte iterativo por suma de
+  extensiones. Reauditoría final: **APTO**, sin defectos bloqueantes; quedan
+  como observaciones no bloqueantes que `splitWallIds` contiene IDs históricos
+  de paredes ya reemplazadas y que A2 descarta el vértice multi-pared completo
+  cuando las extensiones superan la longitud (conservador y documentado).
+- **Pendiente:** commit, push, CI oficial y verificación de APK Debug/SHA-256;
+  prueba física en dispositivo Android; no fusionar a `main`, ni tags/releases.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.

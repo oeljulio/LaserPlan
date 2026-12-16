@@ -369,6 +369,17 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > ingletes/biseles, prioridades materiales, encuentros 3D). No declarar F3
 > cerrada.**
 
+> **Actualización candidato 2026-12-16 (rama `raw-union-candidate`):**
+> se sustituyó el tratamiento de vértices de 3+ paredes por ingletes generales
+> por sector angular con núcleo de vértice (sin rellenos triangulares
+> arbitrarios), se añadió reutilización de tramos colineales al dibujar
+> rectángulos existentes/interiores/exteriores, y se implementó borrado de
+> habitación sin cascada más ampliación segura de la habitación vecina al
+> eliminar explícitamente una pared divisoria (rechazo atómico si es ambigua o
+> no está cerrada/libre). Verificación local diagnóstica: 266 pruebas
+> `:geometry` y 103 `:app` correctas; pendiente auditoría final, CI oficial y
+> APK Debug. **No se declara F3 cerrada ni verificada en dispositivo.**
+
 **Objetivo:** topología de vivienda real: esquinas, T, cruz, espesores distintos
 y habitaciones que comparten muros sin corromperse.
 

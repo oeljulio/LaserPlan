@@ -172,12 +172,20 @@ object FloorPlan {
     }
 
     /**
-     * Crea un rectángulo alineado a los ejes con exactamente cuatro vértices
-     * (compartidos por las cuatro paredes) y cuatro paredes, de forma atómica.
+     * Crea un rectángulo alineado a los ejes de forma atómica.
      *
-     * Si [createRoom] es true crea además una habitación con las cuatro
-     * paredes en la misma transacción. Rechaza dimensiones no mayores que la
-     * tolerancia de identidad de vértice o vértices duplicados.
+     * En un plano vacío crea exactamente cuatro vértices compartidos y cuatro
+     * paredes. Si alguna cara coincide total o parcialmente con paredes
+     * existentes del mismo espesor, divide las paredes afectadas y reutiliza
+     * los tramos cubiertos sin duplicar geometría; los tramos descubiertos se
+     * crean como paredes nuevas. Las intersecciones con otras paredes se
+     * resuelven en la misma transacción actualizando huecos y habitaciones.
+     *
+     * Si [createRoom] es true crea además una habitación con todos los tramos
+     * del perímetro en la misma transacción. Rechaza dimensiones no mayores
+     * que la tolerancia de identidad de vértice, vértices duplicados, espesores
+     * incompatibles con paredes reutilizadas y rectángulos ya existentes por
+     * completo sin geometría nueva.
      */
     fun createRectangle(
         model: GeometryModel,
@@ -256,15 +264,31 @@ object FloorPlan {
         }
 
         val wallIds = mutableListOf<GeometryId>()
+        val splitWallIds = LinkedHashSet<GeometryId>()
+        var hasNewGeometry = false
         for (i in 0 until 4) {
             val j = (i + 1) % 4
-            val inserted = working.insertWall(
+            val inserted = working.insertWallReusingCollinear(
                 start = WallAnchor.ExistingVertex(resolvedIds[i]),
                 end = WallAnchor.ExistingVertex(resolvedIds[j]),
                 thicknessMm = thicknessMm,
                 layerId = layerId
             )
             wallIds.addAll(inserted.wallIds)
+            splitWallIds.addAll(inserted.splitWallIds)
+            if (inserted.wallIds.any { it !in inserted.reusedWallIds }) {
+                hasNewGeometry = true
+            }
+        }
+        if (!hasNewGeometry && splitWallIds.isEmpty()) {
+            throw InvalidGeometryException(
+                "El rectángulo ya existe completamente en el plano y no aporta geometría nueva"
+            )
+        }
+        if (wallIds.toSet().size != wallIds.size) {
+            throw InvalidGeometryException(
+                "El perímetro del rectángulo contiene paredes duplicadas"
+            )
         }
 
         var roomId: GeometryId? = null
@@ -604,6 +628,302 @@ object FloorPlan {
         tx.commit(model)
 
         return roomId
+    }
+
+    /**
+     * Elimina una habitación sin eliminar sus paredes ni modificar otras
+     * habitaciones. La operación es atómica y reversible mediante el delta
+     * transaccional.
+     */
+    fun deleteRoom(model: GeometryModel, roomId: GeometryId) {
+        val snapshot = model.snapshot()
+        snapshot[roomId] as? RoomElement ?: throw ElementNotFoundException(roomId)
+        val tx = model.beginTransaction()
+        try {
+            tx.applyRemoval(roomId)
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por fallo de validación.
+            }
+            throw e
+        }
+    }
+
+    /**
+     * Elimina una pared de forma atómica.
+     *
+     * - Si ninguna habitación referencia la pared, se eliminan en cascada sus
+     *   huecos y los vértices extremos que queden sin referencia.
+     * - Si una única habitación la referencia, la habitación vecina amplía su
+     *   contorno al espacio libre y cerrado situado al otro lado de la pared,
+     *   siempre que la cara adyacente sea acotada, simple y no esté ocupada
+     *   por otra habitación. La ampliación actualiza `wallIds`, contorno y
+     *   área en la misma transacción.
+     * - Si la pared separa dos o más habitaciones o la ampliación no es
+     *   inequívoca/segura, se rechaza toda la operación sin modificar el
+     *   modelo.
+     */
+    fun deleteWall(model: GeometryModel, wallId: GeometryId) {
+        val snapshot = model.snapshot()
+        val wall = snapshot[wallId] as? WallElement
+            ?: throw ElementNotFoundException(wallId)
+        val referencingRooms = snapshot.values
+            .filterIsInstance<RoomElement>()
+            .filter { wallId in it.wallIds }
+            .sortedBy { it.id.value }
+        if (referencingRooms.size > 1) {
+            throw InvalidGeometryException(
+                "No se puede eliminar la pared $wallId: separa ${referencingRooms.size} habitaciones " +
+                    "y la ampliación no es inequívoca"
+            )
+        }
+        val expandedRoom = if (referencingRooms.size == 1) {
+            expandRoomAcrossDeletedWall(snapshot, wall, referencingRooms.single())
+        } else {
+            null
+        }
+
+        val working = LinkedHashMap(snapshot)
+        if (expandedRoom != null) {
+            working[expandedRoom.id] = expandedRoom
+        }
+        val openingIds = snapshot.values
+            .filterIsInstance<WallOpeningElement>()
+            .filter { it.wallId == wallId }
+            .map { it.id }
+        for (openingId in openingIds) {
+            working.remove(openingId)
+        }
+        working.remove(wallId)
+        val remainingWalls = working.values.filterIsInstance<WallElement>()
+        val orphanVertexIds = listOf(wall.startVertexId, wall.endVertexId)
+            .distinct()
+            .filter { vertexId ->
+                snapshot[vertexId] is VertexElement &&
+                    remainingWalls.none {
+                        it.startVertexId == vertexId || it.endVertexId == vertexId
+                    }
+            }
+        for (vertexId in orphanVertexIds) {
+            working.remove(vertexId)
+        }
+        commitWorkingMap(model, snapshot, working)
+    }
+
+    private fun expandRoomAcrossDeletedWall(
+        elements: Map<GeometryId, GeometryElement>,
+        wall: WallElement,
+        room: RoomElement
+    ): RoomElement {
+        val vertexPosition: (GeometryId) -> Point2D = { id ->
+            (elements[id] as? VertexElement)?.position
+                ?: throw InvalidGeometryException("Vértice inexistente: $id")
+        }
+        val roomInteriorPoint = interiorPointOf(room.outline)
+            ?: throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: no se pudo determinar un punto interior"
+            )
+        val faces = PlanarFaceTraversal.faces(elements)
+        val facesWithWall = faces.filter { face -> wall.id in face.wallIds }
+        fun faceStrictlyContains(face: PlanarFaceLoop, point: Point2D): Boolean {
+            val points = face.pointVertices.map(vertexPosition)
+            if (!PlanGeometry.polygonContains(points, point)) return false
+            return points.indices.none { i ->
+                val a = points[i]
+                val b = points[(i + 1) % points.size]
+                PlanGeometry.distancePointToSegment(point, Segment(a, b)) <=
+                    GeometryTolerances.GEOMETRIC_EPSILON
+            }
+        }
+        val bCandidates = facesWithWall.filter { face -> faceStrictlyContains(face, roomInteriorPoint) }
+        if (bCandidates.size != 1) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id} tras eliminar la pared $wall.id: " +
+                    "no se identificó de forma única su cara adyacente"
+            )
+        }
+        val loopB = bCandidates.single()
+        val areaTolerance = maxOf(1e-3, room.areaMm2() * 1e-9)
+        if (kotlin.math.abs(loopB.signedAreaMm2 - room.areaMm2()) > areaTolerance) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: la geometría de su cara no coincide con la habitación"
+            )
+        }
+        val wallOccurrences = loopB.edges.count { it.wallId == wall.id }
+        val bWallIdx = loopB.edges.indexOfFirst { it.wallId == wall.id }
+        if (bWallIdx < 0 || wallOccurrences != 1) {
+            throw InvalidGeometryException(
+                "La cara de la habitación ${room.id} no contiene la pared $wall.id de forma inequívoca"
+            )
+        }
+        val bEdge = loopB.edges[bWallIdx]
+        val otherEdgeOccurrences = faces.filter { face ->
+            face.edges.any {
+                it.wallId == wall.id &&
+                    it.fromVertexId == bEdge.toVertexId &&
+                    it.toVertexId == bEdge.fromVertexId
+            }
+        }
+        if (otherEdgeOccurrences.size != 1) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: la pared $wall.id no tiene una " +
+                    "cara libre única al otro lado"
+            )
+        }
+        val loopOther = otherEdgeOccurrences.single()
+        if (loopOther === loopB) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: la pared $wall.id no separa dos caras cerradas"
+            )
+        }
+        if (loopOther.edges.map { it.wallId }.toSet().size != loopOther.edges.size) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: la cara adyacente contiene paredes repetidas"
+            )
+        }
+        if (loopOther.pointVertices.toSet().size != loopOther.pointVertices.size) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: la cara adyacente no es simple"
+            )
+        }
+        if (loopOther.signedAreaMm2 <= GeometryTolerances.GEOMETRIC_EPSILON) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: el espacio al otro lado no es " +
+                    "un recinto cerrado"
+            )
+        }
+        val otherPoints = loopOther.pointVertices.map(vertexPosition)
+        if (!PlanGeometry.isSimplePolygon(otherPoints)) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: el espacio adyacente no es un polígono simple"
+            )
+        }
+        val interiorPoint = interiorPointOf(otherPoints)
+            ?: throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: no se pudo verificar el espacio libre"
+            )
+        fun strictlyInsideFace(point: Point2D): Boolean {
+            if (!PlanGeometry.polygonContains(otherPoints, point)) return false
+            return otherPoints.indices.none { i ->
+                val a = otherPoints[i]
+                val b = otherPoints[(i + 1) % otherPoints.size]
+                PlanGeometry.distancePointToSegment(point, Segment(a, b)) <=
+                    GeometryTolerances.GEOMETRIC_EPSILON
+            }
+        }
+        val occupiedByOtherRoom = elements.values
+            .filterIsInstance<RoomElement>()
+            .filter { it.id != room.id }
+            .any { other ->
+                PlanGeometry.polygonContains(other.outline, interiorPoint) ||
+                    other.outline.any { vertex -> strictlyInsideFace(vertex) }
+            }
+        if (occupiedByOtherRoom) {
+            throw InvalidGeometryException(
+                "No se puede ampliar la habitación ${room.id}: el espacio adyacente está ocupado por otra habitación"
+            )
+        }
+
+        val pathB = ArrayList<GeometryId>()
+        for (offset in 1 until loopB.edges.size) {
+            pathB.add(loopB.edges[(bWallIdx + offset) % loopB.edges.size].wallId)
+        }
+        val otherWallIdx = loopOther.edges.indexOfFirst {
+            it.wallId == wall.id &&
+                it.fromVertexId == bEdge.toVertexId &&
+                it.toVertexId == bEdge.fromVertexId
+        }
+        if (otherWallIdx < 0) {
+            throw InvalidGeometryException(
+                "No se pudo orientar la ampliación de la habitación ${room.id}"
+            )
+        }
+        val pathOther = ArrayList<GeometryId>()
+        for (offset in 1 until loopOther.edges.size) {
+            pathOther.add(loopOther.edges[(otherWallIdx + offset) % loopOther.edges.size].wallId)
+        }
+        val newWallIds = pathB + pathOther
+        if (newWallIds.size < 3 || newWallIds.toSet().size != newWallIds.size) {
+            throw InvalidGeometryException(
+                "La ampliación de la habitación ${room.id} produciría un contorno inválido o duplicado"
+            )
+        }
+        val newWalls = newWallIds.map { id ->
+            elements[id] as? WallElement
+                ?: throw InvalidGeometryException(
+                    "La ampliación de la habitación ${room.id} referencia una pared inexistente: $id"
+                )
+        }
+        val newOutline = try {
+            PlanGeometry.traceClosedLoop(newWalls, vertexPosition)
+        } catch (e: InvalidGeometryException) {
+            throw InvalidGeometryException(
+                "No se pudo formar el nuevo contorno de la habitación ${room.id}: ${e.message}"
+            )
+        }
+        if (!PlanGeometry.isSimplePolygon(newOutline)) {
+            throw InvalidGeometryException(
+                "El nuevo contorno de la habitación ${room.id} no es un polígono simple"
+            )
+        }
+        val newArea = PlanGeometry.polygonAreaMm2(newOutline)
+        if (newArea <= room.areaMm2() + GeometryTolerances.GEOMETRIC_EPSILON) {
+            throw InvalidGeometryException(
+                "La ampliación de la habitación ${room.id} no aporta área nueva"
+            )
+        }
+        return room.copy(wallIds = newWallIds, outline = newOutline)
+    }
+
+    private fun interiorPointOf(points: List<Point2D>): Point2D? {
+        if (points.size < 3) return null
+        var twiceArea = 0.0
+        var cx = 0.0
+        var cy = 0.0
+        for (i in points.indices) {
+            val j = (i + 1) % points.size
+            val cross = points[i].x * points[j].y - points[j].x * points[i].y
+            twiceArea += cross
+            cx += (points[i].x + points[j].x) * cross
+            cy += (points[i].y + points[j].y) * cross
+        }
+        if (kotlin.math.abs(twiceArea) <= GeometryTolerances.GEOMETRIC_EPSILON) return null
+        val centroid = Point2D(cx / (3.0 * twiceArea), cy / (3.0 * twiceArea))
+        val isCounterClockwise = twiceArea > 0.0
+        fun strictlyInside(p: Point2D): Boolean {
+            if (!PlanGeometry.polygonContains(points, p)) return false
+            // Evita aceptar un punto sobre el borde del polígono.
+            return points.indices.none { i ->
+                val a = points[i]
+                val b = points[(i + 1) % points.size]
+                PlanGeometry.distancePointToSegment(p, Segment(a, b)) <=
+                    GeometryTolerances.GEOMETRIC_EPSILON
+            }
+        }
+        if (strictlyInside(centroid)) return centroid
+        // Respaldo para polígonos cóncavos: punto interior junto al lado
+        // con orientación conocida (el recorrido de la cara es CCW).
+        for (i in points.indices) {
+            val a = points[i]
+            val b = points[(i + 1) % points.size]
+            val dx = b.x - a.x
+            val dy = b.y - a.y
+            val len = kotlin.math.hypot(dx, dy)
+            if (len <= GeometryTolerances.GEOMETRIC_EPSILON) continue
+            val nx = if (isCounterClockwise) -dy / len else dy / len
+            val ny = if (isCounterClockwise) dx / len else -dx / len
+            val step = minOf(1.0, len * 0.01)
+            val probe = Point2D(
+                (a.x + b.x) / 2.0 + nx * step,
+                (a.y + b.y) / 2.0 + ny * step
+            )
+            if (strictlyInside(probe)) return probe
+        }
+        return null
     }
 
     /**
