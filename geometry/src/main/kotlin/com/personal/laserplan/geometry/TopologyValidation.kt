@@ -139,10 +139,24 @@ internal object TopologyValidation {
     }
 
     private fun validateRooms(rooms: List<RoomElement>) {
+        val seenNumbers = LinkedHashMap<String, GeometryId>()
         for (room in rooms) {
             if (!PlanGeometry.isSimplePolygon(room.outline)) {
                 throw TransactionException(
                     "RoomElement ${room.id}: el contorno no es un polígono simple"
+                )
+            }
+            val normalizedNumber = RoomNaming.normalizeNumber(room.number)
+            if (normalizedNumber.isBlank()) {
+                throw TransactionException(
+                    "RoomElement ${room.id}: el número visible no puede estar vacío"
+                )
+            }
+            val key = normalizedNumber.lowercase(java.util.Locale.ROOT)
+            val previous = seenNumbers.put(key, room.id)
+            if (previous != null) {
+                throw TransactionException(
+                    "RoomElement ${room.id}: número '$normalizedNumber' duplicado con la habitación $previous"
                 )
             }
         }

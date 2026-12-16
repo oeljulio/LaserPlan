@@ -367,7 +367,9 @@ class EditHistoryTest {
         val viewModel = EditorViewModel(model)
         viewModel.onIntent(EditorIntent.SetCanvasSize(1000.0, 1000.0))
         viewModel.onIntent(EditorIntent.SetMode(EditorMode.ROOM))
-        viewModel.onIntent(EditorIntent.Tap(ScreenPoint(505.0, 500.0)))
+        val interior = state(viewModel).viewport.worldToScreen(Point2D(50.0, 50.0))
+        viewModel.onIntent(EditorIntent.Tap(interior))
+        viewModel.onIntent(EditorIntent.ConfirmRoomCreation())
 
         val createdRooms = state(viewModel).planSnapshot.values
             .filterIsInstance<RoomElement>()

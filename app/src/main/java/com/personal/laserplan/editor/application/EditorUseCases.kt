@@ -133,6 +133,41 @@ class CreateRoomFromWallUseCase(
     }
 }
 
+class PreviewRoomAtUseCase(
+    private val model: GeometryModel
+) {
+    operator fun invoke(point: Point2D) = FloorPlan.previewRoomAt(model, point)
+}
+
+class CreateRoomFromPointUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        point: Point2D,
+        number: String = "",
+        name: String = ""
+    ): GeometryId = recorder.execute("Crear habitación") {
+        FloorPlan.createRoomFromPoint(
+            model = model,
+            point = point,
+            number = number,
+            name = name
+        )
+    }
+}
+
+class UpdateRoomUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(roomId: GeometryId, number: String, name: String) {
+        recorder.execute("Editar habitación") {
+            FloorPlan.updateRoom(model, roomId, number, name)
+        }
+    }
+}
+
 class AddOpeningUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
@@ -397,10 +432,7 @@ class RenameRoomUseCase(
         recorder.execute("Renombrar habitación") {
             val room = model.getOrNull(roomId) as? RoomElement
                 ?: throw ElementNotFoundException(roomId)
-            val tx = model.beginTransaction()
-            tx.applyChange(room.copy(name = name))
-            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
-            tx.commit(model)
+            FloorPlan.updateRoom(model, roomId, room.number, name)
         }
     }
 }

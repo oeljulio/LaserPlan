@@ -384,6 +384,24 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > `:geometry` y 103 `:app` correctas. **No se declara F3 cerrada ni verificada
 > en dispositivo; sin merge a `main`, tag ni release.**
 
+> **Actualización candidato 2026-12-16 (habitaciones y Listados):**
+> creación de habitaciones sustituida por toque interior con detección de la
+> cara topológica cerrada exacta (`RoomFaceFinder`/`PlanarFaceTraversal`),
+> previsualización y confirmación atómica, rechazo de regiones abiertas,
+> ambiguas, no simples o duplicadas; `RoomElement` incorpora número visible
+> único normalizado y nombre editable con asignación automática `"001"...` y
+> `"Área N"` sin renumerar al eliminar; etiqueta de habitación en el plano solo
+> con el número, en punto interior derivado por pole of inaccessibility
+> (`RoomLabelPlacement`) recalculado con la geometría; categoría "Listados" en
+> la barra inferior con panel de edición de número/nombre; `RoomListing`
+> derivado con superficie, perímetro y etiqueta para futuros listados/PDF.
+> Persistencia local F6 sigue pendiente. Verificación local diagnóstica:
+> 276 pruebas `:geometry` y 106 `:app`; auditoría Nemotron **APTO** sin
+> bloqueantes; cambios locales pendientes de publicar y ejecutar CI oficial y
+> APK Debug tras autorización expresa para `raw-union-candidate`. **No se
+> declara F3 cerrada ni verificada en dispositivo; sin merge a `main`, tag ni
+> release.**
+
 **Objetivo:** topología de vivienda real: esquinas, T, cruz, espesores distintos
 y habitaciones que comparten muros sin corromperse.
 

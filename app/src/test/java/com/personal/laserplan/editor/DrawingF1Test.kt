@@ -434,7 +434,9 @@ class DrawingF1Test {
         assertEquals(closedSnapshot, state().planSnapshot)
 
         send(EditorIntent.SetMode(EditorMode.ROOM))
-        send(EditorIntent.Tap(screen(500.0, 0.0)))
+        send(EditorIntent.Tap(screen(500.0, 500.0)))
+        assertNotNull(state().roomCreationPreview)
+        send(EditorIntent.ConfirmRoomCreation())
 
         val room = state().planSnapshot.values.filterIsInstance<RoomElement>().single()
         assertEquals(1.0, room.areaM2(), 0.001)

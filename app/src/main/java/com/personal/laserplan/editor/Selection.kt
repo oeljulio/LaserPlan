@@ -17,7 +17,8 @@ enum class ToolCategory(val label: String) {
     DRAWING("Dibujo"),
     ELEMENTS("Elementos"),
     EDITING("Edición"),
-    MEASUREMENT("Medición")
+    MEASUREMENT("Medición"),
+    LISTINGS("Listados")
 }
 
 /**

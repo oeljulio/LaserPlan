@@ -171,4 +171,41 @@ class EditAtomicityConcurrencyTest {
         assertTrue(before != model.snapshot())
         FloorPlan.validatePlan(model.snapshot())
     }
+    @Test
+    fun creacionConcurrenteDeHabitacionEnLaMismaCaraSoloConfirmaUna() {
+        val model = GeometryModel()
+        FloorPlan.createRectangle(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(4000.0, 3000.0),
+            200.0
+        )
+        val start = CountDownLatch(2)
+        val successes = Collections.synchronizedList(mutableListOf<GeometryId>())
+        val failures = Collections.synchronizedList(mutableListOf<Throwable>())
+        val threads = List(2) {
+            Thread {
+                try {
+                    start.countDown()
+                    assertTrue(start.await(5, TimeUnit.SECONDS))
+                    successes.add(
+                        FloorPlan.createRoomFromPoint(model, Point2D(2000.0, 1500.0))
+                    )
+                } catch (t: Throwable) {
+                    failures.add(t)
+                }
+            }
+        }
+        threads.forEach { it.start() }
+        threads.forEach { it.join(5000) }
+
+        assertEquals(1, successes.size)
+        assertEquals(1, failures.size)
+        assertEquals(
+            1,
+            model.snapshot().values.count { it is RoomElement }
+        )
+        FloorPlan.validatePlan(model.snapshot())
+    }
+
 }

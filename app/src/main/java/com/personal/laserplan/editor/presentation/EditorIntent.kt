@@ -50,6 +50,16 @@ sealed interface EditorIntent {
     data class SetCircleRadius(val mm: Double) : EditorIntent
     data class SetCircleCenter(val xMm: Double, val yMm: Double) : EditorIntent
     data class RenameRoom(val name: String) : EditorIntent
+    data class UpdateRoom(
+        val roomId: GeometryId,
+        val number: String,
+        val name: String
+    ) : EditorIntent
+    data class ConfirmRoomCreation(
+        val number: String = "",
+        val name: String = ""
+    ) : EditorIntent
+    data object CancelRoomCreation : EditorIntent
     data object DeleteSelected : EditorIntent
     data class MoveSelectedVertex(val xMm: Double, val yMm: Double) : EditorIntent
     data object FitToContent : EditorIntent

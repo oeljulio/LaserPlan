@@ -86,8 +86,8 @@ class EditorViewModelTest {
     }
 
     @Test
-    fun modoHabitacion_sobreParedDeCuadrado_creaHabitacionConAreaEsperada() {
-        val w1 = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(100.0, 0.0), 100.0)
+    fun modoHabitacion_toqueInteriorPrevisualizaYConfirmaConAreaEsperada() {
+        FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(100.0, 0.0), 100.0)
         FloorPlan.createWallAt(model, Point2D(100.0, 0.0), Point2D(100.0, 100.0), 100.0)
         FloorPlan.createWallAt(model, Point2D(100.0, 100.0), Point2D(0.0, 100.0), 100.0)
         FloorPlan.createWallAt(model, Point2D(0.0, 100.0), Point2D(0.0, 0.0), 100.0)
@@ -101,13 +101,19 @@ class EditorViewModelTest {
 
         send(EditorIntent.SetMode(EditorMode.ROOM))
 
-        // Punto medio de la primera pared: world (50, 0) -> screen (505, 500)
-        send(EditorIntent.Tap(ScreenPoint(505.0, 500.0)))
+        // Toque interior: world (50, 50).
+        val interior = state().viewport.worldToScreen(Point2D(50.0, 50.0))
+        send(EditorIntent.Tap(interior))
+        assertNotNull(state().roomCreationPreview)
+        assertEquals(0, state().planSnapshot.values.count { it is RoomElement })
+
+        send(EditorIntent.ConfirmRoomCreation())
 
         val rooms = state().planSnapshot.values.filterIsInstance<RoomElement>()
         assertEquals(1, rooms.size)
         val room = rooms.first()
-        assertEquals("Habitación 1", room.name)
+        assertEquals("Área 1", room.name)
+        assertEquals("001", room.number)
         // Área = 100mm x 100mm = 10000 mm² = 0.01 m²
         assertEquals(0.01, room.areaM2(), 0.001)
         assertTrue(state().selection is Selection.Room)

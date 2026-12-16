@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -76,6 +78,8 @@ import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomElement
+import com.personal.laserplan.geometry.RoomFaceCandidate
+import com.personal.laserplan.geometry.RoomListing
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallJoinGeometry
@@ -333,6 +337,7 @@ fun EditorScreen(
 
                 drawGrid(this, viewport, state.gridMm, state.gridEnabled)
                 drawRooms(this, viewport, modelSnapshot)
+                drawRoomCreationPreview(this, viewport, state.roomCreationPreview)
                 drawWalls(this, viewport, joinGeometry)
                 drawOpenings(this, viewport, modelSnapshot)
                 drawCircles(this, viewport, modelSnapshot)
@@ -344,7 +349,7 @@ fun EditorScreen(
                 drawSnapIndicators(this, viewport, modelSnapshot, state, textMeasurer)
                 drawSelectionHighlight(this, viewport, modelSnapshot, state.selection, joinGeometry)
                 drawGrips(this, viewport, modelSnapshot, state)
-                drawLabels(this, viewport, modelSnapshot, textMeasurer)
+                drawLabels(this, viewport, modelSnapshot, textMeasurer, state.roomListings)
             }
 
             // Lupa táctil durante dibujo o arrastre de vértice.
@@ -378,6 +383,11 @@ fun EditorScreen(
                 ) {
                     drawGrid(this, loupeViewport, state.gridMm, state.gridEnabled)
                     drawRooms(this, loupeViewport, state.planSnapshot)
+                    drawRoomCreationPreview(
+                        this,
+                        loupeViewport,
+                        state.roomCreationPreview
+                    )
                     drawWalls(this, loupeViewport, joinGeometry)
                     drawOpenings(this, loupeViewport, state.planSnapshot)
                     drawCircles(this, loupeViewport, state.planSnapshot)
@@ -453,7 +463,11 @@ fun EditorScreen(
             }
         }
 
-        if (state.isDraftActive || state.selection != Selection.None) {
+        if (state.isDraftActive ||
+            state.selection != Selection.None ||
+            state.roomCreationPreview != null ||
+            state.toolCategory == ToolCategory.LISTINGS
+        ) {
             HorizontalDivider()
             SelectionPanel(
                 state = state,
@@ -777,6 +791,7 @@ private fun BottomToolBar(
                         onLongPress = { tooltip = "Medir distancia" }
                     )
                 }
+                ToolCategory.LISTINGS -> Unit
             }
         }
         tooltip?.let { label ->
@@ -830,6 +845,7 @@ private fun categorySymbol(category: ToolCategory): String = when (category) {
     ToolCategory.ELEMENTS -> "◫"
     ToolCategory.EDITING -> "⚒"
     ToolCategory.MEASUREMENT -> "↔"
+    ToolCategory.LISTINGS -> "≡"
 }
 
 private fun categoryForMode(mode: EditorMode): ToolCategory? = when (mode) {
@@ -854,6 +870,13 @@ private fun SelectionPanel(
     ) {
         if (state.isDraftActive) {
             DraftPanel(state = state, onIntent = onIntent)
+        } else if (state.roomCreationPreview != null) {
+            RoomCreationPanel(state = state, onIntent = onIntent)
+        } else if (state.toolCategory == ToolCategory.LISTINGS) {
+            RoomsListPanel(
+                listings = state.roomListings,
+                onIntent = onIntent
+            )
         } else {
             when (selection) {
                 is Selection.Vertex -> VertexPanel(
@@ -1228,6 +1251,7 @@ private fun RoomPanel(
     onRequestDelete: () -> Unit
 ) {
     val room = modelSnapshot[roomId] as? RoomElement ?: return
+    var number by remember(roomId, room.number) { mutableStateOf(room.number) }
     var name by remember(roomId, room.name) { mutableStateOf(room.name) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -1240,6 +1264,14 @@ private fun RoomPanel(
             Text("Habitación", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(6.dp))
             OutlinedTextField(
+                value = number,
+                onValueChange = { number = it },
+                label = { Text("Número") },
+                singleLine = true,
+                modifier = Modifier.width(90.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text("Nombre") },
@@ -1247,8 +1279,10 @@ private fun RoomPanel(
                 modifier = Modifier.width(150.dp)
             )
             Spacer(modifier = Modifier.width(4.dp))
-            TextButton(onClick = { onIntent(EditorIntent.RenameRoom(name)) }) {
-                Text("Renombrar")
+            TextButton(onClick = {
+                onIntent(EditorIntent.UpdateRoom(room.id, number, name))
+            }) {
+                Text("Guardar")
             }
             OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
         }
@@ -1262,6 +1296,128 @@ private fun RoomPanel(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+@Composable
+private fun RoomCreationPanel(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
+    val preview = state.roomCreationPreview ?: return
+    var number by remember(preview) { mutableStateOf("") }
+    var name by remember(preview) { mutableStateOf("") }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = String.format(
+                Locale.ROOT,
+                "Nueva habitación · Superficie: %.2f m² · Perímetro: %.2f m",
+                preview.areaM2(),
+                preview.perimeterM()
+            ),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = number,
+                onValueChange = { number = it },
+                label = { Text("Número (opcional)") },
+                singleLine = true,
+                modifier = Modifier.width(130.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nombre (opcional)") },
+                singleLine = true,
+                modifier = Modifier.width(160.dp)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Button(onClick = {
+                onIntent(EditorIntent.ConfirmRoomCreation(number, name))
+            }) {
+                Text("Confirmar")
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedButton(onClick = { onIntent(EditorIntent.CancelRoomCreation) }) {
+                Text("Cancelar")
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomsListPanel(
+    listings: List<RoomListing>,
+    onIntent: (EditorIntent) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 240.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text("Listados de habitaciones", fontWeight = FontWeight.Bold)
+        if (listings.isEmpty()) {
+            Text(
+                text = "No hay habitaciones creadas",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        for (listing in listings) {
+            key(listing.roomId.value) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    var number by remember(listing.roomId, listing.number) {
+                        mutableStateOf(listing.number)
+                    }
+                    var name by remember(listing.roomId, listing.name) {
+                        mutableStateOf(listing.name)
+                    }
+                    OutlinedTextField(
+                        value = number,
+                        onValueChange = { number = it },
+                        label = { Text("Número") },
+                        singleLine = true,
+                        modifier = Modifier.width(90.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    OutlinedTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        label = { Text("Nombre") },
+                        singleLine = true,
+                        modifier = Modifier.width(150.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    TextButton(onClick = {
+                        onIntent(EditorIntent.UpdateRoom(listing.roomId, number, name))
+                    }) {
+                        Text("Guardar")
+                    }
+                    Text(
+                        text = String.format(
+                            Locale.ROOT,
+                            "%.2f m²",
+                            listing.areaM2
+                        ),
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1323,10 +1479,17 @@ private fun drawLabels(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    roomListings: List<RoomListing> = emptyList()
 ) {
     val style = TextStyle(fontSize = 11.sp, color = Color(0xFF37474F))
+    val roomStyle = TextStyle(
+        fontSize = 14.sp,
+        color = Color(0xFF1A237E),
+        fontWeight = FontWeight.Bold
+    )
     val bounds = viewport.visibleWorldBounds()
+    val listingsById = roomListings.associateBy { it.roomId }
 
     for (element in modelSnapshot.values) {
         when (element) {
@@ -1346,15 +1509,14 @@ private fun drawLabels(
             }
 
             is RoomElement -> {
-                if (element.outline.isEmpty()) continue
-                val cx = element.outline.sumOf { it.x } / element.outline.size
-                val cy = element.outline.sumOf { it.y } / element.outline.size
-                val center = Point2D(cx, cy)
+                if (element.outline.isEmpty() || element.number.isBlank()) continue
+                val center = listingsById[element.id]?.labelPointMm
+                    ?: runCatching { element.labelPointMm() }.getOrNull()
+                    ?: continue
                 if (!isPointInBounds(center, bounds)) continue
-                val text = "${element.name}  " +
-                    String.format(Locale.ROOT, "%.1f", element.areaM2()) + " m²"
+                val text = element.number
                 val screen = viewport.worldToScreen(center)
-                val layout = measurer.measure(text, style)
+                val layout = measurer.measure(text, roomStyle)
                 canvas.drawText(
                     textMeasurer = measurer,
                     text = text,
@@ -1362,7 +1524,7 @@ private fun drawLabels(
                         screen.x.toFloat() - layout.size.width / 2f,
                         screen.y.toFloat() - layout.size.height / 2f
                     ),
-                    style = style
+                    style = roomStyle
                 )
             }
 
@@ -1422,6 +1584,26 @@ private fun drawGrid(
             strokeWidth = 1f
         )
     }
+}
+
+private fun drawRoomCreationPreview(
+    canvas: DrawScope,
+    viewport: Viewport,
+    preview: RoomFaceCandidate?
+) {
+    if (preview == null || preview.outline.size < 3) return
+    val path = Path().apply {
+        addPolygonToPath(this, preview.outline, viewport)
+    }
+    canvas.drawPath(
+        path = path,
+        color = Color(0x5581C784)
+    )
+    canvas.drawPath(
+        path = path,
+        color = Color(0xFF2E7D32),
+        style = Stroke(width = 3f)
+    )
 }
 
 private fun drawRooms(

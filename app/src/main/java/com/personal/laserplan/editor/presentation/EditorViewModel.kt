@@ -10,13 +10,14 @@ import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.editor.application.AddOpeningUseCase
 import com.personal.laserplan.editor.application.CreateCircleUseCase
 import com.personal.laserplan.editor.application.CreateRectangleUseCase
-import com.personal.laserplan.editor.application.CreateRoomFromWallUseCase
+import com.personal.laserplan.editor.application.CreateRoomFromPointUseCase
 import com.personal.laserplan.editor.application.CreateWallBetweenUseCase
 import com.personal.laserplan.editor.application.DeleteElementUseCase
 import com.personal.laserplan.editor.application.EditHistory
 import com.personal.laserplan.editor.application.EditRecorder
 import com.personal.laserplan.editor.application.FlipOpeningFaceUseCase
 import com.personal.laserplan.editor.application.MoveVertexUseCase
+import com.personal.laserplan.editor.application.PreviewRoomAtUseCase
 import com.personal.laserplan.editor.application.RedoUseCase
 import com.personal.laserplan.editor.application.RenameRoomUseCase
 import com.personal.laserplan.editor.application.SetCircleCenterUseCase
@@ -30,11 +31,13 @@ import com.personal.laserplan.editor.application.SetWallLengthUseCase
 import com.personal.laserplan.editor.application.SetWallPositionUseCase
 import com.personal.laserplan.editor.application.SetWallThicknessUseCase
 import com.personal.laserplan.editor.application.UndoUseCase
+import com.personal.laserplan.editor.application.UpdateRoomUseCase
 import com.personal.laserplan.editor.toSelection
 import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.OpeningType
@@ -86,7 +89,8 @@ class EditorViewModel(
     private val createWallBetweenUseCase = CreateWallBetweenUseCase(model, recorder)
     private val createRectangleUseCase = CreateRectangleUseCase(model, recorder)
     private val createCircleUseCase = CreateCircleUseCase(model, recorder)
-    private val createRoomUseCase = CreateRoomFromWallUseCase(model, recorder)
+    private val previewRoomAtUseCase = PreviewRoomAtUseCase(model)
+    private val createRoomUseCase = CreateRoomFromPointUseCase(model, recorder)
     private val addOpeningUseCase = AddOpeningUseCase(model, recorder)
     private val moveVertexUseCase = MoveVertexUseCase(model, recorder)
     private val setWallThicknessUseCase = SetWallThicknessUseCase(model, recorder)
@@ -101,6 +105,7 @@ class EditorViewModel(
     private val setCircleRadiusUseCase = SetCircleRadiusUseCase(model, recorder)
     private val setCircleCenterUseCase = SetCircleCenterUseCase(model, recorder)
     private val renameRoomUseCase = RenameRoomUseCase(model, recorder)
+    private val updateRoomUseCase = UpdateRoomUseCase(model, recorder)
     private val deleteElementUseCase = DeleteElementUseCase(model, recorder)
     private val undoUseCase = UndoUseCase(history)
     private val redoUseCase = RedoUseCase(history)
@@ -112,6 +117,7 @@ class EditorViewModel(
 
     private val _uiState = MutableStateFlow(
         EditorUiState(
+            roomListings = FloorPlan.roomListings(initialWallJoin.snapshot),
             planSnapshot = initialWallJoin.snapshot,
             planRevision = initialWallJoin.revision,
             wallJoinResult = initialWallJoin.result,
@@ -132,7 +138,13 @@ class EditorViewModel(
             when (intent) {
                 is EditorIntent.SetCanvasSize -> setCanvasSize(intent.widthPx, intent.heightPx)
                 is EditorIntent.SetMode -> setMode(intent.mode)
-                is EditorIntent.SetToolCategory -> update { it.copy(toolCategory = intent.category) }
+                is EditorIntent.SetToolCategory -> update {
+                    it.copy(
+                        toolCategory = intent.category,
+                        roomCreationPreview = null,
+                        roomCreationPoint = null
+                    )
+                }
                 is EditorIntent.SetSelection -> update { it.copy(selection = intent.selection) }
                 is EditorIntent.ReportError -> update {
                     it.copy(errorMessage = intent.message)
@@ -170,6 +182,11 @@ class EditorViewModel(
                 is EditorIntent.SetCircleCenter ->
                     applyCircleCenter(intent.xMm, intent.yMm)
                 is EditorIntent.RenameRoom -> renameRoom(intent.name)
+                is EditorIntent.UpdateRoom ->
+                    updateRoom(intent.roomId, intent.number, intent.name)
+                is EditorIntent.ConfirmRoomCreation ->
+                    confirmRoomCreation(intent.number, intent.name)
+                EditorIntent.CancelRoomCreation -> cancelRoomCreation()
                 EditorIntent.DeleteSelected -> deleteSelected()
                 is EditorIntent.MoveSelectedVertex ->
                     moveSelectedVertex(intent.xMm, intent.yMm)
@@ -209,6 +226,7 @@ class EditorViewModel(
         val normalizedSelection = normalizeSelection(base.selection, snapshot)
         _uiState.value = base.copy(
             selection = normalizedSelection,
+            roomListings = FloorPlan.roomListings(snapshot),
             planSnapshot = snapshot,
             planRevision = joined.revision,
             wallJoinResult = joined.result,
@@ -871,30 +889,73 @@ class EditorViewModel(
     }
 
     private fun handleRoomTap(world: Point2D) {
-        val current = _uiState.value
-        val selection = HitTester.hit(
-            model,
-            world,
-            InteractionTolerances.HIT_TOLERANCE_MM,
-            current.wallJoinResult
-        ).toSelection()
-
-        if (selection !is Selection.Wall) {
-            update { it.copy(errorMessage = "Toque una pared para crear una habitación") }
+        val candidate = try {
+            previewRoomAtUseCase(world)
+        } catch (e: Exception) {
+            update {
+                it.copy(
+                    roomCreationPreview = null,
+                    roomCreationPoint = null,
+                    selection = Selection.None,
+                    statusMessage = null,
+                    errorMessage = e.message ?: "No se pudo detectar una habitación"
+                )
+            }
             return
         }
+        update {
+            it.clearedDraft().copy(
+                roomCreationPreview = candidate,
+                roomCreationPoint = world,
+                selection = Selection.None,
+                statusMessage = String.format(
+                    Locale.ROOT,
+                    "Habitación candidata: %.2f m² · %.2f m",
+                    candidate.areaM2(),
+                    candidate.perimeterM()
+                ),
+                errorMessage = null
+            )
+        }
+    }
 
-        val roomId = createRoomUseCase(
-            selection.id,
-            "Habitación ${current.roomCounter}"
-        )
+    private fun confirmRoomCreation(number: String, name: String) {
+        val current = _uiState.value
+        val point = current.roomCreationPoint
+        if (current.roomCreationPreview == null || point == null) {
+            update { it.copy(errorMessage = "No hay una habitación en previsualización") }
+            return
+        }
+        val roomId = createRoomUseCase(point, number, name)
         refresh {
-            it.copy(
+            it.clearedDraft().copy(
+                roomCreationPreview = null,
+                roomCreationPoint = null,
                 selection = Selection.Room(roomId),
-                roomCounter = current.roomCounter + 1,
-                wallChainStart = null,
+                statusMessage = "Habitación creada",
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun cancelRoomCreation() {
+        if (_uiState.value.roomCreationPreview == null) return
+        update {
+            it.copy(
+                roomCreationPreview = null,
+                roomCreationPoint = null,
                 statusMessage = null,
                 errorMessage = null
+            )
+        }
+    }
+
+    private fun updateRoom(roomId: GeometryId, number: String, name: String) {
+        updateRoomUseCase(roomId, number, name)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = "Habitación actualizada"
             )
         }
     }
@@ -1239,5 +1300,7 @@ private fun EditorUiState.clearedDraft(): EditorUiState = copy(
     draftLengthMm = null,
     draftAngleDeg = null,
     snapCandidate = null,
-    previewIntersections = emptyList()
+    previewIntersections = emptyList(),
+    roomCreationPreview = null,
+    roomCreationPoint = null
 )

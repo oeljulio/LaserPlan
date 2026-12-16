@@ -1034,6 +1034,122 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - **Pendiente:** prueba física en dispositivo Android; no fusionar a `main`, ni
   tags/releases.
 
+## Habitaciones por toque interior y Listados (2026-12-16, rama `raw-union-candidate`)
+- **Estado:** implementado en el worktree local
+  `/tmp/opencode/LaserPlan-raw-union-candidate` sobre la rama
+  `raw-union-candidate`; cambios locales sin commit ni push (pendiente de
+  autorización expresa para publicar y ejecutar CI oficial). No se tocaron
+  `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros
+  worktrees; sin merge, tag ni release.
+- **1. Creación por toque interior sobre cara topológica exacta:**
+  - **Causa raíz:** `EditorViewModel.handleRoomTap` seleccionaba una pared por
+    hit-test y `CreateRoomFromWallUseCase` usaba `LoopFinder` para inferir un
+    ciclo, de modo que la creación dependía de proximidad/selección de pared y
+    no de la cara cerrada que contiene el punto.
+  - **Solución:** `RoomFaceFinder` recorre las caras de la red con
+    `PlanarFaceTraversal` y localiza la cara acotada CCW que contiene
+    estrictamente el punto; exige aristas y vértices únicos, polígono simple y
+    ausencia de vértices interiores ajenos (islas, puentes o huecos). Rechaza
+    puntos exteriores, sobre pared o vértice, cadenas abiertas, caras no simples
+    o ambiguas y caras ya ocupadas por una habitación (`sameWallSet`, punto
+    interior o etiqueta candidata dentro de una habitación existente).
+    `FloorPlan.previewRoomAt` devuelve `RoomFaceCandidate` sin mutar el modelo;
+    el ViewModel mantiene `roomCreationPreview`/`roomCreationPoint`, el canvas
+    dibuja la cara candidata y el panel permite confirmar o cancelar. La
+    confirmación `FloorPlan.createRoomFromPoint` abre una transacción desde el
+    snapshot candidato, vuelve a detectar la cara, valida y confirma
+    atómicamente; un conflicto concurrente se rechaza por optimistic locking.
+    No se usan paredes, vértices ni huecos de forma destructiva: las paredes
+    compartidas se conservan sin duplicar geometría.
+  - **Pruebas:** `RoomCreationTest` cubre rectángulo, puntos exterior/pared/
+    vértice, cadena abierta, duplicado, isla interior y puente interior;
+    habitaciones contiguas con unión T y hueco en la pared compartida; cruz
+    (4 cuadrantes, 16 m²) y oblicua/diagonal (dos triángulos de 6 m²); forma
+    irregular en L; y creación concurrente en la misma cara (solo confirma una
+    transacción) en `EditAtomicityConcurrencyTest`.
+- **2. Identificación y 3. Posición de la etiqueta:**
+  - `RoomElement` conserva el `GeometryId` interno estable y añade `number`
+    visible editable; `name` sigue siendo editable. El número se normaliza
+    (`"1"` -> `"001"`, `"010"` conserva tres dígitos) y `TopologyValidation`
+    rechaza números vacíos o duplicados entre habitaciones (comparación sin
+    distinguir mayúsculas).
+  - `RoomLabelPlacement.labelPointMm` calcula el centro de la mayor esfera
+    inscrita (pole of inaccessibility, polylabel determinista con rejilla,
+    cola de prioridad, precisión relativa y respaldo interior) para que el
+    número quede dentro y visualmente centrado incluso en formas cóncavas, en U
+    o estrechas; nunca asume que el centroide esté dentro. `RoomElement`
+    expone `labelPointMm()` derivado del contorno; `RoomListing` agrega
+    `roomId`, `number`, `name`, `areaM2`, `perimeterM` y `labelPointMm`.
+    `EditorViewModel` recalcula `roomListings` en cada `refresh`, por lo que la
+    etiqueta se actualiza al mover vértices, editar longitudes, ampliar o
+    deshacer/rehacer. En el plano `drawLabels` dibuja únicamente el número de
+    habitación en ese punto (se elimina nombre/superficie del lienzo).
+  - **Pruebas:** `RoomCreationTest` verifica L, U, corredor estrecho, etiqueta
+    estrictamente interior, rechazo del centroide de vértices fuera del
+    polígono y recálculo tras mover un vértice; `RoomListingsEditorTest`
+    verifica el recálculo en el ViewModel y la conservación con Undo/Redo.
+- **4. Numeración y nombres automáticos/edición:**
+  - `RoomNaming.nextAvailableNumber` toma el mayor número numérico existente y
+    avanza al siguiente libre, por lo que eliminar habitaciones no renumera las
+    existentes ni provoca colisiones. Nombres automáticos usan `"Área N"` libre
+    (`defaultNameForNumber` mantiene correspondencia con el número cuando es
+    numérico). La confirmación admite número y nombre opcionales; si ambos se
+    dejan vacíos se asignan automáticamente. `FloorPlan.updateRoom` y
+    `UpdateRoomUseCase` editan ambos campos conservando identidad, paredes y
+    contorno; `RenameRoomUseCase` delega conservando el número. Los cambios se
+    registran como deltas de `RoomElement` en `EditRecorder`/`EditHistory`.
+  - **Pruebas:** `RoomCreationTest.numeracionNombresAutomaticosDuplicadosYEdicionAtomica`
+    (001/Área 1, 002/Área 2, 003/Área 3; borrar 002 conserva 001/003; nueva
+    004/Área 4; duplicado `"1"` rechazado; `"10"` -> `"010"`/`"Salón"`; edición
+    a `"011"`/`"Cocina"`; rechazo de duplicado/vacíos; listados ordenados con
+    superficie y perímetro). `RoomListingsEditorTest` cubre creación, edición,
+    duplicados, `RenameRoom`, Undo/Redo y rechazo atómico.
+- **5. Listados en la barra inferior:**
+  - `ToolCategory` añade `LISTINGS("Listados")` y la barra inferior lo muestra
+    junto a las categorías existentes (símbolo `≡`, `contentDescription`
+    "Listados"). `RoomsListPanel` lista todas las habitaciones ordenadas por
+    número, nombre e identidad con campos editables de número y nombre y acción
+    "Guardar" (`UpdateRoom`); `RoomPanel` permite editar ambos campos.
+    `EditorUiState.roomListings` expone el listado derivado para la UI y futuros
+    listados de superficies/perímetros/PDF sin almacenar datos duplicados.
+  - **Pruebas:** `RoomListingsEditorTest` cubre el estado `LISTINGS`, el orden de
+    los listados, la edición y los errores sin mutación del modelo.
+- **6. Integridad, persistencia y límites:**
+  - Se mantienen paredes compartidas, vértices, huecos, contornos derivados,
+    validación completa (`validatePlan`), transacciones atómicas y Undo/Redo
+    mediante deltas. `EditorScreen` fue verificado sintácticamente con
+    compilación Kotlin hasta la fase de generación de código Compose (plugin
+    Compose no disponible en el compilador manual local).
+  - **Persistencia:** el repositorio sigue sin persistencia local (F6
+    pendiente según `docs/PLAN_EDITOR_2D.md`); no se añadieron dependencias ni
+    almacenamiento ficticio. El modelo deja número/nombre/identidad/contorno en
+    `RoomElement` y `RoomListing` derivado, preparado para el futuro esquema
+    versionado.
+- **Verificación local (diagnóstica, no oficial):** compilación manual con
+  Kotlin 2.5.0 + JTS 1.20.0 + JUnit 4.13.2: **276/276 pruebas de `:geometry`
+  correctas** y **106/106 pruebas de `:app` correctas**; `git diff --check`
+  correcto. Gradle local no se ejecutó (falta `platforms/android-37.2`); la
+  evidencia oficial será la ejecución CI tras autorización y publicación.
+- **Auditoría independiente Nemotron 3.5 Super VL 120B:** **APTO**, sin
+  defectos bloqueantes en geometría, numeración/nombres, atomicidad, Undo/Redo,
+  arquitectura Clean/MVVM, independencia de `:geometry`, compatibilidad de API
+  ni pruebas. Observaciones no bloqueantes registradas: (i)
+  `RoomFaceFinder.hasInteriorForeignVertex` inspecciona vértices interiores y
+  la comprobación de arista/vértice único y simplicidad cubre los puentes
+  ordinarios, pero no hay invariante adicional para un puente que toque el
+  borde en un vértice existente (caso extremo); (ii) `expandRoomAcrossDeletedWall`
+  conserva `interiorPointOf` con respaldo para polígonos muy cóncavos (afecta
+  solo a la ampliación al borrar pared, no a la creación por toque); (iii)
+  `RoomNaming.nextAvailableNumber` usa un bucle sin cota teórica; (iv) la
+  persistencia local F6 sigue pendiente; (v) validación física en dispositivo
+  y revisión legal de licencias JTS pendientes. No se consideró necesario
+  modificar código adicional tras el dictamen.
+- **CI oficial y APK Debug:** pendientes de publicar y ejecutar tras la
+  autorización expresa recibida para commit y push únicamente a
+  `raw-union-candidate`; no se modificó `main`, ni se crearon tags o releases.
+- **Pendiente:** ejecutar CI oficial y verificar APK Debug/SHA-256; persistencia
+  local F6; prueba física en dispositivo Android.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.

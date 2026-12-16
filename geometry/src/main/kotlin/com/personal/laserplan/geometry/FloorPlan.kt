@@ -317,7 +317,8 @@ object FloorPlan {
                 name = roomName,
                 wallIds = wallIds.toList(),
                 outline = outline,
-                layerId = layerId
+                layerId = layerId,
+                number = RoomNaming.nextAvailableNumber(working.elements)
             )
         }
 
@@ -579,7 +580,8 @@ object FloorPlan {
         model: GeometryModel,
         wallIds: List<GeometryId>,
         name: String,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        number: String? = null
     ): GeometryId {
         if (wallIds.size < 3) {
             throw TransactionException("Se necesitan al menos 3 paredes para una habitación")
@@ -612,14 +614,30 @@ object FloorPlan {
         if (area <= 0) {
             throw TransactionException("El contorno de la habitación tiene área cero")
         }
+        val snapshot = model.snapshot()
+        val finalNumber = if (number.isNullOrBlank()) {
+            RoomNaming.nextAvailableNumber(snapshot)
+        } else {
+            RoomNaming.normalizeNumber(number)
+        }
+        if (finalNumber.isBlank()) {
+            throw InvalidGeometryException("El número de la habitación no puede estar vacío")
+        }
+        if (RoomNaming.isNumberUsed(snapshot, finalNumber)) {
+            throw InvalidGeometryException("El número de habitación '$finalNumber' ya está en uso")
+        }
+        if (name.isBlank()) {
+            throw InvalidGeometryException("El nombre de la habitación no puede estar vacío")
+        }
 
         val roomId = GeometryId.generate()
         val room = RoomElement(
             id = roomId,
-            name = name,
+            name = name.trim(),
             wallIds = wallIds,
             outline = outline,
-            layerId = layerId
+            layerId = layerId,
+            number = finalNumber
         )
 
         val tx = model.beginTransaction()
@@ -629,6 +647,141 @@ object FloorPlan {
 
         return roomId
     }
+
+    /**
+     * Devuelve la cara topológica cerrada que contiene estrictamente [point]
+     * como candidata a habitación, sin modificar el modelo.
+     *
+     * Rechaza puntos exteriores, sobre paredes, en caras abiertas, no simples,
+     * ambiguas o ya ocupadas por una habitación existente.
+     */
+    fun previewRoomAt(
+        model: GeometryModel,
+        point: Point2D
+    ): RoomFaceCandidate = RoomFaceFinder.find(model.snapshot(), point)
+
+    /**
+     * Crea una habitación a partir de un toque interior en [point],
+     * detectando la cara topológica cerrada exacta que lo contiene.
+     *
+     * Si [number] o [name] quedan vacíos se asignan automáticamente el
+     * siguiente número disponible ("001", "002", ...) y un nombre
+     * "Área N" libre. La operación es atómica, valida el plano completo y
+     * conserva las paredes compartidas sin duplicar geometría.
+     */
+    fun createRoomFromPoint(
+        model: GeometryModel,
+        point: Point2D,
+        number: String = "",
+        name: String = "",
+        layerId: LayerId? = null
+    ): GeometryId {
+        val tx = model.beginTransaction()
+        try {
+            val snapshot = tx.preview()
+            val candidate = RoomFaceFinder.find(snapshot, point)
+            val finalNumber = if (number.isBlank()) {
+                RoomNaming.nextAvailableNumber(snapshot)
+            } else {
+                RoomNaming.normalizeNumber(number)
+            }
+            if (finalNumber.isBlank()) {
+                throw InvalidGeometryException("El número de la habitación no puede estar vacío")
+            }
+            if (RoomNaming.isNumberUsed(snapshot, finalNumber)) {
+                throw InvalidGeometryException("El número de habitación '$finalNumber' ya está en uso")
+            }
+            val finalName = if (name.isBlank()) {
+                RoomNaming.defaultNameForNumber(snapshot, finalNumber)
+            } else {
+                name.trim()
+            }
+            if (finalName.isBlank()) {
+                throw InvalidGeometryException("El nombre de la habitación no puede estar vacío")
+            }
+            val roomId = GeometryId.generate()
+            val room = RoomElement(
+                id = roomId,
+                name = finalName,
+                wallIds = candidate.wallIds,
+                outline = candidate.outline,
+                layerId = layerId,
+                number = finalNumber
+            )
+            tx.applyChange(room)
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+            return roomId
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por el fallo de validación.
+            }
+            throw e
+        }
+    }
+
+    /**
+     * Actualiza de forma atómica número y nombre de una habitación existente,
+     * conservando su identidad, paredes, contorno y propiedades derivadas.
+     */
+    fun updateRoom(
+        model: GeometryModel,
+        roomId: GeometryId,
+        number: String,
+        name: String
+    ): RoomElement {
+        val snapshot = model.snapshot()
+        val room = snapshot[roomId] as? RoomElement
+            ?: throw ElementNotFoundException(roomId)
+        val normalizedNumber = RoomNaming.normalizeNumber(number)
+        if (normalizedNumber.isBlank()) {
+            throw InvalidGeometryException("El número de la habitación no puede estar vacío")
+        }
+        if (RoomNaming.isNumberUsed(snapshot, normalizedNumber, excludingRoomId = roomId)) {
+            throw InvalidGeometryException(
+                "El número de habitación '$normalizedNumber' ya está en uso"
+            )
+        }
+        val trimmedName = name.trim()
+        if (trimmedName.isBlank()) {
+            throw InvalidGeometryException("El nombre de la habitación no puede estar vacío")
+        }
+        val updated = room.copy(number = normalizedNumber, name = trimmedName)
+        if (updated == room) return room
+        val tx = model.beginTransaction()
+        try {
+            tx.applyChange(updated)
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por el fallo de validación.
+            }
+            throw e
+        }
+        return updated
+    }
+
+    /**
+     * Listado derivado de habitaciones, ordenado por número visible, nombre e
+     * identidad. Preparado para superficies, perímetros y exportación futura.
+     */
+    fun roomListings(
+        elements: Map<GeometryId, GeometryElement>
+    ): List<RoomListing> = elements.values
+        .filterIsInstance<RoomElement>()
+        .map { it.listing() }
+        .sortedWith(
+            compareBy<RoomListing>(
+                { it.number },
+                { it.name },
+                { it.roomId.value }
+            )
+        )
 
     /**
      * Elimina una habitación sin eliminar sus paredes ni modificar otras

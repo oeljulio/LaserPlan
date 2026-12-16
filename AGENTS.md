@@ -175,6 +175,31 @@ Funciones previstas:
 - Las habitaciones (`RoomElement`) referencian paredes ordenadas y guardan un
   contorno derivado validado. Se permite recorrer cada pared en sentido inverso,
   de modo que dos habitaciones adyacentes comparten la misma pared.
+- La creación de una habitación parte de un toque en un punto interior estricto:
+  se detecta la cara topológica cerrada exacta mediante el recorrido
+  determinista de caras (`PlanarFaceTraversal`), se previsualiza y se confirma.
+  No se usa proximidad visual a paredes ni selección por pared. Se rechazan
+  regiones abiertas, caras no simples (puentes, huecos o islas interiores),
+  regiones ambiguas y caras ya ocupadas por otra habitación. La confirmación es
+  atómica y no modifica paredes, vértices, huecos ni habitaciones existentes.
+- Cada habitación conserva su `GeometryId` interno estable y añade un número
+  visible editable (formato preferente de tres dígitos, "001", "002", ...) y un
+  nombre editable. El número es único en el plano; si al crear se dejan vacíos
+  el número y/o el nombre se asignan automáticamente el siguiente número
+  disponible y un nombre "Área N" libre. Eliminar habitaciones nunca renumera
+  las existentes. Editar número o nombre conserva identidad, paredes, contorno
+  y propiedades derivadas, y se registra como delta reversible de Undo/Redo.
+- En el lienzo la habitación muestra únicamente su número, situado en un punto
+  interior derivado del contorno mediante el centro de la mayor esfera inscrita
+  (pole of inaccessibility, `RoomLabelPlacement`), nunca asumiendo que el
+  centroide geométrico esté dentro. La posición se recalcula al cambiar la
+  geometría y no se almacena como segunda fuente de verdad. `RoomListing` expone
+  número, nombre, superficie, perímetro y punto de etiqueta derivados para
+  futuros listados y exportación PDF.
+- La barra inferior incluye la categoría "Listados", que muestra todas las
+  habitaciones y permite editar número y nombre. El modelo es solo en memoria:
+  la persistencia local sigue siendo F6 (pendiente); cualquier esquema futuro
+  debe conservar identidad, número, nombre, paredes y contorno validados.
 - El área se calcula por la fórmula del cordelero sobre el contorno, en mm².
 - Los cuadrados y rectángulos son rectángulos; no existe una entidad Square.
 - Las operaciones de creación, movimiento y edición son atómicas: transacción,

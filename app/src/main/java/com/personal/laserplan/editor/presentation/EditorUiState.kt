@@ -7,6 +7,8 @@ import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.RoomFaceCandidate
+import com.personal.laserplan.geometry.RoomListing
 import com.personal.laserplan.geometry.WallJoinResult
 import com.personal.laserplan.geometry.edit.PlanIntersection
 import com.personal.laserplan.geometry.edit.SnapCandidate
@@ -50,6 +52,9 @@ data class EditorUiState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val roomCounter: Int = 1,
+    val roomCreationPreview: RoomFaceCandidate? = null,
+    val roomCreationPoint: Point2D? = null,
+    val roomListings: List<RoomListing> = emptyList(),
     val planSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
     val planRevision: Long = 0L,
     val wallJoinResult: WallJoinResult? = null,
