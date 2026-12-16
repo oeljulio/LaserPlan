@@ -696,11 +696,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   en dispositivo Android; no fusionado a `main`, sin tags ni releases.
 
 ## Corrección de uniones oblicuas RAW_UNION (2026-12-15, rama `raw-union-candidate`)
-- **Estado:** implementado en el worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate`, **sin commit, sin push, sin
-  fusionar a `main`, sin tag ni release**; no se tocaron `main`, backups ni
-  otros worktrees. Solo cambia geometría derivada y pruebas; no se modifican
-  ejes, longitudes, espesores, alturas, IDs, habitaciones, huecos ni historial.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`
+  (commit `e9368f9af56b61c171c5658c71b8f085b894cd7b`, push
+  `bc687a5..e9368f9`), **sin fusionar a `main`, sin tag ni release**; no se
+  tocaron `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni
+  otros worktrees. Solo cambia geometría derivada, pruebas y documentación; no
+  se modifican ejes, longitudes, espesores, alturas, IDs, habitaciones, huecos
+  ni historial.
 - **Causa raíz:** `WallJoinGeometry.lCornerEndpointExtensions` solo extendía
   perfiles cuando el ángulo agudo era 90°±1° y usaba `t_otra / (2·sinθ)`. Para
   uniones oblicuas no había tratamiento: los perfiles terminaban con cap
@@ -742,15 +744,36 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - **Verificación local (diagnóstica, no oficial):** compilación con Kotlin
   2.5.0 + JTS 1.20.0 de `:geometry` y ejecución JUnit 4.13.2 de toda la suite:
   **239/239 pruebas de `:geometry` correctas**; **99/99 pruebas de `:app`
-  correctas**. `git diff --check` correcto. No se ejecutó CI oficial ni Gradle
-  local (el SDK local carece de `platforms/android-37.2`).
+  correctas**. `git diff --check` correcto. Gradle local no se ejecutó (el SDK
+  local carece de `platforms/android-37.2`).
+- **Verificación oficial CI (run `49680682181`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-16T00:09:18Z–00:14:05Z), commit verificado
+  `e9368f9af56b61c171c5658c71b8f085b894cd7b`, conclusión `success`, job
+  `153028846832` "Build, tests and APK" (4m43s). Pasos
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug` y `Upload debug APK` correctos (`BUILD SUCCESSFUL in
+  4m 17s`); sin fallos. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/49680682181
+- **Artefacto `LaserPlan-debug` (run `49680682181`):** ID `16945794184`
+  (13.416.890 bytes en API; digest zip
+  `sha256:f13fb604193c0924499caeba80ff4aba0187ce03617301c456c5c4182cba215e`,
+  creado 2026-12-16T00:14:02Z, no expirado). Descargado con
+  `gh run download`: `app-debug.apk` 13.910.133 bytes, SHA-256
+  `c4b7182c2ff2056a7116528fa645130d7bc80ba85baf76007148ed0b7efb8050`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado como Android Debug
+  (esquema v2); incluye los 4 assets `assets/third_party/` de licencias/avisos
+  JTS 1.20.0.
 - **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes demostrados en la
   construcción P/Q, orientaciones, ángulos/espesores, preservación y pruebas;
   señaló como no bloqueante la falta de validación conjunta de ingletes en
   ambos extremos, que se comprobó como defecto real en una pared corta
   (ancho 150 < espesor 200 devolvía fallback) y se corrigió con la guardia
-  iterativa y el test correspondiente. Queda pendiente la ejecución CI oficial
-  y la validación física en dispositivo Android.
+  iterativa y el test correspondiente. Revisión final de solo lectura del
+  commit `e9368f9`, CI, artefacto y APK: **APTO**, sin defectos demostrados y
+  con evidencia coherente. Queda pendiente la validación física en dispositivo
+  Android.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
