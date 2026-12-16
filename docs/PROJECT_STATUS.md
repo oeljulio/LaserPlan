@@ -776,12 +776,13 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   Android.
 
 ## Corrección de unión de tres paredes en Y invertida (2026-12-16, rama `raw-union-candidate`)
-- **Estado:** implementado y verificado localmente en el worktree
-  `/tmp/opencode/LaserPlan-raw-union-candidate` sobre `f986bad`; pendiente de
-  commit, push y CI oficial en esta misma sesión, **sin merge a `main`, tag ni
-  release**; no se tocaron `main`, backups ni otros worktrees. Solo cambia
-  geometría derivada, adaptador JTS interno y pruebas; no se modifican ejes,
-  longitudes, espesores, alturas, IDs, habitaciones, huecos ni historial.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`
+  (commit `4b6181473d2d134d602f98f07b2bbedff1bf2c04`, push
+  `f986bad..4b61814`), **sin merge a `main`, tag ni release**; no se tocaron
+  `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros
+  worktrees. Solo cambia geometría derivada, adaptador JTS interno, pruebas y
+  documentación; no se modifican ejes, longitudes, espesores, alturas, IDs,
+  habitaciones, huecos ni historial.
 - **Causa raíz:** `WallJoinResolver.cornerEndpointMiters` solo aplicaba ingletes
   P–Q a vértices con exactamente dos paredes (`incident.size == 2`). En vértices
   con tres o más paredes se unían los perfiles rectangulares crudos con cap
@@ -844,7 +845,25 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   9 esquinas exteriores limpias sin V ni fallback en el overlay flotante por
   defecto; con rejilla 0.1, la Y invertida en eje y la Y oblicua del test no
   presentan fallos de partición. `git diff --check` correcto.
-- **Limitación residual (no oficial):** con rejilla fija gruesa (p. ej. 0.1 mm),
+- **Verificación oficial CI (run `49761746306`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-16T09:15:07Z–09:21:22Z), commit verificado
+  `4b6181473d2d134d602f98f07b2bbedff1bf2c04`, conclusión `success`, job
+  `153298117714` "Build, tests and APK" (6m10s). Pasos `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y
+  `Upload debug APK` correctos (`BUILD SUCCESSFUL in 5m 38s`); sin fallos.
+  URL: https://github.com/oeljulio/LaserPlan/actions/runs/49761746306
+- **Artefacto `LaserPlan-debug` (run `49761746306`):** ID `16982135931`
+  (13.421.042 bytes en API; digest zip
+  `sha256:dc2a6de2af96181ee81fe9a19328ded8ac047e39731372c152b71136b84a0194`,
+  creado 2026-12-16T09:21:18Z, expira 2026-12-30T09:21:17Z). Descargado con
+  `gh run download`: `app-debug.apk` 13.910.133 bytes, SHA-256
+  `e833b0c6f5eba088e0c98401035c721416c3b10049b0878e9b1316a3c0481d72`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado como Android Debug
+  (esquema v2); incluye los 4 assets `assets/third_party/` de licencias/avisos
+  JTS 1.20.0.
+- **Limitación residual:** con rejilla fija gruesa (p. ej. 0.1 mm),
   algunos vértices de tres paredes con ángulos arbitrarios y sin rellenos (p.
   ej. 0°/100°/240° con espesor 200) aún pueden devolver
   `INVALID_OUTPUT_GEOMETRY` por discrepancia de partición (≈8 mm²) debido a la
@@ -867,8 +886,8 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   estrictas; la limitación residual de rejilla gruesa fija es aceptable como
   modo opcional con fallback explícito. Se añadió la prueba de fallback
   determinista para ese caso residual.
-- **Pendiente:** commit, push y CI oficial en esta sesión, y prueba física en
-  dispositivo Android; no fusionar a `main`, ni tags/releases.
+- **Pendiente:** prueba física en dispositivo Android; no fusionar a `main`, ni
+  tags/releases.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
