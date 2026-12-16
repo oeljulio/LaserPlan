@@ -103,11 +103,19 @@ Funciones previstas:
   ángulo y los espesores; el corte solo se aplica si queda dentro de la
   longitud real de ambas paredes (extensión individual `< L` y suma de cortes
   en una pared `≤ L`), cubre giros convexos y cóncavos y preserva el área de
-  cada perfil sin modificar ejes, longitudes, espesores ni IDs. T, cruz, Y
-  (más de dos paredes), continuaciones colineales y casos casi paralelos donde
-  el inglete excede la longitud conservan la unión directa de perfiles. No
-  implementa NOMINAL_SUM global, ingletes constructivos generales fuera de esta
-  intersección, biseles ni prioridades de materiales en el modelo básico.
+  cada perfil sin modificar ejes, longitudes, espesores ni IDs. En vértices con
+  tres o más paredes visibles y huecos angulares en `(0, 180°)`, para cada par
+  angular adyacente se calcula la intersección de sus caras exteriores: si cae
+  detrás del extremo real de una pared (`t < 0`) y dentro de su longitud, se
+  añade a esa pared un relleno triangular local `V–C–P` (sin recortar ni
+  prolongar el resto del perfil) que cierra la muesca/cuadro cortado del vértice
+  (p. ej. Y invertida con espesores desiguales); los propietarios y huecos se
+  recalculan sobre esa unión. T, continuaciones colineales, huecos angulares
+  `≥ 180°`, casos casi paralelos donde el inglete excede la longitud y cualquier
+  vértice con la intersección fuera de la longitud real conservan la unión
+  directa de perfiles. No implementa NOMINAL_SUM global, ingletes constructivos
+  generales fuera de esta intersección, biseles ni prioridades de materiales en
+  el modelo básico.
 - La selección de una pared resalta únicamente los segmentos de la frontera
   visible de la unión atribuidos a su `wallId`
   (`WallJoinGeometry.boundarySegmentsForWall`); nunca redibuja el perfil crudo
@@ -119,7 +127,14 @@ Funciones previstas:
 - JTS 1.20.0 se encapsula exclusivamente en un adaptador interno de
   `:geometry`; ningún tipo JTS puede exponerse fuera de `:geometry`. El control
   de precisión, validez geométrica, errores y overlay se concentra en el
-  adaptador.
+  adaptador. Los rellenos triangulares se unen al perfil de su pared antes del
+  overlay y de la partición. Con `precisionGridMm` fijo, cada perfil se
+  reconcilia con la unión mediante la misma rejilla antes de repartir
+  propietarios (claims recortados), manteniendo sin cambios las tolerancias de
+  partición. Una rejilla fija gruesa puede devolver `INVALID_OUTPUT_GEOMETRY` y
+  fallback determinista en vértices oblicuos arbitrarios por la
+  no-asociatividad del snap-rounding de JTS; el overlay flotante por defecto
+  (`precisionGridMm = null`) es el modo robusto.
 - Cada pared visible conserva su `wallId` y una región propietaria única; las
   regiones no se solapan y su unión coincide con la unión booleana de perfiles.
   El orden provisional sin prioridades es espesor descendente, longitud

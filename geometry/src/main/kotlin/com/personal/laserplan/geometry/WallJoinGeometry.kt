@@ -3,7 +3,9 @@ package com.personal.laserplan.geometry
 import com.personal.laserplan.geometry.jts.JtsOverlayAdapter
 import com.personal.laserplan.geometry.jts.OverlayOutcome
 import java.util.Locale
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.min
 
 /**
@@ -227,6 +229,11 @@ sealed interface WallJoinResult {
  *   por la intersección de las caras exteriores (válida solo si el corte cabe
  *   dentro de la longitud de ambas paredes), cerrando la esquina convexa y la
  *   cóncava sin prolongar perfiles más allá de los extremos reales.
+ * - En vértices con tres o más paredes visibles y huecos angulares en (0, π),
+ *   los pares adyacentes completan con triángulos locales las muescas que
+ *   quedarían expuestas cuando la intersección de caras exteriores cae detrás
+ *   de un extremo real; T/continuaciones colineales y huecos ≥ π conservan la
+ *   unión directa.
  * - No implementa NOMINAL_SUM global, ingletes constructivos generales,
  *   biseles ni prioridades de materiales.
  */
@@ -328,6 +335,7 @@ object WallJoinResolver {
             .sortedBy { it.id.value }
 
         val endpointMiters = cornerEndpointMiters(visibleWalls)
+        val fillerProfiles = multiWallFillerProfiles(visibleWalls)
         val profilesById = LinkedHashMap<GeometryId, List<Point2D>>()
         for (wall in visibleWalls) {
             profilesById[wall.id] = rawWallProfile(wall, endpointMiters[wall.id])
@@ -359,7 +367,11 @@ object WallJoinResolver {
             orderedProfiles.add(wall.id to profile)
         }
 
-        val overlayOutcome = JtsOverlayAdapter.resolve(orderedProfiles, options.precisionGridMm)
+        val overlayOutcome = JtsOverlayAdapter.resolve(
+            orderedProfiles,
+            options.precisionGridMm,
+            fillerProfiles
+        )
         if (overlayOutcome is OverlayOutcome.Failure) {
             val diagnostic = WallJoinDiagnostic(
                 code = overlayOutcome.code,
@@ -608,9 +620,10 @@ object WallJoinResolver {
      * de cada perfil rectangular original. Si una pared recibiría inglete en
      * ambos extremos y los cortes se solapan (`|t_start| + |t_end| > L`), se
      * descartan esas esquinas para no producir perfiles inválidos ni recortar
-     * la pared más allá de su longitud real. Vértices con T, cruz, Y (más de
-     * dos paredes) o colineales no se alteran. El modelo, IDs, medidas y
-     * propietarios no cambian.
+     * la pared más allá de su longitud real. Este cálculo P-Q solo se aplica a
+     * vértices con exactamente dos paredes; los de tres o más se tratan en
+     * `multiWallFillerProfiles` y los colineales no se alteran. El modelo, IDs,
+     * medidas y propietarios no cambian.
      */
     private fun cornerEndpointMiters(
         walls: List<WallElement>
@@ -745,6 +758,142 @@ object WallJoinResolver {
             }
         }
         return result
+    }
+
+    /**
+     * En vértices con tres o más paredes visibles, el cap cuadrado de cada
+     * pared puede quedar expuesto cuando la intersección de las caras
+     * exteriores del par angular adyacente cae detrás de un extremo real
+     * (`t < 0`), produciendo escalones/muescas en el vértice. Para cada par
+     * adyacente con hueco angular en (0, π) se calcula esa intersección `P`:
+     * si queda detrás de una pared, se añade a su perfil el triángulo local
+     * `V–C–P` (V vértice, C esquina del cap en la cara que mira al hueco), que
+     * rellena solo la muesca sin recortar ni prolongar el resto del perfil.
+     * Pares colineales o con hueco angular ≥ 180° (T/continuaciones) y
+     * vértices con la intersección fuera de la longitud real conservan la
+     * unión directa ya validada.
+     */
+    private fun multiWallFillerProfiles(
+        walls: List<WallElement>
+    ): Map<GeometryId, List<List<Point2D>>> {
+        val incidentByVertex = LinkedHashMap<GeometryId, MutableList<WallElement>>()
+        for (wall in walls) {
+            incidentByVertex.getOrPut(wall.startVertexId) { ArrayList() }.add(wall)
+            incidentByVertex.getOrPut(wall.endVertexId) { ArrayList() }.add(wall)
+        }
+        val fillers = LinkedHashMap<GeometryId, MutableList<List<Point2D>>>()
+        for ((vertexId, incident) in incidentByVertex) {
+            if (incident.size <= 2) continue
+            val vertexFillers = vertexFillerProfiles(vertexId, incident)
+            for ((wallId, triangle) in vertexFillers) {
+                fillers.getOrPut(wallId) { ArrayList() }.add(triangle)
+            }
+        }
+        return fillers
+    }
+
+    private fun vertexFillerProfiles(
+        vertexId: GeometryId,
+        incident: List<WallElement>
+    ): List<Pair<GeometryId, List<Point2D>>> {
+        val endpoints = ArrayList<CornerEndpoint>(incident.size)
+        for (wall in incident) {
+            val endpoint = endpointAt(wall, vertexId) ?: return emptyList()
+            endpoints.add(endpoint)
+        }
+        if (endpoints.map { it.wall.id }.toSet().size != endpoints.size) return emptyList()
+        val vertex = endpoints[0].position
+        if (endpoints.any {
+                it.position.distanceTo(vertex) >
+                    GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+            }
+        ) {
+            return emptyList()
+        }
+        val sorted = endpoints.sortedWith(
+            compareBy<CornerEndpoint>(
+                {
+                    val angle = atan2(it.outgoing.y, it.outgoing.x)
+                    if (angle < 0.0) angle + 2.0 * PI else angle
+                },
+                { it.wall.id.value }
+            )
+        )
+        val fillers = ArrayList<Pair<GeometryId, List<Point2D>>>()
+        val minimumAngle = 1e-6
+        for (index in sorted.indices) {
+            val a = sorted[index]
+            val b = sorted[(index + 1) % sorted.size]
+            val denominator = cross(a.outgoing, b.outgoing)
+            val dot = a.outgoing.x * b.outgoing.x + a.outgoing.y * b.outgoing.y
+            var gap = atan2(denominator, dot)
+            if (gap < 0.0) gap += 2.0 * PI
+            // T/continuaciones colineales (π), rayos solapados o huecos
+            // reflexivos (≥ π) conservan la unión directa ya validada.
+            if (gap <= minimumAngle || gap >= PI - minimumAngle) return emptyList()
+            if (!denominator.isFinite() ||
+                denominator <= GeometryTolerances.GEOMETRIC_EPSILON
+            ) {
+                return emptyList()
+            }
+            val halfA = a.wall.thicknessMm / 2.0
+            val halfB = b.wall.thicknessMm / 2.0
+            // Caras que miran al sector entre ambas direcciones salientes:
+            // izquierda de A y derecha de B.
+            val faceNormalA = Point2D(-a.outgoing.y, a.outgoing.x)
+            val faceNormalB = Point2D(b.outgoing.y, -b.outgoing.x)
+            val offsetA = Point2D(faceNormalA.x * halfA, faceNormalA.y * halfA)
+            val offsetB = Point2D(faceNormalB.x * halfB, faceNormalB.y * halfB)
+            val delta = Point2D(offsetB.x - offsetA.x, offsetB.y - offsetA.y)
+            val tA = cross(delta, b.outgoing) / denominator
+            val tB = cross(delta, a.outgoing) / denominator
+            if (!tA.isFinite() || !tB.isFinite()) return emptyList()
+            val extensionA = tA < -GeometryTolerances.GEOMETRIC_EPSILON
+            val extensionB = tB < -GeometryTolerances.GEOMETRIC_EPSILON
+            if (extensionA &&
+                abs(tA) >= a.lengthMm - GeometryTolerances.GEOMETRIC_EPSILON
+            ) {
+                return emptyList()
+            }
+            if (extensionB &&
+                abs(tB) >= b.lengthMm - GeometryTolerances.GEOMETRIC_EPSILON
+            ) {
+                return emptyList()
+            }
+            if (!extensionA && !extensionB) continue
+            val point = Point2D(
+                vertex.x + offsetA.x + a.outgoing.x * tA,
+                vertex.y + offsetA.y + a.outgoing.y * tA
+            )
+            if (!point.x.isFinite() || !point.y.isFinite()) return emptyList()
+            if (extensionA) {
+                val triangle = listOf(
+                    vertex,
+                    Point2D(vertex.x + offsetA.x, vertex.y + offsetA.y),
+                    point
+                )
+                if (PlanGeometry.polygonAreaMm2(triangle) <=
+                    GeometryTolerances.GEOMETRIC_EPSILON
+                ) {
+                    return emptyList()
+                }
+                fillers.add(a.wall.id to triangle)
+            }
+            if (extensionB) {
+                val triangle = listOf(
+                    vertex,
+                    Point2D(vertex.x + offsetB.x, vertex.y + offsetB.y),
+                    point
+                )
+                if (PlanGeometry.polygonAreaMm2(triangle) <=
+                    GeometryTolerances.GEOMETRIC_EPSILON
+                ) {
+                    return emptyList()
+                }
+                fillers.add(b.wall.id to triangle)
+            }
+        }
+        return fillers
     }
 
     private fun endpointAt(

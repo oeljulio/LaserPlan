@@ -2,7 +2,9 @@ package com.personal.laserplan.geometry
 
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -159,6 +161,74 @@ class WallJoinGeometryTest {
                     )
                 }
             }
+        }
+    }
+
+    private fun pruneCollinearCorners(points: List<Point2D>): List<Point2D> {
+        var current = points
+        var changed = true
+        while (changed && current.size > 3) {
+            changed = false
+            val next = ArrayList<Point2D>(current.size)
+            for (i in current.indices) {
+                val a = current[(i - 1 + current.size) % current.size]
+                val b = current[i]
+                val c = current[(i + 1) % current.size]
+                val abx = b.x - a.x
+                val aby = b.y - a.y
+                val bcx = c.x - b.x
+                val bcy = c.y - b.y
+                val crossValue = abx * bcy - aby * bcx
+                val dotValue = abx * bcx + aby * bcy
+                val scale = max(
+                    1.0,
+                    sqrt((abx * abx + aby * aby) * (bcx * bcx + bcy * bcy))
+                )
+                if (abs(crossValue) <= 1e-6 * scale && dotValue >= 0.0) {
+                    changed = true
+                } else {
+                    next.add(b)
+                }
+            }
+            if (next.size < 3) break
+            current = next
+        }
+        return current
+    }
+
+    private fun assertCleanThreeWallVertex(
+        geometry: WallJoinGeometry,
+        vertex: Point2D,
+        wallIds: Collection<GeometryId>
+    ): List<Point2D> {
+        assertBoundaryLoopsClosedAndSimple(geometry)
+        assertTrue(geometry.diagnostics.isEmpty())
+        assertEquals(1, geometry.boundaryLoops.size)
+        val loop = geometry.boundaryLoops.single()
+        assertFalse(loop.isHole)
+        assertTrue(loop.wallIds.containsAll(wallIds))
+        assertTrue(
+            loop.points.none {
+                it.distanceTo(vertex) <= GeometryTolerances.GEOMETRIC_EPSILON
+            },
+            "El eje del vértice no debe quedar expuesto como muesca o cuadro cortado"
+        )
+        val corners = pruneCollinearCorners(loop.points)
+        assertEquals(9, corners.size, "Tres paredes deben dejar 9 esquinas exteriores limpias")
+        assertTrue(geometry.outlines.all { it.polygons.isNotEmpty() && it.areaMm2() > 0.0 })
+        return corners
+    }
+
+    private fun assertCornersMatch(
+        expected: List<Point2D>,
+        actual: List<Point2D>,
+        toleranceMm: Double = 0.25
+    ) {
+        for (point in expected) {
+            assertTrue(
+                actual.any { it.distanceTo(point) <= toleranceMm },
+                "Falta la esquina $point en el contorno limpio"
+            )
         }
     }
 
@@ -359,6 +429,236 @@ class WallJoinGeometryTest {
         assertInvariants(snapshot, geometry)
         assertEquals(662_195.8, geometry.unionAreaMm2!!, 0.5)
         assertEquals(1, geometry.boundaryLoops.size)
+    }
+
+    @Test
+    fun yInvertidaConEspesoresDesigualesCierraVerticeSinCuadroCortado() {
+        val cases = listOf(
+            listOf(200.0, 100.0, 100.0, 475_857.9),
+            listOf(100.0, 200.0, 200.0, 588_357.9),
+            listOf(200.0, 150.0, 150.0, 588_786.8)
+        )
+        for (case in cases) {
+            val stemT = case[0]
+            val leftT = case[1]
+            val rightT = case[2]
+            val expectedArea = case[3]
+            val model = GeometryModel()
+            val center = Point2D(0.0, 0.0)
+            val stemId = FloorPlan.createWallAt(model, center, polar(1200.0, 90.0), stemT)
+            val leftId = FloorPlan.createWallAt(model, center, polar(1200.0, 225.0), leftT)
+            val rightId = FloorPlan.createWallAt(model, center, polar(1200.0, 315.0), rightT)
+            val snapshot = model.snapshot()
+            val original = LinkedHashMap(snapshot)
+            val geometry = resolveSuccess(snapshot)
+            assertInvariants(snapshot, geometry)
+            val corners = assertCleanThreeWallVertex(
+                geometry,
+                center,
+                listOf(stemId, leftId, rightId)
+            )
+            assertEquals(expectedArea, geometry.unionAreaMm2!!, 0.5)
+            assertEquals(expectedArea, geometry.totalAreaMm2, 0.5)
+            if (stemT == 200.0 && leftT == 100.0 && rightT == 100.0) {
+                assertCornersMatch(
+                    listOf(
+                        Point2D(100.0, -29.289),
+                        Point2D(-100.0, -29.289),
+                        Point2D(0.0, -70.711)
+                    ),
+                    corners
+                )
+            }
+            val gridGeometry = resolveSuccess(
+                snapshot,
+                WallJoinOptions(precisionGridMm = 0.1)
+            )
+            assertInvariants(snapshot, gridGeometry)
+            assertCleanThreeWallVertex(
+                gridGeometry,
+                center,
+                listOf(stemId, leftId, rightId)
+            )
+            assertEquals(original, snapshot)
+        }
+    }
+
+    @Test
+    fun yInvertidaAngulosEspesoresOrientacionesYReflejoConservanContorno() {
+        val rays = listOf(
+            Triple(1300.0, 95.0, 250.0),
+            Triple(1100.0, 220.0, 100.0),
+            Triple(900.0, 325.0, 175.0)
+        )
+        fun build(
+            vertex: Point2D,
+            transform: (Point2D) -> Point2D,
+            reverse: (Int) -> Boolean,
+            order: List<Int>
+        ): Pair<GeometryModel, Map<Int, GeometryId>> {
+            val model = GeometryModel()
+            val transformedVertex = transform(vertex)
+            val ids = LinkedHashMap<Int, GeometryId>()
+            for (index in order) {
+                val ray = rays[index]
+                val far = transform(polar(ray.first, ray.second))
+                val start = if (reverse(index)) far else transformedVertex
+                val end = if (reverse(index)) transformedVertex else far
+                ids[index] = FloorPlan.createWallAt(model, start, end, ray.third)
+            }
+            return model to ids
+        }
+
+        val center = Point2D(0.0, 0.0)
+        val (baselineModel, baselineIds) = build(center, { it }, { false }, listOf(0, 1, 2))
+        val baselineSnapshot = baselineModel.snapshot()
+        val baseline = resolveSuccess(baselineSnapshot)
+        assertInvariants(baselineSnapshot, baseline)
+        val baselineCorners = assertCleanThreeWallVertex(
+            baseline,
+            center,
+            baselineIds.values
+        )
+
+        val (reversedModel, reversedIds) = build(center, { it }, { true }, listOf(2, 0, 1))
+        val reversedSnapshot = reversedModel.snapshot()
+        val reversed = resolveSuccess(reversedSnapshot)
+        assertInvariants(reversedSnapshot, reversed)
+        val reversedCorners = assertCleanThreeWallVertex(
+            reversed,
+            center,
+            reversedIds.values
+        )
+        assertEquals(baseline.unionAreaMm2!!, reversed.unionAreaMm2!!, 0.5)
+        assertCornersMatch(baselineCorners, reversedCorners)
+
+        val transform: (Point2D) -> Point2D = { p ->
+            Point2D(-p.x + 400.0, p.y - 250.0)
+        }
+        val transformedCenter = transform(center)
+        val (reflectedModel, reflectedIds) = build(
+            center,
+            transform,
+            { it == 0 || it == 2 },
+            listOf(1, 2, 0)
+        )
+        val reflectedSnapshot = reflectedModel.snapshot()
+        val reflected = resolveSuccess(reflectedSnapshot)
+        assertInvariants(reflectedSnapshot, reflected)
+        val reflectedCorners = assertCleanThreeWallVertex(
+            reflected,
+            transformedCenter,
+            reflectedIds.values
+        )
+        assertEquals(baseline.unionAreaMm2!!, reflected.unionAreaMm2!!, 0.5)
+        assertCornersMatch(
+            baselineCorners.map(transform),
+            reflectedCorners
+        )
+    }
+
+    @Test
+    fun verticeOblicuoTresParedesConRejillaGrusaDevuelveFallbackExplicito() {
+        val model = GeometryModel()
+        val center = Point2D(0.0, 0.0)
+        val ids = listOf(
+            FloorPlan.createWallAt(model, center, polar(1200.0, 0.0), 200.0),
+            FloorPlan.createWallAt(model, center, polar(1000.0, 100.0), 200.0),
+            FloorPlan.createWallAt(model, center, polar(1400.0, 240.0), 200.0)
+        )
+        val snapshot = model.snapshot()
+        val original = LinkedHashMap(snapshot)
+        val floating = resolveSuccess(snapshot)
+        assertInvariants(snapshot, floating)
+        assertCleanThreeWallVertex(floating, center, ids)
+        val result = WallJoinResolver.resolve(
+            snapshot,
+            WallJoinOptions(precisionGridMm = 0.1)
+        )
+        assertTrue(result is WallJoinResult.Failure)
+        val failure = result as WallJoinResult.Failure
+        assertTrue(
+            failure.diagnostics.any {
+                it.code == WallJoinDiagnosticCode.INVALID_OUTPUT_GEOMETRY
+            }
+        )
+        assertTrue(failure.fallback.isFallback)
+        assertTrue(failure.fallback.unionAreaMm2 == null)
+        assertEquals(original, snapshot)
+    }
+
+    @Test
+    fun yInvertidaConservaHuecosYAtribucionTrasInvertirEjes() {
+        val model = GeometryModel()
+        val center = Point2D(0.0, 0.0)
+        val stemId = FloorPlan.createWallAt(model, center, polar(1200.0, 90.0), 200.0)
+        val leftId = FloorPlan.createWallAt(model, center, polar(1200.0, 225.0), 100.0)
+        val rightId = FloorPlan.createWallAt(model, center, polar(1200.0, 315.0), 100.0)
+        val openingId = FloorPlan.addOpening(
+            model,
+            stemId,
+            OpeningType.DOOR,
+            500.0,
+            300.0,
+            2100.0,
+            WallFace.LEFT
+        )
+        val snapshot = model.snapshot()
+        val original = LinkedHashMap(snapshot)
+        val baseline = resolveSuccess(snapshot)
+        assertInvariants(snapshot, baseline)
+        assertCleanThreeWallVertex(baseline, center, listOf(stemId, leftId, rightId))
+        assertTrue(baseline.diagnostics.isEmpty())
+
+        val wallElements = snapshot.values.filterIsInstance<WallElement>().associateBy { it.id }
+        val reversed = LinkedHashMap<GeometryId, GeometryElement>()
+        for ((id, element) in snapshot.entries.reversed()) {
+            reversed[id] = when (element) {
+                is WallElement -> element.copy(
+                    startVertexId = element.endVertexId,
+                    endVertexId = element.startVertexId,
+                    axis = Segment(element.axis.end, element.axis.start)
+                )
+                is WallOpeningElement -> {
+                    val wall = wallElements.getValue(element.wallId)
+                    val reversedWall = wall.copy(
+                        startVertexId = wall.endVertexId,
+                        endVertexId = wall.startVertexId,
+                        axis = Segment(wall.axis.end, wall.axis.start)
+                    )
+                    val newOffset = reversedWall.lengthMm -
+                        element.offsetFromStartMm - element.widthMm
+                    element.copy(
+                        offsetFromStartMm = newOffset,
+                        placement = PlanGeometry.openingSpan(
+                            reversedWall,
+                            newOffset,
+                            element.widthMm
+                        ),
+                        referenceFace = if (element.referenceFace == WallFace.LEFT) {
+                            WallFace.RIGHT
+                        } else {
+                            WallFace.LEFT
+                        }
+                    )
+                }
+                else -> element
+            }
+        }
+        val reversedGeometry = resolveSuccess(reversed)
+        assertInvariants(reversed, reversedGeometry)
+        assertCleanThreeWallVertex(
+            reversedGeometry,
+            center,
+            listOf(stemId, leftId, rightId)
+        )
+        assertTrue(reversedGeometry.diagnostics.isEmpty())
+        assertEquals(baseline.unionAreaMm2!!, reversedGeometry.unionAreaMm2!!, 0.5)
+        assertEquals(baseline.totalAreaMm2, reversedGeometry.totalAreaMm2, 0.5)
+        val reversedOpening = reversed.getValue(openingId) as WallOpeningElement
+        assertEquals(OpeningType.DOOR, reversedOpening.type)
+        assertEquals(WallFace.RIGHT, reversedOpening.referenceFace)
+        assertEquals(original, snapshot)
     }
 
     @Test

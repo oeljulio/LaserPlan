@@ -775,6 +775,101 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   con evidencia coherente. Queda pendiente la validación física en dispositivo
   Android.
 
+## Corrección de unión de tres paredes en Y invertida (2026-12-16, rama `raw-union-candidate`)
+- **Estado:** implementado y verificado localmente en el worktree
+  `/tmp/opencode/LaserPlan-raw-union-candidate` sobre `f986bad`; pendiente de
+  commit, push y CI oficial en esta misma sesión, **sin merge a `main`, tag ni
+  release**; no se tocaron `main`, backups ni otros worktrees. Solo cambia
+  geometría derivada, adaptador JTS interno y pruebas; no se modifican ejes,
+  longitudes, espesores, alturas, IDs, habitaciones, huecos ni historial.
+- **Causa raíz:** `WallJoinResolver.cornerEndpointMiters` solo aplicaba ingletes
+  P–Q a vértices con exactamente dos paredes (`incident.size == 2`). En vértices
+  con tres o más paredes se unían los perfiles rectangulares crudos con cap
+  cuadrado en V. En una Y invertida con espesores/ángulos desiguales, la
+  intersección de las caras exteriores de un par angular adyacente puede caer
+  detrás del extremo real de una pared (`t < 0`: p. ej. tallo 200 y ramas 100
+  dan P=(±100,−29,29), o tallo 100 y ramas 200 dan P=(±50,91,42)). El cap
+  cuadrado queda entonces expuesto entre lado y tapa y JTS dibuja un escalón o
+  muesca en el vértice (el "cuadro cortado" reportado; 10–11 vértices en lugar
+  de los 9 exteriores limpios). La Y simétrica de espesor igual ya era limpia
+  (9 vértices, sin pasar por V).
+- **Solución:** `multiWallFillerProfiles` / `vertexFillerProfiles` ordenan las
+  direcciones salientes de cada vértice con tres o más paredes visibles. Para
+  cada par adyacente con hueco angular en `(0, π)` calculan `P` como
+  intersección de la cara izquierda de A y la cara derecha de B (las que miran
+  al sector). Si `t < 0` para una pared y `|t| < L − eps`, se añade a su perfil
+  un relleno triangular local `V–C–P` (C = esquina del cap en esa cara), sin
+  recortar ni prolongar el resto del perfil; pares colineales o con hueco ≥180°
+  (T, continuaciones), intersecciones fuera de longitud y vértices inválidos
+  conservan la unión directa. `JtsOverlayAdapter.resolve` admite ahora rellenos
+  por pared, los reduce con la rejilla de precisión si existe y los une al perfil
+  antes del overlay y de la partición de propietarios; el cálculo de dueños,
+  atribución, contornos, huecos y habitaciones no cambia. L, T, cruz, Y
+  simétrica, oblicuas existentes y paredes cortas conservan su comportamiento
+  validado.
+- **Corrección del fallo con `precisionGridMm = 0.1`:** con rejilla fija, JTS
+  (`OverlayNG`/`UnaryUnionNG`) aplica snap-rounding no asociativo; al redondear
+  por separado perfiles y rellenos, aristas casi coincidentes (p. ej. el punto
+  `P` del relleno redondeado a `y=-29,3` frente a la cara de rama redondeada
+  que pasa por `y≈-29,2`) generaban micro-huecos/solapes y la unión no sumaba
+  igual que las diferencias secuenciales (Δ≈1,77 mm²), devolviendo
+  `INVALID_OUTPUT_GEOMETRY` y fallback. Ahora, solo cuando hay rejilla fija,
+  cada perfil se reconcilia con la unión calculada mediante la misma rejilla
+  (`intersección` y recorte a componente poligonal con `polygonalOnly`), y la
+  atribución usa esos dominios recortados como claims de prioridad. No se
+  debilitan `PARTITION_ABS_EPS`/`PARTITION_REL_EPS`, validaciones ni prioridad;
+  el camino flotante por defecto no cambia. La Y invertida objeto del fallo
+  (200/100/100, 100/200/200, 200/150/150 y Y oblicua del test) completa con
+  rejilla 0.1 y partición exacta.
+- **Pruebas añadidas:** `yInvertidaConEspesoresDesigualesCierraVerticeSinCuadroCortado`
+  (tallo/ramas 200/100/100, 100/200/200 y 200/150/150; área, 9 esquinas tras
+  podar colineales, sin V en contorno, propietarios no vacíos y snapshot
+  intacto; además repite con `precisionGridMm = 0.1` comprobando Success,
+  invariantes, 9 esquinas, ausencia de diagnósticos y snapshot intacto),
+  `yInvertidaAngulosEspesoresOrientacionesYReflejoConservanContorno`
+  (ángulos 95°/220°/325°, espesores 250/100/175, longitudes asimétricas,
+  inversión de ejes, permutación de orden y reflexión+traslación) y
+  `yInvertidaConservaHuecosYAtribucionTrasInvertirEjes` (hueco en tallo y ejes
+  invertidos) y
+  `verticeOblicuoTresParedesConRejillaGrusaDevuelveFallbackExplicito`
+  (vértice 0°/100°/240° con espesor 200: overlay flotante limpio de 9 esquinas
+  y, con rejilla 0.1, `Failure` con diagnóstico `INVALID_OUTPUT_GEOMETRY` y
+  fallback determinista sin modificar el modelo). Se comprueban contorno
+  cerrado/simple, atribución a las tres paredes, invariantes de propietarios y
+  ausencia de diagnósticos.
+- **Verificación local (diagnóstica, no oficial):** compilación manual con
+  Kotlin 2.5.0 + JTS 1.20.0 y JUnit 4.13.2: **243/243 pruebas de `:geometry`
+  correctas** y **99/99 pruebas de `:app` correctas**. Barrido adicional de 343
+  combinaciones de espesores en Y invertida (50–400 mm) más ángulos/permutaciones:
+  9 esquinas exteriores limpias sin V ni fallback en el overlay flotante por
+  defecto; con rejilla 0.1, la Y invertida en eje y la Y oblicua del test no
+  presentan fallos de partición. `git diff --check` correcto.
+- **Limitación residual (no oficial):** con rejilla fija gruesa (p. ej. 0.1 mm),
+  algunos vértices de tres paredes con ángulos arbitrarios y sin rellenos (p.
+  ej. 0°/100°/240° con espesor 200) aún pueden devolver
+  `INVALID_OUTPUT_GEOMETRY` por discrepancia de partición (≈8 mm²) debido a la
+  no-asociatividad del snap-rounding de JTS; el motor devuelve fallback
+  determinista y explícito sin modificar el modelo. No afecta al overlay
+  flotante por defecto (`precisionGridMm = null`) ni a la Y invertida corregida.
+- **Auditoría Nemotron 3.5 Super VL 120B (corrección Y):** **APTO** para la
+  corrección de vértices con ≥3 paredes (Y invertida), sin defectos
+  bloqueantes. Confirmó la corrección del orden angular, caras que miran al
+  sector, P/t, relleno local V–C–P y la preservación de L, T, cruz, Y simétrica,
+  oblicuas, paredes cortas, habitaciones/huecos, IDs, ejes y espesores.
+  Observaciones no bloqueantes: vértices de 4+ paredes con un hueco ≥180°
+  abortan el relleno de todo el vértice (fuera del alcance de Y de 3 paredes),
+  limitación residual de rejilla fija gruesa y validación física/Release
+  pendientes.
+- **Auditoría final Nemotron 3.5 Super VL 120B (rejilla fija):** **APTO** para
+  la reconciliación `profile ∩ union` con claims recortados y `polygonalOnly`;
+  sin defectos bloqueantes. Confirmó que preserva prioridad, disjunción y
+  cobertura, que el camino flotante no cambia y que las tolerancias siguen
+  estrictas; la limitación residual de rejilla gruesa fija es aceptable como
+  modo opcional con fallback explícito. Se añadió la prueba de fallback
+  determinista para ese caso residual.
+- **Pendiente:** commit, push y CI oficial en esta sesión, y prueba física en
+  dispositivo Android; no fusionar a `main`, ni tags/releases.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.

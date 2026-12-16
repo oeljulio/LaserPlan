@@ -57,7 +57,8 @@ internal object JtsOverlayAdapter {
 
     fun resolve(
         orderedProfiles: List<Pair<GeometryId, List<Point2D>>>,
-        precisionGridMm: Double?
+        precisionGridMm: Double?,
+        fillerProfiles: Map<GeometryId, List<List<Point2D>>> = emptyMap()
     ): OverlayOutcome {
         if (orderedProfiles.isEmpty()) {
             return OverlayOutcome.Success(
@@ -72,10 +73,42 @@ internal object JtsOverlayAdapter {
                     WallJoinDiagnosticCode.INVALID_INPUT,
                     "Perfil de pared inválido para ${id.value}"
                 )
-                val prepared = if (precisionModel != null) {
+                val preparedParts = ArrayList<Geometry>()
+                val basePrepared = if (precisionModel != null) {
                     GeometryPrecisionReducer.reduce(polygon, precisionModel)
                 } else {
                     polygon
+                }
+                if (!basePrepared.isEmpty && !isValid(basePrepared)) {
+                    return OverlayOutcome.Failure(
+                        WallJoinDiagnosticCode.INVALID_INPUT,
+                        "Perfil de pared inválido para ${id.value} tras aplicar precisión"
+                    )
+                }
+                preparedParts.add(basePrepared)
+                for (filler in fillerProfiles[id].orEmpty()) {
+                    val fillerPolygon = toJtsPolygon(filler)
+                        ?: return OverlayOutcome.Failure(
+                            WallJoinDiagnosticCode.INVALID_INPUT,
+                            "Perfil de pared inválido para ${id.value}"
+                        )
+                    val fillerPrepared = if (precisionModel != null) {
+                        GeometryPrecisionReducer.reduce(fillerPolygon, precisionModel)
+                    } else {
+                        fillerPolygon
+                    }
+                    if (!fillerPrepared.isEmpty && !isValid(fillerPrepared)) {
+                        return OverlayOutcome.Failure(
+                            WallJoinDiagnosticCode.INVALID_INPUT,
+                            "Perfil de pared inválido para ${id.value} tras aplicar precisión"
+                        )
+                    }
+                    preparedParts.add(fillerPrepared)
+                }
+                val prepared = if (preparedParts.size == 1) {
+                    preparedParts[0]
+                } else {
+                    unionGeometry(preparedParts, precisionModel)
                 }
                 if (!prepared.isEmpty && !isValid(prepared)) {
                     return OverlayOutcome.Failure(
@@ -100,16 +133,44 @@ internal object JtsOverlayAdapter {
             // Atribución localizada: cada propietario es su perfil menos la unión
             // de perfiles de mayor orden cuyo envelope intersecta. Es equivalente
             // a la diferencia secuencial global y evita overlays innecesarios.
+            // Con rejilla fija, el redondeo de la unión y de las diferencias
+            // puede separar ligeramente el perfil de la frontera de la unión en
+            // aristas casi coincidentes (p. ej. rellenos triangulares de un
+            // vértice de tres paredes). Reconciliar cada perfil con la unión
+            // mediante la misma rejilla antes de repartirlo garantiza que los
+            // propietarios sean disjuntos y cubran exactamente la unión, sin
+            // relajar la validación de partición.
             val claims = ArrayList<Pair<Geometry, Envelope>>()
             val owners = LinkedHashMap<GeometryId, List<WallPolygon>>()
             for ((id, _) in orderedProfiles) {
                 val profile = profiles[id] ?: continue
-                val profileEnvelope = profile.envelopeInternal
+                val domain = if (precisionModel == null) {
+                    profile
+                } else {
+                    val rawClipped = overlay(profile, union, OverlayNG.INTERSECTION, precisionModel)
+                        ?: return OverlayOutcome.Failure(
+                            WallJoinDiagnosticCode.OVERLAY_FAILED,
+                            "Fallo de overlay al recortar la pared ${id.value} a la unión"
+                        )
+                    val clipped = polygonalOnly(rawClipped)
+                    if (!clipped.isEmpty && !isValid(clipped)) {
+                        return OverlayOutcome.Failure(
+                            WallJoinDiagnosticCode.INVALID_OUTPUT_GEOMETRY,
+                            "La región de ${id.value} recortada a la unión no es válida"
+                        )
+                    }
+                    if (clipped.isEmpty) {
+                        owners[id] = emptyList()
+                        continue
+                    }
+                    clipped
+                }
+                val profileEnvelope = domain.envelopeInternal
                 val higher = claims
                     .filter { it.second.intersects(profileEnvelope) }
                     .map { it.first }
                 val ownerGeometry = if (higher.isEmpty()) {
-                    profile
+                    domain
                 } else {
                     val claim = unionGeometry(higher, precisionModel)
                     if (!claim.isEmpty && !isValid(claim)) {
@@ -118,7 +179,7 @@ internal object JtsOverlayAdapter {
                             "La reclamación de mayor prioridad no es válida para ${id.value}"
                         )
                     }
-                    overlay(profile, claim, OverlayNG.DIFFERENCE, precisionModel)
+                    overlay(domain, claim, OverlayNG.DIFFERENCE, precisionModel)
                         ?: return OverlayOutcome.Failure(
                             WallJoinDiagnosticCode.OVERLAY_FAILED,
                             "Fallo de overlay al atribuir la pared ${id.value}"
@@ -138,7 +199,7 @@ internal object JtsOverlayAdapter {
                     )
                 }
                 owners[id] = polygons
-                claims.add(profile to Envelope(profileEnvelope))
+                claims.add(domain to Envelope(profileEnvelope))
             }
 
             val ownerAreaSum = owners.values.sumOf { polygons ->
@@ -315,6 +376,16 @@ internal object JtsOverlayAdapter {
                     collectPolygons(geometry.getGeometryN(i), out)
                 }
             }
+        }
+    }
+
+    private fun polygonalOnly(geometry: Geometry): Geometry {
+        val polygons = ArrayList<Polygon>()
+        collectPolygons(geometry, polygons)
+        return when {
+            polygons.isEmpty() -> factory.createPolygon()
+            polygons.size == 1 -> polygons[0]
+            else -> factory.createMultiPolygon(polygons.toTypedArray())
         }
     }
 
