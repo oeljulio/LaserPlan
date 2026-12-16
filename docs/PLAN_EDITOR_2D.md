@@ -376,9 +376,13 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > rectángulos existentes/interiores/exteriores, y se implementó borrado de
 > habitación sin cascada más ampliación segura de la habitación vecina al
 > eliminar explícitamente una pared divisoria (rechazo atómico si es ambigua o
-> no está cerrada/libre). Verificación local diagnóstica: 266 pruebas
-> `:geometry` y 103 `:app` correctas; pendiente auditoría final, CI oficial y
-> APK Debug. **No se declara F3 cerrada ni verificada en dispositivo.**
+> no está cerrada/libre). Publicado en commit `fb81d32`, auditoría Nemotron
+> final **APTO** y CI oficial `49815317194` `success`; artefacto
+> `LaserPlan-debug` ID `17008787567`, APK `app-debug.apk` SHA-256
+> `1a33466434ece35b78048fd324df860fa146a254b85929051b9c9275d4fdba0d`
+> (13.942.901 bytes). Verificación local diagnóstica previa: 266 pruebas
+> `:geometry` y 103 `:app` correctas. **No se declara F3 cerrada ni verificada
+> en dispositivo; sin merge a `main`, tag ni release.**
 
 **Objetivo:** topología de vivienda real: esquinas, T, cruz, espesores distintos
 y habitaciones que comparten muros sin corromperse.

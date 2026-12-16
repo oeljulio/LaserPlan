@@ -890,11 +890,12 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   tags/releases.
 
 ## Correcciones geométricas y topológicas A/B/C (2026-12-16, rama `raw-union-candidate`)
-- **Estado:** implementado y verificado localmente (diagnóstico, no oficial) en
-  el worktree `/tmp/opencode/LaserPlan-raw-union-candidate` sobre `5f17d70`;
-  auditoría Nemotron final APTO; pendiente de commit, push y CI oficial. **Sin merge a
-  `main`, tag ni release**; no se tocaron `main`
-  (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros worktrees.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`
+  (commit `fb81d32c1e3de02eb6129b71d0e8e7b6a76f171e`, push
+  `5f17d70..fb81d32`), con auditoría Nemotron final **APTO** y CI oficial
+  `49815317194` `success`; **sin merge a `main`, tag ni release**; no se tocaron
+  `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros
+  worktrees.
 - **A. Uniones de tres o más paredes sin mordiscos (solución general):**
   - **Causa raíz:** `WallJoinResolver.cornerEndpointMiters` solo resolvía
     vértices de dos paredes; en vértices de tres o más se unían perfiles con
@@ -1011,8 +1012,27 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
   como observaciones no bloqueantes que `splitWallIds` contiene IDs históricos
   de paredes ya reemplazadas y que A2 descarta el vértice multi-pared completo
   cuando las extensiones superan la longitud (conservador y documentado).
-- **Pendiente:** commit, push, CI oficial y verificación de APK Debug/SHA-256;
-  prueba física en dispositivo Android; no fusionar a `main`, ni tags/releases.
+- **Verificación oficial CI (run `49815317194`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-16T14:06:22Z–14:13:21Z), commit verificado
+  `fb81d32c1e3de02eb6129b71d0e8e7b6a76f171e`, conclusión `success`, job
+  `153482926529` "Build, tests and APK" (inicio 14:06:26Z, fin 14:13:19Z).
+  Pasos `:geometry:test`, `:app:testDebugUnitTest`, `:app:compileDebugKotlin`,
+  `:app:lintDebug`, `:app:assembleDebug` y `Upload debug APK` correctos
+  (`BUILD SUCCESSFUL in 6m 12s`); sin fallos. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/49815317194
+- **Artefacto `LaserPlan-debug` (run `49815317194`):** ID `17008787567`
+  (13.442.744 bytes en API; digest zip
+  `sha256:9f69b7a9043620052e753094800aef56cde901534fdd47ef564c282dc232fc2d`,
+  creado 2026-12-16T14:13:15Z, expira 2026-12-30T14:13:13Z). Descargado con
+  `gh run download`: `app-debug.apk` 13.942.901 bytes, SHA-256
+  `1a33466434ece35b78048fd324df860fa146a254b85929051b9c9275d4fdba0d`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado como Android Debug
+  (esquema v2); incluye los 4 assets `assets/third_party/` de licencias/avisos
+  JTS 1.20.0.
+- **Pendiente:** prueba física en dispositivo Android; no fusionar a `main`, ni
+  tags/releases.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
