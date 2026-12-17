@@ -6,16 +6,17 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F0 de navegación y separación categoría/menú publicada en la rama `raw-union-candidate` (commit `ed32c40`), CI oficial `50128092390` `success`, APK `LaserPlan-debug` ID `17152250861`. F1 de simplificación de Construir → Paredes → Lineal y errores de construcción implementada y publicada en la rama `raw-union-candidate`; verificación oficial CI/APK pendiente de registrar; sin merge a `main`, tag ni release.
+Última actualización de código: F1 de simplificación de Construir → Paredes → Lineal y errores de construcción publicada en la rama `raw-union-candidate` (commit `4d5c7b7`), CI oficial `50143567761` `success`, APK `LaserPlan-debug` ID `17158836397`; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
 
 ### F1 — Simplificación de Construir → Paredes → Lineal y errores de construcción (2026-12-17, rama `raw-union-candidate`)
 
-- **Estado:** implementado y publicado en la rama `raw-union-candidate`;
-  verificación local diagnóstica correcta (177 pruebas en `:app`, 280 en
-  `:geometry`, `lintDebug` correcto); **verificación oficial CI/APK pendiente
-  de registrar** tras ejecutar el workflow. Sin merge a `main`, tags ni
-  releases. `main` permanece en `820b082`.
+- **Estado:** implementado, publicado en la rama `raw-union-candidate`
+  (commit `4d5c7b7f7ed3500390124b69db8b089d3032de96`) y verificado en CI oficial
+  run `50143567761` (`success`, `workflow_dispatch`, job `154622074800`,
+  7m37s). Sin merge a `main`, tags ni releases. El commit documental posterior
+  que registra esta evidencia no fue probado por esa ejecución. `main`
+  permanece en `820b082`.
 - **Alcance y decisiones:**
   1. Paredes → Lineal: primer toque fija el punto inicial; segundo toque crea
      inmediatamente la pared mediante `CreateWallBetweenUseCase` (transacción,
@@ -59,8 +60,27 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   - `:geometry:test`: **280 pruebas, 0 fallos** (sin modificaciones en
     `:geometry`; tarea `UP-TO-DATE`).
   - `:app:lintDebug`: `BUILD SUCCESSFUL`.
-  - `git diff --check` correcto; verificación oficial CI/APK pendiente de
-    registrar.
+  - `git diff --check` correcto.
+- **Verificación oficial CI (run `50143567761`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-17T19:54:07Z–20:01:49Z), commit verificado
+  `4d5c7b7f7ed3500390124b69db8b089d3032de96`, conclusión `success`, job
+  `154622074800` "Build, tests and APK" (19:54:11Z–20:01:48Z, 7m37s).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug` (`BUILD SUCCESSFUL in 7m 4s` en la tarea Gradle) y
+  `Upload debug APK` correctos; única anotación no bloqueante: Gradle 9.6.0
+  out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50143567761
+- **Artefacto `LaserPlan-debug` (run `50143567761`):** ID `17158836397`
+  (13.553.090 bytes en API; digest zip
+  `sha256:3d24174232617dca7a961bacb087ca68813c8e2089cc6bfbbfb148bcddc361c2`,
+  creado 2026-12-17T20:01:45Z, expira 2026-12-31T20:01:43Z); APK descargado
+  14.041.264 bytes, SHA-256
+  `4338ebe09621859969a1c8ebac5e67ebdc1482ff67966b00d93ce67df4821fb2`
+  (descarga repetida con el mismo SHA-256; `unzip -t` sin errores). Metadatos
+  `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdk 37,
+  targetSdk 36, minSdk 26, firma Android Debug v2 (certificado SHA-256
+  `ba62e4a9baa84657310b54b9bf79542bf0196abe5f584e2aaafc74c038cb8df2`) y 4
+  assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
 - **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente de solo
   lectura; **sin bloqueantes**. Confirmó tap-tap/cadena, ausencia de panel y
   botones en `WALL`, cancelación de multitouch/cambios de herramienta,
@@ -84,9 +104,10 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   instrumentada; el mapeo de errores por texto requiere mantenimiento si
   cambian mensajes de `:geometry`; no hay prueba explícita de preservación de
   `errorDetail` tras un `refresh()` exitoso ajeno; quedan intents numéricos/Orto
-  internos para otras herramientas y pruebas; verificación oficial CI/APK
-  pendiente. No modificados: `:geometry`, RAW_UNION, topología, habitaciones,
-  huecos, primitivas, representación, materiales, dependencias ni módulos.
+  internos para otras herramientas y pruebas; verificación física en
+  dispositivo Android pendiente. No modificados: `:geometry`, RAW_UNION,
+  topología, habitaciones, huecos, primitivas, representación, materiales,
+  dependencias ni módulos.
 
 ### F0 — Navegación y separación categoría/menú (2026-12-17)
 
