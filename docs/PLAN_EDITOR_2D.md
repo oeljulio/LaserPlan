@@ -54,10 +54,12 @@
 > `:geometry`; catálogo declarativo, barra inferior fija de cinco categorías,
 > menú contextual derecho, ocultación de chrome con HUD/BackHandler,
 > `EditorNavigationTest` y `GeometricPrimitiveTest`. Verificación local
-> diagnóstica: `:geometry:test`, `:app:testDebugUnitTest` (119 pruebas),
-> `lintDebug` y `assembleDebug` correctos. Auditoría Nemotron y verificación
-> CI oficial/APK/SHA-256 pendientes de cierre al publicar el commit. Detalle en
-> §11 y `docs/PROJECT_STATUS.md`.
+> diagnóstica: `:geometry:test` (280 pruebas), `:app:testDebugUnitTest`
+> (119 pruebas), `lintDebug` y `assembleDebug` correctos. Publicado en
+> `a0db029` y verificado en CI oficial `49945617725` (`success`), artefacto
+> `LaserPlan-debug` ID `17068270362`, APK SHA-256
+> `8fe0b5124a25b200c04efb963d0b6fd32a75d4b66871bc94a53b910737e3851d`.
+> Detalle en §11 y `docs/PROJECT_STATUS.md`.
 
 ## 1. Diagnóstico del estado real
 
@@ -1289,13 +1291,21 @@ interface ToolHandler {
   `:geometry` (rectángulo/segmento, validación, inmutabilidad de
   `updateMetadata`, hit-test). Se actualizó `EditorF2Test` a las nuevas
   categorías/etiquetas.
-- Verificación local diagnóstica (no oficial): `:geometry:test` correcto;
-  `:app:testDebugUnitTest` correcto (119 pruebas); `:app:lintDebug` y
-  `:app:assembleDebug` correctos. El estado oficial de
-  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
-  `:app:assembleDebug`, APK y SHA-256 se registra en
-  `docs/PROJECT_STATUS.md` cuando finaliza la ejecución CI de
-  `raw-union-candidate`.
+- Verificación local diagnóstica (no oficial): `:geometry:test` correcto
+  (280 pruebas); `:app:testDebugUnitTest` correcto (119 pruebas);
+  `:app:lintDebug` y `:app:assembleDebug` correctos.
+- Verificación oficial CI (run `49945617725`, `workflow_dispatch` sobre
+  `raw-union-candidate`, commit `a0db02961fdc131009fe22c3a78048c7bca59c93`):
+  `success`; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL in 6m 36s`). Artefacto
+  `LaserPlan-debug` ID `17068270362` (13.536.232 bytes, digest zip
+  `sha256:78ce219de92f0e5ab7dc7605a5ef37fbf190362673bb44a9a054c9af3667b855`,
+  expira 2026-12-31T01:00:49Z); APK descargado 14.024.880 bytes, SHA-256
+  `8fe0b5124a25b200c04efb963d0b6fd32a75d4b66871bc94a53b910737e3851d`;
+  metadatos `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdk 37, targetSdk 36, minSdk 26, firma Android Debug v2 y 4 assets
+  `third_party/` de JTS. El commit documental posterior no fue probado por esa
+  ejecución.
 - Riesgos/pendientes: implementación funcional de herramientas `PLANNED`
   (suelo/cubierta, pilares/escaleras, cotas, áreas/perímetros, BLE, primitivas
   superiores, transformaciones/recorte, selección múltiple, listados
