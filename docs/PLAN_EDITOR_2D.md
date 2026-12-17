@@ -70,6 +70,13 @@
 > en §12 y `docs/PROJECT_STATUS.md`. Publicado en `4ed66f9` y verificado en CI
 > oficial `49954362029` (`success`), artefacto `LaserPlan-debug` ID `17070704930`,
 > APK SHA-256 `1a0ead787634fd07d153fb8f8faa1e5dc65c9bab52ea7b72f611421bbd029066`.
+> **Auditoría funcional y recuperación de herramientas (2026-12-17, rama
+> `raw-union-candidate`):** corregido el bloqueo táctil común que impedía
+> ejecutar gestos de todas las herramientas de lienzo; auditoría y pruebas de
+> las 11 modalidades disponibles; herramientas `PLANNED` siguen «próximamente».
+> Detalle en §12.4. Publicado en `1d4be08` y verificado en CI oficial
+> `50079576217` (`success`), artefacto `LaserPlan-debug` ID `17130115645`,
+> APK SHA-256 `76a7382891efe7b237c1e88dd4e6bb21448d66acf032cd470750624ccc779ac5`.
 
 ## 1. Diagnóstico del estado real
 
@@ -1326,12 +1333,15 @@ interface ToolHandler {
 
 ## 12. Auditoría y corrección profesional de navegación (2026-12-17, rama `raw-union-candidate`)
 
-> **Estado:** corrección de bloqueo táctil aplicada y publicada en rama
+> **Estado:** auditoría y corrección profesional de navegación publicada en
 > `raw-union-candidate` (commit `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`) y
 > verificada en CI oficial run `49954362029` (`success`,
-> `workflow_dispatch`, job `153973789334`, 5m29s). Pendiente de CI/APK oficial y
-> verificación física en dispositivo real. Sin merge a `main`, tags ni releases.
-> No se añadieron dependencias ni módulos; no se modificaron RAW_UNION, geometría,
+> `workflow_dispatch`, job `153973789334`, 5m29s). La auditoría funcional y
+> corrección del bloqueo táctil descrita en §12.4 se publicó en el commit
+> `1d4be08332993a3a3e2239a976875c7dff7620bb` y se verificó en CI oficial run
+> `50079576217` (`success`, job `154396338663`, 5m48s). Verificación física en
+> dispositivo real pendiente. Sin merge a `main`, tags ni releases. No se
+> añadieron dependencias ni módulos; no se modificaron RAW_UNION, geometría,
 > topología, habitaciones, huecos, selección ni historial.
 
 ### 12.1 Taxonomía definitiva aprobada
@@ -1468,8 +1478,12 @@ tres niveles de profundidad.
 
 ### 12.4 Auditoría funcional y recuperación de herramientas (2026-12-17)
 
-> **Estado:** implementado y verificado localmente. **Pendiente CI oficial y
-> verificación física en dispositivo Android con gestos reales.**
+> **Estado:** implementado, publicado en `raw-union-candidate` (commit
+> `1d4be08332993a3a3e2239a976875c7dff7620bb`) y verificado en CI oficial run
+> `50079576217` (`success`, `workflow_dispatch`, job `154396338663`, 5m48s).
+> Sin merge a `main`, tags ni releases. El commit documental posterior que
+> registra esta evidencia no fue probado por esa ejecución. Verificación física
+> en dispositivo Android con gestos reales pendiente.
 
 #### Causa raíz
 
@@ -1555,6 +1569,24 @@ visible.
   - `:app:compileDebugKotlin` ✓
   - `:app:testDebugUnitTest` ✓ (148 pruebas en `:app`)
   - `:geometry` conserva sus 280 pruebas sin cambios
+- **Verificación oficial CI (run `50079576217`):** `workflow_dispatch` sobre
+  `raw-union-candidate`, commit `1d4be08332993a3a3e2239a976875c7dff7620bb`,
+  `success`; `:geometry:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug` (`BUILD SUCCESSFUL in 5m 23s` en la tarea Gradle) y
+  `Upload debug APK` correctos; job `154396338663` en 5m48s. Única anotación no
+  bloqueante: Gradle 9.6.0 out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50079576217
+- **Artefacto `LaserPlan-debug` (run `50079576217`):** ID `17130115645`
+  (13.543.350 bytes en API; digest zip
+  `sha256:62992f70739381c1e18af4fb4bbe6dbcf3d4e415d78512c801755b0993b0519a`,
+  creado 2026-12-17T14:51:33Z, expira 2026-12-31T14:51:31Z); APK descargado
+  14.041.264 bytes, SHA-256
+  `76a7382891efe7b237c1e88dd4e6bb21448d66acf032cd470750624ccc779ac5`
+  (descarga repetida con el mismo SHA-256; `unzip -t` sin errores). Metadatos
+  `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdk 37,
+  targetSdk 36, minSdk 26, firma Android Debug v2 (certificado SHA-256
+  `be7747b0d85a4faad027cc82ffc6ade54597e2ef24d8a8a1821dff30afc820ce`) y 4
+  assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
 
 #### Auditoría Nemotron 3.5 Super VL 120B
 
@@ -1565,9 +1597,9 @@ ni dispositivo).
 
 #### Pendientes
 
-- Verificación oficial CI/APK/SHA-256 al publicar el commit
 - Verificación manual en dispositivo real con gestos (toques, arrastres, HUD, overlay)
 - Herramientas PLANNED mencionadas arriba
+- Persistencia F6 y fases F3/F4/F5
 - Persistencia local (F6)
 - Fases anteriores F3/F4/F5 (si no están cerradas)
 - No se tocó `main`, `:geometry`, RAW_UNION, topología, historial, dependencias ni módulos

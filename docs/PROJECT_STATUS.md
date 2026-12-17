@@ -6,13 +6,17 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: corrección profesional de navegación y taxonomía publicada en la rama `raw-union-candidate` (commit `4ed66f9`), CI oficial `49954362029` `success`, APK `LaserPlan-debug` ID `17070704930`; sin merge a `main`, tag ni release.
-Auditoría, diseño y correcciones de arquitectura/navegación documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
+Última actualización de código: auditoría funcional de herramientas y corrección del bloqueo táctil publicada en la rama `raw-union-candidate` (commit `1d4be08`), CI oficial `50079576217` `success`, APK `LaserPlan-debug` ID `17130115645`; sin merge a `main`, tag ni release.
+Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
 
 ### Auditoría funcional de herramientas y corrección de bloqueo táctil (2026-12-17)
 
-- **Estado:** corrección de bloqueo táctil aplicada en rama `raw-union-candidate` y verificada localmente
-  (diagnóstico). Pendiente de publicar en commit y de CI oficial; verificación física en dispositivo Android con gestos reales pendiente.
+- **Estado:** implementado, publicado en rama `raw-union-candidate` (commit
+  `1d4be08332993a3a3e2239a976875c7dff7620bb`) y verificado en CI oficial run
+  `50079576217` (`success`, `workflow_dispatch`, job `154396338663`, 5m48s).
+  Sin merge a `main`, tags ni releases. El commit documental posterior que
+  registra esta evidencia no fue probado por esa ejecución. Verificación física
+  en dispositivo Android con gestos reales pendiente.
 - **Causa raíz:** guarda global en `EditorScreen.kt` que bloqueaba todos los gestos del Canvas cuando
   `isContextMenuOpen = (toolCategory != null)`, ignorando que el chrome estaba oculto al activar herramientas
   modales (WALL, RECTANGLE, ROOM, DOOR, WINDOW, MEASURE, LINE, GEOMETRY_RECTANGLE, CIRCLE, SELECT).
@@ -30,6 +34,31 @@ Auditoría, diseño y correcciones de arquitectura/navegación documentados en `
     Escaleras, Acotación, Superficies, Perímetros, Medición láser BLE, Polilínea, Arco, Polígono,
     Elipse, y listados adicionales.
 - **Pruebas:** 27 nuevas pruebas en `EditorToolFunctionalAuditTest.kt`; 148 pruebas en `:app`, 280 en `:geometry`.
+- **Verificación local diagnóstica (no oficial):** `:app:compileDebugKotlin` y
+  `:app:testDebugUnitTest` correctos (148 pruebas `:app`); `:geometry` conserva
+  sus 280 pruebas sin cambios en esta tarea.
+- **Verificación oficial CI (run `50079576217`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-17T14:45:43Z–14:51:36Z), commit verificado
+  `1d4be08332993a3a3e2239a976875c7dff7620bb`, conclusión `success`, job
+  `154396338663` "Build, tests and APK" (14:45:47Z–14:51:35Z, 5m48s).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug` (`BUILD SUCCESSFUL in 5m 23s` en la tarea Gradle) y
+  `Upload debug APK` correctos; única anotación no bloqueante: Gradle 9.6.0
+  out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50079576217
+- **Artefacto `LaserPlan-debug` (run `50079576217`):** ID `17130115645`
+  (13.543.350 bytes en API; digest zip
+  `sha256:62992f70739381c1e18af4fb4bbe6dbcf3d4e415d78512c801755b0993b0519a`,
+  creado 2026-12-17T14:51:33Z, expira 2026-12-31T14:51:31Z). Descargado con
+  `gh run download`: `app-debug.apk` 14.041.264 bytes, SHA-256
+  `76a7382891efe7b237c1e88dd4e6bb21448d66acf032cd470750624ccc779ac5`
+  (descarga repetida con el mismo SHA-256; `unzip -t` sin errores).
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado Android Debug
+  (esquema v2, certificado SHA-256
+  `be7747b0d85a4faad027cc82ffc6ade54597e2ef24d8a8a1821dff30afc820ce`);
+  incluye los 4 assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
 - **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes; confirma solución determinista. Recomienda documentar
   y deja como no bloqueante la falta de prueba instrumentada Compose.
 - **No modificado:** `main`, `:geometry`, RAW_UNION, topología, habitaciones, huecos, historial,
