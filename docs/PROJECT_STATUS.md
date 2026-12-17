@@ -6,7 +6,8 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización: habitaciones por toque interior y Listados publicados en la rama `raw-union-candidate` (commit `04f2155`), CI oficial `49838108278` `success`; sin merge a `main`, tag ni release.
+Última actualización de código: habitaciones por toque interior y Listados publicados en la rama `raw-union-candidate` (commit `04f2155`), CI oficial `49838108278` `success`; sin merge a `main`, tag ni release.
+Auditoría y diseño de arquitectura/navegación extensible documentados en `docs/PLAN_EDITOR_2D.md` §10 (2026-12-16, solo lectura, sin cambios de código ni CI; pendiente de aprobación).
 
 ## F0 — Base de presentación y reubicación de algoritmos (2026-12-14)
 - **Estado:** implementado, publicado en `main` (commit `5bc6721`) y verificado
@@ -1169,6 +1170,112 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 - **Pendiente:** persistencia local F6; prueba física en dispositivo Android;
   validación futura de Release firmado según `docs/RELEASE_STRATEGY.md` y
   autorización expresa. No fusionar a `main`, ni crear tags/releases.
+
+## Auditoría de arquitectura y navegación extensible (2026-12-16, rama `raw-union-candidate`, solo lectura)
+- **Estado:** auditoría de solo lectura y diseño; **sin implementar ni cambios
+  de código**. Base: rama `raw-union-candidate`, commit `792f0c9`. No se
+  modificaron fuentes, Gradle, dependencias, assets ni workflows; no se ejecutó
+  Gradle ni CI; sin commit, push, merge, tag ni release. Solo se actualizaron
+  `docs/PLAN_EDITOR_2D.md` (nueva §10) y `docs/PROJECT_STATUS.md`.
+- **Método:** inspección de `AGENTS.md`, `docs/PROJECT_STATUS.md`, código y Git;
+  investigación, razonamiento y auditoría crítica con Nemotron 3.5 Super VL 120B
+  A12B; coordinación y síntesis con DeepSeek. Todas las afirmaciones se
+  contrastaron con archivos y líneas del árbol.
+- **Hallazgos principales (comprobados):** la barra inferior actual usa
+  `ToolCategory` con orden/etiquetas `Dibujo, Elementos, Edición, Medición,
+  Listados` (`Selection.kt:16-22`) y un `when` por categoría en
+  `EditorScreen.kt:695-795`; `EditorMode` mezcla selección, dibujo geométrico,
+  objetos arquitectónicos y medición; el mapeo modo→categoría está duplicado
+  entre UI (`categoryForMode`, `EditorScreen.kt:851-856`) y ViewModel
+  (`setMode`, `EditorViewModel.kt:263-288`); `EditorUiState` tiene ~39 campos
+  planos (`EditorUiState.kt:23-67`); no existe menú contextual derecho ni
+  ocultación de barra al seleccionar herramienta; `Listados` ya muestra
+  `RoomsListPanel` sin modo de lienzo; no hay manejo del botón Atrás en
+  `MainActivity.kt`.
+- **Diseño propuesto (detalle en `docs/PLAN_EDITOR_2D.md` §10):**
+  cinco categorías exactas y en orden Editar, Objetos, Medir, Dibujar, Listados
+  (reutilizando `ToolCategory` como fuente única, sin enum paralelo); barra
+  inferior fija; menú contextual derecho con acciones puras derivadas de
+  categoría/selección; ocultación de barra y menú derecho al activar herramienta
+  de lienzo, conservando `DraftPanel`/controles de borrador, HUD de salida y
+  `BackHandler`; catálogo declarativo `EditorToolSpec` con
+  `ToolActivation`/`ToolTarget` y mapeo legado temporal; router/handlers sin
+  referencia a `EditorViewModel` en N2 y migración opcional a `InteractionState`
+  sellado sin big-bang. Separación explícita geometría independiente
+  (vértices, paredes, círculo no topológico, RAW_UNION) frente a objetos
+  arquitectónicos (huecos alojados, habitaciones y listados derivados), sin
+  modificar `:geometry` ni casos de uso.
+- **Fases futuras pendientes de aprobación:** N0 catálogo/categorías/estado
+  derivado y actualización atómica de tests; N1a extracción de barra inferior
+  fija; N1b menú contextual derecho, ocultación de chrome, HUD y Atrás; N2
+  router/handlers y retirada del mapeo legado (N2b opcional para estado sellado).
+- **Límites y pendientes:** sin implementación; pendiente aprobación, CI oficial
+  futuro (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`) y verificación manual en dispositivo del menú/ocultación
+  (no hay test Compose UI en esta fase). No tocar `main`, no hacer commit/push,
+  ni tags/releases. `:geometry`, JTS/RAW_UNION y Undo/Redo permanecen sin
+  cambios de comportamiento.
+
+## Implementación de arquitectura de navegación y herramientas (2026-12-17, rama `raw-union-candidate`)
+- **Estado:** implementación en rama `raw-union-candidate`; sin merge a `main`,
+  tags ni releases. Pendiente completar evidencia CI oficial/APK/SHA-256 al
+  finalizar la ejecución del workflow sobre el commit de esta implementación.
+- **Arquitectura y organización:**
+  - `ToolCategory` reordenado/renombrado como única fuente: Editar, Objetos,
+    Medir, Dibujar y Listados. Barra inferior fija `EditorBottomBar.kt` con
+    destinos de 48 dp, icono, nombre y descripción accesible.
+  - Catálogo puro `editor/navigation/EditorNavigationModel.kt` con
+    `EditorToolSpec`/`EditorModalitySpec`, activación (`CANVAS`,
+    `INSTANT_ACTION`, `PANEL`), objetivo (`GEOMETRY`, `ARCHITECTURAL_OBJECT`,
+    `MEASUREMENT`, `LISTING`, `EDIT`) y disponibilidad (`AVAILABLE`/`PLANNED`).
+  - Modalidades agrupadas: Objetos→Pared→Lineal/Rectangular;
+    Objetos→Puertas y ventanas; Dibujar→Formas (Línea/Rectángulo/Círculo
+    disponibles; Polilínea/Arco/Polígono/Elipse planificadas);
+    Medir→Cotas (Lineal/Alineada/Angular/Radial/Diametral), Áreas y perímetros,
+    Medición láser BLE; Editar→Selección, Transformar
+    (Mover/Copiar/Girar/Reflejar), Recortar y alargar
+    (Recortar/Alargar/Offset); Listados con todas las entradas dentro de la
+    categoría. Suelo, cubierta, pilares/columnas, escaleras y listados
+    adicionales quedan `PLANNED` (deshabilitados y etiquetados como próximos).
+  - `EditorContextMenuModel` puro y menú vertical derecho `EditorContextMenu.kt`
+    derivado de categoría, selección y estado; acciones Eliminar (con
+    confirmación), Invertir cara y Deshacer/Rehacer en Editar.
+  - Estados derivados en `EditorUiState` (`activeCanvasTool`,
+    `activeCanvasModality`, `isCanvasToolActive`, `isNavigationChromeVisible`);
+    nuevos intents `ExpandTool`, `ActivateModality`, `InvokeContextAction`,
+    `ExitTool`. Ocultación de barra/menú con herramientas de lienzo; HUD de
+    herramienta activa y `BackHandler` con cancelación segura; Editar/Listados
+    conservan chrome; se mantienen barra superior, borradores y botones
+    Crear/Cancelar/Terminar; insets únicos y viewport/escala preservados.
+- **Geometría vs objetos arquitectónicos:**
+  - Dibujar→Rectángulo crea `RectangleElement` no topológico (nunca paredes);
+    Dibujar→Línea crea `SegmentElement`; Dibujar→Círculo crea `CircleElement`.
+    Nuevos `FloorPlan.createSegment`, `FloorPlan.createGeometricRectangle`,
+    validaciones en `validatePlan`, `HitTester`/`Selection` para primitivas,
+    casos de uso y render/borrado con Undo/Redo.
+  - Objetos→Pared Lineal/Rectangular siguen creando `WallElement` reales con
+    topología compartida y reutilización; Habitación, puertas y ventanas sin
+    cambios funcionales. `:geometry` RAW_UNION/topología/habitaciones/huecos no
+    modificaron su comportamiento; pruebas existentes verdes.
+  - Suelo y Cubierta están preparados como objetos arquitectónicos `PLANNED`
+    con objetivo `ARCHITECTURAL_OBJECT`; su implementación funcional (geometría,
+    propiedades, relación con habitaciones/superficies, pendientes) queda
+    pendiente sin introducir 3D prematuro.
+- **Pruebas nuevas/actualizadas:** `EditorNavigationTest.kt` (navegación,
+  catálogo, modalidades, menú, ocultación/HUD/BackHandler, rectángulo geométrico
+  sin paredes, pared rectangular real, línea, círculo, acciones, viewport) y
+  `GeometricPrimitiveTest.kt` en `:geometry`; `EditorF2Test.kt` adaptado a las
+  nuevas categorías/etiquetas.
+- **Verificación local diagnóstica (no oficial):** `:geometry:test` correcto;
+  `:app:testDebugUnitTest` correcto con 119 pruebas; `:app:lintDebug` y
+  `:app:assembleDebug` correctos (`BUILD SUCCESSFUL`). Evidencia CI oficial y
+  APK/SHA-256 pendientes de registrar tras la ejecución en GitHub Actions.
+- **Pendientes/riesgos:** implementación funcional de herramientas `PLANNED`
+  (suelo/cubierta, pilares/escaleras, cotas, áreas/perímetros, BLE, primitivas
+  superiores, transformaciones/recorte, selección múltiple, listados
+  adicionales), verificación manual en dispositivo de menú/ocultación,
+  persistencia F6 y fases previas F3/F4/F5. No se declara nada verificado sin
+  CI oficial.
 
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.

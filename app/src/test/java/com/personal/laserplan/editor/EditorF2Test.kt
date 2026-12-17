@@ -76,7 +76,7 @@ class EditorF2Test {
         canvas()
 
         assertEquals(EditorMode.SELECT, state().mode)
-        assertEquals(ToolCategory.DRAWING, state().toolCategory)
+        assertEquals(ToolCategory.EDIT, state().toolCategory)
 
         // Círculo directamente desde el modo inicial de edición.
         send(EditorIntent.Tap(screen(1000.0, 500.0)))
@@ -517,13 +517,15 @@ class EditorF2Test {
 
     @Test
     fun categoriasDeHerramientasYMedicionTemporal() {
-        assertEquals(ToolCategory.DRAWING, state().toolCategory)
-        send(EditorIntent.SetToolCategory(ToolCategory.ELEMENTS))
-        assertEquals(ToolCategory.ELEMENTS, state().toolCategory)
+        assertEquals(ToolCategory.EDIT, state().toolCategory)
+        send(EditorIntent.SetToolCategory(ToolCategory.OBJECTS))
+        assertEquals(ToolCategory.OBJECTS, state().toolCategory)
         send(EditorIntent.SetMode(EditorMode.WALL))
+        assertEquals(ToolCategory.OBJECTS, state().toolCategory)
+        send(EditorIntent.SetMode(EditorMode.GEOMETRY_RECTANGLE))
         assertEquals(ToolCategory.DRAWING, state().toolCategory)
         send(EditorIntent.SetMode(EditorMode.MEASURE))
-        assertEquals(ToolCategory.MEASUREMENT, state().toolCategory)
+        assertEquals(ToolCategory.MEASURE, state().toolCategory)
         canvas()
 
         send(EditorIntent.Tap(screen(0.0, 0.0)))

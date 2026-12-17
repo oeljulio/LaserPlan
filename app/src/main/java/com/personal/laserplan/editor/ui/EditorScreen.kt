@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,6 +69,11 @@ import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
+import com.personal.laserplan.editor.navigation.ContextActionId
+import com.personal.laserplan.editor.navigation.EditorContextMenuModel
+import com.personal.laserplan.editor.navigation.EditorModalitySpec
+import com.personal.laserplan.editor.navigation.EditorToolSpec
+import com.personal.laserplan.editor.navigation.NavigationViewState
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
@@ -77,7 +83,9 @@ import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.RectangleElement
 import com.personal.laserplan.geometry.RoomElement
+import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.RoomFaceCandidate
 import com.personal.laserplan.geometry.RoomListing
 import com.personal.laserplan.geometry.VertexElement
@@ -132,6 +140,32 @@ fun EditorScreen(
             deleteCandidate = state.selection
         } else {
             onIntent(EditorIntent.ReportError("No hay ningún elemento seleccionado"))
+        }
+    }
+    val contextMenuModel = remember(state) {
+        EditorContextMenuModel.build(
+            NavigationViewState(
+                category = state.toolCategory,
+                mode = state.mode,
+                expandedToolId = state.expandedToolId,
+                selection = state.selection,
+                canUndo = state.canUndo,
+                canRedo = state.canRedo,
+                undoLabel = state.undoLabel,
+                redoLabel = state.redoLabel
+            )
+        )
+    }
+
+    BackHandler(
+        enabled = state.isDraftActive ||
+            state.roomCreationPreview != null ||
+            state.mode != EditorMode.SELECT
+    ) {
+        when {
+            state.isDraftActive -> onIntent(EditorIntent.CancelDraft)
+            state.roomCreationPreview != null -> onIntent(EditorIntent.CancelRoomCreation)
+            else -> onIntent(EditorIntent.ExitTool)
         }
     }
 
@@ -214,6 +248,8 @@ fun EditorScreen(
                             val isDrawingMode = when (currentState.mode) {
                                 EditorMode.WALL,
                                 EditorMode.RECTANGLE,
+                                EditorMode.GEOMETRY_RECTANGLE,
+                                EditorMode.LINE,
                                 EditorMode.CIRCLE -> true
                                 else -> false
                             }
@@ -341,6 +377,7 @@ fun EditorScreen(
                 drawWalls(this, viewport, joinGeometry)
                 drawOpenings(this, viewport, modelSnapshot)
                 drawCircles(this, viewport, modelSnapshot)
+                drawGeometricPrimitives(this, viewport, modelSnapshot)
                 drawVertices(this, viewport, modelSnapshot, state.dragPreviewPosition, state.dragVertexId)
                 drawReferences(this, viewport, modelSnapshot, state, joinGeometry)
                 drawDraftPreview(this, viewport, state, textMeasurer)
@@ -391,6 +428,7 @@ fun EditorScreen(
                     drawWalls(this, loupeViewport, joinGeometry)
                     drawOpenings(this, loupeViewport, state.planSnapshot)
                     drawCircles(this, loupeViewport, state.planSnapshot)
+                    drawGeometricPrimitives(this, loupeViewport, state.planSnapshot)
                     drawVertices(
                         this,
                         loupeViewport,
@@ -422,6 +460,25 @@ fun EditorScreen(
                 }
             }
 
+            if (state.isNavigationChromeVisible) {
+                EditorContextMenu(
+                    model = contextMenuModel,
+                    onIntent = onIntent,
+                    onAction = { action ->
+                        when (action) {
+                            ContextActionId.DELETE_SELECTION -> requestDelete()
+                            ContextActionId.FLIP_OPENING_FACE ->
+                                onIntent(EditorIntent.FlipOpeningFace)
+                            ContextActionId.UNDO -> onIntent(EditorIntent.Undo)
+                            ContextActionId.REDO -> onIntent(EditorIntent.Redo)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(4.dp)
+                )
+            }
+
             state.errorMessage?.let { msg ->
                 Box(
                     modifier = Modifier
@@ -439,7 +496,7 @@ fun EditorScreen(
                         .padding(16.dp)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(8.dp)
-                        .align(Alignment.TopEnd)
+                        .align(Alignment.TopCenter)
                 ) {
                     Text(text = msg, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -477,12 +534,37 @@ fun EditorScreen(
         }
 
         HorizontalDivider()
-
-        BottomToolBar(
-            state = state,
-            onIntent = onIntent,
-            onRequestDelete = requestDelete
-        )
+        // Ranura fija de 52 dp: barra inferior cuando el chrome está visible o
+        // HUD de herramienta activa cuando el chrome se oculta. Mantener la
+        // ranura estable evita que el Canvas cambie de tamaño y que el
+        // viewport/borrador salten al activar o salir de una herramienta.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            if (state.isNavigationChromeVisible) {
+                EditorBottomBar(
+                    selectedCategory = state.toolCategory,
+                    onSelectCategory = { category ->
+                        if (state.toolCategory != category) {
+                            onIntent(EditorIntent.SetToolCategory(category))
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                state.activeCanvasTool?.let { tool ->
+                    ActiveToolHud(
+                        tool = tool,
+                        modality = state.activeCanvasModality,
+                        onExit = { onIntent(EditorIntent.ExitTool) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        }
     }
 
     deleteCandidate?.let { candidate ->
@@ -678,181 +760,46 @@ private fun TopBar(
 }
 
 @Composable
-private fun BottomToolBar(
-    state: EditorUiState,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+private fun ActiveToolHud(
+    tool: EditorToolSpec,
+    modality: EditorModalitySpec?,
+    onExit: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    var tooltip by remember { mutableStateOf<String?>(null) }
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 4.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val title = modality?.label?.let { "${tool.label} · $it" } ?: tool.label
+    val description = modality?.description ?: tool.description
+    Row(
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+            .semantics { contentDescription = "Herramienta activa: $title. $description" },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = tool.symbol,
+            fontSize = 16.sp,
+            modifier = Modifier.width(24.dp)
+        )
+        Text(
+            text = title,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        OutlinedButton(
+            onClick = onExit,
+            modifier = Modifier.height(48.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = 10.dp,
+                vertical = 4.dp
+            )
         ) {
-            ToolCategory.values().forEach { category ->
-                ToolIconButton(
-                    symbol = categorySymbol(category),
-                    label = category.label,
-                    selected = state.toolCategory == category,
-                    onClick = {
-                        if (state.toolCategory != category) {
-                            onIntent(EditorIntent.SetToolCategory(category))
-                            if (state.mode != EditorMode.SELECT &&
-                                categoryForMode(state.mode) != category
-                            ) {
-                                onIntent(EditorIntent.SetMode(EditorMode.SELECT))
-                            }
-                        }
-                    },
-                    onLongPress = { tooltip = category.label }
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            when (state.toolCategory) {
-                ToolCategory.DRAWING -> {
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.WALL,
-                        symbol = "▬",
-                        label = "Dibujar pared",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Dibujar pared" }
-                    )
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.RECTANGLE,
-                        symbol = "▭",
-                        label = "Dibujar rectángulo",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Dibujar rectángulo" }
-                    )
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.CIRCLE,
-                        symbol = "○",
-                        label = "Dibujar círculo",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Dibujar círculo" }
-                    )
-                }
-                ToolCategory.ELEMENTS -> {
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.ROOM,
-                        symbol = "⌂",
-                        label = "Crear habitación",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Crear habitación" }
-                    )
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.DOOR,
-                        symbol = "▯",
-                        label = "Colocar puerta",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Colocar puerta" }
-                    )
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.WINDOW,
-                        symbol = "▣",
-                        label = "Colocar ventana",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Colocar ventana" }
-                    )
-                }
-                ToolCategory.EDITING -> {
-                    ToolIconButton(
-                        symbol = "⌫",
-                        label = "Eliminar selección",
-                        enabled = state.selection != Selection.None,
-                        onClick = onRequestDelete,
-                        onLongPress = { tooltip = "Eliminar selección" }
-                    )
-                    if (state.selection is Selection.Opening) {
-                        ToolIconButton(
-                            symbol = "⇄",
-                            label = "Invertir cara del hueco",
-                            onClick = { onIntent(EditorIntent.FlipOpeningFace) },
-                            onLongPress = { tooltip = "Invertir cara del hueco" }
-                        )
-                    }
-                }
-                ToolCategory.MEASUREMENT -> {
-                    ModeToolButton(
-                        state = state,
-                        mode = EditorMode.MEASURE,
-                        symbol = "↔",
-                        label = "Medir distancia",
-                        onIntent = onIntent,
-                        onLongPress = { tooltip = "Medir distancia" }
-                    )
-                }
-                ToolCategory.LISTINGS -> Unit
-            }
-        }
-        tooltip?.let { label ->
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(start = 8.dp, top = 2.dp)
-                    .background(
-                        MaterialTheme.colorScheme.inverseSurface,
-                        RoundedCornerShape(4.dp)
-                    )
-                    .padding(horizontal = 6.dp, vertical = 2.dp)
-            ) {
-                Text(
-                    text = label,
-                    color = MaterialTheme.colorScheme.inverseOnSurface,
-                    fontSize = 11.sp
-                )
-            }
+            Text("Salir", fontSize = 11.sp)
         }
     }
-}
-
-@Composable
-private fun ModeToolButton(
-    state: EditorUiState,
-    mode: EditorMode,
-    symbol: String,
-    label: String,
-    onIntent: (EditorIntent) -> Unit,
-    onLongPress: () -> Unit
-) {
-    val selected = state.mode == mode
-    ToolIconButton(
-        symbol = symbol,
-        label = label,
-        selected = selected,
-        onClick = {
-            if (selected) {
-                onIntent(EditorIntent.SetMode(EditorMode.SELECT))
-            } else {
-                onIntent(EditorIntent.SetMode(mode))
-            }
-        },
-        onLongPress = onLongPress
-    )
-}
-
-private fun categorySymbol(category: ToolCategory): String = when (category) {
-    ToolCategory.DRAWING -> "✎"
-    ToolCategory.ELEMENTS -> "◫"
-    ToolCategory.EDITING -> "⚒"
-    ToolCategory.MEASUREMENT -> "↔"
-    ToolCategory.LISTINGS -> "≡"
-}
-
-private fun categoryForMode(mode: EditorMode): ToolCategory? = when (mode) {
-    EditorMode.WALL, EditorMode.RECTANGLE, EditorMode.CIRCLE -> ToolCategory.DRAWING
-    EditorMode.ROOM, EditorMode.DOOR, EditorMode.WINDOW -> ToolCategory.ELEMENTS
-    EditorMode.MEASURE -> ToolCategory.MEASUREMENT
-    EditorMode.SELECT -> null
 }
 
 @Composable
@@ -909,6 +856,16 @@ private fun SelectionPanel(
                     onIntent = onIntent,
                     onRequestDelete = onRequestDelete
                 )
+                is Selection.Segment -> SegmentPanel(
+                    segmentId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onRequestDelete = onRequestDelete
+                )
+                is Selection.Rectangle -> RectanglePanel(
+                    rectangleId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onRequestDelete = onRequestDelete
+                )
                 Selection.None -> Unit
             }
         }
@@ -926,15 +883,17 @@ private fun DraftPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val title = when (state.mode) {
-                EditorMode.WALL -> "Pared"
-                EditorMode.RECTANGLE -> "Rectángulo"
+                EditorMode.WALL -> "Pared lineal"
+                EditorMode.RECTANGLE -> "Pared rectangular"
+                EditorMode.GEOMETRY_RECTANGLE -> "Rectángulo geométrico"
+                EditorMode.LINE -> "Línea"
                 EditorMode.CIRCLE -> "Círculo"
                 else -> "Borrador"
             }
             Text(title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.weight(1f))
 
-            if (state.mode == EditorMode.WALL) {
+            if (state.mode == EditorMode.WALL || state.mode == EditorMode.LINE) {
                 OutlinedTextField(
                     value = state.draftLengthText,
                     onValueChange = { onIntent(EditorIntent.SetDraftLengthText(it)) },
@@ -1471,9 +1430,104 @@ private fun CirclePanel(
     }
 }
 
+@Composable
+private fun SegmentPanel(
+    segmentId: GeometryId,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    onRequestDelete: () -> Unit
+) {
+    val segment = modelSnapshot[segmentId] as? SegmentElement ?: return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Línea geométrica", fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = String.format(Locale.ROOT, "Longitud: %.1f mm", segment.segment.length),
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+    }
+}
+
+@Composable
+private fun RectanglePanel(
+    rectangleId: GeometryId,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    onRequestDelete: () -> Unit
+) {
+    val rectangle = modelSnapshot[rectangleId] as? RectangleElement ?: return
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Rectángulo geométrico", fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = String.format(
+                Locale.ROOT,
+                "%.1f × %.1f mm · %.2f m²",
+                rectangle.widthMm,
+                rectangle.heightMm,
+                rectangle.areaMm2() / 1_000_000.0
+            ),
+            fontSize = 12.sp
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+    }
+}
+
 // ============================================
 // Funciones de dibujo
 // ============================================
+
+private fun drawGeometricPrimitives(
+    canvas: DrawScope,
+    viewport: Viewport,
+    modelSnapshot: Map<GeometryId, GeometryElement>
+) {
+    for (element in modelSnapshot.values) {
+        when (element) {
+            is SegmentElement -> {
+                val start = viewport.worldToScreen(element.segment.start)
+                val end = viewport.worldToScreen(element.segment.end)
+                canvas.drawLine(
+                    start = Offset(start.x.toFloat(), start.y.toFloat()),
+                    end = Offset(end.x.toFloat(), end.y.toFloat()),
+                    color = Color(0xFF5D4037),
+                    strokeWidth = 2.5f
+                )
+            }
+            is RectangleElement -> {
+                val corners = element.corners().map { viewport.worldToScreen(it) }
+                val path = Path().apply {
+                    moveTo(corners[0].x.toFloat(), corners[0].y.toFloat())
+                    lineTo(corners[1].x.toFloat(), corners[1].y.toFloat())
+                    lineTo(corners[2].x.toFloat(), corners[2].y.toFloat())
+                    lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
+                    close()
+                }
+                canvas.drawPath(
+                    path = path,
+                    color = Color(0x33795548)
+                )
+                canvas.drawPath(
+                    path = path,
+                    color = Color(0xFF5D4037),
+                    style = Stroke(width = 2.5f)
+                )
+            }
+            else -> Unit
+        }
+    }
+}
 
 private fun drawLabels(
     canvas: DrawScope,
@@ -1879,7 +1933,7 @@ private fun drawDraftPreview(
     val style = TextStyle(fontSize = 11.sp, color = Color(0xFF00838F))
 
     when (state.mode) {
-        EditorMode.WALL -> {
+        EditorMode.WALL, EditorMode.LINE -> {
             canvas.drawLine(
                 start = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
                 end = Offset(endScreen.x.toFloat(), endScreen.y.toFloat()),
@@ -1919,7 +1973,7 @@ private fun drawDraftPreview(
                 )
             }
         }
-        EditorMode.RECTANGLE -> {
+        EditorMode.RECTANGLE, EditorMode.GEOMETRY_RECTANGLE -> {
             val minX = minOf(start.x, current.x)
             val maxX = maxOf(start.x, current.x)
             val minY = minOf(start.y, current.y)
@@ -2158,6 +2212,33 @@ private fun drawSelectionHighlight(
                 style = Stroke(width = 3f)
             )
         }
+        is Selection.Segment -> {
+            val segment = modelSnapshot[selection.id] as? SegmentElement ?: return
+            val start = viewport.worldToScreen(segment.segment.start)
+            val end = viewport.worldToScreen(segment.segment.end)
+            canvas.drawLine(
+                start = Offset(start.x.toFloat(), start.y.toFloat()),
+                end = Offset(end.x.toFloat(), end.y.toFloat()),
+                color = Color(0xFFFFEB3B),
+                strokeWidth = 3f
+            )
+        }
+        is Selection.Rectangle -> {
+            val rectangle = modelSnapshot[selection.id] as? RectangleElement ?: return
+            val corners = rectangle.corners().map { viewport.worldToScreen(it) }
+            val path = Path().apply {
+                moveTo(corners[0].x.toFloat(), corners[0].y.toFloat())
+                lineTo(corners[1].x.toFloat(), corners[1].y.toFloat())
+                lineTo(corners[2].x.toFloat(), corners[2].y.toFloat())
+                lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
+                close()
+            }
+            canvas.drawPath(
+                path = path,
+                color = Color(0xFFFFEB3B),
+                style = Stroke(width = 3f)
+            )
+        }
         Selection.None -> {}
     }
 }
@@ -2236,6 +2317,15 @@ private fun drawGrips(
             val circle = modelSnapshot[selection.id] as? CircleElement ?: return
             drawGrip(circle.center)
             drawGrip(Point2D(circle.center.x + circle.radiusMm, circle.center.y))
+        }
+        is Selection.Segment -> {
+            val segment = modelSnapshot[selection.id] as? SegmentElement ?: return
+            drawGrip(segment.segment.start)
+            drawGrip(segment.segment.end)
+        }
+        is Selection.Rectangle -> {
+            val rectangle = modelSnapshot[selection.id] as? RectangleElement ?: return
+            for (corner in rectangle.corners()) drawGrip(corner)
         }
         Selection.None -> Unit
     }

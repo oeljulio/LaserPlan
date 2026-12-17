@@ -6,10 +6,18 @@ import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.InteractionTolerances
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
+import com.personal.laserplan.editor.navigation.ContextActionId
+import com.personal.laserplan.editor.navigation.EditorToolCatalog
+import com.personal.laserplan.editor.navigation.EditorToolId
+import com.personal.laserplan.editor.navigation.ToolActivation
+import com.personal.laserplan.editor.navigation.ToolAvailability
 import com.personal.laserplan.editor.application.AddOpeningUseCase
 import com.personal.laserplan.editor.application.CreateCircleUseCase
+import com.personal.laserplan.editor.application.CreateGeometricRectangleUseCase
 import com.personal.laserplan.editor.application.CreateRectangleUseCase
+import com.personal.laserplan.editor.application.CreateSegmentUseCase
 import com.personal.laserplan.editor.application.CreateRoomFromPointUseCase
 import com.personal.laserplan.editor.application.CreateWallBetweenUseCase
 import com.personal.laserplan.editor.application.DeleteElementUseCase
@@ -43,8 +51,10 @@ import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.RectangleElement
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.Segment
+import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallAnchor
 import com.personal.laserplan.geometry.WallElement
@@ -88,6 +98,8 @@ class EditorViewModel(
 
     private val createWallBetweenUseCase = CreateWallBetweenUseCase(model, recorder)
     private val createRectangleUseCase = CreateRectangleUseCase(model, recorder)
+    private val createGeometricRectangleUseCase = CreateGeometricRectangleUseCase(model, recorder)
+    private val createSegmentUseCase = CreateSegmentUseCase(model, recorder)
     private val createCircleUseCase = CreateCircleUseCase(model, recorder)
     private val previewRoomAtUseCase = PreviewRoomAtUseCase(model)
     private val createRoomUseCase = CreateRoomFromPointUseCase(model, recorder)
@@ -138,13 +150,11 @@ class EditorViewModel(
             when (intent) {
                 is EditorIntent.SetCanvasSize -> setCanvasSize(intent.widthPx, intent.heightPx)
                 is EditorIntent.SetMode -> setMode(intent.mode)
-                is EditorIntent.SetToolCategory -> update {
-                    it.copy(
-                        toolCategory = intent.category,
-                        roomCreationPreview = null,
-                        roomCreationPoint = null
-                    )
-                }
+                is EditorIntent.SetToolCategory -> setToolCategory(intent.category)
+                is EditorIntent.ExpandTool -> expandTool(intent.toolId)
+                is EditorIntent.ActivateModality -> activateModality(intent.modalityId)
+                is EditorIntent.InvokeContextAction -> invokeContextAction(intent.actionId)
+                EditorIntent.ExitTool -> exitTool()
                 is EditorIntent.SetSelection -> update { it.copy(selection = intent.selection) }
                 is EditorIntent.ReportError -> update {
                     it.copy(errorMessage = intent.message)
@@ -251,6 +261,10 @@ class EditorViewModel(
             if (snapshot[selection.id] is RoomElement) selection else Selection.None
         is Selection.Circle ->
             if (snapshot[selection.id] is CircleElement) selection else Selection.None
+        is Selection.Segment ->
+            if (snapshot[selection.id] is SegmentElement) selection else Selection.None
+        is Selection.Rectangle ->
+            if (snapshot[selection.id] is RectangleElement) selection else Selection.None
         Selection.None -> Selection.None
     }
 
@@ -262,19 +276,27 @@ class EditorViewModel(
 
     private fun setMode(mode: EditorMode) {
         if (_uiState.value.mode == mode) return
-        val category = when (mode) {
-            EditorMode.WALL, EditorMode.RECTANGLE, EditorMode.CIRCLE ->
-                com.personal.laserplan.editor.ToolCategory.DRAWING
-            EditorMode.ROOM, EditorMode.DOOR, EditorMode.WINDOW ->
-                com.personal.laserplan.editor.ToolCategory.ELEMENTS
-            EditorMode.MEASURE ->
-                com.personal.laserplan.editor.ToolCategory.MEASUREMENT
-            EditorMode.SELECT -> _uiState.value.toolCategory
+        val resolved = EditorToolCatalog.resolveByMode(mode)
+        if (mode != EditorMode.SELECT &&
+            (resolved == null || resolved.modality.availability != ToolAvailability.AVAILABLE)
+        ) {
+            update {
+                it.copy(
+                    errorMessage = "La herramienta seleccionada no está disponible todavía"
+                )
+            }
+            return
+        }
+        val category = if (mode == EditorMode.SELECT) {
+            _uiState.value.toolCategory
+        } else {
+            EditorToolCatalog.categoryForMode(mode) ?: _uiState.value.toolCategory
         }
         update {
             it.clearedDraft().copy(
                 mode = mode,
                 toolCategory = category,
+                expandedToolId = null,
                 selection = Selection.None,
                 dragVertexId = null,
                 dragPreviewPosition = null,
@@ -284,6 +306,128 @@ class EditorViewModel(
                 statusMessage = null,
                 errorMessage = null
             )
+        }
+    }
+
+    private fun setToolCategory(category: ToolCategory) {
+        val current = _uiState.value
+        val activeTool = EditorToolCatalog.resolveByMode(current.mode)?.tool
+        val shouldExitTool = current.mode != EditorMode.SELECT && activeTool?.category != category
+        update {
+            it.copy(
+                toolCategory = category,
+                expandedToolId = null,
+                roomCreationPreview = null,
+                roomCreationPoint = null
+            )
+        }
+        if (shouldExitTool) {
+            setMode(EditorMode.SELECT)
+        }
+    }
+
+    private fun expandTool(toolId: EditorToolId) {
+        val spec = EditorToolCatalog.tool(toolId) ?: return
+        if (spec.category != _uiState.value.toolCategory) return
+        update {
+            it.copy(
+                expandedToolId = if (it.expandedToolId == toolId) null else toolId
+            )
+        }
+    }
+
+    private fun activateModality(modalityId: EditorToolId) {
+        val resolved = EditorToolCatalog.resolveByModality(modalityId)
+        if (resolved == null) {
+            update { it.copy(errorMessage = "Modalidad de herramienta desconocida") }
+            return
+        }
+        if (resolved.tool.availability != ToolAvailability.AVAILABLE ||
+            resolved.modality.availability != ToolAvailability.AVAILABLE
+        ) {
+            update {
+                it.copy(
+                    errorMessage = "${resolved.modality.label}: función disponible próximamente"
+                )
+            }
+            return
+        }
+        val legacyMode = resolved.modality.legacyMode
+        when {
+            legacyMode != null -> {
+                val alreadyActive = _uiState.value.mode == legacyMode
+                if (alreadyActive) {
+                    update {
+                        it.copy(
+                            toolCategory = resolved.tool.category,
+                            expandedToolId = null,
+                            errorMessage = null
+                        )
+                    }
+                } else {
+                    update {
+                        it.copy(
+                            toolCategory = resolved.tool.category,
+                            expandedToolId = null
+                        )
+                    }
+                    setMode(legacyMode)
+                }
+            }
+            resolved.tool.activation == ToolActivation.PANEL -> {
+                update {
+                    it.clearedDraft().copy(
+                        mode = EditorMode.SELECT,
+                        toolCategory = resolved.tool.category,
+                        expandedToolId = null,
+                        roomCreationPreview = null,
+                        roomCreationPoint = null,
+                        statusMessage = resolved.modality.label,
+                        errorMessage = null
+                    )
+                }
+            }
+            else -> {
+                update {
+                    it.copy(
+                        errorMessage = "${resolved.modality.label}: función disponible próximamente"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun invokeContextAction(actionId: ContextActionId) {
+        when (actionId) {
+            ContextActionId.DELETE_SELECTION -> deleteSelected()
+            ContextActionId.FLIP_OPENING_FACE -> flipOpeningFace()
+            ContextActionId.UNDO -> undo()
+            ContextActionId.REDO -> redo()
+        }
+    }
+
+    private fun exitTool() {
+        val current = _uiState.value
+        if (current.roomCreationPreview != null) {
+            update {
+                it.copy(
+                    roomCreationPreview = null,
+                    roomCreationPoint = null,
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
+        }
+        if (_uiState.value.mode != EditorMode.SELECT) {
+            setMode(EditorMode.SELECT)
+        } else {
+            update {
+                it.copy(
+                    expandedToolId = null,
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
         }
     }
 
@@ -581,6 +725,8 @@ class EditorViewModel(
             }
             EditorMode.WALL -> handleWallTap(world)
             EditorMode.RECTANGLE -> handleRectangleTap(world)
+            EditorMode.GEOMETRY_RECTANGLE -> handleGeometryRectangleTap(world)
+            EditorMode.LINE -> handleLineTap(world)
             EditorMode.CIRCLE -> handleCircleTap(world)
             EditorMode.ROOM -> handleRoomTap(world)
             EditorMode.DOOR -> handleOpeningTap(world, OpeningType.DOOR)
@@ -635,6 +781,16 @@ class EditorViewModel(
                     startDraftAt(world, "Arrastre hasta la esquina opuesta")
                 }
             }
+            EditorMode.GEOMETRY_RECTANGLE -> {
+                if (current.wallChainStart == null) {
+                    startDraftAt(world, "Arrastre hasta la esquina opuesta del rectángulo geométrico")
+                }
+            }
+            EditorMode.LINE -> {
+                if (current.wallChainStart == null) {
+                    startDraftAt(world, "Arrastre hasta el extremo de la línea")
+                }
+            }
             EditorMode.CIRCLE -> {
                 if (current.wallChainStart == null) {
                     startDraftAt(world, "Arrastre hasta el borde del círculo")
@@ -649,8 +805,8 @@ class EditorViewModel(
         val start = current.wallChainStart ?: return
         val world = current.viewport.screenToWorld(screen)
         when (current.mode) {
-            EditorMode.WALL -> recomputeDraftWith(world)
-            EditorMode.RECTANGLE, EditorMode.CIRCLE -> {
+            EditorMode.WALL, EditorMode.LINE -> recomputeDraftWith(world)
+            EditorMode.RECTANGLE, EditorMode.GEOMETRY_RECTANGLE, EditorMode.CIRCLE -> {
                 val snap = snapAt(world, start)
                 val end = snap.point
                 val intersections = previewIntersectionsFor(current.mode, start, end)
@@ -689,6 +845,22 @@ class EditorViewModel(
                     return
                 }
                 commitRectangle(start, end)
+            }
+            EditorMode.GEOMETRY_RECTANGLE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    cancelDraft()
+                    return
+                }
+                commitGeometryRectangle(start, end)
+            }
+            EditorMode.LINE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    cancelDraft()
+                    return
+                }
+                commitLine(start, end)
             }
             EditorMode.CIRCLE -> {
                 val end = current.draftCurrent
@@ -730,6 +902,24 @@ class EditorViewModel(
                     return
                 }
                 commitRectangle(start, end)
+            }
+            EditorMode.GEOMETRY_RECTANGLE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    update {
+                        it.copy(errorMessage = "Defina la esquina opuesta del rectángulo geométrico")
+                    }
+                    return
+                }
+                commitGeometryRectangle(start, end)
+            }
+            EditorMode.LINE -> {
+                val end = current.draftCurrent
+                if (end == null) {
+                    update { it.copy(errorMessage = "Defina el extremo de la línea") }
+                    return
+                }
+                commitLine(start, end)
             }
             EditorMode.CIRCLE -> {
                 val end = current.draftCurrent
@@ -854,6 +1044,64 @@ class EditorViewModel(
             it.clearedDraft().copy(
                 selection = Selection.None,
                 statusMessage = "Rectángulo creado",
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun handleGeometryRectangleTap(world: Point2D) {
+        val current = _uiState.value
+        val start = current.wallChainStart
+        if (start == null) {
+            startDraftAt(world, "Toque la esquina opuesta del rectángulo geométrico")
+            return
+        }
+        val snap = snapAt(world, start)
+        commitGeometryRectangle(start, snap.point)
+    }
+
+    private fun commitGeometryRectangle(cornerA: Point2D, cornerB: Point2D) {
+        createGeometricRectangleUseCase(cornerA, cornerB)
+        refresh {
+            it.clearedDraft().copy(
+                selection = Selection.None,
+                statusMessage = "Rectángulo geométrico creado",
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun handleLineTap(world: Point2D) {
+        val current = _uiState.value
+        val start = current.wallChainStart
+        if (start == null) {
+            startDraftAt(world, "Toque el extremo final de la línea")
+            return
+        }
+        val snap = snapAt(world, start)
+        val end = computeDraftEnd(
+            start,
+            snap.point,
+            current.draftLengthMm,
+            current.draftAngleDeg
+        )
+        commitLine(start, end)
+    }
+
+    private fun commitLine(start: Point2D, end: Point2D) {
+        if (start.distanceTo(end) <= GeometryTolerances.VERTEX_IDENTITY_MM) {
+            update {
+                it.copy(
+                    errorMessage = "La línea debe tener longitud mayor que la tolerancia de vértices"
+                )
+            }
+            return
+        }
+        createSegmentUseCase(start, end)
+        refresh {
+            it.clearedDraft().copy(
+                selection = Selection.None,
+                statusMessage = "Línea creada",
                 errorMessage = null
             )
         }
@@ -1180,6 +1428,8 @@ class EditorViewModel(
             is Selection.Wall -> deleteAndRefresh(selection.id)
             is Selection.Vertex -> deleteAndRefresh(selection.id)
             is Selection.Circle -> deleteAndRefresh(selection.id)
+            is Selection.Segment -> deleteAndRefresh(selection.id)
+            is Selection.Rectangle -> deleteAndRefresh(selection.id)
             Selection.None -> update {
                 it.copy(errorMessage = "No hay ningún elemento seleccionado")
             }

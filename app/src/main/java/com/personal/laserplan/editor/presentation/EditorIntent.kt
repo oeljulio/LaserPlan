@@ -4,6 +4,8 @@ import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
+import com.personal.laserplan.editor.navigation.ContextActionId
+import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
 
@@ -17,6 +19,10 @@ sealed interface EditorIntent {
     data class SetCanvasSize(val widthPx: Double, val heightPx: Double) : EditorIntent
     data class SetMode(val mode: EditorMode) : EditorIntent
     data class SetToolCategory(val category: ToolCategory) : EditorIntent
+    data class ExpandTool(val toolId: EditorToolId) : EditorIntent
+    data class ActivateModality(val modalityId: EditorToolId) : EditorIntent
+    data class InvokeContextAction(val actionId: ContextActionId) : EditorIntent
+    data object ExitTool : EditorIntent
     data class SetSelection(val selection: Selection) : EditorIntent
     data class ReportError(val message: String) : EditorIntent
     data class Tap(val screen: ScreenPoint) : EditorIntent

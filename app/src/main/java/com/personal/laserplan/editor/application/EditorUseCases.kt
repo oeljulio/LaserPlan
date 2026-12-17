@@ -10,8 +10,10 @@ import com.personal.laserplan.geometry.InvalidGeometryException
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.RectangleElement
 import com.personal.laserplan.geometry.RectangleResult
 import com.personal.laserplan.geometry.RoomElement
+import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallAnchor
@@ -115,6 +117,26 @@ class CreateCircleUseCase(
     operator fun invoke(center: Point2D, radiusMm: Double): GeometryId =
         recorder.execute("Crear círculo") {
             FloorPlan.createCircle(model, center, radiusMm)
+        }
+}
+
+class CreateSegmentUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(start: Point2D, end: Point2D): GeometryId =
+        recorder.execute("Crear línea") {
+            FloorPlan.createSegment(model, start, end)
+        }
+}
+
+class CreateGeometricRectangleUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(cornerA: Point2D, cornerB: Point2D): GeometryId =
+        recorder.execute("Crear rectángulo geométrico") {
+            FloorPlan.createGeometricRectangle(model, cornerA, cornerB)
         }
 }
 
@@ -499,6 +521,22 @@ class DeleteElementUseCase(
             }
             is CircleElement -> {
                 recorder.execute("Eliminar círculo") {
+                    val tx = model.beginTransaction()
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
+            is SegmentElement -> {
+                recorder.execute("Eliminar línea") {
+                    val tx = model.beginTransaction()
+                    tx.applyRemoval(elementId)
+                    tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                    tx.commit(model)
+                }
+            }
+            is RectangleElement -> {
+                recorder.execute("Eliminar rectángulo") {
                     val tx = model.beginTransaction()
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))

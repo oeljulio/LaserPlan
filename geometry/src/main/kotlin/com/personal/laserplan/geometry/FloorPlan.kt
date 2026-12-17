@@ -372,6 +372,91 @@ object FloorPlan {
     }
 
     /**
+     * Crea un segmento geométrico independiente y no topológico.
+     *
+     * Pertenece a la geometría libre de Dibujar: no crea paredes, vértices
+     * topológicos ni participa en RAW_UNION.
+     */
+    fun createSegment(
+        model: GeometryModel,
+        start: Point2D,
+        end: Point2D,
+        layerId: LayerId? = null
+    ): GeometryId {
+        if (!start.x.isFinite() || !start.y.isFinite() ||
+            !end.x.isFinite() || !end.y.isFinite()
+        ) {
+            throw InvalidGeometryException("La línea debe tener coordenadas finitas")
+        }
+        if (start.distanceTo(end) <= GeometryTolerances.VERTEX_IDENTITY_MM) {
+            throw InvalidGeometryException(
+                "La línea debe tener longitud mayor que ${GeometryTolerances.VERTEX_IDENTITY_MM} mm"
+            )
+        }
+        val segmentId = GeometryId.generate()
+        val tx = model.beginTransaction()
+        try {
+            tx.applyChange(SegmentElement(segmentId, Segment(start, end), layerId = layerId))
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+            return segmentId
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por fallo de validación.
+            }
+            throw e
+        }
+    }
+
+    /**
+     * Crea un rectángulo geométrico independiente y no topológico a partir de
+     * dos esquinas opuestas.
+     *
+     * Pertenece a la geometría libre de Dibujar: nunca crea `WallElement`,
+     * vértices topológicos, habitaciones ni participa en RAW_UNION.
+     */
+    fun createGeometricRectangle(
+        model: GeometryModel,
+        cornerA: Point2D,
+        cornerB: Point2D,
+        layerId: LayerId? = null
+    ): GeometryId {
+        val width = kotlin.math.abs(cornerB.x - cornerA.x)
+        val height = kotlin.math.abs(cornerB.y - cornerA.y)
+        if (width <= GeometryTolerances.VERTEX_IDENTITY_MM ||
+            height <= GeometryTolerances.VERTEX_IDENTITY_MM
+        ) {
+            throw InvalidGeometryException(
+                "El rectángulo geométrico es degenerado: ancho=$width mm, alto=$height mm"
+            )
+        }
+        val rectangleId = GeometryId.generate()
+        val tx = model.beginTransaction()
+        try {
+            tx.applyChange(
+                RectangleElement(
+                    id = rectangleId,
+                    cornerA = cornerA,
+                    cornerB = cornerB,
+                    layerId = layerId
+                )
+            )
+            tx.validateAll(emptyList(), listOf(::validatePlan))
+            tx.commit(model)
+            return rectangleId
+        } catch (e: Exception) {
+            try {
+                tx.rollback()
+            } catch (_: Exception) {
+                // La transacción ya pudo quedar cerrada por fallo de validación.
+            }
+            throw e
+        }
+    }
+
+    /**
      * Crea un círculo independiente y no topológico.
      */
     fun createCircle(
@@ -1236,6 +1321,36 @@ object FloorPlan {
                     if (element.radiusMm <= 0 || !element.radiusMm.isFinite()) {
                         throw TransactionException(
                             "CircleElement $id: radio inválido (${element.radiusMm})"
+                        )
+                    }
+                }
+
+                is SegmentElement -> {
+                    if (!element.segment.start.x.isFinite() || !element.segment.start.y.isFinite() ||
+                        !element.segment.end.x.isFinite() || !element.segment.end.y.isFinite()
+                    ) {
+                        throw TransactionException(
+                            "SegmentElement $id: coordenadas no finitas"
+                        )
+                    }
+                    if (element.segment.length <= 0.0) {
+                        throw TransactionException(
+                            "SegmentElement $id: longitud no positiva"
+                        )
+                    }
+                }
+
+                is RectangleElement -> {
+                    if (!element.cornerA.x.isFinite() || !element.cornerA.y.isFinite() ||
+                        !element.cornerB.x.isFinite() || !element.cornerB.y.isFinite()
+                    ) {
+                        throw TransactionException(
+                            "RectangleElement $id: coordenadas no finitas"
+                        )
+                    }
+                    if (element.areaMm2() <= GeometryTolerances.GEOMETRIC_EPSILON) {
+                        throw TransactionException(
+                            "RectangleElement $id: área degenerada"
                         )
                     }
                 }

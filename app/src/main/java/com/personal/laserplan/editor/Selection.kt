@@ -4,20 +4,33 @@ import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.edit.GeometryHit
 
 /**
- * Modo de edición actual.
+ * Modo de edición legado de ejecución de las herramientas de lienzo.
+ *
+ * La navegación se define en el catálogo declarativo
+ * (`editor.navigation.EditorToolCatalog`); este enum se conserva como detalle
+ * de ejecución de los gestos existentes y para compatibilidad con el editor.
+ *
+ * - `RECTANGLE` conserva la semántica histórica de pared rectangular
+ *   (crea `WallElement` reales con reutilización topológica).
+ * - `GEOMETRY_RECTANGLE` es la primitiva geométrica independiente de Dibujar:
+ *   nunca crea paredes.
  */
 enum class EditorMode {
-    SELECT, WALL, RECTANGLE, CIRCLE, ROOM, DOOR, WINDOW, MEASURE
+    SELECT, WALL, RECTANGLE, GEOMETRY_RECTANGLE, LINE, CIRCLE,
+    ROOM, DOOR, WINDOW, MEASURE
 }
 
 /**
- * Categorías compactas de herramientas de la barra inferior (F2).
+ * Categorías fijas de la barra inferior, en orden funcional obligatorio.
+ *
+ * Es la única fuente de categorías; el catálogo de herramientas las referencia
+ * y la UI no debe declarar categorías propias.
  */
 enum class ToolCategory(val label: String) {
-    DRAWING("Dibujo"),
-    ELEMENTS("Elementos"),
-    EDITING("Edición"),
-    MEASUREMENT("Medición"),
+    EDIT("Editar"),
+    OBJECTS("Objetos"),
+    MEASURE("Medir"),
+    DRAWING("Dibujar"),
     LISTINGS("Listados")
 }
 
@@ -54,6 +67,16 @@ sealed interface Selection {
      * Un círculo no topológico está seleccionado.
      */
     data class Circle(val id: GeometryId) : Selection
+
+    /**
+     * Un segmento geométrico independiente está seleccionado.
+     */
+    data class Segment(val id: GeometryId) : Selection
+
+    /**
+     * Un rectángulo geométrico independiente está seleccionado.
+     */
+    data class Rectangle(val id: GeometryId) : Selection
 }
 
 /**
@@ -66,4 +89,6 @@ fun GeometryHit.toSelection(): Selection = when (this) {
     is GeometryHit.Opening -> Selection.Opening(id)
     is GeometryHit.Room -> Selection.Room(id)
     is GeometryHit.Circle -> Selection.Circle(id)
+    is GeometryHit.Segment -> Selection.Segment(id)
+    is GeometryHit.Rectangle -> Selection.Rectangle(id)
 }

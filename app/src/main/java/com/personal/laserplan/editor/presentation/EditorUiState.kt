@@ -4,6 +4,10 @@ import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
+import com.personal.laserplan.editor.navigation.EditorModalitySpec
+import com.personal.laserplan.editor.navigation.EditorToolCatalog
+import com.personal.laserplan.editor.navigation.EditorToolId
+import com.personal.laserplan.editor.navigation.EditorToolSpec
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
@@ -22,7 +26,8 @@ import com.personal.laserplan.geometry.edit.SnapCandidate
  */
 data class EditorUiState(
     val mode: EditorMode = EditorMode.SELECT,
-    val toolCategory: ToolCategory = ToolCategory.DRAWING,
+    val toolCategory: ToolCategory = ToolCategory.EDIT,
+    val expandedToolId: EditorToolId? = null,
     val viewport: Viewport = Viewport(),
     val selection: Selection = Selection.None,
     val thicknessMm: Double = 200.0,
@@ -64,4 +69,36 @@ data class EditorUiState(
     val redoLabel: String? = null
 ) {
     val isDraftActive: Boolean get() = wallChainStart != null
+
+    /**
+     * Herramienta modal de lienzo activa, derivada del catálogo y del modo
+     * legado. Null en selección directa, paneles o modos no canónicos.
+     */
+    val activeCanvasTool: EditorToolSpec?
+        get() = if (EditorToolCatalog.isCanvasToolMode(mode)) {
+            EditorToolCatalog.resolveByMode(mode)?.tool
+        } else {
+            null
+        }
+
+    /**
+     * Modalidad activa de la herramienta de lienzo, derivada del catálogo.
+     */
+    val activeCanvasModality: EditorModalitySpec?
+        get() = if (EditorToolCatalog.isCanvasToolMode(mode)) {
+            EditorToolCatalog.resolveByMode(mode)?.modality
+        } else {
+            null
+        }
+
+    val isCanvasToolActive: Boolean
+        get() = EditorToolCatalog.isCanvasToolMode(mode)
+
+    /**
+     * Chrome de navegación = barra inferior + menú contextual derecho.
+     * Se oculta solo mientras hay una herramienta modal de lienzo activa;
+     * Editar, Listados y los paneles conservan el chrome.
+     */
+    val isNavigationChromeVisible: Boolean
+        get() = !isCanvasToolActive
 }

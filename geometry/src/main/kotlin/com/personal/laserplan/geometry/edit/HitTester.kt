@@ -5,8 +5,10 @@ import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.RectangleElement
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.Segment
+import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallJoinGeometry
@@ -138,6 +140,54 @@ object HitTester {
     }
 
     /**
+     * Comprueba si un punto está cerca de un segmento geométrico independiente.
+     */
+    fun hitSegment(
+        model: GeometryModel,
+        point: Point2D,
+        toleranceMm: Double
+    ): GeometryHit.Segment? {
+        val snapshot = model.snapshot()
+        val segments = snapshot.values
+            .filterIsInstance<SegmentElement>()
+            .filter { PlanGeometry.distancePointToSegment(point, it.segment) <= toleranceMm }
+        val nearest = segments.minWithOrNull(
+            compareBy<SegmentElement>(
+                { PlanGeometry.distancePointToSegment(point, it.segment) },
+                { it.id.value }
+            )
+        ) ?: return null
+        return GeometryHit.Segment(nearest.id)
+    }
+
+    /**
+     * Comprueba si un punto está dentro o cerca de un rectángulo geométrico
+     * independiente.
+     */
+    fun hitRectangle(
+        model: GeometryModel,
+        point: Point2D,
+        toleranceMm: Double
+    ): GeometryHit.Rectangle? {
+        val snapshot = model.snapshot()
+        val rectangles = snapshot.values
+            .filterIsInstance<RectangleElement>()
+            .filter { rectangle ->
+                point.x >= rectangle.minX - toleranceMm &&
+                    point.x <= rectangle.maxX + toleranceMm &&
+                    point.y >= rectangle.minY - toleranceMm &&
+                    point.y <= rectangle.maxY + toleranceMm
+            }
+            .sortedWith(
+                compareBy<RectangleElement>(
+                    { it.id.value }
+                )
+            )
+        val hit = rectangles.firstOrNull() ?: return null
+        return GeometryHit.Rectangle(hit.id)
+    }
+
+    /**
      * Comprueba si un punto está cerca de un hueco.
      * La distancia se mide al placement del hueco.
      */
@@ -238,6 +288,10 @@ object HitTester {
 
         // Prioridad círculo (elemento no topológico visible)
         hitCircle(model, world, toleranceMm)?.let { return it }
+
+        // Prioridad rectángulo y segmento geométricos independientes
+        hitRectangle(model, world, toleranceMm)?.let { return it }
+        hitSegment(model, world, toleranceMm)?.let { return it }
 
         // Prioridad habitación
         hitRoom(model, world, toleranceMm)?.let { return it }

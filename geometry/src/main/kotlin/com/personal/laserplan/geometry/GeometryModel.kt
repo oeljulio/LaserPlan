@@ -201,6 +201,8 @@ class GeometryModel {
             a is SegmentElement && b is SegmentElement -> a.segment == b.segment
             a is CircleElement && b is CircleElement ->
                 a.center == b.center && a.radiusMm == b.radiusMm
+            a is RectangleElement && b is RectangleElement ->
+                a.cornerA == b.cornerA && a.cornerB == b.cornerB
             else -> false
         }
     }

@@ -159,6 +159,68 @@ Funciones previstas:
   Android real con APK Release firmado deben revalidarse antes de la primera
   Release, además de la revisión de licencia dual EDL/EPL.
 
+## Navegación y herramientas del editor
+- La barra inferior es fija y tiene cinco categorías en este orden obligatorio:
+  **Editar, Objetos, Medir, Dibujar, Listados**. `ToolCategory` es la única
+  fuente de categorías; la UI no declara categorías propias. Los listados
+  (habitaciones, superficies, perímetros, puertas, ventanas, pilares,
+  materiales, mediciones, informes futuros) viven todos dentro de Listados,
+  nunca como categorías independientes.
+- Las herramientas y modalidades se declaran en un catálogo puro y extensible
+  (`app/editor/navigation/EditorNavigationModel.kt`) con identidad, categoría,
+  icono, nombre, descripción accesible, activación (`CANVAS`, `INSTANT_ACTION`,
+  `PANEL`), objetivo (`GEOMETRY`, `ARCHITECTURAL_OBJECT`, `MEASUREMENT`,
+  `LISTING`, `EDIT`) y disponibilidad honesta (`AVAILABLE`/`PLANNED`). Añadir
+  modalidades o herramientas no debe modificar la estructura de la navegación
+  principal. Las funciones planificadas se muestran deshabilitadas y
+  etiquetadas como próximas; nunca se finge funcionalidad.
+- Las operaciones relacionadas se agrupan en una herramienta principal con
+  modalidades propias (como mínimo: Objetos → Pared → Lineal / Rectangular;
+  Dibujar → Formas; Medir → Cotas; Editar → Transformar y Recortar/Alargar;
+  Listados). Cada modalidad tiene estado, icono, nombre y descripción
+  accesibles propios.
+- El estado de navegación se deriva del catálogo y del modo de ejecución
+  (`activeCanvasTool`, `activeCanvasModality`, `isCanvasToolActive`,
+  `isNavigationChromeVisible`); no se duplica un booleano de ocultación en la UI.
+  `EditorMode` se conserva como detalle legado de ejecución de los gestos y se
+  migra progresivamente; la UI no usa `EditorMode` como fuente de categorías.
+- El menú contextual vertical derecho se deriva de categoría, selección y
+  estado mediante un modelo puro sin Compose. Consume sus propios toques, se
+  integra dentro de la raíz con `safeDrawingPadding()` aplicado una sola vez y
+  nunca tapa errores, diagnósticos ni el banner de fallback RAW_UNION.
+- Al activar una herramienta modal de lienzo se ocultan la barra inferior y el
+  menú derecho; permanecen visibles la barra superior, el HUD de herramienta
+  activa con salida y los paneles de borrador con sus botones de confirmar,
+  cancelar y finalizar. `BackHandler` cancela de forma segura el borrador o la
+  previsualización de habitación y, si no hay borrador, sale de la herramienta.
+  Editar y Listados conservan el chrome. La ranura inferior fija de 52 dp
+  aloja la barra o, cuando se oculta, el HUD de herramienta activa, de modo que
+  ocultar/mostrar el chrome no cambia la altura del `Canvas` ni provoca saltos
+  de viewport/borrador; si el redimensionado real ocurre por otra causa, el
+  cambio se propaga por `SetCanvasSize`. En esta fase solo son ejecutables las
+  modalidades con `legacyMode` mapeado a `EditorMode`; el resto son `PLANNED`
+  visibles, deshabilitadas y con descripción de próxima disponibilidad.
+- **Diferencia estricta geometría / objetos arquitectónicos:**
+  - Objetos → Pared Lineal y Pared Rectangular crean `WallElement` reales con
+    vértices compartidos, espesor e identidad mediante casos de uso
+    transaccionales; la pared rectangular reutiliza paredes y tramos existentes
+    cuando corresponde.
+  - Dibujar → Rectángulo crea exclusivamente una primitiva geométrica
+    independiente no topológica (`RectangleElement`); **nunca** crea paredes,
+    vértices topológicos, habitaciones ni participa en RAW_UNION. Dibujar →
+    Línea crea `SegmentElement`; Dibujar → Círculo crea `CircleElement`.
+  - Habitación, puertas/ventanas y futuros suelos/cubiertas/pilares/escaleras
+    son objetos arquitectónicos (`ToolTarget.ARCHITECTURAL_OBJECT`). Suelo y
+    cubierta se incorporarán con geometría, propiedades y relaciones propias
+    (relación con habitaciones/superficies; pendientes, dimensiones y propiedades
+    constructivas en cubierta) sin duplicar el modelo ni implementar el entorno
+    3D prematuramente; actualmente están declarados `PLANNED`. Los objetos
+    arquitectónicos referencian la geometría por identidad y pasan siempre por
+    casos de uso/transacciones.
+- Toda edición de herramientas sigue pasando por casos de uso, transacciones
+  validadas y `EditHistory` (Undo/Redo); la UI solo consume `EditorUiState` y
+  emite `EditorIntent`.
+
 ## Grafo de vivienda (Fase 7)
 - Los vértices (`VertexElement`) tienen identidad propia y se comparten entre
   paredes; la coincidencia geométrica dentro de una tolerancia solo se usa para

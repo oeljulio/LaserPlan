@@ -39,6 +39,25 @@
 > probado por esa ejecución.
 > Base: auditoría de solo lectura del árbol en `main` (commit `12c1c35`, árbol
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
+> **Auditoría de arquitectura y navegación (2026-12-16, rama
+> `raw-union-candidate`, solo lectura):** diseñada la navegación extensible de
+> cinco categorías (Editar, Objetos, Medir, Dibujar, Listados), barra inferior
+> fija, menú contextual derecho y ocultación de chrome al seleccionar
+> herramienta; arquitectura desacoplada de categorías, herramientas, estados y
+> ejecución, con separación explícita entre geometría independiente y objetos
+> arquitectónicos. Investigación, razonamiento y auditoría con Nemotron 3.5
+> Super VL 120B A12B; síntesis con DeepSeek. **Sin implementación ni cambios
+> de código; solo documentación. Ver §10.**
+> **Implementación de navegación y herramientas (2026-12-17, rama
+> `raw-union-candidate`):** implementadas N0/N1a/N1b en `:app` y las primitivas
+> geométricas independientes `RectangleElement`/`SegmentElement` en
+> `:geometry`; catálogo declarativo, barra inferior fija de cinco categorías,
+> menú contextual derecho, ocultación de chrome con HUD/BackHandler,
+> `EditorNavigationTest` y `GeometricPrimitiveTest`. Verificación local
+> diagnóstica: `:geometry:test`, `:app:testDebugUnitTest` (119 pruebas),
+> `lintDebug` y `assembleDebug` correctos. Auditoría Nemotron y verificación
+> CI oficial/APK/SHA-256 pendientes de cierre al publicar el commit. Detalle en
+> §11 y `docs/PROJECT_STATUS.md`.
 
 ## 1. Diagnóstico del estado real
 
@@ -674,3 +693,613 @@ F1 ──────────────────> F4 (anclajes y snap)
 - CI 49196597109 (`success`, `502978e`): 125 + 40 pruebas, lint y APK.
 - Investigación normativa/UX: fuentes secundarias citadas en el informe de
   auditoría; **pendiente de contraste con norma primaria en F4**.
+
+## 10. Auditoría y diseño de arquitectura extensible del editor (2026-12-16, solo lectura)
+
+> **Estado:** auditoría de solo lectura y diseño; **sin implementar**. Rama
+> `raw-union-candidate` (commit base `792f0c9`, árbol limpio antes de esta
+> actualización documental). No se modificó código, Gradle, dependencias,
+> assets ni workflows; no se ejecutó Gradle ni CI; no se hicieron commits,
+> push, merges, tags ni releases. Solo se actualizaron
+> `docs/PLAN_EDITOR_2D.md` y `docs/PROJECT_STATUS.md`. Las fases N0–N2 quedan
+> pendientes de aprobación y de verificación oficial en CI.
+> **Método (Karpathy):** inspección de `AGENTS.md`, `docs/PROJECT_STATUS.md`,
+> código y Git; cada afirmación se contrastó con archivos y líneas; la
+> investigación, el razonamiento y la auditoría crítica se realizaron con
+> Nemotron 3.5 Super VL 120B A12B; DeepSeek coordinó y sintetizó. Las
+> correcciones de la auditoría se incorporaron a esta propuesta.
+
+### 10.1 Estado real relevado
+
+- **Navegación actual:** `EditorScreen.kt` (2281 líneas) concentra barra
+  superior, lienzo, panel contextual y barra inferior. La raíz aplica
+  `safeDrawingPadding()` una sola vez (`EditorScreen.kt:137-142`), lo que
+  respeta la frontera de insets de `AGENTS.md`. `TopBar` está en
+  `EditorScreen.kt:587-678`; `BottomToolBar` en `681-816`; `SelectionPanel` en
+  `858-916`, visible solo con borrador, selección, previsualización de
+  habitación o categoría Listados (`466-477`).
+- **Categorías y herramientas actuales:** `Selection.kt:9-22` define
+  `EditorMode` (8 valores: `SELECT`, `WALL`, `RECTANGLE`, `CIRCLE`, `ROOM`,
+  `DOOR`, `WINDOW`, `MEASURE`) y `ToolCategory` (5 valores en orden de
+  declaración y etiquetas `Dibujo`, `Elementos`, `Edición`, `Medición`,
+  `Listados`). `BottomToolBar` itera `ToolCategory.values()` y dibuja las
+  herramientas con un `when` por categoría (`EditorScreen.kt:695-795`);
+  `categorySymbol` (`843-849`) y `categoryForMode` (`851-856`) están
+  hardcodeados en la UI.
+- **Cambio de categoría/modo:** el clic de categoría en la UI emite
+  `SetToolCategory` y, condicionalmente, `SetMode(SELECT)`
+  (`EditorScreen.kt:700-708`). `EditorViewModel.onIntent` (`136-199`) procesa
+  34 intents; `setMode` (`263-288`) vuelve a mapear modo→categoría y limpia
+  borrador, selección, arrastre, medición, snap y mensajes. El mapeo
+  modo→categoría está duplicado entre UI y ViewModel.
+- **Estado y ejecución:** `EditorUiState.kt:23-67` es un `data class` plano de
+  ~39 campos que mezcla navegación, borrador, medición, arrastre, selección,
+  mensajes, listados y unión RAW_UNION. `EditorViewModel.kt` instancia los casos
+  de uso existentes y despacha gestos con `when (current.mode)` en
+  `tap`, `dragStart`, `dragMove`, `dragEnd` y `confirmDraft`
+  (`EditorViewModel.kt:569-744`). Los casos de uso
+  (`EditorUseCases.kt`) y `EditHistory` concentran las ediciones atómicas.
+- **Menú y ocultación:** no existe menú contextual derecho ni ocultación de la
+  barra inferior al seleccionar herramienta; la barra inferior es un `Row` con
+  `horizontalScroll` (`EditorScreen.kt:688-693`). No hay manejo del botón
+  Atrás en `MainActivity.kt` ni intent de salida de herramienta.
+- **Listados:** `ToolCategory.LISTINGS` ya muestra `RoomsListPanel` con edición
+  de número/nombre (`EditorScreen.kt:875-879, 1356-1422`) y no asigna modo de
+  lienzo (`794`). Es comportamiento existente verificado que debe preservarse,
+  no una funcionalidad nueva.
+- **Frontera geometría/objetos en el código:** `:geometry` contiene geometría
+  topológica y no topológica (`VertexElement`, `WallElement`, `CircleElement`,
+  primitivas, `SnapEngine`, `HitTester`, `IntersectionDetector`), el motor
+  derivado RAW_UNION con JTS encapsulado y los objetos arquitectónicos
+  existentes (`WallOpeningElement` alojado en pared, `RoomElement` derivado de
+  paredes, `RoomListing` derivado). Los casos de uso y las transacciones siguen
+  siendo la única vía de edición.
+- **Pruebas acopladas a la API actual:** `DrawingF1Test`, `EditHistoryTest`,
+  `EditorViewModelTest`, `EditorF2Test`, `RoomListingsEditorTest`,
+  `WallReuseRoomExpansionEditorTest` y `DraftInfoLabelPlacementTest` usan
+  `EditorMode`/`SetMode`; `EditorF2Test.kt:79,83,122` y
+  `RoomListingsEditorTest.kt:207-208` usan `ToolCategory`. Cualquier
+  renombrado/reordenado debe actualizar estas referencias en el mismo cambio.
+
+### 10.2 Problemas y causas raíz
+
+1. **Acoplamiento categoría–modo–ejecución:** añadir una herramienta exige
+   tocar `EditorMode`, `ToolCategory`, `EditorIntent`, `EditorViewModel`,
+   `EditorScreen` y pruebas; el mapeo modo→categoría está duplicado y la UI
+   orquesta transiciones que pertenecen al ViewModel.
+2. **Estado plano y sobrecargado:** los campos de borrador, medición, arrastre
+   y previsualización conviven con campos de navegación y snapshot; combinaciones
+   inválidas son representables y cada panel/gesto conoce campos concretos.
+3. **Nombres y orden no conformes al requisito:** las etiquetas actuales no son
+   `Editar, Objetos, Medir, Dibujar, Listados` y el orden de declaración del
+   enum determina el orden visual.
+4. **Ausencia de menú contextual derecho y de ocultación:** no existe superficie
+   secundaria de acciones ni regla de ocultación; ocultar barras sin resolver
+   `DraftPanel`, salida de herramienta, Atrás e insets puede bloquear al usuario.
+5. **Frontera geometría/objetos implícita en herramientas:** `EditorMode` mezcla
+   dibujo geométrico (`WALL`, `RECTANGLE`, `CIRCLE`), objetos arquitectónicos
+   (`ROOM`, `DOOR`, `WINDOW`), medición (`MEASURE`) y selección (`SELECT`) sin
+   declarar el tipo de objetivo de cada herramienta.
+6. **Etiquetas y símbolos hardcodeados en UI:** coherente con el estado actual
+   (i18n es F5), pero perpetúa que la UI sea la fuente de la estructura de
+   navegación.
+
+### 10.3 Principios y límites
+
+- **Sencillez (Karpathy):** reutilizar `ToolCategory` como única fuente de
+  categorías —no crear un enum paralelo— y añadir solo metadatos declarativos de
+  herramienta; nada de plugin dinámico, DI ni abstracciones no usadas.
+- **Compatibilidad:** conservar `:geometry`, casos de uso, transacciones,
+  `EditHistory`, RAW_UNION, salvaguardas de fallback, insets y gestos actuales.
+  No crear módulos, no añadir dependencias, no tocar Gradle/CI.
+- **Fuente única de verdad:** categorías, herramientas y su objetivo viven en un
+  catálogo puro; el estado derivado (`activeTool`, `chromeVisible`) se calcula,
+  no se duplica. La geometría sigue siendo independiente de la UI y de los
+  objetos arquitectónicos.
+- **Transiciones controladas:** toda edición mantiene el flujo
+  `EditorIntent → EditorViewModel/casos de uso → transacción validada →
+  EditHistory → refresh() → EditorUiState`; la UI no muta el modelo.
+- **Actualización incremental:** primero catálogo y etiquetas/orden; después UI
+  de navegación y menú/ocultación; por último router/handlers y limpieza del
+  mapeo legado. Sin reescritura big-bang de los 39 campos.
+- **Fuera de alcance:** nuevas funcionalidades, selección múltiple, cotas F4,
+  persistencia F6, 3D, PDF, BLE, i18n F5, cambio de dependencias o de
+  `:geometry`.
+
+### 10.4 Navegación propuesta
+
+Cinco categorías en la barra inferior fija, en este orden exacto:
+
+| Orden | Categoría | Constante propuesta en `ToolCategory` | Herramientas/acciones | Objetivo (`ToolTarget`) | Comportamiento |
+|---|---|---|---|---|---|
+| 1 | **Editar** | `EDIT` | Selección directa por toque (sin herramienta obligatoria) y acciones contextuales: Eliminar, Invertir cara del hueco cuando aplica; propiedades en panel contextual | `EDIT` | Categoría por defecto; sin herramienta de lienzo; chrome visible |
+| 2 | **Objetos** | `OBJECTS` | Crear habitación (toque interior), Colocar puerta, Colocar ventana | `ARCHITECTURAL_OBJECT` | Herramientas de lienzo; ocultan chrome al activarse |
+| 3 | **Medir** | `MEASURE` | Medir distancia temporal (sin entidad ni historial; cotas seguirán en F4) | `MEASUREMENT` | Herramienta de lienzo; oculta chrome al activarse |
+| 4 | **Dibujar** | `DRAWING` | Dibujar pared, Dibujar rectángulo, Dibujar círculo | `GEOMETRY` | Herramientas de lienzo; ocultan chrome al activarse |
+| 5 | **Listados** | `LISTINGS` | Listado de habitaciones (panel existente de edición de número/nombre) | `LISTING` | Panel, no herramienta de lienzo; chrome visible |
+
+- **Renombrado/reordenado sin duplicar fuente:** se modifica el enum
+  `ToolCategory` existente (`EDIT("Editar")`, `OBJECTS("Objetos")`,
+  `MEASURE("Medir")`, `DRAWING("Dibujar")`, `LISTINGS("Listados")`, en ese
+  orden) y se actualizan en el mismo cambio `Selection.kt`, `EditorScreen.kt`,
+  `EditorViewModel.kt` y las pruebas que referencian constantes antiguas. No se
+  mantiene un segundo enum ni alias duplicados.
+- **Barra inferior fija:** anclada al pie dentro de la raíz con
+  `safeDrawingPadding()` aplicado una vez; cinco destinos visibles, objetivos
+  táctiles de 48 dp, `contentDescription` y tooltip por pulsación larga. Debe
+  poder verificar su contenido/estado por lógica pura; la barra no usa scroll
+  horizontal para las cinco categorías. Solo se oculta según la regla de chrome.
+- **Menú contextual derecho:** superficie vertical de acciones/herramientas
+  anclada al borde derecho dentro del área del lienzo (mismo `Box` que ya está
+  bajo la raíz con insets), sin consumir insets dos veces ni alterar el tamaño
+  del `Canvas`. Se muestra cuando el chrome de navegación está visible y hay
+  acciones; su contenido se deriva de la categoría activa, la selección y el
+  estado de interacción. Las acciones son datos puros (`id`, etiqueta,
+  habilitado, motivo de deshabilitado); la UI emite un intent, nunca ejecuta
+  lógica ni guarda lambdas en el estado. Consume sus propios toques para no
+  propagarlos al lienzo. No duplica el panel de propiedades inferior. No debe
+  tapar el banner/diagnóstico de fallback RAW_UNION ni los mensajes de error.
+- **Ocultación al seleccionar herramienta:** se define como *chrome de
+  navegación* = barra inferior + menú contextual derecho. Al activar una
+  herramienta de lienzo (`CANVAS`: Dibujar, Objetos, Medir) se ocultan ambos; la
+  barra superior y el panel de borrador/selección existente permanecen
+  accesibles. Mientras hay borrador activo, `DraftPanel` y los botones
+  Crear/Cancelar/Terminar siguen visibles y operativos (no se esconden dentro
+  del chrome oculto). Se muestra un indicador/HUD persistente de herramienta
+  activa con acción de salida; el botón Atrás del sistema se gestiona con
+  `BackHandler` en `EditorScreen` (dependencia `activity-compose` ya presente):
+  con borrador activo equivale a cancelar el borrador; sin borrador sale de la
+  herramienta y vuelve a selección directa. Al finalizar/cancelar/salir, la
+  categoría previa permanece activa sin herramienta y el chrome se restaura.
+  Listados y Editar no ocultan el chrome. El cambio de tamaño del lienzo al
+  ocultar la barra se propaga por `onSizeChanged`→`SetCanvasSize` como hoy,
+  manteniendo centro/escala del viewport y sin perder borrador ni selección
+  válida.
+- **Selección y propiedades:** la selección directa por toque en Editar y el
+  panel contextual inferior actual (`SelectionPanel` y subpaneles) se conservan
+  sin cambios funcionales; el menú derecho aporta acciones contextuales y
+  acceso a herramientas, no reemplaza los campos numéricos.
+
+### 10.5 Arquitectura desacoplada
+
+Flujo de dependencias:
+
+```
+UI Compose (EditorScreen, BottomBar, ContextMenu)
+   │  EditorUiState + EditorIntent (solo datos puros)
+   ▼
+EditorViewModel / reducer de navegación
+   │  resuelve ToolSpec y deriva chromeVisible
+   ▼
+ToolRouter -> ToolHandler (sin referencia a ViewModel)
+   │  efectos/órdenes de dominio
+   ▼
+Casos de uso existentes -> transacciones -> EditHistory -> refresh()
+   ▼
+:geometry (motor puro; sin Android/Compose)
+```
+
+**A) Categorías y catálogo de herramientas (puro Kotlin, sin Android/Compose).**
+
+- Se reutiliza `ToolCategory` como única fuente de categorías, con los cinco
+  valores y etiquetas de §10.4. `EditorMode` se conserva durante la transición
+  como detalle de ejecución de las herramientas de lienzo existentes; la UI deja
+  de usarlo como fuente de navegación en N2.
+- Catálogo mínimo propuesto:
+
+```kotlin
+@JvmInline value class EditorToolId(val value: String)
+
+enum class ToolActivation { CANVAS, INSTANT_ACTION, PANEL }
+enum class ToolTarget { GEOMETRY, ARCHITECTURAL_OBJECT, MEASUREMENT, LISTING, EDIT }
+
+data class EditorToolSpec(
+    val id: EditorToolId,
+    val category: ToolCategory,
+    val activation: ToolActivation,
+    val target: ToolTarget,
+    val legacyMode: EditorMode? = null // solo transición N0-N2
+)
+
+object EditorToolCatalog {
+    val specs: List<EditorToolSpec>
+    fun toolsIn(category: ToolCategory): List<EditorToolSpec>
+    fun specForMode(mode: EditorMode): EditorToolSpec?
+    fun categoryForMode(mode: EditorMode): ToolCategory?
+}
+```
+
+  Las etiquetas/símbolos de presentación pueden permanecer en la capa UI
+  asociadas al `EditorToolId` mientras i18n siga siendo F5; no se introduce
+  `@StringRes` en el catálogo puro. `legacyMode` es un puente temporal, no una
+  segunda fuente de verdad: solo el catálogo mapea modo↔herramienta y se
+  elimina al completar N2. Las herramientas actuales se mapean 1:1
+  (`SELECT`→Editar, `ROOM`→Crear habitación, `DOOR`/`WINDOW`→Colocar,
+  `MEASURE`→Medir distancia, `WALL`/`RECTANGLE`/`CIRCLE`→Dibujar;
+  `LISTINGS` es panel sin `EditorMode`).
+
+**B) Estados desacoplados y derivados.**
+
+- Se separa conceptualmente el estado en: navegación (`ToolCategory`,
+  herramienta activa, `chromeVisible` derivado), selección (`Selection`),
+  interacción/borrador (borrador de pared/rectángulo/círculo, previsualización
+  de habitación, medición, arrastre de vértice), documento/snapshot y
+  retroalimentación (errores, undo/redo).
+- En la primera implementación (N1) no se reescriben los 39 campos: se calcula
+  `activeTool` y `chromeVisible` desde catálogo + `mode`/`toolCategory` actuales,
+  con funciones puras probadas. No se duplica un booleano de ocultación en la
+  UI.
+- La migración a un `InteractionState` sellado (`Idle`, `WallDraft`,
+  `RectangleDraft`, `CircleDraft`, `RoomPreview`, `Measure`, `VertexDrag`) es
+  un objetivo de N2b opcional, solo si reduce el estado inválido sin aumentar
+  el riesgo; requiere migrar `refresh()`, `onIntent` y los paneles. No es
+  requisito para aceptar N1.
+
+**C) Menú contextual como modelo puro.**
+
+```kotlin
+data class ContextActionSpec(
+    val id: String,
+    val label: String,
+    val enabled: Boolean,
+    val disabledReason: String? = null
+)
+
+fun contextActions(
+    category: ToolCategory,
+    selection: Selection,
+    interaction: InteractionStateView // vista pura de disponibilidad
+): List<ContextActionSpec>
+```
+
+La UI traduce `id` a `EditorIntent`; las acciones disponibles se prueban con
+JUnit sin Compose (p. ej. Eliminar deshabilitado con `Selection.None`, Invertir
+cara solo con `Selection.Opening`).
+
+**D) Ejecución desacoplada (N2).**
+
+- `ToolRouter` recibe el `EditorToolId` activo y enruta eventos de gesto a un
+  `ToolHandler`; el contrato no recibe `EditorViewModel`, sino un contexto
+  inmutable/lectura y devuelve efectos/transiciones. Los handlers invocan los
+  casos de uso existentes (o el ViewModel ejecuta los efectos devueltos) y
+  conservan atomicidad, `validatePlan`, `EditHistory` y rollback. No se
+  reescriben casos de uso ni `:geometry`.
+- Contrato orientativo:
+
+```kotlin
+interface ToolHandler {
+    val id: EditorToolId
+    fun onEnter(context: ToolContext): ToolOutcome
+    fun onTap(world: Point2D, context: ToolContext): ToolOutcome
+    fun onDragStart(world: Point2D, context: ToolContext): ToolOutcome
+    fun onDragMove(world: Point2D, context: ToolContext): ToolOutcome
+    fun onDragEnd(context: ToolContext): ToolOutcome
+    fun onConfirm(context: ToolContext): ToolOutcome
+    fun onCancel(context: ToolContext): ToolOutcome
+    fun onExit(context: ToolContext): ToolOutcome
+}
+```
+
+  `ToolOutcome` expresa cambios de estado y, como máximo, una orden de caso de
+  uso a ejecutar por el coordinador; los handlers son testeables en JVM. Las
+  acciones instantáneas del menú (Eliminar, Invertir cara) llaman directamente
+  a los casos de uso existentes; `LISTINGS` es panel, no handler de lienzo.
+- Intents: se conservan `SetMode`/`SetToolCategory` como puente durante N0–N1;
+  se añaden `ExitTool` (o reutilización documentada de `CancelDraft` +
+  `SetMode(SELECT)`) y `InvokeContextAction(id)`. En N2 se introduce
+  `SelectTool(EditorToolId)` y se retira `EditorMode` de la UI y el mapeo
+  duplicado (`categoryForMode` en UI, `setMode` como fuente de categoría).
+
+**E) Frontera geometría independiente / objetos arquitectónicos.**
+
+| Capa | Contenido actual/futuro | Herramientas | Regla |
+|---|---|---|---|
+| Geometría independiente | Vértices, paredes, círculo no topológico, primitivas, snapping/hit-test/intersecciones/medición, RAW_UNION derivado | Dibujar (pared, rectángulo, círculo) | No conoce semántica arquitectónica; no contiene UI ni objetos de mobiliario |
+| Objetos arquitectónicos | Huecos (`WallOpeningElement`: puerta/ventana/paso alojados en pared con offset/cara), habitaciones (`RoomElement` derivado de paredes; número/nombre; `RoomListing`) | Objetos (habitación, puerta, ventana), Listados | Referencian geometría por IDs/anclas; no duplican coordenadas ni mutan directamente; siempre vía casos de uso/transacciones |
+| Futuro (no implementar) | Objetos/mobiliario alojados por referencia/placement | — | Fuera de alcance; si se añade, no entra en RAW_UNION ni en contornos sin fase y validación explícitas |
+
+- El catálogo declara `ToolTarget` para que la separación sea comprobable y
+  extensible sin mezclar dibujo geométrico con objetos arquitectónicos.
+- No se cambian ahora entidades, RAW_UNION, JTS ni el modelo de `:geometry`; la
+  frontera se hace explícita en herramientas/estado y se respeta el diseño
+  existente de `RoomFaceFinder`, huecos y `WallJoinGeometry`.
+
+### 10.6 Fases siguientes (pendientes de aprobación)
+
+**N0 — Catálogo de herramientas, categorías y estados derivados (puro).**
+- Crear `editor/navigation` con `EditorToolSpec`, `EditorToolId`,
+  `ToolActivation`, `ToolTarget`, `EditorToolCatalog` y funciones puras de
+  navegación (`activeTool`, `chromeVisible`). Reutilizar `ToolCategory` con los
+  nombres/orden exactos y actualizar todas las referencias/tests en el mismo
+  cambio. Sin cambio de gestos ni de ejecución; el único cambio visible es el
+  renombrado/reordenado requerido de categorías.
+- Pruebas: 5 categorías en orden exacto; cada herramienta en una sola
+  categoría; mapeo 1:1 con modos existentes; `chromeVisible` verdadero en
+  Editar/Listados y falso con herramienta `CANVAS`; catálogo sin dependencias
+  Android/Compose.
+
+**N1a — Barra inferior fija extraída.**
+- Extraer `BottomToolBar` a componente propio dentro de `editor/ui`, anclado al
+  pie, con 5 categorías visibles y 48 dp, conservando acciones y
+  `contentDescription`/tooltip. Sin nuevo menú todavía. Se mantiene
+  `safeDrawingPadding()` único en la raíz.
+
+**N1b — Menú contextual derecho, ocultación de chrome y salida.**
+- Añadir el menú contextual derecho dentro del área del lienzo (misma raíz con
+  insets) con `contextActions` puro; emitir `InvokeContextAction`.
+- Aplicar `chromeVisible`: ocultar barra inferior y menú derecho al activar
+  herramienta de lienzo; mantener visibles barra superior, `DraftPanel`,
+  `RoomCreationPanel` y botones Crear/Cancelar/Terminar; añadir indicador/HUD de
+  herramienta activa y `BackHandler` para cancelar borrador/salir a selección.
+  Listados conserva su panel y chrome. Verificar propagación de tamaño
+  `onSizeChanged`→`SetCanvasSize` y z-order frente a banners de fallback.
+- Pruebas JUnit de estado/acciones/visibilidad y adaptación de pruebas de
+  intents; verificación manual en dispositivo documentada (no hay dependencia
+  de test Compose; decisión F5 pendiente).
+
+**N2 — Router/handlers y limpieza del mapeo legado.**
+- Introducir `ToolRouter`/`ToolHandler` con contrato sin `EditorViewModel`,
+  migrar los gestos actuales por herramienta y hacer que acciones contextuales
+  usen los casos de uso existentes. Retirar `categoryForMode`/mapeo duplicado y
+  `legacyMode` de la UI; `EditorMode` queda como detalle interno o desaparece
+  de la UI. Opcional N2b: `InteractionState` sellado si la migración es segura
+  y reduce complejidad, sin big-bang.
+- Pruebas: delegación de gestos por herramienta, borradores/cancelaciones,
+  Undo/Redo sin cambios, fallback RAW_UNION y suites existentes de `:geometry` y
+  `:app`.
+
+### 10.7 Archivos afectados en una futura implementación
+
+**Crear (previsto):**
+- `app/src/main/java/com/personal/laserplan/editor/navigation/EditorToolCatalog.kt`
+  (ids, especificaciones, targets, catálogo y mapeo legado).
+- `app/src/main/java/com/personal/laserplan/editor/navigation/EditorNavigation.kt`
+  (funciones puras de estado derivado, visibilidad de chrome y acciones
+  contextuales).
+- `app/src/main/java/com/personal/laserplan/editor/presentation/tools/EditorToolHandler.kt`
+  y `EditorToolRouter.kt` (N2).
+- `app/src/main/java/com/personal/laserplan/editor/ui/EditorBottomBar.kt`
+  (barra inferior extraída, N1a).
+- `app/src/main/java/com/personal/laserplan/editor/ui/EditorContextMenu.kt`
+  (menú contextual derecho, N1b).
+- Tests nuevos: `app/src/test/java/com/personal/laserplan/editor/EditorNavigationTest.kt`
+  y `EditorContextMenuTest.kt` (y pruebas de router en N2).
+
+**Modificar (previsto):**
+- `app/src/main/java/com/personal/laserplan/editor/Selection.kt` (enum
+  `ToolCategory` con nombres/orden requeridos; `EditorMode` legado).
+- `app/src/main/java/com/personal/laserplan/editor/presentation/EditorIntent.kt`
+  (intents de salida/acciones contextuales; `SelectTool` en N2).
+- `app/src/main/java/com/personal/laserplan/editor/presentation/EditorUiState.kt`
+  (estado derivado de navegación/chrome; agrupación progresiva).
+- `app/src/main/java/com/personal/laserplan/editor/presentation/EditorViewModel.kt`
+  (delegación a catálogo/router; retirar mapeo duplicado en N2).
+- `app/src/main/java/com/personal/laserplan/editor/ui/EditorScreen.kt`
+  (extraer barra, renderizar menú derecho, ocultación, HUD/BackHandler,
+  eliminar `when`/mapeos de categoría duplicados).
+- Tests existentes con referencias a categorías/modos: `EditorF2Test.kt`,
+  `RoomListingsEditorTest.kt`, `DrawingF1Test.kt`, `EditHistoryTest.kt`,
+  `EditorViewModelTest.kt`, `WallReuseRoomExpansionEditorTest.kt`,
+  `DraftInfoLabelPlacementTest.kt` (solo adaptación de API/estado, sin cambiar
+  expectativas de dominio).
+- Documentación: este archivo y `docs/PROJECT_STATUS.md`.
+
+**No se prevé modificar:** `geometry/**`, `EditorUseCases.kt`,
+  `EditHistory.kt`, `gradle/**`, `app/build.gradle.kts`,
+  `.github/workflows/**`, `MainActivity.kt` (si el back se gestiona con
+  `BackHandler` en `EditorScreen`; si se usara `onBackPressedDispatcher`,
+  habría que incluirlo).
+
+### 10.8 Riesgos y mitigaciones
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| Renombrar/reordenar `ToolCategory` rompe compilación de UI/tests | Medio | Cambio atómico con lista explícita de referencias y tests en N0; sin enums duplicados |
+| Ocultar chrome deja sin controles durante borrador | Alto | Mantener `DraftPanel`/`RoomCreationPanel` fuera del chrome oculto; HUD con salida; `BackHandler`; pruebas de estado |
+| Botón Atrás no gestionado o sale de la app durante borrador | Medio | `BackHandler` en `EditorScreen` habilitado solo con herramienta/borrador; cancelar borrador o salir a selección; prueba de intents y verificación manual |
+| Menú derecho tapa diagnósticos/fallback RAW_UNION o insets | Alto | Menú dentro de la raíz con `safeDrawingPadding` aplicado una vez, z-order bajo banners, consumo de toques, verificación y criterio de aceptación |
+| Duplicación transitoria `EditorMode`/catálogo o `categoryForMode`/`setMode` | Medio | Catálogo como único mapeo; puente explícito con retirada en N2; tests de fuente única |
+| Re-layout del canvas al ocultar barra pierde borrador/desplaza viewport | Medio | Mantener `onSizeChanged`→`SetCanvasSize` actual; preservar centro/escala y borrador; pruebas de cambio de tamaño |
+| `Listados` o `Editar` ocultan chrome por error | Medio | `ToolActivation` declarativo (`PANEL`/`EDIT` no `CANVAS`) y pruebas para las cinco categorías |
+| Migración a `InteractionState` sellado se vuelve big-bang | Alto | No es requisito de N0/N1; N2b opcional, incremental, con pruebas de regresión; mantener campos actuales hasta entonces |
+| Acoplamiento residual UI–modelo | Medio | Mantener regla existente: UI no importa `GeometryModel` ni muta; ampliar a primitivas en el futuro solo si una fase lo justifica |
+| Verificación visual no automatizada | Medio | Pruebas JUnit de estado/acciones/visibilidad; verificación manual documentada en dispositivo; CI oficial de compilación/lint/tests |
+| Regresión funcional en gestos/undo/redo/fallback | Alto | No tocar `:geometry`/casos de uso; conservar pruebas existentes; ejecutar CI oficial antes de cerrar cada fase |
+
+### 10.9 Criterios de aceptación (para la futura implementación)
+
+- [ ] La barra inferior muestra las cinco categorías exactas, en orden:
+      Editar, Objetos, Medir, Dibujar, Listados; Editar es la categoría inicial;
+      Listados conserva su panel de habitaciones sin ocultar chrome.
+- [ ] La barra inferior es un componente fijo anclado al pie, con cinco
+      destinos visibles, objetivos de 48 dp, `contentDescription`/tooltip y
+      `safeDrawingPadding()` aplicado una sola vez.
+- [ ] Existe un menú contextual derecho con acciones derivadas de categoría,
+      selección y estado; sus acciones son datos puros y deshabilitan con motivo
+      cuando no aplican; no duplica propiedades ni tapa errores/fallback.
+- [ ] Al seleccionar una herramienta de lienzo (Dibujar, Objetos, Medir) se
+      ocultan barra inferior y menú derecho, permanecen accesibles barra
+      superior, `DraftPanel`/`RoomCreationPanel` y botones Crear/Cancelar/
+      Terminar, y existe salida clara por HUD y por Atrás; al finalizar/cancelar/
+      salir se restaura el chrome y la categoría previa sin herramienta.
+- [ ] Ocultar/mostrar chrome no pierde borrador ni selección válida y el
+      redimensionado del canvas se propaga por `SetCanvasSize` manteniendo
+      centro/escala del viewport.
+- [ ] Ningún composable de `editor/ui` importa `GeometryModel` ni muta el
+      modelo; todas las ediciones siguen pasando por casos de uso, transacciones
+      y `EditHistory`.
+- [ ] El catálogo distingue explícitamente `GEOMETRY`,
+      `ARCHITECTURAL_OBJECT`, `MEASUREMENT`, `LISTING` y `EDIT`; no se mezclan
+      herramientas de dibujo geométrico con objetos arquitectónicos.
+- [ ] `:geometry`, JTS/RAW_UNION, fallback, Undo/Redo y casos de uso no cambian
+      de comportamiento; suites existentes de `:geometry` y `:app` verdes en CI
+      oficial (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+      `:app:assembleDebug`).
+- [ ] No se añaden módulos ni dependencias; la verificación visual del menú y
+      de la ocultación se documenta en dispositivo (no hay test Compose UI en
+      esta fase) y la lógica de estado/acciones tiene pruebas JUnit.
+- [ ] `docs/PLAN_EDITOR_2D.md` y `docs/PROJECT_STATUS.md` reflejan el estado
+      real; sin commits/push/merges/tags/releases sin autorización expresa.
+
+### 10.10 Dictamen de auditoría y estado
+
+- **Auditoría crítica Nemotron 3.5 Super VL 120B A12B:** la propuesta inicial
+  fue válida como dirección, con bloqueantes y observaciones corregidos en esta
+  versión: reutilizar `ToolCategory` como fuente única (sin enum paralelo),
+  actualizar referencias/tests en el mismo cambio, conservar
+  `setMode`/`categoryForMode` como puente hasta N2, mantener `DraftPanel` y
+  controles de borrador fuera del chrome oculto, gestionar Atrás y su
+  verificación, integrar el menú dentro de la raíz con insets únicos y sin tapar
+  diagnósticos, no convertir `InteractionState` sellado en big-bang, y separar
+  N0/N1a/N1b/N2 con criterios de aceptación verificables.
+- **Estado de esta entrega:** solo documentación; diseño pendiente de aprobación
+  e implementación futura. No se ha validado en dispositivo ni en CI porque no
+  hay cambios de código; el formato documental se verificó con
+  `git diff --check`. La persistencia F6 y las fases F3/F4/F5 pendientes se
+  mantienen según el plan general.
+
+## 11. Implementación de arquitectura de navegación y herramientas (2026-12-17, rama `raw-union-candidate`)
+
+> **Estado:** implementación en rama `raw-union-candidate`; verificación
+> oficial en CI y artefacto registrados en `docs/PROJECT_STATUS.md` tras la
+> ejecución. No se fusiona a `main`; sin tags ni releases. Se conservan
+> `:geometry` (RAW_UNION/topología/habitaciones/huecos), casos de uso,
+> transacciones, `EditHistory` y Undo/Redo; las únicas adiciones en
+> `:geometry` son primitivas no topológicas independientes para Dibujar
+> (`RectangleElement`, creación de `SegmentElement`) y sus validaciones.
+
+### 11.1 Organización implementada
+
+- **Barra inferior fija** (`EditorBottomBar.kt`) con las cinco categorías
+  exactas y en orden obligatorio: **Editar, Objetos, Medir, Dibujar,
+  Listados**. Cada destino ocupa el mismo ancho, tiene objetivo táctil mínimo
+  de 48 dp, icono, nombre visible, `contentDescription` y sin scroll
+  horizontal. `ToolCategory` es la única fuente de categorías.
+- **Catálogo declarativo** (`editor/navigation/EditorNavigationModel.kt`):
+  `EditorToolSpec`, `EditorModalitySpec`, `EditorToolId`, `ToolActivation`
+  (`CANVAS`, `INSTANT_ACTION`, `PANEL`), `ToolTarget` (`GEOMETRY`,
+  `ARCHITECTURAL_OBJECT`, `MEASUREMENT`, `LISTING`, `EDIT`) y
+  `ToolAvailability` (`AVAILABLE`, `PLANNED`). Reutiliza `ToolCategory`; no hay
+  enum de categorías paralelo. Cada modalidad tiene identidad, icono, nombre,
+  descripción accesible, modo legado opcional y disponibilidad propia.
+- **Agrupación y modalidades:**
+  - Objetos → **Pared** → `Lineal` y `Rectangular` (disponibles; ambas crean
+    `WallElement` reales mediante casos de uso; Rectangular reutiliza paredes).
+  - Objetos → **Habitación** (disponible); **Puertas y ventanas** → Puerta /
+    Ventana (disponibles); **Suelo**, **Cubierta**, **Pilares y columnas**
+    (Pilar circular / Columna rectangular) y **Escaleras** (planificadas,
+    deshabilitadas y etiquetadas como próximas).
+  - Medir → **Distancia temporal** → Manual (disponible, sin entidad ni
+    historial); **Cotas** → Lineal / Alineada / Angular / Radial / Diametral;
+    **Áreas y perímetros** → Área / Perímetro; **Medición láser BLE** →
+    Láser BLE (planificadas).
+  - Dibujar → **Formas** → Línea / Rectángulo / Círculo (disponibles); Polilínea
+    / Arco / Polígono / Elipse (planificadas). El rectángulo de Dibujar crea
+    `RectangleElement` no topológico y **nunca** paredes.
+  - Editar → **Selección** → Directa (disponible) / Múltiple (planificada);
+    **Transformar** → Mover / Copiar / Girar / Reflejar; **Recortar y alargar**
+    → Recortar / Alargar / Offset (planificadas). Deshacer/Rehacer, Eliminar e
+    Invertir cara se ofrecen como acciones contextuales y en la barra superior.
+  - Listados → **Habitaciones, superficies y perímetros** (disponible, panel
+    existente de edición de número/nombre con superficie/perímetro derivados);
+    **Puertas y ventanas**, **Pilares**, **Materiales**, **Mediciones** e
+    **Informes** (planificados). Todos dentro de la categoría Listados.
+- **Asignación práctica de modalidades**: las modalidades disponibles usan el
+  mapeo 1:1 al `EditorMode` legado (`WALL`, `RECTANGLE`, `ROOM`, `DOOR`,
+  `WINDOW`, `MEASURE`, `LINE`, `GEOMETRY_RECTANGLE`, `CIRCLE`, `SELECT`) desde
+  el catálogo; las planificadas no tienen modo ejecutable y no mutan el estado.
+  La UI no determina categorías ni transiciones por `EditorMode`.
+
+### 11.2 Navegación y UX implementadas
+
+- **Menú contextual vertical derecho** (`EditorContextMenu.kt`): se deriva de
+  `EditorContextMenuModel.build(NavigationViewState)` (modelo puro sin Compose
+  ni lambdas en el estado). Muestra herramientas de la categoría con sus
+  modalidades expandibles (icono, nombre, estado seleccionado, descripción
+  accesible y `contentDescription`), y acciones contextuales (Eliminar
+  selección con confirmación, Invertir cara del hueco, Deshacer/Rehacer en
+  Editar) con estado habilitado/motivo. Consume sus propios toques, se integra
+  dentro de la raíz con `safeDrawingPadding()` único y respeta el z-order de
+  errores, estado y banner de fallback RAW_UNION.
+- **Ocultación de chrome**: al activar una herramienta modal de lienzo
+  (`ToolActivation.CANVAS` disponible) se ocultan barra inferior y menú
+  derecho. Permanecen visibles barra superior, HUD de herramienta activa
+  (`ActiveToolHud`, con botón Salir) y los paneles de borrador/confirmación
+  existentes (`DraftPanel`, `RoomCreationPanel` con Crear/Cancelar/Terminar).
+  Editar y Listados conservan el chrome. `BackHandler` cancela borrador o
+  previsualización de habitación y, si no hay borrador, emite `ExitTool`.
+  La ranura inferior fija de 52 dp aloja la barra o, cuando el chrome se
+  oculta, el HUD de herramienta activa; así ocultar/mostrar chrome no cambia la
+  altura del `Canvas` ni provoca saltos de viewport/borrador. El menú derecho
+  consume todos los eventos de puntero para no filtrar gestos al lienzo.
+- **Estados derivados**: `activeCanvasTool`, `activeCanvasModality`,
+  `isCanvasToolActive` e `isNavigationChromeVisible` se calculan desde catálogo
+  y modo; no hay booleano de ocultación duplicado en la UI. `SetToolCategory`
+  coordina en el ViewModel la salida segura de una herramienta incompatible;
+  `ExpandTool`, `ActivateModality`, `InvokeContextAction` y `ExitTool` son
+  intents explícitos. En esta fase solo son ejecutables las modalidades con
+  `legacyMode` mapeado a `EditorMode`; el resto son `PLANNED` visibles,
+  deshabilitadas y etiquetadas como próximas. Ocultar/mostrar chrome conserva
+  centro/escala del viewport y borradores; un redimensionado real del lienzo
+  (orientación/insets) se propaga por `SetCanvasSize`.
+- **Compatibilidad**: `EditorMode` se mantiene como detalle de ejecución de
+  gestos y paneles; los tests existentes se adaptaron a las categorías nuevas.
+  No se lanzó una migración big-bang a un `InteractionState` sellado.
+
+### 11.3 Geometría independiente y objetos arquitectónicos
+
+- **Dibujar**:
+  - `RectangleElement` (nuevo, `:geometry`, no topológico): dos esquinas
+    opuestas, área/perímetro derivados, `NonTopologicalElement`; nunca crea
+    `WallElement`, vértices, habitaciones ni entra en RAW_UNION.
+  - `SegmentElement` mediante `FloorPlan.createSegment` para Línea; rechaza
+    degenerados; `CircleElement` existente para Círculo; `HitTester` y
+    `Selection` reconocen `Segment` y `Rectangle`; render y borrado seguro
+    propios; Undo/Redo por deltas transaccionales.
+  - `FloorPlan.validatePlan` valida finitud/área de las nuevas primitivas;
+    `GeometryModel.updateMetadata` conserva la inmutabilidad geométrica.
+- **Objetos**:
+  - Pared Lineal/Rectangular siguen creando `WallElement` reales con vértices
+    compartidos, espesor e identidad y reutilización de paredes existentes
+    (`CreateWallBetweenUseCase`, `CreateRectangleUseCase`).
+  - Habitación permanece sobre cara topológica exacta; puertas/ventanas sobre
+    pared; todas las ediciones vía casos de uso/transacciones.
+  - Suelo y Cubierta quedan como objetos arquitectónicos `PLANNED` en el
+    catálogo con `ToolTarget.ARCHITECTURAL_OBJECT`, listos para incorporar
+    geometría, propiedades y relaciones propias (relación con habitaciones y
+    superficies en suelo; pendientes, dimensiones y propiedades constructivas
+    en cubierta) sin duplicar el modelo ni implementar 3D prematuramente. Su
+    implementación funcional queda pendiente y explícita.
+- Listados se mantienen derivados (`RoomListing`/`roomListings`) y dentro de
+  la categoría Listados; los listados adicionales están planificados.
+
+### 11.4 Estado, ejecución y pruebas
+
+- La resolución de categoría/modalidad/acción está desacoplada en catálogo y
+  modelos puros; el despacho de gestos de borrador continúa en
+  `EditorViewModel` para no arriesgar RAW_UNION/topología/Undo-Redo (N2
+  completo de handlers se pospone; el router de catálogo y acciones ya está
+  implementado).
+- Pruebas nuevas: `EditorNavigationTest` (categorías/orden, catálogo y
+  modalidades, disponibilidad honesta, derivación de chrome/HUD, menú
+  contextual, cambio de categoría, rectángulo de Dibujar sin paredes,
+  rectángulo de Objetos con 4 paredes reales y Undo/Redo, línea no topológica,
+  círculo independiente, acciones contextuales, BackHandler/ExitTool,
+  preservación de viewport/escala/borrador) y `GeometricPrimitiveTest` en
+  `:geometry` (rectángulo/segmento, validación, inmutabilidad de
+  `updateMetadata`, hit-test). Se actualizó `EditorF2Test` a las nuevas
+  categorías/etiquetas.
+- Verificación local diagnóstica (no oficial): `:geometry:test` correcto;
+  `:app:testDebugUnitTest` correcto (119 pruebas); `:app:lintDebug` y
+  `:app:assembleDebug` correctos. El estado oficial de
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, APK y SHA-256 se registra en
+  `docs/PROJECT_STATUS.md` cuando finaliza la ejecución CI de
+  `raw-union-candidate`.
+- Riesgos/pendientes: implementación funcional de herramientas `PLANNED`
+  (suelo/cubierta, pilares/escaleras, cotas, áreas/perímetros, BLE, primitivas
+  superiores, transformaciones/recorte, selección múltiple, listados
+  adicionales); verificación visual/manual en dispositivo; persistencia F6 y
+  fases F3/F4/F5 previas; el viewport mantiene centro/escala pero el cambio de
+  alto de canvas puede desplazar la posición de pantalla del contenido, según
+  el comportamiento estándar de `Viewport.withSize`.

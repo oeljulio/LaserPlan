@@ -15,4 +15,6 @@ sealed interface GeometryHit {
     data class Opening(val id: GeometryId) : GeometryHit
     data class Room(val id: GeometryId) : GeometryHit
     data class Circle(val id: GeometryId) : GeometryHit
+    data class Segment(val id: GeometryId) : GeometryHit
+    data class Rectangle(val id: GeometryId) : GeometryHit
 }
