@@ -155,6 +155,8 @@ class EditorViewModel(
                 is EditorIntent.ActivateModality -> activateModality(intent.modalityId)
                 is EditorIntent.InvokeContextAction -> invokeContextAction(intent.actionId)
                 EditorIntent.ExitTool -> exitTool()
+                EditorIntent.CloseMenu -> closeMenu()
+                EditorIntent.CloseListing -> closeListing()
                 is EditorIntent.SetSelection -> update { it.copy(selection = intent.selection) }
                 is EditorIntent.ReportError -> update {
                     it.copy(errorMessage = intent.message)
@@ -297,6 +299,7 @@ class EditorViewModel(
                 mode = mode,
                 toolCategory = category,
                 expandedToolId = null,
+                selectedListingToolId = null,
                 selection = Selection.None,
                 dragVertexId = null,
                 dragPreviewPosition = null,
@@ -309,21 +312,41 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Tocar una categoría solo abre o cierra su menú contextual.
+     *
+     * No activa herramientas, no cambia el modo de edición, no muestra listados
+     * ni modifica la selección o el borrador actual.
+     */
     private fun setToolCategory(category: ToolCategory) {
         val current = _uiState.value
-        val activeTool = EditorToolCatalog.resolveByMode(current.mode)?.tool
-        val shouldExitTool = current.mode != EditorMode.SELECT && activeTool?.category != category
+        val sameCategory = current.toolCategory == category
         update {
             it.copy(
-                toolCategory = category,
+                toolCategory = if (sameCategory) null else category,
                 expandedToolId = null,
-                roomCreationPreview = null,
-                roomCreationPoint = null
+                selectedListingToolId = null,
+                errorMessage = null,
+                statusMessage = null
             )
         }
-        if (shouldExitTool) {
-            setMode(EditorMode.SELECT)
+    }
+
+    private fun closeMenu() {
+        update {
+            it.copy(
+                toolCategory = null,
+                expandedToolId = null,
+                selectedListingToolId = null,
+                errorMessage = null,
+                statusMessage = null
+            )
         }
+    }
+
+    private fun closeListing() {
+        if (_uiState.value.selectedListingToolId == null) return
+        update { it.copy(selectedListingToolId = null) }
     }
 
     private fun expandTool(toolId: EditorToolId) {
@@ -361,6 +384,7 @@ class EditorViewModel(
                         it.copy(
                             toolCategory = resolved.tool.category,
                             expandedToolId = null,
+                            selectedListingToolId = null,
                             errorMessage = null
                         )
                     }
@@ -368,21 +392,25 @@ class EditorViewModel(
                     update {
                         it.copy(
                             toolCategory = resolved.tool.category,
-                            expandedToolId = null
+                            expandedToolId = null,
+                            selectedListingToolId = null
                         )
                     }
                     setMode(legacyMode)
                 }
             }
             resolved.tool.activation == ToolActivation.PANEL -> {
+                val current = _uiState.value
+                val closingSameListing = current.selectedListingToolId == modalityId
                 update {
                     it.clearedDraft().copy(
                         mode = EditorMode.SELECT,
                         toolCategory = resolved.tool.category,
                         expandedToolId = null,
+                        selectedListingToolId = if (closingSameListing) null else modalityId,
                         roomCreationPreview = null,
                         roomCreationPoint = null,
-                        statusMessage = resolved.modality.label,
+                        statusMessage = null,
                         errorMessage = null
                     )
                 }

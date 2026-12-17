@@ -28,7 +28,7 @@ enum class EditorMode {
  */
 enum class ToolCategory(val label: String) {
     EDIT("Editar"),
-    OBJECTS("Objetos"),
+    BUILD("Construir"),
     MEASURE("Medir"),
     DRAWING("Dibujar"),
     LISTINGS("Listados")

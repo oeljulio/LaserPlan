@@ -206,6 +206,13 @@ class RoomListingsEditorTest {
 
         send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
         assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertFalse(state().isRoomsListingOpen)
+        send(
+            EditorIntent.ActivateModality(
+                com.personal.laserplan.editor.navigation.EditorToolCatalog.roomsListingModalityId
+            )
+        )
+        assertTrue(state().isRoomsListingOpen)
         assertEquals(listOf("001", "005"), state().roomListings.map { it.number })
         assertEquals(listOf("Área 1", "Salón"), state().roomListings.map { it.name })
 

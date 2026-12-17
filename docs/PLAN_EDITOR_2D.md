@@ -41,7 +41,7 @@
 > limpio) y evidencia CI 49196597109 (`success`, commit `502978e`).
 > **Auditoría de arquitectura y navegación (2026-12-16, rama
 > `raw-union-candidate`, solo lectura):** diseñada la navegación extensible de
-> cinco categorías (Editar, Objetos, Medir, Dibujar, Listados), barra inferior
+> cinco categorías (Editar, Construir, Medir, Dibujar, Listados), barra inferior
 > fija, menú contextual derecho y ocultación de chrome al seleccionar
 > herramienta; arquitectura desacoplada de categorías, herramientas, estados y
 > ejecución, con separación explícita entre geometría independiente y objetos
@@ -60,6 +60,15 @@
 > `LaserPlan-debug` ID `17068270362`, APK SHA-256
 > `8fe0b5124a25b200c04efb963d0b6fd32a75d4b66871bc94a53b910737e3851d`.
 > Detalle en §11 y `docs/PROJECT_STATUS.md`.
+> **Auditoría y corrección profesional de navegación (2026-12-17, rama
+> `raw-union-candidate`):** taxonomía definitiva **Editar · Construir · Medir ·
+> Dibujar · Listados**; estado inicial sin categoría ni menú; tocar categoría
+> solo abre/cierra menú; Listados solo muestra contenido al seleccionar un
+> listado; acciones contextuales solo en Editar y solo aplicables; corregida la
+> causa raíz de opciones que no respondían a toques; pruebas de navegación,
+> apertura/cierre, modalidades, planificadas y regresión actualizadas. Detalle
+> en §12 y `docs/PROJECT_STATUS.md` (verificación CI oficial pendiente de
+> registrar al publicar esta corrección).
 
 ## 1. Diagnóstico del estado real
 
@@ -773,7 +782,7 @@ F1 ──────────────────> F4 (anclajes y snap)
    y previsualización conviven con campos de navegación y snapshot; combinaciones
    inválidas son representables y cada panel/gesto conoce campos concretos.
 3. **Nombres y orden no conformes al requisito:** las etiquetas actuales no son
-   `Editar, Objetos, Medir, Dibujar, Listados` y el orden de declaración del
+   `Editar, Construir, Medir, Dibujar, Listados` y el orden de declaración del
    enum determina el orden visual.
 4. **Ausencia de menú contextual derecho y de ocultación:** no existe superficie
    secundaria de acciones ni regla de ocultación; ocultar barras sin resolver
@@ -814,14 +823,14 @@ Cinco categorías en la barra inferior fija, en este orden exacto:
 
 | Orden | Categoría | Constante propuesta en `ToolCategory` | Herramientas/acciones | Objetivo (`ToolTarget`) | Comportamiento |
 |---|---|---|---|---|---|
-| 1 | **Editar** | `EDIT` | Selección directa por toque (sin herramienta obligatoria) y acciones contextuales: Eliminar, Invertir cara del hueco cuando aplica; propiedades en panel contextual | `EDIT` | Categoría por defecto; sin herramienta de lienzo; chrome visible |
-| 2 | **Objetos** | `OBJECTS` | Crear habitación (toque interior), Colocar puerta, Colocar ventana | `ARCHITECTURAL_OBJECT` | Herramientas de lienzo; ocultan chrome al activarse |
-| 3 | **Medir** | `MEASURE` | Medir distancia temporal (sin entidad ni historial; cotas seguirán en F4) | `MEASUREMENT` | Herramienta de lienzo; oculta chrome al activarse |
-| 4 | **Dibujar** | `DRAWING` | Dibujar pared, Dibujar rectángulo, Dibujar círculo | `GEOMETRY` | Herramientas de lienzo; ocultan chrome al activarse |
-| 5 | **Listados** | `LISTINGS` | Listado de habitaciones (panel existente de edición de número/nombre) | `LISTING` | Panel, no herramienta de lienzo; chrome visible |
+| 1 | **Editar** | `EDIT` | Seleccionar (Directa/Múltiple); Transformar (Mover/Copiar/Girar/Simetría); Modificar (Recortar/Alargar/Desfase); acciones contextuales aplicables | `EDIT` | Sin categoría por defecto; menú se abre al tocar; chrome visible |
+| 2 | **Construir** | `BUILD` | Paredes (Lineal/Rectangular), Habitaciones, Huecos (Puertas/Ventanas), Suelos, Cubiertas, Pilares y columnas, Escaleras | `ARCHITECTURAL_OBJECT` | Herramientas de lienzo; ocultan chrome al activarse |
+| 3 | **Medir** | `MEASURE` | Distancia temporal; Acotación (Lineal/Alineada/Angular/Radial/Diametral); Superficies; Perímetros; Medición láser BLE | `MEASUREMENT` | Herramienta de lienzo; oculta chrome al activarse |
+| 4 | **Dibujar** | `DRAWING` | Formas geométricas: Línea, Rectángulo, Círculo, Polilínea, Arco, Polígono, Elipse | `GEOMETRY` | Herramientas de lienzo; ocultan chrome al activarse |
+| 5 | **Listados** | `LISTINGS` | Habitaciones, Superficies, Perímetros, Puertas y ventanas, Pilares, Materiales, Mediciones, Informes | `LISTING` | Panel solo con listado seleccionado; chrome visible |
 
 - **Renombrado/reordenado sin duplicar fuente:** se modifica el enum
-  `ToolCategory` existente (`EDIT("Editar")`, `OBJECTS("Objetos")`,
+  `ToolCategory` existente (`EDIT("Editar")`, `BUILD("Construir")`,
   `MEASURE("Medir")`, `DRAWING("Dibujar")`, `LISTINGS("Listados")`, en ese
   orden) y se actualizan en el mismo cambio `Selection.kt`, `EditorScreen.kt`,
   `EditorViewModel.kt` y las pruebas que referencian constantes antiguas. No se
@@ -843,7 +852,7 @@ Cinco categorías en la barra inferior fija, en este orden exacto:
   tapar el banner/diagnóstico de fallback RAW_UNION ni los mensajes de error.
 - **Ocultación al seleccionar herramienta:** se define como *chrome de
   navegación* = barra inferior + menú contextual derecho. Al activar una
-  herramienta de lienzo (`CANVAS`: Dibujar, Objetos, Medir) se ocultan ambos; la
+  herramienta de lienzo (`CANVAS`: Dibujar, Construir, Medir) se ocultan ambos; la
   barra superior y el panel de borrador/selección existente permanecen
   accesibles. Mientras hay borrador activo, `DraftPanel` y los botones
   Crear/Cancelar/Terminar siguen visibles y operativos (no se esconden dentro
@@ -997,7 +1006,7 @@ interface ToolHandler {
 | Capa | Contenido actual/futuro | Herramientas | Regla |
 |---|---|---|---|
 | Geometría independiente | Vértices, paredes, círculo no topológico, primitivas, snapping/hit-test/intersecciones/medición, RAW_UNION derivado | Dibujar (pared, rectángulo, círculo) | No conoce semántica arquitectónica; no contiene UI ni objetos de mobiliario |
-| Objetos arquitectónicos | Huecos (`WallOpeningElement`: puerta/ventana/paso alojados en pared con offset/cara), habitaciones (`RoomElement` derivado de paredes; número/nombre; `RoomListing`) | Objetos (habitación, puerta, ventana), Listados | Referencian geometría por IDs/anclas; no duplican coordenadas ni mutan directamente; siempre vía casos de uso/transacciones |
+| Objetos arquitectónicos | Huecos (`WallOpeningElement`: puerta/ventana/paso alojados en pared con offset/cara), habitaciones (`RoomElement` derivado de paredes; número/nombre; `RoomListing`) | Construir (habitaciones, puertas, ventanas), Listados | Referencian geometría por IDs/anclas; no duplican coordenadas ni mutan directamente; siempre vía casos de uso/transacciones |
 | Futuro (no implementar) | Objetos/mobiliario alojados por referencia/placement | — | Fuera de alcance; si se añade, no entra en RAW_UNION ni en contornos sin fase y validación explícitas |
 
 - El catálogo declara `ToolTarget` para que la separación sea comprobable y
@@ -1111,7 +1120,7 @@ interface ToolHandler {
 ### 10.9 Criterios de aceptación (para la futura implementación)
 
 - [ ] La barra inferior muestra las cinco categorías exactas, en orden:
-      Editar, Objetos, Medir, Dibujar, Listados; Editar es la categoría inicial;
+      Editar, Construir, Medir, Dibujar, Listados; al iniciar ninguna categoría seleccionada;
       Listados conserva su panel de habitaciones sin ocultar chrome.
 - [ ] La barra inferior es un componente fijo anclado al pie, con cinco
       destinos visibles, objetivos de 48 dp, `contentDescription`/tooltip y
@@ -1119,7 +1128,7 @@ interface ToolHandler {
 - [ ] Existe un menú contextual derecho con acciones derivadas de categoría,
       selección y estado; sus acciones son datos puros y deshabilitan con motivo
       cuando no aplican; no duplica propiedades ni tapa errores/fallback.
-- [ ] Al seleccionar una herramienta de lienzo (Dibujar, Objetos, Medir) se
+- [ ] Al seleccionar una herramienta de lienzo (Dibujar, Construir, Medir) se
       ocultan barra inferior y menú derecho, permanecen accesibles barra
       superior, `DraftPanel`/`RoomCreationPanel` y botones Crear/Cancelar/
       Terminar, y existe salida clara por HUD y por Atrás; al finalizar/cancelar/
@@ -1173,7 +1182,7 @@ interface ToolHandler {
 ### 11.1 Organización implementada
 
 - **Barra inferior fija** (`EditorBottomBar.kt`) con las cinco categorías
-  exactas y en orden obligatorio: **Editar, Objetos, Medir, Dibujar,
+  exactas y en orden obligatorio: **Editar, Construir, Medir, Dibujar,
   Listados**. Cada destino ocupa el mismo ancho, tiene objetivo táctil mínimo
   de 48 dp, icono, nombre visible, `contentDescription` y sin scroll
   horizontal. `ToolCategory` es la única fuente de categorías.
@@ -1185,25 +1194,25 @@ interface ToolHandler {
   enum de categorías paralelo. Cada modalidad tiene identidad, icono, nombre,
   descripción accesible, modo legado opcional y disponibilidad propia.
 - **Agrupación y modalidades:**
-  - Objetos → **Pared** → `Lineal` y `Rectangular` (disponibles; ambas crean
+  - Construir → **Paredes** → `Lineal` y `Rectangular` (disponibles; ambas crean
     `WallElement` reales mediante casos de uso; Rectangular reutiliza paredes).
-  - Objetos → **Habitación** (disponible); **Puertas y ventanas** → Puerta /
-    Ventana (disponibles); **Suelo**, **Cubierta**, **Pilares y columnas**
+  - Construir → **Habitaciones** (disponible); **Huecos** → Puertas /
+    Ventanas (disponibles); **Suelos**, **Cubiertas**, **Pilares y columnas**
     (Pilar circular / Columna rectangular) y **Escaleras** (planificadas,
     deshabilitadas y etiquetadas como próximas).
   - Medir → **Distancia temporal** → Manual (disponible, sin entidad ni
-    historial); **Cotas** → Lineal / Alineada / Angular / Radial / Diametral;
-    **Áreas y perímetros** → Área / Perímetro; **Medición láser BLE** →
-    Láser BLE (planificadas).
-  - Dibujar → **Formas** → Línea / Rectángulo / Círculo (disponibles); Polilínea
+    historial); **Acotación** → Lineal / Alineada / Angular / Radial / Diametral;
+    **Superficies** y **Perímetros**; **Medición láser BLE** → Láser BLE
+    (planificadas).
+  - Dibujar → **Formas geométricas** → Línea / Rectángulo / Círculo (disponibles); Polilínea
     / Arco / Polígono / Elipse (planificadas). El rectángulo de Dibujar crea
     `RectangleElement` no topológico y **nunca** paredes.
-  - Editar → **Selección** → Directa (disponible) / Múltiple (planificada);
-    **Transformar** → Mover / Copiar / Girar / Reflejar; **Recortar y alargar**
-    → Recortar / Alargar / Offset (planificadas). Deshacer/Rehacer, Eliminar e
+  - Editar → **Seleccionar** → Directa (disponible) / Múltiple (planificada);
+    **Transformar** → Mover / Copiar / Girar / Simetría; **Modificar**
+    → Recortar / Alargar / Desfase (planificadas). Deshacer/Rehacer, Eliminar e
     Invertir cara se ofrecen como acciones contextuales y en la barra superior.
-  - Listados → **Habitaciones, superficies y perímetros** (disponible, panel
-    existente de edición de número/nombre con superficie/perímetro derivados);
+  - Listados → **Habitaciones** (disponible, overlay de edición de número/nombre
+    con superficie/perímetro derivados); **Superficies**, **Perímetros**,
     **Puertas y ventanas**, **Pilares**, **Materiales**, **Mediciones** e
     **Informes** (planificados). Todos dentro de la categoría Listados.
 - **Asignación práctica de modalidades**: las modalidades disponibles usan el
@@ -1260,8 +1269,8 @@ interface ToolHandler {
     propios; Undo/Redo por deltas transaccionales.
   - `FloorPlan.validatePlan` valida finitud/área de las nuevas primitivas;
     `GeometryModel.updateMetadata` conserva la inmutabilidad geométrica.
-- **Objetos**:
-  - Pared Lineal/Rectangular siguen creando `WallElement` reales con vértices
+- **Construir**:
+  - Paredes Lineal/Rectangular siguen creando `WallElement` reales con vértices
     compartidos, espesor e identidad y reutilización de paredes existentes
     (`CreateWallBetweenUseCase`, `CreateRectangleUseCase`).
   - Habitación permanece sobre cara topológica exacta; puertas/ventanas sobre
@@ -1285,7 +1294,7 @@ interface ToolHandler {
 - Pruebas nuevas: `EditorNavigationTest` (categorías/orden, catálogo y
   modalidades, disponibilidad honesta, derivación de chrome/HUD, menú
   contextual, cambio de categoría, rectángulo de Dibujar sin paredes,
-  rectángulo de Objetos con 4 paredes reales y Undo/Redo, línea no topológica,
+  rectángulo de Construir con 4 paredes reales y Undo/Redo, línea no topológica,
   círculo independiente, acciones contextuales, BackHandler/ExitTool,
   preservación de viewport/escala/borrador) y `GeometricPrimitiveTest` en
   `:geometry` (rectángulo/segmento, validación, inmutabilidad de
@@ -1313,3 +1322,135 @@ interface ToolHandler {
   fases F3/F4/F5 previas; el viewport mantiene centro/escala pero el cambio de
   alto de canvas puede desplazar la posición de pantalla del contenido, según
   el comportamiento estándar de `Viewport.withSize`.
+
+## 12. Auditoría y corrección profesional de navegación (2026-12-17, rama `raw-union-candidate`)
+
+> **Estado:** implementado en rama `raw-union-candidate`; verificación CI
+> oficial y APK/SHA-256 registrados en `docs/PROJECT_STATUS.md` al publicar el
+> commit de esta corrección. Sin merge a `main`, tags ni releases. No se
+> añadieron dependencias ni módulos; no se modificaron RAW_UNION, geometría,
+> topología, habitaciones, huecos, selección ni historial (solo se corrigió
+> defecto demostrado de navegación/estado/UI y se mantuvieron intactos los
+> casos de uso y pruebas de dominio).
+
+### 12.1 Taxonomía definitiva aprobada
+
+Barra inferior fija, cinco categorías en orden exacto:
+**Editar · Construir · Medir · Dibujar · Listados** (`ToolCategory`:
+`EDIT`, `BUILD`, `MEASURE`, `DRAWING`, `LISTINGS`). Máximo tres niveles:
+categoría → herramienta → modalidad.
+
+- **Editar:**
+  - Seleccionar → Directa (disponible, `SELECT`), Múltiple (planificada).
+  - Transformar → Mover, Copiar, Girar, Simetría (planificadas).
+  - Modificar → Recortar, Alargar, Desfase (planificadas).
+  - Acciones contextuales (no son herramientas del catálogo; solo en Editar y
+    solo si corresponden a la selección/historial): Eliminar selección,
+    Invertir cara del hueco, Deshacer, Rehacer.
+- **Construir:**
+  - Paredes → Lineal (`WALL`), Rectangular (`RECTANGLE`) disponibles; crean
+    `WallElement` reales con topología compartida y reutilización.
+  - Habitaciones → Crear habitación (`ROOM`) disponible.
+  - Huecos → Puertas (`DOOR`), Ventanas (`WINDOW`) disponibles.
+  - Suelos, Cubiertas, Pilares y columnas (Pilar circular / Columna
+    rectangular), Escaleras: planificadas (`ARCHITECTURAL_OBJECT`).
+- **Medir:**
+  - Distancia temporal → Manual (`MEASURE`) disponible.
+  - Acotación → Lineal, Alineada, Angular, Radial, Diametral (planificadas).
+  - Superficies (planificada), Perímetros (planificada), Medición láser BLE
+    (planificada).
+- **Dibujar:**
+  - Formas geométricas → Línea (`LINE`), Rectángulo (`GEOMETRY_RECTANGLE`),
+    Círculo (`CIRCLE`) disponibles; Polilínea, Arco, Polígono, Elipse
+    planificadas. El rectángulo de Dibujar crea `RectangleElement` no
+    topológico y nunca paredes.
+- **Listados:**
+  - Habitaciones (disponible, panel overlay de edición de número/nombre con
+    superficie/perímetro derivados); Superficies, Perímetros, Puertas y
+    ventanas, Pilares, Materiales, Mediciones, Informes (planificados). Todos
+    dentro de Listados, nunca como categorías independientes.
+
+Justificación (patrones CAD y normas de nomenclatura técnica en español):
+agrupar por intención de modelado (construir objetos del edificio, dibujar
+geometría libre, medir/acotar, consultar listados, editar), usar términos
+técnicos breves (`Desfase` en lugar de _Offset_, `Simetría` en lugar de
+_Reflejar_, `Acotación` en lugar de _Cotas_, `Huecos` para puertas/ventanas),
+mantener las acciones contextuales separadas de las herramientas y no superar
+tres niveles de profundidad.
+
+### 12.2 Defectos encontrados y causas raíz corregidas
+
+1. **Categoría seleccionada y menú de Editar abiertos al iniciar.**
+   `EditorUiState.toolCategory` tenía valor por defecto `EDIT` y
+   `EditorScreen` construía/mostraba siempre el menú derecho. Corrección:
+   `toolCategory: ToolCategory? = null`; el menú solo se construye/muestra si
+   `toolCategory != null`. La barra inferior no resalta ninguna categoría al
+   iniciar.
+2. **Tocar categoría activaba o cerraba herramientas de forma implícita y no
+   permitía cerrar el menú.**
+   La UI condicionaba el envío a que la categoría cambiara y el ViewModel
+   salía de herramientas/reseteaba contenido. Corrección: `SetToolCategory`
+   solo abre o cierra (toggle) el menú de categoría, limpia expansión/listado
+   previos y no toca modo, herramienta, selección ni borrador; `CloseMenu`
+   explícito; `EditorBottomBar` siempre emite la categoría tocada.
+3. **Listados mostraba contenido automáticamente con solo abrir la categoría.**
+   `SelectionPanel` incluía `toolCategory == LISTINGS` y `RoomsListPanel`
+   aparecía al seleccionar categoría. Corrección:
+   `selectedListingToolId: EditorToolId?`; solo al activar expresamente una
+   modalidad de listado disponible se abre el overlay;
+   `isRoomsListingOpen`; `CloseListing` y toggle; cambiar de categoría o cerrar
+   menú limpia el listado. El panel deja de estar en `SelectionPanel` y pasa a
+   overlay dentro del `Box` del lienzo, sin cambiar su tamaño/posición.
+4. **Apartado genérico «Acciones» y acciones deshabilitadas en todas las
+   categorías.** `ContextMenuModel` emitía acciones con estado deshabilitado
+   para toda categoría. Corrección: las acciones solo se generan para
+   `EDIT`, solo cuando corresponden (Eliminar si hay selección; Invertir cara
+   solo con hueco; Deshacer/Rehacer según historial) y no existe el título
+   «Acciones»; en Construir/Medir/Dibujar/Listados `actions` está vacío.
+5. **Opciones que no responden a toques.** Causa raíz: el contenedor
+   `EditorContextMenu` tenía un `pointerInput` global que consumía todos los
+   eventos en `PointerEventPass.Final` y las entradas usaban
+   `pointerInput + detectTapGestures` dentro de un `verticalScroll`, compitiendo
+   por el mismo gesto y pudiendo consumir/cancelar taps; además la UI impedía
+   ciertos toggles. Corrección: eliminado el consumidor global; las entradas
+   del menú y la barra usan `Modifier.clickable` estándar; el menú permanece
+   como overlay superior dentro del `Box` del lienzo (sin scroll horizontal en
+   barra inferior), con descripciones accesibles y cierre explícito.
+6. **Cambios de tamaño/posición del lienzo al navegar.** Se mantiene la ranura
+   inferior fija de 52 dp que alterna barra/HUD sin cambiar la altura del
+   `Canvas`; abrir menú o mostrar el listado de habitaciones ocurre como
+   overlay dentro del `Box`; `safeDrawingPadding()` se aplica una sola vez.
+7. **Nomenclatura y agrupaciones no profesionales/coherentes.** Corregido:
+   categoría `Objetos` → `Construir`; `Pared` → `Paredes`; `Puertas y ventanas`
+   → grupo `Huecos` (Puertas/Ventanas); `Cotas` → `Acotación`; `Formas` →
+   `Formas geométricas`; `Áreas y perímetros` → `Superficies` y `Perímetros`;
+   `Reflejar` → `Simetría`; `Offset` → `Desfase`; `Recortar y alargar` →
+   `Modificar`; Listados separados en Habitaciones, Superficies, Perímetros,
+   Puertas y ventanas, Pilares, Materiales, Mediciones e Informes. Las
+   herramientas/modalidades no implementadas se muestran deshabilitadas y
+   etiquetadas «(próximamente)»; los grupos planificados solo se expanden para
+   consultar sus modalidades.
+
+### 12.3 Pruebas y verificación
+
+- Tests nuevos/actualizados: `EditorNavigationTest` cubre estado inicial sin
+  categoría/menú; taxonomía/agrupaciones/disponibilidad; abrir/cerrar menú sin
+  activar herramientas ni contenido; apertura explícita/cierre/toggle de
+  Listados; expansión de grupos y activación real de modalidades; acciones
+  contextuales solo en Editar y solo aplicables; herramientas planificadas no
+  ejecutables; estado derivado de chrome/HUD; categoría con herramienta activa;
+  rectángulo de Dibujar sin paredes y rectángulo de Construir con paredes
+  reales; línea/círculo; Back/CloseMenu/CloseListing; viewport/escala/borrador;
+  acciones contextuales Undo/Redo/Eliminar.
+  `EditorF2Test` y `RoomListingsEditorTest` adaptados a la categoría nullable y
+  apertura explícita del listado.
+- Verificación local diagnóstica (no oficial): `:app:compileDebugKotlin` y
+  `:app:testDebugUnitTest` correctos con **121 pruebas** de `:app`; `:geometry`
+  conserva sus 280 pruebas (sin cambios en esta corrección). La evidencia
+  oficial CI/APK/SHA-256 se registra en `docs/PROJECT_STATUS.md` cuando
+  finaliza la ejecución sobre el commit de esta corrección.
+- Pendientes: verificación manual en dispositivo de apertura/cierre de menús,
+  toques, HUD y overlay; herramientas `PLANNED` sin implementar (suelos,
+  cubiertas, pilares, escaleras, acotación, superficies/perímetros, BLE,
+  polilínea/arco/polígono/elipse, transformaciones/recorte/desfase, selección
+  múltiple, listados adicionales); persistencia F6 y fases F3/F4/F5.

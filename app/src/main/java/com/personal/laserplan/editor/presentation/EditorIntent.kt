@@ -23,6 +23,8 @@ sealed interface EditorIntent {
     data class ActivateModality(val modalityId: EditorToolId) : EditorIntent
     data class InvokeContextAction(val actionId: ContextActionId) : EditorIntent
     data object ExitTool : EditorIntent
+    data object CloseMenu : EditorIntent
+    data object CloseListing : EditorIntent
     data class SetSelection(val selection: Selection) : EditorIntent
     data class ReportError(val message: String) : EditorIntent
     data class Tap(val screen: ScreenPoint) : EditorIntent

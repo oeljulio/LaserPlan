@@ -12,6 +12,7 @@ import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RectangleElement
@@ -48,6 +49,12 @@ class EditorNavigationTest {
         send(EditorIntent.ActivateModality(EditorToolId(modality)))
     }
 
+    private fun openCategory(category: ToolCategory) {
+        if (state().toolCategory != category) {
+            send(EditorIntent.SetToolCategory(category))
+        }
+    }
+
     @Before
     fun setUp() {
         model = GeometryModel()
@@ -55,45 +62,92 @@ class EditorNavigationTest {
     }
 
     @Test
-    fun categoriasExactasEnOrdenObligatorio() {
+    fun estadoInicialSinCategoriaSeleccionadaNiMenuAbierto() {
         assertEquals(
-            listOf("Editar", "Objetos", "Medir", "Dibujar", "Listados"),
+            listOf("Editar", "Construir", "Medir", "Dibujar", "Listados"),
             ToolCategory.values().map { it.label }
         )
         assertEquals(
             listOf(
                 ToolCategory.EDIT,
-                ToolCategory.OBJECTS,
+                ToolCategory.BUILD,
                 ToolCategory.MEASURE,
                 ToolCategory.DRAWING,
                 ToolCategory.LISTINGS
             ),
             EditorToolCatalog.categories
         )
-        assertEquals(ToolCategory.EDIT, state().toolCategory)
+        assertNull(state().toolCategory)
+        assertFalse(state().isContextMenuOpen)
+        assertFalse(state().isRoomsListingOpen)
+        assertNull(state().selectedListingToolId)
+        assertNull(state().expandedToolId)
+        assertEquals(EditorMode.SELECT, state().mode)
         assertTrue(state().isNavigationChromeVisible)
         assertNull(state().activeCanvasTool)
     }
 
     @Test
-    fun catalogoAgrupaModalidadesYRespetaObjetivos() {
-        val objectsTools = EditorToolCatalog.toolsIn(ToolCategory.OBJECTS)
-        val wall = objectsTools.single { it.label == "Pared" }
-        assertEquals(ToolActivation.CANVAS, wall.activation)
-        assertEquals(ToolTarget.ARCHITECTURAL_OBJECT, wall.target)
-        assertTrue(wall.isGrouped)
-        assertEquals(listOf("Lineal", "Rectangular"), wall.modalities.map { it.label })
+    fun taxonomiaDefinitivaAgrupacionesYDisponibilidadHonesta() {
+        val editTools = EditorToolCatalog.toolsIn(ToolCategory.EDIT)
+        val select = editTools.single { it.label == "Seleccionar" }
+        assertEquals(listOf("Directa", "Múltiple"), select.modalities.map { it.label })
+        assertEquals(EditorMode.SELECT, select.modalities.first().legacyMode)
+        assertEquals(ToolAvailability.AVAILABLE, select.modalities.first().availability)
+        assertEquals(ToolAvailability.PLANNED, select.modalities.last().availability)
+
+        val transform = editTools.single { it.label == "Transformar" }
+        assertEquals(
+            listOf("Mover", "Copiar", "Girar", "Simetría"),
+            transform.modalities.map { it.label }
+        )
+        assertTrue(transform.modalities.all { it.availability == ToolAvailability.PLANNED })
+        val modify = editTools.single { it.label == "Modificar" }
+        assertEquals(
+            listOf("Recortar", "Alargar", "Desfase"),
+            modify.modalities.map { it.label }
+        )
+        assertTrue(modify.modalities.all { it.availability == ToolAvailability.PLANNED })
+
+        val buildTools = EditorToolCatalog.toolsIn(ToolCategory.BUILD)
+        val walls = buildTools.single { it.label == "Paredes" }
+        assertEquals(ToolActivation.CANVAS, walls.activation)
+        assertEquals(ToolTarget.ARCHITECTURAL_OBJECT, walls.target)
+        assertEquals(listOf("Lineal", "Rectangular"), walls.modalities.map { it.label })
         assertEquals(
             listOf(EditorMode.WALL, EditorMode.RECTANGLE),
-            wall.modalities.map { it.legacyMode }
+            walls.modalities.map { it.legacyMode }
         )
+        val openings = buildTools.single { it.label == "Huecos" }
+        assertEquals(listOf("Puertas", "Ventanas"), openings.modalities.map { it.label })
+        assertEquals(
+            listOf(EditorMode.DOOR, EditorMode.WINDOW),
+            openings.modalities.map { it.legacyMode }
+        )
+        assertEquals("Habitaciones", buildTools.single { it.id == EditorToolId("build.room") }.label)
+        listOf("Suelos", "Cubiertas", "Pilares y columnas", "Escaleras").forEach { label ->
+            val tool = buildTools.single { it.label == label }
+            assertEquals(ToolAvailability.PLANNED, tool.availability)
+            assertEquals(ToolTarget.ARCHITECTURAL_OBJECT, tool.target)
+            assertTrue(tool.modalities.all { it.availability == ToolAvailability.PLANNED })
+        }
 
-        val drawTools = EditorToolCatalog.toolsIn(ToolCategory.DRAWING)
-        val shapes = drawTools.single { it.label == "Formas" }
+        val measureTools = EditorToolCatalog.toolsIn(ToolCategory.MEASURE)
+        assertEquals("Distancia temporal", measureTools.first().label)
+        assertTrue(measureTools.any { it.id == EditorToolId("measure.distance") })
+        val dimensions = measureTools.single { it.label == "Acotación" }
+        assertEquals(
+            listOf("Lineal", "Alineada", "Angular", "Radial", "Diametral"),
+            dimensions.modalities.map { it.label }
+        )
+        assertTrue(dimensions.modalities.all { it.availability == ToolAvailability.PLANNED })
+        assertTrue(measureTools.any { it.label == "Superficies" && it.availability == ToolAvailability.PLANNED })
+        assertTrue(measureTools.any { it.label == "Perímetros" && it.availability == ToolAvailability.PLANNED })
+        assertTrue(measureTools.any { it.label == "Medición láser BLE" && it.availability == ToolAvailability.PLANNED })
+
+        val shapes = EditorToolCatalog.toolsIn(ToolCategory.DRAWING).single()
+        assertEquals("Formas geométricas", shapes.label)
         assertEquals(ToolTarget.GEOMETRY, shapes.target)
-        val rectangle = shapes.modalities.single { it.label == "Rectángulo" }
-        assertEquals(EditorMode.GEOMETRY_RECTANGLE, rectangle.legacyMode)
-        assertTrue(rectangle.legacyMode != EditorMode.RECTANGLE)
         assertEquals(
             listOf("Línea", "Rectángulo", "Círculo", "Polilínea", "Arco", "Polígono", "Elipse"),
             shapes.modalities.map { it.label }
@@ -110,96 +164,182 @@ class EditorNavigationTest {
             ),
             shapes.modalities.map { it.availability }
         )
-
-        val measureTools = EditorToolCatalog.toolsIn(ToolCategory.MEASURE)
-        assertTrue(measureTools.any { it.id == EditorToolId("measure.distance") })
-        val dimensions = measureTools.single { it.label == "Cotas" }
-        assertEquals(
-            listOf("Lineal", "Alineada", "Angular", "Radial", "Diametral"),
-            dimensions.modalities.map { it.label }
-        )
-        assertTrue(dimensions.modalities.all { it.availability == ToolAvailability.PLANNED })
-        assertTrue(measureTools.any { it.label == "Áreas y perímetros" })
-        assertTrue(measureTools.any { it.label == "Medición láser BLE" })
-
-        val editTools = EditorToolCatalog.toolsIn(ToolCategory.EDIT)
-        val transform = editTools.single { it.label == "Transformar" }
-        assertEquals(
-            listOf("Mover", "Copiar", "Girar", "Reflejar"),
-            transform.modalities.map { it.label }
-        )
-        val modify = editTools.single { it.label == "Recortar y alargar" }
-        assertEquals(
-            listOf("Recortar", "Alargar", "Offset"),
-            modify.modalities.map { it.label }
-        )
+        val drawRectangle = shapes.modalities.single { it.label == "Rectángulo" }
+        assertEquals(EditorMode.GEOMETRY_RECTANGLE, drawRectangle.legacyMode)
+        assertTrue(drawRectangle.legacyMode != EditorMode.RECTANGLE)
 
         val listings = EditorToolCatalog.toolsIn(ToolCategory.LISTINGS)
-        assertTrue(listings.isNotEmpty())
+        assertEquals(
+            listOf(
+                "Habitaciones",
+                "Superficies",
+                "Perímetros",
+                "Puertas y ventanas",
+                "Pilares",
+                "Materiales",
+                "Mediciones",
+                "Informes"
+            ),
+            listings.map { it.label }
+        )
         assertTrue(listings.all { it.category == ToolCategory.LISTINGS })
         assertTrue(listings.all { it.activation == ToolActivation.PANEL })
-        assertEquals(
-            "Habitaciones, superficies y perímetros",
-            listings.first().label
-        )
-        assertTrue(listings.any { it.label == "Puertas y ventanas" })
-        assertTrue(listings.any { it.label == "Pilares" })
-        assertTrue(listings.any { it.label == "Materiales" })
-        assertTrue(listings.any { it.label == "Mediciones" })
-        assertTrue(listings.any { it.label == "Informes" })
-
-        // Suelo, cubierta, pilares y escaleras quedan preparados sin fingir funcionalidad.
-        listOf("Suelo", "Cubierta", "Pilares y columnas", "Escaleras").forEach { label ->
-            val tool = objectsTools.single { it.label == label }
-            assertEquals(ToolAvailability.PLANNED, tool.availability)
-            assertTrue(tool.modalities.all { it.availability == ToolAvailability.PLANNED })
-        }
+        assertTrue(listings.all { it.target == ToolTarget.LISTING })
+        assertEquals(1, listings.count { it.availability == ToolAvailability.AVAILABLE })
+        assertEquals("Habitaciones", listings.first().label)
+        assertTrue(listings.drop(1).all { it.availability == ToolAvailability.PLANNED })
     }
 
     @Test
-    fun estadoDerivadoDeNavegacionOcultacionYHud() {
+    fun tocarCategoriaSoloAbreOCierraMenuSinActivarHerramientaNiContenido() {
         canvas()
+        val initial = state()
+
+        send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
+        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertTrue(state().isContextMenuOpen)
+        assertEquals(initial.mode, state().mode)
+        assertEquals(initial.selection, state().selection)
+        assertNull(state().expandedToolId)
+        assertNull(state().selectedListingToolId)
+        assertFalse(state().isRoomsListingOpen)
         assertTrue(state().isNavigationChromeVisible)
-        assertFalse(state().isCanvasToolActive)
+        assertTrue(model.snapshot().isEmpty())
 
-        activate("objects.wall.linear")
-        assertEquals(EditorMode.WALL, state().mode)
-        assertEquals(ToolCategory.OBJECTS, state().toolCategory)
-        assertTrue(state().isCanvasToolActive)
-        assertFalse(state().isNavigationChromeVisible)
-        assertEquals("Pared", state().activeCanvasTool?.label)
-        assertEquals("Lineal", state().activeCanvasModality?.label)
-
-        send(EditorIntent.ExitTool)
+        // Tocar la misma categoría cierra el menú.
+        send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
+        assertNull(state().toolCategory)
+        assertFalse(state().isContextMenuOpen)
         assertEquals(EditorMode.SELECT, state().mode)
-        assertEquals(ToolCategory.OBJECTS, state().toolCategory)
+
+        // Cambiar de categoría mantiene el modo y solo cambia el menú abierto.
+        send(EditorIntent.SetToolCategory(ToolCategory.EDIT))
+        assertEquals(ToolCategory.EDIT, state().toolCategory)
+        send(EditorIntent.SetToolCategory(ToolCategory.MEASURE))
+        assertEquals(ToolCategory.MEASURE, state().toolCategory)
+        assertEquals(EditorMode.SELECT, state().mode)
         assertTrue(state().isNavigationChromeVisible)
-        assertNull(state().activeCanvasTool)
 
-        activate("draw.rectangle")
-        assertEquals(EditorMode.GEOMETRY_RECTANGLE, state().mode)
-        assertEquals(ToolCategory.DRAWING, state().toolCategory)
-        assertFalse(state().isNavigationChromeVisible)
-        assertEquals(ToolTarget.GEOMETRY, state().activeCanvasTool?.target)
+        send(EditorIntent.CloseMenu)
+        assertNull(state().toolCategory)
+        assertFalse(state().isContextMenuOpen)
+    }
 
-        send(EditorIntent.ExitTool)
-        activate("listings.rooms.view")
+    @Test
+    fun listadosSoloMuestraContenidoAlSeleccionarExpresamenteUnListado() {
+        canvas()
+        send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
         assertEquals(ToolCategory.LISTINGS, state().toolCategory)
         assertEquals(EditorMode.SELECT, state().mode)
+        assertNull(state().selectedListingToolId)
+        assertFalse(state().isRoomsListingOpen)
         assertTrue(state().isNavigationChromeVisible)
 
-        // Editar conserva chrome y Directa/planes están diferenciados.
-        send(EditorIntent.SetToolCategory(ToolCategory.EDIT))
-        assertTrue(state().isNavigationChromeVisible)
-        send(EditorIntent.ActivateModality(EditorToolId("objects.floor.create")))
+        // Modalidad planificada: no abre contenido ni muta el estado.
+        send(EditorIntent.ActivateModality(EditorToolId("listings.surfaces.view")))
         assertNotNull(state().errorMessage)
+        assertNull(state().selectedListingToolId)
+        assertFalse(state().isRoomsListingOpen)
+
+        // Selección expresa del listado disponible.
+        send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
+        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
         assertEquals(EditorMode.SELECT, state().mode)
-        assertTrue(state().isNavigationChromeVisible)
+        assertEquals(EditorToolCatalog.roomsListingModalityId, state().selectedListingToolId)
+        assertTrue(state().isRoomsListingOpen)
+        assertNull(state().errorMessage)
+        assertTrue(model.snapshot().isEmpty())
+
+        send(EditorIntent.CloseListing)
+        assertNull(state().selectedListingToolId)
+        assertFalse(state().isRoomsListingOpen)
+        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+
+        // Volver a activar el mismo listado lo cierra (toggle); cerrar menú limpia todo.
+        send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
+        assertTrue(state().isRoomsListingOpen)
+        send(EditorIntent.CloseMenu)
+        assertNull(state().toolCategory)
+        assertNull(state().selectedListingToolId)
+        assertFalse(state().isRoomsListingOpen)
+
+        // Cambiar de categoría cierra el listado abierto.
+        send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
+        send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
+        assertTrue(state().isRoomsListingOpen)
+        send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
+        assertNull(state().selectedListingToolId)
+        assertFalse(state().isRoomsListingOpen)
     }
 
     @Test
-    fun menuContextualDerivadoDeCategoriaSeleccionYEstado() {
-        val editBase = EditorContextMenuModel.build(
+    fun abrirGruposYActivarModalidadesEjecutaComportamientoReal() {
+        canvas()
+        openCategory(ToolCategory.BUILD)
+        send(EditorIntent.ExpandTool(EditorToolId("build.wall")))
+        assertEquals(EditorToolId("build.wall"), state().expandedToolId)
+        val expandedModel = EditorContextMenuModel.build(
+            NavigationViewState(
+                category = ToolCategory.BUILD,
+                mode = state().mode,
+                expandedToolId = state().expandedToolId
+            )
+        )
+        val wallItem = expandedModel.tools.single { it.tool.id == EditorToolId("build.wall") }
+        assertTrue(wallItem.expanded)
+        assertEquals(listOf("Lineal", "Rectangular"), wallItem.modalities.map { it.modality.label })
+
+        activate("build.wall.linear")
+        assertEquals(EditorMode.WALL, state().mode)
+        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertFalse(state().isNavigationChromeVisible)
+        assertEquals("Paredes", state().activeCanvasTool?.label)
+        assertEquals("Lineal", state().activeCanvasModality?.label)
+        assertNull(state().expandedToolId)
+
+        send(EditorIntent.ExitTool)
+        assertEquals(EditorMode.SELECT, state().mode)
+        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertTrue(state().isNavigationChromeVisible)
+
+        activate("build.wall.rectangular")
+        assertEquals(EditorMode.RECTANGLE, state().mode)
+        send(EditorIntent.ExitTool)
+
+        activate("build.room.create")
+        assertEquals(EditorMode.ROOM, state().mode)
+        send(EditorIntent.ExitTool)
+
+        activate("build.openings.door")
+        assertEquals(EditorMode.DOOR, state().mode)
+        send(EditorIntent.ExitTool)
+
+        activate("build.openings.window")
+        assertEquals(EditorMode.WINDOW, state().mode)
+        send(EditorIntent.ExitTool)
+
+        // Expandir un grupo planificado permite consultar sus modalidades.
+        openCategory(ToolCategory.MEASURE)
+        send(EditorIntent.ExpandTool(EditorToolId("measure.dimensions")))
+        assertEquals(EditorToolId("measure.dimensions"), state().expandedToolId)
+        val dimModel = EditorContextMenuModel.build(
+            NavigationViewState(
+                category = ToolCategory.MEASURE,
+                mode = state().mode,
+                expandedToolId = state().expandedToolId
+            )
+        )
+        val dimItem = dimModel.tools.single { it.tool.id == EditorToolId("measure.dimensions") }
+        assertTrue(dimItem.expanded)
+        assertEquals(5, dimItem.modalities.size)
+        assertTrue(dimItem.modalities.all { it.modality.availability == ToolAvailability.PLANNED })
+        send(EditorIntent.ExpandTool(EditorToolId("measure.dimensions")))
+        assertNull(state().expandedToolId)
+    }
+
+    @Test
+    fun accionesContextualesSoloEnEditarYSegunSeleccionEHistorial() {
+        val editWithoutContext = EditorContextMenuModel.build(
             NavigationViewState(
                 category = ToolCategory.EDIT,
                 mode = EditorMode.SELECT,
@@ -208,66 +348,154 @@ class EditorNavigationTest {
                 canRedo = false
             )
         )
-        assertEquals(ToolCategory.EDIT, editBase.category)
-        assertTrue(editBase.tools.any { it.tool.label == "Selección" })
-        assertTrue(editBase.tools.any { it.tool.label == "Transformar" })
-        assertTrue(editBase.tools.any { it.tool.label == "Recortar y alargar" })
-        val deleteDisabled = editBase.actions.single { it.id == ContextActionId.DELETE_SELECTION }
-        assertFalse(deleteDisabled.enabled)
-        assertNotNull(deleteDisabled.disabledReason)
-        val flipDisabled = editBase.actions.single { it.id == ContextActionId.FLIP_OPENING_FACE }
-        assertFalse(flipDisabled.enabled)
-        assertFalse(editBase.actions.single { it.id == ContextActionId.UNDO }.enabled)
-        assertFalse(editBase.actions.single { it.id == ContextActionId.REDO }.enabled)
+        assertTrue(editWithoutContext.tools.any { it.tool.label == "Seleccionar" })
+        assertTrue(editWithoutContext.tools.any { it.tool.label == "Transformar" })
+        assertTrue(editWithoutContext.tools.any { it.tool.label == "Modificar" })
+        assertTrue(editWithoutContext.actions.isEmpty())
 
-        val opening = Selection.Opening(com.personal.laserplan.geometry.GeometryId.generate())
-        val editWithSelection = EditorContextMenuModel.build(
+        val wallSelection = Selection.Wall(GeometryId.generate())
+        val withWall = EditorContextMenuModel.build(
             NavigationViewState(
                 category = ToolCategory.EDIT,
                 mode = EditorMode.SELECT,
-                selection = opening,
+                selection = wallSelection
+            )
+        )
+        assertEquals(
+            listOf(ContextActionId.DELETE_SELECTION),
+            withWall.actions.map { it.id }
+        )
+
+        val openingSelection = Selection.Opening(GeometryId.generate())
+        val withOpeningHistory = EditorContextMenuModel.build(
+            NavigationViewState(
+                category = ToolCategory.EDIT,
+                mode = EditorMode.SELECT,
+                selection = openingSelection,
                 canUndo = true,
                 canRedo = true,
                 undoLabel = "Crear pared",
                 redoLabel = "Crear pared"
             )
         )
-        assertTrue(editWithSelection.actions.single { it.id == ContextActionId.DELETE_SELECTION }.enabled)
-        assertTrue(editWithSelection.actions.single { it.id == ContextActionId.FLIP_OPENING_FACE }.enabled)
-        val undo = editWithSelection.actions.single { it.id == ContextActionId.UNDO }
-        assertTrue(undo.enabled)
-        assertTrue(undo.label.contains("Crear pared"))
-        assertTrue(editWithSelection.actions.single { it.id == ContextActionId.REDO }.enabled)
-
-        val objectsExpanded = EditorContextMenuModel.build(
-            NavigationViewState(
-                category = ToolCategory.OBJECTS,
-                mode = EditorMode.SELECT,
-                expandedToolId = EditorToolId("objects.wall")
-            )
+        assertEquals(
+            listOf(
+                ContextActionId.DELETE_SELECTION,
+                ContextActionId.FLIP_OPENING_FACE,
+                ContextActionId.UNDO,
+                ContextActionId.REDO
+            ),
+            withOpeningHistory.actions.map { it.id }
         )
-        val wallItem = objectsExpanded.tools.single { it.tool.label == "Pared" }
-        assertTrue(wallItem.expanded)
-        assertEquals(listOf("Lineal", "Rectangular"), wallItem.modalities.map { it.modality.label })
-        assertTrue(objectsExpanded.actions.none { it.id == ContextActionId.UNDO })
-        assertTrue(objectsExpanded.actions.none { it.id == ContextActionId.REDO })
+        assertTrue(withOpeningHistory.actions.single { it.id == ContextActionId.UNDO }.label.contains("Crear pared"))
+        assertTrue(withOpeningHistory.actions.all { it.enabled })
+
+        // Construir, Medir, Dibujar y Listados no muestran apartado de acciones.
+        listOf(
+            ToolCategory.BUILD,
+            ToolCategory.MEASURE,
+            ToolCategory.DRAWING,
+            ToolCategory.LISTINGS
+        ).forEach { category ->
+            val model = EditorContextMenuModel.build(
+                NavigationViewState(
+                    category = category,
+                    mode = EditorMode.SELECT,
+                    selection = openingSelection,
+                    canUndo = true,
+                    canRedo = true
+                )
+            )
+            assertTrue("Acciones inesperadas en ${category.label}", model.actions.isEmpty())
+        }
     }
 
     @Test
-    fun cambiarCategoriaSaleDeHerramientaIncompatibleYRestauraChrome() {
+    fun herramientasPlanificadasNoSonEjecutablesNiMutanEstado() {
         canvas()
-        send(EditorIntent.SetToolCategory(ToolCategory.OBJECTS))
-        activate("objects.wall.linear")
-        assertFalse(state().isNavigationChromeVisible)
-        send(EditorIntent.Tap(screen(0.0, 0.0)))
-        assertTrue(state().isDraftActive)
+        send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
+        val before = state()
+        listOf(
+            "edit.selection.multiple",
+            "edit.transform.move",
+            "edit.modify.offset",
+            "build.floor.create",
+            "build.roof.create",
+            "build.stairs.create",
+            "measure.dimensions.linear",
+            "measure.surface.manual",
+            "measure.perimeter.manual",
+            "measure.laser.ble",
+            "draw.polyline",
+            "draw.arc",
+            "draw.polygon",
+            "draw.ellipse",
+            "listings.surfaces.view",
+            "listings.reports.view"
+        ).forEach { modalityId ->
+            send(EditorIntent.ActivateModality(EditorToolId(modalityId)))
+            assertNotNull("$modalityId debe informar próximamente", state().errorMessage)
+            assertEquals(EditorMode.SELECT, state().mode)
+            assertEquals(before.toolCategory, state().toolCategory)
+            assertNull(state().selectedListingToolId)
+            assertTrue(state().isNavigationChromeVisible)
+            assertTrue(model.snapshot().isEmpty())
+        }
+    }
 
+    @Test
+    fun estadoDerivadoDeChromeYHudAlActivarHerramientas() {
+        canvas()
+        assertTrue(state().isNavigationChromeVisible)
+        assertFalse(state().isCanvasToolActive)
+
+        activate("build.wall.linear")
+        assertEquals(EditorMode.WALL, state().mode)
+        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertTrue(state().isCanvasToolActive)
+        assertFalse(state().isNavigationChromeVisible)
+        assertEquals("Paredes", state().activeCanvasTool?.label)
+        assertEquals("Lineal", state().activeCanvasModality?.label)
+
+        send(EditorIntent.ExitTool)
+        assertEquals(EditorMode.SELECT, state().mode)
+        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertTrue(state().isNavigationChromeVisible)
+        assertNull(state().activeCanvasTool)
+
+        activate("draw.rectangle")
+        assertEquals(EditorMode.GEOMETRY_RECTANGLE, state().mode)
+        assertEquals(ToolCategory.DRAWING, state().toolCategory)
+        assertFalse(state().isNavigationChromeVisible)
+        assertEquals(ToolTarget.GEOMETRY, state().activeCanvasTool?.target)
+        send(EditorIntent.ExitTool)
+
+        openCategory(ToolCategory.LISTINGS)
+        send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
+        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(EditorMode.SELECT, state().mode)
+        assertTrue(state().isNavigationChromeVisible)
+        assertTrue(state().isRoomsListingOpen)
+    }
+
+    @Test
+    fun tocarCategoriaConHerramientaActivaNoActivaOtraHerramienta() {
+        canvas()
+        openCategory(ToolCategory.BUILD)
+        activate("build.wall.linear")
+        assertFalse(state().isNavigationChromeVisible)
+
+        // Navegación programática: no cambia el modo activo ni la herramienta.
         send(EditorIntent.SetToolCategory(ToolCategory.DRAWING))
+        assertEquals(ToolCategory.DRAWING, state().toolCategory)
+        assertEquals(EditorMode.WALL, state().mode)
+        assertFalse(state().isNavigationChromeVisible)
+
+        send(EditorIntent.ExitTool)
         assertEquals(EditorMode.SELECT, state().mode)
         assertEquals(ToolCategory.DRAWING, state().toolCategory)
         assertTrue(state().isNavigationChromeVisible)
-        assertFalse(state().isDraftActive)
-        assertTrue(model.snapshot().isEmpty())
+        assertNull(state().activeCanvasTool)
     }
 
     @Test
@@ -286,7 +514,6 @@ class EditorNavigationTest {
         assertTrue(elements.none { it is WallElement || it is VertexElement })
         assertEquals(2_000_000.0, rectangle.areaMm2(), 1e-6)
 
-        // Selección directa tras salir de la herramienta.
         send(EditorIntent.ExitTool)
         send(EditorIntent.Tap(screen(1000.0, 500.0)))
         assertEquals(Selection.Rectangle(rectangle.id), state().selection)
@@ -298,12 +525,12 @@ class EditorNavigationTest {
     }
 
     @Test
-    fun objetosParedRectangularCreaParedesRealesYReutilizaTopologia() {
+    fun construirParedesRectangularCreaParedesRealesYUsoUndoRedo() {
         canvas()
-        send(EditorIntent.SetToolCategory(ToolCategory.OBJECTS))
-        activate("objects.wall.rectangular")
+        openCategory(ToolCategory.BUILD)
+        activate("build.wall.rectangular")
         assertEquals(EditorMode.RECTANGLE, state().mode)
-        assertEquals(ToolCategory.OBJECTS, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().toolCategory)
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.Tap(screen(2000.0, 1000.0)))
         assertNull(state().errorMessage)
@@ -314,7 +541,6 @@ class EditorNavigationTest {
         assertTrue(elements.none { it is RectangleElement })
         assertTrue(state().canUndo)
 
-        // Undo/Redo conservan la semántica transaccional.
         send(EditorIntent.Undo)
         assertTrue(model.snapshot().isEmpty())
         send(EditorIntent.Redo)
@@ -322,7 +548,7 @@ class EditorNavigationTest {
     }
 
     @Test
-    fun dibujarLineaCreaSegmentoNoTopologico() {
+    fun dibujarLineaYCirculoCreanPrimitivasIndependientes() {
         canvas()
         activate("draw.line")
         send(EditorIntent.Tap(screen(0.0, 0.0)))
@@ -334,11 +560,9 @@ class EditorNavigationTest {
         send(EditorIntent.ExitTool)
         send(EditorIntent.Tap(screen(500.0, 250.0)))
         assertEquals(Selection.Segment(segment.id), state().selection)
-    }
+        send(EditorIntent.DeleteSelected)
+        send(EditorIntent.ExitTool)
 
-    @Test
-    fun dibujarCirculoSigueSiendoElementoIndependiente() {
-        canvas()
         activate("draw.circle")
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.Tap(screen(500.0, 0.0)))
@@ -347,28 +571,10 @@ class EditorNavigationTest {
     }
 
     @Test
-    fun modalidadesPlanificadasNoMutanEstadoNiFinjanEjecucion() {
+    fun exitToolYCloseMenuLogicaDeRetrocesoSegura() {
         canvas()
-        val before = state()
-        send(EditorIntent.ActivateModality(EditorToolId("objects.roof.create")))
-        assertNotNull(state().errorMessage)
-        assertEquals(before.mode, state().mode)
-        assertEquals(before.toolCategory, state().toolCategory)
-        assertTrue(state().isNavigationChromeVisible)
-        assertTrue(model.snapshot().isEmpty())
-
-        // Expandir una herramienta agrupada es estado de UI puro.
-        send(EditorIntent.SetToolCategory(ToolCategory.DRAWING))
-        send(EditorIntent.ExpandTool(EditorToolId("draw.shapes")))
-        assertEquals(EditorToolId("draw.shapes"), state().expandedToolId)
-        send(EditorIntent.ExpandTool(EditorToolId("draw.shapes")))
-        assertNull(state().expandedToolId)
-    }
-
-    @Test
-    fun exitToolYBackHandlerLogicaCancelanBorradorYSalidaSegura() {
-        canvas()
-        activate("objects.wall.linear")
+        openCategory(ToolCategory.BUILD)
+        activate("build.wall.linear")
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         assertTrue(state().isDraftActive)
         send(EditorIntent.CancelDraft)
@@ -383,6 +589,15 @@ class EditorNavigationTest {
         assertEquals(EditorMode.SELECT, state().mode)
         assertTrue(state().isNavigationChromeVisible)
         assertTrue(model.snapshot().isEmpty())
+
+        // Cerrar menú y listado de forma explícita.
+        send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
+        send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
+        assertTrue(state().isRoomsListingOpen)
+        send(EditorIntent.CloseListing)
+        assertFalse(state().isRoomsListingOpen)
+        send(EditorIntent.CloseMenu)
+        assertNull(state().toolCategory)
     }
 
     @Test
@@ -392,13 +607,12 @@ class EditorNavigationTest {
         send(EditorIntent.Pan(20.0, -15.0))
         val before = state().viewport
 
-        activate("objects.wall.linear")
+        activate("build.wall.linear")
         send(EditorIntent.Tap(screen(100.0, 100.0)))
         val draftStart = state().wallChainStart
         assertNotNull(draftStart)
         assertFalse(state().isNavigationChromeVisible)
 
-        // Simula el cambio de altura del canvas al ocultarse la barra inferior.
         send(EditorIntent.SetCanvasSize(1000.0, 940.0))
         val resized = state().viewport
         assertEquals(before.center, resized.center)

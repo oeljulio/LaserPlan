@@ -48,7 +48,7 @@ enum class ToolAvailability {
 /**
  * Modalidad concreta de una herramienta principal.
  *
- * Las modalidades agrupadas (p. ej. Pared → Lineal / Rectangular) tienen
+ * Las modalidades agrupadas (p. ej. Paredes → Lineal / Rectangular) tienen
  * identidad, icono, nombre, descripción accesible y estado propios.
  */
 data class EditorModalitySpec(
@@ -103,11 +103,15 @@ data class ResolvedEditorTool(
  * Reutiliza [ToolCategory] como fuente única de categorías. Añadir una
  * modalidad o herramienta nueva solo requiere extender [tools] (y, si es
  * ejecutable, su mapeo a [EditorMode] y su handler/caso de uso); no se modifica
- * la estructura de la navegación principal.
+ * la estructura de la navegación principal. Máximo tres niveles:
+ * categoría → herramienta → modalidad.
  */
 object EditorToolCatalog {
 
     private const val PLANNED_SUFFIX = " (próximamente)"
+
+    /** Modalidad del listado de habitaciones actualmente ejecutable. */
+    val roomsListingModalityId: EditorToolId = EditorToolId("listings.rooms.view")
 
     val categories: List<ToolCategory> = ToolCategory.values().toList()
 
@@ -118,8 +122,8 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("edit.selection"),
             category = ToolCategory.EDIT,
-            label = "Selección",
-            symbol = "☝",
+            label = "Seleccionar",
+            symbol = "➤",
             description = "Selecciona elementos en el lienzo y consulta sus acciones contextuales",
             activation = ToolActivation.INSTANT_ACTION,
             target = ToolTarget.EDIT,
@@ -127,7 +131,7 @@ object EditorToolCatalog {
                 EditorModalitySpec(
                     id = EditorToolId("edit.selection.direct"),
                     label = "Directa",
-                    symbol = "☝",
+                    symbol = "➤",
                     description = "Toca un elemento para seleccionarlo; toca vacío para despejar la selección",
                     legacyMode = EditorMode.SELECT
                 ),
@@ -145,7 +149,7 @@ object EditorToolCatalog {
             category = ToolCategory.EDIT,
             label = "Transformar",
             symbol = "⟳",
-            description = "Mueve, copia, gira y refleja elementos seleccionados",
+            description = "Mueve, copia, gira y aplica simetría a los elementos seleccionados",
             activation = ToolActivation.INSTANT_ACTION,
             target = ToolTarget.EDIT,
             availability = ToolAvailability.PLANNED,
@@ -173,9 +177,9 @@ object EditorToolCatalog {
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.mirror"),
-                    label = "Reflejar",
+                    label = "Simetría",
                     symbol = "⇋",
-                    description = "Refleja los elementos seleccionados${PLANNED_SUFFIX}",
+                    description = "Refleja los elementos seleccionados respecto a un eje de simetría${PLANNED_SUFFIX}",
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -183,9 +187,9 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("edit.modify"),
             category = ToolCategory.EDIT,
-            label = "Recortar y alargar",
+            label = "Modificar",
             symbol = "✂",
-            description = "Recorta, alarga o aplica offset a la geometría",
+            description = "Recorta, alarga o aplica desfase a la geometría",
             activation = ToolActivation.INSTANT_ACTION,
             target = ToolTarget.EDIT,
             availability = ToolAvailability.PLANNED,
@@ -206,35 +210,35 @@ object EditorToolCatalog {
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.offset"),
-                    label = "Offset",
+                    label = "Desfase",
                     symbol = "⇎",
-                    description = "Crea u desplaza una copia paralela${PLANNED_SUFFIX}",
+                    description = "Crea o desplaza una copia paralela mediante desfase${PLANNED_SUFFIX}",
                     availability = ToolAvailability.PLANNED
                 )
             )
         ),
 
         // ---------------------------------------------------------------
-        // OBJETOS (arquitectónicos)
+        // CONSTRUIR (objetos arquitectónicos reales)
         // ---------------------------------------------------------------
         EditorToolSpec(
-            id = EditorToolId("objects.wall"),
-            category = ToolCategory.OBJECTS,
-            label = "Pared",
+            id = EditorToolId("build.wall"),
+            category = ToolCategory.BUILD,
+            label = "Paredes",
             symbol = "▬",
             description = "Crea paredes arquitectónicas reales con espesor, identidad y topología compartida",
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("objects.wall.linear"),
+                    id = EditorToolId("build.wall.linear"),
                     label = "Lineal",
                     symbol = "▬",
                     description = "Pared lineal entre dos puntos; resuelve intersecciones L/T/cruz/oblicuas y comparte vértices",
                     legacyMode = EditorMode.WALL
                 ),
                 EditorModalitySpec(
-                    id = EditorToolId("objects.wall.rectangular"),
+                    id = EditorToolId("build.wall.rectangular"),
                     label = "Rectangular",
                     symbol = "▭",
                     description = "Dos esquinas opuestas generan cuatro paredes arquitectónicas conectadas; reutiliza paredes existentes",
@@ -243,16 +247,16 @@ object EditorToolCatalog {
             )
         ),
         EditorToolSpec(
-            id = EditorToolId("objects.room"),
-            category = ToolCategory.OBJECTS,
-            label = "Habitación",
+            id = EditorToolId("build.room"),
+            category = ToolCategory.BUILD,
+            label = "Habitaciones",
             symbol = "⌂",
             description = "Crea una habitación tocando el interior de una cara cerrada del plano",
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("objects.room.create"),
+                    id = EditorToolId("build.room.create"),
                     label = "Crear habitación",
                     symbol = "⌂",
                     description = "Detecta la cara topológica cerrada y crea la habitación con número y nombre",
@@ -261,9 +265,34 @@ object EditorToolCatalog {
             )
         ),
         EditorToolSpec(
-            id = EditorToolId("objects.floor"),
-            category = ToolCategory.OBJECTS,
-            label = "Suelo",
+            id = EditorToolId("build.openings"),
+            category = ToolCategory.BUILD,
+            label = "Huecos",
+            symbol = "▯",
+            description = "Coloca puertas y ventanas como huecos arquitectónicos alojados en paredes",
+            activation = ToolActivation.CANVAS,
+            target = ToolTarget.ARCHITECTURAL_OBJECT,
+            modalities = listOf(
+                EditorModalitySpec(
+                    id = EditorToolId("build.openings.door"),
+                    label = "Puertas",
+                    symbol = "▯",
+                    description = "Coloca una puerta sobre una pared, con ancho, alto, posición y cara",
+                    legacyMode = EditorMode.DOOR
+                ),
+                EditorModalitySpec(
+                    id = EditorToolId("build.openings.window"),
+                    label = "Ventanas",
+                    symbol = "▣",
+                    description = "Coloca una ventana sobre una pared, con ancho, alto, posición y cara",
+                    legacyMode = EditorMode.WINDOW
+                )
+            )
+        ),
+        EditorToolSpec(
+            id = EditorToolId("build.floor"),
+            category = ToolCategory.BUILD,
+            label = "Suelos",
             symbol = "▤",
             description = "Crea suelos arquitectónicos con geometría, propiedades y relación con habitaciones",
             activation = ToolActivation.CANVAS,
@@ -271,7 +300,7 @@ object EditorToolCatalog {
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("objects.floor.create"),
+                    id = EditorToolId("build.floor.create"),
                     label = "Crear suelo",
                     symbol = "▤",
                     description = "Suelo arquitectónico relacionado con la habitación y su superficie${PLANNED_SUFFIX}",
@@ -280,9 +309,9 @@ object EditorToolCatalog {
             )
         ),
         EditorToolSpec(
-            id = EditorToolId("objects.roof"),
-            category = ToolCategory.OBJECTS,
-            label = "Cubierta",
+            id = EditorToolId("build.roof"),
+            category = ToolCategory.BUILD,
+            label = "Cubiertas",
             symbol = "△",
             description = "Crea cubiertas arquitectónicas con geometría y propiedades constructivas",
             activation = ToolActivation.CANVAS,
@@ -290,7 +319,7 @@ object EditorToolCatalog {
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("objects.roof.create"),
+                    id = EditorToolId("build.roof.create"),
                     label = "Crear cubierta",
                     symbol = "△",
                     description = "Cubierta arquitectónica preparada para pendientes y dimensiones${PLANNED_SUFFIX}",
@@ -299,33 +328,8 @@ object EditorToolCatalog {
             )
         ),
         EditorToolSpec(
-            id = EditorToolId("objects.openings"),
-            category = ToolCategory.OBJECTS,
-            label = "Puertas y ventanas",
-            symbol = "▯",
-            description = "Coloca huecos arquitectónicos alojados en paredes",
-            activation = ToolActivation.CANVAS,
-            target = ToolTarget.ARCHITECTURAL_OBJECT,
-            modalities = listOf(
-                EditorModalitySpec(
-                    id = EditorToolId("objects.openings.door"),
-                    label = "Puerta",
-                    symbol = "▯",
-                    description = "Coloca una puerta sobre una pared, con ancho, alto, posición y cara",
-                    legacyMode = EditorMode.DOOR
-                ),
-                EditorModalitySpec(
-                    id = EditorToolId("objects.openings.window"),
-                    label = "Ventana",
-                    symbol = "▣",
-                    description = "Coloca una ventana sobre una pared, con ancho, alto, posición y cara",
-                    legacyMode = EditorMode.WINDOW
-                )
-            )
-        ),
-        EditorToolSpec(
-            id = EditorToolId("objects.pillars"),
-            category = ToolCategory.OBJECTS,
+            id = EditorToolId("build.pillars"),
+            category = ToolCategory.BUILD,
             label = "Pilares y columnas",
             symbol = "◉",
             description = "Crea pilares y columnas arquitectónicas",
@@ -334,14 +338,14 @@ object EditorToolCatalog {
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("objects.pillars.circular"),
+                    id = EditorToolId("build.pillars.circular"),
                     label = "Pilar circular",
                     symbol = "◉",
                     description = "Pilar de sección circular${PLANNED_SUFFIX}",
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
-                    id = EditorToolId("objects.pillars.rectangular"),
+                    id = EditorToolId("build.pillars.rectangular"),
                     label = "Columna rectangular",
                     symbol = "▥",
                     description = "Columna de sección rectangular${PLANNED_SUFFIX}",
@@ -350,8 +354,8 @@ object EditorToolCatalog {
             )
         ),
         EditorToolSpec(
-            id = EditorToolId("objects.stairs"),
-            category = ToolCategory.OBJECTS,
+            id = EditorToolId("build.stairs"),
+            category = ToolCategory.BUILD,
             label = "Escaleras",
             symbol = "▨",
             description = "Crea escaleras arquitectónicas",
@@ -360,7 +364,7 @@ object EditorToolCatalog {
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("objects.stairs.create"),
+                    id = EditorToolId("build.stairs.create"),
                     label = "Crear escalera",
                     symbol = "▨",
                     description = "Escalera arquitectónica con geometría y propiedades${PLANNED_SUFFIX}",
@@ -370,7 +374,7 @@ object EditorToolCatalog {
         ),
 
         // ---------------------------------------------------------------
-        // MEDIR
+        // MEDIR (medición y acotación)
         // ---------------------------------------------------------------
         EditorToolSpec(
             id = EditorToolId("measure.distance"),
@@ -393,7 +397,7 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("measure.dimensions"),
             category = ToolCategory.MEASURE,
-            label = "Cotas",
+            label = "Acotación",
             symbol = "⟷",
             description = "Cotas arquitectónicas derivadas y estables",
             activation = ToolActivation.CANVAS,
@@ -438,24 +442,36 @@ object EditorToolCatalog {
             )
         ),
         EditorToolSpec(
-            id = EditorToolId("measure.area_perimeter"),
+            id = EditorToolId("measure.surfaces"),
             category = ToolCategory.MEASURE,
-            label = "Áreas y perímetros",
+            label = "Superficies",
             symbol = "▢",
-            description = "Mide superficies y perímetros de recintos",
+            description = "Mide superficies de recintos",
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("measure.area"),
-                    label = "Área",
+                    id = EditorToolId("measure.surface.manual"),
+                    label = "Superficie",
                     symbol = "▢",
                     description = "Medición temporal de superficie${PLANNED_SUFFIX}",
                     availability = ToolAvailability.PLANNED
-                ),
+                )
+            )
+        ),
+        EditorToolSpec(
+            id = EditorToolId("measure.perimeters"),
+            category = ToolCategory.MEASURE,
+            label = "Perímetros",
+            symbol = "◌",
+            description = "Mide perímetros de recintos",
+            activation = ToolActivation.CANVAS,
+            target = ToolTarget.MEASUREMENT,
+            availability = ToolAvailability.PLANNED,
+            modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("measure.perimeter"),
+                    id = EditorToolId("measure.perimeter.manual"),
                     label = "Perímetro",
                     symbol = "◌",
                     description = "Medición temporal de perímetro${PLANNED_SUFFIX}",
@@ -468,7 +484,7 @@ object EditorToolCatalog {
             category = ToolCategory.MEASURE,
             label = "Medición láser BLE",
             symbol = "◈",
-            description = "Medición manual y mediante medidor láser Bluetooth BLE",
+            description = "Medición mediante medidor láser Bluetooth BLE",
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             availability = ToolAvailability.PLANNED,
@@ -489,7 +505,7 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("draw.shapes"),
             category = ToolCategory.DRAWING,
-            label = "Formas",
+            label = "Formas geométricas",
             symbol = "✎",
             description = "Primitivas geométricas independientes; nunca crean paredes ni objetos arquitectónicos",
             activation = ToolActivation.CANVAS,
@@ -548,22 +564,60 @@ object EditorToolCatalog {
         ),
 
         // ---------------------------------------------------------------
-        // LISTADOS (todos dentro de esta categoría)
+        // LISTADOS (consulta; todos dentro de esta categoría)
         // ---------------------------------------------------------------
         EditorToolSpec(
             id = EditorToolId("listings.rooms"),
             category = ToolCategory.LISTINGS,
-            label = "Habitaciones, superficies y perímetros",
+            label = "Habitaciones",
             symbol = "≡",
             description = "Listado editable de habitaciones con número, nombre, superficie y perímetro",
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("listings.rooms.view"),
+                    id = roomsListingModalityId,
                     label = "Habitaciones",
                     symbol = "≡",
                     description = "Muestra y edita número y nombre de habitaciones con superficie y perímetro derivados"
+                )
+            )
+        ),
+        EditorToolSpec(
+            id = EditorToolId("listings.surfaces"),
+            category = ToolCategory.LISTINGS,
+            label = "Superficies",
+            symbol = "▢",
+            description = "Listado de superficies del proyecto",
+            activation = ToolActivation.PANEL,
+            target = ToolTarget.LISTING,
+            availability = ToolAvailability.PLANNED,
+            modalities = listOf(
+                EditorModalitySpec(
+                    id = EditorToolId("listings.surfaces.view"),
+                    label = "Superficies",
+                    symbol = "▢",
+                    description = "Lista superficies de habitaciones y recintos${PLANNED_SUFFIX}",
+                    availability = ToolAvailability.PLANNED
+                )
+            )
+        ),
+        EditorToolSpec(
+            id = EditorToolId("listings.perimeters"),
+            category = ToolCategory.LISTINGS,
+            label = "Perímetros",
+            symbol = "◌",
+            description = "Listado de perímetros del proyecto",
+            activation = ToolActivation.PANEL,
+            target = ToolTarget.LISTING,
+            availability = ToolAvailability.PLANNED,
+            modalities = listOf(
+                EditorModalitySpec(
+                    id = EditorToolId("listings.perimeters.view"),
+                    label = "Perímetros",
+                    symbol = "◌",
+                    description = "Lista perímetros de habitaciones y recintos${PLANNED_SUFFIX}",
+                    availability = ToolAvailability.PLANNED
                 )
             )
         ),
@@ -579,7 +633,7 @@ object EditorToolCatalog {
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.openings.view"),
-                    label = "Huecos",
+                    label = "Puertas y ventanas",
                     symbol = "▯",
                     description = "Lista puertas y ventanas con tipo, tamaño y pared${PLANNED_SUFFIX}",
                     availability = ToolAvailability.PLANNED
@@ -598,7 +652,7 @@ object EditorToolCatalog {
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.pillars.view"),
-                    label = "Pilares y columnas",
+                    label = "Pilares",
                     symbol = "◉",
                     description = "Lista pilares y columnas del plano${PLANNED_SUFFIX}",
                     availability = ToolAvailability.PLANNED
@@ -707,7 +761,7 @@ object EditorToolCatalog {
 }
 
 /**
- * Acción contextual ofrecida por el menú derecho.
+ * Acción contextual ofrecida por el menú derecho en la categoría Editar.
  */
 enum class ContextActionId {
     DELETE_SELECTION,
@@ -721,7 +775,7 @@ data class ContextActionSpec(
     val label: String,
     val symbol: String,
     val description: String,
-    val enabled: Boolean,
+    val enabled: Boolean = true,
     val disabledReason: String? = null
 )
 
@@ -741,7 +795,9 @@ data class ContextToolItem(
  * Modelo puro del menú contextual vertical derecho.
  *
  * Se deriva exclusivamente de categoría, selección, modo y estado de historial,
- * sin lambdas ni tipos Compose.
+ * sin lambdas ni tipos Compose. Las acciones contextuales solo existen en la
+ * categoría Editar y únicamente cuando corresponden a la selección o al
+ * historial.
  */
 data class ContextMenuModel(
     val category: ToolCategory,
@@ -780,55 +836,62 @@ object EditorContextMenuModel {
                 }
             )
         }
-        val canDelete = state.selection != Selection.None
-        val canFlip = state.selection is Selection.Opening
-        val actions = buildList {
-            add(
-                ContextActionSpec(
-                    id = ContextActionId.DELETE_SELECTION,
-                    label = "Eliminar selección",
-                    symbol = "⌫",
-                    description = "Elimina el elemento seleccionado con confirmación; se puede deshacer",
-                    enabled = canDelete,
-                    disabledReason = if (canDelete) null else "No hay ningún elemento seleccionado"
-                )
-            )
-            add(
-                ContextActionSpec(
-                    id = ContextActionId.FLIP_OPENING_FACE,
-                    label = "Invertir cara del hueco",
-                    symbol = "⇄",
-                    description = "Intercambia la cara de referencia del hueco seleccionado",
-                    enabled = canFlip,
-                    disabledReason = if (canFlip) {
-                        null
-                    } else {
-                        "Solo se aplica a una puerta, ventana o paso seleccionado"
+        val actions = if (state.category == ToolCategory.EDIT) {
+            buildList {
+                when (state.selection) {
+                    is Selection.Opening -> {
+                        add(
+                            ContextActionSpec(
+                                id = ContextActionId.DELETE_SELECTION,
+                                label = "Eliminar selección",
+                                symbol = "⌫",
+                                description = "Elimina el hueco seleccionado con confirmación; se puede deshacer"
+                            )
+                        )
+                        add(
+                            ContextActionSpec(
+                                id = ContextActionId.FLIP_OPENING_FACE,
+                                label = "Invertir cara del hueco",
+                                symbol = "⇄",
+                                description = "Intercambia la cara de referencia del hueco seleccionado"
+                            )
+                        )
                     }
-                )
-            )
-            if (state.category == ToolCategory.EDIT) {
-                add(
-                    ContextActionSpec(
-                        id = ContextActionId.UNDO,
-                        label = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer",
-                        symbol = "↶",
-                        description = "Deshace la última edición",
-                        enabled = state.canUndo,
-                        disabledReason = if (state.canUndo) null else "No hay acciones para deshacer"
+                    is Selection.None -> Unit
+                    else -> {
+                        add(
+                            ContextActionSpec(
+                                id = ContextActionId.DELETE_SELECTION,
+                                label = "Eliminar selección",
+                                symbol = "⌫",
+                                description = "Elimina el elemento seleccionado con confirmación; se puede deshacer"
+                            )
+                        )
+                    }
+                }
+                if (state.canUndo) {
+                    add(
+                        ContextActionSpec(
+                            id = ContextActionId.UNDO,
+                            label = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer",
+                            symbol = "↶",
+                            description = "Deshace la última edición"
+                        )
                     )
-                )
-                add(
-                    ContextActionSpec(
-                        id = ContextActionId.REDO,
-                        label = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer",
-                        symbol = "↷",
-                        description = "Rehace la última edición deshecha",
-                        enabled = state.canRedo,
-                        disabledReason = if (state.canRedo) null else "No hay acciones para rehacer"
+                }
+                if (state.canRedo) {
+                    add(
+                        ContextActionSpec(
+                            id = ContextActionId.REDO,
+                            label = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer",
+                            symbol = "↷",
+                            description = "Rehace la última edición deshecha"
+                        )
                     )
-                )
+                }
             }
+        } else {
+            emptyList()
         }
         return ContextMenuModel(
             category = state.category,

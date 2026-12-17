@@ -24,15 +24,16 @@ import com.personal.laserplan.editor.ToolCategory
 
 /**
  * Barra inferior fija con las cinco categorías en el orden funcional
- * obligatorio: Editar, Objetos, Medir, Dibujar y Listados.
+ * obligatorio: Editar, Construir, Medir, Dibujar y Listados.
  *
- * Cada destino ocupa un ancho igual, tiene objetivo táctil de al menos 48 dp y
+ * Cada destino ocupa un ancho igual, tiene objetivo táctil de 48 dp y
  * etiqueta/símbolo visibles. Es un componente sin estado de negocio: solo
- * renderiza la categoría activa y emite la selección.
+ * renderiza la categoría cuyo menú está abierto (o ninguna al iniciar) y emite
+ * la selección para abrir/cerrar el menú contextual.
  */
 @Composable
 internal fun EditorBottomBar(
-    selectedCategory: ToolCategory,
+    selectedCategory: ToolCategory?,
     onSelectCategory: (ToolCategory) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -86,7 +87,7 @@ internal fun EditorBottomBar(
 
 internal fun categorySymbol(category: ToolCategory): String = when (category) {
     ToolCategory.EDIT -> "⚒"
-    ToolCategory.OBJECTS -> "◫"
+    ToolCategory.BUILD -> "◫"
     ToolCategory.MEASURE -> "↔"
     ToolCategory.DRAWING -> "✎"
     ToolCategory.LISTINGS -> "≡"

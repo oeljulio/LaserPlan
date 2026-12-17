@@ -1307,6 +1307,64 @@ Auditoría y diseño de arquitectura/navegación extensible documentados en `doc
   persistencia F6 y fases previas F3/F4/F5. No se declara nada verificado sin
   CI oficial.
 
+## Corrección profesional de navegación y taxonomía (2026-12-17, rama `raw-union-candidate`)
+- **Estado:** implementado en rama `raw-union-candidate`; evidencia CI oficial,
+  APK y SHA-256 pendientes de registrar al publicar el commit de esta
+  corrección. Sin merge a `main`, tags ni releases. No se añadieron
+  dependencias ni módulos; no se modificaron RAW_UNION, geometría, topología,
+  habitaciones, huecos, selección ni historial.
+- **Taxonomía definitiva:** barra inferior fija **Editar · Construir · Medir ·
+  Dibujar · Listados**. Catálogo reorganizado (máximo 3 niveles):
+  - Editar: Seleccionar (Directa disponible / Múltiple planificada);
+    Transformar (Mover, Copiar, Girar, Simetría); Modificar (Recortar, Alargar,
+    Desfase); acciones contextuales solo en Editar y solo aplicables.
+  - Construir: Paredes (Lineal/Rectangular disponibles; `WallElement` reales y
+    reutilización), Habitaciones, Huecos (Puertas/Ventanas disponibles), Suelos,
+    Cubiertas, Pilares y columnas, Escaleras (planificadas).
+  - Medir: Distancia temporal (disponible), Acotación (Lineal/Alineada/Angular/
+    Radial/Diametral planificadas), Superficies, Perímetros, Medición láser BLE
+    (planificadas).
+  - Dibujar: Formas geométricas (Línea/Rectángulo/Círculo disponibles;
+    Polilínea/Arco/Polígono/Elipse planificadas). Rectángulo de Dibujar sigue
+    creando `RectangleElement` sin paredes.
+  - Listados: Habitaciones (disponible), Superficies, Perímetros, Puertas y
+    ventanas, Pilares, Materiales, Mediciones, Informes (planificados). Todos
+    dentro de Listados.
+- **Defectos corregidos y causas raíz:**
+  - Inicialización con `toolCategory = EDIT` y menú de Editar siempre visible →
+    `toolCategory: ToolCategory? = null`; menú solo si hay categoría
+    seleccionada; barra inferior sin resalte inicial.
+  - Tocar categoría salía de herramientas/mostraba contenido y no permitía
+    cerrar menú → `SetToolCategory` solo abre/cierra (toggle) el menú, sin
+    cambiar modo, herramienta, selección ni borrador; `CloseMenu` explícito.
+  - Listados aparecía automáticamente en `SelectionPanel` al abrir categoría →
+    `selectedListingToolId`/`isRoomsListingOpen`, activación expresa del
+    listado de habitaciones, `CloseListing`/toggle, overlay dentro del canvas sin
+    cambiar su tamaño; `SelectionPanel` ya no depende de Listados.
+  - Apartado genérico «Acciones»/acciones deshabilitadas en todas las categorías
+    → modelo puro genera acciones solo en Editar y solo si corresponden a
+    selección (Eliminar/Invertir cara) o historial (Deshacer/Rehacer); sin
+    título genérico.
+  - Opciones que no responden a toques → eliminado `pointerInput` contenedor de
+    `EditorContextMenu` que consumía eventos en `PointerEventPass.Final` y
+    entradas con `pointerInput+detectTapGestures` dentro de `verticalScroll`;
+    ahora entradas y barra usan `Modifier.clickable`, sin scroll horizontal en
+    barra, menú overlay topmost y cierre explícito.
+  - Nomenclatura/agrupación mejorada (`Construir`, `Paredes`, `Huecos`,
+    `Acotación`, `Formas geométricas`, `Superficies`/`Perímetros`, `Simetría`,
+    `Desfase`, `Modificar`); planificadas deshabilitadas y etiquetadas
+    «(próximamente)»; grupos planificados expandibles solo para consulta.
+- **Pruebas actualizadas:** `EditorNavigationTest` (estado inicial, taxonomía,
+  apertura/cierre de menús, Listados explícito, grupos/modalidades, acciones
+  contextuales, planificadas no ejecutables, HUD/chrome, herramientas reales,
+  Back/Close, viewport), `EditorF2Test` y `RoomListingsEditorTest`.
+- **Verificación local diagnóstica (no oficial):** `:app:compileDebugKotlin`
+  y `:app:testDebugUnitTest` correctos (121 pruebas `:app`); `:geometry` sin
+  cambios (280 pruebas previas).
+- **Pendientes:** ejecutar CI oficial sobre el commit, descargar/verificar APK
+  y SHA-256; verificación manual en dispositivo de toques/menús/HUD/overlay;
+  herramientas planificadas sin implementar; persistencia F6 y fases F3/F4/F5.
+
 ## Diagnóstico base del editor 2D (2026-12-14)
 - **PLAN APROBADO** el 2026-12-14 con ajustes; solo se autorizó implementar F0.
   No autoriza por sí mismo commits, push, tags o releases.

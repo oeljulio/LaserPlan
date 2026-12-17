@@ -26,8 +26,11 @@ import com.personal.laserplan.geometry.edit.SnapCandidate
  */
 data class EditorUiState(
     val mode: EditorMode = EditorMode.SELECT,
-    val toolCategory: ToolCategory = ToolCategory.EDIT,
+    /** Categoría cuyo menú contextual está abierto; null al iniciar o al cerrarlo. */
+    val toolCategory: ToolCategory? = null,
     val expandedToolId: EditorToolId? = null,
+    /** Listado seleccionado expresamente; solo entonces se muestra su contenido. */
+    val selectedListingToolId: EditorToolId? = null,
     val viewport: Viewport = Viewport(),
     val selection: Selection = Selection.None,
     val thicknessMm: Double = 200.0,
@@ -101,4 +104,12 @@ data class EditorUiState(
      */
     val isNavigationChromeVisible: Boolean
         get() = !isCanvasToolActive
+
+    /** Hay un menú de categoría abierto. */
+    val isContextMenuOpen: Boolean
+        get() = toolCategory != null
+
+    /** El listado de habitaciones está abierto explícitamente. */
+    val isRoomsListingOpen: Boolean
+        get() = selectedListingToolId == EditorToolCatalog.roomsListingModalityId
 }

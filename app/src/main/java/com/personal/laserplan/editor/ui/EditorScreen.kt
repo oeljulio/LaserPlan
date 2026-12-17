@@ -67,7 +67,6 @@ import com.personal.laserplan.editor.DecimalInput
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
-import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorContextMenuModel
@@ -143,29 +142,35 @@ fun EditorScreen(
         }
     }
     val contextMenuModel = remember(state) {
-        EditorContextMenuModel.build(
-            NavigationViewState(
-                category = state.toolCategory,
-                mode = state.mode,
-                expandedToolId = state.expandedToolId,
-                selection = state.selection,
-                canUndo = state.canUndo,
-                canRedo = state.canRedo,
-                undoLabel = state.undoLabel,
-                redoLabel = state.redoLabel
+        state.toolCategory?.let { category ->
+            EditorContextMenuModel.build(
+                NavigationViewState(
+                    category = category,
+                    mode = state.mode,
+                    expandedToolId = state.expandedToolId,
+                    selection = state.selection,
+                    canUndo = state.canUndo,
+                    canRedo = state.canRedo,
+                    undoLabel = state.undoLabel,
+                    redoLabel = state.redoLabel
+                )
             )
-        )
+        }
     }
 
     BackHandler(
         enabled = state.isDraftActive ||
             state.roomCreationPreview != null ||
-            state.mode != EditorMode.SELECT
+            state.mode != EditorMode.SELECT ||
+            state.selectedListingToolId != null ||
+            state.toolCategory != null
     ) {
         when {
             state.isDraftActive -> onIntent(EditorIntent.CancelDraft)
             state.roomCreationPreview != null -> onIntent(EditorIntent.CancelRoomCreation)
-            else -> onIntent(EditorIntent.ExitTool)
+            state.mode != EditorMode.SELECT -> onIntent(EditorIntent.ExitTool)
+            state.selectedListingToolId != null -> onIntent(EditorIntent.CloseListing)
+            else -> onIntent(EditorIntent.CloseMenu)
         }
     }
 
@@ -203,6 +208,16 @@ fun EditorScreen(
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val downPos = down.position
                             val currentState = latestState.value
+                            // Con menú contextual o overlay de listado abierto,
+                            // el lienzo no inicia gestos ni interpreta toques:
+                            // las entradas superpuestas tienen prioridad táctil.
+                            if (currentState.isContextMenuOpen || currentState.isRoomsListingOpen) {
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    if (event.changes.none { it.pressed }) break
+                                }
+                                return@awaitEachGesture
+                            }
                             val gripId = findDraggableVertexGrip(
                                 currentState,
                                 downPos,
@@ -460,7 +475,19 @@ fun EditorScreen(
                 }
             }
 
-            if (state.isNavigationChromeVisible) {
+            if (state.isRoomsListingOpen) {
+                ListingOverlay(
+                    listings = state.roomListings,
+                    onIntent = onIntent,
+                    onClose = { onIntent(EditorIntent.CloseListing) },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                        .fillMaxWidth(0.82f)
+                )
+            }
+
+            if (state.isNavigationChromeVisible && contextMenuModel != null) {
                 EditorContextMenu(
                     model = contextMenuModel,
                     onIntent = onIntent,
@@ -522,8 +549,7 @@ fun EditorScreen(
 
         if (state.isDraftActive ||
             state.selection != Selection.None ||
-            state.roomCreationPreview != null ||
-            state.toolCategory == ToolCategory.LISTINGS
+            state.roomCreationPreview != null
         ) {
             HorizontalDivider()
             SelectionPanel(
@@ -548,9 +574,7 @@ fun EditorScreen(
                 EditorBottomBar(
                     selectedCategory = state.toolCategory,
                     onSelectCategory = { category ->
-                        if (state.toolCategory != category) {
-                            onIntent(EditorIntent.SetToolCategory(category))
-                        }
+                        onIntent(EditorIntent.SetToolCategory(category))
                     },
                     modifier = Modifier.fillMaxSize()
                 )
@@ -819,11 +843,6 @@ private fun SelectionPanel(
             DraftPanel(state = state, onIntent = onIntent)
         } else if (state.roomCreationPreview != null) {
             RoomCreationPanel(state = state, onIntent = onIntent)
-        } else if (state.toolCategory == ToolCategory.LISTINGS) {
-            RoomsListPanel(
-                listings = state.roomListings,
-                onIntent = onIntent
-            )
         } else {
             when (selection) {
                 is Selection.Vertex -> VertexPanel(
@@ -1313,17 +1332,58 @@ private fun RoomCreationPanel(
 }
 
 @Composable
+private fun ListingOverlay(
+    listings: List<RoomListing>,
+    onIntent: (EditorIntent) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.96f),
+                RoundedCornerShape(12.dp)
+            )
+            .padding(8.dp)
+    ) {
+        RoomsListPanel(
+            listings = listings,
+            onIntent = onIntent,
+            onClose = onClose
+        )
+    }
+}
+
+@Composable
 private fun RoomsListPanel(
     listings: List<RoomListing>,
-    onIntent: (EditorIntent) -> Unit
+    onIntent: (EditorIntent) -> Unit,
+    onClose: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = 240.dp)
+            .heightIn(max = 260.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Listados de habitaciones", fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Listado de habitaciones",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f)
+            )
+            if (onClose != null) {
+                TextButton(
+                    onClick = onClose,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cerrar")
+                }
+            }
+        }
         if (listings.isEmpty()) {
             Text(
                 text = "No hay habitaciones creadas",
