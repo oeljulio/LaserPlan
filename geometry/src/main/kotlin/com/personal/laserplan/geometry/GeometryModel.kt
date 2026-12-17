@@ -102,8 +102,9 @@ class GeometryModel {
     /**
      * Actualiza metadatos de un elemento no topológico.
      *
-     * Solo permite cambios en layerId y visible. No permite modificar
-     * propiedades geométricas ni de topología.
+     * Permite cambios en layerId, visible y fill (en primitivas que admiten
+     * relleno opcional). No permite modificar propiedades geométricas ni de
+     * topología.
      *
      * Lanza [ElementNotFoundException] si no existe.
      * Lanza [InvalidGeometryException] si el elemento es topológico,
@@ -126,11 +127,11 @@ class GeometryModel {
                     "El identificador del elemento debe conservarse durante la actualización."
                 )
             }
-            // Solo permite cambios en metadatos (layerId, visible), no en geometría
+            // Solo permite cambios en metadatos (layerId, visible, fill), no en geometría
             // Verifica que las propiedades geométricas no han cambiado
             if (!geometricPropertiesEqual(current, updated)) {
                 throw InvalidGeometryException(
-                    "updateMetadata() solo permite cambios en layerId y visible. " +
+                    "updateMetadata() solo permite cambios en layerId, visible y fill. " +
                     "Use operaciones de dominio con transacción para modificar geometría."
                 )
             }
@@ -193,7 +194,7 @@ class GeometryModel {
     /**
      * Verifica si dos elementos no topológicos tienen las mismas propiedades geométricas.
      * Para PointElement compara position; para SegmentElement compara segment.
-     * Los metadatos (layerId, visible) pueden cambiar libremente vía updateMetadata.
+     * Los metadatos (layerId, visible, fill) pueden cambiar libremente vía updateMetadata.
      */
     private fun geometricPropertiesEqual(a: GeometryElement, b: GeometryElement): Boolean {
         return when {

@@ -6,6 +6,7 @@ import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorToolId
+import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
 
@@ -56,6 +57,8 @@ sealed interface EditorIntent {
     data object FlipOpeningFace : EditorIntent
     data class SetCircleRadius(val mm: Double) : EditorIntent
     data class SetCircleCenter(val xMm: Double, val yMm: Double) : EditorIntent
+    data class SetCircleFill(val fill: FillStyle?) : EditorIntent
+    data class SetRectangleFill(val fill: FillStyle?) : EditorIntent
     data class RenameRoom(val name: String) : EditorIntent
     data class UpdateRoom(
         val roomId: GeometryId,

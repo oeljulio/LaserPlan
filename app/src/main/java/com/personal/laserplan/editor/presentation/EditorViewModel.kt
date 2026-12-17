@@ -29,7 +29,9 @@ import com.personal.laserplan.editor.application.PreviewRoomAtUseCase
 import com.personal.laserplan.editor.application.RedoUseCase
 import com.personal.laserplan.editor.application.RenameRoomUseCase
 import com.personal.laserplan.editor.application.SetCircleCenterUseCase
+import com.personal.laserplan.editor.application.SetCircleFillUseCase
 import com.personal.laserplan.editor.application.SetCircleRadiusUseCase
+import com.personal.laserplan.editor.application.SetRectangleFillUseCase
 import com.personal.laserplan.editor.application.SetOpeningHeightUseCase
 import com.personal.laserplan.editor.application.SetOpeningOffsetUseCase
 import com.personal.laserplan.editor.application.SetOpeningWidthUseCase
@@ -43,6 +45,7 @@ import com.personal.laserplan.editor.application.UpdateRoomUseCase
 import com.personal.laserplan.editor.toSelection
 import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.FloorPlan
@@ -116,6 +119,8 @@ class EditorViewModel(
     private val flipOpeningFaceUseCase = FlipOpeningFaceUseCase(model, recorder)
     private val setCircleRadiusUseCase = SetCircleRadiusUseCase(model, recorder)
     private val setCircleCenterUseCase = SetCircleCenterUseCase(model, recorder)
+    private val setCircleFillUseCase = SetCircleFillUseCase(model, recorder)
+    private val setRectangleFillUseCase = SetRectangleFillUseCase(model, recorder)
     private val renameRoomUseCase = RenameRoomUseCase(model, recorder)
     private val updateRoomUseCase = UpdateRoomUseCase(model, recorder)
     private val deleteElementUseCase = DeleteElementUseCase(model, recorder)
@@ -192,6 +197,8 @@ class EditorViewModel(
                 is EditorIntent.SetCircleRadius -> applyCircleRadius(intent.mm)
                 is EditorIntent.SetCircleCenter ->
                     applyCircleCenter(intent.xMm, intent.yMm)
+                is EditorIntent.SetCircleFill -> applyCircleFill(intent.fill)
+                is EditorIntent.SetRectangleFill -> applyRectangleFill(intent.fill)
                 is EditorIntent.RenameRoom -> renameRoom(intent.name)
                 is EditorIntent.UpdateRoom ->
                     updateRoom(intent.roomId, intent.number, intent.name)
@@ -1576,6 +1583,36 @@ class EditorViewModel(
         val circleId = (_uiState.value.selection as? Selection.Circle)?.id ?: return
         setCircleCenterUseCase(circleId, xMm, yMm)
         refresh { it.copy(errorMessage = null, statusMessage = "Centro actualizado") }
+    }
+
+    private fun applyCircleFill(fill: FillStyle?) {
+        val circleId = (_uiState.value.selection as? Selection.Circle)?.id ?: return
+        setCircleFillUseCase(circleId, fill)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = if (fill == null) {
+                    "Relleno desactivado"
+                } else {
+                    "Relleno actualizado"
+                }
+            )
+        }
+    }
+
+    private fun applyRectangleFill(fill: FillStyle?) {
+        val rectangleId = (_uiState.value.selection as? Selection.Rectangle)?.id ?: return
+        setRectangleFillUseCase(rectangleId, fill)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = if (fill == null) {
+                    "Relleno desactivado"
+                } else {
+                    "Relleno actualizado"
+                }
+            )
+        }
     }
 
     private fun renameRoom(name: String) {

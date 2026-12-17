@@ -85,6 +85,12 @@
 > §12.5. Publicado en `ed32c40` y verificado en CI oficial `50128092390`
 > (`success`), artefacto `LaserPlan-debug` ID `17152250861`, APK SHA-256
 > `720d4405ba35a74dae257e3a5c73bea8ce0e760813bc8c826f23ad83aae0b7bf`.
+> **F2 de relleno opcional de rectángulos y círculos (2026-12-17, rama
+> `raw-union-candidate`):** `FillStyle?` puro en `:geometry` con `null` por
+> defecto; render con contorno siempre y relleno solo si existe; borradores sin
+> relleno; panel y edición con Undo/Redo; sin tocar paredes/RAW_UNION/topología/
+> hit-testing. Detalle en §12.6; verificación oficial registrada en
+> `docs/PROJECT_STATUS.md` tras publicar el commit.
 
 ## 1. Diagnóstico del estado real
 
@@ -1710,3 +1716,43 @@ ni dispositivo).
   el comportamiento y añadiendo la prueba de regresión correspondiente. Riesgo
   bajo no bloqueante: `pointerInput(state.mode)` reinicia el detector si cambia
   el modo durante un gesto (no se cambia sin evidencia).
+
+### 12.6 Relleno opcional de rectángulos y círculos (Fase 2, 2026-12-17)
+
+> **Estado:** implementado en la rama `raw-union-candidate`; verificación local
+> diagnóstica correcta (`:geometry` 285 pruebas, `:app` 188 pruebas,
+> `:app:lintDebug` correcto). Verificación oficial CI/APK pendiente de
+> registrar. Sin merge a `main`, tags ni releases.
+
+- **Modelo `:geometry`:** `FillStyle(colorArgb: Long)` puro (ARGB 32 bits,
+  validado, sin Android/Compose). `RectangleElement` y `CircleElement` añaden
+  `fill: FillStyle? = null` al final de sus parámetros; `null` = sin relleno.
+  `FloorPlan.createGeometricRectangle`/`createCircle` y los casos de uso de
+  creación aceptan `fill` opcional. `GeometryModel.updateMetadata` admite `fill`
+  como metadato no geométrico; cambiar relleno no altera geometría, ID,
+  topología ni hit-testing.
+- **Edición e historial:** `SetCircleFillUseCase` y
+  `SetRectangleFillUseCase` usan transacción + `validatePlan` + `EditRecorder`
+  (`Cambiar relleno de círculo/rectángulo`), por lo que Undo/Redo restaura el
+  relleno conservando identidad y geometría. Intents `SetCircleFill` y
+  `SetRectangleFill` en `EditorIntent`/`EditorViewModel`.
+- **Render:** `EditorPrimitiveRenderPolicy` deriva `PrimitiveRenderStyle`
+  (contorno siempre; `fillColorArgb` solo si `fill != null`). Rectángulos y
+  círculos dibujan el relleno debajo del contorno; los borradores usan
+  `draftPrimitiveRenderStyle()` con relleno nulo y contorno discontinuo.
+- **Panel:** `FillPropertyControl` en `CirclePanel`/`RectanglePanel` permite
+  activar relleno (primer preset), elegir 4 presets de color accesibles (48 dp,
+  `contentDescription`), conservar un color personalizado como «Personalizado»
+  y quitar el relleno. `RectanglePanel` recibe `onIntent`.
+- **Pruebas:** `FillStyleTest` (5) en `:geometry`; `EditorPrimitiveFillTest` (6)
+  y `EditorPrimitiveRenderPolicyTest` (5) en `:app`; regresión existente
+  mantenida (`285`/`188` pruebas locales, 0 fallos; `lintDebug` correcto).
+- **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes; confirmó
+  arquitectura pura, render condicional, panel accesible, Undo/Redo y no
+  alteración de paredes/RAW_UNION/topología/hit-testing. Observaciones no
+  bloqueantes: `updateMetadata` sin historial (la UI usa use cases con
+  recorder) y conservación de relleno personalizado en panel (atendida).
+- **Pendientes:** verificación física en dispositivo Android; prueba Compose UI
+  instrumentada de panel/canvas; F6 deberá persistir `fill`; la selección de
+  círculo/rectángulo no se resalta en `drawSelectionHighlight` (preexistente,
+  fuera de alcance).

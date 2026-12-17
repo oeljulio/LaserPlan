@@ -9,7 +9,9 @@ data class CircleElement(
     val center: Point2D,
     val radiusMm: Double,
     override val layerId: LayerId? = null,
-    override val visible: Boolean = true
+    override val visible: Boolean = true,
+    /** Relleno opcional; null (por defecto) significa sin relleno. */
+    val fill: FillStyle? = null
 ) : GeometryElement(id, layerId, visible), NonTopologicalElement {
 
     init {

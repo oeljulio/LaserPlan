@@ -421,7 +421,8 @@ object FloorPlan {
         model: GeometryModel,
         cornerA: Point2D,
         cornerB: Point2D,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        fill: FillStyle? = null
     ): GeometryId {
         val width = kotlin.math.abs(cornerB.x - cornerA.x)
         val height = kotlin.math.abs(cornerB.y - cornerA.y)
@@ -440,7 +441,8 @@ object FloorPlan {
                     id = rectangleId,
                     cornerA = cornerA,
                     cornerB = cornerB,
-                    layerId = layerId
+                    layerId = layerId,
+                    fill = fill
                 )
             )
             tx.validateAll(emptyList(), listOf(::validatePlan))
@@ -463,7 +465,8 @@ object FloorPlan {
         model: GeometryModel,
         center: Point2D,
         radiusMm: Double,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        fill: FillStyle? = null
     ): GeometryId {
         if (radiusMm <= 0 || !radiusMm.isFinite()) {
             throw InvalidGeometryException("El radio debe ser positivo y finito: $radiusMm mm")
@@ -471,7 +474,15 @@ object FloorPlan {
         val circleId = GeometryId.generate()
         val tx = model.beginTransaction()
         try {
-            tx.applyChange(CircleElement(circleId, center, radiusMm, layerId = layerId))
+            tx.applyChange(
+                CircleElement(
+                    id = circleId,
+                    center = center,
+                    radiusMm = radiusMm,
+                    layerId = layerId,
+                    fill = fill
+                )
+            )
             tx.validateAll(emptyList(), listOf(::validatePlan))
             tx.commit(model)
             return circleId

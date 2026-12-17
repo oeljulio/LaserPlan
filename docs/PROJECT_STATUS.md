@@ -6,8 +6,71 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F1 de simplificación de Construir → Paredes → Lineal y errores de construcción publicada en la rama `raw-union-candidate` (commit `4d5c7b7`), CI oficial `50143567761` `success`, APK `LaserPlan-debug` ID `17158836397`; sin merge a `main`, tag ni release.
+Última actualización de código: F1 de simplificación de Construir → Paredes → Lineal y errores de construcción publicada en la rama `raw-union-candidate` (commit `4d5c7b7`), CI oficial `50143567761` `success`, APK `LaserPlan-debug` ID `17158836397`. F2 de relleno opcional de rectángulos y círculos implementada en la rama `raw-union-candidate`; verificación oficial CI/APK pendiente de registrar; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
+
+### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
+
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`;
+  verificación local diagnóstica correcta (`:geometry` 285 pruebas, `:app` 188
+  pruebas, `:app:lintDebug` correcto); **verificación oficial CI/APK pendiente
+  de registrar** tras ejecutar el workflow. Sin merge a `main`, tags ni
+  releases.
+- **Decisiones y cambios:**
+  1. Nuevo `FillStyle(colorArgb: Long = DEFAULT_COLOR_ARGB)` puro en `:geometry`
+     (sin Android/Compose), con validación ARGB de 32 bits. `RectangleElement` y
+     `CircleElement` incorporan `fill: FillStyle? = null` al final de sus
+     parámetros; `null` es el valor por defecto (sin relleno). `FloorPlan` y los
+     casos de uso de creación aceptan `fill` opcional; los dibujos nuevos de
+     Paredes/Rectángulo/Círculo nacen con `fill = null`.
+  2. `GeometryModel.updateMetadata` admite `fill` como metadato no geométrico
+     (la comparación geométrica ya no lo incluye); los tests verifican que
+     cambiar `fill` no modifica geometría y que la geometría sigue protegida.
+  3. Nuevos casos de uso transaccionales `SetCircleFillUseCase` y
+     `SetRectangleFillUseCase` con `EditRecorder` (`Cambiar relleno de
+     círculo/rectángulo`), integrados con `EditHistory` (Undo/Redo). Nuevos
+     intents `SetCircleFill` y `SetRectangleFill` y handlers en
+     `EditorViewModel`; no alteran ID, geometría, paredes, habitaciones ni
+     huecos.
+  4. Render: `EditorPrimitiveRenderPolicy` deriva `PrimitiveRenderStyle`
+     (contorno siempre presente; `fillColorArgb` solo si `fill != null`).
+     `EditorScreen` dibuja relleno opcional debajo del contorno en rectángulos y
+     círculos; `drawDraftPreview` usa `draftPrimitiveRenderStyle()` con
+     `fillColorArgb = null` y solo contorno discontinuo.
+  5. Panel de propiedades: `FillPropertyControl` en `CirclePanel` y
+     `RectanglePanel` permite activar relleno, elegir entre 4 presets de color
+     (Marrón, Azul gris, Verde, Ámbar) y quitarlo; controles de 48 dp con
+     `contentDescription`. Si el relleno actual es un color personalizado no
+     incluido en los presets, se muestra un preset «Personalizado» con su color.
+     `RectanglePanel` recibe `onIntent`.
+- **Archivos:** `geometry/.../FillStyle.kt` (nuevo), `RectangleElement.kt`,
+  `CircleElement.kt`, `FloorPlan.kt`, `GeometryModel.kt`,
+  `EditorUseCases.kt`, `EditorIntent.kt`, `EditorViewModel.kt`,
+  `EditorScreen.kt`, `EditorPrimitiveRenderPolicy.kt` (nuevo); pruebas nuevas
+  `geometry/.../FillStyleTest.kt` (5), `EditorPrimitiveFillTest.kt` (6),
+  `ui/EditorPrimitiveRenderPolicyTest.kt` (5); `AGENTS.md` y
+  `docs/PLAN_EDITOR_2D.md` §12.6 actualizados.
+- **Pruebas y comprobaciones locales (diagnósticas, no oficiales):**
+  - `:geometry:test`: **285 pruebas, 0 fallos** (280 previas + 5 nuevas).
+  - `:app:testDebugUnitTest`: **188 pruebas, 0 fallos** (177 previas + 11 nuevas).
+  - `:app:lintDebug`: `BUILD SUCCESSFUL`.
+  - `git diff --check` correcto; verificación oficial CI/APK pendiente de
+    registrar.
+- **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente de solo
+  lectura; **sin bloqueantes**. Confirmó la pureza de `FillStyle` en `:geometry`,
+  compatibilidad de constructores, render condicional con contorno siempre y
+  borradores sin relleno, panel accesible, Undo/Redo transaccional y ausencia de
+  cambios en paredes/RAW_UNION/topología/hit-testing. Observaciones no
+  bloqueantes: `updateMetadata` no registra historial (consistente con
+  `layerId`/`visible`; la UI usa los use cases con recorder), y conservar un
+  relleno personalizado no preset en el panel (atendido con el preset
+  «Personalizado»).
+- **Riesgos/pendientes:** verificación física en dispositivo Android de panel,
+  render y contraste; no hay prueba Compose UI instrumentada del canvas/panel;
+  persistencia F6 futura deberá conservar `fill`; la selección de
+  círculo/rectángulo no se resalta en `drawSelectionHighlight` (comportamiento
+  preexistente, fuera del alcance). No modificados: paredes, RAW_UNION,
+  topología, habitaciones, huecos, hit-testing, dependencias ni módulos.
 
 ### F1 — Simplificación de Construir → Paredes → Lineal y errores de construcción (2026-12-17, rama `raw-union-candidate`)
 

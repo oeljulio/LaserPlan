@@ -2,6 +2,7 @@ package com.personal.laserplan.editor.application
 
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.ElementNotFoundException
+import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
@@ -114,9 +115,13 @@ class CreateCircleUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
 ) {
-    operator fun invoke(center: Point2D, radiusMm: Double): GeometryId =
+    operator fun invoke(
+        center: Point2D,
+        radiusMm: Double,
+        fill: FillStyle? = null
+    ): GeometryId =
         recorder.execute("Crear círculo") {
-            FloorPlan.createCircle(model, center, radiusMm)
+            FloorPlan.createCircle(model, center, radiusMm, fill = fill)
         }
 }
 
@@ -134,9 +139,13 @@ class CreateGeometricRectangleUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
 ) {
-    operator fun invoke(cornerA: Point2D, cornerB: Point2D): GeometryId =
+    operator fun invoke(
+        cornerA: Point2D,
+        cornerB: Point2D,
+        fill: FillStyle? = null
+    ): GeometryId =
         recorder.execute("Crear rectángulo geométrico") {
-            FloorPlan.createGeometricRectangle(model, cornerA, cornerB)
+            FloorPlan.createGeometricRectangle(model, cornerA, cornerB, fill = fill)
         }
 }
 
@@ -491,6 +500,38 @@ class SetCircleCenterUseCase(
                 ?: throw ElementNotFoundException(circleId)
             val tx = model.beginTransaction()
             tx.applyChange(circle.copy(center = Point2D(xMm, yMm)))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
+class SetCircleFillUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(circleId: GeometryId, fill: FillStyle?) {
+        recorder.execute("Cambiar relleno de círculo") {
+            val circle = model.getOrNull(circleId) as? CircleElement
+                ?: throw ElementNotFoundException(circleId)
+            val tx = model.beginTransaction()
+            tx.applyChange(circle.copy(fill = fill))
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
+class SetRectangleFillUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(rectangleId: GeometryId, fill: FillStyle?) {
+        recorder.execute("Cambiar relleno de rectángulo") {
+            val rectangle = model.getOrNull(rectangleId) as? RectangleElement
+                ?: throw ElementNotFoundException(rectangleId)
+            val tx = model.beginTransaction()
+            tx.applyChange(rectangle.copy(fill = fill))
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
         }

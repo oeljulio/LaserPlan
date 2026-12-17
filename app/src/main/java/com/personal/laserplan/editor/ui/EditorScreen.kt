@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -85,6 +86,7 @@ import com.personal.laserplan.editor.presentation.EditorViewModel
 import com.personal.laserplan.editor.presentation.wallJoinDisplayInfo
 import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
@@ -993,6 +995,7 @@ private fun SelectionPanel(
                 is Selection.Rectangle -> RectanglePanel(
                     rectangleId = selection.id,
                     modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
                     onRequestDelete = onRequestDelete
                 )
                 Selection.None -> Unit
@@ -1589,6 +1592,11 @@ private fun CirclePanel(
         NumericPropertyField("Centro X (mm)", centerX, { centerX = it }, applyCenter)
         NumericPropertyField("Centro Y (mm)", centerY, { centerY = it }, applyCenter)
         Spacer(modifier = Modifier.width(6.dp))
+        FillPropertyControl(
+            current = circle.fill,
+            onFillChange = { onIntent(EditorIntent.SetCircleFill(it)) }
+        )
+        Spacer(modifier = Modifier.width(6.dp))
         OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
     }
 }
@@ -1621,6 +1629,7 @@ private fun SegmentPanel(
 private fun RectanglePanel(
     rectangleId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
+    onIntent: (EditorIntent) -> Unit,
     onRequestDelete: () -> Unit
 ) {
     val rectangle = modelSnapshot[rectangleId] as? RectangleElement ?: return
@@ -1643,7 +1652,108 @@ private fun RectanglePanel(
             fontSize = 12.sp
         )
         Spacer(modifier = Modifier.width(8.dp))
+        FillPropertyControl(
+            current = rectangle.fill,
+            onFillChange = { onIntent(EditorIntent.SetRectangleFill(it)) }
+        )
+        Spacer(modifier = Modifier.width(8.dp))
         OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+    }
+}
+
+private data class FillPreset(
+    val label: String,
+    val colorArgb: Long
+)
+
+private val fillPresets = listOf(
+    FillPreset("Marrón", 0x66795548L),
+    FillPreset("Azul gris", 0x6678909CL),
+    FillPreset("Verde", 0x664CAF50L),
+    FillPreset("Ámbar", 0x66FF9800L)
+)
+
+@Composable
+private fun FillPropertyControl(
+    current: FillStyle?,
+    onFillChange: (FillStyle?) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Relleno",
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.width(4.dp))
+        if (current == null) {
+            OutlinedButton(
+                onClick = {
+                    onFillChange(FillStyle(fillPresets.first().colorArgb))
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Activar", fontSize = 11.sp)
+            }
+        } else {
+            val customPreset = current.takeIf { fill ->
+                fillPresets.none { it.colorArgb == fill.colorArgb }
+            }?.let { fill ->
+                FillPreset("Personalizado", fill.colorArgb)
+            }
+            val visiblePresets = if (customPreset != null) {
+                listOf(customPreset) + fillPresets
+            } else {
+                fillPresets
+            }
+            for (preset in visiblePresets) {
+                val selected = current.colorArgb == preset.colorArgb
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                            CircleShape
+                        )
+                        .semantics {
+                            contentDescription = "Relleno ${preset.label}"
+                        }
+                        .clickable {
+                            onFillChange(FillStyle(preset.colorArgb))
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(preset.colorArgb), CircleShape)
+                            .border(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outline
+                                },
+                                shape = CircleShape
+                            )
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedButton(
+                onClick = { onFillChange(null) },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Quitar", fontSize = 11.sp)
+            }
+        }
     }
 }
 
@@ -1677,14 +1787,17 @@ private fun drawGeometricPrimitives(
                     lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
                     close()
                 }
+                val style = rectangleRenderStyle(element)
+                style.fillColorArgb?.let { fillArgb ->
+                    canvas.drawPath(
+                        path = path,
+                        color = Color(fillArgb)
+                    )
+                }
                 canvas.drawPath(
                     path = path,
-                    color = Color(0x33795548)
-                )
-                canvas.drawPath(
-                    path = path,
-                    color = Color(0xFF5D4037),
-                    style = Stroke(width = 2.5f)
+                    color = Color(style.strokeColorArgb),
+                    style = Stroke(width = style.strokeWidthPx)
                 )
             }
             else -> Unit
@@ -1860,16 +1973,19 @@ private fun drawCircles(
         val circle = element as? CircleElement ?: continue
         val center = viewport.worldToScreen(circle.center)
         val radiusPx = (circle.radiusMm * viewport.scalePxPerMm).toFloat()
+        val style = circleRenderStyle(circle)
+        style.fillColorArgb?.let { fillArgb ->
+            canvas.drawCircle(
+                center = Offset(center.x.toFloat(), center.y.toFloat()),
+                radius = radiusPx,
+                color = Color(fillArgb)
+            )
+        }
         canvas.drawCircle(
             center = Offset(center.x.toFloat(), center.y.toFloat()),
             radius = radiusPx,
-            color = Color(0x3378909C)
-        )
-        canvas.drawCircle(
-            center = Offset(center.x.toFloat(), center.y.toFloat()),
-            radius = radiusPx,
-            color = Color(0xFF607D8B),
-            style = Stroke(width = 2f)
+            color = Color(style.strokeColorArgb),
+            style = Stroke(width = style.strokeWidthPx)
         )
     }
 }
@@ -2093,21 +2209,23 @@ private fun drawDraftPreview(
     if (current == null) return
 
     val endScreen = viewport.worldToScreen(current)
-    val style = TextStyle(fontSize = 11.sp, color = Color(0xFF00838F))
+    val draftStyle = draftPrimitiveRenderStyle()
+    val draftStrokeColor = Color(draftStyle.strokeColorArgb)
+    val style = TextStyle(fontSize = 11.sp, color = draftStrokeColor)
 
     when (state.mode) {
         EditorMode.WALL, EditorMode.LINE -> {
             canvas.drawLine(
                 start = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
                 end = Offset(endScreen.x.toFloat(), endScreen.y.toFloat()),
-                color = Color(0xFF00838F),
-                strokeWidth = 2f,
+                color = draftStrokeColor,
+                strokeWidth = draftStyle.strokeWidthPx,
                 pathEffect = dashed
             )
             canvas.drawCircle(
                 center = Offset(endScreen.x.toFloat(), endScreen.y.toFloat()),
                 radius = 5f,
-                color = Color(0xFF00838F)
+                color = draftStrokeColor
             )
             val length = start.distanceTo(current)
             val angle = Math.toDegrees(kotlin.math.atan2(current.y - start.y, current.x - start.x))
@@ -2154,15 +2272,20 @@ private fun drawDraftPreview(
                 lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
                 close()
             }
-            canvas.drawPath(path = path, color = Color(0xFF00838F), style = Stroke(2f, pathEffect = dashed))
+            // Borrador sin relleno: solo contorno discontinuo.
+            canvas.drawPath(
+                path = path,
+                color = draftStrokeColor,
+                style = Stroke(draftStyle.strokeWidthPx, pathEffect = dashed)
+            )
         }
         EditorMode.CIRCLE -> {
             val radiusPx = (start.distanceTo(current) * viewport.scalePxPerMm).toFloat()
             canvas.drawCircle(
                 center = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
                 radius = radiusPx,
-                color = Color(0xFF00838F),
-                style = Stroke(2f, pathEffect = dashed)
+                color = draftStrokeColor,
+                style = Stroke(draftStyle.strokeWidthPx, pathEffect = dashed)
             )
             canvas.drawLine(
                 start = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),

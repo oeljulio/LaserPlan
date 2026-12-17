@@ -286,6 +286,14 @@ Funciones previstas:
     geométrica independiente no topológica (`RectangleElement`); **nunca** crea
     paredes, vértices topológicos, habitaciones ni participa en RAW_UNION.
     Línea crea `SegmentElement`; Círculo crea `CircleElement`.
+  - `RectangleElement` y `CircleElement` admiten relleno opcional mediante
+    `fill: FillStyle? = null`, propiedad pura de `:geometry` (ARGB de 32 bits,
+    sin Android/Compose); `null` significa sin relleno. El render dibuja siempre
+    el contorno y solo dibuja relleno cuando `fill != null`; los borradores se
+    muestran sin relleno. La edición de relleno pasa por casos de uso
+    transaccionales con `EditRecorder`/Undo-Redo, conserva identidad y geometría
+    y no altera paredes, RAW_UNION, topología ni hit-testing. `updateMetadata`
+    admite `fill` como metadato no geométrico.
   - Habitaciones, puertas/ventanas y futuros suelos/cubiertas/pilares/escaleras
     son objetos arquitectónicos (`ToolTarget.ARCHITECTURAL_OBJECT`). Suelos y
     cubiertas se incorporarán con geometría, propiedades y relaciones propias

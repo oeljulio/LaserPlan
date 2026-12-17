@@ -12,7 +12,9 @@ data class RectangleElement(
     val cornerA: Point2D,
     val cornerB: Point2D,
     override val layerId: LayerId? = null,
-    override val visible: Boolean = true
+    override val visible: Boolean = true,
+    /** Relleno opcional; null (por defecto) significa sin relleno. */
+    val fill: FillStyle? = null
 ) : GeometryElement(id, layerId, visible), NonTopologicalElement {
 
     val minX: Double get() = kotlin.math.min(cornerA.x, cornerB.x)
