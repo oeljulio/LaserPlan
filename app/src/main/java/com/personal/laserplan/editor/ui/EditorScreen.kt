@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +55,9 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -304,7 +307,18 @@ fun EditorScreen(
                                 if (pressed.isEmpty()) break
 
                                 if (pressed.size >= 2) {
-                                    multiTouch = true
+                                    if (!multiTouch) {
+                                        multiTouch = true
+                                        // El multitouch interrumpe el gesto de
+                                        // construcción: descarta el tramo en curso
+                                        // sin crear geometría ni dejar borrador.
+                                        if (shouldCancelGestureOnMultiTouch(
+                                                latestState.value.mode
+                                            )
+                                        ) {
+                                            latestOnIntent.value(EditorIntent.CancelDraft)
+                                        }
+                                    }
                                     moved = true
                                     val zoom = event.calculateZoom()
                                     val pan = event.calculatePan()
@@ -542,14 +556,13 @@ fun EditorScreen(
             }
 
             state.errorMessage?.let { msg ->
-                Box(
+                EditorErrorBanner(
+                    message = msg,
+                    detail = state.errorDetail,
                     modifier = Modifier
+                        .align(Alignment.TopStart)
                         .padding(16.dp)
-                        .background(Color(0x80FF0000))
-                        .padding(8.dp)
-                ) {
-                    Text(text = msg, color = Color.Red)
-                }
+                )
             }
 
             state.statusMessage?.let { msg ->
@@ -582,10 +595,9 @@ fun EditorScreen(
             }
         }
 
-        if (state.isDraftActive ||
-            state.selection != Selection.None ||
-            state.roomCreationPreview != null
-        ) {
+        // Durante Construir → Paredes → Lineal no se muestra el cuadro de
+        // acciones ni paneles de propiedades: solo el HUD con «Salir».
+        if (shouldShowSelectionPanel(state)) {
             HorizontalDivider()
             SelectionPanel(
                 state = state,
@@ -862,6 +874,69 @@ private fun ActiveToolHud(
 }
 
 @Composable
+private fun EditorErrorBanner(
+    message: String,
+    detail: String?,
+    modifier: Modifier = Modifier
+) {
+    var detailsExpanded by remember(message, detail) { mutableStateOf(false) }
+    val hasDetails = !detail.isNullOrBlank() && detail != message
+    Column(
+        modifier = modifier
+            .widthIn(max = 360.dp)
+            .background(
+                MaterialTheme.colorScheme.errorContainer,
+                RoundedCornerShape(12.dp)
+            )
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.error,
+                RoundedCornerShape(12.dp)
+            )
+            .padding(12.dp)
+            .semantics {
+                contentDescription = "Error: $message"
+                liveRegion = LiveRegionMode.Assertive
+            }
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(
+                text = "⚠",
+                color = MaterialTheme.colorScheme.error,
+                fontWeight = FontWeight.Bold,
+                fontSize = 16.sp
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = message,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+        if (hasDetails) {
+            TextButton(
+                onClick = { detailsExpanded = !detailsExpanded },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+            ) {
+                Text(
+                    text = if (detailsExpanded) "Ocultar detalles" else "Ver detalles",
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontSize = 11.sp
+                )
+            }
+            if (detailsExpanded) {
+                Text(
+                    text = detail.orEmpty(),
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SelectionPanel(
     state: EditorUiState,
     onIntent: (EditorIntent) -> Unit,
@@ -937,7 +1012,6 @@ private fun DraftPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val title = when (state.mode) {
-                EditorMode.WALL -> "Pared lineal"
                 EditorMode.RECTANGLE -> "Pared rectangular"
                 EditorMode.GEOMETRY_RECTANGLE -> "Rectángulo geométrico"
                 EditorMode.LINE -> "Línea"
@@ -947,7 +1021,7 @@ private fun DraftPanel(
             Text(title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.weight(1f))
 
-            if (state.mode == EditorMode.WALL || state.mode == EditorMode.LINE) {
+            if (state.mode == EditorMode.LINE) {
                 OutlinedTextField(
                     value = state.draftLengthText,
                     onValueChange = { onIntent(EditorIntent.SetDraftLengthText(it)) },
@@ -985,12 +1059,6 @@ private fun DraftPanel(
                 Text("Crear")
             }
             Spacer(modifier = Modifier.width(6.dp))
-            if (state.mode == EditorMode.WALL) {
-                OutlinedButton(onClick = { onIntent(EditorIntent.FinishWallChain) }) {
-                    Text("Terminar")
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-            }
             OutlinedButton(onClick = { onIntent(EditorIntent.CancelDraft) }) {
                 Text("Cancelar")
             }

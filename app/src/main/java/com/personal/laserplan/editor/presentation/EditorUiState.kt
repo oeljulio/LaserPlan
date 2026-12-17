@@ -68,7 +68,10 @@ data class EditorUiState(
     val measureStart: Point2D? = null,
     val measureEnd: Point2D? = null,
     val statusMessage: String? = null,
+    /** Mensaje breve y comprensible para el usuario. */
     val errorMessage: String? = null,
+    /** Detalle técnico original conservado para diagnóstico. */
+    val errorDetail: String? = null,
     val roomCounter: Int = 1,
     val roomCreationPreview: RoomFaceCandidate? = null,
     val roomCreationPoint: Point2D? = null,

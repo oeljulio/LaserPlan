@@ -6,8 +6,87 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F0 de navegación y separación categoría/menú publicada en la rama `raw-union-candidate` (commit `ed32c40`), CI oficial `50128092390` `success`, APK `LaserPlan-debug` ID `17152250861`; sin merge a `main`, tag ni release.
+Última actualización de código: F0 de navegación y separación categoría/menú publicada en la rama `raw-union-candidate` (commit `ed32c40`), CI oficial `50128092390` `success`, APK `LaserPlan-debug` ID `17152250861`. F1 de simplificación de Construir → Paredes → Lineal y errores de construcción implementada y publicada en la rama `raw-union-candidate`; verificación oficial CI/APK pendiente de registrar; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
+
+### F1 — Simplificación de Construir → Paredes → Lineal y errores de construcción (2026-12-17, rama `raw-union-candidate`)
+
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`;
+  verificación local diagnóstica correcta (177 pruebas en `:app`, 280 en
+  `:geometry`, `lintDebug` correcto); **verificación oficial CI/APK pendiente
+  de registrar** tras ejecutar el workflow. Sin merge a `main`, tags ni
+  releases. `main` permanece en `820b082`.
+- **Alcance y decisiones:**
+  1. Paredes → Lineal: primer toque fija el punto inicial; segundo toque crea
+     inmediatamente la pared mediante `CreateWallBetweenUseCase` (transacción,
+     `validatePlan`, topología, snapping e historial); cada toque posterior
+     inicia automáticamente el siguiente tramo desde el extremo anterior, sin
+     confirmaciones intermedias.
+  2. Durante la construcción en modo `WALL` no se muestra el cuadro de acciones
+     ni botones Crear/Terminar/Cancelar: solo el HUD con «Salir». Se ocultó
+     `SelectionPanel`/`DraftPanel` para `WALL` (`shouldShowSelectionPanel`);
+     `DraftPanel` compartido se conserva sin cambios para las demás
+     herramientas de dibujo (fuera del alcance).
+  3. «Salir» finaliza la cadena, descarta cualquier tramo incompleto y vuelve a
+     `SELECT`; las paredes ya creadas permanecen y se eliminan desde Editar.
+     Se eliminó `FinishWallChain` (intent, handler y botón) y la rama `WALL` de
+     `ConfirmDraft`; no queda confirmación intermedia de pared en la UI.
+  4. Fiabilidad: multitouch en `WALL` emite `CancelDraft` y bloquea
+     `Tap`/`DragEnd` posteriores; `pointerInput(state.mode)` cancela gestos al
+     cambiar de modo; `ExitTool`/cambio de herramienta cancelan borradores,
+     previews y arrastres sin crear elementos ni mutar modelo/revisión; el
+     `DragEnd` tardío no crea si el borrador ya no existe.
+  5. Errores: nuevo `EditorErrorMessages` mapea excepciones de dominio a
+     mensajes breves en español y conserva el detalle técnico en
+     `EditorUiState.errorDetail`. `EditorErrorBanner` usa
+     `errorContainer`/`onErrorContainer`, borde, `liveRegion=Assertive` y
+     detalle expandible con «Ver detalles»/«Ocultar detalles». `update` y
+     `refresh` normalizan y limpian error/detalle al cancelar o iniciar una
+     operación válida; los fallos de creación no crean geometría parcial.
+  6. Se conservan internos los intents numéricos/Orto y el arrastre de pared
+     (`SetDraftLengthText`, `SetDraftAngleText`, `ToggleOrtho`, `DragStart/Move/End`)
+     usados por Línea/otras modalidades y pruebas de precisión; en Paredes
+     Lineal no hay controles UI para ellos. Queda como decisión pendiente de
+     revisión si se desea retirarlos también del motor interno.
+- **Archivos:** `EditorIntent.kt`, `EditorUiState.kt`, `EditorViewModel.kt`,
+  `EditorScreen.kt`, nuevos `EditorErrorMessages.kt` y
+  `EditorInteractionPolicy.kt`; pruebas nuevas
+  `WallConstructionSimplificationTest.kt` (10), `EditorErrorMessagesTest.kt`
+  (3), `ui/EditorInteractionPolicyTest.kt` (4); actualizados `DrawingF1Test.kt`
+  y `EditorToolFunctionalAuditTest.kt`; `AGENTS.md` actualizado.
+- **Pruebas y comprobaciones locales (diagnósticas, no oficiales):**
+  - `:app:testDebugUnitTest`: **177 pruebas, 0 fallos**.
+  - `:geometry:test`: **280 pruebas, 0 fallos** (sin modificaciones en
+    `:geometry`; tarea `UP-TO-DATE`).
+  - `:app:lintDebug`: `BUILD SUCCESSFUL`.
+  - `git diff --check` correcto; verificación oficial CI/APK pendiente de
+    registrar.
+- **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente de solo
+  lectura; **sin bloqueantes**. Confirmó tap-tap/cadena, ausencia de panel y
+  botones en `WALL`, cancelación de multitouch/cambios de herramienta,
+  errores breves con detalle y ausencia de regresiones en snapping/topología/
+  RAW_UNION/Undo-Redo. Señaló dos mejoras no bloqueantes: normalización de
+  `errorDetail` en errores consecutivos con el mismo detalle (resuelta
+  limpiando `errorDetail` solo al borrar el mensaje y declarando
+  explícitamente `errorDetail` en cada error nuevo, más normalización en
+  `refresh`) y pérdida de detalle en `endVertexDrag` (corregida usando el
+  mapper y `setError`); también advirtió que el mapeo por mensajes de
+  `:geometry` es frágil si cambian esos textos (riesgo aceptado/documentado).
+  Una verificación posterior de Nemotron no detectó bloqueantes y recomendó
+  evitar un flag mutable compartido; se eliminó dicho flag antes de cerrar.
+  La auditoría final independiente sobre el código actual confirmó
+  directamente **sin bloqueantes**: `update` limpia `errorDetail` solo con
+  `errorMessage == null`, los 22 puntos que asignan `errorMessage != null`
+  declaran `errorDetail` explícito, `refresh` limpia/preserva correctamente y
+  no existe `writingErrorDetail`.
+- **Riesgos/pendientes:** verificación física en dispositivo Android de toques,
+  multitouch, HUD «Salir», banner y contraste; no hay prueba Compose UI
+  instrumentada; el mapeo de errores por texto requiere mantenimiento si
+  cambian mensajes de `:geometry`; no hay prueba explícita de preservación de
+  `errorDetail` tras un `refresh()` exitoso ajeno; quedan intents numéricos/Orto
+  internos para otras herramientas y pruebas; verificación oficial CI/APK
+  pendiente. No modificados: `:geometry`, RAW_UNION, topología, habitaciones,
+  huecos, primitivas, representación, materiales, dependencias ni módulos.
 
 ### F0 — Navegación y separación categoría/menú (2026-12-17)
 

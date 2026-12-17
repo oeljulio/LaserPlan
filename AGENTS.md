@@ -47,10 +47,12 @@ Funciones previstas:
 - El cuadro informativo del borrador de pared se ancla al inicio de la pared y
   se recorta a los límites del canvas (`DraftInfoLabelPlacement`), no al punto
   medio del segmento en movimiento, para evitar saltos durante arrastres
-  rápidos. El texto del borrador en el panel y en el canvas se mide/dibuja en
-  una sola línea (`maxLines = 1`, `softWrap = false`) y el canvas reutiliza el
+  rápidos. El texto del borrador en el canvas (y en el panel inferior de las
+  demás herramientas de dibujo) se mide/dibuja en una sola línea
+  (`maxLines = 1`, `softWrap = false`) y el canvas reutiliza el
   `TextLayoutResult` medido; así el panel inferior no cambia de altura ni
-  redimensiona el canvas/viewport durante el arrastre.
+  redimensiona el canvas/viewport durante el arrastre. En Paredes → Lineal no
+  hay panel inferior de borrador.
 - Modelo geométrico único como fuente de verdad.
 - Unidades internas en milímetros.
 - BLE desacoplado del motor geométrico.
@@ -244,15 +246,37 @@ Funciones previstas:
   Atrás. No existe un apartado genérico «Acciones» en Construir, Medir, Dibujar
   ni Listados.
 - Al activar una herramienta modal de lienzo se ocultan la barra inferior y el
-  menú derecho; permanecen visibles la barra superior, el HUD de herramienta
-  activa con salida y los paneles de borrador con sus botones de confirmar,
-  cancelar y finalizar. `BackHandler` cancelación segura en orden: borrador,
-  previsualización de habitación, salida de herramienta, cierre de listado y
-  cierre de menú. Editar y Listados conservan el chrome. La ranura inferior
-  fija de 52 dp aloja la barra o, cuando se oculta, el HUD de herramienta
-  activa, de modo que ocultar/mostrar el chrome no cambia la altura del
-  `Canvas` ni provoca saltos de viewport/borrador; si el redimensionado real
-  ocurre por otra causa, el cambio se propaga por `SetCanvasSize`.
+  menú derecho; permanecen visibles la barra superior y el HUD de herramienta
+  activa con salida. Las demás herramientas de dibujo conservan sus paneles de
+  borrador; **Construir → Paredes → Lineal no muestra cuadro de acciones ni
+  botones Crear, Terminar o Cancelar: solo el botón «Salir» del HUD**.
+  `BackHandler` cancelación segura en orden: borrador, previsualización de
+  habitación, salida de herramienta, cierre de listado y cierre de menú.
+  Editar y Listados conservan el chrome. La ranura inferior fija de 52 dp aloja
+  la barra o, cuando se oculta, el HUD de herramienta activa, de modo que
+  ocultar/mostrar el chrome no cambia la altura del `Canvas` ni provoca saltos
+  de viewport/borrador; si el redimensionado real ocurre por otra causa, el
+  cambio se propaga por `SetCanvasSize`.
+- **Regla de construcción de Paredes → Lineal:**
+  - El primer toque fija el punto inicial del tramo; el segundo toque crea
+    inmediatamente la pared con transacción, topología, snapping e historial.
+  - Cada toque posterior inicia automáticamente el siguiente tramo desde el
+    extremo anterior, sin confirmaciones intermedias ni acción «Terminar».
+  - Durante la construcción solo se muestra el botón «Salir» en el HUD. «Salir»
+    finaliza la cadena, descarta cualquier tramo incompleto y vuelve a
+    `SELECT`; las paredes ya creadas permanecen en el modelo y se eliminan
+    desde Editar.
+  - El multitouch, los gestos interrumpidos y los cambios de herramienta
+    cancelan el borrador en curso sin crear elementos ni mutar modelo o
+    historial; el resto de herramientas de dibujo no modifica su política.
+  - No reintroducir botones Crear/Terminar/Cancelar ni el cuadro de acciones
+    para Paredes → Lineal.
+- **Errores de edición:** mostrar un mensaje breve y comprensible en un banner
+  accesible con contraste suficiente (`errorContainer`/`onErrorContainer`),
+  conservar el detalle técnico para diagnóstico (expandible) sin modificar el
+  modelo, y limpiar error/detalle al iniciar una nueva operación válida o
+  cancelar. Los fallos de creación no crean geometría parcial ni alteran
+  medidas existentes.
 - **Diferencia estricta geometría / objetos arquitectónicos:**
   - Construir → Paredes Lineal y Rectangular crean `WallElement` reales con
     vértices compartidos, espesor e identidad mediante casos de uso

@@ -46,7 +46,7 @@ class DrawingF1Test {
     }
 
     @Test
-    fun paredDe3000mmConEntradaNumericaComaDecimalYConfirmacion() {
+    fun paredDe3000mmConEntradaNumericaComaDecimalYSegundoToque() {
         setupCanvas()
         send(EditorIntent.SetMode(EditorMode.WALL))
         send(EditorIntent.Tap(screen(0.0, 0.0)))
@@ -58,7 +58,8 @@ class DrawingF1Test {
         assertEquals(3000.0, state().draftCurrent?.x ?: Double.NaN, 1e-6)
         assertEquals(0.0, state().draftCurrent?.y ?: Double.NaN, 1e-6)
 
-        send(EditorIntent.ConfirmDraft)
+        // El segundo toque confirma la pared con la longitud/ángulo fijados.
+        send(EditorIntent.Tap(screen(0.0, 0.0)))
 
         val walls = state().planSnapshot.values.filterIsInstance<WallElement>()
         assertEquals(1, walls.size)
@@ -75,7 +76,7 @@ class DrawingF1Test {
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.SetDraftLengthText("3000"))
         send(EditorIntent.SetDraftAngleText("90"))
-        send(EditorIntent.ConfirmDraft)
+        send(EditorIntent.Tap(screen(0.0, 0.0)))
 
         val wall = state().planSnapshot.values.filterIsInstance<WallElement>().single()
         assertEquals(3000.0, wall.lengthMm, 0.001)

@@ -33,7 +33,6 @@ sealed interface EditorIntent {
     data class SetGrid(val enabled: Boolean, val gridMm: Double) : EditorIntent
     data class SetDensity(val densityPxPerDp: Double) : EditorIntent
     data object ClearMessages : EditorIntent
-    data object FinishWallChain : EditorIntent
     data object CancelDraft : EditorIntent
     data object ConfirmDraft : EditorIntent
     data class DragStart(val screen: ScreenPoint) : EditorIntent

@@ -415,8 +415,14 @@ class EditorToolFunctionalAuditTest {
         assertEquals(3, model.snapshot().values.filterIsInstance<VertexElement>().size)
         FloorPlan.validatePlan(model.snapshot())
 
-        send(EditorIntent.FinishWallChain)
+        // Salir finaliza la cadena, descarta el borrador y vuelve a SELECT.
+        send(EditorIntent.ExitTool)
         assertFalse(state().isDraftActive)
+        assertEquals(EditorMode.SELECT, state().mode)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
+        assertTrue(state().isNavigationChromeVisible)
 
         // Undo/Redo reversible.
         send(EditorIntent.Undo)
@@ -424,11 +430,10 @@ class EditorToolFunctionalAuditTest {
         send(EditorIntent.Redo)
         assertEquals(2, model.snapshot().values.count { it is WallElement })
 
-        // Salir limpia el borrador y restaura navegación.
-        send(EditorIntent.ExitTool)
-        assertEquals(EditorMode.SELECT, state().mode)
-        assertTrue(state().isNavigationChromeVisible)
-        assertFalse(state().isDraftActive)
+        // Las paredes creadas permanecen y pueden eliminarse desde Editar.
+        send(EditorIntent.SetSelection(Selection.Wall(secondWall.id)))
+        send(EditorIntent.DeleteSelected)
+        assertEquals(1, model.snapshot().values.count { it is WallElement })
     }
 
     @Test
@@ -573,7 +578,7 @@ class EditorToolFunctionalAuditTest {
         activate("build.wall.linear")
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.Tap(screen(2000.0, 0.0)))
-        send(EditorIntent.FinishWallChain)
+        send(EditorIntent.ExitTool)
 
         val walls = model.snapshot().values.filterIsInstance<WallElement>()
         assertEquals(1, walls.size)
@@ -619,7 +624,7 @@ class EditorToolFunctionalAuditTest {
         activate("build.wall.linear")
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.Tap(screen(2000.0, 0.0)))
-        send(EditorIntent.FinishWallChain)
+        send(EditorIntent.ExitTool)
 
         val walls = model.snapshot().values.filterIsInstance<WallElement>()
         val wallId = walls.first().id
