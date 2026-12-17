@@ -77,6 +77,13 @@
 > Detalle en §12.4. Publicado en `1d4be08` y verificado en CI oficial
 > `50079576217` (`success`), artefacto `LaserPlan-debug` ID `17130115645`,
 > APK SHA-256 `76a7382891efe7b237c1e88dd4e6bb21448d66acf032cd470750624ccc779ac5`.
+> **F0 de navegación y separación categoría/menú (2026-12-17, rama
+> `raw-union-candidate`):** `selectedCategory` y `openMenuCategory` separados;
+> Directa cierra menú, limpia temporales y conserva selección válida;
+> Habitaciones oculta el menú derecho manteniendo Listados seleccionado; Salir
+> cancela borradores/previews/gestos, vuelve a SELECT y cierra menú. Detalle en
+> §12.5; verificación oficial registrada en `docs/PROJECT_STATUS.md` tras
+> publicar el commit.
 
 ## 1. Diagnóstico del estado real
 
@@ -1603,3 +1610,74 @@ ni dispositivo).
 - Persistencia local (F6)
 - Fases anteriores F3/F4/F5 (si no están cerradas)
 - No se tocó `main`, `:geometry`, RAW_UNION, topología, historial, dependencias ni módulos
+
+### 12.5 Implementación F0 de navegación y separación categoría/menú (2026-12-17)
+
+> **Estado:** implementado en la rama `raw-union-candidate`; verificación local
+> diagnóstica correcta (`:app:testDebugUnitTest`, 160 pruebas). Verificación
+> oficial CI/APK pendiente de registrar tras publicar el commit. Sin merge a
+> `main`, tags ni releases. No se modificaron geometría, RAW_UNION, gestos de
+> paredes, primitivas, representación, dependencias ni módulos.
+
+#### Causas raíz corregidas
+
+1. `EditorUiState.toolCategory` se usaba simultáneamente como categoría
+   seleccionada en la barra inferior y como categoría del menú contextual
+   abierto; además `isContextMenuOpen` no excluía el listado de Habitaciones.
+2. `activateModality("edit.selection.direct")` no ejecutaba una activación
+   terminal: fijaba `toolCategory = EDIT` y dejaba el menú abierto, sin limpiar
+   borradores, previews, medición ni arrastre.
+3. `exitTool()`/`setMode(SELECT)` conservaban `toolCategory`, de modo que al
+   salir de una herramienta reaparecía el menú contextual derecho.
+4. El gestor de punteros usaba `pointerInput(Unit)`; un cambio de modo no
+   cancelaba el gesto activo en curso.
+
+#### Cambios implementados
+
+- `EditorUiState`: nuevos campos separados `selectedCategory` y
+  `openMenuCategory`; `contextMenuCategory` deriva la categoría visible;
+  `isContextMenuOpen = openMenuCategory != null && isNavigationChromeVisible &&
+  !isRoomsListingOpen`. El helper de bloqueo selectivo de puntero se mantiene.
+- `EditorToolCatalog`: constante `directSelectionModalityId` reutilizada por la
+  modalidad Directa.
+- `EditorViewModel.activateModality`/`activateDirectSelection`: Directa pone
+  `mode = SELECT`, cierra el menú (`openMenuCategory = null`), limpia
+  borradores, preview de habitación, medición, arrastre y estados transitorios,
+  conserva `selectedCategory = EDIT` y la selección válida normalizada contra
+  el snapshot; no ejecuta casos de uso ni toca revisión/historial.
+- `EditorViewModel` rama `PANEL`: al abrir Habitaciones mantiene
+  `selectedCategory = LISTINGS`, oculta el menú (`openMenuCategory = null`),
+  limpia borradores/previews/gestos y mantiene `selectedListingToolId`.
+- `EditorViewModel.exitTool`: cancela borradores, previews, medición, arrastre
+  y gestos temporales sin crear elementos ni tocar modelo/historial; vuelve a
+  `SELECT`, cierra el menú y conserva la categoría seleccionada y la barra
+  inferior visible.
+- `SetToolCategory`, `CloseMenu`, `CloseListing`, `expandTool` y `SetMode`
+  actualizados a la separación categoría/menú; tocar de nuevo la categoría del
+  menú abierto lo cierra y deselecciona, abrir un listado oculta el menú, y
+  cambiar de modo cierra el menú. `CloseMenu` limpia menú y categoría
+  seleccionada; `CloseListing` conserva `selectedCategory = LISTINGS`;
+  `ExitTool` sobre `SELECT` conserva el listado abierto y solo cierra el menú.
+- `EditorScreen`: el modelo del menú se construye solo desde
+  `contextMenuCategory`; el menú se muestra solo si `isContextMenuOpen`; el
+  `BackHandler` usa `isContextMenuOpen`; la barra inferior recibe
+  `selectedCategory`; `pointerInput(state.mode)` cancela el gesto activo cuando
+  cambia el modo.
+- `EditorBottomBar`: KDoc actualizado para reflejar que la categoría
+  seleccionada puede permanecer activa con el menú cerrado.
+
+#### Pruebas
+
+- Nuevo `EditorF0NavigationTest.kt` con 12 pruebas: estado inicial separado;
+  Directa activa SELECT, cierra menú, conserva selección válida y no muta
+  modelo/revisión/historial; descarte de selección inválida; limpieza de
+  borrador, medición, arrastre de vértice y preview de habitación; listado de
+  Habitaciones sin menú contextual y con Listados seleccionado; Salir de
+  paredes, línea en arrastre, habitación, medición y SELECT; bloqueo de puntero
+  y reapertura de menú.
+- Tests existentes actualizados a `selectedCategory`/`openMenuCategory` y a la
+  nueva semántica: `EditorNavigationTest`, `EditorToolFunctionalAuditTest`,
+  `EditorF2Test`, `RoomListingsEditorTest`.
+- Verificación local diagnóstica (no oficial): `:app:testDebugUnitTest` con 160
+  pruebas correctas; `:geometry` sin cambios (280 pruebas). Verificación
+  oficial CI/APK pendiente de registrar.

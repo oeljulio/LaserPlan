@@ -205,7 +205,7 @@ class RoomListingsEditorTest {
         )
 
         send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
-        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
         assertFalse(state().isRoomsListingOpen)
         send(
             EditorIntent.ActivateModality(

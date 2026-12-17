@@ -27,9 +27,10 @@ import com.personal.laserplan.editor.ToolCategory
  * obligatorio: Editar, Construir, Medir, Dibujar y Listados.
  *
  * Cada destino ocupa un ancho igual, tiene objetivo táctil de 48 dp y
- * etiqueta/símbolo visibles. Es un componente sin estado de negocio: solo
- * renderiza la categoría cuyo menú está abierto (o ninguna al iniciar) y emite
- * la selección para abrir/cerrar el menú contextual.
+ * etiqueta/símbolo visibles. Es un componente sin estado de negocio: renderiza
+ * la categoría seleccionada (que puede permanecer activa con el menú cerrado,
+ * p. ej. al abrir un listado) y emite la selección para abrir/cerrar el menú
+ * contextual.
  */
 @Composable
 internal fun EditorBottomBar(

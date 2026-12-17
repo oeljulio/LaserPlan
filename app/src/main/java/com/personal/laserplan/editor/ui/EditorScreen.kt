@@ -148,7 +148,7 @@ fun EditorScreen(
         }
     }
     val contextMenuModel = remember(state) {
-        state.toolCategory?.let { category ->
+        state.contextMenuCategory?.let { category ->
             EditorContextMenuModel.build(
                 NavigationViewState(
                     category = category,
@@ -169,7 +169,7 @@ fun EditorScreen(
             state.roomCreationPreview != null ||
             state.mode != EditorMode.SELECT ||
             state.selectedListingToolId != null ||
-            state.toolCategory != null
+            state.isContextMenuOpen
     ) {
         when {
             state.isDraftActive -> onIntent(EditorIntent.CancelDraft)
@@ -210,7 +210,9 @@ fun EditorScreen(
                         )
                     }
                     .onGloballyPositioned { canvasBounds = it.boundsInRoot() }
-                    .pointerInput(Unit) {
+                    // Cambiar de modo (p. ej. Salir de una herramienta) cancela
+                    // el gesto activo para que no pueda confirmar geometría.
+                    .pointerInput(state.mode) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val downPos = down.position
@@ -515,7 +517,7 @@ fun EditorScreen(
                 }
             }
 
-            if (state.isNavigationChromeVisible && contextMenuModel != null) {
+            if (state.isContextMenuOpen && contextMenuModel != null) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
@@ -605,7 +607,7 @@ fun EditorScreen(
         ) {
             if (state.isNavigationChromeVisible) {
                 EditorBottomBar(
-                    selectedCategory = state.toolCategory,
+                    selectedCategory = state.selectedCategory,
                     onSelectCategory = { category ->
                         onIntent(EditorIntent.SetToolCategory(category))
                     },

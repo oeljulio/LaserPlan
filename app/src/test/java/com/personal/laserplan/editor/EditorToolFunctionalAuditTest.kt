@@ -58,7 +58,7 @@ class EditorToolFunctionalAuditTest {
     }
 
     private fun openCategory(category: ToolCategory) {
-        if (state().toolCategory != category) {
+        if (state().selectedCategory != category || !state().isContextMenuOpen) {
             send(EditorIntent.SetToolCategory(category))
         }
     }
@@ -80,7 +80,8 @@ class EditorToolFunctionalAuditTest {
         // Activar herramienta de lienzo (p. ej. build.wall.linear)
         activate("build.wall.linear")
         assertEquals(EditorMode.WALL, state().mode)
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
+        assertNull(state().openMenuCategory)
         assertFalse(state().isNavigationChromeVisible)
         assertFalse(state().isContextMenuOpen) // Importante: con herramienta activa
 
@@ -98,7 +99,9 @@ class EditorToolFunctionalAuditTest {
 
         // Cuando el menú está visible, isContextMenuOpen = true
         assertTrue(state().isNavigationChromeVisible)
-        assertTrue(state().toolCategory != null)
+        assertEquals(ToolCategory.EDIT, state().selectedCategory)
+        assertEquals(ToolCategory.EDIT, state().openMenuCategory)
+        assertEquals(ToolCategory.EDIT, state().contextMenuCategory)
         assertTrue(state().isContextMenuOpen)
 
         // Con puntero fuera del menú, no se bloquea
@@ -116,17 +119,21 @@ class EditorToolFunctionalAuditTest {
 
         assertTrue(state().isRoomsListingOpen)
         assertTrue(state().isNavigationChromeVisible)
-        assertTrue(state().toolCategory != null)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
 
-        // Con puntero fuera del overlay, no se bloquea
+        // Con puntero fuera del overlay, no se bloquea.
         assertFalse(state().isCanvasPointerBlockedByOverlay(false, false))
+        // El menú contextual está cerrado: su zona no bloquea el Canvas.
+        assertFalse(state().isCanvasPointerBlockedByOverlay(true, false))
 
-        // Con puntero dentro del overlay, se bloquea
+        // Con puntero dentro del overlay de listado, se bloquea.
         assertTrue(state().isCanvasPointerBlockedByOverlay(false, true))
     }
 
     @Test
-    fun seleccionDirectaConMenuAbiertoEjecutaSeleccionPorToque() {
+    fun seleccionDirectaCierraMenuYEjecutaSeleccionPorToque() {
         val wallId = FloorPlan.createWallAt(
             model,
             Point2D(0.0, 0.0),
@@ -136,15 +143,19 @@ class EditorToolFunctionalAuditTest {
         viewModel = EditorViewModel(model)
         canvas()
         openCategory(ToolCategory.EDIT)
+        assertTrue(state().isContextMenuOpen)
         activate("edit.selection.direct")
 
         assertEquals(EditorMode.SELECT, state().mode)
         assertTrue(state().isNavigationChromeVisible)
-        assertTrue(state().isContextMenuOpen)
+        assertEquals(ToolCategory.EDIT, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
+        assertNull(state().activeCanvasTool)
 
-        // El menú visible solo bloquea dentro de sus bounds; fuera el Canvas opera.
+        // El menú está cerrado: ningún puntero se bloquea por el menú.
         assertFalse(state().isCanvasPointerBlockedByOverlay(false, false))
-        assertTrue(state().isCanvasPointerBlockedByOverlay(true, false))
+        assertFalse(state().isCanvasPointerBlockedByOverlay(true, false))
 
         send(EditorIntent.Tap(screen(1000.0, 0.0)))
         assertEquals(Selection.Wall(wallId), state().selection)
@@ -167,7 +178,9 @@ class EditorToolFunctionalAuditTest {
     ) {
         // Paso 1: Abrir categoría
         openCategory(category)
-        assertEquals(category, state().toolCategory)
+        assertEquals(category, state().selectedCategory)
+        assertEquals(category, state().openMenuCategory)
+        assertTrue(state().isContextMenuOpen)
         assertTrue(state().isNavigationChromeVisible)
 
         // Paso 2: Activar modalidad del catálogo
@@ -183,16 +196,17 @@ class EditorToolFunctionalAuditTest {
 
         // Verificar estado resultante
         assertEquals(expectedMode, state().mode)
-        assertEquals(category, state().toolCategory)
+        assertEquals(category, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         if (expectedMode == EditorMode.SELECT) {
-            // Selección directa: conserva chrome y menú visible; no es herramienta modal.
+            // Selección directa: activa SELECT y cierra el menú; no es herramienta modal.
             assertTrue(state().isNavigationChromeVisible)
-            assertTrue(state().isContextMenuOpen)
             assertNull(state().activeCanvasTool)
             assertFalse(state().isCanvasPointerBlockedByOverlay(false, false))
+            assertFalse(state().isCanvasPointerBlockedByOverlay(true, false))
         } else {
             assertFalse(state().isNavigationChromeVisible)
-            assertFalse(state().isContextMenuOpen)
             assertEquals(expectedToolLabel, state().activeCanvasTool?.label)
             assertEquals(expectedModalityLabel, state().activeCanvasModality?.label)
             assertFalse(state().isCanvasPointerBlockedByOverlay(true, true))
@@ -201,7 +215,9 @@ class EditorToolFunctionalAuditTest {
         // Paso 3: Salir de la herramienta
         send(EditorIntent.ExitTool)
         assertEquals(EditorMode.SELECT, state().mode)
-        assertEquals(category, state().toolCategory)
+        assertEquals(category, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertTrue(state().isNavigationChromeVisible)
         assertNull(state().activeCanvasTool)
     }
@@ -332,20 +348,28 @@ class EditorToolFunctionalAuditTest {
 
         // Abrir categoría Listados
         openCategory(ToolCategory.LISTINGS)
-        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertTrue(state().isContextMenuOpen)
 
-        // Activar el listado de habitaciones
+        // Activar el listado de habitaciones: Listados sigue seleccionado, sin menú.
         send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
         assertTrue(state().isRoomsListingOpen)
         assertEquals(EditorMode.SELECT, state().mode)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
 
-        // Cerrar el listado
+        // Cerrar el listado mantiene Listados seleccionado y el menú cerrado.
         send(EditorIntent.CloseListing)
         assertFalse(state().isRoomsListingOpen)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
 
-        // Cerrar menú/lista
+        // Cerrar menú/lista limpia la selección.
         send(EditorIntent.CloseMenu)
-        assertNull(state().toolCategory)
+        assertNull(state().selectedCategory)
+        assertNull(state().openMenuCategory)
     }
 
     // ============================================
@@ -753,10 +777,11 @@ class EditorToolFunctionalAuditTest {
 
             assertNotNull("Modalidad ${modality.id.value} debe informar próximamente", state().errorMessage)
             assertEquals(EditorMode.SELECT, state().mode)
-            assertEquals(before.toolCategory, state().toolCategory)
+            assertEquals(before.selectedCategory, state().selectedCategory)
+            assertEquals(before.openMenuCategory, state().openMenuCategory)
             assertNull(state().selectedListingToolId)
             assertTrue("Chrome debe estar visible", state().isNavigationChromeVisible)
-            assertTrue("Modelo debe permanecer vacío o sin cambios", model.snapshot().isEmpty() || before.toolCategory == state().toolCategory)
+            assertTrue("Modelo debe permanecer vacío o sin cambios", model.snapshot().isEmpty() || before.selectedCategory == state().selectedCategory)
         }
     }
 

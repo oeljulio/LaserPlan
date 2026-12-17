@@ -167,10 +167,12 @@ Funciones previstas:
   materiales, mediciones, informes) viven todos dentro de Listados, nunca como
   categorías independientes.
 
-### Regla de bloqueo táctil del Canvas
-- `isContextMenuOpen` solo es `true` cuando `toolCategory != null && isNavigationChromeVisible`.
-  El menú contextual solo está abierto y bloquea el Canvas cuando el chrome de
-  navegación realmente se muestra (barra inferior y menú contextual derecho).
+### Regla de bloqueo táctil y separación categoría/menú
+- `selectedCategory` (categoría resaltada en la barra inferior) y
+  `openMenuCategory` (categoría del menú contextual) son estados separados.
+  `isContextMenuOpen` solo es `true` cuando `openMenuCategory != null &&
+  isNavigationChromeVisible && !isRoomsListingOpen`; `contextMenuCategory`
+  expone la categoría realmente visible en el menú.
 - El bloqueo del puntero por overlays visibles se limita a sus bounds mediante
   `isCanvasPointerBlockedByOverlay(pointerInContextMenu, pointerInListingOverlay)`,
   que devuelve `true` solo si el puntero está dentro del área visible del overlay.
@@ -179,12 +181,27 @@ Funciones previstas:
   herramientas activas (WALL, RECTANGLE, ROOM, DOOR, WINDOW, MEASURE, LINE,
   GEOMETRY_RECTANGLE, CIRCLE, SELECT).
 - Al iniciar la aplicación no hay ninguna categoría seleccionada ni menú
-  abierto (`toolCategory = null`). Tocar una categoría solo abre o cierra su
-  menú contextual (toggle): no activa herramientas, no cambia el modo de
-  edición ni muestra contenidos automáticamente. Listados solo muestra
-  contenido cuando se selecciona expresamente un listado
-  (`selectedListingToolId`); el listado disponible actual es Habitaciones y su
-  panel se presenta como overlay sin cambiar el tamaño del lienzo.
+  abierto (`selectedCategory = null`, `openMenuCategory = null`). Tocar una
+  categoría solo abre o cierra su menú contextual (toggle): no activa
+  herramientas, no cambia el modo de edición ni muestra contenidos
+  automáticamente. Listados solo muestra contenido cuando se selecciona
+  expresamente un listado (`selectedListingToolId`); el listado disponible
+  actual es Habitaciones y su panel se presenta como overlay sin cambiar el
+  tamaño del lienzo. Al abrir Habitaciones se mantiene `selectedCategory =
+  LISTINGS`, se oculta el menú contextual derecho (`openMenuCategory = null`) y
+  el bloqueo de puntero se limita al overlay del listado. El cierre explícito
+  del menú (`CloseMenu`) limpia menú y categoría seleccionada; cerrar el
+  listado (`CloseListing`) conserva Listados seleccionado.
+- Editar → Seleccionar → Directa es una activación terminal: pone
+  `mode = SELECT`, cierra el menú (`openMenuCategory = null`), limpia
+  borradores, previews de habitación, medición, arrastre y estados transitorios,
+  conserva `selectedCategory = EDIT` y la selección válida existente, y no muta
+  el modelo ni el historial.
+- Salir de una herramienta (HUD, `ExitTool` o `BackHandler`) cancela borradores,
+  previews de habitación, medición, arrastre y gestos activos sin crear
+  elementos, vuelve a `SELECT`, cierra el menú contextual y conserva la
+  categoría seleccionada y la barra inferior visible. Cambiar `EditorMode`
+  cancela el gesto de puntero en curso.
 - Máximo tres niveles de navegación: **categoría → herramienta → modalidad**.
   Las acciones contextuales no son herramientas del catálogo. Taxonomía
   aprobada:
@@ -211,7 +228,8 @@ Funciones previstas:
   solo para consultar sus modalidades, nunca para ejecutarlas. En esta fase
   solo son ejecutables las modalidades con `legacyMode` mapeado a `EditorMode`.
 - El estado de navegación se deriva del catálogo y del modo de ejecución
-  (`activeCanvasTool`, `activeCanvasModality`, `isCanvasToolActive`,
+  (`selectedCategory`, `openMenuCategory`, `contextMenuCategory`,
+  `activeCanvasTool`, `activeCanvasModality`, `isCanvasToolActive`,
   `isNavigationChromeVisible`, `isContextMenuOpen`, `isRoomsListingOpen`); no se
   duplica un booleano de ocultación en la UI. `EditorMode` se conserva como
   detalle legado de ejecución de los gestos y se migra progresivamente; la UI

@@ -113,6 +113,9 @@ object EditorToolCatalog {
     /** Modalidad del listado de habitaciones actualmente ejecutable. */
     val roomsListingModalityId: EditorToolId = EditorToolId("listings.rooms.view")
 
+    /** Modalidad de selección directa del editor. */
+    val directSelectionModalityId: EditorToolId = EditorToolId("edit.selection.direct")
+
     val categories: List<ToolCategory> = ToolCategory.values().toList()
 
     val tools: List<EditorToolSpec> = listOf(
@@ -129,7 +132,7 @@ object EditorToolCatalog {
             target = ToolTarget.EDIT,
             modalities = listOf(
                 EditorModalitySpec(
-                    id = EditorToolId("edit.selection.direct"),
+                    id = directSelectionModalityId,
                     label = "Directa",
                     symbol = "➤",
                     description = "Toca un elemento para seleccionarlo; toca vacío para despejar la selección",

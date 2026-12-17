@@ -6,8 +6,43 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: auditoría funcional de herramientas y corrección del bloqueo táctil publicada en la rama `raw-union-candidate` (commit `1d4be08`), CI oficial `50079576217` `success`, APK `LaserPlan-debug` ID `17130115645`; sin merge a `main`, tag ni release.
+Última actualización de código: F0 de navegación y separación categoría/menú implementada en la rama `raw-union-candidate`; verificación local diagnóstica `:app:testDebugUnitTest` (160 pruebas) correcta. Verificación oficial CI/APK pendiente de registrar tras publicar el commit; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
+
+### F0 — Navegación y separación categoría/menú (2026-12-17)
+
+- **Estado:** implementado en rama `raw-union-candidate`; verificación local
+  diagnóstica correcta (160 pruebas en `:app`); verificación oficial CI/APK
+  pendiente de registrar al publicar el commit. Sin merge a `main`, tags ni
+  releases.
+- **Causa raíz:** `toolCategory` actuaba a la vez como categoría seleccionada y
+  estado del menú contextual; Directa no cerraba el menú ni limpiaba estados
+  temporales; Habitaciones se mostraba con el menú derecho; Salir conservaba la
+  categoría y reabría el menú; `pointerInput(Unit)` no cancelaba gestos al
+  cambiar de modo.
+- **Cambios:**
+  1. `EditorUiState`: `selectedCategory` y `openMenuCategory` separados;
+     `contextMenuCategory`; `isContextMenuOpen` excluye listado abierto y chrome
+     oculto; se conserva `isCanvasPointerBlockedByOverlay`.
+  2. `EditorToolCatalog.directSelectionModalityId`; Directa ejecuta
+     `activateDirectSelection`: SELECT, menú cerrado, temporales limpios,
+     selección válida conservada, sin mutar modelo/historial.
+  3. Listados → Habitaciones: `selectedCategory = LISTINGS`, menú contextual
+     oculto (`openMenuCategory = null`) y bloqueo de puntero limitado al overlay.
+  4. `ExitTool`: cancela borradores, previews de habitación, medición, arrastre
+     y gestos sin crear elementos; vuelve a SELECT, cierra menú y mantiene
+     categoría/barra inferior.
+  5. `EditorScreen`: menú derivado de `contextMenuCategory`, `BackHandler` con
+     `isContextMenuOpen`, barra con `selectedCategory`, `pointerInput(state.mode)`
+     para cancelar gestos activos.
+- **Pruebas:** nuevo `EditorF0NavigationTest.kt` (12 pruebas); actualización de
+  `EditorNavigationTest`, `EditorToolFunctionalAuditTest`, `EditorF2Test` y
+  `RoomListingsEditorTest`. Verificación local diagnóstica: `:app:testDebugUnitTest`
+  correcta (160 pruebas); `:geometry` sin cambios (280 pruebas).
+- **Pendiente:** verificación oficial CI/APK/SHA-256 y verificación física en
+  dispositivo Android.
+- **No modificado:** `main`, `:geometry`, RAW_UNION, gestos de paredes,
+  primitivas, representación, topología, historial, dependencias ni módulos.
 
 ### Auditoría funcional de herramientas y corrección de bloqueo táctil (2026-12-17)
 

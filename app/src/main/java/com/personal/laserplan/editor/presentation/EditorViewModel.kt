@@ -289,15 +289,17 @@ class EditorViewModel(
             }
             return
         }
+        val current = _uiState.value
         val category = if (mode == EditorMode.SELECT) {
-            _uiState.value.toolCategory
+            current.selectedCategory
         } else {
-            EditorToolCatalog.categoryForMode(mode) ?: _uiState.value.toolCategory
+            EditorToolCatalog.categoryForMode(mode) ?: current.selectedCategory
         }
         update {
             it.clearedDraft().copy(
                 mode = mode,
-                toolCategory = category,
+                selectedCategory = category,
+                openMenuCategory = null,
                 expandedToolId = null,
                 selectedListingToolId = null,
                 selection = Selection.None,
@@ -320,22 +322,37 @@ class EditorViewModel(
      */
     private fun setToolCategory(category: ToolCategory) {
         val current = _uiState.value
-        val sameCategory = current.toolCategory == category
+        val closingOpenMenu =
+            current.isContextMenuOpen && current.openMenuCategory == category
+        val canOpenMenu = current.isNavigationChromeVisible
         update {
-            it.copy(
-                toolCategory = if (sameCategory) null else category,
-                expandedToolId = null,
-                selectedListingToolId = null,
-                errorMessage = null,
-                statusMessage = null
-            )
+            if (closingOpenMenu) {
+                it.copy(
+                    selectedCategory = null,
+                    openMenuCategory = null,
+                    expandedToolId = null,
+                    selectedListingToolId = null,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            } else {
+                it.copy(
+                    selectedCategory = category,
+                    openMenuCategory = if (canOpenMenu) category else null,
+                    expandedToolId = null,
+                    selectedListingToolId = null,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
         }
     }
 
     private fun closeMenu() {
         update {
             it.copy(
-                toolCategory = null,
+                selectedCategory = null,
+                openMenuCategory = null,
                 expandedToolId = null,
                 selectedListingToolId = null,
                 errorMessage = null,
@@ -351,7 +368,8 @@ class EditorViewModel(
 
     private fun expandTool(toolId: EditorToolId) {
         val spec = EditorToolCatalog.tool(toolId) ?: return
-        if (spec.category != _uiState.value.toolCategory) return
+        val current = _uiState.value
+        if (!current.isContextMenuOpen || spec.category != current.contextMenuCategory) return
         update {
             it.copy(
                 expandedToolId = if (it.expandedToolId == toolId) null else toolId
@@ -375,6 +393,10 @@ class EditorViewModel(
             }
             return
         }
+        if (modalityId == EditorToolCatalog.directSelectionModalityId) {
+            activateDirectSelection(resolved.tool.category)
+            return
+        }
         val legacyMode = resolved.modality.legacyMode
         when {
             legacyMode != null -> {
@@ -382,7 +404,8 @@ class EditorViewModel(
                 if (alreadyActive) {
                     update {
                         it.copy(
-                            toolCategory = resolved.tool.category,
+                            selectedCategory = resolved.tool.category,
+                            openMenuCategory = null,
                             expandedToolId = null,
                             selectedListingToolId = null,
                             errorMessage = null
@@ -391,7 +414,8 @@ class EditorViewModel(
                 } else {
                     update {
                         it.copy(
-                            toolCategory = resolved.tool.category,
+                            selectedCategory = resolved.tool.category,
+                            openMenuCategory = null,
                             expandedToolId = null,
                             selectedListingToolId = null
                         )
@@ -405,11 +429,16 @@ class EditorViewModel(
                 update {
                     it.clearedDraft().copy(
                         mode = EditorMode.SELECT,
-                        toolCategory = resolved.tool.category,
+                        selectedCategory = resolved.tool.category,
+                        openMenuCategory = null,
                         expandedToolId = null,
                         selectedListingToolId = if (closingSameListing) null else modalityId,
                         roomCreationPreview = null,
                         roomCreationPoint = null,
+                        dragVertexId = null,
+                        dragPreviewPosition = null,
+                        measureStart = null,
+                        measureEnd = null,
                         statusMessage = null,
                         errorMessage = null
                     )
@@ -425,6 +454,35 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Activa la selección directa como acción terminal: entra en SELECT,
+     * cierra el menú contextual, limpia estados temporales y conserva la
+     * categoría seleccionada y la selección válida sin tocar modelo ni
+     * historial.
+     */
+    private fun activateDirectSelection(category: ToolCategory) {
+        val current = _uiState.value
+        val validSelection = normalizeSelection(current.selection, current.planSnapshot)
+        update {
+            it.clearedDraft().copy(
+                mode = EditorMode.SELECT,
+                selectedCategory = category,
+                openMenuCategory = null,
+                expandedToolId = null,
+                selectedListingToolId = null,
+                selection = validSelection,
+                dragVertexId = null,
+                dragPreviewPosition = null,
+                measureStart = null,
+                measureEnd = null,
+                snapCandidate = null,
+                previewIntersections = emptyList(),
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
     private fun invokeContextAction(actionId: ContextActionId) {
         when (actionId) {
             ContextActionId.DELETE_SELECTION -> deleteSelected()
@@ -434,28 +492,39 @@ class EditorViewModel(
         }
     }
 
+    /**
+     * Sale de la herramienta activa (o cierra el menú contextual si se invoca
+     * en SELECT): cancela borradores, previews y gestos temporales, vuelve a
+     * SELECT, cierra el menú y conserva la categoría seleccionada y la barra
+     * inferior visible. Nunca modifica el modelo ni el historial.
+     */
     private fun exitTool() {
         val current = _uiState.value
-        if (current.roomCreationPreview != null) {
-            update {
-                it.copy(
-                    roomCreationPreview = null,
-                    roomCreationPoint = null,
-                    statusMessage = null,
-                    errorMessage = null
-                )
-            }
-        }
-        if (_uiState.value.mode != EditorMode.SELECT) {
-            setMode(EditorMode.SELECT)
-        } else {
-            update {
-                it.copy(
-                    expandedToolId = null,
-                    statusMessage = null,
-                    errorMessage = null
-                )
-            }
+        val leavingCanvasTool = current.mode != EditorMode.SELECT
+        val category = current.selectedCategory
+            ?: if (leavingCanvasTool) EditorToolCatalog.categoryForMode(current.mode) else null
+        val validSelection = normalizeSelection(current.selection, current.planSnapshot)
+        update {
+            it.clearedDraft().copy(
+                mode = EditorMode.SELECT,
+                selectedCategory = category,
+                openMenuCategory = null,
+                expandedToolId = null,
+                selectedListingToolId = if (leavingCanvasTool) {
+                    null
+                } else {
+                    it.selectedListingToolId
+                },
+                selection = if (leavingCanvasTool) Selection.None else validSelection,
+                dragVertexId = null,
+                dragPreviewPosition = null,
+                measureStart = null,
+                measureEnd = null,
+                snapCandidate = null,
+                previewIntersections = emptyList(),
+                statusMessage = null,
+                errorMessage = null
+            )
         }
     }
 

@@ -26,8 +26,18 @@ import com.personal.laserplan.geometry.edit.SnapCandidate
  */
 data class EditorUiState(
     val mode: EditorMode = EditorMode.SELECT,
-    /** Categoría cuyo menú contextual está abierto; null al iniciar o al cerrarlo. */
-    val toolCategory: ToolCategory? = null,
+    /**
+     * Categoría seleccionada en la barra inferior; null al iniciar o al
+     * deseleccionar explícitamente. Puede permanecer seleccionada con el menú
+     * cerrado (p. ej. tras abrir un listado o activar Selección directa).
+     */
+    val selectedCategory: ToolCategory? = null,
+    /**
+     * Categoría cuyo menú contextual está abierto; null si no hay menú
+     * abierto. Separada de [selectedCategory] para poder ocultar el menú sin
+     * perder la categoría seleccionada.
+     */
+    val openMenuCategory: ToolCategory? = null,
     val expandedToolId: EditorToolId? = null,
     /** Listado seleccionado expresamente; solo entonces se muestra su contenido. */
     val selectedListingToolId: EditorToolId? = null,
@@ -109,12 +119,22 @@ data class EditorUiState(
      * Hay un menú de categoría abierto y realmente visible.
      *
      * El menú solo se muestra cuando [isNavigationChromeVisible] es true (no
-     * hay herramienta modal de lienzo activa) y [toolCategory] no es null.
-     * Mantener [toolCategory] al activar una herramienta no debe confundirse
-     * con un menú visible ni bloquear los gestos del Canvas.
+     * hay herramienta modal de lienzo activa), [openMenuCategory] no es null
+     * y no hay un listado abierto que ocupe el lienzo. [selectedCategory] es
+     * independiente y no implica que el menú esté visible.
      */
     val isContextMenuOpen: Boolean
-        get() = toolCategory != null && isNavigationChromeVisible
+        get() = openMenuCategory != null &&
+            isNavigationChromeVisible &&
+            !isRoomsListingOpen
+
+    /**
+     * Categoría efectivamente visible en el menú contextual derecho, o null
+     * si el menú debe permanecer oculto (herramienta de lienzo, listado
+     * abierto o menú cerrado).
+     */
+    val contextMenuCategory: ToolCategory?
+        get() = openMenuCategory?.takeIf { isContextMenuOpen }
 
     /** El listado de habitaciones está abierto explícitamente. */
     val isRoomsListingOpen: Boolean

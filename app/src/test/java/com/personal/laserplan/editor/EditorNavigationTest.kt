@@ -50,7 +50,7 @@ class EditorNavigationTest {
     }
 
     private fun openCategory(category: ToolCategory) {
-        if (state().toolCategory != category) {
+        if (state().selectedCategory != category || !state().isContextMenuOpen) {
             send(EditorIntent.SetToolCategory(category))
         }
     }
@@ -77,7 +77,9 @@ class EditorNavigationTest {
             ),
             EditorToolCatalog.categories
         )
-        assertNull(state().toolCategory)
+        assertNull(state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertNull(state().contextMenuCategory)
         assertFalse(state().isContextMenuOpen)
         assertFalse(state().isRoomsListingOpen)
         assertNull(state().selectedListingToolId)
@@ -196,7 +198,9 @@ class EditorNavigationTest {
         val initial = state()
 
         send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
+        assertEquals(ToolCategory.BUILD, state().openMenuCategory)
+        assertEquals(ToolCategory.BUILD, state().contextMenuCategory)
         assertTrue(state().isContextMenuOpen)
         assertEquals(initial.mode, state().mode)
         assertEquals(initial.selection, state().selection)
@@ -206,22 +210,26 @@ class EditorNavigationTest {
         assertTrue(state().isNavigationChromeVisible)
         assertTrue(model.snapshot().isEmpty())
 
-        // Tocar la misma categoría cierra el menú.
+        // Tocar la misma categoría cierra el menú y deselecciona la categoría.
         send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
-        assertNull(state().toolCategory)
+        assertNull(state().selectedCategory)
+        assertNull(state().openMenuCategory)
         assertFalse(state().isContextMenuOpen)
         assertEquals(EditorMode.SELECT, state().mode)
 
         // Cambiar de categoría mantiene el modo y solo cambia el menú abierto.
         send(EditorIntent.SetToolCategory(ToolCategory.EDIT))
-        assertEquals(ToolCategory.EDIT, state().toolCategory)
+        assertEquals(ToolCategory.EDIT, state().selectedCategory)
+        assertEquals(ToolCategory.EDIT, state().openMenuCategory)
         send(EditorIntent.SetToolCategory(ToolCategory.MEASURE))
-        assertEquals(ToolCategory.MEASURE, state().toolCategory)
+        assertEquals(ToolCategory.MEASURE, state().selectedCategory)
+        assertEquals(ToolCategory.MEASURE, state().openMenuCategory)
         assertEquals(EditorMode.SELECT, state().mode)
         assertTrue(state().isNavigationChromeVisible)
 
         send(EditorIntent.CloseMenu)
-        assertNull(state().toolCategory)
+        assertNull(state().selectedCategory)
+        assertNull(state().openMenuCategory)
         assertFalse(state().isContextMenuOpen)
     }
 
@@ -229,7 +237,7 @@ class EditorNavigationTest {
     fun listadosSoloMuestraContenidoAlSeleccionarExpresamenteUnListado() {
         canvas()
         send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
-        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
         assertEquals(EditorMode.SELECT, state().mode)
         assertNull(state().selectedListingToolId)
         assertFalse(state().isRoomsListingOpen)
@@ -243,7 +251,9 @@ class EditorNavigationTest {
 
         // Selección expresa del listado disponible.
         send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
-        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertEquals(EditorMode.SELECT, state().mode)
         assertEquals(EditorToolCatalog.roomsListingModalityId, state().selectedListingToolId)
         assertTrue(state().isRoomsListingOpen)
@@ -253,13 +263,18 @@ class EditorNavigationTest {
         send(EditorIntent.CloseListing)
         assertNull(state().selectedListingToolId)
         assertFalse(state().isRoomsListingOpen)
-        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
 
         // Volver a activar el mismo listado lo cierra (toggle); cerrar menú limpia todo.
         send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
         assertTrue(state().isRoomsListingOpen)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         send(EditorIntent.CloseMenu)
-        assertNull(state().toolCategory)
+        assertNull(state().selectedCategory)
+        assertNull(state().openMenuCategory)
         assertNull(state().selectedListingToolId)
         assertFalse(state().isRoomsListingOpen)
 
@@ -291,7 +306,7 @@ class EditorNavigationTest {
 
         activate("build.wall.linear")
         assertEquals(EditorMode.WALL, state().mode)
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
         assertFalse(state().isNavigationChromeVisible)
         assertEquals("Paredes", state().activeCanvasTool?.label)
         assertEquals("Lineal", state().activeCanvasModality?.label)
@@ -299,7 +314,9 @@ class EditorNavigationTest {
 
         send(EditorIntent.ExitTool)
         assertEquals(EditorMode.SELECT, state().mode)
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertTrue(state().isNavigationChromeVisible)
 
         activate("build.wall.rectangular")
@@ -436,7 +453,8 @@ class EditorNavigationTest {
             send(EditorIntent.ActivateModality(EditorToolId(modalityId)))
             assertNotNull("$modalityId debe informar próximamente", state().errorMessage)
             assertEquals(EditorMode.SELECT, state().mode)
-            assertEquals(before.toolCategory, state().toolCategory)
+            assertEquals(before.selectedCategory, state().selectedCategory)
+            assertEquals(before.openMenuCategory, state().openMenuCategory)
             assertNull(state().selectedListingToolId)
             assertTrue(state().isNavigationChromeVisible)
             assertTrue(model.snapshot().isEmpty())
@@ -451,7 +469,7 @@ class EditorNavigationTest {
 
         activate("build.wall.linear")
         assertEquals(EditorMode.WALL, state().mode)
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
         assertTrue(state().isCanvasToolActive)
         assertFalse(state().isNavigationChromeVisible)
         assertEquals("Paredes", state().activeCanvasTool?.label)
@@ -459,20 +477,26 @@ class EditorNavigationTest {
 
         send(EditorIntent.ExitTool)
         assertEquals(EditorMode.SELECT, state().mode)
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertTrue(state().isNavigationChromeVisible)
         assertNull(state().activeCanvasTool)
 
         activate("draw.rectangle")
         assertEquals(EditorMode.GEOMETRY_RECTANGLE, state().mode)
-        assertEquals(ToolCategory.DRAWING, state().toolCategory)
+        assertEquals(ToolCategory.DRAWING, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertFalse(state().isNavigationChromeVisible)
         assertEquals(ToolTarget.GEOMETRY, state().activeCanvasTool?.target)
         send(EditorIntent.ExitTool)
 
         openCategory(ToolCategory.LISTINGS)
         send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
-        assertEquals(ToolCategory.LISTINGS, state().toolCategory)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertEquals(EditorMode.SELECT, state().mode)
         assertTrue(state().isNavigationChromeVisible)
         assertTrue(state().isRoomsListingOpen)
@@ -487,13 +511,17 @@ class EditorNavigationTest {
 
         // Navegación programática: no cambia el modo activo ni la herramienta.
         send(EditorIntent.SetToolCategory(ToolCategory.DRAWING))
-        assertEquals(ToolCategory.DRAWING, state().toolCategory)
+        assertEquals(ToolCategory.DRAWING, state().selectedCategory)
+        assertNull(state().openMenuCategory)
         assertEquals(EditorMode.WALL, state().mode)
         assertFalse(state().isNavigationChromeVisible)
+        assertFalse(state().isContextMenuOpen)
 
         send(EditorIntent.ExitTool)
         assertEquals(EditorMode.SELECT, state().mode)
-        assertEquals(ToolCategory.DRAWING, state().toolCategory)
+        assertEquals(ToolCategory.DRAWING, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertTrue(state().isNavigationChromeVisible)
         assertNull(state().activeCanvasTool)
     }
@@ -530,7 +558,7 @@ class EditorNavigationTest {
         openCategory(ToolCategory.BUILD)
         activate("build.wall.rectangular")
         assertEquals(EditorMode.RECTANGLE, state().mode)
-        assertEquals(ToolCategory.BUILD, state().toolCategory)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.Tap(screen(2000.0, 1000.0)))
         assertNull(state().errorMessage)
@@ -587,6 +615,9 @@ class EditorNavigationTest {
         send(EditorIntent.ExitTool)
         assertFalse(state().isDraftActive)
         assertEquals(EditorMode.SELECT, state().mode)
+        assertEquals(ToolCategory.BUILD, state().selectedCategory)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         assertTrue(state().isNavigationChromeVisible)
         assertTrue(model.snapshot().isEmpty())
 
@@ -594,10 +625,14 @@ class EditorNavigationTest {
         send(EditorIntent.SetToolCategory(ToolCategory.LISTINGS))
         send(EditorIntent.ActivateModality(EditorToolCatalog.roomsListingModalityId))
         assertTrue(state().isRoomsListingOpen)
+        assertNull(state().openMenuCategory)
+        assertFalse(state().isContextMenuOpen)
         send(EditorIntent.CloseListing)
         assertFalse(state().isRoomsListingOpen)
+        assertEquals(ToolCategory.LISTINGS, state().selectedCategory)
         send(EditorIntent.CloseMenu)
-        assertNull(state().toolCategory)
+        assertNull(state().selectedCategory)
+        assertNull(state().openMenuCategory)
     }
 
     @Test
