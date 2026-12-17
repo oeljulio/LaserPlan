@@ -82,8 +82,9 @@
 > Directa cierra menú, limpia temporales y conserva selección válida;
 > Habitaciones oculta el menú derecho manteniendo Listados seleccionado; Salir
 > cancela borradores/previews/gestos, vuelve a SELECT y cierra menú. Detalle en
-> §12.5; verificación oficial registrada en `docs/PROJECT_STATUS.md` tras
-> publicar el commit.
+> §12.5. Publicado en `ed32c40` y verificado en CI oficial `50128092390`
+> (`success`), artefacto `LaserPlan-debug` ID `17152250861`, APK SHA-256
+> `720d4405ba35a74dae257e3a5c73bea8ce0e760813bc8c826f23ad83aae0b7bf`.
 
 ## 1. Diagnóstico del estado real
 
@@ -1613,11 +1614,14 @@ ni dispositivo).
 
 ### 12.5 Implementación F0 de navegación y separación categoría/menú (2026-12-17)
 
-> **Estado:** implementado en la rama `raw-union-candidate`; verificación local
-> diagnóstica correcta (`:app:testDebugUnitTest`, 160 pruebas). Verificación
-> oficial CI/APK pendiente de registrar tras publicar el commit. Sin merge a
-> `main`, tags ni releases. No se modificaron geometría, RAW_UNION, gestos de
-> paredes, primitivas, representación, dependencias ni módulos.
+> **Estado:** implementado, publicado en `raw-union-candidate` (commit
+> `ed32c40a12b7c14772673db26af750a8e0488e20`) y verificado en CI oficial run
+> `50128092390` (`success`, `workflow_dispatch`, job `154567710651`, 7m18s).
+> Sin merge a `main`, tags ni releases. El commit documental posterior que
+> registra esta evidencia no fue probado por esa ejecución. Verificación
+> física en dispositivo Android pendiente. No se modificaron geometría,
+> RAW_UNION, gestos de paredes, primitivas, representación, dependencias ni
+> módulos.
 
 #### Causas raíz corregidas
 
@@ -1679,5 +1683,30 @@ ni dispositivo).
   nueva semántica: `EditorNavigationTest`, `EditorToolFunctionalAuditTest`,
   `EditorF2Test`, `RoomListingsEditorTest`.
 - Verificación local diagnóstica (no oficial): `:app:testDebugUnitTest` con 160
-  pruebas correctas; `:geometry` sin cambios (280 pruebas). Verificación
-  oficial CI/APK pendiente de registrar.
+  pruebas correctas; `:geometry` sin cambios (280 pruebas).
+- **Verificación oficial CI (run `50128092390`):** `workflow_dispatch` sobre
+  `raw-union-candidate`, commit `ed32c40a12b7c14772673db26af750a8e0488e20`,
+  `success`; job `154567710651` "Build, tests and APK" (2026-12-17T18:36:52Z–
+  18:44:10Z, 7m18s); `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:assembleDebug`, `:app:lintDebug` (`BUILD SUCCESSFUL in 6m 42s` en la
+  tarea Gradle) y `Upload debug APK` correctos; única anotación no bloqueante:
+  Gradle 9.6.0 out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50128092390
+- **Artefacto `LaserPlan-debug` (run `50128092390`):** ID `17152250861`
+  (13.544.419 bytes en API; digest zip
+  `sha256:9b02df93c91fe5ee8bab461c98050295abdfef2beea231d653084809c56a7b93`,
+  creado 2026-12-17T18:44:06Z, expira 2026-12-31T18:44:03Z); APK descargado
+  14.041.264 bytes, SHA-256
+  `720d4405ba35a74dae257e3a5c73bea8ce0e760813bc8c826f23ad83aae0b7bf`
+  (descarga repetida con el mismo SHA-256; `unzip -t` sin errores). Metadatos
+  `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdk 37,
+  targetSdk 36, minSdk 26, firma Android Debug v2 (certificado SHA-256
+  `d8929cf721a3306b7a71c163352f3dcaa9ae4adba8e761b71e327d00ea66abd9`) y 4
+  assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
+- **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente en dos
+  partes; sin bloqueantes. Confirmó consistencia de estados/transiciones,
+  Directa, Listados, ExitTool y bloqueo de puntero; señaló ambigüedades menores
+  sobre `CloseMenu` y `ExitTool` en SELECT con listado, resueltas documentando
+  el comportamiento y añadiendo la prueba de regresión correspondiente. Riesgo
+  bajo no bloqueante: `pointerInput(state.mode)` reinicia el detector si cambia
+  el modo durante un gesto (no se cambia sin evidencia).

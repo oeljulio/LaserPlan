@@ -6,15 +6,17 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F0 de navegación y separación categoría/menú implementada en la rama `raw-union-candidate`; verificación local diagnóstica `:app:testDebugUnitTest` (160 pruebas) correcta. Verificación oficial CI/APK pendiente de registrar tras publicar el commit; sin merge a `main`, tag ni release.
+Última actualización de código: F0 de navegación y separación categoría/menú publicada en la rama `raw-union-candidate` (commit `ed32c40`), CI oficial `50128092390` `success`, APK `LaserPlan-debug` ID `17152250861`; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
 
 ### F0 — Navegación y separación categoría/menú (2026-12-17)
 
-- **Estado:** implementado en rama `raw-union-candidate`; verificación local
-  diagnóstica correcta (160 pruebas en `:app`); verificación oficial CI/APK
-  pendiente de registrar al publicar el commit. Sin merge a `main`, tags ni
-  releases.
+- **Estado:** implementado, publicado en rama `raw-union-candidate` (commit
+  `ed32c40a12b7c14772673db26af750a8e0488e20`) y verificado en CI oficial run
+  `50128092390` (`success`, `workflow_dispatch`, job `154567710651`, 7m18s).
+  Sin merge a `main`, tags ni releases. El commit documental posterior que
+  registra esta evidencia no fue probado por esa ejecución. Verificación
+  física en dispositivo Android pendiente.
 - **Causa raíz:** `toolCategory` actuaba a la vez como categoría seleccionada y
   estado del menú contextual; Directa no cerraba el menú ni limpiaba estados
   temporales; Habitaciones se mostraba con el menú derecho; Salir conservaba la
@@ -39,8 +41,34 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   `EditorNavigationTest`, `EditorToolFunctionalAuditTest`, `EditorF2Test` y
   `RoomListingsEditorTest`. Verificación local diagnóstica: `:app:testDebugUnitTest`
   correcta (160 pruebas); `:geometry` sin cambios (280 pruebas).
-- **Pendiente:** verificación oficial CI/APK/SHA-256 y verificación física en
-  dispositivo Android.
+- **Verificación oficial CI (run `50128092390`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-17T18:36:43Z–18:44:11Z), commit verificado
+  `ed32c40a12b7c14772673db26af750a8e0488e20`, conclusión `success`, job
+  `154567710651` "Build, tests and APK" (18:36:52Z–18:44:10Z, 7m18s).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug` (`BUILD SUCCESSFUL in 6m 42s` en la tarea Gradle) y
+  `Upload debug APK` correctos; única anotación no bloqueante: Gradle 9.6.0
+  out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50128092390
+- **Artefacto `LaserPlan-debug` (run `50128092390`):** ID `17152250861`
+  (13.544.419 bytes en API; digest zip
+  `sha256:9b02df93c91fe5ee8bab461c98050295abdfef2beea231d653084809c56a7b93`,
+  creado 2026-12-17T18:44:06Z, expira 2026-12-31T18:44:03Z). Descargado con
+  `gh run download`: `app-debug.apk` 14.041.264 bytes, SHA-256
+  `720d4405ba35a74dae257e3a5c73bea8ce0e760813bc8c826f23ad83aae0b7bf`
+  (descarga repetida con el mismo SHA-256; `unzip -t` sin errores).
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado Android Debug
+  (esquema v2, certificado SHA-256
+  `d8929cf721a3306b7a71c163352f3dcaa9ae4adba8e761b71e327d00ea66abd9`);
+  incluye los 4 assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
+- **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes; confirmó
+  consistencia de estados, Directa, Listados, ExitTool y bloqueo de puntero;
+  ambigüedades menores sobre `CloseMenu` y `ExitTool` en SELECT con listado
+  resueltas en documentación/prueba. Deja como riesgo bajo no bloqueante el
+  reinicio del detector de puntero al cambiar de modo.
+- **Pendiente:** verificación física en dispositivo Android.
 - **No modificado:** `main`, `:geometry`, RAW_UNION, gestos de paredes,
   primitivas, representación, topología, historial, dependencias ni módulos.
 
