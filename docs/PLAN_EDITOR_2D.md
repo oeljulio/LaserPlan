@@ -89,8 +89,9 @@
 > `raw-union-candidate`):** `FillStyle?` puro en `:geometry` con `null` por
 > defecto; render con contorno siempre y relleno solo si existe; borradores sin
 > relleno; panel y edición con Undo/Redo; sin tocar paredes/RAW_UNION/topología/
-> hit-testing. Detalle en §12.6; verificación oficial registrada en
-> `docs/PROJECT_STATUS.md` tras publicar el commit.
+> hit-testing. Detalle en §12.6. Publicado en `185cc54` y verificado en CI
+> oficial `50165764050` (`success`), artefacto `LaserPlan-debug` ID `17166909134`,
+> APK SHA-256 `a74e09dc571cc2b4eb7b774c45585abfde345d38a7b13c0c1db680226ecd6872`.
 
 ## 1. Diagnóstico del estado real
 
@@ -1719,10 +1720,12 @@ ni dispositivo).
 
 ### 12.6 Relleno opcional de rectángulos y círculos (Fase 2, 2026-12-17)
 
-> **Estado:** implementado en la rama `raw-union-candidate`; verificación local
-> diagnóstica correcta (`:geometry` 285 pruebas, `:app` 188 pruebas,
-> `:app:lintDebug` correcto). Verificación oficial CI/APK pendiente de
-> registrar. Sin merge a `main`, tags ni releases.
+> **Estado:** implementado, publicado en `raw-union-candidate` (commit
+> `185cc54e06d0d7ff6bb942a3050c6ff6b567bd19`) y verificado en CI oficial run
+> `50165764050` (`success`, `workflow_dispatch`, job `154700430753`, 5m27s).
+> Sin merge a `main`, tags ni releases. El commit documental posterior que
+> registra esta evidencia no fue probado por esa ejecución. Verificación física
+> en dispositivo Android pendiente.
 
 - **Modelo `:geometry`:** `FillStyle(colorArgb: Long)` puro (ARGB 32 bits,
   validado, sin Android/Compose). `RectangleElement` y `CircleElement` añaden
@@ -1752,6 +1755,10 @@ ni dispositivo).
   alteración de paredes/RAW_UNION/topología/hit-testing. Observaciones no
   bloqueantes: `updateMetadata` sin historial (la UI usa use cases con
   recorder) y conservación de relleno personalizado en panel (atendida).
+- **Verificación oficial:** CI run `50165764050`, commit
+  `185cc54e06d0d7ff6bb942a3050c6ff6b567bd19`, `success`; artefacto
+  `LaserPlan-debug` ID `17166909134`, APK 14.057.648 bytes, SHA-256
+  `a74e09dc571cc2b4eb7b774c45585abfde345d38a7b13c0c1db680226ecd6872`.
 - **Pendientes:** verificación física en dispositivo Android; prueba Compose UI
   instrumentada de panel/canvas; F6 deberá persistir `fill`; la selección de
   círculo/rectángulo no se resalta en `drawSelectionHighlight` (preexistente,

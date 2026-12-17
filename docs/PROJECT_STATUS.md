@@ -6,16 +6,16 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F1 de simplificación de Construir → Paredes → Lineal y errores de construcción publicada en la rama `raw-union-candidate` (commit `4d5c7b7`), CI oficial `50143567761` `success`, APK `LaserPlan-debug` ID `17158836397`. F2 de relleno opcional de rectángulos y círculos implementada en la rama `raw-union-candidate`; verificación oficial CI/APK pendiente de registrar; sin merge a `main`, tag ni release.
+Última actualización de código: F2 de relleno opcional de rectángulos y círculos publicada en la rama `raw-union-candidate` (commit `185cc54`), CI oficial `50165764050` `success`, APK `LaserPlan-debug` ID `17166909134`; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 
-- **Estado:** implementado y publicado en la rama `raw-union-candidate`;
-  verificación local diagnóstica correcta (`:geometry` 285 pruebas, `:app` 188
-  pruebas, `:app:lintDebug` correcto); **verificación oficial CI/APK pendiente
-  de registrar** tras ejecutar el workflow. Sin merge a `main`, tags ni
-  releases.
+- **Estado:** implementado, publicado en la rama `raw-union-candidate` (commit
+  `185cc54e06d0d7ff6bb942a3050c6ff6b567bd19`) y verificado en CI oficial run
+  `50165764050` (`success`, `workflow_dispatch`, job `154700430753`, 5m27s).
+  Sin merge a `main`, tags ni releases. El commit documental posterior que
+  registra esta evidencia no fue probado por esa ejecución.
 - **Decisiones y cambios:**
   1. Nuevo `FillStyle(colorArgb: Long = DEFAULT_COLOR_ARGB)` puro en `:geometry`
      (sin Android/Compose), con validación ARGB de 32 bits. `RectangleElement` y
@@ -54,8 +54,27 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   - `:geometry:test`: **285 pruebas, 0 fallos** (280 previas + 5 nuevas).
   - `:app:testDebugUnitTest`: **188 pruebas, 0 fallos** (177 previas + 11 nuevas).
   - `:app:lintDebug`: `BUILD SUCCESSFUL`.
-  - `git diff --check` correcto; verificación oficial CI/APK pendiente de
-    registrar.
+  - `git diff --check` correcto.
+- **Verificación oficial CI (run `50165764050`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-17T21:48:47Z–21:54:19Z), commit verificado
+  `185cc54e06d0d7ff6bb942a3050c6ff6b567bd19`, conclusión `success`, job
+  `154700430753` "Build, tests and APK" (21:48:51Z–21:54:18Z, 5m27s).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug` (`BUILD SUCCESSFUL in 4m 55s` en la tarea Gradle) y
+  `Upload debug APK` correctos; única anotación no bloqueante: Gradle 9.6.0
+  out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50165764050
+- **Artefacto `LaserPlan-debug` (run `50165764050`):** ID `17166909134`
+  (13.566.591 bytes en API; digest zip
+  `sha256:851c9d7e56d6d561ed68d88ae57ebe5e6e1038d252bbfd8e4bce932a3099fb5b`,
+  creado 2026-12-17T21:54:16Z, expira 2026-12-31T21:54:14Z); APK descargado
+  14.057.648 bytes, SHA-256
+  `a74e09dc571cc2b4eb7b774c45585abfde345d38a7b13c0c1db680226ecd6872`
+  (descarga repetida con el mismo SHA-256; `unzip -t` sin errores). Metadatos
+  `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdk 37,
+  targetSdk 36, minSdk 26, firma Android Debug v2 (certificado SHA-256
+  `7e08d23484ab2815c93355ddeb5235c14399476615bd11f77ec4ed36304cc312`) y 4
+  assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
 - **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente de solo
   lectura; **sin bloqueantes**. Confirmó la pureza de `FillStyle` en `:geometry`,
   compatibilidad de constructores, render condicional con contorno siempre y
