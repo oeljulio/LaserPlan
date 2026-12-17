@@ -6,8 +6,8 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: arquitectura de navegación y herramientas agrupadas publicada en la rama `raw-union-candidate` (commit `a0db029`), CI oficial `49945617725` `success`, APK `LaserPlan-debug` ID `17068270362`; sin merge a `main`, tag ni release.
-Auditoría y diseño de arquitectura/navegación extensible documentados en `docs/PLAN_EDITOR_2D.md` §10–§11 (2026-12-16/17, rama `raw-union-candidate`).
+Última actualización de código: corrección profesional de navegación y taxonomía publicada en la rama `raw-union-candidate` (commit `4ed66f9`), CI oficial `49954362029` `success`, APK `LaserPlan-debug` ID `17070704930`; sin merge a `main`, tag ni release.
+Auditoría, diseño y correcciones de arquitectura/navegación documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
 
 ## F0 — Base de presentación y reubicación de algoritmos (2026-12-14)
 - **Estado:** implementado, publicado en `main` (commit `5bc6721`) y verificado
@@ -1308,9 +1308,11 @@ Auditoría y diseño de arquitectura/navegación extensible documentados en `doc
   CI oficial.
 
 ## Corrección profesional de navegación y taxonomía (2026-12-17, rama `raw-union-candidate`)
-- **Estado:** implementado en rama `raw-union-candidate`; evidencia CI oficial,
-  APK y SHA-256 pendientes de registrar al publicar el commit de esta
-  corrección. Sin merge a `main`, tags ni releases. No se añadieron
+- **Estado:** implementado, publicado en rama `raw-union-candidate` (commit
+  `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`) y verificado en CI oficial run
+  `49954362029` (`success`, `workflow_dispatch`, job `153973789334`, 5m29s).
+  Sin merge a `main`, tags ni releases. El commit documental posterior que
+  registra esta evidencia no fue probado por esa ejecución. No se añadieron
   dependencias ni módulos; no se modificaron RAW_UNION, geometría, topología,
   habitaciones, huecos, selección ni historial.
 - **Taxonomía definitiva:** barra inferior fija **Editar · Construir · Medir ·
@@ -1361,8 +1363,34 @@ Auditoría y diseño de arquitectura/navegación extensible documentados en `doc
 - **Verificación local diagnóstica (no oficial):** `:app:compileDebugKotlin`
   y `:app:testDebugUnitTest` correctos (121 pruebas `:app`); `:geometry` sin
   cambios (280 pruebas previas).
-- **Pendientes:** ejecutar CI oficial sobre el commit, descargar/verificar APK
-  y SHA-256; verificación manual en dispositivo de toques/menús/HUD/overlay;
+- **Verificación oficial CI (run `49954362029`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-17T01:52:08Z–01:57:43Z), commit verificado
+  `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`, conclusión `success`, job
+  `153973789334` "Build, tests and APK" (01:52:13Z–01:57:42Z, 5m29s).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug` y `Upload debug APK` correctos; única anotación no
+  bloqueante: Gradle 9.6.0 out-of-date. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/49954362029
+- **Artefacto `LaserPlan-debug` (run `49954362029`):** ID `17070704930`
+  (13.539.254 bytes en API; digest zip
+  `sha256:9b935dc3562701f7397ef218f15dc47718807237cba7bbd22c9842072090cdd8`,
+  creado 2026-12-17T01:57:37Z, expira 2026-12-31T01:57:35Z). Descargado con
+  `gh run download`: `app-debug.apk` 14.024.880 bytes, SHA-256
+  `1a0ead787634fd07d153fb8f8faa1e5dc65c9bab52ea7b72f611421bbd029066`.
+  Metadatos comprobados con `aapt2`/`apksigner`: paquete
+  `com.personal.laserplan`, `versionCode 1`, `versionName 0.1.0`,
+  compileSdkVersion 37, targetSdk 36, minSdk 26; firmado Android Debug
+  (esquema v2, certificado SHA-256
+  `f0d819b9e89d4ae83479b34da5847146adeb1feea39aba68abc00c55df494536`);
+  incluye los 4 assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
+- **Auditoría Nemotron 3.5 Super VL 120B A12B:** auditoría previa de patrones
+  CAD/nomenclatura/usabilidad y auditoría posterior de la implementación; sin
+  bloqueantes. Observaciones aplicadas: guarda del Canvas para no iniciar
+  gestos mientras el menú contextual o el overlay de listado están abiertos
+  (evita competencia con `awaitFirstDown(requireUnconsumed = false)`),
+  actualización de la taxonomía en `docs/PLAN_EDITOR_2D.md` §10 y
+  documentación de que solo Habitaciones es el listado ejecutable actual.
+- **Pendientes:** verificación manual en dispositivo de toques/menús/HUD/overlay;
   herramientas planificadas sin implementar; persistencia F6 y fases F3/F4/F5.
 
 ## Diagnóstico base del editor 2D (2026-12-14)

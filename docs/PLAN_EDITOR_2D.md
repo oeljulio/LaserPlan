@@ -67,8 +67,9 @@
 > listado; acciones contextuales solo en Editar y solo aplicables; corregida la
 > causa raíz de opciones que no respondían a toques; pruebas de navegación,
 > apertura/cierre, modalidades, planificadas y regresión actualizadas. Detalle
-> en §12 y `docs/PROJECT_STATUS.md` (verificación CI oficial pendiente de
-> registrar al publicar esta corrección).
+> en §12 y `docs/PROJECT_STATUS.md`. Publicado en `4ed66f9` y verificado en CI
+> oficial `49954362029` (`success`), artefacto `LaserPlan-debug` ID `17070704930`,
+> APK SHA-256 `1a0ead787634fd07d153fb8f8faa1e5dc65c9bab52ea7b72f611421bbd029066`.
 
 ## 1. Diagnóstico del estado real
 
@@ -1325,13 +1326,14 @@ interface ToolHandler {
 
 ## 12. Auditoría y corrección profesional de navegación (2026-12-17, rama `raw-union-candidate`)
 
-> **Estado:** implementado en rama `raw-union-candidate`; verificación CI
-> oficial y APK/SHA-256 registrados en `docs/PROJECT_STATUS.md` al publicar el
-> commit de esta corrección. Sin merge a `main`, tags ni releases. No se
-> añadieron dependencias ni módulos; no se modificaron RAW_UNION, geometría,
-> topología, habitaciones, huecos, selección ni historial (solo se corrigió
-> defecto demostrado de navegación/estado/UI y se mantuvieron intactos los
-> casos de uso y pruebas de dominio).
+> **Estado:** implementado, publicado en `raw-union-candidate` (commit
+> `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`) y verificado en CI oficial run
+> `49954362029` (`success`, `workflow_dispatch`, job `153973789334`, 5m29s).
+> Sin merge a `main`, tags ni releases. No se añadieron dependencias ni
+> módulos; no se modificaron RAW_UNION, geometría, topología, habitaciones,
+> huecos, selección ni historial (solo se corrigió defecto demostrado de
+> navegación/estado/UI y se mantuvieron intactos los casos de uso y pruebas de
+> dominio).
 
 ### 12.1 Taxonomía definitiva aprobada
 
@@ -1446,9 +1448,19 @@ tres niveles de profundidad.
   apertura explícita del listado.
 - Verificación local diagnóstica (no oficial): `:app:compileDebugKotlin` y
   `:app:testDebugUnitTest` correctos con **121 pruebas** de `:app`; `:geometry`
-  conserva sus 280 pruebas (sin cambios en esta corrección). La evidencia
-  oficial CI/APK/SHA-256 se registra en `docs/PROJECT_STATUS.md` cuando
-  finaliza la ejecución sobre el commit de esta corrección.
+  conserva sus 280 pruebas (sin cambios en esta corrección).
+- Verificación oficial CI (run `49954362029`, `workflow_dispatch` sobre
+  `raw-union-candidate`, commit `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`):
+  `success`; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug` y upload de APK correctos; job `153973789334` en 5m29s.
+  Artefacto `LaserPlan-debug` ID `17070704930` (13.539.254 bytes, digest zip
+  `sha256:9b935dc3562701f7397ef218f15dc47718807237cba7bbd22c9842072090cdd8`,
+  expira 2026-12-31T01:57:35Z); APK descargado 14.024.880 bytes, SHA-256
+  `1a0ead787634fd07d153fb8f8faa1e5dc65c9bab52ea7b72f611421bbd029066`;
+  metadatos `com.personal.laserplan`, versionCode 1, versionName 0.1.0,
+  compileSdk 37, targetSdk 36, minSdk 26, firma Android Debug v2 y 4 assets
+  `third_party/` de JTS. El commit documental posterior no fue probado por esa
+  ejecución.
 - Pendientes: verificación manual en dispositivo de apertura/cierre de menús,
   toques, HUD y overlay; herramientas `PLANNED` sin implementar (suelos,
   cubiertas, pilares, escaleras, acotación, superficies/perímetros, BLE,
