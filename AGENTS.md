@@ -166,6 +166,18 @@ Funciones previstas:
   listados (habitaciones, superficies, perímetros, puertas y ventanas, pilares,
   materiales, mediciones, informes) viven todos dentro de Listados, nunca como
   categorías independientes.
+
+### Regla de bloqueo táctil del Canvas
+- `isContextMenuOpen` solo es `true` cuando `toolCategory != null && isNavigationChromeVisible`.
+  El menú contextual solo está abierto y bloquea el Canvas cuando el chrome de
+  navegación realmente se muestra (barra inferior y menú contextual derecho).
+- El bloqueo del puntero por overlays visibles se limita a sus bounds mediante
+  `isCanvasPointerBlockedByOverlay(pointerInContextMenu, pointerInListingOverlay)`,
+  que devuelve `true` solo si el puntero está dentro del área visible del overlay.
+  Fuera de esos bounds, el Canvas sigue operativo.
+- No reintroducir guardas globales de puntero que inutilicen los gestos de
+  herramientas activas (WALL, RECTANGLE, ROOM, DOOR, WINDOW, MEASURE, LINE,
+  GEOMETRY_RECTANGLE, CIRCLE, SELECT).
 - Al iniciar la aplicación no hay ninguna categoría seleccionada ni menú
   abierto (`toolCategory = null`). Tocar una categoría solo abre o cierra su
   menú contextual (toggle): no activa herramientas, no cambia el modo de

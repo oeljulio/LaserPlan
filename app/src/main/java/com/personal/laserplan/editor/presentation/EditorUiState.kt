@@ -105,11 +105,31 @@ data class EditorUiState(
     val isNavigationChromeVisible: Boolean
         get() = !isCanvasToolActive
 
-    /** Hay un menú de categoría abierto. */
+    /**
+     * Hay un menú de categoría abierto y realmente visible.
+     *
+     * El menú solo se muestra cuando [isNavigationChromeVisible] es true (no
+     * hay herramienta modal de lienzo activa) y [toolCategory] no es null.
+     * Mantener [toolCategory] al activar una herramienta no debe confundirse
+     * con un menú visible ni bloquear los gestos del Canvas.
+     */
     val isContextMenuOpen: Boolean
-        get() = toolCategory != null
+        get() = toolCategory != null && isNavigationChromeVisible
 
     /** El listado de habitaciones está abierto explícitamente. */
     val isRoomsListingOpen: Boolean
         get() = selectedListingToolId == EditorToolCatalog.roomsListingModalityId
+
+    /**
+     * Determina si el puntero debe ignorarse en el Canvas porque cae dentro de
+     * un overlay visible (menú contextual o listado de habitaciones).
+     *
+     * Solo bloquea el puntero cuando el overlay está visible y el toque ocurre
+     * dentro de sus límites; fuera de ellos el Canvas sigue siendo interactivo.
+     */
+    fun isCanvasPointerBlockedByOverlay(
+        pointerInContextMenu: Boolean,
+        pointerInListingOverlay: Boolean
+    ): Boolean = (isContextMenuOpen && pointerInContextMenu) ||
+        (isRoomsListingOpen && pointerInListingOverlay)
 }

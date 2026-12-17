@@ -9,6 +9,32 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 Última actualización de código: corrección profesional de navegación y taxonomía publicada en la rama `raw-union-candidate` (commit `4ed66f9`), CI oficial `49954362029` `success`, APK `LaserPlan-debug` ID `17070704930`; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
 
+### Auditoría funcional de herramientas y corrección de bloqueo táctil (2026-12-17)
+
+- **Estado:** corrección de bloqueo táctil aplicada en rama `raw-union-candidate` y verificada localmente
+  (diagnóstico). Pendiente de publicar en commit y de CI oficial; verificación física en dispositivo Android con gestos reales pendiente.
+- **Causa raíz:** guarda global en `EditorScreen.kt` que bloqueaba todos los gestos del Canvas cuando
+  `isContextMenuOpen = (toolCategory != null)`, ignorando que el chrome estaba oculto al activar herramientas
+  modales (WALL, RECTANGLE, ROOM, DOOR, WINDOW, MEASURE, LINE, GEOMETRY_RECTANGLE, CIRCLE, SELECT).
+- **Correcciones:**
+  1. `EditorUiState.isContextMenuOpen = toolCategory != null && isNavigationChromeVisible`
+  2. `isCanvasPointerBlockedByOverlay(pointerInContextMenu, pointerInListingOverlay)` como helper puro
+     que solo bloquea si el puntero está dentro del área visible del overlay.
+  3. `EditorScreen.kt`: bounds en coordenadas root con `onGloballyPositioned`, conversión a root para
+     el down del Canvas y uso del helper de bloqueo. Menú y overlay con `Modifier.clickable` estándar.
+- **Inventario/clasificación:**
+  - **IMPLEMENTADAS Y FUNCIONALES (11 modalidades):** SELECT, WALL, RECTANGLE, ROOM, DOOR, WINDOW,
+    MEASURE, LINE, GEOMETRY_RECTANGLE, CIRCLE, PANEL (Habitaciones).
+  - **ACCESOS CONTEXTUALES IMPLEMENTADOS:** Eliminar, Invertir cara del hueco, Deshacer, Rehacer.
+  - **PENDIENTES (PLANNED):** Selección Múltiple, Transformar, Modificar, Suelos, Cubiertas, Pilares,
+    Escaleras, Acotación, Superficies, Perímetros, Medición láser BLE, Polilínea, Arco, Polígono,
+    Elipse, y listados adicionales.
+- **Pruebas:** 27 nuevas pruebas en `EditorToolFunctionalAuditTest.kt`; 148 pruebas en `:app`, 280 en `:geometry`.
+- **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes; confirma solución determinista. Recomienda documentar
+  y deja como no bloqueante la falta de prueba instrumentada Compose.
+- **No modificado:** `main`, `:geometry`, RAW_UNION, topología, habitaciones, huecos, historial,
+  dependencias, módulos, pruebas existentes de dominio.
+
 ## F0 — Base de presentación y reubicación de algoritmos (2026-12-14)
 - **Estado:** implementado, publicado en `main` (commit `5bc6721`) y verificado
   en CI 49299871956 (`success`): `:geometry:test`, `:app:testDebugUnitTest`,

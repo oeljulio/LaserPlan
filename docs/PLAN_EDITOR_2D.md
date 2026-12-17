@@ -1326,14 +1326,13 @@ interface ToolHandler {
 
 ## 12. Auditoría y corrección profesional de navegación (2026-12-17, rama `raw-union-candidate`)
 
-> **Estado:** implementado, publicado en `raw-union-candidate` (commit
-> `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`) y verificado en CI oficial run
-> `49954362029` (`success`, `workflow_dispatch`, job `153973789334`, 5m29s).
-> Sin merge a `main`, tags ni releases. No se añadieron dependencias ni
-> módulos; no se modificaron RAW_UNION, geometría, topología, habitaciones,
-> huecos, selección ni historial (solo se corrigió defecto demostrado de
-> navegación/estado/UI y se mantuvieron intactos los casos de uso y pruebas de
-> dominio).
+> **Estado:** corrección de bloqueo táctil aplicada y publicada en rama
+> `raw-union-candidate` (commit `4ed66f9eb2b67dc8086f28a5494658b15dcc37f7`) y
+> verificada en CI oficial run `49954362029` (`success`,
+> `workflow_dispatch`, job `153973789334`, 5m29s). Pendiente de CI/APK oficial y
+> verificación física en dispositivo real. Sin merge a `main`, tags ni releases.
+> No se añadieron dependencias ni módulos; no se modificaron RAW_UNION, geometría,
+> topología, habitaciones, huecos, selección ni historial.
 
 ### 12.1 Taxonomía definitiva aprobada
 
@@ -1466,3 +1465,109 @@ tres niveles de profundidad.
   cubiertas, pilares, escaleras, acotación, superficies/perímetros, BLE,
   polilínea/arco/polígono/elipse, transformaciones/recorte/desfase, selección
   múltiple, listados adicionales); persistencia F6 y fases F3/F4/F5.
+
+### 12.4 Auditoría funcional y recuperación de herramientas (2026-12-17)
+
+> **Estado:** implementado y verificado localmente. **Pendiente CI oficial y
+> verificación física en dispositivo Android con gestos reales.**
+
+#### Causa raíz
+
+En `EditorScreen.kt` el gestor de punteros del Canvas tenía una guarda global:
+```kotlin
+if (isContextMenuOpen || isRoomsListingOpen) { ignorar gesto; return }
+```
+`EditorUiState.isContextMenuOpen` se definía como `toolCategory != null`, y al
+activar cualquier herramienta modal `activateModality()/setMode()` conservaban
+`toolCategory = category` aunque el chrome se ocultara (`isNavigationChromeVisible
+= false`). Resultado: TODOS los gestos del Canvas estaban bloqueados con cualquier
+herramienta activa (WALL, RECTANGLE, ROOM, DOOR, WINDOW, MEASURE, LINE,
+GEOMETRY_RECTANGLE, CIRCLE) y también la selección directa con el menú Editar
+visible.
+
+#### Corrección aplicada
+
+1. **EditorUiState.kt:** `isContextMenuOpen = toolCategory != null && isNavigationChromeVisible`.
+   El menú solo está abierto y bloquea el Canvas cuando el chrome de navegación
+   realmente se muestra (barra inferior y menú contextual derecho).
+
+2. **EditorUiState.kt:** `isCanvasPointerBlockedByOverlay(pointerInContextMenu, pointerInListingOverlay)`
+   = `(isContextMenuOpen && pointerInContextMenu) || (isRoomsListingOpen && pointerInListingOverlay)`.
+   Helper puro testeable: solo bloquea el puntero si cae dentro del área visible
+   del overlay; fuera de sus bounds el Canvas sigue operativo.
+
+3. **EditorScreen.kt:** bounds en coordenadas root con `onGloballyPositioned { it.boundsInRoot() }`
+   para Canvas, overlay de Listados y menú contextual; el down del Canvas se convierte
+   a root (`downPos + canvasBounds.topLeft`) y se consulta el helper. El menú y el
+   overlay se envolvieron en Box para medir sus bounds. Se mantiene `Modifier.clickable`
+   estándar en menú y barra inferior; sin consumidor global de punteros.
+
+#### Inventario/clasificación funcional
+
+**IMPLEMENTADAS Y FUNCIONALES (11 modalidades):**
+
+| Categoría → Herramienta → Modalidad | Tipo | Comportamiento |
+|--------------------------------------|------|----------------|
+| Editar → Seleccionar → Directa | SELECT | HitTester funcional |
+| Construir → Paredes → Lineal | WALL | WallElement real, vértices compartidos |
+| Construir → Paredes → Rectangular | RECTANGLE | WallElement real, reutilización |
+| Construir → Habitaciones → Crear | ROOM | Preview, confirmación, Undo/Redo |
+| Construir → Huecos → Puertas | DOOR | WallOpeningElement, acciones contextuales |
+| Construir → Huecos → Ventanas | WINDOW | WallOpeningElement, acciones contextuales |
+| Medir → Distancia temporal → Manual | MEASURE | Sin mutar modelo/historial |
+| Dibujar → Formas → Línea | LINE | SegmentElement, seleccionable, borrable |
+| Dibujar → Formas → Rectángulo | GEOMETRY_RECTANGLE | RectangleElement, sin paredes |
+| Dibujar → Formas → Círculo | CIRCLE | CircleElement, seleccionable, borrable |
+| Listados → Habitaciones | PANEL | Overlay editable de número/nombre, área/perímetro derivados y Undo/Redo |
+
+**ACCESOS CONTEXTUALES IMPLEMENTADOS:**
+
+| Acción | Condición | Comportamiento |
+|--------|-----------|----------------|
+| Eliminar selección | Hay selección | Borrado con Undo/Redo |
+| Invertir cara del hueco | Selection.Opening | Cambio de cara, Undo/Redo |
+| Deshacer | canUndo | Revierte último delta |
+| Rehacer | canRedo | Reaplica delta revertido |
+
+**PENDIENTES (PLANNED, muestran «(próximamente)», no ejecutables):**
+
+- Editar: Selección Múltiple, Transformar (Mover, Copiar, Girar, Simetría), Modificar (Recortar, Alargar, Desfase)
+- Construir: Suelos, Cubiertas, Pilares y columnas, Escaleras
+- Medir: Acotación (Lineal, Alineada, Angular, Radial, Diametral), Superficies, Perímetros, Medición láser BLE
+- Dibujar: Polilínea, Arco, Polígono, Elipse
+- Listados: Superficies, Perímetros, Puertas y ventanas, Pilares, Materiales, Mediciones, Informes
+
+#### Pruebas
+
+- **27 nuevas pruebas** en `app/src/test/java/com/personal/laserplan/editor/EditorToolFunctionalAuditTest.kt`:
+  - Invariantes de bloqueo táctil
+  - Recorrido de activación por catálogo de las 11 modalidades AVAILABLE
+  - Ejecución real por intents (tap y arrastre) de pared lineal/rectangular
+  - Creación de habitaciones (preview/cancel/confirm/Undo/Redo)
+  - Puertas/ventanas (tipo, pared, dimensiones, FlipOpeningFace/DeleteSelection, Undo)
+  - Medición temporal (sin mutar modelo/historial)
+  - Línea/rectángulo geométrico/círculo (tap y arrastre, primitivas independientes)
+  - Selección directa con menú Editar abierto
+  - Listado Habitaciones
+  - TODAS las modalidades PLANNED no son ejecutables
+
+- **Verificación local diagnóstica:**
+  - `:app:compileDebugKotlin` ✓
+  - `:app:testDebugUnitTest` ✓ (148 pruebas en `:app`)
+  - `:geometry` conserva sus 280 pruebas sin cambios
+
+#### Auditoría Nemotron 3.5 Super VL 120B
+
+Auditó el diagnóstico previo y auditoría final de forma independiente. **Sin bloqueantes**;
+confirma solución determinista y clasificación. Recomienda documentar y deja como no
+bloqueante la falta de prueba instrumentada Compose (no hay dependencia de test UI
+ni dispositivo).
+
+#### Pendientes
+
+- Verificación oficial CI/APK/SHA-256 al publicar el commit
+- Verificación manual en dispositivo real con gestos (toques, arrastres, HUD, overlay)
+- Herramientas PLANNED mencionadas arriba
+- Persistencia local (F6)
+- Fases anteriores F3/F4/F5 (si no están cerradas)
+- No se tocó `main`, `:geometry`, RAW_UNION, topología, historial, dependencias ni módulos

@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -49,6 +50,8 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -128,6 +131,9 @@ fun EditorScreen(
     val textMeasurer = rememberTextMeasurer()
     var pointerScreen by remember { mutableStateOf<Offset?>(null) }
     var deleteCandidate by remember { mutableStateOf<Selection?>(null) }
+    var canvasBounds by remember { mutableStateOf<Rect?>(null) }
+    var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
+    var listingOverlayBounds by remember { mutableStateOf<Rect?>(null) }
     val latestState = rememberUpdatedState(state)
     val latestOnIntent = rememberUpdatedState(onIntent)
     val gripRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
@@ -203,21 +209,38 @@ fun EditorScreen(
                             )
                         )
                     }
+                    .onGloballyPositioned { canvasBounds = it.boundsInRoot() }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val downPos = down.position
                             val currentState = latestState.value
-                            // Con menú contextual o overlay de listado abierto,
-                            // el lienzo no inicia gestos ni interpreta toques:
-                            // las entradas superpuestas tienen prioridad táctil.
-                            if (currentState.isContextMenuOpen || currentState.isRoomsListingOpen) {
+
+                            // Bloqueo selectivo del puntero por overlays visibles:
+                            // solo se ignora el gesto si el toque cae dentro del
+                            // rectángulo del menú contextual o del listado.
+                            val canvasOrigin = canvasBounds?.topLeft ?: Offset.Zero
+                            val downInRoot = Offset(
+                                downPos.x + canvasOrigin.x,
+                                downPos.y + canvasOrigin.y
+                            )
+                            val inContextMenu =
+                                contextMenuBounds?.contains(downInRoot) == true
+                            val inListingOverlay =
+                                listingOverlayBounds?.contains(downInRoot) == true
+
+                            if (currentState.isCanvasPointerBlockedByOverlay(
+                                    inContextMenu,
+                                    inListingOverlay
+                                )
+                            ) {
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     if (event.changes.none { it.pressed }) break
                                 }
                                 return@awaitEachGesture
                             }
+
                             val gripId = findDraggableVertexGrip(
                                 currentState,
                                 downPos,
@@ -476,34 +499,44 @@ fun EditorScreen(
             }
 
             if (state.isRoomsListingOpen) {
-                ListingOverlay(
-                    listings = state.roomListings,
-                    onIntent = onIntent,
-                    onClose = { onIntent(EditorIntent.CloseListing) },
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(8.dp)
                         .fillMaxWidth(0.82f)
-                )
+                        .onGloballyPositioned { listingOverlayBounds = it.boundsInRoot() }
+                ) {
+                    ListingOverlay(
+                        listings = state.roomListings,
+                        onIntent = onIntent,
+                        onClose = { onIntent(EditorIntent.CloseListing) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
 
             if (state.isNavigationChromeVisible && contextMenuModel != null) {
-                EditorContextMenu(
-                    model = contextMenuModel,
-                    onIntent = onIntent,
-                    onAction = { action ->
-                        when (action) {
-                            ContextActionId.DELETE_SELECTION -> requestDelete()
-                            ContextActionId.FLIP_OPENING_FACE ->
-                                onIntent(EditorIntent.FlipOpeningFace)
-                            ContextActionId.UNDO -> onIntent(EditorIntent.Undo)
-                            ContextActionId.REDO -> onIntent(EditorIntent.Redo)
-                        }
-                    },
+                Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(4.dp)
-                )
+                        .onGloballyPositioned { contextMenuBounds = it.boundsInRoot() }
+                ) {
+                    EditorContextMenu(
+                        model = contextMenuModel,
+                        onIntent = onIntent,
+                        onAction = { action ->
+                            when (action) {
+                                ContextActionId.DELETE_SELECTION -> requestDelete()
+                                ContextActionId.FLIP_OPENING_FACE ->
+                                    onIntent(EditorIntent.FlipOpeningFace)
+                                ContextActionId.UNDO -> onIntent(EditorIntent.Undo)
+                                ContextActionId.REDO -> onIntent(EditorIntent.Redo)
+                            }
+                        },
+                        modifier = Modifier
+                    )
+                }
             }
 
             state.errorMessage?.let { msg ->
