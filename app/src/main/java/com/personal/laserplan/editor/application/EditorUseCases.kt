@@ -17,6 +17,7 @@ import com.personal.laserplan.geometry.RectangleElement
 import com.personal.laserplan.geometry.RectangleResult
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.SegmentElement
+import com.personal.laserplan.geometry.SplitResult
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallAnchor
@@ -226,6 +227,26 @@ class MoveVertexUseCase(
             FloorPlan.moveVertex(model, vertexId, newPosition)
         }
     }
+}
+
+class SplitWallUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(wallId: GeometryId, point: Point2D): SplitResult =
+        recorder.execute("Dividir pared") {
+            FloorPlan.splitWall(model, wallId, point)
+        }
+}
+
+class ReverseWallUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(wallId: GeometryId): WallElement =
+        recorder.execute("Invertir eje de pared") {
+            FloorPlan.reverseWall(model, wallId)
+        }
 }
 
 class SetWallThicknessUseCase(

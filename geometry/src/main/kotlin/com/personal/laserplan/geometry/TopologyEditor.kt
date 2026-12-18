@@ -832,6 +832,34 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
             }
         }
 
+        // Migrar anclas de cota que referenciaban la pared original. Si el
+        // offset cae en el corte exacto no se reasigna (queda ORPHANED).
+        val updatedDimensions = elements.values.filterIsInstance<DimensionElement>()
+            .sortedBy { it.id.value }
+            .mapNotNull { dimension ->
+                val migratedA = DimensionAnchorMigration.migrateAcrossSplit(
+                    anchor = dimension.anchorA,
+                    originalWallId = wallId,
+                    wallLengthMm = wall.lengthMm,
+                    splitOffsetMm = offset,
+                    firstWallId = part1Id,
+                    secondWallId = part2Id
+                )
+                val migratedB = DimensionAnchorMigration.migrateAcrossSplit(
+                    anchor = dimension.anchorB,
+                    originalWallId = wallId,
+                    wallLengthMm = wall.lengthMm,
+                    splitOffsetMm = offset,
+                    firstWallId = part1Id,
+                    secondWallId = part2Id
+                )
+                if (migratedA != dimension.anchorA || migratedB != dimension.anchorB) {
+                    dimension.copy(anchorA = migratedA, anchorB = migratedB)
+                } else {
+                    null
+                }
+            }
+
         // Orientaciones de las habitaciones antes de dividir la pared.
         val affectedRooms = elements.values.filterIsInstance<RoomElement>()
             .filter { wallId in it.wallIds }
@@ -845,6 +873,9 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
         elements[part2Id] = part2
         for (opening in updatedOpenings) {
             elements[opening.id] = opening
+        }
+        for (dimension in updatedDimensions) {
+            elements[dimension.id] = dimension
         }
 
         // Actualizar habitaciones afectadas (incluidas paredes compartidas).
@@ -894,6 +925,127 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
             vertexId = vertexId,
             offsetMm = offset
         )
+    }
+
+    /**
+     * Invierte el eje de una pared conservando su identidad y la posición
+     * física de huecos, habitaciones y anclas de cota.
+     *
+     * - Intercambia vértices inicial/final y el eje.
+     * - Recalcula cada hueco como `L - offset - ancho`, intercambia su
+     *   `referenceFace` y deriva el nuevo `placement`.
+     * - Migra las anclas de cota que referencian la pared o sus huecos para
+     *   conservar el punto físico; si un ancla no puede resolverse no se
+     *   reasigna.
+     * - Recalcula el contorno derivado de las habitaciones afectadas.
+     */
+    fun reverseWall(wallId: GeometryId): WallElement {
+        val wall = wall(wallId)
+        val length = wall.lengthMm
+        if (!length.isFinite() || length <= eps) {
+            throw InvalidGeometryException(
+                "No se puede invertir la pared $wallId: longitud no válida ($length mm)"
+            )
+        }
+
+        val reversedWall = wall.copy(
+            startVertexId = wall.endVertexId,
+            endVertexId = wall.startVertexId,
+            axis = Segment(wall.axis.end, wall.axis.start)
+        )
+
+        val wallOpenings = elements.values.filterIsInstance<WallOpeningElement>()
+            .filter { it.wallId == wallId }
+            .sortedBy { it.id.value }
+        val updatedOpenings = wallOpenings.map { opening ->
+            if (opening.offsetFromStartMm < -eps ||
+                opening.offsetFromStartMm + opening.widthMm > length + eps
+            ) {
+                throw InvalidGeometryException(
+                    "No se puede invertir la pared $wallId: el hueco ${opening.id} " +
+                        "está fuera de sus límites"
+                )
+            }
+            val maxOffset = (length - opening.widthMm).coerceAtLeast(0.0)
+            val rawNewOffset = length - opening.offsetFromStartMm - opening.widthMm
+            if (rawNewOffset < -eps || rawNewOffset > maxOffset + eps) {
+                throw InvalidGeometryException(
+                    "No se puede invertir la pared $wallId: offset inválido para el hueco " +
+                        "${opening.id} ($rawNewOffset mm)"
+                )
+            }
+            val newOffset = when {
+                rawNewOffset <= eps -> 0.0
+                maxOffset - rawNewOffset <= eps -> maxOffset
+                else -> rawNewOffset
+            }
+            val newPlacement = PlanGeometry.openingSpan(reversedWall, newOffset, opening.widthMm)
+            opening.copy(
+                offsetFromStartMm = newOffset,
+                referenceFace = opening.referenceFace.opposite(),
+                placement = newPlacement
+            )
+        }
+
+        val openingIds = wallOpenings.map { it.id }.toSet()
+        val updatedDimensions = elements.values.filterIsInstance<DimensionElement>()
+            .sortedBy { it.id.value }
+            .mapNotNull { dimension ->
+                val migratedA = DimensionAnchorMigration.migrateAcrossReverse(
+                    anchor = dimension.anchorA,
+                    wallId = wallId,
+                    wallLengthMm = length,
+                    openingIdsOnWall = openingIds
+                )
+                val migratedB = DimensionAnchorMigration.migrateAcrossReverse(
+                    anchor = dimension.anchorB,
+                    wallId = wallId,
+                    wallLengthMm = length,
+                    openingIdsOnWall = openingIds
+                )
+                if (migratedA != dimension.anchorA || migratedB != dimension.anchorB) {
+                    dimension.copy(anchorA = migratedA, anchorB = migratedB)
+                } else {
+                    null
+                }
+            }
+
+        elements[wallId] = reversedWall
+        for (opening in updatedOpenings) {
+            elements[opening.id] = opening
+        }
+        for (dimension in updatedDimensions) {
+            elements[dimension.id] = dimension
+        }
+
+        val affectedRooms = elements.values.filterIsInstance<RoomElement>()
+            .filter { wallId in it.wallIds }
+            .sortedBy { it.id.value }
+        for (room in affectedRooms) {
+            val roomWalls = room.wallIds.map { id ->
+                elements[id] as? WallElement
+                    ?: throw InvalidGeometryException(
+                        "La habitación ${room.id} referencia una pared inexistente: $id"
+                    )
+            }
+            val vertexPosition: (GeometryId) -> Point2D = { id ->
+                (elements[id] as? VertexElement)?.position
+                    ?: throw InvalidGeometryException(
+                        "La habitación ${room.id} referencia un vértice inexistente: $id"
+                    )
+            }
+            val newOutline = try {
+                PlanGeometry.traceClosedLoop(roomWalls, vertexPosition)
+            } catch (e: InvalidGeometryException) {
+                throw InvalidGeometryException(
+                    "No se pudo actualizar el contorno de la habitación ${room.id} " +
+                        "tras invertir la pared $wallId: ${e.message}"
+                )
+            }
+            elements[room.id] = room.copy(outline = newOutline)
+        }
+
+        return reversedWall
     }
 
     private fun roomWallOrientations(room: RoomElement): List<Boolean> {

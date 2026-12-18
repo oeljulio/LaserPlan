@@ -767,6 +767,7 @@ object EditorToolCatalog {
  */
 enum class ContextActionId {
     DELETE_SELECTION,
+    REVERSE_WALL,
     FLIP_OPENING_FACE,
     UNDO,
     REDO
@@ -856,6 +857,24 @@ object EditorContextMenuModel {
                                 label = "Invertir cara del hueco",
                                 symbol = "⇄",
                                 description = "Intercambia la cara de referencia del hueco seleccionado"
+                            )
+                        )
+                    }
+                    is Selection.Wall -> {
+                        add(
+                            ContextActionSpec(
+                                id = ContextActionId.DELETE_SELECTION,
+                                label = "Eliminar selección",
+                                symbol = "⌫",
+                                description = "Elimina el elemento seleccionado con confirmación; se puede deshacer"
+                            )
+                        )
+                        add(
+                            ContextActionSpec(
+                                id = ContextActionId.REVERSE_WALL,
+                                label = "Invertir eje de pared",
+                                symbol = "⇄",
+                                description = "Invierte el eje de la pared conservando la posición física de los huecos"
                             )
                         )
                     }

@@ -27,6 +27,10 @@ object EditorErrorMessages {
     const val WALL_DUPLICATE = "Ya existe una pared entre esos puntos."
     const val WALL_THICKNESS_MISMATCH = "La pared existente tiene un espesor distinto."
     const val WALL_CROSSES_OPENING = "La pared no puede atravesar un hueco existente."
+    const val WALL_SPLIT_POINT =
+        "El punto de división debe estar en el interior de la pared."
+    const val WALL_REVERSE =
+        "No se pudo invertir el eje de la pared. El plano no se modificó."
     const val WALL_INTERSECTION =
         "No se pudo resolver el encuentro con otras paredes. Ajuste el trazado."
     const val WALL_GENERIC = "No se pudo crear la pared. El plano no se modificó."
@@ -73,6 +77,11 @@ object EditorErrorMessages {
             }
             lower.contains("atraviesa") && lower.contains("hueco") ->
                 WALL_CROSSES_OPENING
+            lower.contains("invertir la pared") ||
+                lower.contains("invertir el eje") -> WALL_REVERSE
+            lower.contains("punto de división") ||
+                lower.contains("posición de división") ||
+                lower.contains("no se puede dividir") -> WALL_SPLIT_POINT
             lower.contains("espesor incompatible") ||
                 lower.contains("espesor distinto") -> WALL_THICKNESS_MISMATCH
             lower.contains("espesor debe ser positivo") -> INVALID_THICKNESS

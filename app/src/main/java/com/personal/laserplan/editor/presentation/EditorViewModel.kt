@@ -33,6 +33,7 @@ import com.personal.laserplan.editor.application.MoveVertexUseCase
 import com.personal.laserplan.editor.application.PreviewRoomAtUseCase
 import com.personal.laserplan.editor.application.RedoUseCase
 import com.personal.laserplan.editor.application.RenameRoomUseCase
+import com.personal.laserplan.editor.application.ReverseWallUseCase
 import com.personal.laserplan.editor.application.SetCircleCenterUseCase
 import com.personal.laserplan.editor.application.SetCircleFillUseCase
 import com.personal.laserplan.editor.application.SetCircleRadiusUseCase
@@ -45,6 +46,7 @@ import com.personal.laserplan.editor.application.SetWallHeightUseCase
 import com.personal.laserplan.editor.application.SetWallLengthUseCase
 import com.personal.laserplan.editor.application.SetWallPositionUseCase
 import com.personal.laserplan.editor.application.SetWallThicknessUseCase
+import com.personal.laserplan.editor.application.SplitWallUseCase
 import com.personal.laserplan.editor.application.UndoUseCase
 import com.personal.laserplan.editor.application.UpdateRoomUseCase
 import com.personal.laserplan.editor.toSelection
@@ -65,6 +67,7 @@ import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryTolerances
+import com.personal.laserplan.geometry.InvalidGeometryException
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -123,6 +126,8 @@ class EditorViewModel(
     private val createRoomUseCase = CreateRoomFromPointUseCase(model, recorder)
     private val addOpeningUseCase = AddOpeningUseCase(model, recorder)
     private val moveVertexUseCase = MoveVertexUseCase(model, recorder)
+    private val splitWallUseCase = SplitWallUseCase(model, recorder)
+    private val reverseWallUseCase = ReverseWallUseCase(model, recorder)
     private val setWallThicknessUseCase = SetWallThicknessUseCase(model, recorder)
     private val setWallHeightUseCase = SetWallHeightUseCase(model, recorder)
     private val setWallLengthUseCase = SetWallLengthUseCase(model, recorder)
@@ -206,6 +211,8 @@ class EditorViewModel(
                 EditorIntent.EndVertexDrag -> endVertexDrag()
                 EditorIntent.CancelVertexDrag -> cancelVertexDrag()
                 is EditorIntent.ApplyThickness -> applyThickness(intent.mm)
+                is EditorIntent.SplitWall -> splitWall(intent.offsetFromStartMm)
+                EditorIntent.ReverseWall -> reverseWall()
                 is EditorIntent.SetWallHeight -> applyWallHeight(intent.mm)
                 is EditorIntent.SetWallLength -> applyWallLength(intent.mm)
                 is EditorIntent.SetWallAngle -> applyWallAngle(intent.degrees)
@@ -553,6 +560,7 @@ class EditorViewModel(
     private fun invokeContextAction(actionId: ContextActionId) {
         when (actionId) {
             ContextActionId.DELETE_SELECTION -> deleteSelected()
+            ContextActionId.REVERSE_WALL -> reverseWall()
             ContextActionId.FLIP_OPENING_FACE -> flipOpeningFace()
             ContextActionId.UNDO -> undo()
             ContextActionId.REDO -> redo()
@@ -1566,6 +1574,38 @@ class EditorViewModel(
         val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
         setWallThicknessUseCase(wallId, mm)
         refresh { it.copy(errorMessage = null, statusMessage = "Espesor actualizado") }
+    }
+
+    private fun splitWall(offsetFromStartMm: Double) {
+        val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
+        if (!offsetFromStartMm.isFinite()) {
+            throw InvalidGeometryException("La posición de división debe ser finita")
+        }
+        val wall = _uiState.value.planSnapshot[wallId] as? WallElement ?: return
+        val direction = PlanGeometry.direction(wall)
+        val point = Point2D(
+            wall.axis.start.x + direction.x * offsetFromStartMm,
+            wall.axis.start.y + direction.y * offsetFromStartMm
+        )
+        val result = splitWallUseCase(wallId, point)
+        refresh {
+            it.copy(
+                selection = Selection.Wall(result.firstWallId),
+                errorMessage = null,
+                statusMessage = "Pared dividida"
+            )
+        }
+    }
+
+    private fun reverseWall() {
+        val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
+        reverseWallUseCase(wallId)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = "Eje de pared invertido"
+            )
+        }
     }
 
     private fun applyWallHeight(mm: Double) {

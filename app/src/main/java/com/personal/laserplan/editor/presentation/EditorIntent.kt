@@ -49,6 +49,8 @@ sealed interface EditorIntent {
     data object EndVertexDrag : EditorIntent
     data object CancelVertexDrag : EditorIntent
     data class ApplyThickness(val mm: Double) : EditorIntent
+    data class SplitWall(val offsetFromStartMm: Double) : EditorIntent
+    data object ReverseWall : EditorIntent
     data class SetWallHeight(val mm: Double) : EditorIntent
     data class SetWallLength(val mm: Double) : EditorIntent
     data class SetWallAngle(val degrees: Double) : EditorIntent

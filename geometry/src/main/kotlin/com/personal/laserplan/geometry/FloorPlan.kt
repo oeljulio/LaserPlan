@@ -332,10 +332,12 @@ object FloorPlan {
 
     /**
      * Divide una pared existente en dos tramos que comparten un vértice,
-     * actualizando huecos y habitaciones de forma atómica.
+     * actualizando huecos, habitaciones y anclas de cota de forma atómica.
      *
      * Rechaza puntos fuera de la pared, divisiones demasiado próximas a los
-     * extremos y cortes que atraviesen un hueco.
+     * extremos y cortes que atraviesen un hueco. Las anclas de pared se migran
+     * al tramo que conserva su punto físico; si el ancla cae exactamente en el
+     * corte no se reasigna y queda huérfana.
      */
     fun splitWall(
         model: GeometryModel,
@@ -369,6 +371,25 @@ object FloorPlan {
         val result = working.splitWall(wallId, vertexId)
         commitWorkingMap(model, snapshot, working.elements)
         return result
+    }
+
+    /**
+     * Invierte el eje de una pared existente conservando su identidad y la
+     * posición física de huecos, habitaciones y anclas de cota.
+     *
+     * La operación es atómica: se ejecuta sobre una copia de trabajo y se
+     * publica en una única transacción validada con [validatePlan]. Si algo
+     * falla, el modelo y su revisión permanecen intactos.
+     */
+    fun reverseWall(
+        model: GeometryModel,
+        wallId: GeometryId
+    ): WallElement {
+        val snapshot = model.snapshot()
+        val working = WorkingPlan(snapshot)
+        val reversed = working.reverseWall(wallId)
+        commitWorkingMap(model, snapshot, working.elements)
+        return reversed
     }
 
     /**

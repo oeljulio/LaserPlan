@@ -611,6 +611,8 @@ fun EditorScreen(
                         onAction = { action ->
                             when (action) {
                                 ContextActionId.DELETE_SELECTION -> requestDelete()
+                                ContextActionId.REVERSE_WALL ->
+                                    onIntent(EditorIntent.ReverseWall)
                                 ContextActionId.FLIP_OPENING_FACE ->
                                     onIntent(EditorIntent.FlipOpeningFace)
                                 ContextActionId.UNDO -> onIntent(EditorIntent.Undo)
@@ -1484,6 +1486,9 @@ private fun WallPanel(
     var startY by remember(wallId, wall.axis.start.y) {
         mutableStateOf(formatNumberInput(wall.axis.start.y))
     }
+    var splitOffset by remember(wallId, wall.lengthMm) {
+        mutableStateOf(formatNumberInput(wall.lengthMm / 2.0))
+    }
 
     Row(
         modifier = Modifier
@@ -1542,6 +1547,18 @@ private fun WallPanel(
             } else {
                 onIntent(EditorIntent.SetWallPosition(px, py))
             }
+        }
+        NumericPropertyField("Dividir en (mm)", splitOffset, { splitOffset = it }) {
+            val value = DecimalInput.parse(splitOffset)
+            if (value == null) {
+                onIntent(EditorIntent.ReportError("Posición inválida"))
+            } else {
+                onIntent(EditorIntent.SplitWall(value))
+            }
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        OutlinedButton(onClick = { onIntent(EditorIntent.ReverseWall) }) {
+            Text("Invertir eje")
         }
         Spacer(modifier = Modifier.width(6.dp))
         OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }

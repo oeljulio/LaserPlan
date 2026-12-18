@@ -402,7 +402,10 @@ class EditorNavigationTest {
             )
         )
         assertEquals(
-            listOf(ContextActionId.DELETE_SELECTION),
+            listOf(
+                ContextActionId.DELETE_SELECTION,
+                ContextActionId.REVERSE_WALL
+            ),
             withWall.actions.map { it.id }
         )
 
