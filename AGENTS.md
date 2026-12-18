@@ -551,6 +551,73 @@ Documentar únicamente hechos comprobados.
 Diferenciar implementado, pendiente y verificado.
 No avanzar de fase con defectos importantes.
 
+## Coordinación, programación y modelos
+
+### 1. Responsabilidades
+DeepSeek (arquitecto jefe de la sesión) es el único coordinador y programador.
+Es el único responsable de:
+- Coordinar y planificar el trabajo.
+- Distribuir y supervisar tareas.
+- Programar y modificar archivos.
+- Aplicar parches, corregir código e integrar resultados.
+- Tomar las decisiones técnicas definitivas.
+
+### 2. Proveedores auxiliares
+DeepSeek puede utilizar a discreción, siempre que aporten valor:
+- NVIDIA Nemotron 3.5 Super VL 120B A12B.
+- GitHub Copilot.
+- Google Gemini.
+- OpenAI Codex.
+- Kilo Auto Free.
+
+Delegar siempre que resulte útil, especialmente:
+- Investigación técnica y documentación.
+- Auditorías arquitectónicas y de código.
+- Análisis de dependencias y compatibilidad.
+- Diseño y revisión de pruebas.
+- Diagnóstico de errores y regresiones.
+- Revisión de cambios.
+- Análisis de GitHub Actions, logs y artefactos.
+- Documentación y evaluación de alternativas.
+
+Nemotron mantiene especial relevancia como auditor técnico independiente.
+
+### 3. Comprobación obligatoria antes de delegar
+Antes de utilizar cualquier modelo auxiliar:
+1. Comprobar que el proveedor está autenticado y operativo.
+2. Verificar que el modelo concreto está disponible y activo.
+3. Comprobar que dispone de cuota gratuita.
+4. Confirmar que la operación no genera costes.
+5. Cuando sea posible, realizar una prueba mínima de respuesta.
+
+No confundir un modelo configurado con uno realmente disponible. Repetir la
+comprobación cuando existan indicios de cambios de disponibilidad, errores de
+autenticación, cuota o conexión.
+
+### 4. Delegación flexible
+- DeepSeek decide qué proveedor utilizar, cuándo y para qué.
+- Los auxiliares pueden fallar, agotar cuota o dejar de estar disponibles en
+  cualquier momento.
+- Si un proveedor falla, omitirlo y continuar con los disponibles.
+- No esperar innecesariamente ni bloquear el trabajo por un auxiliar.
+- Evitar delegaciones redundantes y aprovechar las especialidades de cada
+  modelo.
+- DeepSeek revisa y valida los resultados antes de incorporarlos.
+
+### 5. Restricciones innegociables
+- Ningún auxiliar puede coordinar ni programar.
+- Ningún auxiliar puede modificar archivos, aplicar parches ni integrar
+  cambios.
+- DeepSeek es el único implementador, sin excepciones ni sustitutos.
+- Si DeepSeek no puede implementar por falta de cuota, detener la
+  implementación. Las tareas auxiliares de investigación o auditoría pueden
+  continuar si resulta útil.
+
+### 6. Ejecución
+Objetivo: maximizar la capacidad de investigación, auditoría y verificación
+mediante delegación multimodelo, manteniendo una única autoridad de
+coordinación y programación: DeepSeek.
+
 ## Versiones fijadas inicialmente
 - AGP 9.4.1.
 - Gradle Wrapper 9.6.0.

@@ -136,9 +136,7 @@ import com.personal.laserplan.geometry.edit.SnapCandidate
 import com.personal.laserplan.geometry.edit.SnapKind
 import java.util.Locale
 import kotlin.math.atan2
-import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.roundToLong
 
 @Composable
 fun EditorRoute(viewModel: EditorViewModel) {
@@ -883,7 +881,7 @@ fun EditorScreen(
                     onSelectCategory = { category ->
                         onIntent(EditorIntent.SetToolCategory(category))
                     },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxWidth()
                 )
             } else {
                 state.activeCanvasTool?.let { tool ->
@@ -891,7 +889,7 @@ fun EditorScreen(
                         tool = tool,
                         modality = state.activeCanvasModality,
                         onExit = { onIntent(EditorIntent.ExitTool) },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
@@ -2427,30 +2425,13 @@ private fun drawGrid(
     gridMm: Double,
     gridEnabled: Boolean
 ) {
-    if (!gridEnabled) return
-
-    var stepMm = gridMm
-    var stepPx = viewport.scalePxPerMm * stepMm
-    while (stepPx < 24.0 && stepMm < 1000.0) {
-        stepMm *= 2.0
-        stepPx = viewport.scalePxPerMm * stepMm
-    }
+    val lines = EditorGridRenderPolicy.lines(viewport, gridMm, gridEnabled)
+    if (lines.verticalX.isEmpty() && lines.horizontalY.isEmpty()) return
 
     val bounds = viewport.visibleWorldBounds()
-
-    val startX = (bounds.min.x / stepMm).roundToLong() * stepMm
-    val startY = (bounds.min.y / stepMm).roundToLong() * stepMm
-
-    val endX = max(startX, (bounds.max.x / stepMm).roundToLong() * stepMm)
-    val endY = max(startY, (bounds.max.y / stepMm).roundToLong() * stepMm)
-
     val color = Color(0xFFE0E0E0)
-    val stepLong = stepMm.toLong()
 
-    if (stepLong <= 0) return
-
-    for (x in startX.toLong()..endX.toLong() step stepLong) {
-        val px = x.toDouble()
+    for (px in lines.verticalX) {
         val p1 = viewport.worldToScreen(Point2D(px, bounds.min.y))
         val p2 = viewport.worldToScreen(Point2D(px, bounds.max.y))
         canvas.drawLine(
@@ -2461,8 +2442,7 @@ private fun drawGrid(
         )
     }
 
-    for (y in startY.toLong()..endY.toLong() step stepLong) {
-        val py = y.toDouble()
+    for (py in lines.horizontalY) {
         val p1 = viewport.worldToScreen(Point2D(bounds.min.x, py))
         val p2 = viewport.worldToScreen(Point2D(bounds.max.x, py))
         canvas.drawLine(
