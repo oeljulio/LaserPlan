@@ -1,5 +1,7 @@
 package com.personal.laserplan.editor.application
 
+import com.personal.laserplan.R
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionOrientation
@@ -19,7 +21,7 @@ class CreateDimensionUseCase(
         anchorB: DimensionAnchor,
         orientation: DimensionOrientation,
         offsetMm: Double = DimensionPlan.DEFAULT_OFFSET_MM
-    ): GeometryId = recorder.execute("Crear cota") {
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_create_dimension)) {
         DimensionPlan.create(
             model,
             anchorA,
@@ -38,7 +40,7 @@ class UpdateDimensionOffsetUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(dimensionId: GeometryId, offsetMm: Double) {
-        recorder.execute("Mover cota") {
+        recorder.execute(EditorMessage(R.string.undo_move_dimension)) {
             DimensionPlan.updateOffset(model, dimensionId, offsetMm)
         }
     }
@@ -52,7 +54,7 @@ class UpdateDimensionTierUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(dimensionId: GeometryId, tier: Int) {
-        recorder.execute("Cambiar nivel de cota") {
+        recorder.execute(EditorMessage(R.string.undo_change_dimension_tier)) {
             DimensionPlan.updateTier(model, dimensionId, tier)
         }
     }
@@ -66,7 +68,7 @@ class FlipDimensionSideUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(dimensionId: GeometryId) {
-        recorder.execute("Cambiar lado de cota") {
+        recorder.execute(EditorMessage(R.string.undo_flip_dimension_side)) {
             DimensionPlan.flipSide(model, dimensionId)
         }
     }
@@ -83,7 +85,11 @@ class AddExteriorDimensionsUseCase(
         candidates: List<DimensionElement>,
         replaceGenerated: Boolean
     ): DimensionPlan.ExteriorAddResult = recorder.execute(
-        if (replaceGenerated) "Regenerar cotas exteriores" else "Generar cotas exteriores"
+        if (replaceGenerated) {
+            EditorMessage(R.string.undo_regenerate_exterior_dimensions)
+        } else {
+            EditorMessage(R.string.undo_generate_exterior_dimensions)
+        }
     ) {
         DimensionPlan.addExteriorDimensions(model, candidates, replaceGenerated)
     }

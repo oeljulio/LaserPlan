@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
@@ -536,7 +537,7 @@ class EditorF2Test {
         val start = state().measureStart!!
         val end = state().measureEnd!!
         assertEquals(kotlin.math.hypot(3000.0, 500.0), start.distanceTo(end), 1e-4)
-        assertTrue(state().statusMessage?.contains("Distancia") == true)
+        assertEquals(R.string.status_measure_distance, state().statusMessage?.resId)
         // La medición es temporal: no muta el modelo ni el historial.
         assertTrue(model.snapshot().isEmpty())
         assertFalse(state().canUndo)

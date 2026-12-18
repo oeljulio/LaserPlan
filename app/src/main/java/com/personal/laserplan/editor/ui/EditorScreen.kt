@@ -2,6 +2,9 @@ package com.personal.laserplan.editor.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,7 +13,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,15 +55,28 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -71,7 +87,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.DecimalInput
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.isDimensionMode
@@ -85,6 +103,7 @@ import com.personal.laserplan.editor.navigation.NavigationViewState
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
+import com.personal.laserplan.editor.presentation.wallJoinBannerText
 import com.personal.laserplan.editor.presentation.wallJoinDisplayInfo
 import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
@@ -143,6 +162,12 @@ fun EditorScreen(
     onIntent: (EditorIntent) -> Unit
 ) {
     val textMeasurer = rememberTextMeasurer()
+    val resolveText = rememberEditorMessageResolver()
+    val locale = LocalConfiguration.current.locales[0]
+    val view = LocalView.current
+    val dimensionOrphanLabel = stringResource(R.string.dimension_orphan)
+    val dimensionDegenerateLabel = stringResource(R.string.dimension_degenerate)
+    val wallJoinFallbackBanner = stringResource(R.string.wall_join_fallback_banner)
     var pointerScreen by remember { mutableStateOf<Offset?>(null) }
     var deleteCandidate by remember { mutableStateOf<Selection?>(null) }
     var canvasBounds by remember { mutableStateOf<Rect?>(null) }
@@ -154,11 +179,35 @@ fun EditorScreen(
     val joinGeometry = state.wallJoinResult.geometryOrFallback()
     val joinDisplay = wallJoinDisplayInfo(state.wallJoinResult)
     val joinFailure = joinDisplay.isFallback
+    val joinBanner = wallJoinBannerText(joinDisplay, wallJoinFallbackBanner)
+    val activeToolTitleMessage: EditorMessage? = state.activeCanvasTool?.let { tool ->
+        state.activeCanvasModality?.let { modality ->
+            EditorMessage(R.string.active_tool_title, listOf(tool.label, modality.label))
+        } ?: tool.label
+    }
+    val canvasDescription = resolveText(
+        EditorAccessibility.canvasDescription(activeToolTitleMessage, state.selection)
+    )
+    var previousSelection by remember { mutableStateOf(state.selection) }
+    LaunchedEffect(state.selection) {
+        if (state.selection != previousSelection) {
+            previousSelection = state.selection
+            announceAccessibility(
+                view.context,
+                resolveEditorMessage(
+                    view.context,
+                    EditorAccessibility.selectionMessage(state.selection)
+                )
+            )
+        }
+    }
     val requestDelete: () -> Unit = {
         if (state.selection != Selection.None) {
             deleteCandidate = state.selection
         } else {
-            onIntent(EditorIntent.ReportError("No hay ningún elemento seleccionado"))
+            onIntent(
+                EditorIntent.ReportError(EditorMessage(R.string.error_no_selection))
+            )
         }
     }
     val contextMenuModel = remember(state) {
@@ -178,6 +227,43 @@ fun EditorScreen(
         }
     }
 
+    val escapeHandled: () -> Boolean = {
+        when {
+            state.dimensionExteriorPreview.isNotEmpty() -> {
+                onIntent(EditorIntent.CancelExteriorDimensionsPreview)
+                true
+            }
+            state.dragDimensionId != null -> {
+                onIntent(EditorIntent.CancelDimensionDrag)
+                true
+            }
+            state.isDraftActive -> {
+                onIntent(EditorIntent.CancelDraft)
+                true
+            }
+            state.roomCreationPreview != null -> {
+                onIntent(EditorIntent.CancelRoomCreation)
+                true
+            }
+            state.mode != EditorMode.SELECT -> {
+                onIntent(EditorIntent.ExitTool)
+                true
+            }
+            state.selectedListingToolId != null -> {
+                onIntent(EditorIntent.CloseListing)
+                true
+            }
+            state.isContextMenuOpen -> {
+                onIntent(EditorIntent.CloseMenu)
+                true
+            }
+            state.selection != Selection.None -> {
+                onIntent(EditorIntent.SetSelection(Selection.None))
+                true
+            }
+            else -> false
+        }
+    }
     BackHandler(
         enabled = state.isDraftActive ||
             state.roomCreationPreview != null ||
@@ -187,17 +273,7 @@ fun EditorScreen(
             state.selectedListingToolId != null ||
             state.isContextMenuOpen
     ) {
-        when {
-            state.dimensionExteriorPreview.isNotEmpty() ->
-                onIntent(EditorIntent.CancelExteriorDimensionsPreview)
-            state.dragDimensionId != null ->
-                onIntent(EditorIntent.CancelDimensionDrag)
-            state.isDraftActive -> onIntent(EditorIntent.CancelDraft)
-            state.roomCreationPreview != null -> onIntent(EditorIntent.CancelRoomCreation)
-            state.mode != EditorMode.SELECT -> onIntent(EditorIntent.ExitTool)
-            state.selectedListingToolId != null -> onIntent(EditorIntent.CloseListing)
-            else -> onIntent(EditorIntent.CloseMenu)
-        }
+        if (escapeHandled()) return@BackHandler
     }
 
     Column(
@@ -230,6 +306,41 @@ fun EditorScreen(
                         )
                     }
                     .onGloballyPositioned { canvasBounds = it.boundsInRoot() }
+                    .semantics { contentDescription = canvasDescription }
+                    .onKeyEvent { keyEvent ->
+                        if (keyEvent.type != KeyEventType.KeyDown) {
+                            return@onKeyEvent false
+                        }
+                        when (val action = EditorKeyboardShortcuts.actionForKey(keyEvent.key)) {
+                            null -> false
+                            is EditorKeyboardAction.Pan -> {
+                                onIntent(EditorIntent.Pan(action.dxPx, action.dyPx))
+                                true
+                            }
+                            is EditorKeyboardAction.Zoom -> {
+                                onIntent(
+                                    EditorIntent.Zoom(
+                                        action.factor,
+                                        ScreenPoint(
+                                            state.viewport.widthPx / 2,
+                                            state.viewport.heightPx / 2
+                                        )
+                                    )
+                                )
+                                true
+                            }
+                            EditorKeyboardAction.CancelOrExit -> escapeHandled()
+                            EditorKeyboardAction.DeleteSelection -> {
+                                if (state.selection != Selection.None) {
+                                    requestDelete()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                        }
+                    }
+                    .focusable()
                     // Cambiar de modo (p. ej. Salir de una herramienta) cancela
                     // el gesto activo para que no pueda confirmar geometría.
                     .pointerInput(state.mode) {
@@ -491,16 +602,45 @@ fun EditorScreen(
                 drawOpenings(this, viewport, modelSnapshot)
                 drawCircles(this, viewport, modelSnapshot)
                 drawGeometricPrimitives(this, viewport, modelSnapshot)
-                drawDimensions(this, viewport, modelSnapshot, state, textMeasurer)
+                drawDimensions(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    state,
+                    textMeasurer,
+                    dimensionOrphanLabel,
+                    dimensionDegenerateLabel,
+                    locale
+                )
                 drawVertices(this, viewport, modelSnapshot, state.dragPreviewPosition, state.dragVertexId)
                 drawReferences(this, viewport, modelSnapshot, state, joinGeometry)
-                drawDraftPreview(this, viewport, state, textMeasurer)
-                drawMeasurePreview(this, viewport, state, textMeasurer)
-                drawIntersectionMarkers(this, viewport, state.previewIntersections, textMeasurer)
-                drawSnapIndicators(this, viewport, modelSnapshot, state, textMeasurer)
+                drawDraftPreview(this, viewport, state, textMeasurer, resolveText)
+                drawMeasurePreview(this, viewport, state, textMeasurer, resolveText)
+                drawIntersectionMarkers(
+                    this,
+                    viewport,
+                    state.previewIntersections,
+                    textMeasurer,
+                    resolveText
+                )
+                drawSnapIndicators(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    state,
+                    textMeasurer,
+                    resolveText
+                )
                 drawSelectionHighlight(this, viewport, modelSnapshot, state.selection, joinGeometry)
                 drawGrips(this, viewport, modelSnapshot, state)
-                drawLabels(this, viewport, modelSnapshot, textMeasurer, state.roomListings)
+                drawLabels(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    textMeasurer,
+                    resolveText,
+                    state.roomListings
+                )
             }
 
             // Lupa táctil durante dibujo o arrastre de vértice.
@@ -548,7 +688,10 @@ fun EditorScreen(
                         loupeViewport,
                         state.planSnapshot,
                         state,
-                        textMeasurer
+                        textMeasurer,
+                        dimensionOrphanLabel,
+                        dimensionDegenerateLabel,
+                        locale
                     )
                     drawVertices(
                         this,
@@ -564,19 +707,21 @@ fun EditorScreen(
                         state,
                         joinGeometry
                     )
-                    drawDraftPreview(this, loupeViewport, state, textMeasurer)
+                    drawDraftPreview(this, loupeViewport, state, textMeasurer, resolveText)
                     drawIntersectionMarkers(
                         this,
                         loupeViewport,
                         state.previewIntersections,
-                        textMeasurer
+                        textMeasurer,
+                        resolveText
                     )
                     drawSnapIndicators(
                         this,
                         loupeViewport,
                         state.planSnapshot,
                         state,
-                        textMeasurer
+                        textMeasurer,
+                        resolveText
                     )
                 }
             }
@@ -626,7 +771,7 @@ fun EditorScreen(
 
             state.errorMessage?.let { msg ->
                 EditorErrorBanner(
-                    message = msg,
+                    message = resolveText(msg),
                     detail = state.errorDetail,
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -635,6 +780,7 @@ fun EditorScreen(
             }
 
             state.statusMessage?.let { msg ->
+                val statusText = resolveText(msg)
                 Box(
                     modifier = Modifier
                         .padding(16.dp)
@@ -642,11 +788,23 @@ fun EditorScreen(
                         .padding(8.dp)
                         .align(Alignment.TopCenter)
                 ) {
-                    Text(text = msg, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = statusText,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        }
+                    )
                 }
             }
 
             if (state.unresolvedDimensionIds.isNotEmpty()) {
+                val count = state.unresolvedDimensionIds.size
+                val warningText = pluralStringResource(
+                    R.plurals.unresolved_dimensions_warning,
+                    count,
+                    count
+                )
                 Box(
                     modifier = Modifier
                         .padding(16.dp)
@@ -656,32 +814,42 @@ fun EditorScreen(
                         )
                         .padding(8.dp)
                         .align(Alignment.TopEnd)
-                        .semantics {
-                            contentDescription =
-                                "Aviso: ${state.unresolvedDimensionIds.size} cota o cotas con ancla perdida o inválida"
+                        .clearAndSetSemantics {
+                            contentDescription = warningText
                         }
                 ) {
                     Text(
-                        text = "⚠ ${state.unresolvedDimensionIds.size} cota(s) con ancla perdida",
+                        text = warningText,
                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                         fontSize = 12.sp
                     )
                 }
             }
 
-            joinDisplay.banner?.let { message ->
+            joinBanner?.let { message ->
+                val bannerBackground = if (joinFailure) {
+                    MaterialTheme.colorScheme.errorContainer
+                } else {
+                    MaterialTheme.colorScheme.tertiaryContainer
+                }
+                val bannerContent = if (joinFailure) {
+                    MaterialTheme.colorScheme.onErrorContainer
+                } else {
+                    MaterialTheme.colorScheme.onTertiaryContainer
+                }
                 Box(
                     modifier = Modifier
                         .padding(16.dp)
-                        .background(
-                            if (joinFailure) Color(0x80FF0000) else Color(0x80FFC107)
-                        )
+                        .background(bannerBackground, RoundedCornerShape(8.dp))
                         .padding(8.dp)
                         .align(Alignment.BottomStart)
                 ) {
                     Text(
                         text = message,
-                        color = if (joinFailure) Color.Red else Color(0xFF5D4037)
+                        color = bannerContent,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Polite
+                        }
                     )
                 }
             }
@@ -699,14 +867,14 @@ fun EditorScreen(
         }
 
         HorizontalDivider()
-        // Ranura fija de 52 dp: barra inferior cuando el chrome está visible o
-        // HUD de herramienta activa cuando el chrome se oculta. Mantener la
-        // ranura estable evita que el Canvas cambie de tamaño y que el
-        // viewport/borrador salten al activar o salir de una herramienta.
+        // Ranura de mínimo 52 dp: barra inferior cuando el chrome está visible
+        // o HUD de herramienta activa cuando el chrome se oculta. El mínimo
+        // mantiene estable el Canvas con tamaño de fuente normal y permite
+        // crecer con escalado de fuente sin recortar etiquetas.
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp),
+                .heightIn(min = 52.dp),
             contentAlignment = Alignment.Center
         ) {
             if (state.isNavigationChromeVisible) {
@@ -733,25 +901,49 @@ fun EditorScreen(
     deleteCandidate?.let { candidate ->
         AlertDialog(
             onDismissRequest = { deleteCandidate = null },
-            title = { Text("Eliminar elemento") },
+            title = { Text(stringResource(R.string.delete_dialog_title)) },
             text = {
-                Text("¿Seguro que desea eliminar el elemento seleccionado? La acción se puede deshacer.")
+                Text(stringResource(R.string.delete_dialog_message))
             },
             confirmButton = {
                 TextButton(onClick = {
                     deleteCandidate = null
                     onIntent(EditorIntent.DeleteSelected)
                 }) {
-                    Text("Eliminar")
+                    Text(stringResource(R.string.action_delete))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
-                    Text("Cancelar")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         )
     }
+}
+
+@Suppress("DEPRECATION")
+private fun announceAccessibility(
+    context: android.content.Context,
+    text: String
+) {
+    val manager = context.getSystemService(
+        android.view.accessibility.AccessibilityManager::class.java
+    ) ?: return
+    if (!manager.isEnabled) return
+    val event = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        android.view.accessibility.AccessibilityEvent(
+            android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT
+        )
+    } else {
+        android.view.accessibility.AccessibilityEvent.obtain(
+            android.view.accessibility.AccessibilityEvent.TYPE_ANNOUNCEMENT
+        )
+    }
+    event.className = "android.view.View"
+    event.packageName = context.packageName
+    event.text.add(text)
+    manager.sendAccessibilityEvent(event)
 }
 
 private fun findDraggableDimensionGrip(
@@ -806,33 +998,38 @@ private fun findDraggableVertexGrip(
     return bestId
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ToolIconButton(
     symbol: String,
     label: String,
     selected: Boolean = false,
     enabled: Boolean = true,
+    stateDescription: String? = null,
     onClick: () -> Unit,
     onLongPress: () -> Unit = {}
 ) {
-    val latestEnabled by rememberUpdatedState(enabled)
-    val latestOnClick by rememberUpdatedState(onClick)
-    val latestOnLongPress by rememberUpdatedState(onLongPress)
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
             .background(
                 if (selected) MaterialTheme.colorScheme.primaryContainer
                 else Color.Transparent,
                 RoundedCornerShape(8.dp)
             )
-            .semantics { contentDescription = label }
-            .pointerInput(label) {
-                detectTapGestures(
-                    onTap = { if (latestEnabled) latestOnClick() },
-                    onLongPress = { if (latestEnabled) latestOnLongPress() }
-                )
-            },
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                if (selected) this.selected = true
+                if (!enabled) disabled()
+                if (stateDescription != null) this.stateDescription = stateDescription
+            }
+            .combinedClickable(
+                enabled = enabled,
+                role = Role.Button,
+                onLongClickLabel = label,
+                onClick = { if (enabled) onClick() },
+                onLongClick = { if (enabled) onLongPress() }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -854,6 +1051,27 @@ private fun TopBar(
     onIntent: (EditorIntent) -> Unit
 ) {
     var tooltip by remember { mutableStateOf<String?>(null) }
+    val undoLabelMessage = state.undoLabel
+    val undoLabelText = if (undoLabelMessage != null) {
+        stringResource(R.string.action_undo_with_label, editorMessageText(undoLabelMessage))
+    } else {
+        stringResource(R.string.action_undo)
+    }
+    val redoLabelMessage = state.redoLabel
+    val redoLabelText = if (redoLabelMessage != null) {
+        stringResource(R.string.action_redo_with_label, editorMessageText(redoLabelMessage))
+    } else {
+        stringResource(R.string.action_redo)
+    }
+    val zoomOutLabel = stringResource(R.string.editor_zoom_out)
+    val zoomInLabel = stringResource(R.string.editor_zoom_in)
+    val fitToContentLabel = stringResource(R.string.editor_fit_to_content)
+    val gridLabel = stringResource(
+        if (state.gridEnabled) R.string.editor_hide_grid else R.string.editor_show_grid
+    )
+    val gridStateDescription = stringResource(
+        if (state.gridEnabled) R.string.editor_grid_state_on else R.string.editor_grid_state_off
+    )
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
@@ -863,26 +1081,22 @@ private fun TopBar(
         ) {
             ToolIconButton(
                 symbol = "↶",
-                label = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer",
+                label = undoLabelText,
                 enabled = state.canUndo,
                 onClick = { onIntent(EditorIntent.Undo) },
-                onLongPress = {
-                    tooltip = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer"
-                }
+                onLongPress = { tooltip = undoLabelText }
             )
             ToolIconButton(
                 symbol = "↷",
-                label = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer",
+                label = redoLabelText,
                 enabled = state.canRedo,
                 onClick = { onIntent(EditorIntent.Redo) },
-                onLongPress = {
-                    tooltip = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer"
-                }
+                onLongPress = { tooltip = redoLabelText }
             )
             Spacer(modifier = Modifier.weight(1f))
             ToolIconButton(
                 symbol = "−",
-                label = "Alejar",
+                label = zoomOutLabel,
                 onClick = {
                     val focus = ScreenPoint(
                         state.viewport.widthPx / 2,
@@ -890,11 +1104,11 @@ private fun TopBar(
                     )
                     onIntent(EditorIntent.Zoom(0.8, focus))
                 },
-                onLongPress = { tooltip = "Alejar" }
+                onLongPress = { tooltip = zoomOutLabel }
             )
             ToolIconButton(
                 symbol = "+",
-                label = "Acercar",
+                label = zoomInLabel,
                 onClick = {
                     val focus = ScreenPoint(
                         state.viewport.widthPx / 2,
@@ -902,24 +1116,23 @@ private fun TopBar(
                     )
                     onIntent(EditorIntent.Zoom(1.2, focus))
                 },
-                onLongPress = { tooltip = "Acercar" }
+                onLongPress = { tooltip = zoomInLabel }
             )
             ToolIconButton(
                 symbol = "⤢",
-                label = "Ajustar vista al contenido",
+                label = fitToContentLabel,
                 onClick = { onIntent(EditorIntent.FitToContent) },
-                onLongPress = { tooltip = "Ajustar vista al contenido" }
+                onLongPress = { tooltip = fitToContentLabel }
             )
             ToolIconButton(
                 symbol = if (state.gridEnabled) "▦" else "▢",
-                label = if (state.gridEnabled) "Ocultar rejilla" else "Mostrar rejilla",
+                label = gridLabel,
                 selected = state.gridEnabled,
+                stateDescription = gridStateDescription,
                 onClick = {
                     onIntent(EditorIntent.SetGrid(!state.gridEnabled, state.gridMm))
                 },
-                onLongPress = {
-                    tooltip = if (state.gridEnabled) "Ocultar rejilla" else "Mostrar rejilla"
-                }
+                onLongPress = { tooltip = gridLabel }
             )
         }
         tooltip?.let { label ->
@@ -949,13 +1162,25 @@ private fun ActiveToolHud(
     onExit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val title = modality?.label?.let { "${tool.label} · $it" } ?: tool.label
-    val description = modality?.description ?: tool.description
+    val titleMessage = if (modality != null) {
+        EditorMessage(R.string.active_tool_title, listOf(tool.label, modality.label))
+    } else {
+        tool.label
+    }
+    val descriptionMessage = modality?.description ?: tool.description
+    val title = editorMessageText(titleMessage)
+    val description = editorMessageText(descriptionMessage)
+    val accessibilityDescription = editorMessageText(
+        EditorAccessibility.activeToolDescription(titleMessage, descriptionMessage)
+    )
     Row(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(horizontal = 8.dp, vertical = 2.dp)
-            .semantics { contentDescription = "Herramienta activa: $title. $description" },
+            .semantics {
+                contentDescription = accessibilityDescription
+                liveRegion = LiveRegionMode.Polite
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -974,13 +1199,13 @@ private fun ActiveToolHud(
         )
         OutlinedButton(
             onClick = onExit,
-            modifier = Modifier.height(48.dp),
+            modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(
                 horizontal = 10.dp,
                 vertical = 4.dp
             )
         ) {
-            Text("Salir", fontSize = 11.sp)
+            Text(stringResource(R.string.action_exit), fontSize = 11.sp)
         }
     }
 }
@@ -993,6 +1218,9 @@ private fun EditorErrorBanner(
 ) {
     var detailsExpanded by remember(message, detail) { mutableStateOf(false) }
     val hasDetails = !detail.isNullOrBlank() && detail != message
+    val bannerDescription = stringResource(R.string.error_banner_content_description, message)
+    val showDetailsLabel = stringResource(R.string.error_show_details)
+    val hideDetailsLabel = stringResource(R.string.error_hide_details)
     Column(
         modifier = modifier
             .widthIn(max = 360.dp)
@@ -1007,7 +1235,7 @@ private fun EditorErrorBanner(
             )
             .padding(12.dp)
             .semantics {
-                contentDescription = "Error: $message"
+                contentDescription = bannerDescription
                 liveRegion = LiveRegionMode.Assertive
             }
     ) {
@@ -1029,10 +1257,11 @@ private fun EditorErrorBanner(
         if (hasDetails) {
             TextButton(
                 onClick = { detailsExpanded = !detailsExpanded },
+                modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
             ) {
                 Text(
-                    text = if (detailsExpanded) "Ocultar detalles" else "Ver detalles",
+                    text = if (detailsExpanded) hideDetailsLabel else showDetailsLabel,
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     fontSize = 11.sp
                 )
@@ -1139,27 +1368,27 @@ private fun DimensionToolPanel(
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Acotación", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.dimension_tool_title), fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(6.dp))
         Button(
             onClick = { onIntent(EditorIntent.PreviewExteriorDimensions(false)) }
         ) {
-            Text("Cotas exteriores")
+            Text(stringResource(R.string.dimension_exterior_button))
         }
         if (hasGenerated) {
             Spacer(modifier = Modifier.width(4.dp))
             OutlinedButton(
                 onClick = { onIntent(EditorIntent.PreviewExteriorDimensions(true)) }
             ) {
-                Text("Regenerar")
+                Text(stringResource(R.string.action_regenerate))
             }
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = if (state.dimensionAnchorA == null) {
-                "Toque dos anclas: vértice, pared o borde de hueco"
+                stringResource(R.string.dimension_exterior_hint)
             } else {
-                "Toque el segundo ancla"
+                stringResource(R.string.dimension_second_anchor_hint)
             },
             fontSize = 11.sp,
             maxLines = 1,
@@ -1180,19 +1409,28 @@ private fun ExteriorDimensionPreviewPanel(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Cotas exteriores: ${state.dimensionExteriorPreview.size}" +
-                if (state.dimensionExteriorPreviewReplaceGenerated) " (reemplazar)" else "",
+            text = if (state.dimensionExteriorPreviewReplaceGenerated) {
+                stringResource(
+                    R.string.dimension_exterior_preview_replace,
+                    state.dimensionExteriorPreview.size
+                )
+            } else {
+                stringResource(
+                    R.string.dimension_exterior_preview,
+                    state.dimensionExteriorPreview.size
+                )
+            },
             fontWeight = FontWeight.Bold
         )
         Spacer(modifier = Modifier.width(6.dp))
         Button(onClick = { onIntent(EditorIntent.ConfirmExteriorDimensions) }) {
-            Text("Confirmar")
+            Text(stringResource(R.string.action_confirm))
         }
         Spacer(modifier = Modifier.width(4.dp))
         OutlinedButton(
             onClick = { onIntent(EditorIntent.CancelExteriorDimensionsPreview) }
         ) {
-            Text("Cancelar")
+            Text(stringResource(R.string.action_cancel))
         }
     }
 }
@@ -1214,9 +1452,11 @@ private fun DimensionPanel(
     }
     val ok = resolution.status == DimensionResolutionStatus.OK
     val valueLabel = if (ok) {
-        "${EditorDimensionRenderPolicy.formatValueMm(resolution.valueMm ?: 0.0)} mm"
+        stringResource(R.string.label_mm_decimal, resolution.valueMm ?: 0.0)
     } else {
-        "Ancla perdida" + (resolution.reason?.let { " ($it)" } ?: "")
+        resolution.reason?.let {
+            stringResource(R.string.dimension_orphan_with_reason, it)
+        } ?: stringResource(R.string.dimension_orphan)
     }
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1225,7 +1465,7 @@ private fun DimensionPanel(
                 .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Cota", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.dimension_title), fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = valueLabel,
@@ -1240,13 +1480,13 @@ private fun DimensionPanel(
             )
             if (dimension.generated) {
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Automática", fontSize = 11.sp)
+                Text(stringResource(R.string.dimension_automatic), fontSize = 11.sp)
             }
             Spacer(modifier = Modifier.width(6.dp))
-            NumericPropertyField("Offset (mm)", offsetText, { offsetText = it }) {
+            NumericPropertyField(stringResource(R.string.field_offset_mm), offsetText, { offsetText = it }) {
                 val value = DecimalInput.parse(offsetText)
                 if (value == null) {
-                    onIntent(EditorIntent.ReportError("Offset inválido"))
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_offset)))
                 } else {
                     onIntent(EditorIntent.SetDimensionOffset(value))
                 }
@@ -1255,7 +1495,7 @@ private fun DimensionPanel(
                 OutlinedTextField(
                     value = tierText,
                     onValueChange = { tierText = it },
-                    label = { Text("Nivel", fontSize = 10.sp) },
+                    label = { Text(stringResource(R.string.field_tier), fontSize = 10.sp) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.width(80.dp)
@@ -1263,26 +1503,26 @@ private fun DimensionPanel(
                 TextButton(onClick = {
                     val tier = tierText.trim().toIntOrNull()
                     if (tier == null) {
-                        onIntent(EditorIntent.ReportError("Nivel inválido"))
+                        onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_tier)))
                     } else {
                         onIntent(EditorIntent.SetDimensionTier(tier))
                     }
                 }) {
-                    Text("Aplicar", fontSize = 10.sp)
+                    Text(stringResource(R.string.action_apply), fontSize = 10.sp)
                 }
             }
             Spacer(modifier = Modifier.width(6.dp))
             OutlinedButton(onClick = { onIntent(EditorIntent.FlipDimensionSide) }) {
-                Text("Invertir lado")
+                Text(stringResource(R.string.dimension_flip_side))
             }
             Spacer(modifier = Modifier.width(6.dp))
             OutlinedButton(onClick = onRequestDelete) {
-                Text("Eliminar")
+                Text(stringResource(R.string.action_delete))
             }
         }
         if (!ok) {
             Text(
-                text = "Cota sin ancla válida: elimínela o recree los elementos y vuelva a acotar. No se muestra un valor inventado.",
+                text = stringResource(R.string.dimension_invalid_help),
                 color = MaterialTheme.colorScheme.error,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1302,11 +1542,11 @@ private fun DraftPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val title = when (state.mode) {
-                EditorMode.RECTANGLE -> "Pared rectangular"
-                EditorMode.GEOMETRY_RECTANGLE -> "Rectángulo geométrico"
-                EditorMode.LINE -> "Línea"
-                EditorMode.CIRCLE -> "Círculo"
-                else -> "Borrador"
+                EditorMode.RECTANGLE -> stringResource(R.string.draft_title_wall_rectangle)
+                EditorMode.GEOMETRY_RECTANGLE -> stringResource(R.string.draft_title_geometry_rectangle)
+                EditorMode.LINE -> stringResource(R.string.draft_title_line)
+                EditorMode.CIRCLE -> stringResource(R.string.draft_title_circle)
+                else -> stringResource(R.string.draft_title_default)
             }
             Text(title, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.weight(1f))
@@ -1315,7 +1555,7 @@ private fun DraftPanel(
                 OutlinedTextField(
                     value = state.draftLengthText,
                     onValueChange = { onIntent(EditorIntent.SetDraftLengthText(it)) },
-                    label = { Text("Longitud (mm)") },
+                    label = { Text(stringResource(R.string.field_length_mm)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.width(120.dp)
@@ -1324,7 +1564,7 @@ private fun DraftPanel(
                 OutlinedTextField(
                     value = state.draftAngleText,
                     onValueChange = { onIntent(EditorIntent.SetDraftAngleText(it)) },
-                    label = { Text("Ángulo (°)") },
+                    label = { Text(stringResource(R.string.field_angle_deg)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.width(96.dp)
@@ -1332,7 +1572,11 @@ private fun DraftPanel(
                 Spacer(modifier = Modifier.width(6.dp))
                 OutlinedButton(onClick = { onIntent(EditorIntent.ToggleOrtho) }) {
                     Text(
-                        if (state.orthoEnabled) "Orto 45°" else "Orto",
+                        if (state.orthoEnabled) {
+                            stringResource(R.string.ortho_45)
+                        } else {
+                            stringResource(R.string.ortho)
+                        },
                         fontSize = 11.sp
                     )
                 }
@@ -1346,29 +1590,26 @@ private fun DraftPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(onClick = { onIntent(EditorIntent.ConfirmDraft) }) {
-                Text("Crear")
+                Text(stringResource(R.string.action_create))
             }
             Spacer(modifier = Modifier.width(6.dp))
             OutlinedButton(onClick = { onIntent(EditorIntent.CancelDraft) }) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
             Spacer(modifier = Modifier.width(10.dp))
-            val draftLabel = state.draftCurrent?.let { current ->
-                val start = state.wallChainStart
-                if (start != null) {
-                    val length = start.distanceTo(current)
-                    val angle = Math.toDegrees(
-                        kotlin.math.atan2(current.y - start.y, current.x - start.x)
+            val draftCurrent = state.draftCurrent
+            val draftStart = state.wallChainStart
+            val draftLabel = if (draftCurrent != null && draftStart != null) {
+                val length = draftStart.distanceTo(draftCurrent)
+                val angle = Math.toDegrees(
+                    kotlin.math.atan2(
+                        draftCurrent.y - draftStart.y,
+                        draftCurrent.x - draftStart.x
                     )
-                    String.format(
-                        Locale.ROOT,
-                        "%.1f mm · %.1f°",
-                        length,
-                        angle
-                    )
-                } else {
-                    null
-                }
+                )
+                stringResource(R.string.draft_readout, length, angle)
+            } else {
+                null
             }
             if (draftLabel != null) {
                 Text(
@@ -1385,9 +1626,12 @@ private fun DraftPanel(
 
 private fun formatNumberInput(value: Double): String {
     if (!value.isFinite()) return ""
-    val text = String.format(Locale.ROOT, "%.4f", value)
+    val locale = Locale.getDefault()
+    val decimalSeparator = java.text.DecimalFormatSymbols.getInstance(locale)
+        .decimalSeparator
+    val text = String.format(locale, "%.4f", value)
         .trimEnd('0')
-        .trimEnd('.')
+        .trimEnd(decimalSeparator)
     return if (text == "-0") "0" else text
 }
 
@@ -1407,8 +1651,11 @@ private fun NumericPropertyField(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.width(124.dp)
         )
-        TextButton(onClick = onApply) {
-            Text("Aplicar", fontSize = 10.sp)
+        TextButton(
+            onClick = onApply,
+            modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+        ) {
+            Text(stringResource(R.string.action_apply), fontSize = 10.sp)
         }
     }
 }
@@ -1431,7 +1678,7 @@ private fun VertexPanel(
         val px = DecimalInput.parse(x)
         val py = DecimalInput.parse(y)
         if (px == null || py == null) {
-            onIntent(EditorIntent.ReportError("Coordenadas inválidas"))
+            onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_coordinates)))
         } else {
             onIntent(EditorIntent.MoveSelectedVertex(px, py))
         }
@@ -1443,12 +1690,12 @@ private fun VertexPanel(
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Vértice", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.vertex_title), fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(8.dp))
-        NumericPropertyField("X (mm)", x, { x = it }, apply)
-        NumericPropertyField("Y (mm)", y, { y = it }, apply)
+        NumericPropertyField(stringResource(R.string.field_x_mm), x, { x = it }, apply)
+        NumericPropertyField(stringResource(R.string.field_y_mm), y, { y = it }, apply)
         Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1496,72 +1743,72 @@ private fun WallPanel(
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Pared", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.wall_title), fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(6.dp))
-        NumericPropertyField("Longitud (mm)", length, { length = it }) {
+        NumericPropertyField(stringResource(R.string.field_length_mm), length, { length = it }) {
             val value = DecimalInput.parse(length)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Longitud inválida"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_length)))
             } else {
                 onIntent(EditorIntent.SetWallLength(value))
             }
         }
-        NumericPropertyField("Espesor (mm)", thickness, { thickness = it }) {
+        NumericPropertyField(stringResource(R.string.field_thickness_mm), thickness, { thickness = it }) {
             val value = DecimalInput.parse(thickness)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Espesor inválido"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_thickness)))
             } else {
                 onIntent(EditorIntent.ApplyThickness(value))
             }
         }
-        NumericPropertyField("Altura (mm)", height, { height = it }) {
+        NumericPropertyField(stringResource(R.string.field_height_mm), height, { height = it }) {
             val value = DecimalInput.parse(height)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Altura inválida"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_height)))
             } else {
                 onIntent(EditorIntent.SetWallHeight(value))
             }
         }
-        NumericPropertyField("Ángulo (°)", angle, { angle = it }) {
+        NumericPropertyField(stringResource(R.string.field_angle_deg), angle, { angle = it }) {
             val value = DecimalInput.parse(angle)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Ángulo inválido"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_angle)))
             } else {
                 onIntent(EditorIntent.SetWallAngle(value))
             }
         }
-        NumericPropertyField("Inicio X (mm)", startX, { startX = it }) {
+        NumericPropertyField(stringResource(R.string.field_start_x_mm), startX, { startX = it }) {
             val px = DecimalInput.parse(startX)
             val py = DecimalInput.parse(startY)
             if (px == null || py == null) {
-                onIntent(EditorIntent.ReportError("Posición inválida"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
             } else {
                 onIntent(EditorIntent.SetWallPosition(px, py))
             }
         }
-        NumericPropertyField("Inicio Y (mm)", startY, { startY = it }) {
+        NumericPropertyField(stringResource(R.string.field_start_y_mm), startY, { startY = it }) {
             val px = DecimalInput.parse(startX)
             val py = DecimalInput.parse(startY)
             if (px == null || py == null) {
-                onIntent(EditorIntent.ReportError("Posición inválida"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
             } else {
                 onIntent(EditorIntent.SetWallPosition(px, py))
             }
         }
-        NumericPropertyField("Dividir en (mm)", splitOffset, { splitOffset = it }) {
+        NumericPropertyField(stringResource(R.string.field_split_at_mm), splitOffset, { splitOffset = it }) {
             val value = DecimalInput.parse(splitOffset)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Posición inválida"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
             } else {
                 onIntent(EditorIntent.SplitWall(value))
             }
         }
         Spacer(modifier = Modifier.width(6.dp))
         OutlinedButton(onClick = { onIntent(EditorIntent.ReverseWall) }) {
-            Text("Invertir eje")
+            Text(stringResource(R.string.wall_reverse_axis))
         }
         Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1583,9 +1830,12 @@ private fun OpeningPanel(
         mutableStateOf(formatNumberInput(opening.offsetFromStartMm))
     }
     val typeLabel = when (opening.type) {
-        com.personal.laserplan.geometry.OpeningType.DOOR -> "Puerta"
-        com.personal.laserplan.geometry.OpeningType.WINDOW -> "Ventana"
-        com.personal.laserplan.geometry.OpeningType.PASSAGE -> "Paso"
+        com.personal.laserplan.geometry.OpeningType.DOOR ->
+            stringResource(R.string.opening_door)
+        com.personal.laserplan.geometry.OpeningType.WINDOW ->
+            stringResource(R.string.opening_window)
+        com.personal.laserplan.geometry.OpeningType.PASSAGE ->
+            stringResource(R.string.opening_passage)
     }
 
     Row(
@@ -1596,36 +1846,36 @@ private fun OpeningPanel(
     ) {
         Text(typeLabel, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(6.dp))
-        NumericPropertyField("Ancho (mm)", width, { width = it }) {
+        NumericPropertyField(stringResource(R.string.field_width_mm), width, { width = it }) {
             val value = DecimalInput.parse(width)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Ancho inválido"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_width)))
             } else {
                 onIntent(EditorIntent.ApplyOpeningWidth(value))
             }
         }
-        NumericPropertyField("Alto (mm)", height, { height = it }) {
+        NumericPropertyField(stringResource(R.string.field_height_mm), height, { height = it }) {
             val value = DecimalInput.parse(height)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Alto inválido"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_height)))
             } else {
                 onIntent(EditorIntent.ApplyOpeningHeight(value))
             }
         }
-        NumericPropertyField("Posición (mm)", offset, { offset = it }) {
+        NumericPropertyField(stringResource(R.string.field_position_mm), offset, { offset = it }) {
             val value = DecimalInput.parse(offset)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Posición inválida"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
             } else {
                 onIntent(EditorIntent.SetOpeningOffset(value))
             }
         }
         Spacer(modifier = Modifier.width(6.dp))
         OutlinedButton(onClick = { onIntent(EditorIntent.FlipOpeningFace) }) {
-            Text("Invertir cara")
+            Text(stringResource(R.string.opening_flip_face))
         }
         Spacer(modifier = Modifier.width(4.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1647,12 +1897,12 @@ private fun RoomPanel(
                 .horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Habitación", fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.room_title), fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.width(6.dp))
             OutlinedTextField(
                 value = number,
                 onValueChange = { number = it },
-                label = { Text("Número") },
+                label = { Text(stringResource(R.string.field_number)) },
                 singleLine = true,
                 modifier = Modifier.width(90.dp)
             )
@@ -1660,7 +1910,7 @@ private fun RoomPanel(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nombre") },
+                label = { Text(stringResource(R.string.field_name)) },
                 singleLine = true,
                 modifier = Modifier.width(150.dp)
             )
@@ -1668,14 +1918,13 @@ private fun RoomPanel(
             TextButton(onClick = {
                 onIntent(EditorIntent.UpdateRoom(room.id, number, name))
             }) {
-                Text("Guardar")
+                Text(stringResource(R.string.action_save))
             }
-            OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+            OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
         }
         Text(
-            text = String.format(
-                Locale.ROOT,
-                "Superficie: %.2f m² · Perímetro: %.2f m",
+            text = stringResource(
+                R.string.room_metrics,
                 room.areaM2(),
                 room.perimeterM()
             ),
@@ -1695,9 +1944,8 @@ private fun RoomCreationPanel(
     var name by remember(preview) { mutableStateOf("") }
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = String.format(
-                Locale.ROOT,
-                "Nueva habitación · Superficie: %.2f m² · Perímetro: %.2f m",
+            text = stringResource(
+                R.string.room_creation_metrics,
                 preview.areaM2(),
                 preview.perimeterM()
             ),
@@ -1713,7 +1961,7 @@ private fun RoomCreationPanel(
             OutlinedTextField(
                 value = number,
                 onValueChange = { number = it },
-                label = { Text("Número (opcional)") },
+                label = { Text(stringResource(R.string.field_optional_number)) },
                 singleLine = true,
                 modifier = Modifier.width(130.dp)
             )
@@ -1721,7 +1969,7 @@ private fun RoomCreationPanel(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nombre (opcional)") },
+                label = { Text(stringResource(R.string.field_optional_name)) },
                 singleLine = true,
                 modifier = Modifier.width(160.dp)
             )
@@ -1729,11 +1977,11 @@ private fun RoomCreationPanel(
             Button(onClick = {
                 onIntent(EditorIntent.ConfirmRoomCreation(number, name))
             }) {
-                Text("Confirmar")
+                Text(stringResource(R.string.action_confirm))
             }
             Spacer(modifier = Modifier.width(4.dp))
             OutlinedButton(onClick = { onIntent(EditorIntent.CancelRoomCreation) }) {
-                Text("Cancelar")
+                Text(stringResource(R.string.action_cancel))
             }
         }
     }
@@ -1779,22 +2027,22 @@ private fun RoomsListPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Listado de habitaciones",
+                text = stringResource(R.string.rooms_list_title),
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
             if (onClose != null) {
                 TextButton(
                     onClick = onClose,
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
                 ) {
-                    Text("Cerrar")
+                    Text(stringResource(R.string.action_close))
                 }
             }
         }
         if (listings.isEmpty()) {
             Text(
-                text = "No hay habitaciones creadas",
+                text = stringResource(R.string.rooms_list_empty),
                 fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1816,7 +2064,7 @@ private fun RoomsListPanel(
                     OutlinedTextField(
                         value = number,
                         onValueChange = { number = it },
-                        label = { Text("Número") },
+                        label = { Text(stringResource(R.string.field_number)) },
                         singleLine = true,
                         modifier = Modifier.width(90.dp)
                     )
@@ -1824,7 +2072,7 @@ private fun RoomsListPanel(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        label = { Text("Nombre") },
+                        label = { Text(stringResource(R.string.field_name)) },
                         singleLine = true,
                         modifier = Modifier.width(150.dp)
                     )
@@ -1832,14 +2080,10 @@ private fun RoomsListPanel(
                     TextButton(onClick = {
                         onIntent(EditorIntent.UpdateRoom(listing.roomId, number, name))
                     }) {
-                        Text("Guardar")
+                        Text(stringResource(R.string.action_save))
                     }
                     Text(
-                        text = String.format(
-                            Locale.ROOT,
-                            "%.2f m²",
-                            listing.areaM2
-                        ),
+                        text = stringResource(R.string.area_m2, listing.areaM2),
                         fontSize = 11.sp
                     )
                 }
@@ -1869,7 +2113,7 @@ private fun CirclePanel(
         val px = DecimalInput.parse(centerX)
         val py = DecimalInput.parse(centerY)
         if (px == null || py == null) {
-            onIntent(EditorIntent.ReportError("Posición inválida"))
+            onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
         } else {
             onIntent(EditorIntent.SetCircleCenter(px, py))
         }
@@ -1881,25 +2125,25 @@ private fun CirclePanel(
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Círculo", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.circle_title), fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(6.dp))
-        NumericPropertyField("Radio (mm)", radius, { radius = it }) {
+        NumericPropertyField(stringResource(R.string.field_radius_mm), radius, { radius = it }) {
             val value = DecimalInput.parse(radius)
             if (value == null) {
-                onIntent(EditorIntent.ReportError("Radio inválido"))
+                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_radius)))
             } else {
                 onIntent(EditorIntent.SetCircleRadius(value))
             }
         }
-        NumericPropertyField("Centro X (mm)", centerX, { centerX = it }, applyCenter)
-        NumericPropertyField("Centro Y (mm)", centerY, { centerY = it }, applyCenter)
+        NumericPropertyField(stringResource(R.string.field_center_x_mm), centerX, { centerX = it }, applyCenter)
+        NumericPropertyField(stringResource(R.string.field_center_y_mm), centerY, { centerY = it }, applyCenter)
         Spacer(modifier = Modifier.width(6.dp))
         FillPropertyControl(
             current = circle.fill,
             onFillChange = { onIntent(EditorIntent.SetCircleFill(it)) }
         )
         Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1916,14 +2160,14 @@ private fun SegmentPanel(
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Línea geométrica", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.segment_title), fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = String.format(Locale.ROOT, "Longitud: %.1f mm", segment.segment.length),
+            text = stringResource(R.string.segment_length, segment.segment.length),
             fontSize = 12.sp
         )
         Spacer(modifier = Modifier.width(8.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1941,12 +2185,11 @@ private fun RectanglePanel(
             .horizontalScroll(rememberScrollState()),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Rectángulo geométrico", fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.rectangle_title), fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = String.format(
-                Locale.ROOT,
-                "%.1f × %.1f mm · %.2f m²",
+            text = stringResource(
+                R.string.rectangle_metrics,
                 rectangle.widthMm,
                 rectangle.heightMm,
                 rectangle.areaMm2() / 1_000_000.0
@@ -1959,20 +2202,20 @@ private fun RectanglePanel(
             onFillChange = { onIntent(EditorIntent.SetRectangleFill(it)) }
         )
         Spacer(modifier = Modifier.width(8.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text("Eliminar") }
+        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
 private data class FillPreset(
-    val label: String,
+    val label: EditorMessage,
     val colorArgb: Long
 )
 
 private val fillPresets = listOf(
-    FillPreset("Marrón", 0x66795548L),
-    FillPreset("Azul gris", 0x6678909CL),
-    FillPreset("Verde", 0x664CAF50L),
-    FillPreset("Ámbar", 0x66FF9800L)
+    FillPreset(EditorMessage(R.string.fill_preset_brown), 0x66795548L),
+    FillPreset(EditorMessage(R.string.fill_preset_blue_gray), 0x6678909CL),
+    FillPreset(EditorMessage(R.string.fill_preset_green), 0x664CAF50L),
+    FillPreset(EditorMessage(R.string.fill_preset_amber), 0x66FF9800L)
 )
 
 @Composable
@@ -1984,7 +2227,7 @@ private fun FillPropertyControl(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Relleno",
+            text = stringResource(R.string.fill_title),
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
         )
@@ -1994,15 +2237,15 @@ private fun FillPropertyControl(
                 onClick = {
                     onFillChange(FillStyle(fillPresets.first().colorArgb))
                 },
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
             ) {
-                Text("Activar", fontSize = 11.sp)
+                Text(stringResource(R.string.action_activate), fontSize = 11.sp)
             }
         } else {
             val customPreset = current.takeIf { fill ->
                 fillPresets.none { it.colorArgb == fill.colorArgb }
             }?.let { fill ->
-                FillPreset("Personalizado", fill.colorArgb)
+                FillPreset(EditorMessage(R.string.fill_preset_custom), fill.colorArgb)
             }
             val visiblePresets = if (customPreset != null) {
                 listOf(customPreset) + fillPresets
@@ -2011,9 +2254,14 @@ private fun FillPropertyControl(
             }
             for (preset in visiblePresets) {
                 val selected = current.colorArgb == preset.colorArgb
+                val presetLabel = editorMessageText(preset.label)
+                val presetDescription = stringResource(
+                    R.string.fill_content_description,
+                    presetLabel
+                )
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
                         .clip(CircleShape)
                         .background(
                             if (selected) {
@@ -2024,11 +2272,13 @@ private fun FillPropertyControl(
                             CircleShape
                         )
                         .semantics {
-                            contentDescription = "Relleno ${preset.label}"
+                            contentDescription = presetDescription
                         }
-                        .clickable {
-                            onFillChange(FillStyle(preset.colorArgb))
-                        },
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onFillChange(FillStyle(preset.colorArgb)) }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
@@ -2051,9 +2301,9 @@ private fun FillPropertyControl(
             Spacer(modifier = Modifier.width(4.dp))
             OutlinedButton(
                 onClick = { onFillChange(null) },
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
             ) {
-                Text("Quitar", fontSize = 11.sp)
+                Text(stringResource(R.string.action_remove), fontSize = 11.sp)
             }
         }
     }
@@ -2112,6 +2362,7 @@ private fun drawLabels(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     measurer: TextMeasurer,
+    resolveText: (EditorMessage) -> String,
     roomListings: List<RoomListing> = emptyList()
 ) {
     val style = TextStyle(fontSize = 11.sp, color = Color(0xFF37474F))
@@ -2134,7 +2385,12 @@ private fun drawLabels(
                 val screen = viewport.worldToScreen(mid)
                 canvas.drawText(
                     textMeasurer = measurer,
-                    text = "${element.lengthMm.roundToInt()} mm",
+                    text = resolveText(
+                        EditorMessage(
+                            R.string.label_mm_rounded,
+                            listOf(element.lengthMm.roundToInt())
+                        )
+                    ),
                     topLeft = Offset(screen.x.toFloat() + 4f, screen.y.toFloat() - 18f),
                     style = style
                 )
@@ -2495,7 +2751,8 @@ private fun drawDraftPreview(
     canvas: DrawScope,
     viewport: Viewport,
     state: EditorUiState,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    resolveText: (EditorMessage) -> String
 ) {
     val start = state.wallChainStart ?: return
     val current = state.draftCurrent
@@ -2531,7 +2788,9 @@ private fun drawDraftPreview(
             )
             val length = start.distanceTo(current)
             val angle = Math.toDegrees(kotlin.math.atan2(current.y - start.y, current.x - start.x))
-            val labelText = String.format(Locale.ROOT, "%.1f mm %.1f°", length, angle)
+            val labelText = resolveText(
+                EditorMessage(R.string.label_mm_angle, listOf(length, angle))
+            )
             val labelLayout = measurer.measure(
                 text = labelText,
                 style = style,
@@ -2605,7 +2864,8 @@ private fun drawIntersectionMarkers(
     canvas: DrawScope,
     viewport: Viewport,
     intersections: List<PlanIntersection>,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    resolveText: (EditorMessage) -> String
 ) {
     if (intersections.isEmpty()) return
     val style = TextStyle(fontSize = 10.sp, color = Color(0xFF263238))
@@ -2615,7 +2875,9 @@ private fun drawIntersectionMarkers(
             IntersectionKind.L -> Color(0xFF43A047) to "L"
             IntersectionKind.T -> Color(0xFFFB8C00) to "T"
             IntersectionKind.CROSS -> Color(0xFFD81B60) to "+"
-            IntersectionKind.OBLIQUE -> Color(0xFF3949AB) to "oblicua"
+            IntersectionKind.OBLIQUE -> Color(0xFF3949AB) to resolveText(
+                EditorMessage(R.string.intersection_oblique)
+            )
         }
         val cx = screen.x.toFloat()
         val cy = screen.y.toFloat()
@@ -2642,7 +2904,8 @@ private fun drawSnapIndicators(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     state: EditorUiState,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    resolveText: (EditorMessage) -> String
 ) {
     val candidate: SnapCandidate = state.snapCandidate ?: return
     val point = candidate.point
@@ -2707,20 +2970,7 @@ private fun drawSnapIndicators(
         strokeWidth = 1.5f
     )
 
-    val label = when (candidate.kind) {
-        SnapKind.VERTEX -> "Vértice"
-        SnapKind.WALL_ENDPOINT -> "Extremo"
-        SnapKind.MIDPOINT -> "Medio"
-        SnapKind.INTERSECTION -> "Intersección"
-        SnapKind.WALL_AXIS -> "Eje"
-        SnapKind.WALL_FACE -> "Cara"
-        SnapKind.OPENING_EDGE -> "Hueco"
-        SnapKind.OPENING_CENTER -> "Centro hueco"
-        SnapKind.PERPENDICULAR -> "Perpendicular"
-        SnapKind.EXTENSION -> "Extensión"
-        SnapKind.GRID -> "Rejilla"
-        SnapKind.ALIGNMENT -> "Alineación"
-    }
+    val label = resolveText(EditorAccessibility.snapKindMessage(candidate.kind))
     canvas.drawText(
         textMeasurer = measurer,
         text = label,
@@ -2734,7 +2984,10 @@ private fun drawDimensions(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     state: EditorUiState,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    orphanLabel: String,
+    degenerateLabel: String,
+    locale: Locale
 ) {
     val dimensions = modelSnapshot.values
         .filterIsInstance<DimensionElement>()
@@ -2756,7 +3009,16 @@ private fun drawDimensions(
             selected = dimension.id == selectedId,
             unresolved = resolution.status != DimensionResolutionStatus.OK
         )
-        drawDimensionResolution(canvas, viewport, resolution, style, measurer)
+        drawDimensionResolution(
+            canvas,
+            viewport,
+            resolution,
+            style,
+            measurer,
+            orphanLabel,
+            degenerateLabel,
+            locale
+        )
     }
 
     for (preview in state.dimensionExteriorPreview) {
@@ -2766,7 +3028,16 @@ private fun drawDimensions(
             unresolved = resolution.status != DimensionResolutionStatus.OK,
             preview = true
         )
-        drawDimensionResolution(canvas, viewport, resolution, style, measurer)
+        drawDimensionResolution(
+            canvas,
+            viewport,
+            resolution,
+            style,
+            measurer,
+            orphanLabel,
+            degenerateLabel,
+            locale
+        )
     }
 
     val anchorA = state.dimensionAnchorA
@@ -2795,7 +3066,10 @@ private fun drawDimensionResolution(
     viewport: Viewport,
     resolution: DimensionResolution,
     style: DimensionRenderStyle,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    orphanLabel: String,
+    degenerateLabel: String,
+    locale: Locale
 ) {
     val lineColor = Color(style.lineColorArgb)
     val extensionColor = Color(style.extensionColorArgb)
@@ -2856,7 +3130,12 @@ private fun drawDimensionResolution(
             )
         }
 
-        val label = EditorDimensionRenderPolicy.label(resolution)
+        val label = EditorDimensionRenderPolicy.label(
+            resolution,
+            orphanLabel,
+            degenerateLabel,
+            locale
+        )
         val textLayout = measurer.measure(
             text = label,
             style = TextStyle(fontSize = 11.sp, color = textColor),
@@ -2908,7 +3187,12 @@ private fun drawDimensionResolution(
             color = lineColor,
             strokeWidth = style.lineWidthPx
         )
-        val label = EditorDimensionRenderPolicy.label(resolution)
+        val label = EditorDimensionRenderPolicy.label(
+            resolution,
+            orphanLabel,
+            degenerateLabel,
+            locale
+        )
         val textLayout = measurer.measure(
             text = label,
             style = TextStyle(fontSize = 11.sp, color = textColor),
@@ -3132,7 +3416,8 @@ private fun drawMeasurePreview(
     canvas: DrawScope,
     viewport: Viewport,
     state: EditorUiState,
-    measurer: TextMeasurer
+    measurer: TextMeasurer,
+    resolveText: (EditorMessage) -> String
 ) {
     val start = state.measureStart ?: return
     val startScreen = viewport.worldToScreen(start)
@@ -3161,7 +3446,12 @@ private fun drawMeasurePreview(
     val midY = ((startScreen.y + endScreen.y) / 2.0).toFloat()
     canvas.drawText(
         textMeasurer = measurer,
-        text = String.format(Locale.ROOT, "%.1f mm", start.distanceTo(end)),
+        text = resolveText(
+            EditorMessage(
+                R.string.label_mm_decimal,
+                listOf(start.distanceTo(end))
+            )
+        ),
         topLeft = Offset(midX + 8f, midY - 18f),
         style = TextStyle(fontSize = 11.sp, color = Color(0xFF2E7D32))
     )

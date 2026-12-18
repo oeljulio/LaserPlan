@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.application.EditHistory
 import com.personal.laserplan.editor.application.ElementDelta
 import com.personal.laserplan.editor.presentation.EditorIntent
@@ -308,7 +309,11 @@ class EditHistoryTest {
         tx.commit(model)
 
         val after = model.snapshot()
-        history.record("Sustituir hueco", ElementDelta.between(before, after), model.currentRevision())
+        history.record(
+            EditorMessage(R.string.app_name),
+            ElementDelta.between(before, after),
+            model.currentRevision()
+        )
 
         history.undo(model)
         assertEquals(before, model.snapshot())
@@ -338,7 +343,7 @@ class EditHistoryTest {
             )
             val after = model.snapshot()
             history.record(
-                label = "Pared $index",
+                label = EditorMessage(R.string.app_name),
                 delta = ElementDelta.between(before, after),
                 revisionAfter = model.currentRevision()
             )

@@ -82,28 +82,35 @@ object EditorDimensionRenderPolicy {
     }
 
     /**
-     * Formatea un valor en mm con coma decimal (una cifra decimal).
+     * Formatea un valor en mm con una cifra decimal usando el separador
+     * decimal del locale recibido (por defecto el del sistema).
      */
-    fun formatValueMm(valueMm: Double): String {
-        val text = String.format(Locale.ROOT, "%.1f", valueMm)
-        return text.replace('.', ',')
-    }
+    fun formatValueMm(
+        valueMm: Double,
+        locale: Locale = Locale.getDefault()
+    ): String = String.format(locale, "%.1f", valueMm)
 
     /**
      * Etiqueta visible de la cota. Una cota huérfana/inválida nunca inventa
-     * un valor numérico.
+     * un valor numérico. Las etiquetas de estado se reciben localizadas desde
+     * la capa de UI para no duplicar textos en el código puro.
      */
-    fun label(resolution: DimensionResolution): String {
+    fun label(
+        resolution: DimensionResolution,
+        orphanLabel: String,
+        degenerateLabel: String,
+        locale: Locale = Locale.getDefault()
+    ): String {
         if (resolution.status != DimensionResolutionStatus.OK) {
             val reason = resolution.reason.orEmpty().lowercase()
             return if (reason.contains("degenerad")) {
-                "Cota degenerada"
+                degenerateLabel
             } else {
-                "Ancla perdida"
+                orphanLabel
             }
         }
-        val value = resolution.valueMm ?: return "Ancla perdida"
-        return formatValueMm(value)
+        val value = resolution.valueMm ?: return orphanLabel
+        return formatValueMm(value, locale)
     }
 
     /**

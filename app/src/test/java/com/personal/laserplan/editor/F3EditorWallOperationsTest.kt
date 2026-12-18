@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.presentation.EditorErrorMessages
 import com.personal.laserplan.editor.presentation.EditorIntent
@@ -135,8 +136,8 @@ class F3EditorWallOperationsTest {
         send(EditorIntent.SplitWall(100.0))
 
         assertNull(state().errorMessage)
-        assertEquals("Pared dividida", state().statusMessage)
-        assertEquals("Dividir pared", state().undoLabel)
+        assertEquals(EditorMessage(R.string.status_wall_split), state().statusMessage)
+        assertEquals(EditorMessage(R.string.undo_split_wall), state().undoLabel)
         assertTrue(state().canUndo)
         assertFalse(state().canRedo)
         val selection = state().selection
@@ -183,7 +184,7 @@ class F3EditorWallOperationsTest {
         send(EditorIntent.Undo)
         assertEquals(before, model.snapshot())
         assertTrue(state().canRedo)
-        assertEquals("Dividir pared", state().redoLabel)
+        assertEquals(EditorMessage(R.string.undo_split_wall), state().redoLabel)
         assertFalse(state().canUndo)
         FloorPlan.validatePlan(model.snapshot())
 
@@ -243,8 +244,8 @@ class F3EditorWallOperationsTest {
         send(EditorIntent.InvokeContextAction(ContextActionId.REVERSE_WALL))
 
         assertNull(state().errorMessage)
-        assertEquals("Eje de pared invertido", state().statusMessage)
-        assertEquals("Invertir eje de pared", state().undoLabel)
+        assertEquals(EditorMessage(R.string.status_wall_reversed), state().statusMessage)
+        assertEquals(EditorMessage(R.string.undo_reverse_wall), state().undoLabel)
         assertEquals(Selection.Wall(wallId), state().selection)
         assertTrue(state().canUndo)
         val reversed = model.get(wallId) as WallElement
@@ -270,7 +271,7 @@ class F3EditorWallOperationsTest {
         send(EditorIntent.Undo)
         assertEquals(before, model.snapshot())
         assertEquals(Selection.Wall(wallId), state().selection)
-        assertEquals("Invertir eje de pared", state().redoLabel)
+        assertEquals(EditorMessage(R.string.undo_reverse_wall), state().redoLabel)
         FloorPlan.validatePlan(model.snapshot())
 
         send(EditorIntent.Redo)
@@ -364,7 +365,7 @@ class F3EditorWallOperationsTest {
         send(EditorIntent.SetSelection(Selection.Wall(secondPartAnchor.elementId)))
         send(EditorIntent.ReverseWall)
         assertNull(state().errorMessage)
-        assertEquals("Invertir eje de pared", state().undoLabel)
+        assertEquals(EditorMessage(R.string.undo_reverse_wall), state().undoLabel)
         val reversedWall = model.get(secondPartAnchor.elementId) as WallElement
         assertEquals(Point2D(1000.0, 0.0), reversedWall.axis.start)
         assertEquals(Point2D(500.0, 0.0), reversedWall.axis.end)

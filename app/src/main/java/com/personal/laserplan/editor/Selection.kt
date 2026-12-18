@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.edit.GeometryHit
 
@@ -32,12 +33,12 @@ fun EditorMode.isDimensionMode(): Boolean =
  * Es la única fuente de categorías; el catálogo de herramientas las referencia
  * y la UI no debe declarar categorías propias.
  */
-enum class ToolCategory(val label: String) {
-    EDIT("Editar"),
-    BUILD("Construir"),
-    MEASURE("Medir"),
-    DRAWING("Dibujar"),
-    LISTINGS("Listados")
+enum class ToolCategory(val label: EditorMessage) {
+    EDIT(EditorMessage(R.string.category_edit)),
+    BUILD(EditorMessage(R.string.category_build)),
+    MEASURE(EditorMessage(R.string.category_measure)),
+    DRAWING(EditorMessage(R.string.category_drawing)),
+    LISTINGS(EditorMessage(R.string.category_listings))
 }
 
 /**

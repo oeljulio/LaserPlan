@@ -1,5 +1,7 @@
 package com.personal.laserplan.editor.navigation
 
+import com.personal.laserplan.R
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
@@ -53,9 +55,9 @@ enum class ToolAvailability {
  */
 data class EditorModalitySpec(
     val id: EditorToolId,
-    val label: String,
+    val label: EditorMessage,
     val symbol: String,
-    val description: String,
+    val description: EditorMessage,
     val legacyMode: EditorMode? = null,
     val availability: ToolAvailability = ToolAvailability.AVAILABLE
 )
@@ -66,9 +68,9 @@ data class EditorModalitySpec(
 data class EditorToolSpec(
     val id: EditorToolId,
     val category: ToolCategory,
-    val label: String,
+    val label: EditorMessage,
     val symbol: String,
-    val description: String,
+    val description: EditorMessage,
     val activation: ToolActivation,
     val target: ToolTarget,
     val availability: ToolAvailability = ToolAvailability.AVAILABLE,
@@ -108,8 +110,6 @@ data class ResolvedEditorTool(
  */
 object EditorToolCatalog {
 
-    private const val PLANNED_SUFFIX = " (próximamente)"
-
     /** Modalidad del listado de habitaciones actualmente ejecutable. */
     val roomsListingModalityId: EditorToolId = EditorToolId("listings.rooms.view")
 
@@ -125,24 +125,24 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("edit.selection"),
             category = ToolCategory.EDIT,
-            label = "Seleccionar",
+            label = EditorMessage(R.string.nav_tool_edit_selection_label),
             symbol = "➤",
-            description = "Selecciona elementos en el lienzo y consulta sus acciones contextuales",
+            description = EditorMessage(R.string.nav_tool_edit_selection_description),
             activation = ToolActivation.INSTANT_ACTION,
             target = ToolTarget.EDIT,
             modalities = listOf(
                 EditorModalitySpec(
                     id = directSelectionModalityId,
-                    label = "Directa",
+                    label = EditorMessage(R.string.nav_modality_edit_selection_direct_label),
                     symbol = "➤",
-                    description = "Toca un elemento para seleccionarlo; toca vacío para despejar la selección",
+                    description = EditorMessage(R.string.nav_modality_edit_selection_direct_description),
                     legacyMode = EditorMode.SELECT
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.selection.multiple"),
-                    label = "Múltiple",
+                    label = EditorMessage(R.string.nav_modality_edit_selection_multiple_label),
                     symbol = "☑",
-                    description = "Selecciona varios elementos a la vez${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_selection_multiple_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -150,39 +150,39 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("edit.transform"),
             category = ToolCategory.EDIT,
-            label = "Transformar",
+            label = EditorMessage(R.string.nav_tool_edit_transform_label),
             symbol = "⟳",
-            description = "Mueve, copia, gira y aplica simetría a los elementos seleccionados",
+            description = EditorMessage(R.string.nav_tool_edit_transform_description),
             activation = ToolActivation.INSTANT_ACTION,
             target = ToolTarget.EDIT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.move"),
-                    label = "Mover",
+                    label = EditorMessage(R.string.nav_modality_edit_transform_move_label),
                     symbol = "✥",
-                    description = "Desplaza los elementos seleccionados${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_transform_move_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.copy"),
-                    label = "Copiar",
+                    label = EditorMessage(R.string.nav_modality_edit_transform_copy_label),
                     symbol = "⧉",
-                    description = "Copia los elementos seleccionados${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_transform_copy_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.rotate"),
-                    label = "Girar",
+                    label = EditorMessage(R.string.nav_modality_edit_transform_rotate_label),
                     symbol = "↻",
-                    description = "Gira los elementos seleccionados${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_transform_rotate_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.mirror"),
-                    label = "Simetría",
+                    label = EditorMessage(R.string.nav_modality_edit_transform_mirror_label),
                     symbol = "⇋",
-                    description = "Refleja los elementos seleccionados respecto a un eje de simetría${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_transform_mirror_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -190,32 +190,32 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("edit.modify"),
             category = ToolCategory.EDIT,
-            label = "Modificar",
+            label = EditorMessage(R.string.nav_tool_edit_modify_label),
             symbol = "✂",
-            description = "Recorta, alarga o aplica desfase a la geometría",
+            description = EditorMessage(R.string.nav_tool_edit_modify_description),
             activation = ToolActivation.INSTANT_ACTION,
             target = ToolTarget.EDIT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.trim"),
-                    label = "Recortar",
+                    label = EditorMessage(R.string.nav_modality_edit_modify_trim_label),
                     symbol = "✂",
-                    description = "Recorta un elemento contra otro${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_modify_trim_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.extend"),
-                    label = "Alargar",
+                    label = EditorMessage(R.string.nav_modality_edit_modify_extend_label),
                     symbol = "⇥",
-                    description = "Alarga un elemento hasta otro${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_modify_extend_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.offset"),
-                    label = "Desfase",
+                    label = EditorMessage(R.string.nav_modality_edit_modify_offset_label),
                     symbol = "⇎",
-                    description = "Crea o desplaza una copia paralela mediante desfase${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_edit_modify_offset_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -227,24 +227,24 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.wall"),
             category = ToolCategory.BUILD,
-            label = "Paredes",
+            label = EditorMessage(R.string.nav_tool_build_wall_label),
             symbol = "▬",
-            description = "Crea paredes arquitectónicas reales con espesor, identidad y topología compartida",
+            description = EditorMessage(R.string.nav_tool_build_wall_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.wall.linear"),
-                    label = "Lineal",
+                    label = EditorMessage(R.string.nav_modality_build_wall_linear_label),
                     symbol = "▬",
-                    description = "Pared lineal entre dos puntos; resuelve intersecciones L/T/cruz/oblicuas y comparte vértices",
+                    description = EditorMessage(R.string.nav_modality_build_wall_linear_description),
                     legacyMode = EditorMode.WALL
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("build.wall.rectangular"),
-                    label = "Rectangular",
+                    label = EditorMessage(R.string.nav_modality_build_wall_rectangular_label),
                     symbol = "▭",
-                    description = "Dos esquinas opuestas generan cuatro paredes arquitectónicas conectadas; reutiliza paredes existentes",
+                    description = EditorMessage(R.string.nav_modality_build_wall_rectangular_description),
                     legacyMode = EditorMode.RECTANGLE
                 )
             )
@@ -252,17 +252,17 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.room"),
             category = ToolCategory.BUILD,
-            label = "Habitaciones",
+            label = EditorMessage(R.string.nav_tool_build_room_label),
             symbol = "⌂",
-            description = "Crea una habitación tocando el interior de una cara cerrada del plano",
+            description = EditorMessage(R.string.nav_tool_build_room_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.room.create"),
-                    label = "Crear habitación",
+                    label = EditorMessage(R.string.nav_modality_build_room_create_label),
                     symbol = "⌂",
-                    description = "Detecta la cara topológica cerrada y crea la habitación con número y nombre",
+                    description = EditorMessage(R.string.nav_modality_build_room_create_description),
                     legacyMode = EditorMode.ROOM
                 )
             )
@@ -270,24 +270,24 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.openings"),
             category = ToolCategory.BUILD,
-            label = "Huecos",
+            label = EditorMessage(R.string.nav_tool_build_openings_label),
             symbol = "▯",
-            description = "Coloca puertas y ventanas como huecos arquitectónicos alojados en paredes",
+            description = EditorMessage(R.string.nav_tool_build_openings_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.openings.door"),
-                    label = "Puertas",
+                    label = EditorMessage(R.string.nav_modality_build_openings_door_label),
                     symbol = "▯",
-                    description = "Coloca una puerta sobre una pared, con ancho, alto, posición y cara",
+                    description = EditorMessage(R.string.nav_modality_build_openings_door_description),
                     legacyMode = EditorMode.DOOR
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("build.openings.window"),
-                    label = "Ventanas",
+                    label = EditorMessage(R.string.nav_modality_build_openings_window_label),
                     symbol = "▣",
-                    description = "Coloca una ventana sobre una pared, con ancho, alto, posición y cara",
+                    description = EditorMessage(R.string.nav_modality_build_openings_window_description),
                     legacyMode = EditorMode.WINDOW
                 )
             )
@@ -295,18 +295,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.floor"),
             category = ToolCategory.BUILD,
-            label = "Suelos",
+            label = EditorMessage(R.string.nav_tool_build_floor_label),
             symbol = "▤",
-            description = "Crea suelos arquitectónicos con geometría, propiedades y relación con habitaciones",
+            description = EditorMessage(R.string.nav_tool_build_floor_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.floor.create"),
-                    label = "Crear suelo",
+                    label = EditorMessage(R.string.nav_modality_build_floor_create_label),
                     symbol = "▤",
-                    description = "Suelo arquitectónico relacionado con la habitación y su superficie${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_build_floor_create_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -314,18 +314,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.roof"),
             category = ToolCategory.BUILD,
-            label = "Cubiertas",
+            label = EditorMessage(R.string.nav_tool_build_roof_label),
             symbol = "△",
-            description = "Crea cubiertas arquitectónicas con geometría y propiedades constructivas",
+            description = EditorMessage(R.string.nav_tool_build_roof_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.roof.create"),
-                    label = "Crear cubierta",
+                    label = EditorMessage(R.string.nav_modality_build_roof_create_label),
                     symbol = "△",
-                    description = "Cubierta arquitectónica preparada para pendientes y dimensiones${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_build_roof_create_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -333,25 +333,25 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.pillars"),
             category = ToolCategory.BUILD,
-            label = "Pilares y columnas",
+            label = EditorMessage(R.string.nav_tool_build_pillars_label),
             symbol = "◉",
-            description = "Crea pilares y columnas arquitectónicas",
+            description = EditorMessage(R.string.nav_tool_build_pillars_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.pillars.circular"),
-                    label = "Pilar circular",
+                    label = EditorMessage(R.string.nav_modality_build_pillars_circular_label),
                     symbol = "◉",
-                    description = "Pilar de sección circular${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_build_pillars_circular_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("build.pillars.rectangular"),
-                    label = "Columna rectangular",
+                    label = EditorMessage(R.string.nav_modality_build_pillars_rectangular_label),
                     symbol = "▥",
-                    description = "Columna de sección rectangular${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_build_pillars_rectangular_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -359,18 +359,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("build.stairs"),
             category = ToolCategory.BUILD,
-            label = "Escaleras",
+            label = EditorMessage(R.string.nav_tool_build_stairs_label),
             symbol = "▨",
-            description = "Crea escaleras arquitectónicas",
+            description = EditorMessage(R.string.nav_tool_build_stairs_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.ARCHITECTURAL_OBJECT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("build.stairs.create"),
-                    label = "Crear escalera",
+                    label = EditorMessage(R.string.nav_modality_build_stairs_create_label),
                     symbol = "▨",
-                    description = "Escalera arquitectónica con geometría y propiedades${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_build_stairs_create_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -382,17 +382,17 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("measure.distance"),
             category = ToolCategory.MEASURE,
-            label = "Distancia temporal",
+            label = EditorMessage(R.string.nav_tool_measure_distance_label),
             symbol = "↔",
-            description = "Mide una distancia entre dos puntos sin crear entidades ni historial",
+            description = EditorMessage(R.string.nav_tool_measure_distance_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("measure.distance.manual"),
-                    label = "Manual",
+                    label = EditorMessage(R.string.nav_modality_measure_distance_manual_label),
                     symbol = "↔",
-                    description = "Medición manual temporal entre dos puntos con snapping",
+                    description = EditorMessage(R.string.nav_modality_measure_distance_manual_description),
                     legacyMode = EditorMode.MEASURE
                 )
             )
@@ -400,45 +400,45 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("measure.dimensions"),
             category = ToolCategory.MEASURE,
-            label = "Acotación",
+            label = EditorMessage(R.string.nav_tool_measure_dimensions_label),
             symbol = "⟷",
-            description = "Cotas arquitectónicas derivadas y estables",
+            description = EditorMessage(R.string.nav_tool_measure_dimensions_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.linear"),
-                    label = "Lineal",
+                    label = EditorMessage(R.string.nav_modality_measure_dimensions_linear_label),
                     symbol = "↔",
-                    description = "Cota lineal horizontal o vertical",
+                    description = EditorMessage(R.string.nav_modality_measure_dimensions_linear_description),
                     legacyMode = EditorMode.DIMENSION_LINEAR
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.aligned"),
-                    label = "Alineada",
+                    label = EditorMessage(R.string.nav_modality_measure_dimensions_aligned_label),
                     symbol = "⤢",
-                    description = "Cota alineada con la dirección medida",
+                    description = EditorMessage(R.string.nav_modality_measure_dimensions_aligned_description),
                     legacyMode = EditorMode.DIMENSION_ALIGNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.angular"),
-                    label = "Angular",
+                    label = EditorMessage(R.string.nav_modality_measure_dimensions_angular_label),
                     symbol = "∠",
-                    description = "Cota angular entre dos direcciones${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_measure_dimensions_angular_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.radial"),
-                    label = "Radial",
+                    label = EditorMessage(R.string.nav_modality_measure_dimensions_radial_label),
                     symbol = "↗",
-                    description = "Cota de radio de un arco o círculo${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_measure_dimensions_radial_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.diametral"),
-                    label = "Diametral",
+                    label = EditorMessage(R.string.nav_modality_measure_dimensions_diametral_label),
                     symbol = "⌀",
-                    description = "Cota de diámetro de un círculo${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_measure_dimensions_diametral_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -446,18 +446,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("measure.surfaces"),
             category = ToolCategory.MEASURE,
-            label = "Superficies",
+            label = EditorMessage(R.string.nav_tool_measure_surfaces_label),
             symbol = "▢",
-            description = "Mide superficies de recintos",
+            description = EditorMessage(R.string.nav_tool_measure_surfaces_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("measure.surface.manual"),
-                    label = "Superficie",
+                    label = EditorMessage(R.string.nav_modality_measure_surface_manual_label),
                     symbol = "▢",
-                    description = "Medición temporal de superficie${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_measure_surface_manual_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -465,18 +465,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("measure.perimeters"),
             category = ToolCategory.MEASURE,
-            label = "Perímetros",
+            label = EditorMessage(R.string.nav_tool_measure_perimeters_label),
             symbol = "◌",
-            description = "Mide perímetros de recintos",
+            description = EditorMessage(R.string.nav_tool_measure_perimeters_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("measure.perimeter.manual"),
-                    label = "Perímetro",
+                    label = EditorMessage(R.string.nav_modality_measure_perimeter_manual_label),
                     symbol = "◌",
-                    description = "Medición temporal de perímetro${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_measure_perimeter_manual_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -484,18 +484,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("measure.laser"),
             category = ToolCategory.MEASURE,
-            label = "Medición láser BLE",
+            label = EditorMessage(R.string.nav_tool_measure_laser_label),
             symbol = "◈",
-            description = "Medición mediante medidor láser Bluetooth BLE",
+            description = EditorMessage(R.string.nav_tool_measure_laser_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("measure.laser.ble"),
-                    label = "Láser BLE",
+                    label = EditorMessage(R.string.nav_modality_measure_laser_ble_label),
                     symbol = "◈",
-                    description = "Captura de distancia mediante medidor láser Bluetooth BLE${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_measure_laser_ble_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -507,59 +507,59 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("draw.shapes"),
             category = ToolCategory.DRAWING,
-            label = "Formas geométricas",
+            label = EditorMessage(R.string.nav_tool_draw_shapes_label),
             symbol = "✎",
-            description = "Primitivas geométricas independientes; nunca crean paredes ni objetos arquitectónicos",
+            description = EditorMessage(R.string.nav_tool_draw_shapes_description),
             activation = ToolActivation.CANVAS,
             target = ToolTarget.GEOMETRY,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("draw.line"),
-                    label = "Línea",
+                    label = EditorMessage(R.string.nav_modality_draw_line_label),
                     symbol = "╱",
-                    description = "Línea geométrica independiente entre dos puntos",
+                    description = EditorMessage(R.string.nav_modality_draw_line_description),
                     legacyMode = EditorMode.LINE
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("draw.rectangle"),
-                    label = "Rectángulo",
+                    label = EditorMessage(R.string.nav_modality_draw_rectangle_label),
                     symbol = "▭",
-                    description = "Rectángulo geométrico independiente; nunca crea paredes automáticamente",
+                    description = EditorMessage(R.string.nav_modality_draw_rectangle_description),
                     legacyMode = EditorMode.GEOMETRY_RECTANGLE
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("draw.circle"),
-                    label = "Círculo",
+                    label = EditorMessage(R.string.nav_modality_draw_circle_label),
                     symbol = "○",
-                    description = "Círculo geométrico independiente y no topológico",
+                    description = EditorMessage(R.string.nav_modality_draw_circle_description),
                     legacyMode = EditorMode.CIRCLE
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("draw.polyline"),
-                    label = "Polilínea",
+                    label = EditorMessage(R.string.nav_modality_draw_polyline_label),
                     symbol = "⌇",
-                    description = "Polilínea geométrica independiente${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_draw_polyline_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("draw.arc"),
-                    label = "Arco",
+                    label = EditorMessage(R.string.nav_modality_draw_arc_label),
                     symbol = "⌒",
-                    description = "Arco geométrico independiente${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_draw_arc_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("draw.polygon"),
-                    label = "Polígono",
+                    label = EditorMessage(R.string.nav_modality_draw_polygon_label),
                     symbol = "⬠",
-                    description = "Polígono geométrico independiente${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_draw_polygon_description),
                     availability = ToolAvailability.PLANNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("draw.ellipse"),
-                    label = "Elipse",
+                    label = EditorMessage(R.string.nav_modality_draw_ellipse_label),
                     symbol = "⬭",
-                    description = "Elipse geométrica independiente${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_draw_ellipse_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -571,35 +571,35 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.rooms"),
             category = ToolCategory.LISTINGS,
-            label = "Habitaciones",
+            label = EditorMessage(R.string.nav_tool_listings_rooms_label),
             symbol = "≡",
-            description = "Listado editable de habitaciones con número, nombre, superficie y perímetro",
+            description = EditorMessage(R.string.nav_tool_listings_rooms_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             modalities = listOf(
                 EditorModalitySpec(
                     id = roomsListingModalityId,
-                    label = "Habitaciones",
+                    label = EditorMessage(R.string.nav_modality_listings_rooms_view_label),
                     symbol = "≡",
-                    description = "Muestra y edita número y nombre de habitaciones con superficie y perímetro derivados"
+                    description = EditorMessage(R.string.nav_modality_listings_rooms_view_description)
                 )
             )
         ),
         EditorToolSpec(
             id = EditorToolId("listings.surfaces"),
             category = ToolCategory.LISTINGS,
-            label = "Superficies",
+            label = EditorMessage(R.string.nav_tool_listings_surfaces_label),
             symbol = "▢",
-            description = "Listado de superficies del proyecto",
+            description = EditorMessage(R.string.nav_tool_listings_surfaces_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.surfaces.view"),
-                    label = "Superficies",
+                    label = EditorMessage(R.string.nav_modality_listings_surfaces_view_label),
                     symbol = "▢",
-                    description = "Lista superficies de habitaciones y recintos${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_surfaces_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -607,18 +607,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.perimeters"),
             category = ToolCategory.LISTINGS,
-            label = "Perímetros",
+            label = EditorMessage(R.string.nav_tool_listings_perimeters_label),
             symbol = "◌",
-            description = "Listado de perímetros del proyecto",
+            description = EditorMessage(R.string.nav_tool_listings_perimeters_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.perimeters.view"),
-                    label = "Perímetros",
+                    label = EditorMessage(R.string.nav_modality_listings_perimeters_view_label),
                     symbol = "◌",
-                    description = "Lista perímetros de habitaciones y recintos${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_perimeters_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -626,18 +626,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.openings"),
             category = ToolCategory.LISTINGS,
-            label = "Puertas y ventanas",
+            label = EditorMessage(R.string.nav_tool_listings_openings_label),
             symbol = "▯",
-            description = "Listado de puertas y ventanas con dimensiones y pared asociada",
+            description = EditorMessage(R.string.nav_tool_listings_openings_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.openings.view"),
-                    label = "Puertas y ventanas",
+                    label = EditorMessage(R.string.nav_modality_listings_openings_view_label),
                     symbol = "▯",
-                    description = "Lista puertas y ventanas con tipo, tamaño y pared${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_openings_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -645,18 +645,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.pillars"),
             category = ToolCategory.LISTINGS,
-            label = "Pilares",
+            label = EditorMessage(R.string.nav_tool_listings_pillars_label),
             symbol = "◉",
-            description = "Listado de pilares y columnas",
+            description = EditorMessage(R.string.nav_tool_listings_pillars_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.pillars.view"),
-                    label = "Pilares",
+                    label = EditorMessage(R.string.nav_modality_listings_pillars_view_label),
                     symbol = "◉",
-                    description = "Lista pilares y columnas del plano${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_pillars_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -664,18 +664,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.materials"),
             category = ToolCategory.LISTINGS,
-            label = "Materiales",
+            label = EditorMessage(R.string.nav_tool_listings_materials_label),
             symbol = "▦",
-            description = "Listado de materiales constructivos",
+            description = EditorMessage(R.string.nav_tool_listings_materials_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.materials.view"),
-                    label = "Materiales",
+                    label = EditorMessage(R.string.nav_modality_listings_materials_view_label),
                     symbol = "▦",
-                    description = "Lista materiales y acabados${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_materials_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -683,18 +683,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.measurements"),
             category = ToolCategory.LISTINGS,
-            label = "Mediciones",
+            label = EditorMessage(R.string.nav_tool_listings_measurements_label),
             symbol = "↔",
-            description = "Listado e historial de mediciones",
+            description = EditorMessage(R.string.nav_tool_listings_measurements_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.measurements.view"),
-                    label = "Mediciones",
+                    label = EditorMessage(R.string.nav_modality_listings_measurements_view_label),
                     symbol = "↔",
-                    description = "Lista mediciones manuales y BLE${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_measurements_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -702,18 +702,18 @@ object EditorToolCatalog {
         EditorToolSpec(
             id = EditorToolId("listings.reports"),
             category = ToolCategory.LISTINGS,
-            label = "Informes",
+            label = EditorMessage(R.string.nav_tool_listings_reports_label),
             symbol = "▤",
-            description = "Futuros informes técnicos y exportación",
+            description = EditorMessage(R.string.nav_tool_listings_reports_description),
             activation = ToolActivation.PANEL,
             target = ToolTarget.LISTING,
             availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("listings.reports.view"),
-                    label = "Informes",
+                    label = EditorMessage(R.string.nav_modality_listings_reports_view_label),
                     symbol = "▤",
-                    description = "Futuros informes técnicos del plano${PLANNED_SUFFIX}",
+                    description = EditorMessage(R.string.nav_modality_listings_reports_view_description),
                     availability = ToolAvailability.PLANNED
                 )
             )
@@ -775,9 +775,9 @@ enum class ContextActionId {
 
 data class ContextActionSpec(
     val id: ContextActionId,
-    val label: String,
+    val label: EditorMessage,
     val symbol: String,
-    val description: String,
+    val description: EditorMessage,
     val enabled: Boolean = true,
     val disabledReason: String? = null
 )
@@ -815,8 +815,8 @@ data class NavigationViewState(
     val selection: Selection = Selection.None,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val undoLabel: String? = null,
-    val redoLabel: String? = null
+    val undoLabel: EditorMessage? = null,
+    val redoLabel: EditorMessage? = null
 )
 
 object EditorContextMenuModel {
@@ -846,17 +846,17 @@ object EditorContextMenuModel {
                         add(
                             ContextActionSpec(
                                 id = ContextActionId.DELETE_SELECTION,
-                                label = "Eliminar selección",
+                                label = EditorMessage(R.string.nav_action_delete_selection_label),
                                 symbol = "⌫",
-                                description = "Elimina el hueco seleccionado con confirmación; se puede deshacer"
+                                description = EditorMessage(R.string.nav_action_delete_opening_description)
                             )
                         )
                         add(
                             ContextActionSpec(
                                 id = ContextActionId.FLIP_OPENING_FACE,
-                                label = "Invertir cara del hueco",
+                                label = EditorMessage(R.string.nav_action_flip_opening_face_label),
                                 symbol = "⇄",
-                                description = "Intercambia la cara de referencia del hueco seleccionado"
+                                description = EditorMessage(R.string.nav_action_flip_opening_face_description)
                             )
                         )
                     }
@@ -864,17 +864,17 @@ object EditorContextMenuModel {
                         add(
                             ContextActionSpec(
                                 id = ContextActionId.DELETE_SELECTION,
-                                label = "Eliminar selección",
+                                label = EditorMessage(R.string.nav_action_delete_selection_label),
                                 symbol = "⌫",
-                                description = "Elimina el elemento seleccionado con confirmación; se puede deshacer"
+                                description = EditorMessage(R.string.nav_action_delete_selection_description)
                             )
                         )
                         add(
                             ContextActionSpec(
                                 id = ContextActionId.REVERSE_WALL,
-                                label = "Invertir eje de pared",
+                                label = EditorMessage(R.string.nav_action_reverse_wall_label),
                                 symbol = "⇄",
-                                description = "Invierte el eje de la pared conservando la posición física de los huecos"
+                                description = EditorMessage(R.string.nav_action_reverse_wall_description)
                             )
                         )
                     }
@@ -883,9 +883,9 @@ object EditorContextMenuModel {
                         add(
                             ContextActionSpec(
                                 id = ContextActionId.DELETE_SELECTION,
-                                label = "Eliminar selección",
+                                label = EditorMessage(R.string.nav_action_delete_selection_label),
                                 symbol = "⌫",
-                                description = "Elimina el elemento seleccionado con confirmación; se puede deshacer"
+                                description = EditorMessage(R.string.nav_action_delete_selection_description)
                             )
                         )
                     }
@@ -894,9 +894,11 @@ object EditorContextMenuModel {
                     add(
                         ContextActionSpec(
                             id = ContextActionId.UNDO,
-                            label = state.undoLabel?.let { "Deshacer: $it" } ?: "Deshacer",
+                            label = state.undoLabel?.let {
+                                EditorMessage(R.string.action_undo_with_label, listOf(it))
+                            } ?: EditorMessage(R.string.action_undo),
                             symbol = "↶",
-                            description = "Deshace la última edición"
+                            description = EditorMessage(R.string.nav_action_undo_description)
                         )
                     )
                 }
@@ -904,9 +906,11 @@ object EditorContextMenuModel {
                     add(
                         ContextActionSpec(
                             id = ContextActionId.REDO,
-                            label = state.redoLabel?.let { "Rehacer: $it" } ?: "Rehacer",
+                            label = state.redoLabel?.let {
+                                EditorMessage(R.string.action_redo_with_label, listOf(it))
+                            } ?: EditorMessage(R.string.action_redo),
                             symbol = "↷",
-                            description = "Rehace la última edición deshecha"
+                            description = EditorMessage(R.string.nav_action_redo_description)
                         )
                     )
                 }

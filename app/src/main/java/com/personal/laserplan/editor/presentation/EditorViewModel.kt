@@ -2,6 +2,9 @@ package com.personal.laserplan.editor.presentation
 
 import androidx.lifecycle.ViewModel
 import com.personal.laserplan.editor.DecimalInput
+import com.personal.laserplan.R
+import com.personal.laserplan.editor.EditorMessage
+import com.personal.laserplan.editor.pluralEditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.InteractionTolerances
 import com.personal.laserplan.editor.ScreenPoint
@@ -94,7 +97,6 @@ import com.personal.laserplan.geometry.edit.SnapResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -286,7 +288,7 @@ class EditorViewModel(
                 canRedo = history.canRedo,
                 undoLabel = history.undoLabel,
                 redoLabel = history.redoLabel,
-                errorMessage = "No se pudo obtener un estado coherente del modelo para RAW_UNION",
+                errorMessage = EditorMessage(R.string.error_no_coherent_state),
                 errorDetail = null
             )
             return
@@ -350,7 +352,7 @@ class EditorViewModel(
         ) {
             update {
                 it.copy(
-                    errorMessage = "La herramienta seleccionada no está disponible todavía",
+                    errorMessage = EditorMessage(R.string.error_tool_unavailable),
                     errorDetail = null
                 )
             }
@@ -449,7 +451,7 @@ class EditorViewModel(
         if (resolved == null) {
             update {
                 it.copy(
-                    errorMessage = "Modalidad de herramienta desconocida",
+                    errorMessage = EditorMessage(R.string.error_unknown_modality),
                     errorDetail = null
                 )
             }
@@ -460,7 +462,7 @@ class EditorViewModel(
         ) {
             update {
                 it.copy(
-                    errorMessage = "${resolved.modality.label}: función disponible próximamente",
+                    errorMessage = EditorMessage(R.string.error_tool_coming_soon, listOf(resolved.modality.label)),
                     errorDetail = null
                 )
             }
@@ -520,7 +522,7 @@ class EditorViewModel(
             else -> {
                 update {
                     it.copy(
-                        errorMessage = "${resolved.modality.label}: función disponible próximamente",
+                        errorMessage = EditorMessage(R.string.error_tool_coming_soon, listOf(resolved.modality.label)),
                         errorDetail = null
                     )
                 }
@@ -731,7 +733,7 @@ class EditorViewModel(
         }
     }
 
-    private fun startDraftAt(world: Point2D, status: String) {
+    private fun startDraftAt(world: Point2D, status: EditorMessage) {
         val current = _uiState.value
         val snap = snapAt(world, null)
         val point = snap.point
@@ -829,7 +831,7 @@ class EditorViewModel(
                     it.copy(
                         draftLengthText = text,
                         draftLengthMm = null,
-                        errorMessage = "Longitud inválida",
+                        errorMessage = EditorMessage(R.string.error_invalid_length),
                         errorDetail = null
                     )
                 }
@@ -839,7 +841,7 @@ class EditorViewModel(
                     it.copy(
                         draftLengthText = text,
                         draftLengthMm = null,
-                        errorMessage = "La longitud debe ser positiva y finita",
+                        errorMessage = EditorMessage(R.string.error_length_not_positive),
                         errorDetail = null
                     )
                 }
@@ -864,7 +866,7 @@ class EditorViewModel(
                 it.copy(
                     draftAngleText = text,
                     draftAngleDeg = null,
-                    errorMessage = "Ángulo inválido",
+                    errorMessage = EditorMessage(R.string.error_invalid_angle),
                     errorDetail = null
                 )
             }
@@ -923,7 +925,7 @@ class EditorViewModel(
                     measureStart = point,
                     measureEnd = null,
                     snapCandidate = snap.candidate,
-                    statusMessage = "Medición: toque el segundo punto",
+                    statusMessage = EditorMessage(R.string.status_measure_second_point),
                     errorMessage = null
                 )
             }
@@ -933,11 +935,7 @@ class EditorViewModel(
                 it.copy(
                     measureEnd = point,
                     snapCandidate = snap.candidate,
-                    statusMessage = String.format(
-                        Locale.ROOT,
-                        "Distancia: %.1f mm",
-                        distance
-                    ),
+                    statusMessage = EditorMessage(R.string.status_measure_distance, listOf(distance)),
                     errorMessage = null
                 )
             }
@@ -950,27 +948,27 @@ class EditorViewModel(
         when (current.mode) {
             EditorMode.WALL -> {
                 if (current.wallChainStart == null) {
-                    startDraftAt(world, "Arrastre hasta el extremo de la pared")
+                    startDraftAt(world, EditorMessage(R.string.status_drag_wall_end))
                 }
             }
             EditorMode.RECTANGLE -> {
                 if (current.wallChainStart == null) {
-                    startDraftAt(world, "Arrastre hasta la esquina opuesta")
+                    startDraftAt(world, EditorMessage(R.string.status_drag_opposite_corner))
                 }
             }
             EditorMode.GEOMETRY_RECTANGLE -> {
                 if (current.wallChainStart == null) {
-                    startDraftAt(world, "Arrastre hasta la esquina opuesta del rectángulo geométrico")
+                    startDraftAt(world, EditorMessage(R.string.status_drag_geom_opposite_corner))
                 }
             }
             EditorMode.LINE -> {
                 if (current.wallChainStart == null) {
-                    startDraftAt(world, "Arrastre hasta el extremo de la línea")
+                    startDraftAt(world, EditorMessage(R.string.status_drag_line_end))
                 }
             }
             EditorMode.CIRCLE -> {
                 if (current.wallChainStart == null) {
-                    startDraftAt(world, "Arrastre hasta el borde del círculo")
+                    startDraftAt(world, EditorMessage(R.string.status_drag_circle_edge))
                 }
             }
             else -> Unit
@@ -1060,7 +1058,7 @@ class EditorViewModel(
                 if (end == null) {
                     update {
                         it.copy(
-                            errorMessage = "Defina la esquina opuesta del rectángulo",
+                            errorMessage = EditorMessage(R.string.error_define_opposite_corner),
                             errorDetail = null
                         )
                     }
@@ -1073,7 +1071,7 @@ class EditorViewModel(
                 if (end == null) {
                     update {
                         it.copy(
-                            errorMessage = "Defina la esquina opuesta del rectángulo geométrico",
+                            errorMessage = EditorMessage(R.string.error_define_geom_opposite_corner),
                             errorDetail = null
                         )
                     }
@@ -1086,7 +1084,7 @@ class EditorViewModel(
                 if (end == null) {
                     update {
                         it.copy(
-                            errorMessage = "Defina el extremo de la línea",
+                            errorMessage = EditorMessage(R.string.error_define_line_end),
                             errorDetail = null
                         )
                     }
@@ -1099,7 +1097,7 @@ class EditorViewModel(
                 if (end == null) {
                     update {
                         it.copy(
-                            errorMessage = "Defina el radio del círculo",
+                            errorMessage = EditorMessage(R.string.error_define_circle_radius),
                             errorDetail = null
                         )
                     }
@@ -1115,7 +1113,7 @@ class EditorViewModel(
         val current = _uiState.value
         val start = current.wallChainStart
         if (start == null) {
-            startDraftAt(world, "Toque el punto final de la pared")
+            startDraftAt(world, EditorMessage(R.string.status_tap_wall_end))
             return
         }
         val snap = snapAt(world, start)
@@ -1182,7 +1180,7 @@ class EditorViewModel(
             refresh {
                 it.clearedDraft().copy(
                     selection = Selection.Wall(wallId),
-                    statusMessage = "Contorno cerrado",
+                    statusMessage = EditorMessage(R.string.status_contour_closed),
                     errorMessage = null
                 )
             }
@@ -1202,7 +1200,7 @@ class EditorViewModel(
                     snapCandidate = null,
                     previewIntersections = emptyList(),
                     selection = Selection.Wall(wallId),
-                    statusMessage = "Toque el siguiente punto o pulse Salir",
+                    statusMessage = EditorMessage(R.string.status_tap_next_point_or_exit),
                     errorMessage = null,
                     errorDetail = null
                 )
@@ -1210,7 +1208,7 @@ class EditorViewModel(
         }
     }
 
-    private fun setError(message: String, detail: String? = null) {
+    private fun setError(message: EditorMessage, detail: String? = null) {
         update {
             it.copy(
                 errorMessage = message,
@@ -1223,7 +1221,7 @@ class EditorViewModel(
         val current = _uiState.value
         val start = current.wallChainStart
         if (start == null) {
-            startDraftAt(world, "Toque la esquina opuesta del rectángulo")
+            startDraftAt(world, EditorMessage(R.string.status_tap_opposite_corner))
             return
         }
         val snap = snapAt(world, start)
@@ -1241,7 +1239,7 @@ class EditorViewModel(
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
-                statusMessage = "Rectángulo creado",
+                statusMessage = EditorMessage(R.string.status_rectangle_created),
                 errorMessage = null
             )
         }
@@ -1251,7 +1249,7 @@ class EditorViewModel(
         val current = _uiState.value
         val start = current.wallChainStart
         if (start == null) {
-            startDraftAt(world, "Toque la esquina opuesta del rectángulo geométrico")
+            startDraftAt(world, EditorMessage(R.string.status_tap_geom_opposite_corner))
             return
         }
         val snap = snapAt(world, start)
@@ -1263,7 +1261,7 @@ class EditorViewModel(
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
-                statusMessage = "Rectángulo geométrico creado",
+                statusMessage = EditorMessage(R.string.status_geom_rectangle_created),
                 errorMessage = null
             )
         }
@@ -1273,7 +1271,7 @@ class EditorViewModel(
         val current = _uiState.value
         val start = current.wallChainStart
         if (start == null) {
-            startDraftAt(world, "Toque el extremo final de la línea")
+            startDraftAt(world, EditorMessage(R.string.status_tap_line_end))
             return
         }
         val snap = snapAt(world, start)
@@ -1290,7 +1288,7 @@ class EditorViewModel(
         if (start.distanceTo(end) <= GeometryTolerances.VERTEX_IDENTITY_MM) {
             update {
                 it.copy(
-                    errorMessage = "La línea debe tener longitud mayor que la tolerancia de vértices",
+                    errorMessage = EditorMessage(R.string.error_line_too_short),
                     errorDetail = null
                 )
             }
@@ -1300,7 +1298,7 @@ class EditorViewModel(
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
-                statusMessage = "Línea creada",
+                statusMessage = EditorMessage(R.string.status_line_created),
                 errorMessage = null
             )
         }
@@ -1310,7 +1308,7 @@ class EditorViewModel(
         val current = _uiState.value
         val start = current.wallChainStart
         if (start == null) {
-            startDraftAt(world, "Toque el borde del círculo")
+            startDraftAt(world, EditorMessage(R.string.status_tap_circle_edge))
             return
         }
         val snap = snapAt(world, start)
@@ -1322,7 +1320,7 @@ class EditorViewModel(
         if (radius <= GeometryTolerances.VERTEX_IDENTITY_MM) {
             update {
                 it.copy(
-                    errorMessage = "El radio debe ser mayor que la tolerancia de vértices",
+                    errorMessage = EditorMessage(R.string.error_circle_radius_too_small),
                     errorDetail = null
                 )
             }
@@ -1332,7 +1330,7 @@ class EditorViewModel(
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
-                statusMessage = "Círculo creado",
+                statusMessage = EditorMessage(R.string.status_circle_created),
                 errorMessage = null
             )
         }
@@ -1344,7 +1342,7 @@ class EditorViewModel(
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(
                 e,
-                fallbackMessage = "No se pudo detectar una habitación."
+                fallbackMessage = EditorMessage(R.string.error_room_not_detected)
             )
             update {
                 it.copy(
@@ -1363,11 +1361,9 @@ class EditorViewModel(
                 roomCreationPreview = candidate,
                 roomCreationPoint = world,
                 selection = Selection.None,
-                statusMessage = String.format(
-                    Locale.ROOT,
-                    "Habitación candidata: %.2f m² · %.2f m",
-                    candidate.areaM2(),
-                    candidate.perimeterM()
+                statusMessage = EditorMessage(
+                    R.string.status_room_candidate,
+                    listOf(candidate.areaM2(), candidate.perimeterM())
                 ),
                 errorMessage = null
             )
@@ -1380,7 +1376,7 @@ class EditorViewModel(
         if (current.roomCreationPreview == null || point == null) {
             update {
                 it.copy(
-                    errorMessage = "No hay una habitación en previsualización",
+                    errorMessage = EditorMessage(R.string.error_no_room_preview),
                     errorDetail = null
                 )
             }
@@ -1392,7 +1388,7 @@ class EditorViewModel(
                 roomCreationPreview = null,
                 roomCreationPoint = null,
                 selection = Selection.Room(roomId),
-                statusMessage = "Habitación creada",
+                statusMessage = EditorMessage(R.string.status_room_created),
                 errorMessage = null
             )
         }
@@ -1415,7 +1411,7 @@ class EditorViewModel(
         refresh {
             it.copy(
                 errorMessage = null,
-                statusMessage = "Habitación actualizada"
+                statusMessage = EditorMessage(R.string.status_room_updated)
             )
         }
     }
@@ -1432,7 +1428,7 @@ class EditorViewModel(
         if (selection !is Selection.Wall) {
             update {
                 it.copy(
-                    errorMessage = "Toque una pared para colocar un hueco",
+                    errorMessage = EditorMessage(R.string.error_tap_wall_for_opening),
                     errorDetail = null
                 )
             }
@@ -1443,7 +1439,7 @@ class EditorViewModel(
         if (current.openingWidthMm > wall.lengthMm) {
             update {
                 it.copy(
-                    errorMessage = "El ancho del hueco excede la longitud de la pared",
+                    errorMessage = EditorMessage(R.string.error_opening_exceeds_wall),
                     errorDetail = null
                 )
             }
@@ -1539,7 +1535,7 @@ class EditorViewModel(
                     dragVertexId = null,
                     dragPreviewPosition = null,
                     snapCandidate = null,
-                    statusMessage = "Vértice movido",
+                    statusMessage = EditorMessage(R.string.status_vertex_moved),
                     errorMessage = null
                 )
             }
@@ -1573,7 +1569,7 @@ class EditorViewModel(
     private fun applyThickness(mm: Double) {
         val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
         setWallThicknessUseCase(wallId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Espesor actualizado") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_thickness_updated)) }
     }
 
     private fun splitWall(offsetFromStartMm: Double) {
@@ -1592,7 +1588,7 @@ class EditorViewModel(
             it.copy(
                 selection = Selection.Wall(result.firstWallId),
                 errorMessage = null,
-                statusMessage = "Pared dividida"
+                statusMessage = EditorMessage(R.string.status_wall_split)
             )
         }
     }
@@ -1603,7 +1599,7 @@ class EditorViewModel(
         refresh {
             it.copy(
                 errorMessage = null,
-                statusMessage = "Eje de pared invertido"
+                statusMessage = EditorMessage(R.string.status_wall_reversed)
             )
         }
     }
@@ -1611,61 +1607,61 @@ class EditorViewModel(
     private fun applyWallHeight(mm: Double) {
         val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
         setWallHeightUseCase(wallId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Altura actualizada") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_height_updated)) }
     }
 
     private fun applyWallLength(mm: Double) {
         val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
         setWallLengthUseCase(wallId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Longitud actualizada") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_length_updated)) }
     }
 
     private fun applyWallAngle(degrees: Double) {
         val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
         setWallAngleUseCase(wallId, degrees)
-        refresh { it.copy(errorMessage = null, statusMessage = "Ángulo actualizado") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_angle_updated)) }
     }
 
     private fun applyWallPosition(xMm: Double, yMm: Double) {
         val wallId = (_uiState.value.selection as? Selection.Wall)?.id ?: return
         setWallPositionUseCase(wallId, xMm, yMm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Posición actualizada") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_position_updated)) }
     }
 
     private fun applyOpeningWidth(mm: Double) {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningWidthUseCase(openingId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Ancho actualizado") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_width_updated)) }
     }
 
     private fun applyOpeningHeight(mm: Double) {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningHeightUseCase(openingId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Alto actualizado") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_height_updated)) }
     }
 
     private fun applyOpeningOffset(mm: Double) {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningOffsetUseCase(openingId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Posición actualizada") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_position_updated)) }
     }
 
     private fun flipOpeningFace() {
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         flipOpeningFaceUseCase(openingId)
-        refresh { it.copy(errorMessage = null, statusMessage = "Cara invertida") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_face_flipped)) }
     }
 
     private fun applyCircleRadius(mm: Double) {
         val circleId = (_uiState.value.selection as? Selection.Circle)?.id ?: return
         setCircleRadiusUseCase(circleId, mm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Radio actualizado") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_radius_updated)) }
     }
 
     private fun applyCircleCenter(xMm: Double, yMm: Double) {
         val circleId = (_uiState.value.selection as? Selection.Circle)?.id ?: return
         setCircleCenterUseCase(circleId, xMm, yMm)
-        refresh { it.copy(errorMessage = null, statusMessage = "Centro actualizado") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_center_updated)) }
     }
 
     private fun applyCircleFill(fill: FillStyle?) {
@@ -1675,9 +1671,9 @@ class EditorViewModel(
             it.copy(
                 errorMessage = null,
                 statusMessage = if (fill == null) {
-                    "Relleno desactivado"
+                    EditorMessage(R.string.status_fill_disabled)
                 } else {
-                    "Relleno actualizado"
+                    EditorMessage(R.string.status_fill_updated)
                 }
             )
         }
@@ -1690,9 +1686,9 @@ class EditorViewModel(
             it.copy(
                 errorMessage = null,
                 statusMessage = if (fill == null) {
-                    "Relleno desactivado"
+                    EditorMessage(R.string.status_fill_disabled)
                 } else {
-                    "Relleno actualizado"
+                    EditorMessage(R.string.status_fill_updated)
                 }
             )
         }
@@ -1716,7 +1712,7 @@ class EditorViewModel(
         if (snap == null) {
             update {
                 it.copy(
-                    errorMessage = "Toque un vértice, una pared o el borde de un hueco para acotar.",
+                    errorMessage = EditorMessage(R.string.error_dimension_tap_anchor),
                     errorDetail = null
                 )
             }
@@ -1736,7 +1732,7 @@ class EditorViewModel(
                 it.copy(
                     dimensionAnchorA = snap.anchor,
                     snapCandidate = snapCandidate,
-                    statusMessage = "Acotación: toque el segundo ancla",
+                    statusMessage = EditorMessage(R.string.status_dimension_second_anchor),
                     errorMessage = null
                 )
             }
@@ -1746,7 +1742,7 @@ class EditorViewModel(
         if (anchorA == snap.anchor) {
             update {
                 it.copy(
-                    errorMessage = "Las dos anclas de la cota deben ser distintas.",
+                    errorMessage = EditorMessage(R.string.error_dimension_same_anchor),
                     errorDetail = null
                 )
             }
@@ -1759,7 +1755,7 @@ class EditorViewModel(
             update {
                 it.copy(
                     dimensionAnchorA = null,
-                    errorMessage = "El ancla inicial de la cota ya no es válida.",
+                    errorMessage = EditorMessage(R.string.error_dimension_anchor_invalid),
                     errorDetail = null
                 )
             }
@@ -1788,7 +1784,7 @@ class EditorViewModel(
                     selection = Selection.Dimension(dimensionId),
                     dimensionAnchorA = null,
                     snapCandidate = null,
-                    statusMessage = "Cota creada",
+                    statusMessage = EditorMessage(R.string.status_dimension_created),
                     errorMessage = null
                 )
             }
@@ -1815,7 +1811,7 @@ class EditorViewModel(
                 selection = Selection.Dimension(dimensionId),
                 dimensionAnchorA = null,
                 snapCandidate = null,
-                statusMessage = "Cota creada",
+                statusMessage = EditorMessage(R.string.status_dimension_created),
                 errorMessage = null
             )
         }
@@ -1827,7 +1823,7 @@ class EditorViewModel(
         refresh {
             it.copy(
                 errorMessage = null,
-                statusMessage = "Cota movida"
+                statusMessage = EditorMessage(R.string.status_dimension_moved)
             )
         }
     }
@@ -1838,7 +1834,7 @@ class EditorViewModel(
         refresh {
             it.copy(
                 errorMessage = null,
-                statusMessage = "Nivel de cota actualizado"
+                statusMessage = EditorMessage(R.string.status_dimension_tier_updated)
             )
         }
     }
@@ -1849,7 +1845,7 @@ class EditorViewModel(
         refresh {
             it.copy(
                 errorMessage = null,
-                statusMessage = "Lado de cota cambiado"
+                statusMessage = EditorMessage(R.string.status_dimension_side_changed)
             )
         }
     }
@@ -1868,7 +1864,11 @@ class EditorViewModel(
                 selection = Selection.None,
                 dimensionAnchorA = null,
                 snapCandidate = null,
-                statusMessage = "Previsualización: ${candidates.size} cotas exteriores. Confirme o cancele.",
+                statusMessage = pluralEditorMessage(
+                    R.plurals.status_exterior_preview,
+                    candidates.size,
+                    candidates.size
+                ),
                 errorMessage = null
             )
         }
@@ -1882,11 +1882,19 @@ class EditorViewModel(
             current.dimensionExteriorPreviewReplaceGenerated
         )
         val status = if (result.addedIds.isEmpty() && result.removedIds.isEmpty()) {
-            "Sin cotas nuevas (${result.skippedDuplicateCount} duplicadas)"
+            pluralEditorMessage(
+                R.plurals.status_no_new_dimensions,
+                result.skippedDuplicateCount,
+                result.skippedDuplicateCount
+            )
         } else {
-            "Cotas exteriores: ${result.addedIds.size} añadidas, " +
-                "${result.removedIds.size} reemplazadas, " +
-                "${result.skippedDuplicateCount} omitidas"
+            pluralEditorMessage(
+                R.plurals.status_exterior_applied,
+                result.addedIds.size,
+                result.addedIds.size,
+                result.removedIds.size,
+                result.skippedDuplicateCount
+            )
         }
         refresh {
             it.copy(
@@ -1959,7 +1967,7 @@ class EditorViewModel(
                     it.copy(
                         dragDimensionId = null,
                         dragDimensionOffsetMm = null,
-                        statusMessage = "Cota movida",
+                        statusMessage = EditorMessage(R.string.status_dimension_moved),
                         errorMessage = null
                     )
                 }
@@ -1995,7 +2003,7 @@ class EditorViewModel(
     private fun renameRoom(name: String) {
         val roomId = (_uiState.value.selection as? Selection.Room)?.id ?: return
         renameRoomUseCase(roomId, name)
-        refresh { it.copy(errorMessage = null, statusMessage = "Habitación renombrada") }
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_room_renamed)) }
     }
 
     private fun deleteSelected() {
@@ -2010,7 +2018,7 @@ class EditorViewModel(
             is Selection.Dimension -> deleteAndRefresh(selection.id)
             Selection.None -> update {
                 it.copy(
-                    errorMessage = "No hay ningún elemento seleccionado",
+                    errorMessage = EditorMessage(R.string.error_no_selection),
                     errorDetail = null
                 )
             }
@@ -2023,7 +2031,7 @@ class EditorViewModel(
             it.copy(
                 selection = Selection.None,
                 errorMessage = null,
-                statusMessage = "Elemento eliminado"
+                statusMessage = EditorMessage(R.string.status_element_deleted)
             )
         }
     }
@@ -2041,14 +2049,14 @@ class EditorViewModel(
                 it.clearedDraft().copy(
                     dragVertexId = null,
                     dragPreviewPosition = null,
-                    statusMessage = "Deshecho: $label",
+                    statusMessage = EditorMessage(R.string.status_undone, listOf(label)),
                     errorMessage = null
                 )
             }
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(
                 e,
-                fallbackMessage = "No se pudo deshacer."
+                fallbackMessage = EditorMessage(R.string.error_undo_failed)
             )
             refresh {
                 it.copy(
@@ -2066,14 +2074,14 @@ class EditorViewModel(
                 it.clearedDraft().copy(
                     dragVertexId = null,
                     dragPreviewPosition = null,
-                    statusMessage = "Rehecho: $label",
+                    statusMessage = EditorMessage(R.string.status_redone, listOf(label)),
                     errorMessage = null
                 )
             }
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(
                 e,
-                fallbackMessage = "No se pudo rehacer."
+                fallbackMessage = EditorMessage(R.string.error_redo_failed)
             )
             refresh {
                 it.copy(

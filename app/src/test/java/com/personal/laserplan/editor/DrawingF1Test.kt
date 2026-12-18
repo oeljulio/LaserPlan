@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
@@ -423,7 +424,7 @@ class DrawingF1Test {
         send(EditorIntent.Tap(screen(0.0, 0.0)))
 
         assertFalse(state().isDraftActive)
-        assertEquals("Contorno cerrado", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_contour_closed), state().statusMessage)
         assertEquals(4, state().planSnapshot.values.count { it is WallElement })
         assertEquals(4, state().planSnapshot.values.count { it is VertexElement })
         assertNull(state().errorMessage)

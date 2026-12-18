@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor.presentation
 
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
@@ -69,9 +70,9 @@ data class EditorUiState(
     val dragPreviewPosition: Point2D? = null,
     val measureStart: Point2D? = null,
     val measureEnd: Point2D? = null,
-    val statusMessage: String? = null,
+    val statusMessage: EditorMessage? = null,
     /** Mensaje breve y comprensible para el usuario. */
-    val errorMessage: String? = null,
+    val errorMessage: EditorMessage? = null,
     /** Detalle técnico original conservado para diagnóstico. */
     val errorDetail: String? = null,
     val roomCounter: Int = 1,
@@ -93,8 +94,8 @@ data class EditorUiState(
     val wallJoinResult: WallJoinResult? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
-    val undoLabel: String? = null,
-    val redoLabel: String? = null
+    val undoLabel: EditorMessage? = null,
+    val redoLabel: EditorMessage? = null
 ) {
     val isDraftActive: Boolean get() = wallChainStart != null
 

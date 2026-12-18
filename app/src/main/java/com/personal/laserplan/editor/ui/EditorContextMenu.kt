@@ -20,12 +20,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.ContextMenuModel
 import com.personal.laserplan.editor.navigation.ToolAvailability
@@ -37,10 +42,11 @@ import com.personal.laserplan.editor.presentation.EditorIntent
  * Máximo tres niveles: categoría → herramienta → modalidad. El menú se muestra
  * dentro del área del lienzo (misma raíz con insets únicos), es desplazable
  * verticalmente y usa `clickable` estándar por entrada para que los toques no
- * compitan con gestos del Canvas. Las acciones contextuales solo aparecen en
- * Editar y únicamente cuando corresponden a la selección o al historial.
- * Las funciones planificadas se muestran deshabilitadas y etiquetadas como
- * próximas, sin fingir funcionalidad.
+ * compitan con gestos del Canvas y para que TalkBack/teclado físico operen con
+ * semántica de botón. Las acciones contextuales solo aparecen en Editar y
+ * únicamente cuando corresponden a la selección o al historial. Las funciones
+ * planificadas se muestran deshabilitadas y etiquetadas como próximas, sin
+ * fingir funcionalidad.
  */
 @Composable
 internal fun EditorContextMenu(
@@ -49,6 +55,13 @@ internal fun EditorContextMenu(
     onAction: (ContextActionId) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val categoryLabel = editorMessageText(model.category.label)
+    val closeMenuDescription = stringResource(
+        R.string.context_close_menu_description,
+        categoryLabel
+    )
+    val plannedSuffix = stringResource(R.string.planned_suffix)
+    val plannedDescriptionSuffix = stringResource(R.string.planned_description_suffix)
     Column(
         modifier = modifier
             .width(184.dp)
@@ -65,7 +78,7 @@ internal fun EditorContextMenu(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = model.category.label,
+                text = categoryLabel,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
                 modifier = Modifier
@@ -74,9 +87,13 @@ internal fun EditorContextMenu(
             )
             Box(
                 modifier = Modifier
-                    .size(48.dp)
-                    .semantics { contentDescription = "Cerrar menú de ${model.category.label}" }
-                    .clickable { onIntent(EditorIntent.CloseMenu) },
+                    .size(EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                    .semantics {
+                        contentDescription = closeMenuDescription
+                    }
+                    .clickable(role = Role.Button) {
+                        onIntent(EditorIntent.CloseMenu)
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -96,10 +113,12 @@ internal fun EditorContextMenu(
             val toolInteractive = tool.isGrouped || toolCanExecute
             val toolSelected = item.activeModalityId != null || item.expanded
             val singleModality = tool.modalities.singleOrNull()
+            val toolLabel = editorMessageText(tool.label)
+            val toolBaseDescription = editorMessageText(tool.description)
             val toolDescription = if (tool.availability == ToolAvailability.PLANNED) {
-                "${tool.description} Próximamente."
+                "$toolBaseDescription $plannedDescriptionSuffix"
             } else {
-                tool.description
+                toolBaseDescription
             }
             val onClick: () -> Unit = {
                 when {
@@ -111,9 +130,9 @@ internal fun EditorContextMenu(
                 }
             }
             val visibleToolLabel = if (tool.availability == ToolAvailability.PLANNED) {
-                "${tool.label} (próximamente)"
+                stringResource(R.string.planned_label, toolLabel)
             } else {
-                tool.label
+                toolLabel
             }
             ContextMenuButton(
                 symbol = tool.symbol,
@@ -132,15 +151,22 @@ internal fun EditorContextMenu(
                 for (modalityItem in item.modalities) {
                     val modality = modalityItem.modality
                     val enabled = modality.availability == ToolAvailability.AVAILABLE
+                    val modalityLabel = editorMessageText(modality.label)
                     val visibleModalityLabel = if (!enabled) {
-                        "${modality.label} (próximamente)"
+                        stringResource(R.string.planned_label, modalityLabel)
                     } else {
-                        modality.label
+                        modalityLabel
+                    }
+                    val modalityBaseDescription = editorMessageText(modality.description)
+                    val modalityDescription = if (!enabled) {
+                        modalityBaseDescription + plannedSuffix
+                    } else {
+                        modalityBaseDescription
                     }
                     ContextMenuButton(
                         symbol = modality.symbol,
                         label = visibleModalityLabel,
-                        description = modality.description,
+                        description = modalityDescription,
                         selected = modalityItem.selected,
                         enabled = enabled,
                         indented = true,
@@ -157,19 +183,13 @@ internal fun EditorContextMenu(
         if (model.actions.isNotEmpty()) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
             for (action in model.actions) {
-                val accessibleDescription = buildString {
-                    append(action.description)
-                    if (!action.enabled && action.disabledReason != null) {
-                        append(" No disponible: ")
-                        append(action.disabledReason)
-                    }
-                }
                 ContextMenuButton(
                     symbol = action.symbol,
-                    label = action.label,
-                    description = accessibleDescription,
+                    label = editorMessageText(action.label),
+                    description = editorMessageText(action.description),
                     selected = false,
                     enabled = action.enabled,
+                    disabledReason = action.disabledReason,
                     onClick = { onAction(action.id) }
                 )
             }
@@ -185,6 +205,7 @@ private fun ContextMenuButton(
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    disabledReason: String? = null,
     indented: Boolean = false,
     trailing: String? = null
 ) {
@@ -194,21 +215,39 @@ private fun ContextMenuButton(
         MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f)
     }
     val contentAlpha = if (enabled) 1f else 0.55f
+    val selectedSuffix = if (selected) {
+        stringResource(R.string.context_menu_selected_suffix)
+    } else {
+        ""
+    }
+    val accessibleDescription = if (!enabled && disabledReason != null) {
+        stringResource(
+            R.string.context_menu_button_description_disabled,
+            label,
+            selectedSuffix,
+            description,
+            disabledReason
+        )
+    } else {
+        stringResource(
+            R.string.context_menu_button_description,
+            label,
+            selectedSuffix,
+            description
+        )
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
             .padding(start = if (indented) 12.dp else 0.dp)
             .background(background, RoundedCornerShape(8.dp))
             .semantics {
-                contentDescription = buildString {
-                    append(label)
-                    if (selected) append(", seleccionado")
-                    append(". ")
-                    append(description)
-                }
+                contentDescription = accessibleDescription
+                if (selected) this.selected = true
+                if (!enabled) disabled()
             }
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -221,7 +260,7 @@ private fun ContextMenuButton(
         Text(
             text = label,
             fontSize = 11.sp,
-            maxLines = 2,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,

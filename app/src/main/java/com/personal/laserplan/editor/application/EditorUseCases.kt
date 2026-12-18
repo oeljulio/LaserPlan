@@ -1,5 +1,7 @@
 package com.personal.laserplan.editor.application
 
+import com.personal.laserplan.R
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionPlan
@@ -37,7 +39,7 @@ class EditRecorder(
     private val model: GeometryModel,
     private val history: EditHistory
 ) {
-    fun <T> execute(label: String, block: () -> T): T {
+    fun <T> execute(label: EditorMessage, block: () -> T): T {
         val before = model.snapshot()
         val result = block()
         val after = model.snapshot()
@@ -63,7 +65,7 @@ class CreateWallUseCase(
         end: Point2D,
         thicknessMm: Double,
         snapToleranceMm: Double
-    ): GeometryId = recorder.execute("Crear pared") {
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_create_wall)) {
         FloorPlan.createWallAt(
             model = model,
             start = start,
@@ -82,7 +84,7 @@ class CreateWallBetweenUseCase(
         start: WallAnchor,
         end: WallAnchor,
         thicknessMm: Double
-    ): WallCreationResult = recorder.execute("Crear pared") {
+    ): WallCreationResult = recorder.execute(EditorMessage(R.string.undo_create_wall)) {
         FloorPlan.createWallBetweenDetailed(
             model = model,
             start = start,
@@ -102,7 +104,7 @@ class CreateRectangleUseCase(
         thicknessMm: Double,
         createRoom: Boolean = false,
         roomName: String = "Habitación"
-    ): RectangleResult = recorder.execute("Crear rectángulo") {
+    ): RectangleResult = recorder.execute(EditorMessage(R.string.undo_create_rectangle)) {
         FloorPlan.createRectangle(
             model = model,
             cornerA = cornerA,
@@ -123,7 +125,7 @@ class CreateCircleUseCase(
         radiusMm: Double,
         fill: FillStyle? = null
     ): GeometryId =
-        recorder.execute("Crear círculo") {
+        recorder.execute(EditorMessage(R.string.undo_create_circle)) {
             FloorPlan.createCircle(model, center, radiusMm, fill = fill)
         }
 }
@@ -133,7 +135,7 @@ class CreateSegmentUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(start: Point2D, end: Point2D): GeometryId =
-        recorder.execute("Crear línea") {
+        recorder.execute(EditorMessage(R.string.undo_create_line)) {
             FloorPlan.createSegment(model, start, end)
         }
 }
@@ -147,7 +149,7 @@ class CreateGeometricRectangleUseCase(
         cornerB: Point2D,
         fill: FillStyle? = null
     ): GeometryId =
-        recorder.execute("Crear rectángulo geométrico") {
+        recorder.execute(EditorMessage(R.string.undo_create_geom_rectangle)) {
             FloorPlan.createGeometricRectangle(model, cornerA, cornerB, fill = fill)
         }
 }
@@ -161,7 +163,7 @@ class CreateRoomFromWallUseCase(
         if (loop == null || loop.size < 3) {
             throw InvalidGeometryException("No se pudo cerrar la habitación")
         }
-        return recorder.execute("Crear habitación") {
+        return recorder.execute(EditorMessage(R.string.undo_create_room)) {
             FloorPlan.createRoom(model, loop, name)
         }
     }
@@ -181,7 +183,7 @@ class CreateRoomFromPointUseCase(
         point: Point2D,
         number: String = "",
         name: String = ""
-    ): GeometryId = recorder.execute("Crear habitación") {
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_create_room)) {
         FloorPlan.createRoomFromPoint(
             model = model,
             point = point,
@@ -196,7 +198,7 @@ class UpdateRoomUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(roomId: GeometryId, number: String, name: String) {
-        recorder.execute("Editar habitación") {
+        recorder.execute(EditorMessage(R.string.undo_edit_room)) {
             FloorPlan.updateRoom(model, roomId, number, name)
         }
     }
@@ -213,7 +215,7 @@ class AddOpeningUseCase(
         widthMm: Double,
         heightMm: Double,
         referenceFace: WallFace
-    ): GeometryId = recorder.execute("Añadir hueco") {
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_add_opening)) {
         FloorPlan.addOpening(model, wallId, type, offsetMm, widthMm, heightMm, referenceFace)
     }
 }
@@ -223,7 +225,7 @@ class MoveVertexUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(vertexId: GeometryId, newPosition: Point2D) {
-        recorder.execute("Mover vértice") {
+        recorder.execute(EditorMessage(R.string.undo_move_vertex)) {
             FloorPlan.moveVertex(model, vertexId, newPosition)
         }
     }
@@ -234,7 +236,7 @@ class SplitWallUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(wallId: GeometryId, point: Point2D): SplitResult =
-        recorder.execute("Dividir pared") {
+        recorder.execute(EditorMessage(R.string.undo_split_wall)) {
             FloorPlan.splitWall(model, wallId, point)
         }
 }
@@ -244,7 +246,7 @@ class ReverseWallUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(wallId: GeometryId): WallElement =
-        recorder.execute("Invertir eje de pared") {
+        recorder.execute(EditorMessage(R.string.undo_reverse_wall)) {
             FloorPlan.reverseWall(model, wallId)
         }
 }
@@ -257,7 +259,7 @@ class SetWallThicknessUseCase(
         if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
             throw InvalidGeometryException("El espesor debe ser positivo y finito")
         }
-        recorder.execute("Cambiar espesor") {
+        recorder.execute(EditorMessage(R.string.undo_change_thickness)) {
             val wall = model.getOrNull(wallId) as? WallElement
                 ?: throw ElementNotFoundException(wallId)
             val tx = model.beginTransaction()
@@ -276,7 +278,7 @@ class SetWallHeightUseCase(
         if (heightMm <= 0 || !heightMm.isFinite()) {
             throw InvalidGeometryException("La altura debe ser positiva y finita")
         }
-        recorder.execute("Cambiar altura de pared") {
+        recorder.execute(EditorMessage(R.string.undo_change_wall_height)) {
             val wall = model.getOrNull(wallId) as? WallElement
                 ?: throw ElementNotFoundException(wallId)
             val tx = model.beginTransaction()
@@ -303,7 +305,7 @@ class SetWallLengthUseCase(
                 "La longitud debe ser mayor que ${GeometryTolerances.VERTEX_IDENTITY_MM} mm y finita"
             )
         }
-        recorder.execute("Cambiar longitud de pared") {
+        recorder.execute(EditorMessage(R.string.undo_change_wall_length)) {
             val wall = model.getOrNull(wallId) as? WallElement
                 ?: throw ElementNotFoundException(wallId)
             val dirX = (wall.axis.end.x - wall.axis.start.x) / wall.lengthMm
@@ -330,7 +332,7 @@ class SetWallAngleUseCase(
         if (!angleDeg.isFinite()) {
             throw InvalidGeometryException("El ángulo debe ser finito")
         }
-        recorder.execute("Cambiar ángulo de pared") {
+        recorder.execute(EditorMessage(R.string.undo_change_wall_angle)) {
             val wall = model.getOrNull(wallId) as? WallElement
                 ?: throw ElementNotFoundException(wallId)
             val radians = Math.toRadians(angleDeg)
@@ -359,7 +361,7 @@ class SetWallPositionUseCase(
         if (!xMm.isFinite() || !yMm.isFinite()) {
             throw InvalidGeometryException("La posición debe ser finita")
         }
-        recorder.execute("Mover pared") {
+        recorder.execute(EditorMessage(R.string.undo_move_wall)) {
             val wall = model.getOrNull(wallId) as? WallElement
                 ?: throw ElementNotFoundException(wallId)
             FloorPlan.moveVertex(model, wall.startVertexId, Point2D(xMm, yMm))
@@ -375,7 +377,7 @@ class SetOpeningWidthUseCase(
         if (widthMm <= 0 || !widthMm.isFinite()) {
             throw InvalidGeometryException("El ancho debe ser positivo y finito")
         }
-        recorder.execute("Cambiar ancho de hueco") {
+        recorder.execute(EditorMessage(R.string.undo_change_opening_width)) {
             val snapshot = model.snapshot()
             val opening = snapshot[openingId] as? WallOpeningElement
                 ?: throw ElementNotFoundException(openingId)
@@ -407,7 +409,7 @@ class SetOpeningHeightUseCase(
         if (heightMm <= 0 || !heightMm.isFinite()) {
             throw InvalidGeometryException("La altura debe ser positiva y finita")
         }
-        recorder.execute("Cambiar alto de hueco") {
+        recorder.execute(EditorMessage(R.string.undo_change_opening_height)) {
             val opening = model.getOrNull(openingId) as? WallOpeningElement
                 ?: throw ElementNotFoundException(openingId)
             val tx = model.beginTransaction()
@@ -430,7 +432,7 @@ class SetOpeningOffsetUseCase(
         if (offsetMm < 0 || !offsetMm.isFinite()) {
             throw InvalidGeometryException("El offset debe ser no negativo y finito")
         }
-        recorder.execute("Cambiar posición de hueco") {
+        recorder.execute(EditorMessage(R.string.undo_change_opening_offset)) {
             val snapshot = model.snapshot()
             val opening = snapshot[openingId] as? WallOpeningElement
                 ?: throw ElementNotFoundException(openingId)
@@ -464,7 +466,7 @@ class FlipOpeningFaceUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(openingId: GeometryId) {
-        recorder.execute("Invertir cara de hueco") {
+        recorder.execute(EditorMessage(R.string.undo_flip_opening_face)) {
             val opening = model.getOrNull(openingId) as? WallOpeningElement
                 ?: throw ElementNotFoundException(openingId)
             val tx = model.beginTransaction()
@@ -483,7 +485,7 @@ class RenameRoomUseCase(
         if (name.isBlank()) {
             throw InvalidGeometryException("El nombre no puede estar vacío")
         }
-        recorder.execute("Renombrar habitación") {
+        recorder.execute(EditorMessage(R.string.undo_rename_room)) {
             val room = model.getOrNull(roomId) as? RoomElement
                 ?: throw ElementNotFoundException(roomId)
             FloorPlan.updateRoom(model, roomId, room.number, name)
@@ -499,7 +501,7 @@ class SetCircleRadiusUseCase(
         if (radiusMm <= 0 || !radiusMm.isFinite()) {
             throw InvalidGeometryException("El radio debe ser positivo y finito")
         }
-        recorder.execute("Cambiar radio de círculo") {
+        recorder.execute(EditorMessage(R.string.undo_change_circle_radius)) {
             val circle = model.getOrNull(circleId) as? CircleElement
                 ?: throw ElementNotFoundException(circleId)
             val tx = model.beginTransaction()
@@ -518,7 +520,7 @@ class SetCircleCenterUseCase(
         if (!xMm.isFinite() || !yMm.isFinite()) {
             throw InvalidGeometryException("La posición debe ser finita")
         }
-        recorder.execute("Mover círculo") {
+        recorder.execute(EditorMessage(R.string.undo_move_circle)) {
             val circle = model.getOrNull(circleId) as? CircleElement
                 ?: throw ElementNotFoundException(circleId)
             val tx = model.beginTransaction()
@@ -534,7 +536,7 @@ class SetCircleFillUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(circleId: GeometryId, fill: FillStyle?) {
-        recorder.execute("Cambiar relleno de círculo") {
+        recorder.execute(EditorMessage(R.string.undo_change_circle_fill)) {
             val circle = model.getOrNull(circleId) as? CircleElement
                 ?: throw ElementNotFoundException(circleId)
             val tx = model.beginTransaction()
@@ -550,7 +552,7 @@ class SetRectangleFillUseCase(
     private val recorder: EditRecorder
 ) {
     operator fun invoke(rectangleId: GeometryId, fill: FillStyle?) {
-        recorder.execute("Cambiar relleno de rectángulo") {
+        recorder.execute(EditorMessage(R.string.undo_change_rectangle_fill)) {
             val rectangle = model.getOrNull(rectangleId) as? RectangleElement
                 ?: throw ElementNotFoundException(rectangleId)
             val tx = model.beginTransaction()
@@ -571,7 +573,7 @@ class DeleteElementUseCase(
             ?: throw ElementNotFoundException(elementId)
         when (element) {
             is WallOpeningElement -> {
-                recorder.execute("Eliminar hueco") {
+                recorder.execute(EditorMessage(R.string.undo_delete_opening)) {
                     val tx = model.beginTransaction()
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
@@ -579,12 +581,12 @@ class DeleteElementUseCase(
                 }
             }
             is RoomElement -> {
-                recorder.execute("Eliminar habitación") {
+                recorder.execute(EditorMessage(R.string.undo_delete_room)) {
                     FloorPlan.deleteRoom(model, elementId)
                 }
             }
             is CircleElement -> {
-                recorder.execute("Eliminar círculo") {
+                recorder.execute(EditorMessage(R.string.undo_delete_circle)) {
                     val tx = model.beginTransaction()
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
@@ -592,7 +594,7 @@ class DeleteElementUseCase(
                 }
             }
             is SegmentElement -> {
-                recorder.execute("Eliminar línea") {
+                recorder.execute(EditorMessage(R.string.undo_delete_line)) {
                     val tx = model.beginTransaction()
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
@@ -600,7 +602,7 @@ class DeleteElementUseCase(
                 }
             }
             is RectangleElement -> {
-                recorder.execute("Eliminar rectángulo") {
+                recorder.execute(EditorMessage(R.string.undo_delete_rectangle)) {
                     val tx = model.beginTransaction()
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
@@ -608,7 +610,7 @@ class DeleteElementUseCase(
                 }
             }
             is WallElement -> {
-                recorder.execute("Eliminar pared") {
+                recorder.execute(EditorMessage(R.string.undo_delete_wall)) {
                     FloorPlan.deleteWall(model, elementId)
                 }
             }
@@ -621,7 +623,7 @@ class DeleteElementUseCase(
                         "No se puede eliminar un vértice conectado a paredes"
                     )
                 }
-                recorder.execute("Eliminar vértice") {
+                recorder.execute(EditorMessage(R.string.undo_delete_vertex)) {
                     val tx = model.beginTransaction()
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
@@ -629,7 +631,7 @@ class DeleteElementUseCase(
                 }
             }
             is DimensionElement -> {
-                recorder.execute("Eliminar cota") {
+                recorder.execute(EditorMessage(R.string.undo_delete_dimension)) {
                     DimensionPlan.delete(model, elementId)
                 }
             }
@@ -643,11 +645,11 @@ class DeleteElementUseCase(
 class UndoUseCase(
     private val history: EditHistory
 ) {
-    operator fun invoke(model: GeometryModel): String = history.undo(model)
+    operator fun invoke(model: GeometryModel): EditorMessage = history.undo(model)
 }
 
 class RedoUseCase(
     private val history: EditHistory
 ) {
-    operator fun invoke(model: GeometryModel): String = history.redo(model)
+    operator fun invoke(model: GeometryModel): EditorMessage = history.redo(model)
 }

@@ -8,46 +8,77 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class EditorDimensionRenderPolicyTest {
 
     @Test
-    fun formateaValoresConComaDecimal() {
-        assertEquals("5200,0", EditorDimensionRenderPolicy.formatValueMm(5200.0))
-        assertEquals("1234,5", EditorDimensionRenderPolicy.formatValueMm(1234.5))
-        assertEquals("-500,0", EditorDimensionRenderPolicy.formatValueMm(-500.0))
-        assertEquals("0,0", EditorDimensionRenderPolicy.formatValueMm(0.0))
+    fun formateaValoresConSeparadorDecimalDelLocale() {
+        val es = Locale.forLanguageTag("es-ES")
+        val en = Locale.US
+        assertEquals("5200,0", EditorDimensionRenderPolicy.formatValueMm(5200.0, es))
+        assertEquals("1234,5", EditorDimensionRenderPolicy.formatValueMm(1234.5, es))
+        assertEquals("-500,0", EditorDimensionRenderPolicy.formatValueMm(-500.0, es))
+        assertEquals("0,0", EditorDimensionRenderPolicy.formatValueMm(0.0, es))
+        assertEquals("5200.0", EditorDimensionRenderPolicy.formatValueMm(5200.0, en))
+        assertEquals("1234.5", EditorDimensionRenderPolicy.formatValueMm(1234.5, en))
     }
 
     @Test
     fun etiquetaNuncaInventaValorEnCotasNoResueltas() {
+        val es = Locale.forLanguageTag("es-ES")
+        val orphanLabel = "Ancla perdida"
+        val degenerateLabel = "Cota degenerada"
         val ok = DimensionResolution(
             dimensionId = GeometryId("ok"),
             status = DimensionResolutionStatus.OK,
             valueMm = 5200.0
         )
-        assertEquals("5200,0", EditorDimensionRenderPolicy.label(ok))
+        assertEquals(
+            "5200,0",
+            EditorDimensionRenderPolicy.label(ok, orphanLabel, degenerateLabel, es)
+        )
 
         val orphaned = DimensionResolution(
             dimensionId = GeometryId("orphan"),
             status = DimensionResolutionStatus.ORPHANED,
             reason = "Vértice no existe"
         )
-        assertEquals("Ancla perdida", EditorDimensionRenderPolicy.label(orphaned))
+        assertEquals(
+            orphanLabel,
+            EditorDimensionRenderPolicy.label(orphaned, orphanLabel, degenerateLabel, es)
+        )
 
         val degenerate = DimensionResolution(
             dimensionId = GeometryId("degenerate"),
             status = DimensionResolutionStatus.INVALID,
             reason = "Valor de cota degenerado: 0.0 mm"
         )
-        assertEquals("Cota degenerada", EditorDimensionRenderPolicy.label(degenerate))
+        assertEquals(
+            degenerateLabel,
+            EditorDimensionRenderPolicy.label(degenerate, orphanLabel, degenerateLabel, es)
+        )
 
         val invalid = DimensionResolution(
             dimensionId = GeometryId("invalid"),
             status = DimensionResolutionStatus.INVALID,
             reason = "Offset fuera de rango"
         )
-        assertEquals("Ancla perdida", EditorDimensionRenderPolicy.label(invalid))
+        assertEquals(
+            orphanLabel,
+            EditorDimensionRenderPolicy.label(invalid, orphanLabel, degenerateLabel, es)
+        )
+        // Las etiquetas de estado se reciben localizadas; la política no
+        // hardcodea texto en español.
+        assertEquals(
+            "Missing anchor",
+            EditorDimensionRenderPolicy.label(
+                orphaned,
+                "Missing anchor",
+                "Degenerate dimension",
+                Locale.US
+            )
+        )
     }
 
     @Test

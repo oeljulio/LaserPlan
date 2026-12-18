@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor.application
 
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
@@ -47,7 +48,7 @@ data class ElementDelta(
  * Comando de edición deshacible.
  */
 data class EditCommand(
-    val label: String,
+    val label: EditorMessage,
     val delta: ElementDelta
 )
 
@@ -77,10 +78,10 @@ class EditHistory(
     val canRedo: Boolean
         get() = redoStack.isNotEmpty()
 
-    val undoLabel: String?
+    val undoLabel: EditorMessage?
         get() = undoStack.lastOrNull()?.label
 
-    val redoLabel: String?
+    val redoLabel: EditorMessage?
         get() = redoStack.lastOrNull()?.label
 
     /**
@@ -102,7 +103,7 @@ class EditHistory(
      * Registra una edición ya confirmada en el modelo.
      */
     fun record(
-        label: String,
+        label: EditorMessage,
         delta: ElementDelta,
         revisionAfter: Long
     ) {
@@ -118,7 +119,7 @@ class EditHistory(
     /**
      * Deshace la última edición. Devuelve su etiqueta.
      */
-    fun undo(model: GeometryModel): String {
+    fun undo(model: GeometryModel): EditorMessage {
         val command = undoStack.lastOrNull()
             ?: throw TransactionException("No hay acciones para deshacer")
         checkKnownRevision(model)
@@ -132,7 +133,7 @@ class EditHistory(
     /**
      * Rehace la última edición deshecha. Devuelve su etiqueta.
      */
-    fun redo(model: GeometryModel): String {
+    fun redo(model: GeometryModel): EditorMessage {
         val command = redoStack.lastOrNull()
             ?: throw TransactionException("No hay acciones para rehacer")
         checkKnownRevision(model)

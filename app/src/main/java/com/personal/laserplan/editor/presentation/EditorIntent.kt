@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor.presentation
 
+import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
@@ -29,7 +30,7 @@ sealed interface EditorIntent {
     data object CloseMenu : EditorIntent
     data object CloseListing : EditorIntent
     data class SetSelection(val selection: Selection) : EditorIntent
-    data class ReportError(val message: String) : EditorIntent
+    data class ReportError(val message: EditorMessage) : EditorIntent
     data class Tap(val screen: ScreenPoint) : EditorIntent
     data class Pan(val dxPx: Double, val dyPx: Double) : EditorIntent
     data class Zoom(val factor: Double, val focus: ScreenPoint) : EditorIntent

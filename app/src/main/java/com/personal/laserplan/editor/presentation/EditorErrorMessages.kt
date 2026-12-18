@@ -1,12 +1,16 @@
 package com.personal.laserplan.editor.presentation
 
+import com.personal.laserplan.R
+import com.personal.laserplan.editor.EditorMessage
+
 /**
  * Texto de error listo para presentación y detalle técnico conservado para
- * diagnóstico. El mensaje visible es breve y comprensible; el detalle conserva
- * el mensaje original o el contexto técnico sin mostrarlo de forma prominente.
+ * diagnóstico. El mensaje visible es breve, comprensible y localizable
+ * ([EditorMessage]); el detalle conserva el mensaje original o el contexto
+ * técnico sin mostrarlo de forma prominente.
  */
 data class EditorErrorContent(
-    val message: String,
+    val message: EditorMessage,
     val detail: String?
 )
 
@@ -19,44 +23,34 @@ data class EditorErrorContent(
  * la capa de presentación a tipos internos del motor.
  */
 object EditorErrorMessages {
-    const val WALL_TOO_SHORT =
-        "La pared es demasiado corta. Toque un punto más alejado."
-    const val WALL_CLOSE_MIN_THREE =
-        "Para cerrar un contorno hacen falta al menos tres paredes."
-    const val WALL_OVERLAP = "La pared se solapa con otra existente."
-    const val WALL_DUPLICATE = "Ya existe una pared entre esos puntos."
-    const val WALL_THICKNESS_MISMATCH = "La pared existente tiene un espesor distinto."
-    const val WALL_CROSSES_OPENING = "La pared no puede atravesar un hueco existente."
-    const val WALL_SPLIT_POINT =
-        "El punto de división debe estar en el interior de la pared."
-    const val WALL_REVERSE =
-        "No se pudo invertir el eje de la pared. El plano no se modificó."
-    const val WALL_INTERSECTION =
-        "No se pudo resolver el encuentro con otras paredes. Ajuste el trazado."
-    const val WALL_GENERIC = "No se pudo crear la pared. El plano no se modificó."
-    const val GENERIC = "No se pudo completar la operación. El plano no se modificó."
-    const val INVALID_THICKNESS = "El espesor debe ser mayor que cero."
-    const val INVALID_OPENING_FIT = "El hueco no cabe en la pared."
-    const val INVALID_WIDTH = "El ancho indicado no es válido."
-    const val INVALID_HEIGHT = "La altura indicada no es válida."
-    const val INVALID_RADIUS = "El radio indicado no es válido."
-    const val INVALID_LENGTH = "La longitud indicada no es válida."
-    const val INVALID_ANGLE = "El ángulo indicado no es válido."
-    const val INVALID_POSITION = "La posición indicada no es válida."
-    const val DIMENSION_DUPLICATE =
-        "Ya existe una cota para ese par de anclas y orientación."
-    const val DIMENSION_DEGENERATE =
-        "La cota sería de longitud cero. Toque dos anclas distintas."
-    const val DIMENSION_ANCHOR =
-        "No se pudo acotar: el ancla seleccionada no es válida."
-    const val DIMENSION_EXTERIOR =
-        "No se encontró un contorno exterior cerrado simple para acotar."
-    const val DIMENSION_GENERIC =
-        "No se pudo completar la operación con la cota. El plano no se modificó."
+    val WALL_TOO_SHORT = EditorMessage(R.string.error_wall_too_short)
+    val WALL_CLOSE_MIN_THREE = EditorMessage(R.string.error_wall_close_min_three)
+    val WALL_OVERLAP = EditorMessage(R.string.error_wall_overlap)
+    val WALL_DUPLICATE = EditorMessage(R.string.error_wall_duplicate)
+    val WALL_THICKNESS_MISMATCH = EditorMessage(R.string.error_wall_thickness_mismatch)
+    val WALL_CROSSES_OPENING = EditorMessage(R.string.error_wall_crosses_opening)
+    val WALL_SPLIT_POINT = EditorMessage(R.string.error_wall_split_point)
+    val WALL_REVERSE = EditorMessage(R.string.error_wall_reverse)
+    val WALL_INTERSECTION = EditorMessage(R.string.error_wall_intersection)
+    val WALL_GENERIC = EditorMessage(R.string.error_wall_generic)
+    val GENERIC = EditorMessage(R.string.error_generic)
+    val INVALID_THICKNESS = EditorMessage(R.string.error_invalid_thickness_positive)
+    val INVALID_OPENING_FIT = EditorMessage(R.string.error_invalid_opening_fit)
+    val INVALID_WIDTH = EditorMessage(R.string.error_invalid_width_value)
+    val INVALID_HEIGHT = EditorMessage(R.string.error_invalid_height_value)
+    val INVALID_RADIUS = EditorMessage(R.string.error_invalid_radius_value)
+    val INVALID_LENGTH = EditorMessage(R.string.error_invalid_length_value)
+    val INVALID_ANGLE = EditorMessage(R.string.error_invalid_angle_value)
+    val INVALID_POSITION = EditorMessage(R.string.error_invalid_position_value)
+    val DIMENSION_DUPLICATE = EditorMessage(R.string.error_dimension_duplicate)
+    val DIMENSION_DEGENERATE = EditorMessage(R.string.error_dimension_degenerate)
+    val DIMENSION_ANCHOR = EditorMessage(R.string.error_dimension_anchor)
+    val DIMENSION_EXTERIOR = EditorMessage(R.string.error_dimension_exterior)
+    val DIMENSION_GENERIC = EditorMessage(R.string.error_dimension_generic)
 
     fun fromThrowable(
         error: Throwable,
-        fallbackMessage: String = GENERIC
+        fallbackMessage: EditorMessage = GENERIC
     ): EditorErrorContent {
         val raw = error.message.orEmpty()
         val detail = raw.takeIf { it.isNotBlank() }

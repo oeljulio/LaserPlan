@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorContextMenuModel
 import com.personal.laserplan.editor.navigation.EditorToolCatalog
@@ -64,8 +65,14 @@ class EditorNavigationTest {
     @Test
     fun estadoInicialSinCategoriaSeleccionadaNiMenuAbierto() {
         assertEquals(
-            listOf("Editar", "Construir", "Medir", "Dibujar", "Listados"),
-            ToolCategory.values().map { it.label }
+            listOf(
+                R.string.category_edit,
+                R.string.category_build,
+                R.string.category_measure,
+                R.string.category_drawing,
+                R.string.category_listings
+            ),
+            ToolCategory.values().map { it.label.resId }
         )
         assertEquals(
             listOf(
@@ -92,55 +99,96 @@ class EditorNavigationTest {
     @Test
     fun taxonomiaDefinitivaAgrupacionesYDisponibilidadHonesta() {
         val editTools = EditorToolCatalog.toolsIn(ToolCategory.EDIT)
-        val select = editTools.single { it.label == "Seleccionar" }
-        assertEquals(listOf("Directa", "Múltiple"), select.modalities.map { it.label })
+        val select = editTools.single { it.label.resId == R.string.nav_tool_edit_selection_label }
+        assertEquals(
+            listOf(
+                R.string.nav_modality_edit_selection_direct_label,
+                R.string.nav_modality_edit_selection_multiple_label
+            ),
+            select.modalities.map { it.label.resId }
+        )
         assertEquals(EditorMode.SELECT, select.modalities.first().legacyMode)
         assertEquals(ToolAvailability.AVAILABLE, select.modalities.first().availability)
         assertEquals(ToolAvailability.PLANNED, select.modalities.last().availability)
 
-        val transform = editTools.single { it.label == "Transformar" }
+        val transform = editTools.single { it.label.resId == R.string.nav_tool_edit_transform_label }
         assertEquals(
-            listOf("Mover", "Copiar", "Girar", "Simetría"),
-            transform.modalities.map { it.label }
+            listOf(
+                R.string.nav_modality_edit_transform_move_label,
+                R.string.nav_modality_edit_transform_copy_label,
+                R.string.nav_modality_edit_transform_rotate_label,
+                R.string.nav_modality_edit_transform_mirror_label
+            ),
+            transform.modalities.map { it.label.resId }
         )
         assertTrue(transform.modalities.all { it.availability == ToolAvailability.PLANNED })
-        val modify = editTools.single { it.label == "Modificar" }
+        val modify = editTools.single { it.label.resId == R.string.nav_tool_edit_modify_label }
         assertEquals(
-            listOf("Recortar", "Alargar", "Desfase"),
-            modify.modalities.map { it.label }
+            listOf(
+                R.string.nav_modality_edit_modify_trim_label,
+                R.string.nav_modality_edit_modify_extend_label,
+                R.string.nav_modality_edit_modify_offset_label
+            ),
+            modify.modalities.map { it.label.resId }
         )
         assertTrue(modify.modalities.all { it.availability == ToolAvailability.PLANNED })
 
         val buildTools = EditorToolCatalog.toolsIn(ToolCategory.BUILD)
-        val walls = buildTools.single { it.label == "Paredes" }
+        val walls = buildTools.single { it.label.resId == R.string.nav_tool_build_wall_label }
         assertEquals(ToolActivation.CANVAS, walls.activation)
         assertEquals(ToolTarget.ARCHITECTURAL_OBJECT, walls.target)
-        assertEquals(listOf("Lineal", "Rectangular"), walls.modalities.map { it.label })
+        assertEquals(
+            listOf(
+                R.string.nav_modality_build_wall_linear_label,
+                R.string.nav_modality_build_wall_rectangular_label
+            ),
+            walls.modalities.map { it.label.resId }
+        )
         assertEquals(
             listOf(EditorMode.WALL, EditorMode.RECTANGLE),
             walls.modalities.map { it.legacyMode }
         )
-        val openings = buildTools.single { it.label == "Huecos" }
-        assertEquals(listOf("Puertas", "Ventanas"), openings.modalities.map { it.label })
+        val openings = buildTools.single { it.label.resId == R.string.nav_tool_build_openings_label }
+        assertEquals(
+            listOf(
+                R.string.nav_modality_build_openings_door_label,
+                R.string.nav_modality_build_openings_window_label
+            ),
+            openings.modalities.map { it.label.resId }
+        )
         assertEquals(
             listOf(EditorMode.DOOR, EditorMode.WINDOW),
             openings.modalities.map { it.legacyMode }
         )
-        assertEquals("Habitaciones", buildTools.single { it.id == EditorToolId("build.room") }.label)
-        listOf("Suelos", "Cubiertas", "Pilares y columnas", "Escaleras").forEach { label ->
-            val tool = buildTools.single { it.label == label }
+        assertEquals(
+            R.string.nav_tool_build_room_label,
+            buildTools.single { it.id == EditorToolId("build.room") }.label.resId
+        )
+        listOf(
+            R.string.nav_tool_build_floor_label,
+            R.string.nav_tool_build_roof_label,
+            R.string.nav_tool_build_pillars_label,
+            R.string.nav_tool_build_stairs_label
+        ).forEach { labelRes ->
+            val tool = buildTools.single { it.label.resId == labelRes }
             assertEquals(ToolAvailability.PLANNED, tool.availability)
             assertEquals(ToolTarget.ARCHITECTURAL_OBJECT, tool.target)
             assertTrue(tool.modalities.all { it.availability == ToolAvailability.PLANNED })
         }
 
         val measureTools = EditorToolCatalog.toolsIn(ToolCategory.MEASURE)
-        assertEquals("Distancia temporal", measureTools.first().label)
+        assertEquals(R.string.nav_tool_measure_distance_label, measureTools.first().label.resId)
         assertTrue(measureTools.any { it.id == EditorToolId("measure.distance") })
-        val dimensions = measureTools.single { it.label == "Acotación" }
+        val dimensions = measureTools.single { it.label.resId == R.string.nav_tool_measure_dimensions_label }
         assertEquals(
-            listOf("Lineal", "Alineada", "Angular", "Radial", "Diametral"),
-            dimensions.modalities.map { it.label }
+            listOf(
+                R.string.nav_modality_measure_dimensions_linear_label,
+                R.string.nav_modality_measure_dimensions_aligned_label,
+                R.string.nav_modality_measure_dimensions_angular_label,
+                R.string.nav_modality_measure_dimensions_radial_label,
+                R.string.nav_modality_measure_dimensions_diametral_label
+            ),
+            dimensions.modalities.map { it.label.resId }
         )
         assertEquals(ToolAvailability.AVAILABLE, dimensions.availability)
         assertEquals(
@@ -157,16 +205,24 @@ class EditorNavigationTest {
             listOf(EditorMode.DIMENSION_LINEAR, EditorMode.DIMENSION_ALIGNED),
             dimensions.modalities.take(2).map { it.legacyMode }
         )
-        assertTrue(measureTools.any { it.label == "Superficies" && it.availability == ToolAvailability.PLANNED })
-        assertTrue(measureTools.any { it.label == "Perímetros" && it.availability == ToolAvailability.PLANNED })
-        assertTrue(measureTools.any { it.label == "Medición láser BLE" && it.availability == ToolAvailability.PLANNED })
+        assertTrue(measureTools.any { it.label.resId == R.string.nav_tool_measure_surfaces_label && it.availability == ToolAvailability.PLANNED })
+        assertTrue(measureTools.any { it.label.resId == R.string.nav_tool_measure_perimeters_label && it.availability == ToolAvailability.PLANNED })
+        assertTrue(measureTools.any { it.label.resId == R.string.nav_tool_measure_laser_label && it.availability == ToolAvailability.PLANNED })
 
         val shapes = EditorToolCatalog.toolsIn(ToolCategory.DRAWING).single()
-        assertEquals("Formas geométricas", shapes.label)
+        assertEquals(R.string.nav_tool_draw_shapes_label, shapes.label.resId)
         assertEquals(ToolTarget.GEOMETRY, shapes.target)
         assertEquals(
-            listOf("Línea", "Rectángulo", "Círculo", "Polilínea", "Arco", "Polígono", "Elipse"),
-            shapes.modalities.map { it.label }
+            listOf(
+                R.string.nav_modality_draw_line_label,
+                R.string.nav_modality_draw_rectangle_label,
+                R.string.nav_modality_draw_circle_label,
+                R.string.nav_modality_draw_polyline_label,
+                R.string.nav_modality_draw_arc_label,
+                R.string.nav_modality_draw_polygon_label,
+                R.string.nav_modality_draw_ellipse_label
+            ),
+            shapes.modalities.map { it.label.resId }
         )
         assertEquals(
             listOf(
@@ -180,29 +236,29 @@ class EditorNavigationTest {
             ),
             shapes.modalities.map { it.availability }
         )
-        val drawRectangle = shapes.modalities.single { it.label == "Rectángulo" }
+        val drawRectangle = shapes.modalities.single { it.label.resId == R.string.nav_modality_draw_rectangle_label }
         assertEquals(EditorMode.GEOMETRY_RECTANGLE, drawRectangle.legacyMode)
         assertTrue(drawRectangle.legacyMode != EditorMode.RECTANGLE)
 
         val listings = EditorToolCatalog.toolsIn(ToolCategory.LISTINGS)
         assertEquals(
             listOf(
-                "Habitaciones",
-                "Superficies",
-                "Perímetros",
-                "Puertas y ventanas",
-                "Pilares",
-                "Materiales",
-                "Mediciones",
-                "Informes"
+                R.string.nav_tool_listings_rooms_label,
+                R.string.nav_tool_listings_surfaces_label,
+                R.string.nav_tool_listings_perimeters_label,
+                R.string.nav_tool_listings_openings_label,
+                R.string.nav_tool_listings_pillars_label,
+                R.string.nav_tool_listings_materials_label,
+                R.string.nav_tool_listings_measurements_label,
+                R.string.nav_tool_listings_reports_label
             ),
-            listings.map { it.label }
+            listings.map { it.label.resId }
         )
         assertTrue(listings.all { it.category == ToolCategory.LISTINGS })
         assertTrue(listings.all { it.activation == ToolActivation.PANEL })
         assertTrue(listings.all { it.target == ToolTarget.LISTING })
         assertEquals(1, listings.count { it.availability == ToolAvailability.AVAILABLE })
-        assertEquals("Habitaciones", listings.first().label)
+        assertEquals(R.string.nav_tool_listings_rooms_label, listings.first().label.resId)
         assertTrue(listings.drop(1).all { it.availability == ToolAvailability.PLANNED })
     }
 
@@ -316,14 +372,26 @@ class EditorNavigationTest {
         )
         val wallItem = expandedModel.tools.single { it.tool.id == EditorToolId("build.wall") }
         assertTrue(wallItem.expanded)
-        assertEquals(listOf("Lineal", "Rectangular"), wallItem.modalities.map { it.modality.label })
+        assertEquals(
+            listOf(
+                R.string.nav_modality_build_wall_linear_label,
+                R.string.nav_modality_build_wall_rectangular_label
+            ),
+            wallItem.modalities.map { it.modality.label.resId }
+        )
 
         activate("build.wall.linear")
         assertEquals(EditorMode.WALL, state().mode)
         assertEquals(ToolCategory.BUILD, state().selectedCategory)
         assertFalse(state().isNavigationChromeVisible)
-        assertEquals("Paredes", state().activeCanvasTool?.label)
-        assertEquals("Lineal", state().activeCanvasModality?.label)
+        assertEquals(
+            R.string.nav_tool_build_wall_label,
+            state().activeCanvasTool?.label?.resId
+        )
+        assertEquals(
+            R.string.nav_modality_build_wall_linear_label,
+            state().activeCanvasModality?.label?.resId
+        )
         assertNull(state().expandedToolId)
 
         send(EditorIntent.ExitTool)
@@ -388,9 +456,9 @@ class EditorNavigationTest {
                 canRedo = false
             )
         )
-        assertTrue(editWithoutContext.tools.any { it.tool.label == "Seleccionar" })
-        assertTrue(editWithoutContext.tools.any { it.tool.label == "Transformar" })
-        assertTrue(editWithoutContext.tools.any { it.tool.label == "Modificar" })
+        assertTrue(editWithoutContext.tools.any { it.tool.label.resId == R.string.nav_tool_edit_selection_label })
+        assertTrue(editWithoutContext.tools.any { it.tool.label.resId == R.string.nav_tool_edit_transform_label })
+        assertTrue(editWithoutContext.tools.any { it.tool.label.resId == R.string.nav_tool_edit_modify_label })
         assertTrue(editWithoutContext.actions.isEmpty())
 
         val wallSelection = Selection.Wall(GeometryId.generate())
@@ -417,8 +485,8 @@ class EditorNavigationTest {
                 selection = openingSelection,
                 canUndo = true,
                 canRedo = true,
-                undoLabel = "Crear pared",
-                redoLabel = "Crear pared"
+                undoLabel = EditorMessage(R.string.undo_create_wall),
+                redoLabel = EditorMessage(R.string.undo_create_wall)
             )
         )
         assertEquals(
@@ -430,7 +498,13 @@ class EditorNavigationTest {
             ),
             withOpeningHistory.actions.map { it.id }
         )
-        assertTrue(withOpeningHistory.actions.single { it.id == ContextActionId.UNDO }.label.contains("Crear pared"))
+        assertEquals(
+            EditorMessage(
+                R.string.action_undo_with_label,
+                listOf(EditorMessage(R.string.undo_create_wall))
+            ),
+            withOpeningHistory.actions.single { it.id == ContextActionId.UNDO }.label
+        )
         assertTrue(withOpeningHistory.actions.all { it.enabled })
 
         // Construir, Medir, Dibujar y Listados no muestran apartado de acciones.
@@ -498,8 +572,14 @@ class EditorNavigationTest {
         assertEquals(ToolCategory.BUILD, state().selectedCategory)
         assertTrue(state().isCanvasToolActive)
         assertFalse(state().isNavigationChromeVisible)
-        assertEquals("Paredes", state().activeCanvasTool?.label)
-        assertEquals("Lineal", state().activeCanvasModality?.label)
+        assertEquals(
+            R.string.nav_tool_build_wall_label,
+            state().activeCanvasTool?.label?.resId
+        )
+        assertEquals(
+            R.string.nav_modality_build_wall_linear_label,
+            state().activeCanvasModality?.label?.resId
+        )
 
         send(EditorIntent.ExitTool)
         assertEquals(EditorMode.SELECT, state().mode)

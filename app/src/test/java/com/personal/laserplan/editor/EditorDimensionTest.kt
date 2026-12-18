@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.editor.presentation.EditorErrorMessages
 import com.personal.laserplan.editor.presentation.EditorIntent
@@ -101,7 +102,7 @@ class EditorDimensionTest {
         assertNull(state().dimensionAnchorA)
         assertNull(state().errorMessage)
         assertTrue(state().canUndo)
-        assertEquals("Crear cota", state().undoLabel)
+        assertEquals(EditorMessage(R.string.undo_create_dimension), state().undoLabel)
 
         send(EditorIntent.Undo)
         assertTrue(dimensions().isEmpty())
@@ -198,7 +199,7 @@ class EditorDimensionTest {
 
         send(EditorIntent.SetDimensionOffset(1200.0))
         assertEquals(1200.0, (model.get(dimId) as DimensionElement).offsetMm, 1e-9)
-        assertEquals("Cota movida", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_dimension_moved), state().statusMessage)
         assertNull(state().errorMessage)
         send(EditorIntent.Undo)
         assertEquals(600.0, (model.get(dimId) as DimensionElement).offsetMm, 1e-9)
@@ -207,7 +208,7 @@ class EditorDimensionTest {
 
         send(EditorIntent.SetDimensionTier(2))
         assertEquals(2, (model.get(dimId) as DimensionElement).tier)
-        assertEquals("Nivel de cota actualizado", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_dimension_tier_updated), state().statusMessage)
         send(EditorIntent.Undo)
         assertEquals(1, (model.get(dimId) as DimensionElement).tier)
 
@@ -219,7 +220,7 @@ class EditorDimensionTest {
         send(EditorIntent.DeleteSelected)
         assertTrue(model.getOrNull(dimId) == null)
         assertEquals(Selection.None, state().selection)
-        assertEquals("Elemento eliminado", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_element_deleted), state().statusMessage)
         send(EditorIntent.Undo)
         assertNotNull(model.getOrNull(dimId))
         FloorPlan.validatePlan(model.snapshot())
@@ -256,7 +257,7 @@ class EditorDimensionTest {
         send(EditorIntent.UpdateDimensionDrag(Point2D(2500.0, -400.0)))
         send(EditorIntent.EndDimensionDrag)
         assertEquals(-400.0, (model.get(dimId) as DimensionElement).offsetMm, 1e-6)
-        assertEquals("Cota movida", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_dimension_moved), state().statusMessage)
         assertNull(state().dragDimensionId)
         send(EditorIntent.Undo)
         assertEquals(600.0, (model.get(dimId) as DimensionElement).offsetMm, 1e-9)
@@ -401,7 +402,7 @@ class EditorDimensionTest {
                 dim.anchorA is OpeningEdgeRef || dim.anchorB is OpeningEdgeRef
             }
         )
-        assertEquals("Generar cotas exteriores", state().undoLabel)
+        assertEquals(EditorMessage(R.string.undo_generate_exterior_dimensions), state().undoLabel)
         FloorPlan.validatePlan(model.snapshot())
 
         // Undo de la generación completa es un único paso y conserva la manual.

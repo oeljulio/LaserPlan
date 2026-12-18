@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
@@ -108,7 +109,7 @@ class EditorPrimitiveFillTest {
         assertEquals(original.radiusMm, filled.radiusMm, 1e-9)
         assertEquals(original.id, filled.id)
         assertTrue(state().canUndo)
-        assertEquals("Relleno actualizado", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_fill_updated), state().statusMessage)
         assertNull(state().errorMessage)
         assertEquals(Selection.Circle(circleId), state().selection)
 
@@ -125,7 +126,7 @@ class EditorPrimitiveFillTest {
         // Quitar el relleno también es reversible.
         send(EditorIntent.SetCircleFill(null))
         assertNull((model.get(circleId) as CircleElement).fill)
-        assertEquals("Relleno desactivado", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_fill_disabled), state().statusMessage)
         send(EditorIntent.Undo)
         assertEquals(fill, (model.get(circleId) as CircleElement).fill)
         send(EditorIntent.Redo)
@@ -153,7 +154,7 @@ class EditorPrimitiveFillTest {
         assertEquals(original.cornerB, filled.cornerB)
         assertEquals(original.id, filled.id)
         assertTrue(state().canUndo)
-        assertEquals("Relleno actualizado", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_fill_updated), state().statusMessage)
         assertNull(state().errorMessage)
 
         send(EditorIntent.Undo)

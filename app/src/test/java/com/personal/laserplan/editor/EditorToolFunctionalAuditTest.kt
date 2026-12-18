@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ScreenPoint
@@ -173,8 +174,8 @@ class EditorToolFunctionalAuditTest {
         toolId: String,
         modalityId: String,
         expectedMode: EditorMode,
-        expectedToolLabel: String,
-        expectedModalityLabel: String
+        expectedToolLabelRes: Int,
+        expectedModalityLabelRes: Int
     ) {
         // Paso 1: Abrir categoría
         openCategory(category)
@@ -207,8 +208,8 @@ class EditorToolFunctionalAuditTest {
             assertFalse(state().isCanvasPointerBlockedByOverlay(true, false))
         } else {
             assertFalse(state().isNavigationChromeVisible)
-            assertEquals(expectedToolLabel, state().activeCanvasTool?.label)
-            assertEquals(expectedModalityLabel, state().activeCanvasModality?.label)
+            assertEquals(expectedToolLabelRes, state().activeCanvasTool?.label?.resId)
+            assertEquals(expectedModalityLabelRes, state().activeCanvasModality?.label?.resId)
             assertFalse(state().isCanvasPointerBlockedByOverlay(true, true))
         }
 
@@ -229,8 +230,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "edit.selection",
             modalityId = "edit.selection.direct",
             expectedMode = EditorMode.SELECT,
-            expectedToolLabel = "Seleccionar",
-            expectedModalityLabel = "Directa"
+            expectedToolLabelRes = R.string.nav_tool_edit_selection_label,
+            expectedModalityLabelRes = R.string.nav_modality_edit_selection_direct_label
         )
     }
 
@@ -241,8 +242,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "build.wall",
             modalityId = "build.wall.linear",
             expectedMode = EditorMode.WALL,
-            expectedToolLabel = "Paredes",
-            expectedModalityLabel = "Lineal"
+            expectedToolLabelRes = R.string.nav_tool_build_wall_label,
+            expectedModalityLabelRes = R.string.nav_modality_build_wall_linear_label
         )
     }
 
@@ -253,8 +254,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "build.wall",
             modalityId = "build.wall.rectangular",
             expectedMode = EditorMode.RECTANGLE,
-            expectedToolLabel = "Paredes",
-            expectedModalityLabel = "Rectangular"
+            expectedToolLabelRes = R.string.nav_tool_build_wall_label,
+            expectedModalityLabelRes = R.string.nav_modality_build_wall_rectangular_label
         )
     }
 
@@ -265,8 +266,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "build.room",
             modalityId = "build.room.create",
             expectedMode = EditorMode.ROOM,
-            expectedToolLabel = "Habitaciones",
-            expectedModalityLabel = "Crear habitación"
+            expectedToolLabelRes = R.string.nav_tool_build_room_label,
+            expectedModalityLabelRes = R.string.nav_modality_build_room_create_label
         )
     }
 
@@ -277,8 +278,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "build.openings",
             modalityId = "build.openings.door",
             expectedMode = EditorMode.DOOR,
-            expectedToolLabel = "Huecos",
-            expectedModalityLabel = "Puertas"
+            expectedToolLabelRes = R.string.nav_tool_build_openings_label,
+            expectedModalityLabelRes = R.string.nav_modality_build_openings_door_label
         )
     }
 
@@ -289,8 +290,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "build.openings",
             modalityId = "build.openings.window",
             expectedMode = EditorMode.WINDOW,
-            expectedToolLabel = "Huecos",
-            expectedModalityLabel = "Ventanas"
+            expectedToolLabelRes = R.string.nav_tool_build_openings_label,
+            expectedModalityLabelRes = R.string.nav_modality_build_openings_window_label
         )
     }
 
@@ -301,8 +302,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "measure.distance",
             modalityId = "measure.distance.manual",
             expectedMode = EditorMode.MEASURE,
-            expectedToolLabel = "Distancia temporal",
-            expectedModalityLabel = "Manual"
+            expectedToolLabelRes = R.string.nav_tool_measure_distance_label,
+            expectedModalityLabelRes = R.string.nav_modality_measure_distance_manual_label
         )
     }
 
@@ -313,8 +314,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "draw.shapes",
             modalityId = "draw.line",
             expectedMode = EditorMode.LINE,
-            expectedToolLabel = "Formas geométricas",
-            expectedModalityLabel = "Línea"
+            expectedToolLabelRes = R.string.nav_tool_draw_shapes_label,
+            expectedModalityLabelRes = R.string.nav_modality_draw_line_label
         )
     }
 
@@ -325,8 +326,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "draw.shapes",
             modalityId = "draw.rectangle",
             expectedMode = EditorMode.GEOMETRY_RECTANGLE,
-            expectedToolLabel = "Formas geométricas",
-            expectedModalityLabel = "Rectángulo"
+            expectedToolLabelRes = R.string.nav_tool_draw_shapes_label,
+            expectedModalityLabelRes = R.string.nav_modality_draw_rectangle_label
         )
     }
 
@@ -337,8 +338,8 @@ class EditorToolFunctionalAuditTest {
             toolId = "draw.shapes",
             modalityId = "draw.circle",
             expectedMode = EditorMode.CIRCLE,
-            expectedToolLabel = "Formas geométricas",
-            expectedModalityLabel = "Círculo"
+            expectedToolLabelRes = R.string.nav_tool_draw_shapes_label,
+            expectedModalityLabelRes = R.string.nav_modality_draw_circle_label
         )
     }
 
@@ -657,14 +658,14 @@ class EditorToolFunctionalAuditTest {
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         assertNotNull(state().measureStart)
         assertNull(state().measureEnd)
-        assertFalse(state().statusMessage?.contains("Distancia") == true)
-        assertEquals("Medición: toque el segundo punto", state().statusMessage)
+        assertFalse(state().statusMessage?.resId == R.string.status_measure_distance)
+        assertEquals(EditorMessage(R.string.status_measure_second_point), state().statusMessage)
 
         // Segundo tap
         send(EditorIntent.Tap(screen(1000.0, 0.0)))
         assertNotNull(state().measureEnd)
         assertNotNull(state().statusMessage)
-        assertTrue(state().statusMessage?.contains("Distancia") == true)
+        assertEquals(R.string.status_measure_distance, state().statusMessage?.resId)
 
         // Verificar que no muta el modelo
         assertTrue(model.snapshot().isEmpty())

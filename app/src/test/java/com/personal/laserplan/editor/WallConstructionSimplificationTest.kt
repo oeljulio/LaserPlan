@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.editor.presentation.EditorErrorMessages
 import com.personal.laserplan.editor.presentation.EditorIntent
@@ -78,7 +79,7 @@ class WallConstructionSimplificationTest {
         assertTrue(vertices().isEmpty())
         assertFalse(state().canUndo)
         assertNull(state().errorMessage)
-        assertEquals("Toque el punto final de la pared", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_tap_wall_end), state().statusMessage)
 
         // Segundo toque: crea inmediatamente la pared y encadena desde el extremo.
         tapWorld(2000.0, 0.0)
@@ -89,7 +90,7 @@ class WallConstructionSimplificationTest {
         assertEquals(Point2D(2000.0, 0.0), state().wallChainStart)
         assertEquals(firstWall.endVertexId, state().draftStartVertexId)
         assertEquals(Selection.Wall(firstWall.id), state().selection)
-        assertEquals("Toque el siguiente punto o pulse Salir", state().statusMessage)
+        assertEquals(EditorMessage(R.string.status_tap_next_point_or_exit), state().statusMessage)
         assertNull(state().errorMessage)
 
         // Tercer toque: nuevo tramo desde el extremo anterior, vértice compartido.

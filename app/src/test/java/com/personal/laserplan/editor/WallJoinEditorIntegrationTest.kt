@@ -1,8 +1,10 @@
 package com.personal.laserplan.editor
 
+import com.personal.laserplan.R
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
+import com.personal.laserplan.editor.presentation.wallJoinBannerText
 import com.personal.laserplan.editor.presentation.wallJoinDisplayInfo
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
@@ -223,9 +225,10 @@ class WallJoinEditorIntegrationTest {
         )
         val snapshot = model.snapshot()
 
+        val fallbackText = "FALLBACK de prueba"
         val noResult = wallJoinDisplayInfo(null)
         assertTrue(!noResult.isFallback)
-        assertEquals(null, noResult.banner)
+        assertEquals(null, wallJoinBannerText(noResult, fallbackText))
         assertTrue(noResult.diagnostics.isEmpty())
 
         val diagnoseResult = WallJoinResolver.resolve(
@@ -234,9 +237,10 @@ class WallJoinEditorIntegrationTest {
         )
         val diagnoseInfo = wallJoinDisplayInfo(diagnoseResult)
         assertTrue(!diagnoseInfo.isFallback)
-        assertNotNull(diagnoseInfo.banner)
-        assertTrue(diagnoseInfo.banner!!.contains(openingId.value))
-        assertTrue(!diagnoseInfo.banner!!.contains("FALLBACK:"))
+        val diagnoseBanner = wallJoinBannerText(diagnoseInfo, fallbackText)
+        assertNotNull(diagnoseBanner)
+        assertTrue(diagnoseBanner!!.contains(openingId.value))
+        assertTrue(!diagnoseBanner.contains(fallbackText))
         assertTrue(diagnoseInfo.diagnostics.any { it.code == WallJoinDiagnosticCode.OPENING_NEAR_JOIN })
 
         val failResult = WallJoinResolver.resolve(
@@ -250,10 +254,10 @@ class WallJoinEditorIntegrationTest {
         assertTrue(failure.fallback.isFallback)
         val failInfo = wallJoinDisplayInfo(failure)
         assertTrue(failInfo.isFallback)
-        assertNotNull(failInfo.banner)
-        assertTrue(failInfo.banner!!.contains("FALLBACK:"))
-        assertTrue(failInfo.banner!!.contains("perfiles crudos independientes sin unir"))
-        assertTrue(failInfo.banner!!.contains(openingId.value))
+        val failBanner = wallJoinBannerText(failInfo, fallbackText)
+        assertNotNull(failBanner)
+        assertTrue(failBanner!!.contains(fallbackText))
+        assertTrue(failBanner.contains(openingId.value))
         assertEquals(failure.diagnostics, failInfo.diagnostics)
         // El fallback no debe presentar unionArea válida.
         assertTrue(failure.fallback.unionAreaMm2 == null)
@@ -304,11 +308,11 @@ class WallJoinEditorIntegrationTest {
         assertEquals(before.planRevision, failed.planRevision)
         assertSame(before.wallJoinResult, failed.wallJoinResult)
         assertEquals(
-            "No se pudo obtener un estado coherente del modelo para RAW_UNION",
+            EditorMessage(R.string.error_no_coherent_state),
             failed.errorMessage
         )
         assertTrue(failed.canUndo)
-        assertEquals("Cambiar espesor", failed.undoLabel)
+        assertEquals(EditorMessage(R.string.undo_change_thickness), failed.undoLabel)
         assertEquals(300.0, (model.get(wallId) as WallElement).thicknessMm, 1e-9)
         // La caché no se consulta ni se modifica en el camino de fallo.
         assertEquals(missesBefore, cache.cacheMisses())
