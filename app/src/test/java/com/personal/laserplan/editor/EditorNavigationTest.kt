@@ -142,7 +142,21 @@ class EditorNavigationTest {
             listOf("Lineal", "Alineada", "Angular", "Radial", "Diametral"),
             dimensions.modalities.map { it.label }
         )
-        assertTrue(dimensions.modalities.all { it.availability == ToolAvailability.PLANNED })
+        assertEquals(ToolAvailability.AVAILABLE, dimensions.availability)
+        assertEquals(
+            listOf(
+                ToolAvailability.AVAILABLE,
+                ToolAvailability.AVAILABLE,
+                ToolAvailability.PLANNED,
+                ToolAvailability.PLANNED,
+                ToolAvailability.PLANNED
+            ),
+            dimensions.modalities.map { it.availability }
+        )
+        assertEquals(
+            listOf(EditorMode.DIMENSION_LINEAR, EditorMode.DIMENSION_ALIGNED),
+            dimensions.modalities.take(2).map { it.legacyMode }
+        )
         assertTrue(measureTools.any { it.label == "Superficies" && it.availability == ToolAvailability.PLANNED })
         assertTrue(measureTools.any { it.label == "Perímetros" && it.availability == ToolAvailability.PLANNED })
         assertTrue(measureTools.any { it.label == "Medición láser BLE" && it.availability == ToolAvailability.PLANNED })
@@ -349,7 +363,16 @@ class EditorNavigationTest {
         val dimItem = dimModel.tools.single { it.tool.id == EditorToolId("measure.dimensions") }
         assertTrue(dimItem.expanded)
         assertEquals(5, dimItem.modalities.size)
-        assertTrue(dimItem.modalities.all { it.modality.availability == ToolAvailability.PLANNED })
+        assertEquals(
+            listOf(
+                ToolAvailability.AVAILABLE,
+                ToolAvailability.AVAILABLE,
+                ToolAvailability.PLANNED,
+                ToolAvailability.PLANNED,
+                ToolAvailability.PLANNED
+            ),
+            dimItem.modalities.map { it.modality.availability }
+        )
         send(EditorIntent.ExpandTool(EditorToolId("measure.dimensions")))
         assertNull(state().expandedToolId)
     }
@@ -439,7 +462,7 @@ class EditorNavigationTest {
             "build.floor.create",
             "build.roof.create",
             "build.stairs.create",
-            "measure.dimensions.linear",
+            "measure.dimensions.angular",
             "measure.surface.manual",
             "measure.perimeter.manual",
             "measure.laser.ble",

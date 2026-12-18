@@ -1,6 +1,9 @@
 package com.personal.laserplan.geometry.edit
 
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.DimensionElement
+import com.personal.laserplan.geometry.DimensionResolver
+import com.personal.laserplan.geometry.DimensionResolutionStatus
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.PlanGeometry
@@ -218,6 +221,48 @@ object HitTester {
     }
 
     /**
+     * Comprueba si un punto está cerca de una cota (línea de medición).
+     *
+     * La distancia se mide a la línea de cota (lineStart→lineEnd) o a sus
+     * extensiones. Se elige la cota con menor distancia; en empate, el ID menor.
+     */
+    fun hitDimension(
+        model: GeometryModel,
+        point: Point2D,
+        toleranceMm: Double
+    ): GeometryHit.Dimension? {
+        val snapshot = model.snapshot()
+        val dimensions = snapshot.values.filterIsInstance<DimensionElement>()
+
+        val resolutions = dimensions.map { dim ->
+            dim to DimensionResolver.resolveDimension(dim, snapshot)
+        }
+
+        var bestId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
+
+        for ((dimension, resolution) in resolutions) {
+            if (resolution.status != DimensionResolutionStatus.OK) continue
+
+            val lineStart = resolution.lineStart ?: continue
+            val lineEnd = resolution.lineEnd ?: continue
+
+            // Distance to the dimension line
+            val dist = PlanGeometry.distancePointToSegment(point, Segment(lineStart, lineEnd))
+
+            if (dist <= toleranceMm &&
+                (dist < bestDistance ||
+                    (dist == bestDistance && bestId != null && dimension.id.value < bestId.value))
+            ) {
+                bestDistance = dist
+                bestId = dimension.id
+            }
+        }
+
+        return bestId?.let { GeometryHit.Dimension(it) }
+    }
+
+    /**
      * Comprueba si un punto está dentro de una habitación.
      */
     fun hitRoom(
@@ -266,7 +311,7 @@ object HitTester {
     }
 
     /**
-     * Prueba de golpe con prioridad: vértice > hueco > pared > círculo > habitación.
+     * Prueba de golpe con prioridad: vértice > hueco > dimensión > pared > círculo > rectángulo > segmento > habitación.
      *
      * La tolerancia es obligatoria para que la capa de presentación decida
      * explícitamente su valor (mm derivados de la interacción).
@@ -282,6 +327,9 @@ object HitTester {
 
         // Prioridad hueco
         hitOpening(model, world, toleranceMm)?.let { return it }
+
+        // Prioridad dimensión
+        hitDimension(model, world, toleranceMm)?.let { return it }
 
         // Prioridad pared
         hitWall(model, world, toleranceMm, joinResult)?.let { return it }

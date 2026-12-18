@@ -13,8 +13,13 @@ import com.personal.laserplan.editor.navigation.EditorToolCatalog
 import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.editor.navigation.ToolActivation
 import com.personal.laserplan.editor.navigation.ToolAvailability
+import com.personal.laserplan.editor.application.AddExteriorDimensionsUseCase
 import com.personal.laserplan.editor.application.AddOpeningUseCase
 import com.personal.laserplan.editor.application.CreateCircleUseCase
+import com.personal.laserplan.editor.application.CreateDimensionUseCase
+import com.personal.laserplan.editor.application.FlipDimensionSideUseCase
+import com.personal.laserplan.editor.application.UpdateDimensionOffsetUseCase
+import com.personal.laserplan.editor.application.UpdateDimensionTierUseCase
 import com.personal.laserplan.editor.application.CreateGeometricRectangleUseCase
 import com.personal.laserplan.editor.application.CreateRectangleUseCase
 import com.personal.laserplan.editor.application.CreateSegmentUseCase
@@ -45,6 +50,15 @@ import com.personal.laserplan.editor.application.UpdateRoomUseCase
 import com.personal.laserplan.editor.toSelection
 import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.DimensionAnchor
+import com.personal.laserplan.geometry.DimensionAnchorResolution
+import com.personal.laserplan.geometry.DimensionElement
+import com.personal.laserplan.geometry.DimensionOrientation
+import com.personal.laserplan.geometry.DimensionPlan
+import com.personal.laserplan.geometry.DimensionPlanner
+import com.personal.laserplan.geometry.DimensionResolutionStatus
+import com.personal.laserplan.geometry.DimensionResolver
+import com.personal.laserplan.geometry.DimensionValidation
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
@@ -65,6 +79,7 @@ import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallJoinCache
 import com.personal.laserplan.geometry.WallJoinSnapshot
 import com.personal.laserplan.geometry.WallOpeningElement
+import com.personal.laserplan.geometry.edit.DimensionAnchorSnapper
 import com.personal.laserplan.geometry.edit.HitTester
 import com.personal.laserplan.geometry.edit.IntersectionDetector
 import com.personal.laserplan.geometry.edit.PlanIntersection
@@ -121,6 +136,11 @@ class EditorViewModel(
     private val setCircleCenterUseCase = SetCircleCenterUseCase(model, recorder)
     private val setCircleFillUseCase = SetCircleFillUseCase(model, recorder)
     private val setRectangleFillUseCase = SetRectangleFillUseCase(model, recorder)
+    private val createDimensionUseCase = CreateDimensionUseCase(model, recorder)
+    private val updateDimensionOffsetUseCase = UpdateDimensionOffsetUseCase(model, recorder)
+    private val updateDimensionTierUseCase = UpdateDimensionTierUseCase(model, recorder)
+    private val flipDimensionSideUseCase = FlipDimensionSideUseCase(model, recorder)
+    private val addExteriorDimensionsUseCase = AddExteriorDimensionsUseCase(model, recorder)
     private val renameRoomUseCase = RenameRoomUseCase(model, recorder)
     private val updateRoomUseCase = UpdateRoomUseCase(model, recorder)
     private val deleteElementUseCase = DeleteElementUseCase(model, recorder)
@@ -135,6 +155,7 @@ class EditorViewModel(
     private val _uiState = MutableStateFlow(
         EditorUiState(
             roomListings = FloorPlan.roomListings(initialWallJoin.snapshot),
+            unresolvedDimensionIds = DimensionValidation.unresolvedIds(initialWallJoin.snapshot),
             planSnapshot = initialWallJoin.snapshot,
             planRevision = initialWallJoin.revision,
             wallJoinResult = initialWallJoin.result,
@@ -199,6 +220,23 @@ class EditorViewModel(
                     applyCircleCenter(intent.xMm, intent.yMm)
                 is EditorIntent.SetCircleFill -> applyCircleFill(intent.fill)
                 is EditorIntent.SetRectangleFill -> applyRectangleFill(intent.fill)
+                is EditorIntent.CreateDimension -> createDimensionDirect(
+                    intent.anchorA,
+                    intent.anchorB,
+                    intent.orientation,
+                    intent.offsetMm
+                )
+                is EditorIntent.SetDimensionOffset -> applyDimensionOffset(intent.mm)
+                is EditorIntent.SetDimensionTier -> applyDimensionTier(intent.tier)
+                EditorIntent.FlipDimensionSide -> flipDimensionSide()
+                is EditorIntent.PreviewExteriorDimensions ->
+                    previewExteriorDimensions(intent.replaceGenerated)
+                EditorIntent.ConfirmExteriorDimensions -> confirmExteriorDimensions()
+                EditorIntent.CancelExteriorDimensionsPreview -> cancelExteriorDimensionsPreview()
+                is EditorIntent.BeginDimensionDrag -> beginDimensionDrag(intent.id)
+                is EditorIntent.UpdateDimensionDrag -> updateDimensionDrag(intent.world)
+                EditorIntent.EndDimensionDrag -> endDimensionDrag()
+                EditorIntent.CancelDimensionDrag -> cancelDimensionDrag()
                 is EditorIntent.RenameRoom -> renameRoom(intent.name)
                 is EditorIntent.UpdateRoom ->
                     updateRoom(intent.roomId, intent.number, intent.name)
@@ -257,6 +295,7 @@ class EditorViewModel(
         _uiState.value = normalizedBase.copy(
             selection = normalizedSelection,
             roomListings = FloorPlan.roomListings(snapshot),
+            unresolvedDimensionIds = DimensionValidation.unresolvedIds(snapshot),
             planSnapshot = snapshot,
             planRevision = joined.revision,
             wallJoinResult = joined.result,
@@ -285,6 +324,8 @@ class EditorViewModel(
             if (snapshot[selection.id] is SegmentElement) selection else Selection.None
         is Selection.Rectangle ->
             if (snapshot[selection.id] is RectangleElement) selection else Selection.None
+        is Selection.Dimension ->
+            if (snapshot[selection.id] is DimensionElement) selection else Selection.None
         Selection.None -> Selection.None
     }
 
@@ -858,6 +899,8 @@ class EditorViewModel(
             EditorMode.DOOR -> handleOpeningTap(world, OpeningType.DOOR)
             EditorMode.WINDOW -> handleOpeningTap(world, OpeningType.WINDOW)
             EditorMode.MEASURE -> handleMeasureTap(world)
+            EditorMode.DIMENSION_LINEAR -> handleDimensionTap(world, aligned = false)
+            EditorMode.DIMENSION_ALIGNED -> handleDimensionTap(world, aligned = true)
         }
     }
 
@@ -1615,6 +1658,300 @@ class EditorViewModel(
         }
     }
 
+    // ============================================
+    // Acotación arquitectónica
+    // ============================================
+
+    private fun handleDimensionTap(world: Point2D, aligned: Boolean) {
+        val current = _uiState.value
+        val tolerance = InteractionTolerances.snapToleranceMm(
+            current.viewport.scalePxPerMm,
+            current.densityPxPerDp
+        )
+        val snap = DimensionAnchorSnapper.snap(
+            current.planSnapshot,
+            world,
+            tolerance
+        )
+        if (snap == null) {
+            update {
+                it.copy(
+                    errorMessage = "Toque un vértice, una pared o el borde de un hueco para acotar.",
+                    errorDetail = null
+                )
+            }
+            return
+        }
+
+        val snapCandidate = SnapCandidate(
+            point = snap.point,
+            kind = snap.kind,
+            sourceIds = snap.sourceIds,
+            distanceMm = snap.distanceMm,
+            priority = 100
+        )
+        val anchorA = current.dimensionAnchorA
+        if (anchorA == null) {
+            update {
+                it.copy(
+                    dimensionAnchorA = snap.anchor,
+                    snapCandidate = snapCandidate,
+                    statusMessage = "Acotación: toque el segundo ancla",
+                    errorMessage = null
+                )
+            }
+            return
+        }
+
+        if (anchorA == snap.anchor) {
+            update {
+                it.copy(
+                    errorMessage = "Las dos anclas de la cota deben ser distintas.",
+                    errorDetail = null
+                )
+            }
+            return
+        }
+
+        val resolvedA = DimensionResolver.resolveAnchor(anchorA, current.planSnapshot)
+        val pointA = (resolvedA as? DimensionAnchorResolution.Resolved)?.point
+        if (pointA == null) {
+            update {
+                it.copy(
+                    dimensionAnchorA = null,
+                    errorMessage = "El ancla inicial de la cota ya no es válida.",
+                    errorDetail = null
+                )
+            }
+            return
+        }
+
+        val dx = kotlin.math.abs(snap.point.x - pointA.x)
+        val dy = kotlin.math.abs(snap.point.y - pointA.y)
+        val orientation = if (aligned) {
+            DimensionOrientation.ALIGNED
+        } else if (dx >= dy) {
+            DimensionOrientation.HORIZONTAL
+        } else {
+            DimensionOrientation.VERTICAL
+        }
+
+        try {
+            val dimensionId = createDimensionUseCase(
+                anchorA,
+                snap.anchor,
+                orientation,
+                DimensionPlan.DEFAULT_OFFSET_MM
+            )
+            refresh {
+                it.copy(
+                    selection = Selection.Dimension(dimensionId),
+                    dimensionAnchorA = null,
+                    snapCandidate = null,
+                    statusMessage = "Cota creada",
+                    errorMessage = null
+                )
+            }
+        } catch (e: Exception) {
+            val error = EditorErrorMessages.fromThrowable(e)
+            setError(error.message, error.detail)
+        }
+    }
+
+    private fun createDimensionDirect(
+        anchorA: DimensionAnchor,
+        anchorB: DimensionAnchor,
+        orientation: DimensionOrientation,
+        offsetMm: Double?
+    ) {
+        val dimensionId = createDimensionUseCase(
+            anchorA,
+            anchorB,
+            orientation,
+            offsetMm ?: DimensionPlan.DEFAULT_OFFSET_MM
+        )
+        refresh {
+            it.copy(
+                selection = Selection.Dimension(dimensionId),
+                dimensionAnchorA = null,
+                snapCandidate = null,
+                statusMessage = "Cota creada",
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun applyDimensionOffset(mm: Double) {
+        val dimensionId = (_uiState.value.selection as? Selection.Dimension)?.id ?: return
+        updateDimensionOffsetUseCase(dimensionId, mm)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = "Cota movida"
+            )
+        }
+    }
+
+    private fun applyDimensionTier(tier: Int) {
+        val dimensionId = (_uiState.value.selection as? Selection.Dimension)?.id ?: return
+        updateDimensionTierUseCase(dimensionId, tier)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = "Nivel de cota actualizado"
+            )
+        }
+    }
+
+    private fun flipDimensionSide() {
+        val dimensionId = (_uiState.value.selection as? Selection.Dimension)?.id ?: return
+        flipDimensionSideUseCase(dimensionId)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = "Lado de cota cambiado"
+            )
+        }
+    }
+
+    private fun previewExteriorDimensions(replaceGenerated: Boolean) {
+        val candidates = DimensionPlanner.exterior(_uiState.value.planSnapshot)
+        if (candidates.isEmpty()) {
+            throw IllegalArgumentException(
+                "No hay contorno exterior cerrado para generar cotas"
+            )
+        }
+        update {
+            it.copy(
+                dimensionExteriorPreview = candidates,
+                dimensionExteriorPreviewReplaceGenerated = replaceGenerated,
+                selection = Selection.None,
+                dimensionAnchorA = null,
+                snapCandidate = null,
+                statusMessage = "Previsualización: ${candidates.size} cotas exteriores. Confirme o cancele.",
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun confirmExteriorDimensions() {
+        val current = _uiState.value
+        if (current.dimensionExteriorPreview.isEmpty()) return
+        val result = addExteriorDimensionsUseCase(
+            current.dimensionExteriorPreview,
+            current.dimensionExteriorPreviewReplaceGenerated
+        )
+        val status = if (result.addedIds.isEmpty() && result.removedIds.isEmpty()) {
+            "Sin cotas nuevas (${result.skippedDuplicateCount} duplicadas)"
+        } else {
+            "Cotas exteriores: ${result.addedIds.size} añadidas, " +
+                "${result.removedIds.size} reemplazadas, " +
+                "${result.skippedDuplicateCount} omitidas"
+        }
+        refresh {
+            it.copy(
+                dimensionExteriorPreview = emptyList(),
+                dimensionExteriorPreviewReplaceGenerated = false,
+                selection = Selection.None,
+                statusMessage = status,
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun cancelExteriorDimensionsPreview() {
+        update {
+            it.copy(
+                dimensionExteriorPreview = emptyList(),
+                dimensionExteriorPreviewReplaceGenerated = false,
+                statusMessage = null,
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun beginDimensionDrag(id: GeometryId) {
+        val dimension = _uiState.value.planSnapshot[id] as? DimensionElement ?: return
+        update {
+            it.copy(
+                dragDimensionId = id,
+                dragDimensionOffsetMm = dimension.offsetMm,
+                selection = Selection.Dimension(id),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun updateDimensionDrag(world: Point2D) {
+        val current = _uiState.value
+        val dimensionId = current.dragDimensionId ?: return
+        val dimension = current.planSnapshot[dimensionId] as? DimensionElement ?: return
+        val resolution = DimensionResolver.resolveDimension(
+            dimension,
+            current.planSnapshot
+        )
+        if (resolution.status != DimensionResolutionStatus.OK) return
+        val pointA = resolution.pointA ?: return
+        val pointB = resolution.pointB ?: return
+        val normal = resolution.normal ?: return
+        val midX = (pointA.x + pointB.x) / 2.0
+        val midY = (pointA.y + pointB.y) / 2.0
+        val offset = (world.x - midX) * normal.x + (world.y - midY) * normal.y
+        if (!offset.isFinite()) return
+        val normalized = if (offset == -0.0) 0.0 else offset
+        update {
+            it.copy(
+                dragDimensionOffsetMm = normalized,
+                snapCandidate = null
+            )
+        }
+    }
+
+    private fun endDimensionDrag() {
+        val current = _uiState.value
+        val dimensionId = current.dragDimensionId ?: return
+        val offset = current.dragDimensionOffsetMm
+        val dimension = current.planSnapshot[dimensionId] as? DimensionElement
+        if (offset != null && dimension != null && offset != dimension.offsetMm) {
+            try {
+                updateDimensionOffsetUseCase(dimensionId, offset)
+                refresh {
+                    it.copy(
+                        dragDimensionId = null,
+                        dragDimensionOffsetMm = null,
+                        statusMessage = "Cota movida",
+                        errorMessage = null
+                    )
+                }
+            } catch (e: Exception) {
+                val error = EditorErrorMessages.fromThrowable(e)
+                setError(error.message, error.detail)
+                update {
+                    it.copy(
+                        dragDimensionId = null,
+                        dragDimensionOffsetMm = null
+                    )
+                }
+            }
+        } else {
+            update {
+                it.copy(
+                    dragDimensionId = null,
+                    dragDimensionOffsetMm = null
+                )
+            }
+        }
+    }
+
+    private fun cancelDimensionDrag() {
+        update {
+            it.copy(
+                dragDimensionId = null,
+                dragDimensionOffsetMm = null
+            )
+        }
+    }
+
     private fun renameRoom(name: String) {
         val roomId = (_uiState.value.selection as? Selection.Room)?.id ?: return
         renameRoomUseCase(roomId, name)
@@ -1630,6 +1967,7 @@ class EditorViewModel(
             is Selection.Circle -> deleteAndRefresh(selection.id)
             is Selection.Segment -> deleteAndRefresh(selection.id)
             is Selection.Rectangle -> deleteAndRefresh(selection.id)
+            is Selection.Dimension -> deleteAndRefresh(selection.id)
             Selection.None -> update {
                 it.copy(
                     errorMessage = "No hay ningún elemento seleccionado",
@@ -1709,7 +2047,14 @@ class EditorViewModel(
     private fun fitToContent() {
         val elements = model.snapshot()
         val currentViewport = _uiState.value.viewport
-        if (elements.isEmpty()) {
+        val boxes = elements.values.mapNotNull { element ->
+            if (element is DimensionElement) {
+                DimensionResolver.bounds(element, elements)
+            } else {
+                element.bounds()
+            }
+        }
+        if (boxes.isEmpty()) {
             update {
                 it.copy(
                     viewport = Viewport(
@@ -1723,8 +2068,7 @@ class EditorViewModel(
             return
         }
 
-        val bounds = elements.values.fold(null as BoundingBox?) { acc, element ->
-            val b = element.bounds()
+        val bounds = boxes.fold(null as BoundingBox?) { acc, b ->
             if (acc == null) b else BoundingBox(
                 Point2D(minOf(acc.min.x, b.min.x), minOf(acc.min.y, b.min.y)),
                 Point2D(maxOf(acc.max.x, b.max.x), maxOf(acc.max.y, b.max.y))
@@ -1773,5 +2117,10 @@ private fun EditorUiState.clearedDraft(): EditorUiState = copy(
     snapCandidate = null,
     previewIntersections = emptyList(),
     roomCreationPreview = null,
-    roomCreationPoint = null
+    roomCreationPoint = null,
+    dimensionAnchorA = null,
+    dimensionExteriorPreview = emptyList(),
+    dimensionExteriorPreviewReplaceGenerated = false,
+    dragDimensionId = null,
+    dragDimensionOffsetMm = null
 )

@@ -6,6 +6,8 @@ import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorToolId
+import com.personal.laserplan.geometry.DimensionAnchor
+import com.personal.laserplan.geometry.DimensionOrientation
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
@@ -59,6 +61,22 @@ sealed interface EditorIntent {
     data class SetCircleCenter(val xMm: Double, val yMm: Double) : EditorIntent
     data class SetCircleFill(val fill: FillStyle?) : EditorIntent
     data class SetRectangleFill(val fill: FillStyle?) : EditorIntent
+    data class CreateDimension(
+        val anchorA: DimensionAnchor,
+        val anchorB: DimensionAnchor,
+        val orientation: DimensionOrientation,
+        val offsetMm: Double? = null
+    ) : EditorIntent
+    data class SetDimensionOffset(val mm: Double) : EditorIntent
+    data class SetDimensionTier(val tier: Int) : EditorIntent
+    data object FlipDimensionSide : EditorIntent
+    data class PreviewExteriorDimensions(val replaceGenerated: Boolean = false) : EditorIntent
+    data object ConfirmExteriorDimensions : EditorIntent
+    data object CancelExteriorDimensionsPreview : EditorIntent
+    data class BeginDimensionDrag(val id: GeometryId) : EditorIntent
+    data class UpdateDimensionDrag(val world: Point2D) : EditorIntent
+    data object EndDimensionDrag : EditorIntent
+    data object CancelDimensionDrag : EditorIntent
     data class RenameRoom(val name: String) : EditorIntent
     data class UpdateRoom(
         val roomId: GeometryId,

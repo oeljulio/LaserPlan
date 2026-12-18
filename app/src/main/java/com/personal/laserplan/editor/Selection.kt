@@ -17,8 +17,14 @@ import com.personal.laserplan.geometry.edit.GeometryHit
  */
 enum class EditorMode {
     SELECT, WALL, RECTANGLE, GEOMETRY_RECTANGLE, LINE, CIRCLE,
-    ROOM, DOOR, WINDOW, MEASURE
+    ROOM, DOOR, WINDOW, MEASURE, DIMENSION_LINEAR, DIMENSION_ALIGNED
 }
+
+/**
+ * Indica si el modo corresponde a una modalidad de acotación arquitectónica.
+ */
+fun EditorMode.isDimensionMode(): Boolean =
+    this == EditorMode.DIMENSION_LINEAR || this == EditorMode.DIMENSION_ALIGNED
 
 /**
  * Categorías fijas de la barra inferior, en orden funcional obligatorio.
@@ -77,6 +83,11 @@ sealed interface Selection {
      * Un rectángulo geométrico independiente está seleccionado.
      */
     data class Rectangle(val id: GeometryId) : Selection
+
+    /**
+     * Una cota arquitectónica está seleccionada.
+     */
+    data class Dimension(val id: GeometryId) : Selection
 }
 
 /**
@@ -91,4 +102,5 @@ fun GeometryHit.toSelection(): Selection = when (this) {
     is GeometryHit.Circle -> Selection.Circle(id)
     is GeometryHit.Segment -> Selection.Segment(id)
     is GeometryHit.Rectangle -> Selection.Rectangle(id)
+    is GeometryHit.Dimension -> Selection.Dimension(id)
 }

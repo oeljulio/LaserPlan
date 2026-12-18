@@ -405,21 +405,20 @@ object EditorToolCatalog {
             description = "Cotas arquitectónicas derivadas y estables",
             activation = ToolActivation.CANVAS,
             target = ToolTarget.MEASUREMENT,
-            availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.linear"),
                     label = "Lineal",
                     symbol = "↔",
-                    description = "Cota lineal horizontal o vertical${PLANNED_SUFFIX}",
-                    availability = ToolAvailability.PLANNED
+                    description = "Cota lineal horizontal o vertical",
+                    legacyMode = EditorMode.DIMENSION_LINEAR
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.aligned"),
                     label = "Alineada",
                     symbol = "⤢",
-                    description = "Cota alineada con la dirección medida${PLANNED_SUFFIX}",
-                    availability = ToolAvailability.PLANNED
+                    description = "Cota alineada con la dirección medida",
+                    legacyMode = EditorMode.DIMENSION_ALIGNED
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("measure.dimensions.angular"),

@@ -8,6 +8,8 @@ import com.personal.laserplan.editor.navigation.EditorModalitySpec
 import com.personal.laserplan.editor.navigation.EditorToolCatalog
 import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.editor.navigation.EditorToolSpec
+import com.personal.laserplan.geometry.DimensionAnchor
+import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.Point2D
@@ -76,6 +78,16 @@ data class EditorUiState(
     val roomCreationPreview: RoomFaceCandidate? = null,
     val roomCreationPoint: Point2D? = null,
     val roomListings: List<RoomListing> = emptyList(),
+    /** Primera ancla seleccionada para crear una cota manual. */
+    val dimensionAnchorA: DimensionAnchor? = null,
+    /** Previsualización de cotas exteriores pendiente de confirmación. */
+    val dimensionExteriorPreview: List<DimensionElement> = emptyList(),
+    /** Indica si la confirmación de la previsualización reemplaza las generadas. */
+    val dimensionExteriorPreviewReplaceGenerated: Boolean = false,
+    val dragDimensionId: GeometryId? = null,
+    val dragDimensionOffsetMm: Double? = null,
+    /** Cotas con anclas huérfanas o inválidas (aviso de diagnóstico). */
+    val unresolvedDimensionIds: List<GeometryId> = emptyList(),
     val planSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
     val planRevision: Long = 0L,
     val wallJoinResult: WallJoinResult? = null,

@@ -1,6 +1,8 @@
 package com.personal.laserplan.editor.application
 
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.DimensionElement
+import com.personal.laserplan.geometry.DimensionPlan
 import com.personal.laserplan.geometry.ElementNotFoundException
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.FloorPlan
@@ -603,6 +605,11 @@ class DeleteElementUseCase(
                     tx.applyRemoval(elementId)
                     tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
                     tx.commit(model)
+                }
+            }
+            is DimensionElement -> {
+                recorder.execute("Eliminar cota") {
+                    DimensionPlan.delete(model, elementId)
                 }
             }
             else -> throw InvalidGeometryException(

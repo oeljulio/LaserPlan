@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -73,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import com.personal.laserplan.editor.DecimalInput
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
+import com.personal.laserplan.editor.isDimensionMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.Viewport
 import com.personal.laserplan.editor.navigation.ContextActionId
@@ -86,11 +88,18 @@ import com.personal.laserplan.editor.presentation.EditorViewModel
 import com.personal.laserplan.editor.presentation.wallJoinDisplayInfo
 import com.personal.laserplan.geometry.BoundingBox
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.DimensionAnchorResolution
+import com.personal.laserplan.geometry.DimensionElement
+import com.personal.laserplan.geometry.DimensionResolution
+import com.personal.laserplan.geometry.DimensionResolutionStatus
+import com.personal.laserplan.geometry.DimensionResolver
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RectangleElement
+import com.personal.laserplan.geometry.Segment
 import com.personal.laserplan.geometry.RoomElement
 import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.RoomFaceCandidate
@@ -172,11 +181,17 @@ fun EditorScreen(
     BackHandler(
         enabled = state.isDraftActive ||
             state.roomCreationPreview != null ||
+            state.dimensionExteriorPreview.isNotEmpty() ||
+            state.dragDimensionId != null ||
             state.mode != EditorMode.SELECT ||
             state.selectedListingToolId != null ||
             state.isContextMenuOpen
     ) {
         when {
+            state.dimensionExteriorPreview.isNotEmpty() ->
+                onIntent(EditorIntent.CancelExteriorDimensionsPreview)
+            state.dragDimensionId != null ->
+                onIntent(EditorIntent.CancelDimensionDrag)
             state.isDraftActive -> onIntent(EditorIntent.CancelDraft)
             state.roomCreationPreview != null -> onIntent(EditorIntent.CancelRoomCreation)
             state.mode != EditorMode.SELECT -> onIntent(EditorIntent.ExitTool)
@@ -245,6 +260,48 @@ fun EditorScreen(
                                     val event = awaitPointerEvent()
                                     if (event.changes.none { it.pressed }) break
                                 }
+                                return@awaitEachGesture
+                            }
+
+                            val dragDimensionId = findDraggableDimensionGrip(
+                                currentState,
+                                downPos,
+                                gripRadiusPx
+                            )
+                            if (dragDimensionId != null) {
+                                var multiTouch = false
+                                latestOnIntent.value(EditorIntent.BeginDimensionDrag(dragDimensionId))
+                                pointerScreen = downPos
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.isEmpty()) break
+                                    if (pressed.size >= 2) {
+                                        multiTouch = true
+                                        event.changes.forEach { it.consume() }
+                                    } else if (!multiTouch) {
+                                        val change = pressed.first()
+                                        val pos = change.position
+                                        pointerScreen = pos
+                                        val st = latestState.value
+                                        val world = st.viewport.screenToWorld(
+                                            ScreenPoint(
+                                                pos.x.toDouble(),
+                                                pos.y.toDouble()
+                                            )
+                                        )
+                                        latestOnIntent.value(
+                                            EditorIntent.UpdateDimensionDrag(world)
+                                        )
+                                        change.consume()
+                                    }
+                                }
+                                if (multiTouch) {
+                                    latestOnIntent.value(EditorIntent.CancelDimensionDrag)
+                                } else {
+                                    latestOnIntent.value(EditorIntent.EndDimensionDrag)
+                                }
+                                pointerScreen = null
                                 return@awaitEachGesture
                             }
 
@@ -434,6 +491,7 @@ fun EditorScreen(
                 drawOpenings(this, viewport, modelSnapshot)
                 drawCircles(this, viewport, modelSnapshot)
                 drawGeometricPrimitives(this, viewport, modelSnapshot)
+                drawDimensions(this, viewport, modelSnapshot, state, textMeasurer)
                 drawVertices(this, viewport, modelSnapshot, state.dragPreviewPosition, state.dragVertexId)
                 drawReferences(this, viewport, modelSnapshot, state, joinGeometry)
                 drawDraftPreview(this, viewport, state, textMeasurer)
@@ -485,6 +543,13 @@ fun EditorScreen(
                     drawOpenings(this, loupeViewport, state.planSnapshot)
                     drawCircles(this, loupeViewport, state.planSnapshot)
                     drawGeometricPrimitives(this, loupeViewport, state.planSnapshot)
+                    drawDimensions(
+                        this,
+                        loupeViewport,
+                        state.planSnapshot,
+                        state,
+                        textMeasurer
+                    )
                     drawVertices(
                         this,
                         loupeViewport,
@@ -579,6 +644,29 @@ fun EditorScreen(
                 }
             }
 
+            if (state.unresolvedDimensionIds.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .background(
+                            MaterialTheme.colorScheme.tertiaryContainer,
+                            RoundedCornerShape(12.dp)
+                        )
+                        .padding(8.dp)
+                        .align(Alignment.TopEnd)
+                        .semantics {
+                            contentDescription =
+                                "Aviso: ${state.unresolvedDimensionIds.size} cota o cotas con ancla perdida o inválida"
+                        }
+                ) {
+                    Text(
+                        text = "⚠ ${state.unresolvedDimensionIds.size} cota(s) con ancla perdida",
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
             joinDisplay.banner?.let { message ->
                 Box(
                     modifier = Modifier
@@ -662,6 +750,26 @@ fun EditorScreen(
             }
         )
     }
+}
+
+private fun findDraggableDimensionGrip(
+    state: EditorUiState,
+    screenPoint: Offset,
+    radiusPx: Float
+): GeometryId? {
+    if (state.mode != EditorMode.SELECT) return null
+    val selection = state.selection as? Selection.Dimension ?: return null
+    val dimension = state.planSnapshot[selection.id] as? DimensionElement ?: return null
+    val resolution = DimensionResolver.resolveDimension(dimension, state.planSnapshot)
+    if (resolution.status != DimensionResolutionStatus.OK) return null
+    val lineStart = resolution.lineStart ?: return null
+    val lineEnd = resolution.lineEnd ?: return null
+    val world = state.viewport.screenToWorld(
+        ScreenPoint(screenPoint.x.toDouble(), screenPoint.y.toDouble())
+    )
+    val toleranceMm = radiusPx / state.viewport.scalePxPerMm
+    val distance = PlanGeometry.distancePointToSegment(world, Segment(lineStart, lineEnd))
+    return if (distance <= toleranceMm) selection.id else null
 }
 
 private fun findDraggableVertexGrip(
@@ -951,11 +1059,16 @@ private fun SelectionPanel(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(6.dp)
     ) {
-        if (state.isDraftActive) {
+        if (state.dimensionExteriorPreview.isNotEmpty()) {
+            ExteriorDimensionPreviewPanel(state = state, onIntent = onIntent)
+        } else if (state.isDraftActive) {
             DraftPanel(state = state, onIntent = onIntent)
         } else if (state.roomCreationPreview != null) {
             RoomCreationPanel(state = state, onIntent = onIntent)
         } else {
+            if (state.mode.isDimensionMode()) {
+                DimensionToolPanel(state = state, onIntent = onIntent)
+            }
             when (selection) {
                 is Selection.Vertex -> VertexPanel(
                     vertexId = selection.id,
@@ -998,8 +1111,180 @@ private fun SelectionPanel(
                     onIntent = onIntent,
                     onRequestDelete = onRequestDelete
                 )
+                is Selection.Dimension -> DimensionPanel(
+                    dimensionId = selection.id,
+                    modelSnapshot = state.planSnapshot,
+                    onIntent = onIntent,
+                    onRequestDelete = onRequestDelete
+                )
                 Selection.None -> Unit
             }
+        }
+    }
+}
+
+@Composable
+private fun DimensionToolPanel(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
+    val hasGenerated = state.planSnapshot.values
+        .filterIsInstance<DimensionElement>()
+        .any { it.generated }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Acotación", fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.width(6.dp))
+        Button(
+            onClick = { onIntent(EditorIntent.PreviewExteriorDimensions(false)) }
+        ) {
+            Text("Cotas exteriores")
+        }
+        if (hasGenerated) {
+            Spacer(modifier = Modifier.width(4.dp))
+            OutlinedButton(
+                onClick = { onIntent(EditorIntent.PreviewExteriorDimensions(true)) }
+            ) {
+                Text("Regenerar")
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (state.dimensionAnchorA == null) {
+                "Toque dos anclas: vértice, pared o borde de hueco"
+            } else {
+                "Toque el segundo ancla"
+            },
+            fontSize = 11.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun ExteriorDimensionPreviewPanel(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Cotas exteriores: ${state.dimensionExteriorPreview.size}" +
+                if (state.dimensionExteriorPreviewReplaceGenerated) " (reemplazar)" else "",
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Button(onClick = { onIntent(EditorIntent.ConfirmExteriorDimensions) }) {
+            Text("Confirmar")
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        OutlinedButton(
+            onClick = { onIntent(EditorIntent.CancelExteriorDimensionsPreview) }
+        ) {
+            Text("Cancelar")
+        }
+    }
+}
+
+@Composable
+private fun DimensionPanel(
+    dimensionId: GeometryId,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
+) {
+    val dimension = modelSnapshot[dimensionId] as? DimensionElement ?: return
+    val resolution = DimensionResolver.resolveDimension(dimension, modelSnapshot)
+    var offsetText by remember(dimensionId, dimension.offsetMm) {
+        mutableStateOf(formatNumberInput(dimension.offsetMm))
+    }
+    var tierText by remember(dimensionId, dimension.tier) {
+        mutableStateOf(dimension.tier.toString())
+    }
+    val ok = resolution.status == DimensionResolutionStatus.OK
+    val valueLabel = if (ok) {
+        "${EditorDimensionRenderPolicy.formatValueMm(resolution.valueMm ?: 0.0)} mm"
+    } else {
+        "Ancla perdida" + (resolution.reason?.let { " ($it)" } ?: "")
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Cota", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = valueLabel,
+                color = if (ok) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.error
+                },
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+            if (dimension.generated) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Automática", fontSize = 11.sp)
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            NumericPropertyField("Offset (mm)", offsetText, { offsetText = it }) {
+                val value = DecimalInput.parse(offsetText)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError("Offset inválido"))
+                } else {
+                    onIntent(EditorIntent.SetDimensionOffset(value))
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                OutlinedTextField(
+                    value = tierText,
+                    onValueChange = { tierText = it },
+                    label = { Text("Nivel", fontSize = 10.sp) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(80.dp)
+                )
+                TextButton(onClick = {
+                    val tier = tierText.trim().toIntOrNull()
+                    if (tier == null) {
+                        onIntent(EditorIntent.ReportError("Nivel inválido"))
+                    } else {
+                        onIntent(EditorIntent.SetDimensionTier(tier))
+                    }
+                }) {
+                    Text("Aplicar", fontSize = 10.sp)
+                }
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            OutlinedButton(onClick = { onIntent(EditorIntent.FlipDimensionSide) }) {
+                Text("Invertir lado")
+            }
+            Spacer(modifier = Modifier.width(6.dp))
+            OutlinedButton(onClick = onRequestDelete) {
+                Text("Eliminar")
+            }
+        }
+        if (!ok) {
+            Text(
+                text = "Cota sin ancla válida: elimínela o recree los elementos y vuelva a acotar. No se muestra un valor inventado.",
+                color = MaterialTheme.colorScheme.error,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+            )
         }
     }
 }
@@ -2427,6 +2712,199 @@ private fun drawSnapIndicators(
     )
 }
 
+private fun drawDimensions(
+    canvas: DrawScope,
+    viewport: Viewport,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    state: EditorUiState,
+    measurer: TextMeasurer
+) {
+    val dimensions = modelSnapshot.values
+        .filterIsInstance<DimensionElement>()
+        .sortedBy { it.id.value }
+    val selectedId = (state.selection as? Selection.Dimension)?.id
+    for (dimension in dimensions) {
+        val previewOffset = if (state.dragDimensionId == dimension.id) {
+            state.dragDimensionOffsetMm
+        } else {
+            null
+        }
+        val effective = if (previewOffset != null) {
+            dimension.copy(offsetMm = previewOffset)
+        } else {
+            dimension
+        }
+        val resolution = DimensionResolver.resolveDimension(effective, modelSnapshot)
+        val style = EditorDimensionRenderPolicy.style(
+            selected = dimension.id == selectedId,
+            unresolved = resolution.status != DimensionResolutionStatus.OK
+        )
+        drawDimensionResolution(canvas, viewport, resolution, style, measurer)
+    }
+
+    for (preview in state.dimensionExteriorPreview) {
+        val resolution = DimensionResolver.resolveDimension(preview, modelSnapshot)
+        val style = EditorDimensionRenderPolicy.style(
+            selected = false,
+            unresolved = resolution.status != DimensionResolutionStatus.OK,
+            preview = true
+        )
+        drawDimensionResolution(canvas, viewport, resolution, style, measurer)
+    }
+
+    val anchorA = state.dimensionAnchorA
+    if (anchorA != null && state.mode.isDimensionMode()) {
+        val resolved = DimensionResolver.resolveAnchor(anchorA, modelSnapshot)
+        if (resolved is DimensionAnchorResolution.Resolved) {
+            val screen = viewport.worldToScreen(resolved.point)
+            val center = Offset(screen.x.toFloat(), screen.y.toFloat())
+            canvas.drawCircle(
+                center = center,
+                radius = 6f,
+                color = Color(0xFF1565C0)
+            )
+            canvas.drawCircle(
+                center = center,
+                radius = 8f,
+                color = Color(0xFF1565C0),
+                style = Stroke(width = 2f)
+            )
+        }
+    }
+}
+
+private fun drawDimensionResolution(
+    canvas: DrawScope,
+    viewport: Viewport,
+    resolution: DimensionResolution,
+    style: DimensionRenderStyle,
+    measurer: TextMeasurer
+) {
+    val lineColor = Color(style.lineColorArgb)
+    val extensionColor = Color(style.extensionColorArgb)
+    val textColor = Color(style.textColorArgb)
+    val dash = if (style.dashed) {
+        PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+    } else {
+        null
+    }
+
+    if (resolution.status == DimensionResolutionStatus.OK) {
+        val lineStart = resolution.lineStart ?: return
+        val lineEnd = resolution.lineEnd ?: return
+
+        resolution.extensionA?.let { ext ->
+            val a = viewport.worldToScreen(ext.start)
+            val b = viewport.worldToScreen(ext.end)
+            canvas.drawLine(
+                start = Offset(a.x.toFloat(), a.y.toFloat()),
+                end = Offset(b.x.toFloat(), b.y.toFloat()),
+                color = extensionColor,
+                strokeWidth = style.extensionWidthPx
+            )
+        }
+        resolution.extensionB?.let { ext ->
+            val a = viewport.worldToScreen(ext.start)
+            val b = viewport.worldToScreen(ext.end)
+            canvas.drawLine(
+                start = Offset(a.x.toFloat(), a.y.toFloat()),
+                end = Offset(b.x.toFloat(), b.y.toFloat()),
+                color = extensionColor,
+                strokeWidth = style.extensionWidthPx
+            )
+        }
+
+        val start = viewport.worldToScreen(lineStart)
+        val end = viewport.worldToScreen(lineEnd)
+        val p1 = Offset(start.x.toFloat(), start.y.toFloat())
+        val p2 = Offset(end.x.toFloat(), end.y.toFloat())
+        canvas.drawLine(
+            start = p1,
+            end = p2,
+            color = lineColor,
+            strokeWidth = style.lineWidthPx,
+            pathEffect = dash
+        )
+
+        // Terminaciones oblicuas finas (ISO 129-1 permite trazo oblicuo).
+        val tick = style.tickLengthPx / 2f
+        val slashDx = tick * 0.7071f
+        val slashDy = tick * 0.7071f
+        for (at in listOf(p1, p2)) {
+            canvas.drawLine(
+                start = Offset(at.x - slashDx, at.y + slashDy),
+                end = Offset(at.x + slashDx, at.y - slashDy),
+                color = lineColor,
+                strokeWidth = style.lineWidthPx
+            )
+        }
+
+        val label = EditorDimensionRenderPolicy.label(resolution)
+        val textLayout = measurer.measure(
+            text = label,
+            style = TextStyle(fontSize = 11.sp, color = textColor),
+            maxLines = 1,
+            softWrap = false
+        )
+        val dx = (end.x - start.x).toDouble()
+        val dy = (end.y - start.y).toDouble()
+        val angle = EditorDimensionRenderPolicy.readableTextAngleDegrees(dx, dy)
+        val rad = Math.toRadians(angle.toDouble())
+        val normalX = kotlin.math.sin(rad).toFloat()
+        val normalY = -kotlin.math.cos(rad).toFloat()
+        val mid = Offset((p1.x + p2.x) / 2f, (p1.y + p2.y) / 2f)
+        val gap = 4f
+        val center = Offset(
+            mid.x + normalX * (textLayout.size.height / 2f + gap),
+            mid.y + normalY * (textLayout.size.height / 2f + gap)
+        )
+        canvas.rotate(degrees = angle, pivot = center) {
+            drawText(
+                textLayoutResult = textLayout,
+                topLeft = Offset(
+                    center.x - textLayout.size.width / 2f,
+                    center.y - textLayout.size.height / 2f
+                )
+            )
+        }
+    } else {
+        // Cota huérfana o inválida: nunca se dibuja un valor inventado.
+        val anchor = resolution.pointA ?: resolution.pointB ?: return
+        val screen = viewport.worldToScreen(anchor)
+        val cx = screen.x.toFloat()
+        val cy = screen.y.toFloat()
+        canvas.drawCircle(
+            center = Offset(cx, cy),
+            radius = 6f,
+            color = lineColor,
+            style = Stroke(width = 2f)
+        )
+        canvas.drawLine(
+            start = Offset(cx - 5f, cy - 5f),
+            end = Offset(cx + 5f, cy + 5f),
+            color = lineColor,
+            strokeWidth = style.lineWidthPx
+        )
+        canvas.drawLine(
+            start = Offset(cx - 5f, cy + 5f),
+            end = Offset(cx + 5f, cy - 5f),
+            color = lineColor,
+            strokeWidth = style.lineWidthPx
+        )
+        val label = EditorDimensionRenderPolicy.label(resolution)
+        val textLayout = measurer.measure(
+            text = label,
+            style = TextStyle(fontSize = 11.sp, color = textColor),
+            maxLines = 1,
+            softWrap = false
+        )
+        canvas.drawText(
+            textLayoutResult = textLayout,
+            topLeft = Offset(cx + 10f, cy - 22f)
+        )
+    }
+}
+
 private fun drawSelectionHighlight(
     canvas: DrawScope,
     viewport: Viewport,
@@ -2525,6 +3003,21 @@ private fun drawSelectionHighlight(
                 style = Stroke(width = 3f)
             )
         }
+        is Selection.Dimension -> {
+            val dimension = modelSnapshot[selection.id] as? DimensionElement ?: return
+            val resolution = DimensionResolver.resolveDimension(dimension, modelSnapshot)
+            if (resolution.status != DimensionResolutionStatus.OK) return
+            val lineStart = resolution.lineStart ?: return
+            val lineEnd = resolution.lineEnd ?: return
+            val start = viewport.worldToScreen(lineStart)
+            val end = viewport.worldToScreen(lineEnd)
+            canvas.drawLine(
+                start = Offset(start.x.toFloat(), start.y.toFloat()),
+                end = Offset(end.x.toFloat(), end.y.toFloat()),
+                color = Color(0xFFFFEB3B),
+                strokeWidth = 3f
+            )
+        }
         Selection.None -> {}
     }
 }
@@ -2613,6 +3106,7 @@ private fun drawGrips(
             val rectangle = modelSnapshot[selection.id] as? RectangleElement ?: return
             for (corner in rectangle.corners()) drawGrip(corner)
         }
+        is Selection.Dimension -> Unit
         Selection.None -> Unit
     }
 }

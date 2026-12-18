@@ -2,6 +2,7 @@ package com.personal.laserplan.editor.ui
 
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.isDimensionMode
 import com.personal.laserplan.editor.presentation.EditorUiState
 
 /**
@@ -17,7 +18,9 @@ internal fun shouldShowSelectionPanel(state: EditorUiState): Boolean =
     state.mode != EditorMode.WALL && (
         state.isDraftActive ||
             state.selection != Selection.None ||
-            state.roomCreationPreview != null
+            state.roomCreationPreview != null ||
+            state.dimensionExteriorPreview.isNotEmpty() ||
+            state.mode.isDimensionMode()
         )
 
 /**

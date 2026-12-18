@@ -1367,9 +1367,17 @@ object FloorPlan {
                 }
 
                 // Elementos no topológicos y auxiliares: sin invariantes de plano.
+                is DimensionElement -> {
+                    // DimensionElement validation is handled by DimensionValidation.validate()
+                    // to detect duplicates and inconsistent anchor references.
+                }
                 else -> Unit
             }
         }
+
+        // Validar cotas (detectar duplicados, anclas inválidas)
+        DimensionValidation.validate(elements)
+
         TopologyValidation.validate(elements)
     }
 

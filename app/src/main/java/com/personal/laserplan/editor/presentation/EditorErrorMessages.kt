@@ -39,6 +39,16 @@ object EditorErrorMessages {
     const val INVALID_LENGTH = "La longitud indicada no es válida."
     const val INVALID_ANGLE = "El ángulo indicado no es válido."
     const val INVALID_POSITION = "La posición indicada no es válida."
+    const val DIMENSION_DUPLICATE =
+        "Ya existe una cota para ese par de anclas y orientación."
+    const val DIMENSION_DEGENERATE =
+        "La cota sería de longitud cero. Toque dos anclas distintas."
+    const val DIMENSION_ANCHOR =
+        "No se pudo acotar: el ancla seleccionada no es válida."
+    const val DIMENSION_EXTERIOR =
+        "No se encontró un contorno exterior cerrado simple para acotar."
+    const val DIMENSION_GENERIC =
+        "No se pudo completar la operación con la cota. El plano no se modificó."
 
     fun fromThrowable(
         error: Throwable,
@@ -49,6 +59,18 @@ object EditorErrorMessages {
             ?: error::class.simpleName
         val lower = raw.lowercase()
         val message = when {
+            lower.contains("cota") || lower.contains("acotaci") -> when {
+                lower.contains("duplicad") || lower.contains("ya existe una cota") ->
+                    DIMENSION_DUPLICATE
+                lower.contains("exterior") || lower.contains("contorno") ->
+                    DIMENSION_EXTERIOR
+                lower.contains("degenerad") || lower.contains("longitud cero") ->
+                    DIMENSION_DEGENERATE
+                lower.contains("ancla") ||
+                    lower.contains("no válida") ||
+                    lower.contains("no es resol") -> DIMENSION_ANCHOR
+                else -> DIMENSION_GENERIC
+            }
             lower.contains("atraviesa") && lower.contains("hueco") ->
                 WALL_CROSSES_OPENING
             lower.contains("espesor incompatible") ||

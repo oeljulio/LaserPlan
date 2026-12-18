@@ -250,8 +250,9 @@ Funciones previstas:
   activa con salida. Las demás herramientas de dibujo conservan sus paneles de
   borrador; **Construir → Paredes → Lineal no muestra cuadro de acciones ni
   botones Crear, Terminar o Cancelar: solo el botón «Salir» del HUD**.
-  `BackHandler` cancelación segura en orden: borrador, previsualización de
-  habitación, salida de herramienta, cierre de listado y cierre de menú.
+  `BackHandler` cancelación segura en orden: previsualización de cotas
+  exteriores, arrastre de cota, borrador, previsualización de habitación,
+  salida de herramienta, cierre de listado y cierre de menú.
   Editar y Listados conservan el chrome. La ranura inferior fija de 52 dp aloja
   la barra o, cuando se oculta, el HUD de herramienta activa, de modo que
   ocultar/mostrar el chrome no cambia la altura del `Canvas` ni provoca saltos
@@ -364,6 +365,84 @@ Funciones previstas:
   ampliación no es inequívoca/segura, se rechaza toda la operación sin cambios.
   La operación queda registrada como delta reversible por Undo/Redo.
 - El editor no duplica geometría: dibuja y consulta siempre el modelo único.
+
+## Acotación arquitectónica (F4)
+- `DimensionElement` vive en `:geometry` como elemento derivado y no
+  topológico; **nunca almacena el valor de la medida** (`valueMm` no existe en
+  el elemento). El valor se resuelve siempre desde las anclas contra el modelo.
+  No implementa `NonTopologicalElement`: toda edición pasa por transacciones y
+  `EditRecorder`/Undo-Redo.
+- Propiedades: `anchorA`/`anchorB` tipadas, `orientation`
+  (`HORIZONTAL`/`VERTICAL`/`ALIGNED`), `offsetMm` firmado, `tier >= 1`,
+  `chainId` opcional, `generated`, `layerId` y `visible`.
+- Anclas tipadas estables:
+  - `VertexRef(vertexId)`: posición del vértice.
+  - `WallPointRef(wallId, offsetFromStartMm)`: punto sobre el eje a distancia
+    del inicio; fuera de rango `[0, longitud + epsilon]` es inválido.
+  - `WallFaceRef(wallId, face, offsetFromStartMm)`: punto sobre cara
+    LEFT/RIGHT derivado con `PlanGeometry.facePoint` (eje ± espesor/2); cambiar
+    espesor no altera cotas a eje pero sí a cara.
+  - `OpeningEdgeRef(openingId, START/END)`: borde del `placement` derivado del
+    hueco mediante `PlanGeometry.openingSpan`; mover/desplazar el hueco actualiza
+    la cota.
+  - Ninguna ancla usa la geometría unificada RAW_UNION; no se altera RAW_UNION
+    ni sus contratos.
+- `DimensionResolver` devuelve `OK`, `ORPHANED` o `INVALID`; `valueMm` es `null`
+  cuando no es `OK` (prohibido inventar valores). `HORIZONTAL`/`VERTICAL` miden
+  la proyección `|Δx|`/`|Δy|`; `ALIGNED` mide la distancia entre anclas. Las
+  normales canónicas son `(0,1)` para HORIZONTAL, `(1,0)` para VERTICAL y la
+  normal izquierda de la dirección canónica A→B para ALIGNED; líneas de cota,
+  líneas auxiliares y `bounds` reales se derivan del modelo (`fitToContent` usa
+  `DimensionResolver.bounds`; `DimensionElement.bounds()` es degenerado para no
+  almacenar coordenadas).
+- `DimensionValidation` (llamada desde `FloorPlan.validatePlan`) rechaza
+  `offsetMm` no finito, `tier < 1`, ancla existente de tipo incorrecto y cotas
+  duplicadas (mismo par de anclas sin importar orden + misma orientación; una
+  cota por medida). Los IDs inexistentes se toleran en validación para conservar
+  el estado `ORPHANED`: borrar pared, hueco o vértice no se bloquea y la cota
+  queda marcada con aviso, nunca con un valor falso. Creación y edición sí exigen
+  anclas resolubles `OK`, valor derivado mayor que el epsilon geométrico y sin
+  duplicados.
+- `DimensionPlan` concentra las operaciones transaccionales
+  (`create`, `updateOffset`, `updateTier`, `flipSide`, `delete`,
+  `addExteriorDimensions`). `addExteriorDimensions(..., replaceGenerated)`
+  sustituye en una sola transacción/historial solo las cotas `generated = true`
+  y conserva las manuales; deduplica frente a las cotas restantes.
+- `DimensionPlanner.exterior` usa `PlanarFaceTraversal` para localizar el
+  contorno exterior cerrado simple (cara de área firmada negativa), agrupa
+  aristas colineales en tramos y genera hasta 3 niveles por tramo: tier 1
+  huecos/distancias parciales, tier 2 tramos entre vértices interiores y tier 3
+  total. Los offsets crecen hacia el exterior y las cadenas se identifican con
+  `chainId` determinista. La separación entre niveles (`600 mm` por defecto) y
+  el offset manual (`600 mm`) son valores de producto configurables, **no cifras
+  normativas ISO**; no deben presentarse como requisitos de norma.
+- Snap de anclas (`DimensionAnchorSnapper`): prioridad vértice > borde de hueco
+  > cara/eje de pared según distancia real (empate: cara). No usa rejilla ni
+  alineación porque no son anclas persistentes. `HitTester.hitDimension`
+  selecciona por la línea de cota con prioridad vértice > hueco > dimensión >
+  pared > círculo > rectángulo > segmento > habitación; las cotas huérfanas o
+  inválidas no son golpeables.
+- Medir → Acotación: **Lineal** y **Alineada** están disponibles (`EditorMode`
+  `DIMENSION_LINEAR`/`DIMENSION_ALIGNED`); Angular, Radial y Diametral siguen
+  `PLANNED`. La creación manual es tap-tap con snapping tipado; en Lineal la
+  orientación se elige por el eje dominante y en Alineada es `ALIGNED`.
+  Seleccionar una cota permite editar offset (numérico y arrastrando en
+  `SELECT`), tier, invertir lado y eliminar; todas las mutaciones son
+  transaccionales con Undo/Redo. La generación exterior tiene previsualización,
+  confirmación y regeneración explícita (`replaceGenerated`).
+- Render ISO verificable: línea de cota fina, líneas auxiliares finas, trazos
+  oblicuos en los extremos, texto centrado encima/paralelo legible desde abajo,
+  coma decimal, sin cruzar el texto con la línea; borradores/previsualización
+  punteados. Una cota `ORPHANED`/`INVALID` muestra «Ancla perdida»/«Cota
+  degenerada» y un marcador de aviso, nunca un número inventado; el editor
+  muestra además un aviso con el número de cotas sin ancla válida. La precisión
+  física (tamaño de texto/papel, separación impresa, flechas cerradas) y las
+  pruebas UI instrumentadas quedan pendientes de verificación en dispositivo.
+- F3 sigue pendiente: al dividir una pared o eliminar un elemento, las anclas de
+  pared/hueco que desaparezcan quedan `ORPHANED` y se ofrece regenerar o borrar.
+  La persistencia F6 futura debe serializar anclas por ID, offset firmado, tier,
+  `chainId` y `generated` (nunca el valor), y unificar la precisión del offset en
+  la clave de duplicados.
 
 ## Estrategia de APK, CI y firma
 - Durante el desarrollo se utiliza exclusivamente **APK Debug** como artefacto

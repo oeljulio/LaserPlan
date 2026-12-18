@@ -6,8 +6,112 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F2 de relleno opcional de rectángulos y círculos publicada en la rama `raw-union-candidate` (commit `185cc54`), CI oficial `50165764050` `success`, APK `LaserPlan-debug` ID `17166909134`; sin merge a `main`, tag ni release.
-Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/17, rama `raw-union-candidate`).
+Última actualización de código: F2 de relleno opcional de rectángulos y círculos publicada en la rama `raw-union-candidate` (commit `185cc54`), CI oficial `50165764050` `success`, APK `LaserPlan-debug` ID `17166909134`. F4 de acotación arquitectónica implementada en el worktree local de `raw-union-candidate` **sin commit ni push** (pendiente de autorización expresa), con verificación local diagnóstica correcta y CI/APK oficial pendientes de ejecutar; sin merge a `main`, tag ni release.
+Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
+
+### F4 — Acotación arquitectónica (2026-12-18, rama `raw-union-candidate`, cambios locales sin commit)
+
+- **Estado:** implementada y verificada localmente de forma diagnóstica en el
+  worktree de `raw-union-candidate`; **cambios sin commit ni push por
+  instrucción del usuario**, por lo que no hay ejecución de CI ni artefacto APK
+  oficial asociados. `main` intacto en `820b082`; sin merge, tags ni releases.
+  No se declara F3 cerrada ni validación física en dispositivo.
+- **Modelo `:geometry`:**
+  1. `DimensionElement` (derivado, no topológico; no implementa
+     `NonTopologicalElement`) con `anchorA`/`anchorB` tipadas, `orientation`
+     (`HORIZONTAL`/`VERTICAL`/`ALIGNED`), `offsetMm` firmado, `tier >= 1`,
+     `chainId`, `generated`, `layerId` y `visible`. **No almacena el valor**; el
+     valor se resuelve siempre desde las anclas.
+  2. Anclas tipadas: `VertexRef`, `WallPointRef(wallId, offsetFromStartMm)`,
+     `WallFaceRef(wallId, face, offsetFromStartMm)` y
+     `OpeningEdgeRef(openingId, START/END)`. La cara se deriva con
+     `PlanGeometry.facePoint` y el borde de hueco con `PlanGeometry.openingSpan`;
+     no se usa ni altera RAW_UNION.
+  3. `DimensionResolver`: estados `OK`/`ORPHANED`/`INVALID`, `valueMm = null`
+     cuando no es `OK`, proyección para HORIZONTAL/VERTICAL, distancia para
+     ALIGNED, normal canónica, línea de cota, extensiones y `bounds` derivados.
+     `fitToContent` usa `DimensionResolver.bounds`; `DimensionElement.bounds()`
+     es degenerado para no almacenar coordenadas.
+  4. `DimensionValidation` integrada en `FloorPlan.validatePlan`: rechaza
+     `offsetMm` no finito, `tier < 1`, ancla existente de tipo incorrecto y
+     duplicados (mismo par de anclas sin orden + misma orientación); tolera IDs
+     inexistentes para conservar `ORPHANED` (borrar pared/hueco/vértice no se
+     bloquea y la cota queda con aviso). Creación/edición exigen resolución `OK`,
+     valor `> epsilon` y no duplicado.
+  5. `DimensionPlan`: `create`, `updateOffset`, `updateTier`, `flipSide`,
+     `delete` y `addExteriorDimensions(candidates, replaceGenerated)` en
+     transacciones validadas; `replaceGenerated` sustituye en una sola
+     transacción/historial solo las `generated = true` conservando las manuales.
+  6. `DimensionPlanner.exterior`: contorno exterior cerrado simple vía
+     `PlanarFaceTraversal` (área firmada negativa), agrupación de aristas
+     colineales en tramos, hasta 3 niveles (tier 1 huecos/parciales, tier 2
+     tramos, tier 3 total), offsets hacia el exterior, `chainId` determinista y
+     deduplicación por par de anclas + orientación. La separación de niveles
+     (600 mm) y el offset manual (600 mm) son valores de producto configurables,
+     no cifras normativas ISO.
+  7. `HitTester.hitDimension` y `GeometryHit.Dimension` con prioridad vértice >
+     hueco > dimensión > pared > círculo > rectángulo > segmento > habitación;
+     `DimensionAnchorSnapper` con prioridad vértice > borde de hueco >
+     cara/eje según distancia real (empate: cara).
+- **Aplicación `:app`:**
+  1. Medir → Acotación: Lineal y Alineada `AVAILABLE` con
+     `EditorMode.DIMENSION_LINEAR`/`DIMENSION_ALIGNED`; Angular, Radial y
+     Diametral permanecen `PLANNED`. Catálogo y pruebas de navegación
+     actualizados.
+  2. Creación manual tap-tap con snapping tipado; Lineal elige orientación por
+     eje dominante y Alineada usa `ALIGNED`; offset inicial 600 mm. Selección
+     con `Selection.Dimension`; panel para editar offset, tier, invertir lado y
+     eliminar; arrastre de cota seleccionada en `SELECT` con preview y
+     cancelación (incluido botón Atrás); aviso visual y en estado
+     (`unresolvedDimensionIds`) ante cotas sin ancla válida.
+  3. Exterior: previsualización punteada, confirmación atómica y regeneración
+     explícita de solo generadas; conserva manuales; Undo/Redo de un solo paso.
+  4. Render ISO verificable: línea de cota y auxiliares finas, trazos oblicuos,
+     texto centrado encima/paralelo legible, coma decimal, preview punteada y
+     huérfanas/inválidas sin valor numérico («Ancla perdida»/«Cota degenerada»).
+  5. Casos de uso `CreateDimensionUseCase`, `UpdateDimensionOffsetUseCase`,
+     `UpdateDimensionTierUseCase`, `FlipDimensionSideUseCase`,
+     `AddExteriorDimensionsUseCase` y rama de `DeleteElementUseCase`, todos con
+     `EditRecorder`/`EditHistory`; intents y handlers en `EditorViewModel`;
+     mensajes de error específicos en `EditorErrorMessages`.
+- **Archivos nuevos:** `geometry/.../DimensionElement.kt`, `DimensionResolver.kt`,
+  `DimensionValidation.kt`, `DimensionPlan.kt`, `DimensionPlanner.kt`,
+  `geometry/.../edit/DimensionAnchorSnapper.kt`; tests
+  `geometry/.../DimensionResolverTest.kt` (10),
+  `DimensionValidationTest.kt` (7), `DimensionPlannerTest.kt` (7),
+  `DimensionAnchorSnapperTest.kt` (4); `app/.../EditorDimensionUseCases.kt`,
+  `ui/EditorDimensionRenderPolicy.kt`, tests `EditorDimensionTest.kt` (11),
+  `ui/EditorDimensionRenderPolicyTest.kt` (4).
+- **Archivos modificados:** `FloorPlan.kt` (llamada a `DimensionValidation` en
+  `validatePlan`), `edit/GeometryHit.kt`, `edit/HitTester.kt`, `Selection.kt`,
+  `EditorNavigationModel.kt`, `EditorIntent.kt`, `EditorUiState.kt`,
+  `EditorViewModel.kt`, `EditorErrorMessages.kt`, `EditorUseCases.kt`,
+  `EditorScreen.kt`, `EditorInteractionPolicy.kt`, `EditorNavigationTest.kt`,
+  `AGENTS.md`, `docs/PLAN_EDITOR_2D.md` §12.7. Sin cambios en RAW_UNION,
+  `WallJoin*`, `TopologyEditor`, habitaciones, huecos ni dependencias/módulos.
+- **Pruebas y comprobaciones locales (diagnósticas, no oficiales):**
+  - `:geometry:test`: **313 pruebas, 0 fallos** (285 previas + 28 nuevas).
+  - `:app:testDebugUnitTest`: **203 pruebas, 0 fallos** (188 previas + 15 nuevas).
+  - `:app:lintDebug`: `BUILD SUCCESSFUL` (solo 5 avisos preexistentes de
+    versión/icono; sin avisos nuevos de F4).
+  - `git diff --check` correcto.
+- **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente de solo
+  lectura; **sin bloqueantes**. Confirmó corrección geométrica/signos, anclas
+  estables, huérfanas toleradas, duplicados, atomicidad/Undo/Redo, navegación,
+  render ISO, ausencia de regresiones RAW_UNION y separación `:geometry`/`:app`.
+  Correcciones mínimas aplicadas: mensaje de error exterior mapeado a
+  `DIMENSION_EXTERIOR`, cancelación de arrastre de cota con `BackHandler` y
+  mensaje específico para cota degenerada. Riesgo documentado para F6:
+  `canonicalAnchorKey` usa `Double` para offsets y conviene unificar precisión
+  al serializar.
+- **Pendientes honestos:** CI oficial y APK Debug (requieren autorización para
+  commit/push); verificación física en dispositivo Android; pruebas UI Compose
+  instrumentadas; configuración de tamaño de texto en mm de papel y escala
+  (1:50/1:100) y resolución básica de colisiones de texto/líneas del plan §F4;
+  reparación guiada de ancla huérfana (se ofrece eliminar o regenerar);
+  Angular/Radial/Diametral; F3 (división/inversión de eje) sigue pendiente, las
+  anclas de pared/hueco desaparecidas quedan `ORPHANED`; F6 deberá persistir
+  anclas por ID, offset/tier/chainId/generated y nunca el valor.
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 
