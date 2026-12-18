@@ -254,11 +254,13 @@ Funciones previstas:
   `BackHandler` cancelación segura en orden: previsualización de cotas
   exteriores, arrastre de cota, borrador, previsualización de habitación,
   salida de herramienta, cierre de listado y cierre de menú.
-  Editar y Listados conservan el chrome. La ranura inferior fija de 52 dp aloja
-  la barra o, cuando se oculta, el HUD de herramienta activa, de modo que
-  ocultar/mostrar el chrome no cambia la altura del `Canvas` ni provoca saltos
-  de viewport/borrador; si el redimensionado real ocurre por otra causa, el
-  cambio se propaga por `SetCanvasSize`.
+  Editar y Listados conservan el chrome. La ranura inferior de mínimo 52 dp
+  (altura natural del contenido; sus hijos usan `fillMaxWidth()`, nunca
+  `fillMaxSize()` para no colapsar el `Canvas`) aloja la barra o, cuando se
+  oculta, el HUD de herramienta activa, de modo que ocultar/mostrar el chrome
+  no cambia la altura del `Canvas` ni provoca saltos de viewport/borrador; si
+  el redimensionado real ocurre por otra causa, el cambio se propaga por
+  `SetCanvasSize`.
 - **Regla de construcción de Paredes → Lineal:**
   - El primer toque fija el punto inicial del tramo; el segundo toque crea
     inmediatamente la pared con transacción, topología, snapping e historial.
@@ -690,6 +692,25 @@ compatible con AGP y Compose Compiler.
   en dispositivo de TalkBack, teclado físico (incluido foco del Canvas),
   escalado de fuente y contraste; el commit documental posterior que registra
   esta evidencia no fue probado por la ejecución CI de `263cd9a`.
+- **F5.1 corrección de regresión visual:** publicada en `raw-union-candidate`
+  (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`); CI oficial run
+  `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s;
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`).
+  Artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest
+  zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`);
+  APK `app-debug.apk` 14.368.232 bytes, SHA-256
+  `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`,
+  `unzip -t` y APK Signature Scheme v2 correctos (firmante único
+  `CN=Android Debug`, certificado SHA-256
+  `9680d8a5783a0fc91048f0ce9c97a13e44b1688b157382e40d717aab4d263b51`).
+  Corrige la causa raíz de layout F5.1 (ranura inferior `heightIn(min=52.dp)`
+  con `fillMaxWidth()` en `EditorBottomBar`/`ActiveToolHud`, `Canvas` con
+  altura útil, menú contextual y rejilla visibles) y añade `EditorGridRenderPolicy`
+  y pruebas Compose/Robolectric + JVM. Auditoría independiente final Nemotron
+  **APTO** sin bloqueantes. Verificación física del usuario con el nuevo APK
+  pendiente; no se declara F5 completada. El commit documental posterior no
+  fue probado por la ejecución CI de `2012e64`.
 - **F5.2+ y F5.4:** no implementados (bottom sheet 3 estados, háptica, teclado
   numérico propio/IME, orientación/estado transitorio, snap/orto global, RTL,
   corrección de contraste canvas; caché por revisión, culling general, sin
