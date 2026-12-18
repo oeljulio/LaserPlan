@@ -472,10 +472,12 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > `sha256:457b893c2f851031117cbb7d96dace6aad008cc670fe2d703e116a3a7a9932bc`);
 > APK `app-debug.apk` 14.155.952 bytes, SHA-256
 > `189b103d6b696c849623bc3f754d05877ff72b8a893b83d434fd8a93690c56c9`.
-> `main` intacto en `820b082`; sin merge, tag ni release. **No se declara F3
-> cerrada**: pendientes validación física en dispositivo Android y pruebas
-> Compose UI instrumentadas. El commit documental posterior que registra esta
-> evidencia no fue probado por la ejecución CI de `540c182`.
+> `main` intacto en `820b082`; sin merge, tag ni release. F3 reconocida como
+> completada (validación física de F3.2 reconocida por dirección el
+> 2026-12-18); seguimiento no bloqueante: pruebas Compose UI instrumentadas
+> (F5), reparación guiada de ancla huérfana y offsets en `canonicalAnchorKey`
+> (F6). El commit documental posterior que registra esta evidencia no fue
+> probado por la ejecución CI de `540c182`.
 
 **Objetivo:** topología de vivienda real: esquinas, T, cruz, espesores distintos
 y habitaciones que comparten muros sin corromperse.
@@ -627,6 +629,54 @@ una mano.
 - [ ] 60 fps sostenidos en el escenario de 200 paredes (medición documentada).
 - [ ] Sin regresiones funcionales; CI verde.
 
+> **Estado F5 (2026-12-18, rama `raw-union-candidate`, no fusionado a `main`):**
+> - **F5.0 medición:** definido y publicado en `raw-union-candidate` (commit
+>   `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101`
+>   `success`), sin dependencias nuevas ni medición Android real. Escenario
+>   reproducible 200 paredes + 50 huecos derivado de
+>   `WallJoinModelIntegrationTest.buildLargeElements` (rejilla 10×9, celdas
+>   3000 mm, 111 vértices, 200 paredes, 50 huecos de 600 mm, offsets
+>   300+(idx%3)*50, puerta/ventana y cara LEFT/RIGHT alternas, espesores 240 mm
+>   en bordes y 120 mm interiores). La prueba JVM
+>   `doscientasParedesYCincuentaHuecosConCachePorRevision` mide solo unión JTS/
+>   caché (~58 ms citado), **no FPS/Compose/dispositivo**.
+> - **Separación:** (A) FPS/render Compose+Android en dispositivo; (B) operaciones
+>   geométricas (snap, hit-test, unión JTS, validación, refresh/commit);
+>   (C) benchmark JVM existente (host/JDK 17, no FPS).
+> - **Protocolo propuesto (no ejecutado):** dispositivo/emulador API 36 de gama
+>   media, build Release con R8, ~1080×1920, calentamiento ≥30 s, secuencia fija
+>   pan/zoom/drag/tap ≥10 s; métricas p50/p90/p99 de frame time, % jank >16,67 ms
+>   y frames perdidos; umbrales propuestos p50≤12 ms, p90≤16,67 ms, p99≤25 ms,
+>   jank<5%. Opciones evaluadas sin añadirse: Macrobenchmark
+>   (`benchmark-macro-junit4` + `profileinstaller`), JankStats
+>   (`metrics-jankstats`), Perfetto/tracing, Compose UI test/Robolectric y
+>   `adb shell dumpsys gfxinfo`/FrameMetrics (sin dependencia); CI oficial
+>   `.github/workflows/android-ci.yml` solo ejecuta Debug/tests/lint/APK, no
+>   Release/R8 ni benchmark.
+> - **F5.1 accesibilidad + i18n:** cambios implementados y publicados en `:app`
+>   (no declarados completados) en el commit `263cd9acdb6220496fde0af3b103d9fa682be1da`,
+>   CI oficial `50373253101` `success` (job `155405406160`, 5m58s; artefacto
+>   `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes,
+>   SHA-256
+>   `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`).
+>   Incluye `EditorMessage`, `EditorText`, `EditorAccessibility`,
+>   `EditorKeyboard`, `EditorBottomBar`, `EditorContextMenu`,
+>   `EditorDimensionRenderPolicy`, `WallJoinUiPresentation`,
+>   `EditorErrorMessages`, `EditorIntent`, `EditorUiState`, `EditorViewModel`,
+>   `EditHistory`, `EditorUseCases`, `EditorDimensionUseCases` y `strings.xml`
+>   (418 strings + 4 plurals); `:geometry` sin modificar. Evidencia local
+>   diagnóstica: `:geometry:test` 323/0, `:app:testDebugUnitTest` 221/0
+>   (208 previas + 13 nuevas), `:app:lintDebug` 0 errores y 5 warnings
+>   preexistentes, `:app:assembleDebug` local OK. Auditoría final Nemotron
+>   **APTO** sin bloqueantes. Pendientes: verificación en dispositivo de
+>   TalkBack, teclado físico (incluido foco del Canvas), escalado de fuente y
+>   contraste; selección directa de elementos del canvas por TalkBack no
+>   implementada; el commit documental posterior no fue probado por la
+>   ejecución CI de `263cd9a`.
+> - **No declaradas como completadas:** F5.0 (medición Android), F5.1
+>   (verificación en dispositivo pendiente), F5.2+ y F5.4. `main` intacto en
+>   `820b082`; sin merge, tag ni release.
+
 ---
 
 ### F6 — Persistencia local y ciclo de proyecto (P5)
@@ -710,8 +760,13 @@ F1 ──────────────────> F4 (anclajes y snap)
    `ViewModelProvider` + `collectAsState` sin dependencia nueva.
 2. **Persistencia:** reservar `kotlinx.serialization` para persistencia futura,
    sin incorporarla todavía. La decisión de dependencia se tomará en F6.
-3. **Pruebas UI:** pendiente de decisión para F5 (`ui-test-junit4` +
-   Robolectric o pruebas de ViewModel + verificación manual).
+3. **Pruebas UI:** se evaluaron opciones para F5
+   (`ui-test-junit4` + Robolectric, Compose UI en JVM, pruebas de ViewModel +
+   verificación manual en dispositivo); **no se añadieron dependencias de test
+   UI**. La decisión final (qué dependencias aprobar, si las hay, y su
+   disponibilidad offline) permanece pendiente; mientras tanto la lógica de
+   estado y accesibilidad se prueba con JUnit y la verificación visual se
+   documenta manualmente.
 4. **Círculo:** aprobado como geometría independiente no topológica (pilar/objeto),
    sin impacto en habitaciones.
 5. **Cota:** aprobado que los valores sean siempre derivados de la geometría,
@@ -1252,8 +1307,9 @@ interface ToolHandler {
     `RectangleElement` no topológico y **nunca** paredes.
   - Editar → **Seleccionar** → Directa (disponible) / Múltiple (planificada);
     **Transformar** → Mover / Copiar / Girar / Simetría; **Modificar**
-    → Recortar / Alargar / Desfase (planificadas). Deshacer/Rehacer, Eliminar e
-    Invertir cara se ofrecen como acciones contextuales y en la barra superior.
+    → Recortar / Alargar / Desfase (planificadas). Deshacer/Rehacer, Eliminar,
+    Invertir cara e Invertir eje de pared (`REVERSE_WALL`) se ofrecen como
+    acciones contextuales y en la barra superior.
   - Listados → **Habitaciones** (disponible, overlay de edición de número/nombre
     con superficie/perímetro derivados); **Superficies**, **Perímetros**,
     **Puertas y ventanas**, **Pilares**, **Materiales**, **Mediciones** e
@@ -1392,7 +1448,8 @@ categoría → herramienta → modalidad.
   - Modificar → Recortar, Alargar, Desfase (planificadas).
   - Acciones contextuales (no son herramientas del catálogo; solo en Editar y
     solo si corresponden a la selección/historial): Eliminar selección,
-    Invertir cara del hueco, Deshacer, Rehacer.
+    Invertir cara del hueco, Invertir eje de pared (`REVERSE_WALL`), Deshacer,
+    Rehacer.
 - **Construir:**
   - Paredes → Lineal (`WALL`), Rectangular (`RECTANGLE`) disponibles; crean
     `WallElement` reales con topología compartida y reutilización.
@@ -1575,6 +1632,7 @@ visible.
 |--------|-----------|----------------|
 | Eliminar selección | Hay selección | Borrado con Undo/Redo |
 | Invertir cara del hueco | Selection.Opening | Cambio de cara, Undo/Redo |
+| Invertir eje de pared | Selection.Wall | Inversión de eje (`REVERSE_WALL`), Undo/Redo |
 | Deshacer | canUndo | Revierte último delta |
 | Rehacer | canRedo | Reaplica delta revertido |
 
@@ -1790,8 +1848,9 @@ ni dispositivo).
 > `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`) y verificada en CI oficial run
 > `50266693219` (`success`, `workflow_dispatch`, job `155038443835`, 7m41s).
 > `main` intacto; sin merge, tags ni releases. El commit documental posterior
-> que registra esta evidencia no fue probado por esa ejecución. No se declara
-> F3 cerrada ni validación física en dispositivo.
+> que registra esta evidencia no fue probado por esa ejecución. F3 y F4
+> reconocidas como completadas por dirección (2026-12-18), incluida la
+> validación física de F3.2; seguimientos no bloqueantes en F5/F6.
 
 - **Normativa contrastada (ISO 129-1:2018, ISO 7519:2025, ISO 128-2:2022):**
   los requisitos verificables aplicados son línea de cota y auxiliares
@@ -1846,10 +1905,12 @@ ni dispositivo).
 
 > **Estado:** publicado en la rama `raw-union-candidate` (commit
 > `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`); `main` intacto
-> en `820b082`; sin merge, tag ni release. **No se declara F3 cerrada** hasta
-> validación física en dispositivo Android y pruebas UI Compose instrumentadas.
-> El commit documental posterior que registra esta evidencia no fue probado por
-> la ejecución CI de `540c182`.
+> en `820b082`; sin merge, tag ni release. F3 reconocida como completada
+> (validación física de F3.2 reconocida por dirección el 2026-12-18);
+> seguimiento no bloqueante: pruebas UI Compose instrumentadas (F5),
+> reparación guiada de ancla huérfana y offsets (F6). El commit documental
+> posterior que registra esta evidencia no fue probado por la ejecución CI de
+> `540c182`.
 
 - **`:geometry`:**
   - `splitWall` conserva su contrato atómico (pared original reemplazada por
@@ -1906,10 +1967,10 @@ ni dispositivo).
   RAW_UNION/JTS, dependencias o `main`. Observaciones no bloqueantes: split
   se expone desde el panel de pared (no hay acción contextual `SPLIT_WALL`) y
   el rechazo de vértice en extremo usa mensaje genérico.
-- **Pendientes/riesgos:** validación física en dispositivo Android (no
-  declarada); pruebas Compose UI instrumentadas; los anclas de elementos
-  eliminados siguen quedando `ORPHANED` (se ofrece regenerar/borrar); precisión
-  de offsets en `canonicalAnchorKey` pendiente para F6; reparación guiada de
-  ancla huérfana; Angular/Radial/Diametral; sin dependencias nuevas,
-  NOMINAL_SUM, ingletes constructivos ni 3D. El commit documental posterior que
-  registra esta evidencia no fue probado por la ejecución CI de `540c182`.
+- **Pendientes/riesgos (no bloqueantes):** pruebas Compose UI instrumentadas
+  (F5); los anclas de elementos eliminados siguen quedando `ORPHANED` (se
+  ofrece regenerar/borrar); precisión de offsets en `canonicalAnchorKey`
+  pendiente para F6; reparación guiada de ancla huérfana; Angular/Radial/
+  Diametral; sin dependencias nuevas, NOMINAL_SUM, ingletes constructivos ni 3D.
+  El commit documental posterior que registra esta evidencia no fue probado
+  por la ejecución CI de `540c182`.

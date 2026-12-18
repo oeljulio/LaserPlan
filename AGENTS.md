@@ -210,7 +210,8 @@ Funciones previstas:
   - **Editar**: Seleccionar (Directa/Múltiple); Transformar (Mover, Copiar,
     Girar, Simetría); Modificar (Recortar, Alargar, Desfase). Acciones
     contextuales solo en Editar y solo cuando corresponden a la selección o al
-    historial: Eliminar, Invertir cara del hueco, Deshacer y Rehacer.
+    historial: Eliminar, Invertir cara del hueco, Invertir eje de pared
+    (`REVERSE_WALL`), Deshacer y Rehacer.
   - **Construir**: Paredes (Lineal, Rectangular); Habitaciones; Huecos
     (Puertas, Ventanas); Suelos; Cubiertas; Pilares y columnas; Escaleras.
   - **Medir**: Distancia temporal; Acotación (Lineal, Alineada, Angular,
@@ -485,9 +486,10 @@ Funciones previstas:
   `e1c9f6df9e532b5f23d4d6556d397e12e508f5040ff26e8222d194ae7c766fb9`);
   4 assets `assets/third_party/` (JTS-LICENSES.md, THIRD_PARTY_NOTICES.txt,
   EDL 1.0, EPL 2.0). `main` intacto en `820b082`; sin merge, tag ni release.
-  Pendientes antes de declarar F3 cerrada: validación física en dispositivo
-  Android (no declarada), pruebas Compose UI instrumentadas, reparación guiada
-  de ancla huérfana y precisión de offsets en `canonicalAnchorKey` (F6).
+  F3 reconocida como completada (validación física de F3.2 reconocida por
+  dirección el 2026-12-18). Seguimientos no bloqueantes: pruebas Compose UI
+  instrumentadas (F5), reparación guiada de ancla huérfana y precisión de
+  offsets en `canonicalAnchorKey` (F6).
   Observación no bloqueante: split se expone por panel (no acción contextual
   `SPLIT_WALL`) y rechazo de vértice en extremo cae en mensaje genérico. El
   commit documental posterior que registra esta evidencia no fue probado por la
@@ -498,7 +500,8 @@ Funciones previstas:
   `:app:assembleDebug`, `Upload debug APK`); artefacto `LaserPlan-debug` ID
   `17213657532`, APK `app-debug.apk` 14.139.568 bytes, SHA-256
   `5bef03efda08f89d0cb67c3929b7d4fed8ec2b7a5745d26de5d26834847b2a77`.
-  Verificación física en dispositivo Android pendiente; no declarada.
+  F4 reconocida como completada por dirección (2026-12-18); seguimientos no
+  bloqueantes en F5/F6.
 
 ## Estrategia de APK, CI y firma
 - Durante el desarrollo se utiliza exclusivamente **APK Debug** como artefacto
@@ -561,6 +564,69 @@ No avanzar de fase con defectos importantes.
 AGP 9 incorpora Kotlin integrado. No aplicar kotlin-android
 en el módulo Android. La versión KGP declarada debe mantenerse
 compatible con AGP y Compose Compiler.
+
+## Convenciones permanentes de presentación (F5)
+- **i18n:** todo texto visible de chrome/UI/catálogo/errores/estados/etiquetas de
+  Deshacer/Rehacer se extrae a `strings.xml` y se resuelve en Compose
+  con `resolveEditorMessage`/`editorMessageText`/`rememberEditorMessageResolver`.
+  Las capas puras (navegación, presentación, historial, estado) nunca hardcodean
+  texto; usan `EditorMessage` (cadena simple o plurales con `pluralEditorMessage`,
+  `isPlural`, `quantity`, `pluralsResId`). El formato numérico de campos y textos
+  usa `Locale.getDefault()`/recursos (p. ej. `EditorDimensionRenderPolicy.formatValueMm`
+  respeta el separador decimal del locale).
+- **Accesibilidad:** objetivos táctiles ≥ 48 dp centralizados en
+  `EditorAccessibility.MIN_TOUCH_TARGET_DP` (`Role.Button`, `Role.Tab`,
+  `Role.RadioButton`), `contentDescription`, `stateDescription`, `selected`/
+  `disabled`, `semantics(mergeDescendants=true)`, `focusable()`, banners de estado
+  con `liveRegion=Polite`, banner de error con `liveRegion=Assertive`, aviso de
+  cotas huérfanas con `clearAndSetSemantics`, anuncios de selección con
+  `AccessibilityManager`/`AccessibilityEvent` (API 26-36, sin dependencia nueva),
+  HUD activo con `liveRegion=Polite` y teclas de navegación estándar de Compose.
+- **Teclado físico:** atajos deterministas del lienzo en `EditorKeyboardShortcuts`
+  (flechas pan 40 px, `=`/`+`/NumPadAdd zoom 1.2, `-`/NumPadSubtract 0.8,
+  Escape cancelar/salir/limpiar selección, Delete/Backspace borrado con
+  confirmación); no consumen eventos no mapeados.
+- **Benchmark JVM ≠ FPS Android:** las pruebas de fusión JTS/RAW_UNION en `:geometry`
+  (host/JDK 17, escenario 200 paredes + 50 huecos) miden solo unión/caché; no son
+  medición de FPS ni de renderizado Compose+Android en dispositivo. La medición de
+  60 FPS/p50/p90/p99 de frame time y % jank requiere dispositivo/emulador API 36
+  de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
+
+## Estado de fases reconocido (2026-12-18)
+- **F0–F4:** reconocidas como completadas, incluida la validación física de
+  F3.2 (división e inversión de eje de pared) reconocida por dirección el
+  2026-12-18 en la rama `raw-union-candidate` (CI oficial `50331995242` y
+  `50266693219` verdes). Seguimientos no bloqueantes: pruebas Compose UI
+  instrumentadas (F5), reparación guiada de ancla huérfana y precisión de
+  offsets en `canonicalAnchorKey` (F6).
+- **F5.0 (medición):** definido y publicado en `raw-union-candidate` (commit
+  `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101`
+  `success`), sin dependencias nuevas; escenario 200 paredes + 50 huecos basado
+  en `WallJoinModelIntegrationTest.buildLargeElements`; prueba JVM
+  `doscientasParedesYCincuentaHuecosConCachePorRevision` mide solo unión/caché
+  (~58 ms citado), no FPS/Compose/dispositivo. Evaluadas opciones de
+  instrumentación (Macrobenchmark, JankStats, Perfetto/tracing, Compose UI
+  test/Robolectric, `adb dumpsys gfxinfo`/FrameMetrics) sin añadirlas; aún no
+  hay medición Android real.
+- **F5.1 (accesibilidad + i18n):** cambios implementados y publicados en
+  `:app` en el commit `263cd9acdb6220496fde0af3b103d9fa682be1da` (CI oficial
+  `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK
+  14.351.848 bytes, SHA-256
+  `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`); no
+  declarado completado hasta verificación en dispositivo. Incluye
+  `EditorMessage`, `EditorText`, `EditorAccessibility`, `EditorKeyboard`,
+  `EditorBottomBar`, `EditorContextMenu`, `EditorDimensionRenderPolicy`,
+  `WallJoinUiPresentation`, `EditorErrorMessages`, `EditorIntent`,
+  `EditorUiState`, `EditorViewModel`, `EditHistory`, `EditorUseCases`,
+  `EditorDimensionUseCases`, `strings.xml`; `:geometry` sin modificar.
+  Auditoría final Nemotron **APTO** sin bloqueantes. Pendientes: verificación
+  en dispositivo de TalkBack, teclado físico (incluido foco del Canvas),
+  escalado de fuente y contraste; el commit documental posterior que registra
+  esta evidencia no fue probado por la ejecución CI de `263cd9a`.
+- **F5.2+ y F5.4:** no implementados (bottom sheet 3 estados, háptica, teclado
+  numérico propio/IME, orientación/estado transitorio, snap/orto global, RTL,
+  corrección de contraste canvas; caché por revisión, culling general, sin
+  allocaciones, lupa). `main` intacto en `820b082`; sin merge, tag ni release.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

@@ -6,18 +6,23 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: cierre técnico F3 publicado en la rama `raw-union-candidate` (commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`); `main` intacto en `820b082`. F4 de acotación arquitectónica publicada previamente en la rama `raw-union-candidate` (commit `db7d9e8`), CI oficial `50266693219` `success`, APK `LaserPlan-debug` ID `17213657532`; sin merge a `main`, tag ni release. F3 verificado en CI oficial run `50331995242` `success` (artefacto `LaserPlan-debug` ID `17242863570`, APK `app-debug.apk` 14.155.952 bytes, SHA-256 `189b103d6b696c849623bc3f754d05877ff72b8a893b83d434fd8a93690c56c9`); validación física en dispositivo Android y pruebas Compose UI instrumentadas pendientes; el commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `540c182`.
+Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. CI oficial run `50373253101` `success` (job `155405406160` "Build, tests and APK", 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `263cd9a`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); verificación física de F5 en dispositivo pendiente.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
 
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`);
-  `main` intacto en `820b082`; sin commit documental en `main`, sin merge,
-  tag ni release. **No se declara F3 cerrada**: quedan pendientes validación
-  física en dispositivo Android y pruebas Compose UI instrumentadas. El commit
-  documental posterior que registra esta evidencia no fue probado por la
-  ejecución CI de `540c182`.
+  `main` intacto en `820b082`; sin merge, tag ni release. F0–F4 reconocidas
+  como completadas, incluida la validación física de F3.2 (división e
+  inversión de eje de pared) reconocida por dirección el 2026-12-18; verificado
+  en CI oficial run `50331995242` (`success`, `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, artefacto
+  `LaserPlan-debug` ID `17242863570`). F3 reconocida como completada;
+  seguimientos no bloqueantes: pruebas Compose UI instrumentadas (F5),
+  reparación guiada de ancla huérfana y precisión de offsets en
+  `canonicalAnchorKey` (F6). El commit documental posterior que registra esta
+  evidencia no fue probado por la ejecución CI de `540c182`.
 - **Cambios en `:geometry`:**
   1. `splitWall`: se conserva el contrato existente (la pared original
      desaparece y se crean dos tramos nuevos; IDs de huecos, habitaciones y
@@ -102,14 +107,13 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   no bloqueantes: la división se expone por panel (no como acción contextual
   `SPLIT_WALL`) y el rechazo de vértice en extremo cae en el mensaje genérico
   de error.
-- **Pendientes y riesgos:** validación física en dispositivo Android (no
-  declarada); pruebas Compose UI instrumentadas; los anclas de pared/hueco de
-  elementos eliminados siguen quedando `ORPHANED` (se ofrece regenerar/borrar);
-  la precisión de offsets en `canonicalAnchorKey` sigue pendiente para F6;
-  reparación guiada de ancla huérfana; Angular/Radial/Diametral; no se
-  añadieron dependencias, NOMINAL_SUM, ingletes constructivos ni 3D. El commit
-  documental posterior que registra esta evidencia no fue probado por la
-  ejecución CI de `540c182`.
+- **Pendientes y riesgos (no bloqueantes):** pruebas Compose UI instrumentadas
+  (F5); reparación guiada de ancla huérfana; precisión de offsets en
+  `canonicalAnchorKey` (F6); los anclas de pared/hueco de elementos eliminados
+  siguen quedando `ORPHANED` (se ofrece regenerar/borrar); Angular/Radial/
+  Diametral; no se añadieron dependencias, NOMINAL_SUM, ingletes constructivos
+  ni 3D. El commit documental posterior que registra esta evidencia no fue
+  probado por la ejecución CI de `540c182`.
 
 ### F4 — Acotación arquitectónica (2026-12-18, rama `raw-union-candidate`)
 
@@ -118,7 +122,7 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   `50266693219` (`success`, `workflow_dispatch`, job `155038443835`, 7m41s).
   `main` intacto en `820b082`; sin merge, tags ni releases. El commit
   documental posterior que registra esta evidencia no fue probado por esa
-  ejecución. No se declara F3 cerrada ni validación física en dispositivo.
+  ejecución. F3 y F4 reconocidas como completadas por dirección (2026-12-18), incluida la validación física de F3.2.
 - **Modelo `:geometry`:**
   1. `DimensionElement` (derivado, no topológico; no implementa
      `NonTopologicalElement`) con `anchorA`/`anchorB` tipadas, `orientation`
@@ -228,14 +232,169 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   mensaje específico para cota degenerada. Revisión final previa al commit sin
   bloqueantes. Riesgo documentado para F6: `canonicalAnchorKey` usa `Double`
   para offsets y conviene unificar precisión al serializar.
-- **Pendientes honestos:** verificación física en dispositivo Android (no
-  declarada); pruebas UI Compose instrumentadas; configuración de tamaño de
-  texto en mm de papel y escala (1:50/1:100) y resolución básica de colisiones
-  de texto/líneas del plan §F4; reparación guiada de ancla huérfana (se ofrece
-  eliminar o regenerar); Angular/Radial/Diametral; F3 (división/inversión de
-  eje) sigue pendiente, las anclas de pared/hueco desaparecidas quedan
+- **Pendientes/seguimientos (no bloqueantes):** pruebas UI Compose
+  instrumentadas; configuración de tamaño de texto en mm de papel y escala
+  (1:50/1:100) y resolución básica de colisiones de texto/líneas del plan §F4;
+  reparación guiada de ancla huérfana (se ofrece eliminar o regenerar);
+  Angular/Radial/Diametral; las anclas de pared/hueco desaparecidas quedan
   `ORPHANED`; F6 deberá persistir anclas por ID, offset/tier/chainId/generated y
   nunca el valor.
+
+### F5 — Pulido de UX móvil, accesibilidad y rendimiento (P4)
+
+#### F5.0 — Medición y rendimiento (definido, sin dependencias nuevas; medición Android pendiente)
+- **Estado:** definido, no implementado como medición Android real. Escenario
+  reproducible 200 paredes + 50 huecos basado en
+  `geometry/src/test/kotlin/com/personal/laserplan/geometry/WallJoinModelIntegrationTest.kt`
+  `buildLargeElements` (rejilla 10×9 de celdas 3000 mm, 111 vértices, 200
+  paredes, 50 huecos de 600 mm con offset 300+(idx%3)*50 mm, puerta/ventana y
+  cara LEFT/RIGHT alternas; espesores 240 mm bordes / 120 mm interiores).
+- **Prueba JVM:** `doscientasParedesYCincuentaHuecosConCachePorRevision` mide
+  solo unión JTS/caché (~58 ms citado en `docs/PROJECT_STATUS.md`); **NO mide
+  Compose/Canvas/FPS/recomposición/R8/dispositivo**. No es benchmark Android.
+- **Separación exigida:** (A) FPS/renderizado Compose+Android en dispositivo;
+  (B) operaciones geométricas (snap, hit-test, unión JTS, validación,
+  refresh/commit); (C) benchmark JVM existente (solo host/JDK 17, no FPS).
+- **Opciones evaluadas de instrumentación (sin añadirse, requieren aprobación y
+  disponibilidad offline):** Macrobenchmark
+  `androidx.benchmark:benchmark-macro-junit4` + `profileinstaller`, JankStats
+  `androidx.metrics:metrics-jankstats`, Perfetto/tracing, Compose UI test
+  `ui-test-junit4`/Robolectric; `adb shell dumpsys gfxinfo`/FrameMetrics no
+  requiere dependencia nueva. CI oficial existente `.github/workflows/android-ci.yml`
+  ejecuta solo `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug` y publica `LaserPlan-debug` (Debug, no Release/R8 ni
+  benchmark).
+- **Protocolo propuesto (no ejecutado):** dispositivo/emulador API 36 de gama
+  media, build Release con R8, 1080×1920 aprox., calentamiento ≥30 s, secuencia
+  fija pan/zoom/drag/tap ≥10 s, métricas p50/p90/p99 frame time, % jank >16,67
+  ms, frames perdidos; umbrales propuestos p50≤12 ms, p90≤16,67 ms, p99≤25 ms,
+  jank<5%. **No hay medición Android real todavía.**
+- **Evidencia local diagnóstica (NO oficial):** `:geometry:test` 323/0;
+  `:app:testDebugUnitTest` 221/0 (208 previas + 13 nuevas: 5
+  `EditorAccessibilityTest`, 4 `EditorKeyboardShortcutsTest`, 4
+  `EditorMessageTest`); la base de 208 pruebas corresponde al estado de
+  `e1ada10` (las cifras de las secciones F3/F4 son de commits anteriores);
+  `:app:lintDebug` 0 errores y 5 warnings preexistentes;
+  `:app:assembleDebug` local OK (APK diagnóstica 14.705.020 bytes, no es
+  evidencia oficial).
+- **Verificación oficial CI (run `50373253101`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-18T19:37:11Z–19:43:18Z), commit verificado
+  `263cd9acdb6220496fde0af3b103d9fa682be1da`, conclusión `success`, job
+  `155405406160` "Build, tests and APK" (5m58s; 19:37:19Z–19:43:17Z).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug` (`BUILD SUCCESSFUL in 5m 30s`) y `Upload debug APK`
+  correctos. URL: https://github.com/oeljulio/LaserPlan/actions/runs/50373253101
+- **Artefacto `LaserPlan-debug` (run `50373253101`):** ID `17261436413`
+  (13.702.416 bytes en API; digest zip
+  `sha256:1b5df42c0e4127caa2103d6e20c0d0f8975591e405167c97f16c5c93502e277d`,
+  creado `2026-12-18T19:43:14Z`, expira `2027-01-01T19:43:12Z`);
+  APK descargado `app-debug.apk` 14.351.848 bytes, SHA-256
+  `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`;
+  `unzip -t` sin errores; 4 assets `assets/third_party/`
+  (JTS-LICENSES.md, THIRD_PARTY_NOTICES.txt, EDL 1.0, EPL 2.0). Metadatos con
+  `aapt2`: paquete `com.personal.laserplan`, versionCode 1, versionName 0.1.0,
+  compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36; firma Android
+  Debug V2 (`CN=Android Debug`, certificado SHA-256
+  `6c25abd9174928c1c529b0384555650b3a0080fda5e419a77d6f29045d009d87`).
+  No se declara F5.0 completada: la medición 60 FPS/Android real sigue
+  pendiente.
+
+#### F5.1 — Accesibilidad e internacionalización (publicado y verificado en CI; no declarado completado)
+- **Estado:** alcance F5.1 implementado en `:app`, publicado en
+  `raw-union-candidate` (commit `263cd9a`, CI oficial `50373253101` `success`)
+  y no declarado completado hasta verificación en dispositivo; `:geometry` no
+  modificado; RAW_UNION, Undo/Redo y arquitectura intactos.
+- **Archivos nuevos:** `EditorMessage.kt`, `ui/EditorAccessibility.kt`,
+  `ui/EditorKeyboard.kt`, `ui/EditorText.kt`; tests nuevos
+  `EditorMessageTest.kt`, `ui/EditorAccessibilityTest.kt`,
+  `ui/EditorKeyboardShortcutsTest.kt`.
+- **Archivos modificados principales:** `Selection.kt`
+  (`ToolCategory.label -> EditorMessage`); `EditorNavigationModel.kt` (todas las
+  etiquetas/descripciones a `EditorMessage(R.string.nav_*)`; catálogo sin textos
+  hardcodeados); `EditorErrorMessages.kt` (constantes y mensajes a
+  `EditorMessage`); `EditorIntent.kt` (`ReportError(EditorMessage)`);
+  `EditorUiState.kt` (`statusMessage/errorMessage/undoLabel/redoLabel:
+  EditorMessage?`); `EditorViewModel.kt` (mensajes de estado/error a
+  `EditorMessage`/`pluralEditorMessage`); `EditHistory.kt` +
+  `EditorUseCases.kt` + `EditorDimensionUseCases.kt` (etiquetas de historial a
+  `EditorMessage(R.string.undo_*)`); `WallJoinUiPresentation.kt` (`banner` se
+  compone en UI con `wallJoinBannerText(info, fallbackBanner)`; diagnósticos
+  técnicos se conservan); `EditorDimensionRenderPolicy.kt`
+  (`formatValueMm(value, locale)` con separador decimal del locale;
+  `label(resolution, orphanLabel, degenerateLabel, locale)` sin textos
+  hardcodeados); `EditorBottomBar.kt`, `EditorContextMenu.kt`, `EditorScreen.kt`,
+  `strings.xml` (418 strings + 4 plurals; incluye `nav_*` generados por catálogo
+  y plurales para avisos/estados con cantidad).
+- **i18n:** textos de UI/catálogo/errores/estados/etiquetas Undo/Redo extraídos
+  a `strings.xml`; resolución en Compose con `resolveEditorMessage`/
+  `editorMessageText`/`rememberEditorMessageResolver`; soporte de plurales en
+  `EditorMessage` (`pluralEditorMessage`, `isPlural`, `quantity`,
+  `pluralsResId`); formato numérico de campos y textos con
+  `Locale.getDefault()`/recursos; `EditorDimensionRenderPolicy.formatValueMm`
+  usa locale (pruebas con `es-ES` coma y `en-US` punto). Se conservan como datos
+  de dominio pendientes de decisión: nombres automáticos de habitación `"Área N"`
+  (`geometry/.../RoomNaming.kt`) y `roomName: String = "Habitación"`
+  (`FloorPlan.kt`/`EditorUseCases.kt`); los detalles técnicos de excepciones/
+  diagnósticos (`errorDetail`, mensajes de `:geometry`) siguen siendo diagnósticos
+  en español (no son textos de chrome localizados).
+- **Accesibilidad:** `ToolIconButton` sustituyó `pointerInput`/`detectTapGestures`
+  por `combinedClickable` con `Role.Button`, `semantics(mergeDescendants=true)`
+  con `contentDescription`, `stateDescription` (rejilla Activada/Desactivada),
+  `selected`/`disabled`; tamaño 48 dp. Canvas:
+  `semantics { contentDescription = ... }` con herramienta activa + selección,
+  `focusable()`, atajos de teclado físico (`onKeyEvent`) vía
+  `EditorKeyboardShortcuts` (flechas pan 40 px, `=`,`+`,NumPadAdd zoom 1.2,
+  `-`,NumPadSubtract 0.8, Escape cancelar/salir/limpiar selección,
+  Delete/Backspace abrir confirmación de borrado). Barra inferior: `selectable`
+  con `Role.Tab`, `selected`, `contentDescription`, `heightIn(min=48.dp)`,
+  etiquetas con `maxLines=2` y la ranura inferior pasó de `height(52.dp)` a
+  `heightIn(min=52.dp)` para escalado de fuente. Menú contextual:
+  `clickable(role=Role.Button)`, `selected`/`disabled`, descripciones accesibles
+  localizadas, `heightIn(min=48.dp)`, `maxLines=3`. HUD activo con
+  `liveRegion=Polite`. Descripción de selección anunciada con
+  `AccessibilityManager`/`AccessibilityEvent` (compatible API 26-36; sin
+  dependencia nueva). Status y banner RAW_UNION con `liveRegion=Polite` en el
+  `Text`; banner de error con `liveRegion=Assertive`; aviso de cotas huérfanas
+  con `clearAndSetSemantics`; rellenos con `selectable(role=Role.RadioButton)`.
+  Banner RAW_UNION pasó de colores rojo/ámbar hardcodeados a
+  `errorContainer/onErrorContainer` y `tertiaryContainer/onTertiaryContainer`.
+  Botones TextButton de "Ver detalles" y "Aplicar" con `heightIn(min=48.dp)`.
+  Objetivo táctil centralizado en `EditorAccessibility.MIN_TOUCH_TARGET_DP` y
+  usado por la UI. No se añadieron dependencias de test UI.
+- **Auditoría final Nemotron 3.5 Super VL 120B:** dictamen **APTO** sin
+  bloqueantes; confirmó alcance F5.0+F5.1, ausencia de cambios en `:geometry`,
+  RAW_UNION/JTS, Undo/Redo, offline y coherencia documental. Observaciones no
+  bloqueantes: `EditorViewModel` conserva un mensaje de aserción interno en
+  español (diagnóstico no visible); `strings.xml` solo cubre el locale por
+  defecto; `EditorErrorMessages.fromThrowable` depende de patrones de texto de
+  excepciones en español; el Canvas usa `focusable()` sin `FocusRequester`
+  (foco por Tab, verificación en dispositivo pendiente); `compileSdk 37` en
+  metadatos/`PROJECT_STATUS` frente a `37.2` en `AGENTS.md`/workflow es
+  inconsistencia documental conocida. Se corrigió antes de publicar el uso de
+  `EditorAccessibility.MIN_TOUCH_TARGET_DP` y se aclaró la base 208->221.
+
+#### Pendientes reales de F5 (no bloqueantes, no declarados como completados)
+- Verificación en dispositivo de TalkBack, teclado físico (incluido foco del
+  Canvas), escalado de fuente y contraste.
+- 60 FPS/medición Android no realizada; dependencias de medición/UI test no
+  añadidas.
+- F5.2+ (bottom sheet 3 estados, háptica, teclado numérico propio/IME,
+  orientación/estado transitorio, lógica snap/orto global, RTL, corrección de
+  contraste canvas) no implementado.
+- F5.4 render (caché por revisión, culling general, sin allocaciones, lupa)
+  pendiente.
+- Selección directa de elementos del canvas por TalkBack no implementada: el
+  canvas expone descripción/anuncio de selección y atajos de teclado físico,
+  pero no una alternativa accesible para elegir elementos dibujados.
+- Riesgo documentado: `EditorErrorMessages.fromThrowable` mapea patrones de
+  texto de excepciones en español; es frágil si cambian esos mensajes en
+  `:geometry`.
+- Mensaje de aserción interno de `EditorViewModel` (invariante de captura
+  inicial) permanece en español como diagnóstico no visible en UI;
+  `compileSdk` 37/37.2 es inconsistencia documental conocida (no bloqueante).
+- F5.0/F5.1 publicados en `raw-union-candidate` (commit `263cd9a`; commit
+  documental posterior no probado por la ejecución CI de `263cd9a`); `main`
+  intacto en `820b082`; sin merge, tag ni release.
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 
@@ -502,7 +661,7 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 - **Inventario/clasificación:**
   - **IMPLEMENTADAS Y FUNCIONALES (11 modalidades):** SELECT, WALL, RECTANGLE, ROOM, DOOR, WINDOW,
     MEASURE, LINE, GEOMETRY_RECTANGLE, CIRCLE, PANEL (Habitaciones).
-  - **ACCESOS CONTEXTUALES IMPLEMENTADOS:** Eliminar, Invertir cara del hueco, Deshacer, Rehacer.
+  - **ACCESOS CONTEXTUALES IMPLEMENTADOS:** Eliminar, Invertir cara del hueco, Invertir eje de pared (`REVERSE_WALL`), Deshacer, Rehacer.
   - **PENDIENTES (PLANNED):** Selección Múltiple, Transformar, Modificar, Suelos, Cubiertas, Pilares,
     Escaleras, Acotación, Superficies, Perímetros, Medición láser BLE, Polilínea, Arco, Polígono,
     Elipse, y listados adicionales.
