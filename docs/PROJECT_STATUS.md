@@ -6,8 +6,110 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F4 de acotación arquitectónica publicada en la rama `raw-union-candidate` (commit `db7d9e8`), CI oficial `50266693219` `success`, APK `LaserPlan-debug` ID `17213657532`; sin merge a `main`, tag ni release.
+Última actualización de código: cierre técnico F3 publicado en la rama `raw-union-candidate` (commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`); `main` intacto en `820b082`. F4 de acotación arquitectónica publicada previamente en la rama `raw-union-candidate` (commit `db7d9e8`), CI oficial `50266693219` `success`, APK `LaserPlan-debug` ID `17213657532`; sin merge a `main`, tag ni release. F3 verificado en CI oficial run `50331995242` `success` (artefacto `LaserPlan-debug` ID `17242863570`, APK `app-debug.apk` 14.155.952 bytes, SHA-256 `189b103d6b696c849623bc3f754d05877ff72b8a893b83d434fd8a93690c56c9`); validación física en dispositivo Android y pruebas Compose UI instrumentadas pendientes; el commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `540c182`.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
+
+### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
+
+- **Estado:** implementado y publicado en la rama `raw-union-candidate`
+  (commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`);
+  `main` intacto en `820b082`; sin commit documental en `main`, sin merge,
+  tag ni release. **No se declara F3 cerrada**: quedan pendientes validación
+  física en dispositivo Android y pruebas Compose UI instrumentadas. El commit
+  documental posterior que registra esta evidencia no fue probado por la
+  ejecución CI de `540c182`.
+- **Cambios en `:geometry`:**
+  1. `splitWall`: se conserva el contrato existente (la pared original
+     desaparece y se crean dos tramos nuevos; IDs de huecos, habitaciones y
+     vértices conservados; corte a través de hueco y puntos fuera de pared o
+     extremos rechazados atómicamente). Se añade migración determinista de
+     anclas `DimensionElement`: `WallPointRef`/`WallFaceRef` se migran al tramo
+     que conserva el punto físico; un ancla exactamente en el corte no se
+     reasigna y queda `ORPHANED`; `OpeningEdgeRef`/`VertexRef` no cambian.
+  2. `reverseWall(model, wallId): WallElement` nuevo (transaccional y validado
+     con `validatePlan`): conserva `wallId`, intercambia vértices/`axis`,
+     recalcula cada hueco como `L - offset - ancho`, intercambia
+     `referenceFace`, deriva el nuevo `placement` conservando el segmento
+     físico, migra anclas `WallPointRef`/`WallFaceRef` con `L - offset` (y cara
+     intercambiada en `WallFaceRef`) y `OpeningEdgeRef` con `START/END`
+     intercambiados para huecos de la pared; recalcula el contorno de todas las
+     habitaciones que referencian la pared. `VertexRef` no cambia.
+  3. Nuevo `DimensionAnchorMigration` puro con reglas documentadas: nunca
+     reasigna anclas a elementos ajenos ni adivina tramos; un ancla fuera de
+     rango o ambigua se deja sin cambios (`ORPHANED`/`INVALID` según
+     `DimensionResolver`).
+  4. `TopologyEditor.WorkingPlan.splitWall` y `WorkingPlan.reverseWall`
+     concentran las mutaciones sobre copia de trabajo; `FloorPlan` publica en
+     una única transacción validada (`commitWorkingMap`), garantizando rollback
+     atómico y consistencia de huecos, habitaciones y cotas.
+- **Cambios en `:app`:**
+  1. Nuevos `SplitWallUseCase` y `ReverseWallUseCase` con `EditRecorder`
+     (etiquetas de historial «Dividir pared» e «Invertir eje de pared»);
+     Undo/Redo completo mediante deltas de `EditHistory` y `validatePlan`.
+  2. Intents `SplitWall(offsetFromStartMm)` y `ReverseWall`; handlers en
+     `EditorViewModel` (cálculo del punto sobre el eje, selección del primer
+     tramo tras dividir, actualización de `unresolvedDimensionIds`) y mapeo de
+     errores específicos (`WALL_SPLIT_POINT`, `WALL_REVERSE`, conservando
+     `WALL_CROSSES_OPENING`).
+  3. Exposición UI: campo «Dividir en (mm)» y botón «Invertir eje» en panel de
+     pared; acción contextual `REVERSE_WALL` para pared seleccionada.
+  4. Pruebas de edición/regresión: `F3WallOperationsTest` (10 pruebas en
+     `:geometry`) y `F3EditorWallOperationsTest` (5 pruebas en `:app`), además
+     de la actualización de expectativas en `EditorNavigationTest`.
+- **Archivos modificados:** `geometry/.../FloorPlan.kt`,
+  `geometry/.../TopologyEditor.kt`, `app/.../application/EditorUseCases.kt`,
+  `app/.../navigation/EditorNavigationModel.kt`,
+  `app/.../presentation/EditorErrorMessages.kt`,
+  `app/.../presentation/EditorIntent.kt`,
+  `app/.../presentation/EditorViewModel.kt`,
+  `app/.../ui/EditorScreen.kt`,
+  `app/.../test/.../EditorNavigationTest.kt`, `AGENTS.md`,
+  `docs/PLAN_EDITOR_2D.md`.
+- **Archivos nuevos:** `geometry/.../DimensionAnchorMigration.kt`,
+  `geometry/.../test/.../F3WallOperationsTest.kt`,
+  `app/.../test/.../F3EditorWallOperationsTest.kt`.
+- **Pruebas locales diagnósticas (previas a CI):** `:geometry:test` **323
+  pruebas, 0 fallos** (313 previas + 10 nuevas); `:app:testDebugUnitTest`
+  **208 pruebas, 0 fallos** (203 previas + 5 nuevas); `git diff --check`
+  correcto. No son evidencia oficial.
+- **Verificación oficial CI (run `50331995242`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-18T15:55:27Z–16:01:43Z), commit verificado
+  `540c1821c813fedd00590724bae4321262c70faf`, conclusión `success`, job
+  `155261807174` "Build, tests and APK" (6m6s). `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`
+  (`BUILD SUCCESSFUL in 5m 35s`) y `Upload debug APK` correctos; solo avisos
+  de compilación preexistentes/no bloqueantes. URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50331995242
+- **Artefacto `LaserPlan-debug` (run `50331995242`):** ID `17242863570`
+  (13.659.860 bytes en API; digest zip
+  `sha256:457b893c2f851031117cbb7d96dace6aad008cc670fe2d703e116a3a7a9932bc`,
+  creado `2026-12-18T16:01:39Z`, expira `2027-01-01T16:01:37Z`);
+  APK descargado `app-debug.apk` 14.155.952 bytes, SHA-256
+  `189b103d6b696c849623bc3f754d05877ff72b8a893b83d434fd8a93690c56c9`;
+  `unzip -t` sin errores; 4 assets `assets/third_party/` (JTS-LICENSES.md,
+  THIRD_PARTY_NOTICES.txt, EDL 1.0, EPL 2.0). Metadatos con `aapt2`:
+  paquete `com.personal.laserplan`, versionCode 1, versionName 0.1.0,
+  compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36; firma Android
+  Debug Scheme v2 (único firmante `CN=Android Debug`, certificado SHA-256
+  `e1c9f6df9e532b5f23d4d6556d397e12e508f5040ff26e8222d194ae7c766fb9`).
+- **Auditoría final Nemotron 3.5 Super VL 120B:** revisión independiente de solo
+  lectura; dictamen **APTO** sin bloqueantes. Confirmó atomicidad de
+  `splitWall`/`reverseWall`, conservación de identidades y posición física de
+  huecos, actualización de habitaciones compartidas y contornos, migración de
+  cotas con `ORPHANED` sin reasignación silenciosa, integración con
+  `validatePlan`, Undo/Redo completo en `:app`, cobertura de pruebas y
+  ausencia de cambios en RAW_UNION/JTS, dependencias o `main`. Observaciones
+  no bloqueantes: la división se expone por panel (no como acción contextual
+  `SPLIT_WALL`) y el rechazo de vértice en extremo cae en el mensaje genérico
+  de error.
+- **Pendientes y riesgos:** validación física en dispositivo Android (no
+  declarada); pruebas Compose UI instrumentadas; los anclas de pared/hueco de
+  elementos eliminados siguen quedando `ORPHANED` (se ofrece regenerar/borrar);
+  la precisión de offsets en `canonicalAnchorKey` sigue pendiente para F6;
+  reparación guiada de ancla huérfana; Angular/Radial/Diametral; no se
+  añadieron dependencias, NOMINAL_SUM, ingletes constructivos ni 3D. El commit
+  documental posterior que registra esta evidencia no fue probado por la
+  ejecución CI de `540c182`.
 
 ### F4 — Acotación arquitectónica (2026-12-18, rama `raw-union-candidate`)
 

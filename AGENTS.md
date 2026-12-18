@@ -438,11 +438,60 @@ Funciones previstas:
   muestra además un aviso con el número de cotas sin ancla válida. La precisión
   física (tamaño de texto/papel, separación impresa, flechas cerradas) y las
   pruebas UI instrumentadas quedan pendientes de verificación en dispositivo.
-- F3 sigue pendiente: al dividir una pared o eliminar un elemento, las anclas de
-  pared/hueco que desaparezcan quedan `ORPHANED` y se ofrece regenerar o borrar.
-  La persistencia F6 futura debe serializar anclas por ID, offset firmado, tier,
-  `chainId` y `generated` (nunca el valor), y unificar la precisión del offset en
-  la clave de duplicados.
+- F3 (topología y eje):
+  - `FloorPlan.splitWall(model, wallId, point)` es atómica y transaccional:
+    reutiliza/crea el vértice de corte, reparte los huecos conservando su
+    identidad y posición física, actualiza `wallIds` y contorno derivado de las
+    habitaciones afectadas (incluidas compartidas/adyacentes) y rechaza de forma
+    explícita puntos fuera de la pared, extremos y cortes que atraviesan un
+    hueco. La pared original desaparece y se crean dos tramos nuevos.
+  - `FloorPlan.reverseWall(model, wallId)` es atómica y transaccional, conserva
+    el `wallId`, invierte vértices y eje, recalcula cada hueco como
+    `L - offset - ancho`, intercambia `referenceFace`, deriva el nuevo
+    `placement` conservando la posición física del hueco y recalcula el contorno
+    de las habitaciones que referencian la pared.
+  - Integración con cotas F4 (`DimensionAnchorMigration`): al dividir, las anclas
+    `WallPointRef`/`WallFaceRef` se migran al tramo que contiene su punto físico;
+    si el offset coincide exactamente con el corte no se reasigna y queda
+    `ORPHANED`. Al invertir, `WallPointRef`/`WallFaceRef` conservan el punto
+    físico con offset `L - offset` (y cara intercambiada para `WallFaceRef`), y
+    `OpeningEdgeRef` intercambia `START/END` si el hueco pertenece a la pared.
+    `VertexRef` no cambia. Nunca se reasigna un ancla a un elemento ajeno ni se
+    adivina un tramo; al eliminar elementos las anclas desaparecidas quedan
+    `ORPHANED` y el usuario puede regenerar o borrar.
+  - En `:app`, `SplitWallUseCase` y `ReverseWallUseCase` registran deltas en
+    `EditRecorder`/`EditHistory` (Undo/Redo completo); el panel de pared y la
+    acción contextual `REVERSE_WALL` exponen las operaciones. La persistencia F6
+    futura debe serializar anclas por ID, offset firmado, tier, `chainId` y
+    `generated` (nunca el valor), y unificar la precisión del offset en la clave
+    de duplicados.
+- **Estado F3 (publicado en `raw-union-candidate`, commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`):**
+  `splitWall` con migración determinista de cotas, `reverseWall`, casos de uso,
+  intents y UI (panel de pared y acción contextual `REVERSE_WALL`), migración de
+  anclas F4 (`DimensionAnchorMigration`), Undo/Redo por deltas y pruebas de
+  dominio/regresión (`:geometry:test` +10, `:app:testDebugUnitTest` +5).
+  Verificado en CI oficial run `50331995242` (`success`, 6m6s, job
+  `155261807174` "Build, tests and APK": `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`,
+  `BUILD SUCCESSFUL in 5m 35s`, `Upload debug APK`); artefacto
+  `LaserPlan-debug` ID `17242863570` (API 13.659.860 bytes, digest zip
+  `sha256:457b893c2f851031117cbb7d96dace6aad008cc670fe2d703e116a3a7a9932bc`,
+  creado `2026-12-18T16:01:39Z`, expira `2027-01-01T16:01:37Z`);
+  APK `app-debug.apk` 14.155.952 bytes, SHA-256
+  `189b103d6b696c849623bc3f754d05877ff72b8a893b83d434fd8a93690c56c9`;
+  metadatos `com.personal.laserplan`, versionCode 1, versionName 0.1.0,
+  compileSdk 37, minSdk 26, targetSdk 36; firma Android Debug v2 (único
+  firmante `CN=Android Debug`, certificado SHA-256
+  `e1c9f6df9e532b5f23d4d6556d397e12e508f5040ff26e8222d194ae7c766fb9`);
+  4 assets `assets/third_party/` (JTS-LICENSES.md, THIRD_PARTY_NOTICES.txt,
+  EDL 1.0, EPL 2.0). `main` intacto en `820b082`; sin merge, tag ni release.
+  Pendientes antes de declarar F3 cerrada: validación física en dispositivo
+  Android (no declarada), pruebas Compose UI instrumentadas, reparación guiada
+  de ancla huérfana y precisión de offsets en `canonicalAnchorKey` (F6).
+  Observación no bloqueante: split se expone por panel (no acción contextual
+  `SPLIT_WALL`) y rechazo de vértice en extremo cae en mensaje genérico. El
+  commit documental posterior que registra esta evidencia no fue probado por la
+  ejecución CI de `540c182`.
 - **Estado F4:** código publicado en `raw-union-candidate` en el commit
   `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`; CI oficial run `50266693219`
   `success` (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
