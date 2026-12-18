@@ -6,16 +6,17 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F2 de relleno opcional de rectángulos y círculos publicada en la rama `raw-union-candidate` (commit `185cc54`), CI oficial `50165764050` `success`, APK `LaserPlan-debug` ID `17166909134`. F4 de acotación arquitectónica implementada en el worktree local de `raw-union-candidate` **sin commit ni push** (pendiente de autorización expresa), con verificación local diagnóstica correcta y CI/APK oficial pendientes de ejecutar; sin merge a `main`, tag ni release.
+Última actualización de código: F4 de acotación arquitectónica publicada en la rama `raw-union-candidate` (commit `db7d9e8`), CI oficial `50266693219` `success`, APK `LaserPlan-debug` ID `17213657532`; sin merge a `main`, tag ni release.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
-### F4 — Acotación arquitectónica (2026-12-18, rama `raw-union-candidate`, cambios locales sin commit)
+### F4 — Acotación arquitectónica (2026-12-18, rama `raw-union-candidate`)
 
-- **Estado:** implementada y verificada localmente de forma diagnóstica en el
-  worktree de `raw-union-candidate`; **cambios sin commit ni push por
-  instrucción del usuario**, por lo que no hay ejecución de CI ni artefacto APK
-  oficial asociados. `main` intacto en `820b082`; sin merge, tags ni releases.
-  No se declara F3 cerrada ni validación física en dispositivo.
+- **Estado:** implementada, publicada en la rama `raw-union-candidate` (commit
+  `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`) y verificada en CI oficial run
+  `50266693219` (`success`, `workflow_dispatch`, job `155038443835`, 7m41s).
+  `main` intacto en `820b082`; sin merge, tags ni releases. El commit
+  documental posterior que registra esta evidencia no fue probado por esa
+  ejecución. No se declara F3 cerrada ni validación física en dispositivo.
 - **Modelo `:geometry`:**
   1. `DimensionElement` (derivado, no topológico; no implementa
      `NonTopologicalElement`) con `anchorA`/`anchorB` tipadas, `orientation`
@@ -95,23 +96,44 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   - `:app:lintDebug`: `BUILD SUCCESSFUL` (solo 5 avisos preexistentes de
     versión/icono; sin avisos nuevos de F4).
   - `git diff --check` correcto.
+- **Verificación oficial CI (run `50266693219`):** `workflow_dispatch` sobre
+  `raw-union-candidate` (2026-12-18T09:29:42Z–09:37:34Z), commit verificado
+  `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`, conclusión `success`, job
+  `155038443835` "Build, tests and APK" (09:29:52Z–09:37:33Z, 7m41s).
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:assembleDebug`,
+  `:app:lintDebug` (`BUILD SUCCESSFUL in 7m 5s`, 55 tareas) y
+  `Upload debug APK` correctos; sin fallos de tests ni errores de lint
+  (solo avisos de compilación no bloqueantes). URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50266693219
+- **Artefacto `LaserPlan-debug` (run `50266693219`):** ID `17213657532`
+  (13.650.639 bytes en API; digest zip
+  `sha256:ee21c41fb22726c5b9fc2004ed480d1c2d69444514c2371f2710da24f74ba628`,
+  creado 2026-12-18T09:37:30Z, expira 2027-01-01T09:37:27Z, URL
+  https://github.com/oeljulio/LaserPlan/actions/runs/50266693219/artifacts/17213657532);
+  APK descargado `app-debug.apk` 14.139.568 bytes, SHA-256
+  `5bef03efda08f89d0cb67c3929b7d4fed8ec2b7a5745d26de5d26834847b2a77`
+  (dos descargas con el mismo SHA-256; `unzip -t` sin errores). Metadatos
+  `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdk 37,
+  targetSdk 36, minSdk 26, firma Android Debug v2 (certificado SHA-256
+  `77e37e2585397c3ad0d097e3e03e53e77a68baa7e0c02691471a0fb5a26081b3`) y 4
+  assets `assets/third_party/` de licencias/avisos JTS 1.20.0.
 - **Auditoría Nemotron 3.5 Super VL 120B:** revisión independiente de solo
   lectura; **sin bloqueantes**. Confirmó corrección geométrica/signos, anclas
   estables, huérfanas toleradas, duplicados, atomicidad/Undo/Redo, navegación,
   render ISO, ausencia de regresiones RAW_UNION y separación `:geometry`/`:app`.
   Correcciones mínimas aplicadas: mensaje de error exterior mapeado a
   `DIMENSION_EXTERIOR`, cancelación de arrastre de cota con `BackHandler` y
-  mensaje específico para cota degenerada. Riesgo documentado para F6:
-  `canonicalAnchorKey` usa `Double` para offsets y conviene unificar precisión
-  al serializar.
-- **Pendientes honestos:** CI oficial y APK Debug (requieren autorización para
-  commit/push); verificación física en dispositivo Android; pruebas UI Compose
-  instrumentadas; configuración de tamaño de texto en mm de papel y escala
-  (1:50/1:100) y resolución básica de colisiones de texto/líneas del plan §F4;
-  reparación guiada de ancla huérfana (se ofrece eliminar o regenerar);
-  Angular/Radial/Diametral; F3 (división/inversión de eje) sigue pendiente, las
-  anclas de pared/hueco desaparecidas quedan `ORPHANED`; F6 deberá persistir
-  anclas por ID, offset/tier/chainId/generated y nunca el valor.
+  mensaje específico para cota degenerada. Revisión final previa al commit sin
+  bloqueantes. Riesgo documentado para F6: `canonicalAnchorKey` usa `Double`
+  para offsets y conviene unificar precisión al serializar.
+- **Pendientes honestos:** verificación física en dispositivo Android (no
+  declarada); pruebas UI Compose instrumentadas; configuración de tamaño de
+  texto en mm de papel y escala (1:50/1:100) y resolución básica de colisiones
+  de texto/líneas del plan §F4; reparación guiada de ancla huérfana (se ofrece
+  eliminar o regenerar); Angular/Radial/Diametral; F3 (división/inversión de
+  eje) sigue pendiente, las anclas de pared/hueco desaparecidas quedan
+  `ORPHANED`; F6 deberá persistir anclas por ID, offset/tier/chainId/generated y
+  nunca el valor.
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 

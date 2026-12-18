@@ -443,6 +443,13 @@ Funciones previstas:
   La persistencia F6 futura debe serializar anclas por ID, offset firmado, tier,
   `chainId` y `generated` (nunca el valor), y unificar la precisión del offset en
   la clave de duplicados.
+- **Estado F4:** código publicado en `raw-union-candidate` en el commit
+  `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`; CI oficial run `50266693219`
+  `success` (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, `Upload debug APK`); artefacto `LaserPlan-debug` ID
+  `17213657532`, APK `app-debug.apk` 14.139.568 bytes, SHA-256
+  `5bef03efda08f89d0cb67c3929b7d4fed8ec2b7a5745d26de5d26834847b2a77`.
+  Verificación física en dispositivo Android pendiente; no declarada.
 
 ## Estrategia de APK, CI y firma
 - Durante el desarrollo se utiliza exclusivamente **APK Debug** como artefacto

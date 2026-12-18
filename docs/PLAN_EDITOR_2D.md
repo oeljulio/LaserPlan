@@ -1766,11 +1766,12 @@ ni dispositivo).
 
 ### 12.7 Acotación arquitectónica (Fase 4, 2026-12-18)
 
-> **Estado:** implementada y verificada localmente de forma diagnóstica en el
-> worktree de `raw-union-candidate`; **sin commit ni push por instrucción del
-> usuario**, por lo que CI oficial y APK Debug quedan pendientes de autorización.
-> `main` intacto; sin merge, tags ni releases. No se declara F3 cerrada ni
-> validación física en dispositivo.
+> **Estado:** implementada, publicada en `raw-union-candidate` (commit
+> `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`) y verificada en CI oficial run
+> `50266693219` (`success`, `workflow_dispatch`, job `155038443835`, 7m41s).
+> `main` intacto; sin merge, tags ni releases. El commit documental posterior
+> que registra esta evidencia no fue probado por esa ejecución. No se declara
+> F3 cerrada ni validación física en dispositivo.
 
 - **Normativa contrastada (ISO 129-1:2018, ISO 7519:2025, ISO 128-2:2022):**
   los requisitos verificables aplicados son línea de cota y auxiliares
@@ -1798,22 +1799,25 @@ ni dispositivo).
   confirmación/regeneración de cotas exteriores, aviso de cotas sin ancla válida
   y render ISO con coma decimal y texto paralelo; todas las mutaciones pasan
   por casos de uso transaccionales con `EditRecorder`/Undo-Redo.
-- **Pruebas locales diagnósticas:** `:geometry:test` **313 pruebas, 0 fallos**
-  (285 previas + 28 nuevas); `:app:testDebugUnitTest` **203 pruebas, 0 fallos**
-  (188 previas + 15 nuevas); `:app:lintDebug` `BUILD SUCCESSFUL` (solo avisos
-  preexistentes); `git diff --check` correcto. Sin CI/APK oficial por falta de
-  autorización de commit/push.
+- **Pruebas locales diagnósticas y verificación oficial:** `:geometry:test`
+  **313 pruebas, 0 fallos** (285 previas + 28 nuevas);
+  `:app:testDebugUnitTest` **203 pruebas, 0 fallos** (188 previas + 15 nuevas);
+  `:app:lintDebug` `BUILD SUCCESSFUL` (solo avisos preexistentes);
+  `git diff --check` correcto. CI oficial run `50266693219`, commit
+  `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`, `success`, `BUILD SUCCESSFUL in
+  7m 5s`; artefacto `LaserPlan-debug` ID `17213657532`, APK 14.139.568 bytes,
+  SHA-256 `5bef03efda08f89d0cb67c3929b7d4fed8ec2b7a5745d26de5d26834847b2a77`.
 - **Auditoría Nemotron 3.5 Super VL 120B:** sin bloqueantes; confirmó geometría,
   signos, anclas, huérfanas, duplicados, transacciones/Undo-Redo, navegación,
   render ISO y ausencia de regresiones RAW_UNION. Correcciones mínimas
   aplicadas: mensaje de error exterior, cancelación de arrastre de cota con
-  Atrás y mensaje de cota degenerada. Riesgo para F6: unificar precisión del
-  offset en la clave de duplicados al serializar.
-- **Pendientes:** CI oficial/APK Debug (requieren autorización de commit/push);
-  verificación física en dispositivo Android; pruebas UI Compose instrumentadas;
-  configuración de texto en mm de papel y escala 1:50/1:100; resolución básica
-  de colisiones de texto/líneas; reparación guiada de ancla huérfana (se ofrece
-  eliminar o regenerar); modalidades Angular/Radial/Diametral; F3 (división e
-  inversión de eje) sigue pendiente y las anclas de pared/hueco desaparecidas
-  quedan `ORPHANED`; F6 deberá persistir anclas, offset/tier/chainId/generated y
-  nunca el valor.
+  Atrás y mensaje de cota degenerada. Revisión final previa al commit sin
+  bloqueantes. Riesgo para F6: unificar precisión del offset en la clave de
+  duplicados al serializar.
+- **Pendientes:** verificación física en dispositivo Android (no declarada);
+  pruebas UI Compose instrumentadas; configuración de texto en mm de papel y
+  escala 1:50/1:100; resolución básica de colisiones de texto/líneas;
+  reparación guiada de ancla huérfana (se ofrece eliminar o regenerar);
+  modalidades Angular/Radial/Diametral; F3 (división e inversión de eje) sigue
+  pendiente y las anclas de pared/hueco desaparecidas quedan `ORPHANED`; F6
+  deberá persistir anclas, offset/tier/chainId/generated y nunca el valor.
