@@ -327,6 +327,7 @@ fun EditorScreen(
             redoLabel = state.redoLabel,
             gridEnabled = state.gridEnabled,
             gridMm = state.gridMm,
+            orthoEnabled = state.orthoEnabled,
             viewportWidthPx = state.viewport.widthPx,
             viewportHeightPx = state.viewport.heightPx,
             onIntent = onIntent
@@ -914,11 +915,13 @@ fun EditorScreen(
             }
         }
 
-        // Durante Construir → Paredes → Lineal no se muestra el cuadro de
-        // acciones ni paneles de propiedades: solo el HUD con «Salir».
-        if (shouldShowSelectionPanel(state)) {
+        // La política pura decide un único panel visible o ninguno; durante
+        // operaciones activas nunca se muestran propiedades superpuestas.
+        val panelKind = EditorPanelPolicy.panelFor(state)
+        if (panelKind != EditorPanelKind.NONE) {
             HorizontalDivider()
-            SelectionPanel(
+            EditorPanel(
+                panelKind = panelKind,
                 state = state,
                 onIntent = onIntent,
                 onRequestDelete = requestDelete
@@ -1112,6 +1115,7 @@ private fun TopBar(
     redoLabel: EditorMessage?,
     gridEnabled: Boolean,
     gridMm: Double,
+    orthoEnabled: Boolean,
     viewportWidthPx: Double,
     viewportHeightPx: Double,
     onIntent: (EditorIntent) -> Unit
@@ -1135,6 +1139,12 @@ private fun TopBar(
     )
     val gridStateDescription = stringResource(
         if (gridEnabled) R.string.editor_grid_state_on else R.string.editor_grid_state_off
+    )
+    val orthoLabel = stringResource(
+        if (orthoEnabled) R.string.editor_disable_ortho else R.string.editor_enable_ortho
+    )
+    val orthoStateDescription = stringResource(
+        if (orthoEnabled) R.string.editor_ortho_state_on else R.string.editor_ortho_state_off
     )
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1197,6 +1207,14 @@ private fun TopBar(
                     onIntent(EditorIntent.SetGrid(!gridEnabled, gridMm))
                 },
                 onLongPress = { tooltip = gridLabel }
+            )
+            ToolIconButton(
+                symbol = "∠",
+                label = orthoLabel,
+                selected = orthoEnabled,
+                stateDescription = orthoStateDescription,
+                onClick = { onIntent(EditorIntent.ToggleOrtho) },
+                onLongPress = { tooltip = orthoLabel }
             )
         }
         tooltip?.let { label ->
@@ -1342,7 +1360,8 @@ private fun EditorErrorBanner(
 }
 
 @Composable
-private fun SelectionPanel(
+private fun EditorPanel(
+    panelKind: EditorPanelKind,
     state: EditorUiState,
     onIntent: (EditorIntent) -> Unit,
     onRequestDelete: () -> Unit
@@ -1354,17 +1373,13 @@ private fun SelectionPanel(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(6.dp)
     ) {
-        if (state.dimensionExteriorPreview.isNotEmpty()) {
-            ExteriorDimensionPreviewPanel(state = state, onIntent = onIntent)
-        } else if (state.isDraftActive) {
-            DraftPanel(state = state, onIntent = onIntent)
-        } else if (state.roomCreationPreview != null) {
-            RoomCreationPanel(state = state, onIntent = onIntent)
-        } else {
-            if (state.mode.isDimensionMode()) {
-                DimensionToolPanel(state = state, onIntent = onIntent)
-            }
-            when (selection) {
+        when (panelKind) {
+            EditorPanelKind.EXTERIOR_DIMENSION_PREVIEW ->
+                ExteriorDimensionPreviewPanel(state = state, onIntent = onIntent)
+            EditorPanelKind.DRAFT -> DraftPanel(state = state, onIntent = onIntent)
+            EditorPanelKind.ROOM_CREATION -> RoomCreationPanel(state = state, onIntent = onIntent)
+            EditorPanelKind.DIMENSION_TOOL -> DimensionToolPanel(state = state, onIntent = onIntent)
+            EditorPanelKind.PROPERTIES -> when (selection) {
                 is Selection.Vertex -> VertexPanel(
                     vertexId = selection.id,
                     modelSnapshot = state.planSnapshot,
@@ -1414,6 +1429,7 @@ private fun SelectionPanel(
                 )
                 Selection.None -> Unit
             }
+            EditorPanelKind.NONE -> Unit
         }
     }
 }
@@ -1633,17 +1649,6 @@ private fun DraftPanel(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.width(96.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                OutlinedButton(onClick = { onIntent(EditorIntent.ToggleOrtho) }) {
-                    Text(
-                        if (state.orthoEnabled) {
-                            stringResource(R.string.ortho_45)
-                        } else {
-                            stringResource(R.string.ortho)
-                        },
-                        fontSize = 11.sp
-                    )
-                }
             }
         }
 

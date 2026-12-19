@@ -66,8 +66,7 @@ data class SnapContext(
 ) {
     companion object {
         const val DEFAULT_EXTENSION_LIMIT_MM: Double = 500.0
-        val ORTHO_45_ANGLES: List<Double> =
-            listOf(0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0)
+        val ORTHO_45_ANGLES: List<Double> = AngularConstraint.ORTHO_45_DEGREES
     }
 }
 

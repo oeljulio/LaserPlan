@@ -717,7 +717,9 @@ compatible con AGP y Compose Compiler.
   `unzip -t` y APK Signature Scheme v2 correctos (firmante único
   `CN=Android Debug`, certificado SHA-256
   `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`).
-  No hay medición Android real ni FPS; no se declara F5.0 completada.
+  Validación funcional física en dispositivo confirmada por el usuario para
+  F5.0/F5.1; no se confunde con la medición Android real de FPS/frame time/jank,
+  que sigue pendiente, ni se declara F5.0 completada en rendimiento.
   Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
   El commit documental posterior que registra esta evidencia no fue probado
   por la ejecución CI de `8a31fed`.
@@ -725,8 +727,10 @@ compatible con AGP y Compose Compiler.
   `:app` en el commit `263cd9acdb6220496fde0af3b103d9fa682be1da` (CI oficial
   `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK
   14.351.848 bytes, SHA-256
-  `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`); no
-  declarado completado hasta verificación en dispositivo. Incluye
+  `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`).
+  Validación funcional física en dispositivo confirmada por el usuario; las
+  pruebas específicas y mediciones pendientes se documentan por separado y no
+  se confunden con esa validación funcional. Incluye
   `EditorMessage`, `EditorText`, `EditorAccessibility`, `EditorKeyboard`,
   `EditorBottomBar`, `EditorContextMenu`, `EditorDimensionRenderPolicy`,
   `WallJoinUiPresentation`, `EditorErrorMessages`, `EditorIntent`,
@@ -752,13 +756,32 @@ compatible con AGP y Compose Compiler.
   con `fillMaxWidth()` en `EditorBottomBar`/`ActiveToolHud`, `Canvas` con
   altura útil, menú contextual y rejilla visibles) y añade `EditorGridRenderPolicy`
   y pruebas Compose/Robolectric + JVM. Auditoría independiente final Nemotron
-  **APTO** sin bloqueantes. Verificación física del usuario con el nuevo APK
-  pendiente; no se declara F5 completada. El commit documental posterior no
-  fue probado por la ejecución CI de `2012e64`.
-- **F5.2+ y F5.4:** no implementados (bottom sheet 3 estados, háptica, teclado
-  numérico propio/IME, orientación/estado transitorio, snap/orto global, RTL,
-  corrección de contraste canvas; caché por revisión, culling general, sin
-  allocaciones, lupa). `main` intacto en `820b082`; sin merge, tag ni release.
+  **APTO** sin bloqueantes. Validación funcional física en dispositivo
+  confirmada por el usuario con el APK oficial; no se confunde con mediciones
+  de rendimiento ni con pruebas específicas pendientes (p. ej. TalkBack,
+  teclado físico, contraste). El commit documental posterior no fue probado por
+  la ejecución CI de `2012e64`.
+- **F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades):**
+  implementados en árbol de trabajo sobre `raw-union-candidate` (sin commit,
+  push ni CI oficial; requiere autorización expresa para publicar).
+  F5.2.1: `AngularConstraint` puro en `:geometry` (8 ángulos de 45°, sin acoplar
+  a `SnapEngine`), composición ORTO+SNAP con prioridad de snap explícito a
+  referencias geométricas, botón ORTO `∠` junto a GRID en la barra superior con
+  estados visuales/semánticos independientes, aplicación a dibujo (pared,
+  línea, rectángulo, círculo) y arrastre de vértices; la entrada numérica
+  explícita no se redondea y los arrastres escalares (cota) no se ven
+  afectados. F5.2.2: `EditorPanelPolicy` pura centraliza un único panel visible;
+  oculta propiedades durante herramienta activa, borrador, arrastre de vértice,
+  arrastre de cota, previsualización y creación de habitación; conserva
+  selección al entrar/salir de herramientas y evita paneles superpuestos.
+  Pruebas nuevas en `:geometry` y `:app` (JVM y Robolectric/Compose) y ajuste de
+  `DrawingF1Test` a la nueva semántica ORTO sin `ALIGNMENT`. Verificación local
+  diagnóstica no oficial y CI pendiente de autorización de publicación. Sin
+  dependencias nuevas; `:geometry` sin Android; offline conservado.
+- **F5.2+ pendiente y F5.4:** bottom sheet 3 estados, háptica, teclado numérico
+  propio/IME, orientación/estado transitorio, RTL y corrección de contraste
+  canvas; caché por revisión, culling general, sin allocaciones y lupa. `main`
+  intacto en `820b082`; sin merge, tag ni release.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

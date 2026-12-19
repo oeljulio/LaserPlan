@@ -85,6 +85,7 @@ import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallJoinCache
 import com.personal.laserplan.geometry.WallJoinSnapshot
 import com.personal.laserplan.geometry.WallOpeningElement
+import com.personal.laserplan.geometry.edit.AngularConstraint
 import com.personal.laserplan.geometry.edit.DimensionAnchorSnapper
 import com.personal.laserplan.geometry.edit.HitTester
 import com.personal.laserplan.geometry.edit.IntersectionDetector
@@ -125,6 +126,13 @@ class EditorViewModel(
      * una vez al iniciar el arrastre porque el modelo no cambia hasta soltar.
      */
     private var vertexDragExcludedIds: Set<GeometryId> = emptySet()
+
+    /**
+     * Última selección válida en SELECT antes de entrar en una herramienta de
+     * lienzo. Se conserva para restaurarla al salir si la herramienta no dejó
+     * una selección nueva válida.
+     */
+    private var selectionBeforeTool: Selection = Selection.None
 
     private val createWallBetweenUseCase = CreateWallBetweenUseCase(model, recorder)
     private val createRectangleUseCase = CreateRectangleUseCase(model, recorder)
@@ -371,6 +379,24 @@ class EditorViewModel(
         } else {
             EditorToolCatalog.categoryForMode(mode) ?: current.selectedCategory
         }
+        val normalizedSelection = normalizeSelection(current.selection, current.planSnapshot)
+        if (mode != EditorMode.SELECT) {
+            if (current.mode == EditorMode.SELECT || normalizedSelection != Selection.None) {
+                selectionBeforeTool = normalizedSelection
+            }
+        }
+        val nextSelection = if (mode == EditorMode.SELECT) {
+            if (normalizedSelection != Selection.None) {
+                normalizedSelection
+            } else {
+                normalizeSelection(selectionBeforeTool, current.planSnapshot)
+            }
+        } else {
+            Selection.None
+        }
+        if (mode == EditorMode.SELECT) {
+            selectionBeforeTool = Selection.None
+        }
         update {
             it.clearedDraft().copy(
                 mode = mode,
@@ -378,7 +404,7 @@ class EditorViewModel(
                 openMenuCategory = null,
                 expandedToolId = null,
                 selectedListingToolId = null,
-                selection = Selection.None,
+                selection = nextSelection,
                 dragVertexId = null,
                 dragPreviewPosition = null,
                 measureStart = null,
@@ -508,6 +534,18 @@ class EditorViewModel(
             resolved.tool.activation == ToolActivation.PANEL -> {
                 val current = _uiState.value
                 val closingSameListing = current.selectedListingToolId == modalityId
+                val currentSelection = normalizeSelection(
+                    current.selection,
+                    current.planSnapshot
+                )
+                val restoredSelection = if (current.mode == EditorMode.SELECT) {
+                    currentSelection
+                } else if (currentSelection != Selection.None) {
+                    currentSelection
+                } else {
+                    normalizeSelection(selectionBeforeTool, current.planSnapshot)
+                }
+                selectionBeforeTool = Selection.None
                 update {
                     it.clearedDraft().copy(
                         mode = EditorMode.SELECT,
@@ -515,6 +553,7 @@ class EditorViewModel(
                         openMenuCategory = null,
                         expandedToolId = null,
                         selectedListingToolId = if (closingSameListing) null else modalityId,
+                        selection = restoredSelection,
                         roomCreationPreview = null,
                         roomCreationPoint = null,
                         dragVertexId = null,
@@ -545,7 +584,13 @@ class EditorViewModel(
      */
     private fun activateDirectSelection(category: ToolCategory) {
         val current = _uiState.value
-        val validSelection = normalizeSelection(current.selection, current.planSnapshot)
+        val currentSelection = normalizeSelection(current.selection, current.planSnapshot)
+        val validSelection = if (currentSelection != Selection.None) {
+            currentSelection
+        } else {
+            normalizeSelection(selectionBeforeTool, current.planSnapshot)
+        }
+        selectionBeforeTool = Selection.None
         update {
             it.clearedDraft().copy(
                 mode = EditorMode.SELECT,
@@ -588,6 +633,16 @@ class EditorViewModel(
         val category = current.selectedCategory
             ?: if (leavingCanvasTool) EditorToolCatalog.categoryForMode(current.mode) else null
         val validSelection = normalizeSelection(current.selection, current.planSnapshot)
+        val restoredSelection = if (leavingCanvasTool) {
+            if (validSelection != Selection.None) {
+                validSelection
+            } else {
+                normalizeSelection(selectionBeforeTool, current.planSnapshot)
+            }
+        } else {
+            validSelection
+        }
+        selectionBeforeTool = Selection.None
         update {
             it.clearedDraft().copy(
                 mode = EditorMode.SELECT,
@@ -599,7 +654,7 @@ class EditorViewModel(
                 } else {
                     it.selectedListingToolId
                 },
-                selection = if (leavingCanvasTool) Selection.None else validSelection,
+                selection = restoredSelection,
                 dragVertexId = null,
                 dragPreviewPosition = null,
                 measureStart = null,
@@ -668,15 +723,19 @@ class EditorViewModel(
         val context = SnapContext(
             gridMm = current.gridMm,
             gridEnabled = current.gridEnabled,
-            referencePoint = reference,
-            alignmentAnglesDeg = if (current.orthoEnabled) {
-                SnapContext.ORTHO_45_ANGLES
-            } else {
-                emptyList()
-            }
+            referencePoint = reference
         )
         return SnapEngine.snap(currentElements(current), world, tolerance, context)
     }
+
+    /**
+     * Aplica ORTO después de SNAP, sin modificar la generación de candidatos
+     * del motor de snapping. Un ajuste explícito a una referencia geométrica
+     * se preserva; el resto de destinos se restringen a 45° respecto de
+     * [reference].
+     */
+    private fun constrainOrtho(reference: Point2D?, snap: SnapResult): SnapResult =
+        AngularConstraint.applyToSnap(reference, snap, _uiState.value.orthoEnabled)
 
     private fun resolveAnchor(point: Point2D, candidate: SnapCandidate?): WallAnchor {
         if (candidate != null &&
@@ -786,14 +845,15 @@ class EditorViewModel(
         val current = _uiState.value
         val start = current.wallChainStart ?: return
         val snap = snapAt(rawWorld, start)
+        val target = constrainOrtho(start, snap)
         val end = computeDraftEnd(
             start,
-            snap.point,
+            target.point,
             current.draftLengthMm,
             current.draftAngleDeg
         )
-        val usedSnap = end.distanceTo(snap.point) <= GeometryTolerances.GEOMETRIC_EPSILON
-        val candidate = if (usedSnap) snap.candidate else null
+        val usedSnap = end.distanceTo(target.point) <= GeometryTolerances.GEOMETRIC_EPSILON
+        val candidate = if (usedSnap) target.candidate else null
         val hasGeometry = end.distanceTo(start) > GeometryTolerances.GEOMETRIC_EPSILON
         val intersections = previewIntersectionsFor(
             current.mode,
@@ -1010,7 +1070,11 @@ class EditorViewModel(
             EditorMode.WALL, EditorMode.LINE -> recomputeDraftWith(world)
             EditorMode.RECTANGLE, EditorMode.GEOMETRY_RECTANGLE, EditorMode.CIRCLE -> {
                 val snap = snapAt(world, start)
-                val end = snap.point
+                val target = constrainOrtho(start, snap)
+                val end = target.point
+                val candidate = target.candidate?.takeIf {
+                    it.point.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON
+                }
                 val intersections = previewIntersectionsFor(
                     current.mode,
                     start,
@@ -1021,7 +1085,7 @@ class EditorViewModel(
                     it.copy(
                         draftCursorWorld = world,
                         draftCurrent = end,
-                        snapCandidate = snap.candidate,
+                        snapCandidate = candidate,
                         previewIntersections = intersections
                     )
                 }
@@ -1149,13 +1213,14 @@ class EditorViewModel(
             return
         }
         val snap = snapAt(world, start)
+        val target = constrainOrtho(start, snap)
         val end = computeDraftEnd(
             start,
-            snap.point,
+            target.point,
             current.draftLengthMm,
             current.draftAngleDeg
         )
-        val candidate = snap.candidate?.takeIf {
+        val candidate = target.candidate?.takeIf {
             it.point.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON
         }
         commitWallFromState(end, resolveAnchor(end, candidate))
@@ -1257,7 +1322,8 @@ class EditorViewModel(
             return
         }
         val snap = snapAt(world, start)
-        commitRectangle(start, snap.point)
+        val target = constrainOrtho(start, snap)
+        commitRectangle(start, target.point)
     }
 
     private fun commitRectangle(cornerA: Point2D, cornerB: Point2D) {
@@ -1285,7 +1351,8 @@ class EditorViewModel(
             return
         }
         val snap = snapAt(world, start)
-        commitGeometryRectangle(start, snap.point)
+        val target = constrainOrtho(start, snap)
+        commitGeometryRectangle(start, target.point)
     }
 
     private fun commitGeometryRectangle(cornerA: Point2D, cornerB: Point2D) {
@@ -1307,9 +1374,10 @@ class EditorViewModel(
             return
         }
         val snap = snapAt(world, start)
+        val target = constrainOrtho(start, snap)
         val end = computeDraftEnd(
             start,
-            snap.point,
+            target.point,
             current.draftLengthMm,
             current.draftAngleDeg
         )
@@ -1344,7 +1412,8 @@ class EditorViewModel(
             return
         }
         val snap = snapAt(world, start)
-        commitCircle(start, snap.point)
+        val target = constrainOrtho(start, snap)
+        commitCircle(start, target.point)
     }
 
     private fun commitCircle(center: Point2D, edgePoint: Point2D) {
@@ -1541,6 +1610,7 @@ class EditorViewModel(
 
         // Excluir el vértice arrastrado y sus paredes/huecos incidentes del
         // snapping para evitar que el imán lo atraiga a su posición anterior.
+        val elements = currentElements(current)
         val tolerance = InteractionTolerances.snapToleranceMm(
             current.viewport.scalePxPerMm,
             current.densityPxPerDp
@@ -1548,20 +1618,21 @@ class EditorViewModel(
         val context = SnapContext(
             gridMm = current.gridMm,
             gridEnabled = current.gridEnabled,
-            referencePoint = null,
-            alignmentAnglesDeg = emptyList()
+            referencePoint = null
         )
         val snap = SnapEngine.snap(
-            elements = currentElements(current),
+            elements = elements,
             cursor = world,
             toleranceMm = tolerance,
             context = context,
             excludedIds = vertexDragExcludedIds
         )
+        val dragReference = (elements[current.dragVertexId] as? VertexElement)?.position
+        val target = constrainOrtho(dragReference, snap)
         update {
             it.copy(
-                dragPreviewPosition = snap.point,
-                snapCandidate = snap.candidate
+                dragPreviewPosition = target.point,
+                snapCandidate = target.candidate
             )
         }
     }

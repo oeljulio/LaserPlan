@@ -42,6 +42,10 @@
     <string name="editor_show_grid">Mostrar rejilla</string>
     <string name="editor_grid_state_on">Activada</string>
     <string name="editor_grid_state_off">Desactivada</string>
+    <string name="editor_enable_ortho">Activar orto (45°)</string>
+    <string name="editor_disable_ortho">Desactivar orto (45°)</string>
+    <string name="editor_ortho_state_on">Activado</string>
+    <string name="editor_ortho_state_off">Desactivado</string>
     <string name="active_tool_title">%1$s · %2$s</string>
     <string name="active_tool_content_description">Herramienta activa: %1$s. %2$s</string>
     <string name="tool_none">Ninguna</string>
@@ -111,8 +115,6 @@
     <string name="draft_title_line">Línea</string>
     <string name="draft_title_circle">Círculo</string>
     <string name="draft_title_default">Borrador</string>
-    <string name="ortho">Orto</string>
-    <string name="ortho_45">Orto 45°</string>
     <string name="draft_readout">%1$.1f mm · %2$.1f°</string>
 
     <!-- Paneles de propiedades -->

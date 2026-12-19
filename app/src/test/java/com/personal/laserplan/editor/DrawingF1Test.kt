@@ -139,7 +139,7 @@ class DrawingF1Test {
 
         send(EditorIntent.DragStart(screen(0.0, 0.0)))
         send(EditorIntent.DragMove(screen(1000.0, 50.0)))
-        assertEquals(SnapKind.ALIGNMENT, state().snapCandidate?.kind)
+        assertTrue(state().snapCandidate?.kind != SnapKind.ALIGNMENT)
         assertEquals(1000.0, state().draftCurrent?.x ?: Double.NaN, 1e-6)
         assertEquals(0.0, state().draftCurrent?.y ?: Double.NaN, 1e-6)
         send(EditorIntent.DragEnd)
@@ -153,7 +153,7 @@ class DrawingF1Test {
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.DragStart(screen(0.0, 0.0)))
         send(EditorIntent.DragMove(screen(1000.0, 900.0)))
-        assertEquals(SnapKind.ALIGNMENT, state().snapCandidate?.kind)
+        assertTrue(state().snapCandidate?.kind != SnapKind.ALIGNMENT)
         val diagonalX = state().draftCurrent?.x ?: Double.NaN
         val diagonalY = state().draftCurrent?.y ?: Double.NaN
         assertEquals(950.0, diagonalX, 1e-6)
@@ -165,7 +165,7 @@ class DrawingF1Test {
         send(EditorIntent.Tap(screen(0.0, 0.0)))
         send(EditorIntent.DragStart(screen(0.0, 0.0)))
         send(EditorIntent.DragMove(screen(50.0, 1000.0)))
-        assertEquals(SnapKind.ALIGNMENT, state().snapCandidate?.kind)
+        assertTrue(state().snapCandidate?.kind != SnapKind.ALIGNMENT)
         assertEquals(0.0, state().draftCurrent?.x ?: Double.NaN, 1e-6)
         assertEquals(1000.0, state().draftCurrent?.y ?: Double.NaN, 1e-6)
         send(EditorIntent.DragEnd)
