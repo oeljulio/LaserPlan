@@ -837,10 +837,10 @@ compatible con AGP y Compose Compiler.
   `820b082`; sin merge, tag ni release.
 - **F6.0–F6.12 (2026-12-19):** F6 pasa a ser el programa general de evolución
   CAD arquitectónica; **F6.0 (auditoría y planificación) completada como
-  documentación**, **F6.1 (persistencia local y ciclo de proyecto) integrada en
-  `raw-union-candidate` sobre F2–F5.2.3, pendiente de evidencias CI/Android
-  oficiales al registrar esta sección** y **F6.2–F6.12 pendientes de
-  implementación**. Las referencias históricas a «F6» como persistencia local
+  documentación**, **F6.1 (persistencia local y ciclo de proyecto) integrada y
+  verificada en CI oficial en `raw-union-candidate` (commit `8f4d7f5`, run
+  `50525653810`) sobre F2–F5.2.3, con validación física Android pendiente**, y
+  **F6.2–F6.12 pendientes de implementación**. Las referencias históricas a «F6» como persistencia local
   equivalen a **F6.1**. Detalle de fases, contratos y aceptación en
   `docs/PLAN_EDITOR_2D.md` §F6.
 
@@ -1015,8 +1015,9 @@ compatible con AGP y Compose Compiler.
   si el proveedor no soporta `ATOMIC_MOVE`; `fsync` de directorio best-effort;
   espera de cierre acotada (2 s; las tareas aceptadas continúan hasta
   terminar); ajustes de vista/zoom no persistidos; sin niveles/capas
-  catálogo/materiales/cotas futuras; validación física Android y evidencias CI
-  oficiales pendientes al registrar esta sección.
+  catálogo/materiales/cotas futuras; validación física Android pendiente; CI
+  oficial de código verificada en commit `8f4d7f5` (run `50525653810`,
+  `success`).
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.
