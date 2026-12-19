@@ -790,8 +790,9 @@ compatible con AGP y Compose Compiler.
   `success`; validación física en dispositivo confirmada por el usuario
   (2026-12-19). Sin dependencias nuevas; `:geometry` sin Android; offline
   conservado.
-- **F5.2.3 (panel de propiedades en dos estados y SNAP; árbol de trabajo
-  2026-12-19, sin commit/CI):**
+- **F5.2.3 (panel de propiedades en dos estados y SNAP; 2026-12-19, publicado
+  en `raw-union-candidate` commit `42fef1c`, CI oficial `50480854489`
+  `success`, APK `17307570611`; validación física pendiente):**
   - El panel de propiedades es un bottom sheet no modal propio (no
     `ModalBottomSheet`/`BottomSheetScaffold` de Material 3) con exactamente dos
     estados: **Principal** (propiedades esenciales/frecuentes) y **Completo**
@@ -815,7 +816,12 @@ compatible con AGP y Compose Compiler.
     el fallback de rejilla; ORTO aplica `AngularConstraint` después del snap.
     Los tres conservan estados `selected`/`stateDescription` accesibles y la
     barra es desplazable horizontalmente en anchos estrechos. El símbolo emoji
-    de SNAP queda pendiente de comprobar en dispositivo físico.
+    de SNAP queda pendiente de comprobar en dispositivo físico. F5.2.3 está
+    publicado en `raw-union-candidate` (commit `42fef1c`; CI oficial
+    `50480854489` `success`; APK `LaserPlan-debug` ID `17307570611`, SHA-256
+    `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`);
+    validación física pendiente (SNAP `🧲`, gesto/scroll, teclado/IME,
+    escalado de fuente; TalkBack no es requisito).
 - **F5.2+ pendiente y F5.4:** gestión avanzada del bottom sheet distinta de los
   dos estados de F5.2.3, háptica, teclado numérico propio/IME,
   orientación/estado transitorio, RTL y corrección de contraste canvas; caché

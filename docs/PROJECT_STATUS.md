@@ -8,7 +8,7 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 
 Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); F5.0/F5.1 tienen validación funcional física en dispositivo confirmada por el usuario, sin confundirla con mediciones de rendimiento (FPS/frame time/jank) ni pruebas específicas pendientes. Optimización de rendimiento F5.0 publicada en `raw-union-candidate` (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`): CI oficial run `50417964297` `success` (job `155560778924` "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, `unzip -t` y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Pruebas locales diagnósticas: `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0. Validación funcional física en dispositivo confirmada por el usuario; siguen pendientes la medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento.
 F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades) publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`): CI oficial run `50472455910` `success` (job `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto y v2 Android Debug (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `4162595`. Validación física en dispositivo de F5.2.1/F5.2.2 confirmada por el usuario (2026-12-19).
-F5.2.3 (panel de propiedades en dos estados y SNAP) implementado localmente en el árbol de trabajo de `raw-union-candidate` sobre `ee8b8a3`, sin commit, push, merge, tag ni release; CI oficial, APK y validación física pendientes. Verificación local diagnóstica no oficial: `:app:testDebugUnitTest` 283/283 y `:app:lintDebug` sin errores (4 avisos preexistentes); auditoría independiente Nemotron 3.5 Super VL 120B **APTO con observaciones no bloqueantes**. Detalle en la sección «F5.2.3 — Panel de propiedades en dos estados y SNAP».
+F5.2.3 (panel de propiedades en dos estados y SNAP) publicado en `raw-union-candidate` (commit `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`): CI oficial run `50480854489` `success` (job `155762396361` "Build, tests and APK", 5m31s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 6s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17307570611` (API 13.724.153 bytes, digest zip `sha256:9eafbce72acf48140c5d1d5fabca21f45a7b5e170cc176ab4eccd4b39556366d`), APK `app-debug.apk` 14.390.128 bytes, SHA-256 `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`, `unzip -t` correcto, `aapt2` paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, firma V2 Android Debug (único firmante `CN=Android Debug`, certificado SHA-256 `23ce345455b9213341dd03caebb2e29ad8cf12a44c9e3ec48a9f9c31758fd288`), 4 assets `assets/third_party/` presentes. Validación física en dispositivo de F5.2.3 pendiente (SNAP `🧲`, gesto/scroll del sheet, teclado/IME y escalado de fuente; TalkBack no es requisito). Verificación local diagnóstica no oficial previa: `:app:testDebugUnitTest` 283/283 y `:app:lintDebug` sin errores (4 avisos preexistentes); auditoría independiente Nemotron 3.5 Super VL 120B **APTO con observaciones no bloqueantes**. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `42fef1c`. Detalle en la sección «F5.2.3 — Panel de propiedades en dos estados y SNAP».
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
@@ -507,9 +507,13 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   `success`, artefacto APK ID `17303289722`, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`); validación
   física en dispositivo confirmada por el usuario (2026-12-19); detalle en
   `docs/PLAN_EDITOR_2D.md` §F5.2 y en el historial de esta sección.
-- F5.2.3 implementado en árbol de trabajo (sin commit ni CI): bottom sheet de
-  propiedades con exactamente dos estados, Principal y Completo, y SNAP
-  independiente junto a ORTO; pendientes CI oficial, APK y validación física.
+- F5.2.3 publicado en commit `42fef1c` (CI oficial `50480854489` `success`,
+  artefacto `LaserPlan-debug` ID `17307570611`, APK SHA-256
+  `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`) con
+  bottom sheet de propiedades de exactamente dos estados (Principal/Completo) y
+  SNAP independiente junto a ORTO; validación física en dispositivo pendiente
+  (SNAP `🧲`, gesto/scroll, teclado/IME, escalado de fuente; TalkBack no es
+  requisito).
 - F5.2+ restante (gestión avanzada del bottom sheet fuera de los dos estados de
   F5.2.3, háptica, teclado numérico propio/IME, orientación/estado transitorio,
   RTL, corrección de contraste canvas) y F5.4 no implementados.
@@ -641,13 +645,14 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   publicado); CI oficial `50472455910` `success` con APK oficial verificado
   (artefacto `17303289722`, APK SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`).
 
-#### F5.2.3 — Panel de propiedades en dos estados y SNAP (2026-12-19, `raw-union-candidate`, árbol de trabajo sin commit)
+#### F5.2.3 — Panel de propiedades en dos estados y SNAP (2026-12-19, `raw-union-candidate`, publicado)
 
-- **Estado:** implementado localmente en el árbol de trabajo de
-  `raw-union-candidate` sobre `ee8b8a3` (F5.2.1/F5.2.2 publicados en CI
-  `50472455910`). **Sin commit, push, merge, tag ni release; CI oficial, APK
-  y validación física en dispositivo pendientes.** Sin dependencias nuevas y
-  sin cambios en `:geometry`/`SnapEngine`.
+- **Estado:** implementado y publicado en `raw-union-candidate` (commit
+  `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`; F5.2.1/F5.2.2
+  publicados en CI `50472455910`); `main` intacto en `820b082`; sin merge, tag
+  ni release. CI oficial run `50480854489` `success` y APK verificado; la
+  validación física en dispositivo de F5.2.3 queda pendiente. Sin dependencias
+  nuevas y sin cambios en `:geometry`/`SnapEngine`.
 - **Panel de propiedades (`EditorPropertySheetPolicy.kt`, `EditorScreen.kt`):**
   - `EditorPropertySheetPolicy` pura define exactamente dos estados
     (`PropertySheetState.PRINCIPAL`/`COMPLETO`), los `PropertyField` reales por
@@ -713,7 +718,27 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   (`OldTargetApi`, `AndroidGradlePluginVersion`, `DataExtractionRules`,
   `MissingApplicationIcon`); `:app:compileDebugKotlin` correcto. No se ejecutó
   `:geometry:test` (sin cambios en `:geometry`) ni `:app:assembleDebug` local
-  en esta sesión. La compilación local no se considera evidencia oficial.
+  en la sesión previa. La compilación local no se considera evidencia oficial.
+- **Verificación oficial CI y APK (2026-12-19):** CI run `50480854489`
+  `success` (`workflow_dispatch` sobre `raw-union-candidate`,
+  2026-12-19T11:18:00Z–11:23:39Z; commit verificado
+  `42fef1c2cd3cf44247b361a3e854a51de9a9c563`; job `155762396361` "Build,
+  tests and APK", 5m31s; `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 6s`,
+  `Upload debug APK`). URL:
+  https://github.com/oeljulio/LaserPlan/actions/runs/50480854489 · Artefacto
+  `LaserPlan-debug` ID `17307570611` (API 13.724.153 bytes, digest zip
+  `sha256:9eafbce72acf48140c5d1d5fabca21f45a7b5e170cc176ab4eccd4b39556366d`,
+  creado 2026-12-19T11:23:36Z, expira 2027-01-02T11:23:35Z). Descargado y
+  verificado: `app-debug.apk` 14.390.128 bytes, SHA-256
+  `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`,
+  `unzip -t` sin errores; `aapt2`: paquete `com.personal.laserplan`,
+  versionCode 1, versionName 0.1.0, compileSdkVersion 37, minSdkVersion 26,
+  targetSdkVersion 36; `apksigner verify`: APK Signature Scheme v2 correcto,
+  firmante único `CN=Android Debug`, certificado SHA-256
+  `23ce345455b9213341dd03caebb2e29ad8cf12a44c9e3ec48a9f9c31758fd288`; 4 assets
+  `assets/third_party/` presentes. El commit documental posterior que registra
+  esta evidencia no fue probado por la ejecución CI de `42fef1c`.
 - **Auditoría independiente Nemotron 3.5 Super VL 120B (solo lectura):**
   **APTO con observaciones no bloqueantes**. Confirmó dos estados, transición
   por gesto/control, contenido por entidad sin controles ficticios, F5.2.2
@@ -724,10 +749,10 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   existente y pruebas instrumentadas/teclado físico pendientes de validación
   física; TalkBack no es requisito. No detectó defectos de lógica ni de
   compilación.
-- **Pendiente:** CI oficial (`:geometry:test`, `:app:testDebugUnitTest`,
-  `:app:lintDebug`, `:app:assembleDebug`), APK oficial y validación física en
-  dispositivo (SNAP `🧲`, gesto/scroll del sheet, teclado/ime y escalado de
-  fuente).
+- **Pendiente:** validación física en dispositivo de F5.2.3 (SNAP `🧲`,
+  gesto/scroll del sheet, teclado/IME y escalado de fuente); TalkBack no es
+  requisito. F5.2.1/F5.2.2 ya fueron validadas físicamente por el usuario
+  (2026-12-19). No se declara F5.2.3 verificada físicamente hasta esa prueba.
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 

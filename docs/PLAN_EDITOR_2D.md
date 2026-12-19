@@ -706,8 +706,12 @@ una mano.
 >   publicado). Publicados en CI oficial run `50472455910` `success` con APK
 >   verificado (ver estado F5.2.1/F5.2.2 y `docs/PROJECT_STATUS.md`);
 >   validación física en dispositivo confirmada por el usuario (2026-12-19).
-> - **F5.2.3 (2026-12-19, `raw-union-candidate`, árbol de trabajo sin
->   commit/CI):** implementado localmente sobre `ee8b8a3`. Panel de propiedades
+> - **F5.2.3 (2026-12-19, `raw-union-candidate`, publicado):** implementado y
+>   publicado en commit `42fef1c2cd3cf44247b361a3e854a51de9a9c563` sobre
+>   `ee8b8a3`; CI oficial run `50480854489` `success`, artefacto
+>   `LaserPlan-debug` ID `17307570611` y APK verificado (SHA-256
+>   `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`).
+>   Panel de propiedades
 >   como bottom sheet no modal propio con exactamente dos estados
 >   (Principal/Completo) mediante `EditorPropertySheetPolicy` pura, control
 >   segmentado accesible y gesto vertical (umbral 24 dp); contenido real por
@@ -727,15 +731,19 @@ una mano.
 >   `:geometry:test` ni APK local en esta sesión. Auditoría independiente
 >   Nemotron 3.5 Super VL 120B: **APTO con observaciones no bloqueantes**
 >   (sheet propio documentado, emoji SNAP a validar en dispositivo,
->   `WALL_START_POSITION` funcional existente); CI oficial, APK y validación
->   física pendientes. No se declara verificado en CI.
+>   `WALL_START_POSITION` funcional existente). CI oficial `50480854489`
+>   `success` y APK verificado; validación física en dispositivo de F5.2.3
+>   pendiente (SNAP `🧲`, gesto/scroll, teclado/IME y escalado de fuente;
+>   TalkBack no es requisito). El commit documental posterior que registra esta
+>   evidencia no fue probado por la ejecución CI de `42fef1c`.
 > - **No declaradas como completadas:** F5.0 en medición Android
 >   (validación funcional física confirmada por el usuario; falta FPS/frame
 >   time/jank), F5.1 pruebas específicas/mediciones pendientes (validación
 >   funcional física confirmada por el usuario), F5.2.1/F5.2.2 publicados en
 >   CI `50472455910` con validación física confirmada por el usuario
->   (2026-12-19), F5.2.3 (árbol de trabajo sin CI ni commit), F5.2+ restante y
->   F5.4. `main` intacto en `820b082`; sin merge, tag ni release.
+>   (2026-12-19), F5.2.3 publicado en CI `50480854489` con validación física
+>   pendiente, F5.2+ restante y F5.4. `main` intacto en `820b082`; sin merge,
+>   tag ni release.
 
 ---
 
