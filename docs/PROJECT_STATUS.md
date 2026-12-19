@@ -6,7 +6,7 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); verificación física de F5 en dispositivo pendiente. Optimización de rendimiento F5.0 en árbol de trabajo sobre `9cee7ff` (sin commit, push ni CI oficial; pendiente de autorización expresa): pruebas locales diagnósticas `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0; sin medición Android real ni FPS y sin declarar F5.0 completada.
+Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); verificación física de F5 en dispositivo pendiente. Optimización de rendimiento F5.0 publicada en `raw-union-candidate` (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`): CI oficial run `50417964297` `success` (job `155560778924` "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, `unzip -t` y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Pruebas locales diagnósticas: `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0; sin medición Android real ni FPS y sin declarar F5.0 completada.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
@@ -311,12 +311,13 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   No se declara F5.0 completada: la medición 60 FPS/Android real sigue
   pendiente.
 
-##### Optimización de rendimiento F5.0 (2026-12-18, árbol de trabajo sin commit sobre `9cee7ff`)
+##### Optimización de rendimiento F5.0 (2026-12-19, rama `raw-union-candidate`, publicado)
 
-- **Estado:** cambios implementados en el árbol de trabajo de
-  `raw-union-candidate` sobre el commit `9cee7ff`; sin commit, push, merge, tag
-  ni release. `main` intacto en `820b082`. CI oficial, lint y APK oficial
-  pendientes de autorización expresa; la evidencia local no es oficial.
+- **Estado:** implementada y publicada en la rama `raw-union-candidate`
+  (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`); sin
+  merge, tag ni release. `main` intacto en `820b082`. CI oficial y APK Debug
+  verificados; verificación física en dispositivo pendiente; no se declara F5.0
+  completada.
 - **Auditoría inicial y problemas demostrables:** en `EditorScreen` se
   recalculaban por frame filtros/ordenaciones/mapas de elementos, resoluciones
   de todas las cotas (incluida la previsualización exterior), estilos y estilos
@@ -379,6 +380,27 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   Gradle bajo carga de la máquina (sin fallo de test); la repetición separada
   fue correcta. No se añadió benchmark, generador artificial, dependencia ni
   código de prueba en producción.
+- **Verificación oficial CI y APK (2026-12-19):** CI run `50417964297`
+  `success` (`workflow_dispatch` sobre `raw-union-candidate`,
+  2026-12-19T00:25:54Z–00:31:14Z; job `155560778924` "Build, tests and APK",
+  5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`).
+  URL: https://github.com/oeljulio/LaserPlan/actions/runs/50417964297 ·
+  Artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest
+  zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`,
+  creado 2026-12-19T00:31:11Z, expira 2027-01-02T00:31:10Z, URL
+  https://github.com/oeljulio/LaserPlan/actions/runs/50417964297/artifacts/17279199590).
+  APK descargado `app-debug.apk` 14.368.232 bytes, SHA-256
+  `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`;
+  `unzip -t` sin errores; 4 assets `assets/third_party/`
+  (JTS-LICENSES.md, THIRD_PARTY_NOTICES.txt, EDL 1.0, EPL 2.0). Metadatos con
+  `aapt2`: paquete `com.personal.laserplan`, versionCode 1, versionName 0.1.0,
+  compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36; `apksigner
+  verify`: APK Signature Scheme v2 correcto, firmante único `CN=Android Debug`,
+  certificado SHA-256
+  `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af` (RSA
+  2048). El commit documental posterior que registra esta evidencia no fue
+  probado por la ejecución CI de `8a31fed`.
 - **Limitaciones y pendientes no bloqueantes:** no hay medición Android real de
   frame time/FPS/jank ni build Release/R8; no se declara 60 FPS. Siguen sin
   optimizar las asignaciones de `Path` por frame en paredes/habitaciones/
@@ -390,8 +412,8 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   sin evidencia. Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO**
   sin bloqueantes (observación no bloqueante: limpiar `vertexDragExcludedIds`
   también en `setMode`; inofensivo porque el siguiente `beginVertexDrag` lo
-  reemplaza y no se usa con `dragVertexId` nulo). Commit, push y CI/APK
-  oficiales pendientes de autorización expresa.
+  reemplaza y no se usa con `dragVertexId` nulo). Verificación física en
+  dispositivo Android del APK oficial pendiente; no se declara F5.0 cerrada.
 
 #### F5.1 — Accesibilidad e internacionalización (publicado y verificado en CI; no declarado completado)
 - **Estado:** alcance F5.1 implementado en `:app`, publicado en
@@ -496,10 +518,12 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 - F5.0/F5.1 publicados en `raw-union-candidate` (commit `263cd9a`; commit
   documental posterior no probado por la ejecución CI de `263cd9a`); `main`
   intacto en `820b082`; sin merge, tag ni release.
-- Optimización de rendimiento F5.0 en árbol de trabajo sobre `9cee7ff`:
-  pruebas locales 330/0 (`:geometry:test`) y 231/0 (`:app:testDebugUnitTest`);
-  sin commit, push, CI oficial ni APK; pendiente de autorización expresa y de
-  medición Android real (no declarar FPS).
+- Optimización de rendimiento F5.0 publicada en `raw-union-candidate`
+  (commit `8a31fed`; CI oficial `50417964297` `success`; APK oficial
+  `LaserPlan-debug` ID `17279199590`, SHA-256
+  `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`):
+  pendiente validación física en dispositivo y medición Android real de
+  FPS/frame time (no declarar FPS ni F5.0 cerrada).
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 

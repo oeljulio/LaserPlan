@@ -677,8 +677,11 @@ compatible con AGP y Compose Compiler.
   instrumentación (Macrobenchmark, JankStats, Perfetto/tracing, Compose UI
   test/Robolectric, `adb dumpsys gfxinfo`/FrameMetrics) sin añadirlas; aún no
   hay medición Android real.
-- **F5.0 optimización de rendimiento (2026-12-18, árbol de trabajo sin commit
-  sobre `9cee7ff`):** auditoría estática de Compose/Canvas, recomposiciones,
+- **F5.0 optimización de rendimiento (2026-12-19, rama `raw-union-candidate`,
+  publicado):** publicada en el commit
+  `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce` (base `9cee7ff`); `main` intacto
+  en `820b082`; sin merge, tag ni release. Auditoría estática de
+  Compose/Canvas, recomposiciones,
   snapshots, snapping, hit-testing y RAW_UNION/JTS; sin dependencias nuevas,
   benchmarks, generadores artificiales ni código de prueba en producción.
   Optimizaciones aplicadas: `WallJoinGeometry` con índice lazy en `outlineFor`
@@ -700,10 +703,24 @@ compatible con AGP y Compose Compiler.
   `:app:testDebugUnitTest` 231/0; regresiones en
   `WallJoinGeometryLookupTest`, `HitTesterSnapshotTest`, `SnapEngineTest`,
   `DimensionAnchorSnapperTest`, `EditorF2Test` y
-  `EditorDimensionRenderPolicyTest`. No hay medición Android real ni FPS; no se
-  declara F5.0 completada. `main` intacto en `820b082`; sin commit, push,
-  merge, tag ni release; CI oficial y APK pendientes de autorización expresa.
+  `EditorDimensionRenderPolicyTest`. Verificación oficial CI/APK
+  (2026-12-19): run `50417964297` `success` (`workflow_dispatch` sobre
+  `raw-union-candidate`, 2026-12-19T00:25:54Z–00:31:14Z; job `155560778924`
+  "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`,
+  `Upload debug APK`). Artefacto `LaserPlan-debug` ID `17279199590` (API
+  13.705.590 bytes, digest zip
+  `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`,
+  creado 2026-12-19T00:31:11Z, expira 2027-01-02T00:31:10Z); APK
+  `app-debug.apk` 14.368.232 bytes, SHA-256
+  `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`,
+  `unzip -t` y APK Signature Scheme v2 correctos (firmante único
+  `CN=Android Debug`, certificado SHA-256
+  `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`).
+  No hay medición Android real ni FPS; no se declara F5.0 completada.
   Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
+  El commit documental posterior que registra esta evidencia no fue probado
+  por la ejecución CI de `8a31fed`.
 - **F5.1 (accesibilidad + i18n):** cambios implementados y publicados en
   `:app` en el commit `263cd9acdb6220496fde0af3b103d9fa682be1da` (CI oficial
   `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK
