@@ -781,10 +781,13 @@ una mano.
 > (2026-12-19); F5.4 queda aplazada hasta completar la aplicación y no forma
 > parte de F6.
 
-#### F6.2 — Niveles identificados y topología independiente (implementación local 2026-12-19, `raw-union-candidate`)
+#### F6.2 — Niveles identificados y topología independiente (verificada en CI oficial 2026-12-19, `raw-union-candidate`)
 
-> **Estado:** implementada en el árbol de trabajo de `raw-union-candidate`
-> (base `93d3bca`); **CI oficial pendiente**. Añade `LevelId`/`LevelElement`
+> **Estado:** implementada, auditada y verificada en CI oficial en
+> `raw-union-candidate` (commit `e646b26`, base `93d3bca`; CI run
+> `50552154843` `success`, APK `LaserPlan-debug` ID `17335134847` verificado;
+> validación física Android pendiente). `main` intacto en `820b082`; sin
+> merge/tag/release. Añade `LevelId`/`LevelElement`
 > en `:geometry` (catálogo transaccional con ID estable, nombre, elevación mm,
 > altura y orden), `levelId` en toda entidad, validación topológica y
 > numeración por nivel, rechazo de referencias cruzadas y `WorkingPlan`
@@ -803,8 +806,15 @@ una mano.
 > observaciones** (sin bloqueantes ni graves); se aplicaron las observaciones
 > de filtrado por nivel en revisión desincronizada, alcance por nivel de cotas
 > exteriores, duplicados de cota por nivel, prueba directa de repositorio con
-> niveles y documentación de compatibilidad. Sin escaleras ni 3D. CI oficial y
-> APK pendientes; no se declara F6.2 cerrada.
+> niveles y documentación de compatibilidad. Sin escaleras ni 3D. Evidencia
+> oficial: CI `50552154843` `success` (job `155983443152`, `BUILD SUCCESSFUL
+> in 7m 58s`), artefacto `LaserPlan-debug` ID `17335134847` (13.954.447 bytes,
+> digest ZIP `sha256:6031d6f99750d6294ef6c1a89e39026051f824702756e4f8168567ba3deb3cb9`),
+> APK `app-debug.apk` 14.651.354 bytes, SHA-256
+> `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`,
+> firma V2 Android Debug, `unzip -t` correcto. El commit documental posterior
+> que registra esta evidencia no fue probado por la ejecución CI de `e646b26`;
+> el código verificado permanece en `e646b26`.
 
 #### F6.1 — Persistencia local y gestión de proyectos (integrada 2026-12-19, `raw-union-candidate`)
 

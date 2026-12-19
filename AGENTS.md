@@ -841,9 +841,10 @@ compatible con AGP y Compose Compiler.
   multiproyecto) integrada y verificada en CI oficial en
   `raw-union-candidate` (código `b39791e`, run `50538117988`, base F6.1
   `8f4d7f5`/run `50525653810`) sobre F2–F5.2.3, con validación física Android
-  pendiente**, **F6.2 (gestión de niveles) implementada y auditada localmente
-  en `raw-union-candidate` con CI oficial pendiente** y **F6.3–F6.12 pendientes
-  de implementación**. Las referencias
+  pendiente**, **F6.2 (gestión de niveles) implementada, auditada y verificada
+  en CI oficial en `raw-union-candidate` (commit `e646b26`, run `50552154843`
+  `success`, APK oficial verificado; validación física Android pendiente)** y
+  **F6.3–F6.12 pendientes de implementación**. Las referencias
   históricas a «F6» como persistencia local equivalen a **F6.1**. Detalle de
   fases, contratos y aceptación en `docs/PLAN_EDITOR_2D.md` §F6.
 
@@ -1128,7 +1129,11 @@ compatible con AGP y Compose Compiler.
   Limitaciones: el nivel activo no se persiste entre sesiones (se inicia en el
   de menor orden), los nombres visibles de nivel pueden repetirse (la identidad
   estable es `LevelId`) y no hay historial visual de cambios de nivel fuera de
-  Undo/Redo.
+  Undo/Redo. Evidencia oficial F6.2: commit `e646b26`, CI run `50552154843`
+  (`success`, `BUILD SUCCESSFUL in 7m 58s`, `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`), artefacto
+  `LaserPlan-debug` ID `17335134847` y APK `app-debug.apk` SHA-256
+  `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

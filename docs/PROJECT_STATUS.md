@@ -15,6 +15,8 @@ F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-c
 
 F6.1 ampliación de gestión multiproyecto publicada en `raw-union-candidate` (commit de código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`): CI oficial run `50538117988` `success` (job `155939544059` "Build, tests and APK", 6m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17329819329` (13.878.956 bytes, digest ZIP `sha256:f107f23708ba6af3a6141cd4669f58ee210843c1c8725aeeb2f7a13f9c1e2bc4`); APK `app-debug.apk` 14.556.938 bytes, SHA-256 `38fa42f64d862b563deb1a0ca88234978d399263dddde20769f0f134b8ca82c4`, firma V2 Android Debug (certificado SHA-256 `07cd1daada493bc36c9bcb1d2462fd2a3013a6679666570a4800de6882de1156`), paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, 4 assets `assets/third_party/`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `b39791e`; el código verificado permanece en `b39791e`. Detalle en «F6.1 ampliación — Gestión multiproyecto». Validación física Android pendiente.
 
+F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código `e646b260897b58208d2f049172cb80f41b2a3d02`, base `93d3bca`): CI oficial run `50552154843` `success` (job `155983443152` "Build, tests and APK", `BUILD SUCCESSFUL in 7m 58s`; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17335134847` (13.954.447 bytes, digest ZIP `sha256:6031d6f99750d6294ef6c1a89e39026051f824702756e4f8168567ba3deb3cb9`); APK `app-debug.apk` 14.651.354 bytes, SHA-256 `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`, firma V2 Android Debug (certificado SHA-256 `35fcc15a4ac4f09c475c4c58a20ba2677ebb331b5d68784387f5f53a7d777c32`), paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, 4 assets `assets/third_party/`, `unzip -t` correcto. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `e646b26`; el código verificado permanece en `e646b26`. Validación física Android pendiente.
+
 ### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
 
 - **Estado:** integrada y publicada en `raw-union-candidate` (commit
@@ -185,17 +187,21 @@ F6.1 ampliación de gestión multiproyecto publicada en `raw-union-candidate` (c
   directorio best-effort, espera de cierre acotada a 2 s, ajustes de vista/zoom
   no persistidos); validación física Android pendiente.
 
-### F6.2 — Gestión de niveles (2026-12-19, rama `raw-union-candidate`, árbol de trabajo, sin commit)
+### F6.2 — Gestión de niveles (2026-12-19, publicada y verificada en `raw-union-candidate`)
 
-- **Estado:** implementada en el árbol de trabajo de `raw-union-candidate`
-  (base `93d3bca`, F6.1); `main` intacto en `820b082`; sin merge/tag/release.
-  **CI oficial y APK pendientes; validación física pendiente.** Verificación
+- **Estado:** implementada, auditada y publicada en `raw-union-candidate`
+  (commit de código `e646b260897b58208d2f049172cb80f41b2a3d02`, base `93d3bca`,
+  F6.1); `main` intacto en `820b082`; sin merge/tag/release. **CI oficial run
+  `50552154843` `success`** (job `155983443152` "Build, tests and APK",
+  `2026-12-19T23:11:18Z`–`23:19:54Z`; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`,
+  `BUILD SUCCESSFUL in 7m 58s`, `Upload debug APK`). **Validación física
+  Android pendiente; no se declara F6.2 cerrada físicamente.** Verificación
   local no oficial con Gradle offline: `:geometry:test` **362/362** pruebas
   (349 previas + 13 nuevas de niveles/aislamiento/persistencia),
   `:app:testDebugUnitTest` **371/371** (297 no-UI previas + 10 nuevas no-UI +
   63 UI previas + 1 UI nueva), `:app:lintDebug` sin errores y
-  `:app:assembleDebug` correcto (APK local de diagnóstico, no oficial). No se
-  declara F6.2 cerrada sin CI oficial ni APK verificado.
+  `:app:assembleDebug` correcto (APK local de diagnóstico, no oficial).
 - **Dominio (`:geometry`):** `LevelId`, `LevelElement` y `LevelPlan`; catálogo
   de niveles en `GeometryModel` separado de elementos y bajo la misma revisión
   y transacción. `LevelElement`: `id`, `name`, `elevationMm` (admite negativos),
@@ -240,7 +246,19 @@ F6.1 ampliación de gestión multiproyecto publicada en `raw-union-candidate` (c
   directa de `ProjectRepository` con niveles en principal/autosave/copia; y
   documentación del comportamiento del overload de compatibilidad. Se documenta
   que los nombres visibles de nivel pueden repetirse (identidad por `LevelId`).
-- **CI oficial/APK:** pendientes; se actualizará con evidencia oficial.
+- **Artefacto y APK oficiales (run `50552154843`, commit `e646b26`):**
+  artefacto `LaserPlan-debug` ID `17335134847`, 13.954.447 bytes, digest ZIP
+  `sha256:6031d6f99750d6294ef6c1a89e39026051f824702756e4f8168567ba3deb3cb9`;
+  descarga y `unzip -t` correctos (`app-debug.apk` único). APK
+  `app-debug.apk` 14.651.354 bytes, SHA-256
+  `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`,
+  `unzip -t` correcto, paquete `com.personal.laserplan` versión `0.1.0`
+  (`versionCode=1`, compileSdk 37, minSdk 26, targetSdk 36), firma V2 Android
+  Debug (certificado SHA-256
+  `35fcc15a4ac4f09c475c4c58a20ba2677ebb331b5d68784387f5f53a7d777c32`),
+  4 assets `assets/third_party/` presentes. El commit documental posterior que
+  registra esta evidencia no fue probado por la ejecución CI de `e646b26`; el
+  código verificado permanece en `e646b26`.
 
 ### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, `raw-union-candidate`, solo documentación, sin commit)
 
