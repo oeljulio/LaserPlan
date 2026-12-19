@@ -11,8 +11,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
 import com.personal.laserplan.R
+import com.personal.laserplan.editor.presentation.EditorIntent
+import com.personal.laserplan.editor.presentation.EditorViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,8 +38,20 @@ class EditorF521OrthoUiTest {
 
     private fun text(resId: Int): String = composeRule.activity.getString(resId)
 
+    private fun enterEditor() {
+        val viewModel = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]
+        composeRule.runOnIdle {
+            viewModel.onIntent(EditorIntent.RequestCreateProject("Prueba UI"))
+        }
+        composeRule.waitForState(message = "No se abrió el editor de prueba") {
+            val state = viewModel.state.value
+            !state.isHomeVisible && !state.isLoadingProject
+        }
+    }
+
     @Test
     fun botonOrtoEstaJuntoAGridConEstadoVisualYSemanticoIndependiente() {
+        enterEditor()
         composeRule.waitForIdle()
 
         val gridOn = composeRule.onNodeWithContentDescription(text(R.string.editor_hide_grid))

@@ -39,7 +39,10 @@ enum class ProjectLoadWarningCode {
     INVALID_FILE_IGNORED,
 
     /** Se ignoró un autoguardado válido que pertenece a otra identidad de proyecto. */
-    AUTOSAVE_FROM_OTHER_PROJECT
+    AUTOSAVE_FROM_OTHER_PROJECT,
+
+    /** Se ignoró una copia válida que pertenece a otra identidad de proyecto. */
+    BACKUP_FROM_OTHER_PROJECT
 }
 
 /**
@@ -326,6 +329,16 @@ class ProjectRepository(
                 code = ProjectLoadWarningCode.AUTOSAVE_FROM_OTHER_PROJECT,
                 fileName = AUTOSAVE_FILE_NAME,
                 message = "Se ignoró el autoguardado de otro proyecto"
+            )
+        }
+        if (backupValid != null &&
+            chosen.second != ProjectSource.BACKUP &&
+            chosen.first.plan.projectId != backupValid.plan.projectId
+        ) {
+            warnings += ProjectLoadWarning(
+                code = ProjectLoadWarningCode.BACKUP_FROM_OTHER_PROJECT,
+                fileName = BACKUP_FILE_NAME,
+                message = "Se ignoró la copia de seguridad de otro proyecto"
             )
         }
         for (invalid in existingInvalid) {

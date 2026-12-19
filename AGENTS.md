@@ -1011,6 +1011,53 @@ compatible con AGP y Compose Compiler.
     autosave pendiente. UI: botón Guardar proyecto deshabilitado mientras
     carga/guarda; `MainActivity` inyecta repositorio y planificador sobre
     `filesDir/projects` sin permisos nuevos.
+- **Gestión multiproyecto (ampliación F6.1):**
+  - **Pantalla inicial:** al arrancar se muestra `ProjectHomeScreen` (LaserPlan)
+    con «Nuevo proyecto» y «Cargar proyecto»; nunca se abre automáticamente el
+    último proyecto. La pantalla inicial bloquea intents de edición/guardado
+    y la lista de proyectos solo se lee al solicitar el selector.
+  - **Biblioteca (`ProjectLibrary`):** cada proyecto nuevo vive en su propio
+    subdirectorio `filesDir/projects/p-<sha256(projectId)>` con los tres
+    ficheros F6.1 dentro; la clave solo admite `p-` + 64 hex o `legacy`, sin
+    traversal. Crear exige nombre no vacío, genera un `projectId` único y
+    publica el plano inicial vacío como principal (generación 1); un fallo no
+    deja proyecto parcial. El listado es de solo lectura, determinista
+    (fecha descendente, nombre, clave), muestra nombre/fecha/fuente y marca
+    como no válidos (sin abrirlos) los proyectos con todos los ficheros
+    dañados. Los ficheros F6.1 de la raíz (`project.plan`, `.plan.bak`,
+    `.autosave`) se conservan y exponen como proyecto legado con clave
+    `legacy`, sin migración destructiva ni mezcla con proyectos nuevos.
+  - **Editor:** un único icono de carpeta (sustituye al icono de guardado)
+    abre el menú con Guardar proyecto, Cargar proyecto y Nuevo proyecto; el
+    selector muestra los proyectos disponibles (nombre, fecha, si se
+    recuperará autoguardado/copia, proyecto actual) y Nuevo proyecto pide un
+    nombre visible. El editor identifica el proyecto activo en el icono/menú.
+  - **Protección de cambios pendientes:** `hasUncommittedChanges` indica que
+    las ediciones o el estado recuperado no coinciden todavía con el guardado
+    principal (aunque el autoguardado ya las haya protegido). Antes de abrir
+    otro proyecto o crear uno se muestra un diálogo modal con «Guardar y
+    continuar», «Continuar sin guardar» y «Cancelar»; mientras está pendiente
+    se bloquean las ediciones. «Guardar y continuar» ejecuta en la misma
+    tarea FIFO el guardado manual del proyecto anterior y después la carga o
+    creación del destino; si falla el guardado no se cambia y se mantienen
+    las marcas de cambios; si falla el destino el proyecto anterior permanece
+    (ya guardado si correspondió). «Continuar sin guardar» invalida
+    `ProjectWriteGuard`, cancela el autoguardado pendiente/en curso y no
+    mezcla datos con el destino; «Cancelar» permanece en el proyecto actual.
+  - **Aislamiento y cierre:** cada operación captura su repositorio y
+    proyecto; las respuestas de tareas antiguas se descartan por generación
+    de sustitución. `onCleared()` mantiene el cierre ordenado del scheduler
+    sin descartar guardados ya aceptados. Cargar un proyecto resetea
+    historial, selección, borrador, arrastre, medición y previsualizaciones;
+    el fallo de carga desde inicio permanece en inicio sin alterar ficheros.
+- **Límites conocidos (ampliación multiproyecto):** no hay renombrado,
+  borrado ni duplicado de proyectos ni migración automática del proyecto
+  legado (se conserva en raíz); no hay ajustes/ordenación manual del listado;
+  los nombres visibles pueden repetirse (identidad estable por
+  `projectId`/clave; el selector muestra fecha/estado); la clave `legacy` solo
+  aplica al espacio raíz F6.1; un guardado manual en vuelo seguido de
+  confirmar un cambio puede repetir la escritura de forma inofensiva por el
+  orden FIFO; validación física Android pendiente.
 - **Límites conocidos:** fallback `REPLACE_EXISTING` sin atomicidad adicional
   si el proveedor no soporta `ATOMIC_MOVE`; `fsync` de directorio best-effort;
   espera de cierre acotada (2 s; las tareas aceptadas continúan hasta

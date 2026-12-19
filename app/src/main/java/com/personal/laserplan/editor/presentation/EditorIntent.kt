@@ -98,5 +98,16 @@ sealed interface EditorIntent {
     data object Undo : EditorIntent
     data object Redo : EditorIntent
     data object SaveProject : EditorIntent
-    data object LoadProject : EditorIntent
+    /** Recarga la lista de proyectos almacenados para el selector. */
+    data object RefreshProjects : EditorIntent
+    /** Solicita abrir un proyecto por su clave de almacenamiento. */
+    data class RequestOpenProject(val projectKey: String) : EditorIntent
+    /** Solicita crear un proyecto nuevo con nombre visible. */
+    data class RequestCreateProject(val projectName: String) : EditorIntent
+    /** Confirma guardar los cambios pendientes antes de cambiar de proyecto. */
+    data object ConfirmPendingProjectAction : EditorIntent
+    /** Descarta los cambios pendientes y continúa con el cambio de proyecto. */
+    data object DiscardPendingProjectAction : EditorIntent
+    /** Cancela el cambio de proyecto pendiente y permanece en el actual. */
+    data object CancelPendingProjectAction : EditorIntent
 }

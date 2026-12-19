@@ -87,8 +87,20 @@ class EditorF523PropertySheetUiTest {
         return wall
     }
 
+    private fun enterEditor() {
+        val viewModel = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]
+        composeRule.runOnIdle {
+            viewModel.onIntent(EditorIntent.RequestCreateProject("Prueba UI"))
+        }
+        composeRule.waitForState(message = "No se abrió el editor de prueba") {
+            val state = viewModel.state.value
+            !state.isHomeVisible && !state.isLoadingProject
+        }
+    }
+
     @Test
     fun botonSnapEstaJuntoAOrtoConEstadoVisualYSemanticoIndependiente() {
+        enterEditor()
         composeRule.waitForIdle()
 
         val gridOn = composeRule.onNodeWithContentDescription(text(R.string.editor_hide_grid))
@@ -179,6 +191,7 @@ class EditorF523PropertySheetUiTest {
     @Test
     @Config(qualifiers = "w360dp-h640dp-xhdpi")
     fun controlesDePrecisionVisiblesYAccesiblesEnPantallaEstrecha() {
+        enterEditor()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription(text(R.string.editor_hide_grid))
             .assertIsDisplayed()
@@ -203,6 +216,7 @@ class EditorF523PropertySheetUiTest {
 
     @Test
     fun panelDePropiedadesTieneDosEstadosPorControlYGestoYSeAdaptaAlObjeto() {
+        enterEditor()
         val wall = createWallAndSelect()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
 
@@ -299,6 +313,7 @@ class EditorF523PropertySheetUiTest {
 
     @Test
     fun editarDesdePanelYUsarUndoRedoConservaSeleccionYEstado() {
+        enterEditor()
         val wall = createWallAndSelect()
         composeRule.onNodeWithContentDescription(text(R.string.property_sheet_show_complete))
             .performClick()

@@ -19,6 +19,16 @@ import com.personal.laserplan.geometry.RoomListing
 import com.personal.laserplan.geometry.WallJoinResult
 import com.personal.laserplan.geometry.edit.PlanIntersection
 import com.personal.laserplan.geometry.edit.SnapCandidate
+import com.personal.laserplan.project.ProjectSummary
+
+/**
+ * Acción de cambio o creación de proyecto pendiente de confirmación cuando el
+ * proyecto activo tiene cambios sin guardar.
+ */
+sealed interface PendingProjectAction {
+    data class Open(val projectKey: String) : PendingProjectAction
+    data class Create(val projectName: String) : PendingProjectAction
+}
 
 /**
  * Estado de UI del editor (inmutable).
@@ -99,9 +109,29 @@ data class EditorUiState(
     val redoLabel: EditorMessage? = null,
     val projectName: String = "Proyecto",
     val lastSavedAtEpochMs: Long? = null,
+    /**
+     * Hay ediciones aún no persistidas ni por autoguardado. Se usa para
+     * reprogramar el autoguardado tras un fallo o carga fallida.
+     */
     val hasUnsavedChanges: Boolean = false,
+    /**
+     * Hay ediciones o estado recuperado que aún no coinciden con el guardado
+     * principal. Antes de cambiar o crear otro proyecto se ofrece guardarlos.
+     */
+    val hasUncommittedChanges: Boolean = false,
     val isLoadingProject: Boolean = false,
-    val isSavingProject: Boolean = false
+    val isSavingProject: Boolean = false,
+    /** Pantalla inicial LaserPlan con Nuevo proyecto y Cargar proyecto. */
+    val isHomeVisible: Boolean = false,
+    /** Clave de almacenamiento del proyecto abierto en el editor. */
+    val activeProjectKey: String? = null,
+    /** Proyectos disponibles para el selector de carga. */
+    val availableProjects: List<ProjectSummary> = emptyList(),
+    val isLoadingProjects: Boolean = false,
+    val projectListErrorMessage: EditorMessage? = null,
+    val projectListErrorDetail: String? = null,
+    /** Cambio o creación pendiente de confirmación por cambios sin guardar. */
+    val pendingProjectAction: PendingProjectAction? = null
 ) {
     val isDraftActive: Boolean get() = wallChainStart != null
 

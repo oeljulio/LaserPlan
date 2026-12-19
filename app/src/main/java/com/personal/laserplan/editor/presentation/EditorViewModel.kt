@@ -85,6 +85,7 @@ import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallJoinCache
 import com.personal.laserplan.geometry.WallJoinSnapshot
 import com.personal.laserplan.geometry.WallOpeningElement
+import com.personal.laserplan.project.ProjectLibrary
 import com.personal.laserplan.project.ProjectLoadResult
 import com.personal.laserplan.project.ProjectRepository
 import com.personal.laserplan.project.ProjectSaveResult
@@ -123,7 +124,7 @@ class EditorViewModel(
     private val wallJoinCache: WallJoinCache = WallJoinCache(),
     private val resolveJoined: (GeometryModel) -> WallJoinSnapshot? =
         { wallJoinCache.resolveConsistent(it) },
-    private val projectRepository: ProjectRepository? = null,
+    private val projectLibrary: ProjectLibrary? = null,
     private val projectTaskScheduler: ProjectTaskScheduler? = null
 ) : ViewModel() {
 
@@ -146,7 +147,9 @@ class EditorViewModel(
 
     private val writeGuard = ProjectWriteGuard()
     private val substitutionGeneration = AtomicLong(0L)
+    private val projectsRefreshGeneration = AtomicLong(0L)
     private val latestAutosave = AtomicReference<AutosaveRequest?>(null)
+    private var activeRepository: ProjectRepository? = null
     private var activeProjectId: String? = null
     private var persistedRevision: Long? = null
     private var pendingSaveCount: Int = 0
@@ -157,7 +160,7 @@ class EditorViewModel(
     @Volatile
     private var uiClosed: Boolean = false
 
-    private val hasPersistence = projectRepository != null && projectTaskScheduler != null
+    private val hasPersistence = projectLibrary != null && projectTaskScheduler != null
 
     private val createWallBetweenUseCase = CreateWallBetweenUseCase(model, recorder)
     private val createRectangleUseCase = CreateRectangleUseCase(model, recorder)
@@ -212,25 +215,31 @@ class EditorViewModel(
             redoLabel = history.redoLabel,
             projectName = ProjectRepository.DEFAULT_PROJECT_NAME,
             hasUnsavedChanges = false,
-            isLoadingProject = hasPersistence,
-            isSavingProject = false
+            hasUncommittedChanges = false,
+            isLoadingProject = false,
+            isSavingProject = false,
+            isHomeVisible = hasPersistence
         )
     )
     val state: StateFlow<EditorUiState> = _uiState.asStateFlow()
 
     init {
-        require(projectRepository == null || projectTaskScheduler != null) {
-            "Se requiere ProjectTaskScheduler cuando hay ProjectRepository"
+        require(projectLibrary == null || projectTaskScheduler != null) {
+            "Se requiere ProjectTaskScheduler cuando hay ProjectLibrary"
         }
         history.bind(model.currentRevision())
         persistedRevision = model.currentRevision()
-        if (hasPersistence) {
-            startInitialLoad()
-        }
+        // La pantalla inicial nunca abre automáticamente el último proyecto.
     }
 
     fun onIntent(intent: EditorIntent) {
         if (loadingProject && !isAllowedWhileProjectLoading(intent)) return
+        if (_uiState.value.isHomeVisible && !isAllowedWhileProjectHome(intent)) return
+        if (_uiState.value.pendingProjectAction != null &&
+            !isAllowedWhilePendingProjectAction(intent)
+        ) {
+            return
+        }
         try {
             when (intent) {
                 is EditorIntent.SetCanvasSize -> setCanvasSize(intent.widthPx, intent.heightPx)
@@ -312,7 +321,12 @@ class EditorViewModel(
                 EditorIntent.Undo -> undo()
                 EditorIntent.Redo -> redo()
                 EditorIntent.SaveProject -> saveProject()
-                EditorIntent.LoadProject -> loadProject()
+                EditorIntent.RefreshProjects -> refreshProjects()
+                is EditorIntent.RequestOpenProject -> requestOpenProject(intent.projectKey)
+                is EditorIntent.RequestCreateProject -> requestCreateProject(intent.projectName)
+                EditorIntent.ConfirmPendingProjectAction -> confirmPendingProjectAction()
+                EditorIntent.DiscardPendingProjectAction -> discardPendingProjectAction()
+                EditorIntent.CancelPendingProjectAction -> cancelPendingProjectAction()
             }
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(e)
@@ -358,6 +372,11 @@ class EditorViewModel(
         val normalizedSelection = normalizeSelection(normalizedBase.selection, snapshot)
         val revisionChanged = normalizedBase.planRevision != joined.revision
         val hasUnsaved = if (revisionChanged && hasPersistence) true else normalizedBase.hasUnsavedChanges
+        val hasUncommitted = if (revisionChanged && hasPersistence) {
+            true
+        } else {
+            normalizedBase.hasUncommittedChanges
+        }
         _uiState.value = normalizedBase.copy(
             selection = normalizedSelection,
             roomListings = FloorPlan.roomListings(snapshot),
@@ -369,59 +388,512 @@ class EditorViewModel(
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
             redoLabel = history.redoLabel,
-            hasUnsavedChanges = hasUnsaved
+            hasUnsavedChanges = hasUnsaved,
+            hasUncommittedChanges = hasUncommitted
         )
-        if (revisionChanged && hasPersistence && !loadingProject && !uiClosed) {
+        if (revisionChanged && hasPersistence && !loadingProject && !uiClosed &&
+            !normalizedBase.isHomeVisible && activeRepository != null
+        ) {
             scheduleAutosave(normalizedBase.projectName, snapshot, joined.revision)
         }
     }
 
     // ============================================
-    // Ciclo de proyecto: carga, guardado y recuperación
+    // Ciclo de proyecto: inicio, lista, cambio y guardado
     // ============================================
 
-    private fun startInitialLoad() {
-        val repository = projectRepository ?: return
+    private fun refreshProjects() {
+        val library = projectLibrary ?: return
         val scheduler = projectTaskScheduler ?: return
-        loadingProject = true
-        writeGuard.invalidate()
-        clearLatestAutosave()
-        val requestSubstitution = substitutionGeneration.get()
+        if (uiClosed) return
+        val generation = projectsRefreshGeneration.incrementAndGet()
+        update {
+            it.copy(
+                isLoadingProjects = true,
+                projectListErrorMessage = null,
+                projectListErrorDetail = null
+            )
+        }
         try {
             scheduler.executeIo {
                 val outcome = try {
-                    Result.success(repository.load())
+                    Result.success(library.listProjects())
                 } catch (e: Exception) {
                     Result.failure(e)
                 }
                 if (uiClosed) return@executeIo
                 scheduler.postMain {
+                    if (!uiClosed && projectsRefreshGeneration.get() == generation) {
+                        val projects = outcome.getOrNull()
+                        val error = outcome.exceptionOrNull()
+                        _uiState.value = _uiState.value.copy(
+                            isLoadingProjects = false,
+                            availableProjects = projects ?: _uiState.value.availableProjects,
+                            projectListErrorMessage = if (error != null) {
+                                EditorMessage(R.string.error_projects_list_failed)
+                            } else {
+                                null
+                            },
+                            projectListErrorDetail = error?.message
+                        )
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            projectsRefreshGeneration.incrementAndGet()
+            _uiState.value = _uiState.value.copy(
+                isLoadingProjects = false,
+                projectListErrorMessage = EditorMessage(R.string.error_projects_list_failed),
+                projectListErrorDetail = e.message ?: "error desconocido"
+            )
+        }
+    }
+
+    private fun requestOpenProject(projectKey: String) {
+        val library = projectLibrary
+        val scheduler = projectTaskScheduler
+        if (library == null || scheduler == null) {
+            setError(EditorMessage(R.string.error_persistence_load_unavailable), null)
+            return
+        }
+        if (loadingProject || uiClosed) return
+        if (projectKey.isBlank()) {
+            setError(EditorMessage(R.string.error_project_load_failed), null)
+            return
+        }
+        requestProjectAction(PendingProjectAction.Open(projectKey))
+    }
+
+    private fun requestCreateProject(projectName: String) {
+        val library = projectLibrary
+        val scheduler = projectTaskScheduler
+        if (library == null || scheduler == null) {
+            setError(EditorMessage(R.string.error_persistence_save_unavailable), null)
+            return
+        }
+        if (loadingProject || uiClosed) return
+        val trimmed = projectName.trim()
+        if (trimmed.isEmpty()) {
+            setError(EditorMessage(R.string.error_project_name_required), null)
+            return
+        }
+        requestProjectAction(PendingProjectAction.Create(trimmed))
+    }
+
+    private fun requestProjectAction(action: PendingProjectAction) {
+        val state = _uiState.value
+        val needsSavePrompt = !state.isHomeVisible &&
+            activeRepository != null &&
+            (state.hasUncommittedChanges || state.hasUnsavedChanges)
+        if (needsSavePrompt) {
+            update {
+                it.copy(
+                    pendingProjectAction = action,
+                    errorMessage = null,
+                    errorDetail = null
+                )
+            }
+            return
+        }
+        beginProjectSwitch(action, saveCurrent = false)
+    }
+
+    private fun confirmPendingProjectAction() {
+        val action = _uiState.value.pendingProjectAction ?: return
+        if (loadingProject || uiClosed) return
+        beginProjectSwitch(action, saveCurrent = true)
+    }
+
+    private fun discardPendingProjectAction() {
+        val action = _uiState.value.pendingProjectAction ?: return
+        if (loadingProject || uiClosed) return
+        beginProjectSwitch(action, saveCurrent = false)
+    }
+
+    private fun cancelPendingProjectAction() {
+        if (loadingProject || uiClosed) return
+        if (_uiState.value.pendingProjectAction == null) return
+        update { it.copy(pendingProjectAction = null) }
+    }
+
+    private fun beginProjectSwitch(
+        action: PendingProjectAction,
+        saveCurrent: Boolean
+    ) {
+        val library = projectLibrary
+        val scheduler = projectTaskScheduler
+        if (library == null || scheduler == null) {
+            setError(EditorMessage(R.string.error_persistence_load_unavailable), null)
+            return
+        }
+        if (loadingProject || uiClosed) return
+        val state = _uiState.value
+        val fromHome = state.isHomeVisible
+        val oldRepository = activeRepository
+        if (saveCurrent && (fromHome || oldRepository == null)) {
+            update {
+                it.copy(
+                    pendingProjectAction = null,
+                    errorMessage = EditorMessage(R.string.error_persistence_save_unavailable),
+                    errorDetail = null
+                )
+            }
+            return
+        }
+        val oldProjectId = activeProjectId
+        val oldProjectName = state.projectName
+        val oldElements = if (saveCurrent) model.snapshot() else emptyMap()
+        val oldRevision = model.currentRevision()
+        val requestSubstitution = substitutionGeneration.get()
+
+        loadingProject = true
+        writeGuard.invalidate()
+        clearLatestAutosave()
+        update {
+            it.copy(
+                isLoadingProject = true,
+                errorMessage = null,
+                errorDetail = null
+            )
+        }
+
+        try {
+            scheduler.executeIo {
+                val outcome = executeProjectSwitch(
+                    library = library,
+                    action = action,
+                    saveCurrent = saveCurrent,
+                    oldRepository = oldRepository,
+                    oldProjectId = oldProjectId,
+                    oldProjectName = oldProjectName,
+                    oldElements = oldElements,
+                    oldRevision = oldRevision
+                )
+                if (uiClosed) return@executeIo
+                scheduler.postMain {
                     if (!uiClosed) {
-                        applyLoadOutcome(outcome, initial = true, requestSubstitution)
+                        applyProjectSwitchOutcome(
+                            outcome = outcome,
+                            fromHome = fromHome,
+                            requestSubstitution = requestSubstitution,
+                            oldRepository = oldRepository
+                        )
                     }
                 }
             }
         } catch (e: Exception) {
             loadingProject = false
-            setError(
-                EditorMessage(R.string.error_project_load_failed),
-                e.message ?: "error desconocido"
-            )
-            update { it.copy(isLoadingProject = false) }
+            update {
+                it.copy(
+                    isLoadingProject = false,
+                    pendingProjectAction = null,
+                    errorMessage = EditorMessage(R.string.error_project_load_failed),
+                    errorDetail = e.message ?: "error desconocido"
+                )
+            }
+            rescheduleAutosaveIfNeeded()
         }
     }
 
-    private fun saveProject() {
-        val repository = projectRepository
-        val scheduler = projectTaskScheduler
-        if (repository == null || scheduler == null) {
-            setError(
-                EditorMessage(R.string.error_persistence_save_unavailable),
-                null
+    private fun executeProjectSwitch(
+        library: ProjectLibrary,
+        action: PendingProjectAction,
+        saveCurrent: Boolean,
+        oldRepository: ProjectRepository?,
+        oldProjectId: String?,
+        oldProjectName: String,
+        oldElements: Map<GeometryId, GeometryElement>,
+        oldRevision: Long
+    ): ProjectSwitchOutcome {
+        var savedOld: SavedOldState? = null
+        if (saveCurrent) {
+            val repository = oldRepository
+            if (repository == null) {
+                return ProjectSwitchOutcome.Failure(
+                    message = EditorMessage(R.string.error_persistence_save_unavailable),
+                    detail = null,
+                    savedOld = null
+                )
+            }
+            try {
+                val saved = repository.save(
+                    projectName = oldProjectName,
+                    elements = oldElements,
+                    projectId = oldProjectId
+                )
+                savedOld = SavedOldState(
+                    revision = oldRevision,
+                    savedAtEpochMs = saved.savedAtEpochMs
+                )
+            } catch (e: Exception) {
+                return ProjectSwitchOutcome.Failure(
+                    message = EditorMessage(R.string.error_project_save_failed),
+                    detail = e.message ?: e::class.simpleName,
+                    savedOld = null,
+                    saveFailed = true
+                )
+            }
+        }
+
+        return try {
+            when (action) {
+                is PendingProjectAction.Open -> {
+                    val repository = library.repositoryFor(action.projectKey)
+                    if (repository == null) {
+                        ProjectSwitchOutcome.Failure(
+                            message = EditorMessage(R.string.error_project_load_failed),
+                            detail = "Proyecto desconocido o clave inválida",
+                            savedOld = savedOld
+                        )
+                    } else {
+                        when (val result = repository.load()) {
+                            is ProjectLoadResult.Success -> ProjectSwitchOutcome.OpenSuccess(
+                                repository = repository,
+                                projectKey = action.projectKey,
+                                result = result,
+                                savedOld = savedOld
+                            )
+                            is ProjectLoadResult.Failure -> ProjectSwitchOutcome.Failure(
+                                message = EditorMessage(R.string.error_project_load_failed),
+                                detail = formatLoadFailure(result),
+                                savedOld = savedOld
+                            )
+                            ProjectLoadResult.Empty -> ProjectSwitchOutcome.Failure(
+                                message = EditorMessage(R.string.error_project_load_failed),
+                                detail = "No hay ningún guardado recuperable en el proyecto",
+                                savedOld = savedOld
+                            )
+                        }
+                    }
+                }
+                is PendingProjectAction.Create -> {
+                    val created = library.createProject(
+                        projectName = action.projectName,
+                        elements = emptyMap()
+                    )
+                    ProjectSwitchOutcome.CreateSuccess(
+                        repository = created.repository,
+                        projectKey = created.key,
+                        projectId = created.projectId,
+                        projectName = created.projectName,
+                        savedAtEpochMs = created.savedAtEpochMs,
+                        savedOld = savedOld
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            ProjectSwitchOutcome.Failure(
+                message = EditorMessage(
+                    when (action) {
+                        is PendingProjectAction.Open -> R.string.error_project_load_failed
+                        is PendingProjectAction.Create -> R.string.error_project_create_failed
+                    }
+                ),
+                detail = e.message ?: e::class.simpleName,
+                savedOld = savedOld
+            )
+        }
+    }
+
+    private fun applyProjectSwitchOutcome(
+        outcome: ProjectSwitchOutcome,
+        fromHome: Boolean,
+        requestSubstitution: Long,
+        oldRepository: ProjectRepository?
+    ) {
+        if (requestSubstitution != substitutionGeneration.get()) {
+            loadingProject = false
+            _uiState.value = _uiState.value.copy(
+                isLoadingProject = false,
+                pendingProjectAction = null,
+                errorMessage = EditorMessage(R.string.error_project_load_failed),
+                errorDetail = "Cambio de proyecto obsoleto"
             )
             return
         }
+        when (outcome) {
+            is ProjectSwitchOutcome.Failure -> {
+                applyProjectSwitchFailure(
+                    message = outcome.message,
+                    detail = outcome.detail,
+                    savedOld = outcome.savedOld,
+                    saveFailed = outcome.saveFailed,
+                    fromHome = fromHome,
+                    oldRepository = oldRepository
+                )
+            }
+            is ProjectSwitchOutcome.OpenSuccess -> {
+                val result = outcome.result
+                try {
+                    replaceModelElements(result.plan.elements)
+                } catch (e: Exception) {
+                    applyProjectSwitchFailure(
+                        message = EditorMessage(R.string.error_project_apply_failed),
+                        detail = e.message ?: e::class.simpleName,
+                        savedOld = outcome.savedOld,
+                        saveFailed = false,
+                        fromHome = fromHome,
+                        oldRepository = oldRepository
+                    )
+                    return
+                }
+                finalizeProjectOpen(
+                    repository = outcome.repository,
+                    projectKey = outcome.projectKey,
+                    projectId = result.plan.projectId,
+                    projectName = result.plan.projectName,
+                    savedAtEpochMs = result.plan.savedAtEpochMs,
+                    hasUncommittedChanges = result.source != ProjectSource.MAIN,
+                    statusMessage = buildLoadStatusMessage(result)
+                )
+            }
+            is ProjectSwitchOutcome.CreateSuccess -> {
+                try {
+                    replaceModelElements(emptyMap())
+                } catch (e: Exception) {
+                    applyProjectSwitchFailure(
+                        message = EditorMessage(R.string.error_project_create_failed),
+                        detail = e.message ?: e::class.simpleName,
+                        savedOld = outcome.savedOld,
+                        saveFailed = false,
+                        fromHome = fromHome,
+                        oldRepository = oldRepository
+                    )
+                    return
+                }
+                finalizeProjectOpen(
+                    repository = outcome.repository,
+                    projectKey = outcome.projectKey,
+                    projectId = outcome.projectId,
+                    projectName = outcome.projectName,
+                    savedAtEpochMs = outcome.savedAtEpochMs,
+                    hasUncommittedChanges = false,
+                    statusMessage = EditorMessage(R.string.status_project_created)
+                )
+            }
+        }
+    }
+
+    private fun applyProjectSwitchFailure(
+        message: EditorMessage,
+        detail: String?,
+        savedOld: SavedOldState?,
+        saveFailed: Boolean,
+        fromHome: Boolean,
+        oldRepository: ProjectRepository?
+    ) {
+        loadingProject = false
+        val currentState = _uiState.value
+        var persistedUpdated = currentState
+        if (!fromHome && savedOld != null && oldRepository != null &&
+            activeRepository === oldRepository
+        ) {
+            val previousPersisted = persistedRevision
+            val shouldAdvance = previousPersisted == null || savedOld.revision >= previousPersisted
+            if (shouldAdvance) persistedRevision = savedOld.revision
+            val modelRevision = model.currentRevision()
+            val hasUnsaved = modelRevision != persistedRevision
+            persistedUpdated = currentState.copy(
+                lastSavedAtEpochMs = if (shouldAdvance) {
+                    savedOld.savedAtEpochMs
+                } else {
+                    currentState.lastSavedAtEpochMs
+                },
+                hasUnsavedChanges = hasUnsaved,
+                hasUncommittedChanges = hasUnsaved,
+                isSavingProject = pendingSaveCount > 0
+            )
+        } else if (!fromHome && saveFailed) {
+            // El intento de guardar antes de cambiar falló: la edición sigue
+            // sin persistir en principal y debe tratarse como pendiente.
+            persistedUpdated = currentState.copy(
+                hasUnsavedChanges = true,
+                hasUncommittedChanges = true,
+                isSavingProject = pendingSaveCount > 0
+            )
+        }
+        _uiState.value = persistedUpdated.copy(
+            isLoadingProject = false,
+            pendingProjectAction = null,
+            errorMessage = message,
+            errorDetail = detail
+        )
+        if (!fromHome) {
+            rescheduleAutosaveIfNeeded()
+        }
+    }
+
+    private fun finalizeProjectOpen(
+        repository: ProjectRepository,
+        projectKey: String,
+        projectId: String,
+        projectName: String,
+        savedAtEpochMs: Long,
+        hasUncommittedChanges: Boolean,
+        statusMessage: EditorMessage
+    ) {
+        substitutionGeneration.incrementAndGet()
+        clearLatestAutosave()
+        history.clear()
+        history.bind(model.currentRevision())
+        selectionBeforeTool = Selection.None
+        vertexDragExcludedIds = emptySet()
+        val snapshot = model.snapshot()
+        val revision = model.currentRevision()
+        val joined = resolveJoined(model) ?: WallJoinSnapshot(
+            snapshot = snapshot,
+            revision = revision,
+            result = wallJoinCache.resolve(snapshot, revision)
+        )
+        activeRepository = repository
+        activeProjectId = projectId
+        persistedRevision = joined.revision
+        pendingSaveCount = 0
+        loadingProject = false
+        autosaveErrorMessage = null
+        autosaveErrorDetail = null
+        val base = _uiState.value.clearedDraft()
+        _uiState.value = base.copy(
+            selection = Selection.None,
+            roomListings = FloorPlan.roomListings(joined.snapshot),
+            unresolvedDimensionIds = DimensionValidation.unresolvedIds(joined.snapshot),
+            planSnapshot = joined.snapshot,
+            planRevision = joined.revision,
+            wallJoinResult = joined.result,
+            canUndo = history.canUndo,
+            canRedo = history.canRedo,
+            undoLabel = history.undoLabel,
+            redoLabel = history.redoLabel,
+            dragVertexId = null,
+            dragPreviewPosition = null,
+            snapCandidate = null,
+            previewIntersections = emptyList(),
+            measureStart = null,
+            measureEnd = null,
+            projectName = projectName,
+            lastSavedAtEpochMs = savedAtEpochMs,
+            hasUnsavedChanges = false,
+            hasUncommittedChanges = hasUncommittedChanges,
+            isLoadingProject = false,
+            isSavingProject = false,
+            isHomeVisible = false,
+            activeProjectKey = projectKey,
+            pendingProjectAction = null,
+            statusMessage = statusMessage,
+            errorMessage = null,
+            errorDetail = null
+        )
+    }
+
+    private fun saveProject() {
+        val repository = activeRepository
+        val scheduler = projectTaskScheduler
+        if (repository == null || scheduler == null) {
+            setError(EditorMessage(R.string.error_persistence_save_unavailable), null)
+            return
+        }
         if (loadingProject || uiClosed) return
+        if (_uiState.value.isHomeVisible) return
         val current = _uiState.value
         val request = SaveRequest(
             substitutionGeneration = substitutionGeneration.get(),
@@ -433,8 +905,8 @@ class EditorViewModel(
         pendingSaveCount += 1
         update { it.copy(isSavingProject = true) }
         try {
-            // Un guardado manual aceptado no se cancela por una carga posterior:
-            // FIFO lo ejecuta antes de la carga, que leerá el principal guardado.
+            // Un guardado manual aceptado no se cancela por un cambio posterior
+            // de proyecto: el planificador FIFO lo ejecuta antes de la carga.
             scheduler.executeIo {
                 val outcome = try {
                     Result.success(
@@ -456,6 +928,7 @@ class EditorViewModel(
             if (pendingSaveCount > 0) pendingSaveCount -= 1
             _uiState.value = _uiState.value.copy(
                 hasUnsavedChanges = true,
+                hasUncommittedChanges = true,
                 isSavingProject = pendingSaveCount > 0,
                 errorMessage = EditorMessage(R.string.error_project_save_failed),
                 errorDetail = e.message ?: "error desconocido"
@@ -463,164 +936,10 @@ class EditorViewModel(
         }
     }
 
-    private fun loadProject() {
-        val repository = projectRepository
-        val scheduler = projectTaskScheduler
-        if (repository == null || scheduler == null) {
-            setError(
-                EditorMessage(R.string.error_persistence_load_unavailable),
-                null
-            )
-            return
-        }
-        if (loadingProject || uiClosed) return
-        loadingProject = true
-        writeGuard.invalidate()
-        clearLatestAutosave()
-        val requestSubstitution = substitutionGeneration.get()
-        update { it.copy(isLoadingProject = true) }
-        try {
-            scheduler.executeIo {
-                val outcome = try {
-                    Result.success(repository.load())
-                } catch (e: Exception) {
-                    Result.failure(e)
-                }
-                if (uiClosed) return@executeIo
-                scheduler.postMain {
-                    if (!uiClosed) {
-                        applyLoadOutcome(outcome, initial = false, requestSubstitution)
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            loadingProject = false
-            _uiState.value = _uiState.value.copy(
-                isLoadingProject = false,
-                errorMessage = EditorMessage(R.string.error_project_load_failed),
-                errorDetail = e.message ?: "error desconocido"
-            )
-            rescheduleAutosaveIfNeeded()
-        }
-    }
-
-    private fun applyLoadOutcome(
-        outcome: Result<ProjectLoadResult>,
-        initial: Boolean,
-        requestSubstitution: Long
-    ) {
-        if (requestSubstitution != substitutionGeneration.get()) {
-            if (initial) loadingProject = false
-            return
-        }
-        val result = outcome.getOrNull()
-        if (result == null) {
-            val e = outcome.exceptionOrNull()
-            loadingProject = false
-            if (initial) persistedRevision = model.currentRevision()
-            _uiState.value = _uiState.value.copy(
-                isLoadingProject = false,
-                errorMessage = EditorMessage(R.string.error_project_load_failed),
-                errorDetail = e?.message ?: "error desconocido"
-            )
-            if (!initial) rescheduleAutosaveIfNeeded()
-            return
-        }
-        when (result) {
-            ProjectLoadResult.Empty -> {
-                loadingProject = false
-                if (initial) {
-                    persistedRevision = model.currentRevision()
-                    activeProjectId = null
-                    _uiState.value = _uiState.value.copy(isLoadingProject = false)
-                } else {
-                    _uiState.value = _uiState.value.copy(
-                        isLoadingProject = false,
-                        statusMessage = EditorMessage(R.string.status_no_saved_project),
-                        errorMessage = null,
-                        errorDetail = null
-                    )
-                    rescheduleAutosaveIfNeeded()
-                }
-            }
-            is ProjectLoadResult.Failure -> {
-                loadingProject = false
-                val detail = formatLoadFailure(result)
-                if (initial) persistedRevision = model.currentRevision()
-                _uiState.value = _uiState.value.copy(
-                    isLoadingProject = false,
-                    errorMessage = EditorMessage(R.string.error_project_load_failed),
-                    errorDetail = detail
-                )
-                if (!initial) rescheduleAutosaveIfNeeded()
-            }
-            is ProjectLoadResult.Success -> {
-                try {
-                    replaceModelElements(result.plan.elements)
-                } catch (e: Exception) {
-                    loadingProject = false
-                    if (initial) persistedRevision = model.currentRevision()
-                    _uiState.value = _uiState.value.copy(
-                        isLoadingProject = false,
-                        errorMessage = EditorMessage(R.string.error_project_apply_failed),
-                        errorDetail = e.message ?: "error desconocido"
-                    )
-                    if (!initial) rescheduleAutosaveIfNeeded()
-                    return
-                }
-                substitutionGeneration.incrementAndGet()
-                clearLatestAutosave()
-                history.clear()
-                history.bind(model.currentRevision())
-                selectionBeforeTool = Selection.None
-                vertexDragExcludedIds = emptySet()
-                val snapshot = model.snapshot()
-                val revision = model.currentRevision()
-                val joined = resolveJoined(model) ?: WallJoinSnapshot(
-                    snapshot = snapshot,
-                    revision = revision,
-                    result = wallJoinCache.resolve(snapshot, revision)
-                )
-                activeProjectId = result.plan.projectId
-                persistedRevision = joined.revision
-                pendingSaveCount = 0
-                loadingProject = false
-                autosaveErrorMessage = null
-                autosaveErrorDetail = null
-                val base = _uiState.value.clearedDraft()
-                _uiState.value = base.copy(
-                    selection = Selection.None,
-                    roomListings = FloorPlan.roomListings(joined.snapshot),
-                    unresolvedDimensionIds = DimensionValidation.unresolvedIds(joined.snapshot),
-                    planSnapshot = joined.snapshot,
-                    planRevision = joined.revision,
-                    wallJoinResult = joined.result,
-                    canUndo = history.canUndo,
-                    canRedo = history.canRedo,
-                    undoLabel = history.undoLabel,
-                    redoLabel = history.redoLabel,
-                    dragVertexId = null,
-                    dragPreviewPosition = null,
-                    snapCandidate = null,
-                    previewIntersections = emptyList(),
-                    measureStart = null,
-                    measureEnd = null,
-                    projectName = result.plan.projectName,
-                    lastSavedAtEpochMs = result.plan.savedAtEpochMs,
-                    hasUnsavedChanges = false,
-                    isLoadingProject = false,
-                    isSavingProject = false,
-                    statusMessage = buildLoadStatusMessage(result),
-                    errorMessage = null,
-                    errorDetail = null
-                )
-            }
-        }
-    }
-
     private fun rescheduleAutosaveIfNeeded() {
         if (!hasPersistence || loadingProject || uiClosed) return
         val state = _uiState.value
+        if (state.isHomeVisible || activeRepository == null) return
         val revision = model.currentRevision()
         if (state.hasUnsavedChanges && persistedRevision != revision) {
             scheduleAutosave(state.projectName, model.snapshot(), revision)
@@ -632,9 +951,9 @@ class EditorViewModel(
         elements: Map<GeometryId, GeometryElement>,
         revision: Long
     ) {
-        val repository = projectRepository ?: return
+        val repository = activeRepository ?: return
         val scheduler = projectTaskScheduler ?: return
-        if (loadingProject || uiClosed) return
+        if (loadingProject || uiClosed || _uiState.value.isHomeVisible) return
         val request = AutosaveRequest(
             autosaveGeneration = writeGuard.current(),
             substitutionGeneration = substitutionGeneration.get(),
@@ -684,11 +1003,15 @@ class EditorViewModel(
             if (currentState.errorMessage == null) {
                 _uiState.value = currentState.copy(
                     hasUnsavedChanges = true,
+                    hasUncommittedChanges = true,
                     errorMessage = message,
                     errorDetail = detail
                 )
             } else {
-                _uiState.value = currentState.copy(hasUnsavedChanges = true)
+                _uiState.value = currentState.copy(
+                    hasUnsavedChanges = true,
+                    hasUncommittedChanges = true
+                )
             }
         }
     }
@@ -727,6 +1050,10 @@ class EditorViewModel(
                     currentState.lastSavedAtEpochMs
                 },
                 hasUnsavedChanges = model.currentRevision() != persistedRevision,
+                // El autoguardado protege la edición, pero no sustituye al
+                // guardado principal: antes de cambiar de proyecto se ofrece guardar.
+                hasUncommittedChanges = currentState.hasUncommittedChanges ||
+                    model.currentRevision() != persistedRevision,
                 errorMessage = if (clearError) null else currentState.errorMessage,
                 errorDetail = if (clearError) null else currentState.errorDetail
             )
@@ -740,11 +1067,15 @@ class EditorViewModel(
             _uiState.value = if (currentState.errorMessage == null) {
                 currentState.copy(
                     hasUnsavedChanges = true,
+                    hasUncommittedChanges = true,
                     errorMessage = message,
                     errorDetail = detail
                 )
             } else {
-                currentState.copy(hasUnsavedChanges = true)
+                currentState.copy(
+                    hasUnsavedChanges = true,
+                    hasUncommittedChanges = true
+                )
             }
         }
     }
@@ -765,13 +1096,16 @@ class EditorViewModel(
             autosaveErrorMessage = null
             autosaveErrorDetail = null
             val currentState = _uiState.value
+            val modelRevision = model.currentRevision()
+            val hasUnsaved = modelRevision != persistedRevision
             _uiState.value = currentState.copy(
                 lastSavedAtEpochMs = if (shouldAdvance) {
                     saved.savedAtEpochMs
                 } else {
                     currentState.lastSavedAtEpochMs
                 },
-                hasUnsavedChanges = model.currentRevision() != persistedRevision,
+                hasUnsavedChanges = hasUnsaved,
+                hasUncommittedChanges = hasUnsaved,
                 isSavingProject = isSaving,
                 statusMessage = EditorMessage(R.string.status_project_saved),
                 errorMessage = null,
@@ -781,6 +1115,7 @@ class EditorViewModel(
             val e = outcome.exceptionOrNull()
             _uiState.value = _uiState.value.copy(
                 hasUnsavedChanges = true,
+                hasUncommittedChanges = true,
                 isSavingProject = isSaving,
                 errorMessage = EditorMessage(R.string.error_project_save_failed),
                 errorDetail = e?.message ?: "error desconocido"
@@ -799,6 +1134,26 @@ class EditorViewModel(
         is EditorIntent.Pan,
         is EditorIntent.Zoom,
         is EditorIntent.SetGrid,
+        is EditorIntent.SetDensity,
+        EditorIntent.ClearMessages -> true
+        else -> false
+    }
+
+    private fun isAllowedWhileProjectHome(intent: EditorIntent): Boolean = when (intent) {
+        EditorIntent.RefreshProjects,
+        is EditorIntent.RequestOpenProject,
+        is EditorIntent.RequestCreateProject,
+        is EditorIntent.ReportError,
+        is EditorIntent.SetDensity,
+        EditorIntent.ClearMessages -> true
+        else -> false
+    }
+
+    private fun isAllowedWhilePendingProjectAction(intent: EditorIntent): Boolean = when (intent) {
+        EditorIntent.ConfirmPendingProjectAction,
+        EditorIntent.DiscardPendingProjectAction,
+        EditorIntent.CancelPendingProjectAction,
+        is EditorIntent.ReportError,
         is EditorIntent.SetDensity,
         EditorIntent.ClearMessages -> true
         else -> false
@@ -2805,6 +3160,36 @@ class EditorViewModel(
             )
         }
     }
+}
+
+private data class SavedOldState(
+    val revision: Long,
+    val savedAtEpochMs: Long
+)
+
+private sealed interface ProjectSwitchOutcome {
+    data class OpenSuccess(
+        val repository: ProjectRepository,
+        val projectKey: String,
+        val result: ProjectLoadResult.Success,
+        val savedOld: SavedOldState?
+    ) : ProjectSwitchOutcome
+
+    data class CreateSuccess(
+        val repository: ProjectRepository,
+        val projectKey: String,
+        val projectId: String,
+        val projectName: String,
+        val savedAtEpochMs: Long,
+        val savedOld: SavedOldState?
+    ) : ProjectSwitchOutcome
+
+    data class Failure(
+        val message: EditorMessage,
+        val detail: String?,
+        val savedOld: SavedOldState?,
+        val saveFailed: Boolean = false
+    ) : ProjectSwitchOutcome
 }
 
 private data class AutosaveRequest(

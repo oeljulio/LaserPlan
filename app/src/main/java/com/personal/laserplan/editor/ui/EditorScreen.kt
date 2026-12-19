@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -151,7 +153,14 @@ fun EditorRoute(viewModel: EditorViewModel) {
     LaunchedEffect(density) {
         onIntent(EditorIntent.SetDensity(density.toDouble()))
     }
-    EditorScreen(state = state, onIntent = onIntent)
+    if (state.isHomeVisible) {
+        ProjectHomeScreen(state = state, onIntent = onIntent)
+    } else {
+        EditorScreen(state = state, onIntent = onIntent)
+    }
+    if (state.pendingProjectAction != null) {
+        PendingProjectActionDialog(state = state, onIntent = onIntent)
+    }
 }
 
 /**
@@ -177,6 +186,8 @@ fun EditorScreen(
     val wallJoinFallbackBanner = stringResource(R.string.wall_join_fallback_banner)
     var pointerScreen by remember { mutableStateOf<Offset?>(null) }
     var deleteCandidate by remember { mutableStateOf<Selection?>(null) }
+    var showProjectPicker by remember { mutableStateOf(false) }
+    var showNewProjectDialog by remember { mutableStateOf(false) }
     var canvasBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
     var listingOverlayBounds by remember { mutableStateOf<Rect?>(null) }
@@ -337,7 +348,8 @@ fun EditorScreen(
             canRedo = state.canRedo,
             undoLabel = state.undoLabel,
             redoLabel = state.redoLabel,
-            hasUnsavedChanges = state.hasUnsavedChanges,
+            projectName = state.projectName,
+            hasUncommittedChanges = state.hasUncommittedChanges,
             isLoadingProject = state.isLoadingProject,
             isSavingProject = state.isSavingProject,
             gridEnabled = state.gridEnabled,
@@ -346,6 +358,11 @@ fun EditorScreen(
             snapEnabled = state.snapEnabled,
             viewportWidthPx = state.viewport.widthPx,
             viewportHeightPx = state.viewport.heightPx,
+            onRequestLoadProjects = {
+                showProjectPicker = true
+                onIntent(EditorIntent.RefreshProjects)
+            },
+            onRequestNewProject = { showNewProjectDialog = true },
             onIntent = onIntent
         )
 
@@ -1000,6 +1017,26 @@ fun EditorScreen(
             }
         )
     }
+    if (showNewProjectDialog) {
+        NewProjectDialog(
+            isBusy = state.isLoadingProject || state.isSavingProject,
+            onDismiss = { showNewProjectDialog = false },
+            onConfirm = { name ->
+                showNewProjectDialog = false
+                onIntent(EditorIntent.RequestCreateProject(name))
+            }
+        )
+    }
+    if (showProjectPicker) {
+        ProjectPickerDialog(
+            state = state,
+            onDismiss = { showProjectPicker = false },
+            onSelect = { key ->
+                showProjectPicker = false
+                onIntent(EditorIntent.RequestOpenProject(key))
+            }
+        )
+    }
 }
 
 @Suppress("DEPRECATION")
@@ -1133,7 +1170,8 @@ private fun TopBar(
     canRedo: Boolean,
     undoLabel: EditorMessage?,
     redoLabel: EditorMessage?,
-    hasUnsavedChanges: Boolean,
+    projectName: String,
+    hasUncommittedChanges: Boolean,
     isLoadingProject: Boolean,
     isSavingProject: Boolean,
     gridEnabled: Boolean,
@@ -1142,6 +1180,8 @@ private fun TopBar(
     snapEnabled: Boolean,
     viewportWidthPx: Double,
     viewportHeightPx: Double,
+    onRequestLoadProjects: () -> Unit,
+    onRequestNewProject: () -> Unit,
     onIntent: (EditorIntent) -> Unit
 ) {
     var tooltip by remember { mutableStateOf<String?>(null) }
@@ -1155,11 +1195,18 @@ private fun TopBar(
     } else {
         stringResource(R.string.action_redo)
     }
-    val saveLabel = when {
+    var projectMenuExpanded by remember { mutableStateOf(false) }
+    val projectMenuLabel = when {
         isSavingProject -> stringResource(R.string.action_saving_project)
         isLoadingProject -> stringResource(R.string.action_loading_project)
-        hasUnsavedChanges -> stringResource(R.string.action_save_project_unsaved)
-        else -> stringResource(R.string.action_save_project)
+        hasUncommittedChanges -> stringResource(
+            R.string.editor_project_menu_with_name_unsaved,
+            projectName
+        )
+        else -> stringResource(
+            R.string.editor_project_menu_with_name,
+            projectName
+        )
     }
     val zoomOutLabel = stringResource(R.string.editor_zoom_out)
     val zoomInLabel = stringResource(R.string.editor_zoom_in)
@@ -1213,13 +1260,44 @@ private fun TopBar(
                 onClick = { onIntent(EditorIntent.Redo) },
                 onLongPress = { tooltip = redoLabelText }
             )
-            ToolIconButton(
-                symbol = "💾",
-                label = saveLabel,
-                enabled = !isSavingProject && !isLoadingProject,
-                onClick = { onIntent(EditorIntent.SaveProject) },
-                onLongPress = { tooltip = saveLabel }
-            )
+            Box {
+                ToolIconButton(
+                    symbol = "📁",
+                    label = projectMenuLabel,
+                    enabled = !isSavingProject && !isLoadingProject,
+                    onClick = { projectMenuExpanded = true },
+                    onLongPress = { tooltip = projectMenuLabel }
+                )
+                DropdownMenu(
+                    expanded = projectMenuExpanded,
+                    onDismissRequest = { projectMenuExpanded = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_save_project)) },
+                        enabled = !isSavingProject && !isLoadingProject,
+                        onClick = {
+                            projectMenuExpanded = false
+                            onIntent(EditorIntent.SaveProject)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_load_project)) },
+                        enabled = !isSavingProject && !isLoadingProject,
+                        onClick = {
+                            projectMenuExpanded = false
+                            onRequestLoadProjects()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_new_project)) },
+                        enabled = !isSavingProject && !isLoadingProject,
+                        onClick = {
+                            projectMenuExpanded = false
+                            onRequestNewProject()
+                        }
+                    )
+                }
+            }
             Spacer(modifier = Modifier.width(centralGap))
             ToolIconButton(
                 symbol = if (gridEnabled) "▦" else "▢",

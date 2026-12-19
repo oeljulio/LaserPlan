@@ -781,7 +781,7 @@ una mano.
 > (2026-12-19); F5.4 queda aplazada hasta completar la aplicación y no forma
 > parte de F6.
 
-#### F6.1 — Persistencia local y ciclo de proyecto (integrada 2026-12-19, `raw-union-candidate`)
+#### F6.1 — Persistencia local y gestión de proyectos (integrada 2026-12-19, `raw-union-candidate`)
 
 > **Estado:** integración F6.1 publicada en `raw-union-candidate` (commit
 > `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`, F2–F5.2.3) en
@@ -792,7 +792,22 @@ una mano.
 > Verificación local no oficial: `:geometry` 349/349, `:app` no-UI 272/272,
 > compilación UI Compose exit 0. **Validación física Android pendiente; no se
 > declara F6.1 cerrada.**
-> Implementado: esquema JSON v1 estricto propio sin dependencias con
+> **Ampliación de gestión multiproyecto (2026-12-19, mismo worktree):**
+> pantalla inicial LaserPlan (Nuevo proyecto/Cargar proyecto, sin abrir
+> automáticamente el último proyecto), icono único de carpeta en el editor
+> (Guardar/Cargar/Nuevo proyecto), `ProjectLibrary` con un subdirectorio
+> aislado `p-<sha256(projectId)>` por proyecto, listado de solo lectura con
+> identificación y estado de recuperación, creación con `projectId` único y
+> plano inicial, proyecto legado F6.1 en raíz (`legacy`) sin migración
+> destructiva, y protección de cambios pendientes con diálogo Guardar y
+> continuar / Continuar sin guardar / Cancelar antes de cambiar o crear
+> proyecto. La confirmación guarda y cambia en una tarea FIFO; el descarte
+> invalida la puerta de commit y cancela autosaves pendientes/en curso.
+> Verificación local no oficial de la ampliación: `:geometry` 349/349, `:app`
+> no-UI 297/297 y UI/Robolectric `editor.ui` 63/63. CI oficial de esta
+> ampliación pendiente al registrar esta sección; validación física Android
+> pendiente.
+> Implementado base F6.1: esquema JSON v1 estricto propio sin dependencias con
 > `projectId`/`generation`, entidades actuales F2–F5 (relleno, rectángulos,
 > cotas con anclas tipadas, número de habitación), DTOs independientes,
 > validación completa, migraciones explícitas, rechazo seguro de

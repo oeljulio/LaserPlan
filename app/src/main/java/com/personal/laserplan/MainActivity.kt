@@ -15,8 +15,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.editor.presentation.EditorViewModel
 import com.personal.laserplan.editor.ui.EditorRoute
 import com.personal.laserplan.project.AndroidProjectTaskScheduler
-import com.personal.laserplan.project.AtomicFileStorage
-import com.personal.laserplan.project.ProjectRepository
+import com.personal.laserplan.project.ProjectLibrary
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -28,8 +27,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
-        val projectStorage = AtomicFileStorage(File(filesDir, "projects"))
-        val projectRepository = ProjectRepository(projectStorage)
+        val projectLibrary = ProjectLibrary(File(filesDir, "projects"))
 
         val editorViewModel = ViewModelProvider(
             this,
@@ -37,7 +35,7 @@ class MainActivity : ComponentActivity() {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     @Suppress("UNCHECKED_CAST")
                     return EditorViewModel(
-                        projectRepository = projectRepository,
+                        projectLibrary = projectLibrary,
                         projectTaskScheduler = AndroidProjectTaskScheduler()
                     ) as T
                 }

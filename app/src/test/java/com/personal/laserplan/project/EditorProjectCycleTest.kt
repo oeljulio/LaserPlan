@@ -7,6 +7,8 @@ import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
 import com.personal.laserplan.editor.presentation.EditorViewModel
+import com.personal.laserplan.editor.presentation.PendingProjectAction
+import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionOrientation
 import com.personal.laserplan.geometry.DimensionPlan
@@ -33,21 +35,20 @@ import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 class EditorProjectCycleTest {
 
     private lateinit var directory: File
-    private lateinit var storage: AtomicFileStorage
     private var now: Long = 1_000L
+    private var nextId: Int = 0
 
     @Before
     fun setUp() {
         directory = Files.createTempDirectory("laserplan-editor-cycle-test").toFile()
-        storage = AtomicFileStorage(directory)
         now = 1_000L
+        nextId = 0
     }
 
     @After
@@ -55,17 +56,26 @@ class EditorProjectCycleTest {
         directory.deleteRecursively()
     }
 
-    private fun repository(backing: ProjectStorage = storage) =
-        ProjectRepository(backing, clock = { now++ })
+    private fun library(
+        storageFactory: (File) -> ProjectStorage = { AtomicFileStorage(it) },
+        clock: () -> Long = { now++ }
+    ) = ProjectLibrary(
+        rootDirectory = directory,
+        clock = clock,
+        projectIdGenerator = { "id-${++nextId}" },
+        storageFactory = storageFactory
+    )
 
     private fun viewModel(
-        repo: ProjectRepository,
+        lib: ProjectLibrary,
         scheduler: ProjectTaskScheduler = DirectProjectTaskScheduler()
     ) = EditorViewModel(
         model = GeometryModel(),
-        projectRepository = repo,
+        projectLibrary = lib,
         projectTaskScheduler = scheduler
     )
+
+    private fun storage(key: String) = AtomicFileStorage(File(directory, key))
 
     private fun plan(offsetX: Double): GeometryModel {
         val model = GeometryModel()
@@ -96,7 +106,9 @@ class EditorProjectCycleTest {
 
     private fun statusContains(vm: EditorViewModel, resId: Int): Boolean =
         messageContainsRes(state(vm).statusMessage, resId)
+
     private fun send(vm: EditorViewModel, intent: EditorIntent) = vm.onIntent(intent)
+
     private fun screen(vm: EditorViewModel, x: Double, y: Double) =
         state(vm).viewport.worldToScreen(Point2D(x, y))
 
@@ -130,426 +142,109 @@ class EditorProjectCycleTest {
         if (expectNoError) assertNull(state(vm).errorMessage)
     }
 
-    @Test
-    fun cargaInicialRecuperaProyectoGuardado() {
-        val repo = repository()
-        val model = plan(0.0)
-        val expected = model.snapshot()
-        repo.save("Obra", expected)
-        val vm = viewModel(repo)
-
-        assertEquals(expected, state(vm).planSnapshot)
-        assertEquals("Obra", state(vm).projectName)
-        assertEquals(1_000L, state(vm).lastSavedAtEpochMs)
-        assertFalse(state(vm).hasUnsavedChanges)
-        assertFalse(state(vm).canUndo)
-        assertFalse(state(vm).canRedo)
-        assertEquals(R.string.status_project_loaded, state(vm).statusMessage?.resId)
-        assertNull(state(vm).errorMessage)
+    private fun createAndDrain(
+        vm: EditorViewModel,
+        scheduler: QueuedProjectTaskScheduler,
+        name: String
+    ) {
+        send(vm, EditorIntent.RequestCreateProject(name))
+        scheduler.drain()
     }
 
-    @Test
-    fun autosaveTrasEdicionSeRecuperaTrasCierreSinGuardadoManual() {
-        val repo = repository()
-        val vm = viewModel(repo)
-        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
-
-        val expected = state(vm).planSnapshot
-        assertTrue(expected.values.any { it is WallElement })
-        assertTrue(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-        assertFalse(storage.exists(ProjectRepository.MAIN_FILE_NAME))
-        assertFalse(state(vm).hasUnsavedChanges)
-        assertNotNull(state(vm).lastSavedAtEpochMs)
-
-        // Nueva sesión equivalente tras cierre: recupera el autoguardado.
-        val vm2 = viewModel(repo)
-        assertEquals(expected, state(vm2).planSnapshot)
-        assertFalse(state(vm2).canUndo)
-        assertFalse(state(vm2).canRedo)
-        assertTrue(statusContains(vm2, R.string.status_autosave_recovered))
-        assertNull(state(vm2).errorMessage)
+    private fun openAndDrain(
+        vm: EditorViewModel,
+        scheduler: QueuedProjectTaskScheduler,
+        key: String
+    ) {
+        send(vm, EditorIntent.RequestOpenProject(key))
+        scheduler.drain()
     }
 
-    @Test
-    fun guardadoManualPorIntentYRecargaEnNuevaSesion() {
-        val repo = repository()
-        val vm = viewModel(repo)
-        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
-        assertTrue(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-
-        send(vm, EditorIntent.SaveProject)
-        assertNull(state(vm).errorMessage)
-        assertEquals(R.string.status_project_saved, state(vm).statusMessage?.resId)
-        assertFalse(state(vm).hasUnsavedChanges)
-        assertTrue(storage.exists(ProjectRepository.MAIN_FILE_NAME))
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-
-        val expected = state(vm).planSnapshot
-        val vm2 = viewModel(repo)
-        assertEquals(expected, state(vm2).planSnapshot)
-        assertEquals("Proyecto", state(vm2).projectName)
-        assertEquals(R.string.status_project_loaded, state(vm2).statusMessage?.resId)
-        assertFalse(state(vm2).hasUnsavedChanges)
+    private fun clearViewModel(vm: EditorViewModel) {
+        val method = EditorViewModel::class.java.getDeclaredMethod("onCleared")
+        method.isAccessible = true
+        method.invoke(vm)
     }
 
-    @Test
-    fun cargaSustituyeProyectoYReseteaHistorialSeleccionYBorrador() {
-        val repo = repository()
-        val planA = plan(0.0)
-        repo.save("A", planA.snapshot())
-        val vm = viewModel(repo)
-        val vmRevisionBefore = state(vm).planRevision
-
-        // Edición que genera historial y estado transitorio.
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        assertTrue(state(vm).canUndo)
-        send(vm, EditorIntent.SetMode(EditorMode.WALL))
-        send(vm, EditorIntent.Tap(screen(vm, 3000.0, 3000.0)))
-        assertTrue(state(vm).isDraftActive)
-        val wallId = state(vm).planSnapshot.values.filterIsInstance<WallElement>().first().id
-        send(vm, EditorIntent.SetSelection(Selection.Wall(wallId)))
-        assertTrue(state(vm).selection is Selection.Wall)
-
-        // Nuevo proyecto B guardado en el repositorio.
-        val planB = plan(2000.0)
-        val snapshotB = planB.snapshot()
-        repo.save("B", snapshotB)
-
-        send(vm, EditorIntent.LoadProject)
-        assertNull(state(vm).errorMessage)
-        assertEquals(snapshotB, state(vm).planSnapshot)
-        assertEquals("B", state(vm).projectName)
-        assertEquals(Selection.None, state(vm).selection)
-        assertFalse(state(vm).isDraftActive)
-        assertNull(state(vm).dragVertexId)
-        assertNull(state(vm).measureStart)
-        assertFalse(state(vm).canUndo)
-        assertFalse(state(vm).canRedo)
-        assertNotEquals(vmRevisionBefore, state(vm).planRevision)
-        assertNotNull(state(vm).wallJoinResult)
-        assertTrue(statusContains(vm, R.string.status_project_loaded))
-
-        // El historial anterior no puede deshacer sobre el proyecto nuevo.
-        send(vm, EditorIntent.Undo)
-        assertNotNull(state(vm).errorMessage)
-        assertEquals(snapshotB, state(vm).planSnapshot)
-
-        // Tras cargar, nuevas ediciones vuelven a registrar historial válido.
-        send(vm, EditorIntent.ClearMessages)
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        assertTrue(state(vm).canUndo)
-        send(vm, EditorIntent.Undo)
-        assertEquals(snapshotB, state(vm).planSnapshot)
+    private fun latestAutosaveOf(vm: EditorViewModel): Any? {
+        val field = EditorViewModel::class.java.getDeclaredField("latestAutosave")
+        field.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val ref = field.get(vm) as AtomicReference<Any?>
+        return ref.get()
     }
 
-    @Test
-    fun falloCargaNoAlteraEstadoActivoNiDestruyeFicheros() {
-        val repo = repository()
-        repo.save("A", plan(0.0).snapshot())
-        val vm = viewModel(repo)
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        val wallId = state(vm).planSnapshot.values.filterIsInstance<WallElement>().first().id
-        send(vm, EditorIntent.SetSelection(Selection.Wall(wallId)))
-        val snapshotBefore = state(vm).planSnapshot
-        val selectionBefore = state(vm).selection
-        val canUndoBefore = state(vm).canUndo
+    private class StorageControl {
+        var targetKey: String? = null
+        var failMainWrite: Boolean = false
+        var failAutosaveWrite: Boolean = false
+        var blockAutosave: Boolean = false
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
 
-        val corruptMain = "main-corrupto".toByteArray(Charsets.UTF_8)
-        val corruptBackup = "backup-corrupto".toByteArray(Charsets.UTF_8)
-        val corruptAuto = "auto-corrupto".toByteArray(Charsets.UTF_8)
-        storage.writeAtomic(ProjectRepository.MAIN_FILE_NAME, corruptMain)
-        storage.writeAtomic(ProjectRepository.BACKUP_FILE_NAME, corruptBackup)
-        storage.writeAtomic(ProjectRepository.AUTOSAVE_FILE_NAME, corruptAuto)
-
-        send(vm, EditorIntent.LoadProject)
-        assertNotNull(state(vm).errorMessage)
-        assertEquals(snapshotBefore, state(vm).planSnapshot)
-        assertEquals(selectionBefore, state(vm).selection)
-        assertEquals(canUndoBefore, state(vm).canUndo)
-        assertArrayEquals(corruptMain, storage.read(ProjectRepository.MAIN_FILE_NAME))
-        assertArrayEquals(corruptBackup, storage.read(ProjectRepository.BACKUP_FILE_NAME))
-        assertArrayEquals(corruptAuto, storage.read(ProjectRepository.AUTOSAVE_FILE_NAME))
-    }
-
-    @Test
-    fun cargaInicialFallidaNoLanzaExcepcionNiModificaFicheros() {
-        val corruptMain = "main-roto".toByteArray(Charsets.UTF_8)
-        val corruptBackup = "backup-roto".toByteArray(Charsets.UTF_8)
-        val corruptAuto = "auto-roto".toByteArray(Charsets.UTF_8)
-        storage.writeAtomic(ProjectRepository.MAIN_FILE_NAME, corruptMain)
-        storage.writeAtomic(ProjectRepository.BACKUP_FILE_NAME, corruptBackup)
-        storage.writeAtomic(ProjectRepository.AUTOSAVE_FILE_NAME, corruptAuto)
-
-        val repo = repository()
-        val vm = viewModel(repo)
-        assertTrue(state(vm).planSnapshot.isEmpty())
-        assertNotNull(state(vm).errorMessage)
-        assertFalse(state(vm).canUndo)
-        assertArrayEquals(corruptMain, storage.read(ProjectRepository.MAIN_FILE_NAME))
-        assertArrayEquals(corruptBackup, storage.read(ProjectRepository.BACKUP_FILE_NAME))
-        assertArrayEquals(corruptAuto, storage.read(ProjectRepository.AUTOSAVE_FILE_NAME))
-    }
-
-    @Test
-    fun falloAutosaveMantieneEdicionActivaYMarcaCambiosSinGuardar() {
-        val failingStorage = object : ProjectStorage {
-            override fun read(name: String): ByteArray? = storage.read(name)
-            override fun writeAtomic(name: String, data: ByteArray) {
-                if (name == ProjectRepository.AUTOSAVE_FILE_NAME) {
-                    throw ProjectStorageException("Fallo de autoguardado simulado")
+        fun factory(): (File) -> ProjectStorage = { dir ->
+            val delegate = AtomicFileStorage(dir)
+            object : ProjectStorage {
+                override fun read(name: String): ByteArray? = delegate.read(name)
+                override fun writeAtomic(name: String, data: ByteArray) {
+                    if (dir.name == targetKey && failMainWrite &&
+                        name == ProjectRepository.MAIN_FILE_NAME
+                    ) {
+                        throw ProjectStorageException("Fallo de escritura principal simulado")
+                    }
+                    if (dir.name == targetKey && failAutosaveWrite &&
+                        name == ProjectRepository.AUTOSAVE_FILE_NAME
+                    ) {
+                        throw ProjectStorageException("Fallo de autoguardado simulado")
+                    }
+                    delegate.writeAtomic(name, data)
                 }
-                storage.writeAtomic(name, data)
-            }
-            override fun delete(name: String) = storage.delete(name)
-            override fun exists(name: String) = storage.exists(name)
-        }
-        val repo = repository(failingStorage)
-        val vm = viewModel(repo)
-        drawCircle(vm, 500.0, 500.0, 100.0, expectNoError = false)
-        assertNotNull(state(vm).errorMessage)
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertTrue(state(vm).planSnapshot.isNotEmpty())
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-        // El guardado manual posterior sí puede persistir el modelo activo.
-        send(vm, EditorIntent.SaveProject)
-        assertNull(state(vm).errorMessage)
-        assertFalse(state(vm).hasUnsavedChanges)
-        assertTrue(storage.exists(ProjectRepository.MAIN_FILE_NAME))
-    }
 
-    @Test
-    fun falloGuardadoNoDestruyeUltimoGuardadoValidoNiPierdeEdicionActiva() {
-        val failMain = booleanArrayOf(false)
-        val failingStorage = object : ProjectStorage {
-            override fun read(name: String): ByteArray? = storage.read(name)
-            override fun writeAtomic(name: String, data: ByteArray) {
-                if (failMain[0] && name == ProjectRepository.MAIN_FILE_NAME) {
-                    throw ProjectStorageException("Fallo de guardado simulado")
+                override fun writeAtomicGuarded(
+                    name: String,
+                    data: ByteArray,
+                    gate: AtomicCommitGate
+                ): Boolean {
+                    if (dir.name == targetKey && failMainWrite &&
+                        name == ProjectRepository.MAIN_FILE_NAME
+                    ) {
+                        throw ProjectStorageException("Fallo de escritura principal simulado")
+                    }
+                    if (dir.name == targetKey && failAutosaveWrite &&
+                        name == ProjectRepository.AUTOSAVE_FILE_NAME
+                    ) {
+                        throw ProjectStorageException("Fallo de autoguardado simulado")
+                    }
+                    if (dir.name == targetKey && blockAutosave &&
+                        name == ProjectRepository.AUTOSAVE_FILE_NAME
+                    ) {
+                        entered.countDown()
+                        check(release.await(5, TimeUnit.SECONDS)) {
+                            "Timeout esperando liberación de autosave bloqueado"
+                        }
+                    }
+                    return delegate.writeAtomicGuarded(name, data, gate)
                 }
-                storage.writeAtomic(name, data)
+
+                override fun delete(name: String) = delegate.delete(name)
+                override fun exists(name: String): Boolean = delegate.exists(name)
             }
-            override fun delete(name: String) = storage.delete(name)
-            override fun exists(name: String) = storage.exists(name)
         }
-        val repo = repository(failingStorage)
-        val vm = viewModel(repo)
-        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
-        send(vm, EditorIntent.SaveProject)
-        assertNull(state(vm).errorMessage)
-        val savedMainBytes = storage.read(ProjectRepository.MAIN_FILE_NAME)!!
-        val snapshotAtSave = state(vm).planSnapshot
-
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        val editedSnapshot = state(vm).planSnapshot
-        failMain[0] = true
-        send(vm, EditorIntent.SaveProject)
-        assertNotNull(state(vm).errorMessage)
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertEquals(editedSnapshot, state(vm).planSnapshot)
-
-        // El guardado manual anterior permanece byte a byte intacto.
-        assertArrayEquals(savedMainBytes, storage.read(ProjectRepository.MAIN_FILE_NAME))
-        storage.delete(ProjectRepository.AUTOSAVE_FILE_NAME)
-        val loaded = repo.load() as ProjectLoadResult.Success
-        assertEquals(snapshotAtSave, loaded.plan.elements)
-    }
-    @Test
-    fun proyectoNoEjecutaIoEnElHiloLlamador() {
-        val repo = repository()
-        val planA = plan(0.0)
-        val snapshotA = planA.snapshot()
-        repo.save("A", snapshotA)
-
-        val scheduler = QueuedProjectTaskScheduler()
-        val vm = viewModel(repo, scheduler)
-        // La carga inicial está planificada pero no se ha ejecutado en el constructor.
-        assertTrue(state(vm).isLoadingProject)
-        assertTrue(state(vm).planSnapshot.isEmpty())
-        assertEquals(1, scheduler.pendingIo)
-
-        scheduler.drain()
-        assertFalse(state(vm).isLoadingProject)
-        assertEquals(snapshotA, state(vm).planSnapshot)
-        assertEquals("A", state(vm).projectName)
-
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertEquals(1, scheduler.pendingIo)
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-
-        scheduler.drain()
-        assertFalse(state(vm).hasUnsavedChanges)
-        assertTrue(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-
-        send(vm, EditorIntent.SaveProject)
-        assertTrue(state(vm).isSavingProject)
-        assertEquals(1, scheduler.pendingIo)
-        scheduler.drain()
-        assertFalse(state(vm).isSavingProject)
-        assertEquals(R.string.status_project_saved, state(vm).statusMessage?.resId)
     }
 
-    @Test
-    fun edicionDuranteCargaInicialSeIgnoraHastaAplicarProyecto() {
-        val repo = repository()
-        val planA = plan(0.0)
-        val snapshotA = planA.snapshot()
-        repo.save("A", snapshotA)
+    private class FailOnDemandScheduler : ProjectTaskScheduler {
+        private val delegate = DirectProjectTaskScheduler()
+        var fail: Boolean = false
 
-        val scheduler = QueuedProjectTaskScheduler()
-        val vm = viewModel(repo, scheduler)
-        assertTrue(state(vm).isLoadingProject)
+        override fun executeIo(task: () -> Unit) {
+            if (fail) throw RejectedExecutionException("Fallo de scheduler simulado")
+            delegate.executeIo(task)
+        }
 
-        // Intentos de edición y guardado mientras la carga está en curso.
-        send(vm, EditorIntent.SetCanvasSize(1000.0, 1000.0))
-        send(vm, EditorIntent.SetMode(EditorMode.RECTANGLE))
-        send(vm, EditorIntent.DragStart(screen(vm, 100.0, 100.0)))
-        send(vm, EditorIntent.DragMove(screen(vm, 500.0, 500.0)))
-        send(vm, EditorIntent.DragEnd)
-        send(vm, EditorIntent.SaveProject)
-        assertTrue(state(vm).planSnapshot.isEmpty())
-        assertFalse(storage.exists(ProjectRepository.MAIN_FILE_NAME + ".tmp"))
-        assertEquals(1, scheduler.pendingIo)
-
-        scheduler.drain()
-        assertFalse(state(vm).isLoadingProject)
-        assertEquals(snapshotA, state(vm).planSnapshot)
-        assertEquals("A", state(vm).projectName)
-        assertFalse(state(vm).canUndo)
-        assertFalse(state(vm).canRedo)
-        assertEquals(Selection.None, state(vm).selection)
-    }
-
-    @Test
-    fun autosaveCoalescidoYOrdenadoAlrededorDeGuardadoManual() {
-        val repo = repository()
-        val scheduler = QueuedProjectTaskScheduler()
-        val vm = viewModel(repo, scheduler)
-        scheduler.drain()
-
-        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
-        val snapshotA = state(vm).planSnapshot
-        assertEquals(1, scheduler.pendingIo)
-        // Guardado manual de A.
-        send(vm, EditorIntent.SaveProject)
-        assertTrue(state(vm).isSavingProject)
-        // Edición posterior B antes de que se ejecute la cola.
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        val snapshotB = state(vm).planSnapshot
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertEquals(3, scheduler.pendingIo)
-
-        // 1) El autoguardado de A se descarta porque B ya lo reemplazó.
-        assertTrue(scheduler.runNextIo())
-        assertEquals(0, scheduler.pendingMain)
-        // 2) Se guarda manualmente A en el principal.
-        assertTrue(scheduler.runNextIo())
-        assertTrue(storage.exists(ProjectRepository.MAIN_FILE_NAME))
-        assertTrue(scheduler.runNextMain())
-        assertEquals(R.string.status_project_saved, state(vm).statusMessage?.resId)
-        assertFalse(state(vm).isSavingProject)
-        // Al existir una edición posterior B, el estado sigue sucio.
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertEquals(snapshotB, state(vm).planSnapshot)
-
-        // 3) El autoguardado de B se escribe después del guardado manual.
-        assertTrue(scheduler.runNextIo())
-        assertTrue(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-        assertTrue(scheduler.runNextMain())
-        assertFalse(state(vm).hasUnsavedChanges)
-        assertEquals(snapshotB, state(vm).planSnapshot)
-
-        val recovered = viewModel(repo)
-        assertEquals(snapshotB, state(recovered).planSnapshot)
-        assertTrue(statusContains(recovered, R.string.status_autosave_recovered))
-        // El principal conserva exactamente A.
-        storage.delete(ProjectRepository.AUTOSAVE_FILE_NAME)
-        val mainOnly = viewModel(repo)
-        assertEquals(snapshotA, state(mainOnly).planSnapshot)
-        assertEquals(R.string.status_project_loaded, state(mainOnly).statusMessage?.resId)
-    }
-
-    @Test
-    fun autosavePendienteNoSobrescribeProyectoNuevoTrasCargar() {
-        val repo = repository()
-        val planB = plan(0.0)
-        val snapshotB = planB.snapshot()
-        repo.save("B", snapshotB)
-
-        val scheduler = QueuedProjectTaskScheduler()
-        val vm = viewModel(repo, scheduler)
-        scheduler.drain()
-        assertEquals(snapshotB, state(vm).planSnapshot)
-
-        // Edición de B con autoguardado pendiente (aún no ejecutado).
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        val editedB = state(vm).planSnapshot
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertEquals(1, scheduler.pendingIo)
-
-        // Un proyecto nuevo C se guarda como principal y se solicita cargarlo.
-        val planC = plan(4000.0)
-        val snapshotC = planC.snapshot()
-        repo.save("C", snapshotC)
-        send(vm, EditorIntent.LoadProject)
-        assertTrue(state(vm).isLoadingProject)
-
-        scheduler.drain()
-
-        assertFalse(state(vm).isLoadingProject)
-        assertEquals(snapshotC, state(vm).planSnapshot)
-        assertEquals("C", state(vm).projectName)
-        assertEquals(Selection.None, state(vm).selection)
-        assertFalse(state(vm).canUndo)
-        assertFalse(state(vm).canRedo)
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-
-        // El autoguardado pendiente de B nunca llegó al disco ni sustituye a C.
-        val loaded = repo.load() as ProjectLoadResult.Success
-        assertEquals(ProjectSource.MAIN, loaded.source)
-        assertEquals(snapshotC, loaded.plan.elements)
-
-        // Nuevas ediciones de C se autoguardan como C, no como B.
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        scheduler.drain()
-        val expectedC = state(vm).planSnapshot
-        assertNotEquals(editedB, expectedC)
-        val reloaded = viewModel(repo)
-        assertEquals(expectedC, state(reloaded).planSnapshot)
-        assertEquals("C", state(reloaded).projectName)
-    }
-
-    @Test
-    fun cargaFallidaNoAlteraProyectoActivoYReintentaAutosavePendiente() {
-        val repo = repository()
-        val snapshotA = plan(0.0).snapshot()
-        repo.save("A", snapshotA)
-
-        val scheduler = QueuedProjectTaskScheduler()
-        val vm = viewModel(repo, scheduler)
-        scheduler.drain()
-
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        val editedSnapshot = state(vm).planSnapshot
-        assertTrue(state(vm).hasUnsavedChanges)
-
-        val corruptMain = "main-roto".toByteArray(Charsets.UTF_8)
-        val corruptBackup = "backup-roto".toByteArray(Charsets.UTF_8)
-        storage.writeAtomic(ProjectRepository.MAIN_FILE_NAME, corruptMain)
-        storage.writeAtomic(ProjectRepository.BACKUP_FILE_NAME, corruptBackup)
-
-        send(vm, EditorIntent.LoadProject)
-        scheduler.drain()
-
-        assertFalse(state(vm).isLoadingProject)
-        assertNotNull(state(vm).errorMessage)
-        assertEquals(editedSnapshot, state(vm).planSnapshot)
-        assertArrayEquals(corruptMain, storage.read(ProjectRepository.MAIN_FILE_NAME))
-        assertArrayEquals(corruptBackup, storage.read(ProjectRepository.BACKUP_FILE_NAME))
-        // El autoguardado pendiente se reintentó para no perder la edición activa.
-        val recovered = viewModel(repo)
-        assertEquals(editedSnapshot, state(recovered).planSnapshot)
-        assertTrue(statusContains(recovered, R.string.status_autosave_recovered))
+        override fun postMain(task: () -> Unit) = delegate.postMain(task)
+        override fun close() {
+            fail = true
+        }
     }
 
     private fun awaitCondition(
@@ -568,64 +263,855 @@ class EditorProjectCycleTest {
         assertTrue(message, condition())
     }
 
-    private fun clearViewModel(vm: EditorViewModel) {
-        val method = EditorViewModel::class.java.getDeclaredMethod("onCleared")
-        method.isAccessible = true
-        method.invoke(vm)
+    // ============================================
+    // Inicio, lista y creación de proyectos
+    // ============================================
+
+    @Test
+    fun inicioMuestraPantallaInicialYNuncaAbreUltimoProyecto() {
+        val lib = library()
+        val saved = lib.createProject("Guardado", plan(0.0).snapshot())
+        val vm = viewModel(lib)
+
+        assertTrue(state(vm).isHomeVisible)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertNull(state(vm).activeProjectKey)
+        assertFalse(state(vm).isLoadingProject)
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).availableProjects.isEmpty())
+
+        // Editar o guardar desde la pantalla inicial se ignora.
+        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
+        send(vm, EditorIntent.SaveProject)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+
+        // Listar proyectos no abre ninguno automáticamente.
+        send(vm, EditorIntent.RefreshProjects)
+        assertEquals(1, state(vm).availableProjects.size)
+        assertEquals(saved.key, state(vm).availableProjects.single().key)
+        assertTrue(state(vm).isHomeVisible)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertNull(state(vm).activeProjectKey)
     }
 
-    private fun latestAutosaveOf(vm: EditorViewModel): Any? {
-        val field = EditorViewModel::class.java.getDeclaredField("latestAutosave")
-        field.isAccessible = true
-        @Suppress("UNCHECKED_CAST")
-        val ref = field.get(vm) as AtomicReference<Any?>
-        return ref.get()
+    @Test
+    fun crearProyectoNuevoDesdeInicioEntraAlEditorYGuardaPrincipal() {
+        val lib = library()
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestCreateProject("Obra nueva"))
+
+        assertFalse(state(vm).isHomeVisible)
+        val key = state(vm).activeProjectKey
+        assertNotNull(key)
+        assertEquals("Obra nueva", state(vm).projectName)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertFalse(state(vm).hasUncommittedChanges)
+        assertEquals(R.string.status_project_created, state(vm).statusMessage?.resId)
+        assertEquals(key, storage(key!!).let { st ->
+            val loaded = ProjectRepository(st, clock = { now }).load() as ProjectLoadResult.Success
+            assertEquals("Obra nueva", loaded.plan.projectName)
+            assertTrue(loaded.plan.elements.isEmpty())
+            assertEquals(ProjectSource.MAIN, loaded.source)
+            key
+        })
+
+        val listed = lib.listProjects().single()
+        assertEquals("Obra nueva", listed.name)
+        assertEquals(key, listed.key)
+
+        // Nueva sesión: vuelve a la pantalla inicial, sin abrir automáticamente.
+        val vm2 = viewModel(lib)
+        assertTrue(state(vm2).isHomeVisible)
+        assertTrue(state(vm2).planSnapshot.isEmpty())
+        send(vm2, EditorIntent.RefreshProjects)
+        assertEquals(1, state(vm2).availableProjects.size)
+        send(vm2, EditorIntent.RequestOpenProject(key))
+        assertFalse(state(vm2).isHomeVisible)
+        assertEquals("Obra nueva", state(vm2).projectName)
+        assertEquals(key, state(vm2).activeProjectKey)
+        assertEquals(R.string.status_project_loaded, state(vm2).statusMessage?.resId)
+        assertFalse(state(vm2).hasUncommittedChanges)
     }
 
-    private class BlockingAutosaveGuardStorage(
-        private val delegate: ProjectStorage
-    ) : ProjectStorage {
-        val blockAutosave = AtomicBoolean(false)
-        val entered = CountDownLatch(1)
-        val release = CountDownLatch(1)
+    @Test
+    fun crearProyectoConNombreVacioSeRechazaYNoCreaNada() {
+        val lib = library()
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestCreateProject("   "))
+        assertTrue(state(vm).isHomeVisible)
+        assertEquals(R.string.error_project_name_required, state(vm).errorMessage?.resId)
+        assertTrue(lib.listProjects().isEmpty())
 
-        override fun read(name: String): ByteArray? = delegate.read(name)
-
-        override fun writeAtomic(name: String, data: ByteArray) {
-            delegate.writeAtomic(name, data)
-        }
-
-        override fun writeAtomicGuarded(
-            name: String,
-            data: ByteArray,
-            gate: AtomicCommitGate
-        ): Boolean {
-            if (blockAutosave.get() && name == ProjectRepository.AUTOSAVE_FILE_NAME) {
-                entered.countDown()
-                check(release.await(5, TimeUnit.SECONDS)) {
-                    "Timeout esperando liberación de autosave bloqueado"
-                }
-            }
-            return delegate.writeAtomicGuarded(name, data, gate)
-        }
-
-        override fun delete(name: String) = delegate.delete(name)
-        override fun exists(name: String): Boolean = delegate.exists(name)
+        // También se valida dentro del editor.
+        send(vm, EditorIntent.RequestCreateProject("Válido"))
+        assertFalse(state(vm).isHomeVisible)
+        send(vm, EditorIntent.RequestCreateProject(""))
+        assertEquals(R.string.error_project_name_required, state(vm).errorMessage?.resId)
+        assertEquals("Válido", state(vm).projectName)
+        assertEquals(1, lib.listProjects().size)
     }
 
-    private class FailOnDemandScheduler : ProjectTaskScheduler {
-        private val delegate = DirectProjectTaskScheduler()
-        var fail: Boolean = false
+    @Test
+    fun abrirProyectoExistenteDesdeInicioRecuperaAutosaveYCopia() {
+        val lib = library()
+        val created = lib.createProject("Recuperable", plan(0.0).snapshot())
+        val repo = lib.repositoryFor(created.key)!!
+        val recoveredSnapshot = plan(300.0).snapshot()
+        repo.autosave("Recuperable", recoveredSnapshot, projectId = created.projectId)
 
-        override fun executeIo(task: () -> Unit) {
-            if (fail) throw RejectedExecutionException("Fallo de scheduler simulado")
-            delegate.executeIo(task)
-        }
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RefreshProjects)
+        val summary = state(vm).availableProjects.single()
+        assertEquals(ProjectSource.AUTOSAVE, summary.source)
+        assertTrue(state(vm).isHomeVisible)
 
-        override fun postMain(task: () -> Unit) = delegate.postMain(task)
-        override fun close() {
-            fail = true
+        send(vm, EditorIntent.RequestOpenProject(created.key))
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals(recoveredSnapshot, state(vm).planSnapshot)
+        assertEquals(created.key, state(vm).activeProjectKey)
+        assertTrue(statusContains(vm, R.string.status_autosave_recovered))
+        // Un proyecto recuperado de autosave tiene cambios no confirmados en principal.
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+
+        // Copia de seguridad: principal corrupto y copia válida anterior.
+        val backupProject = lib.createProject("Copia", plan(0.0).snapshot())
+        val backupRepo = lib.repositoryFor(backupProject.key)!!
+        val backupV2 = plan(500.0).snapshot()
+        now = 5_000L
+        backupRepo.save("Copia v2", backupV2, projectId = backupProject.projectId)
+        now = 6_000L
+        backupRepo.save("Copia v3", plan(900.0).snapshot(), projectId = backupProject.projectId)
+        val backupStorage = storage(backupProject.key)
+        backupStorage.writeAtomic(
+            ProjectRepository.MAIN_FILE_NAME,
+            "principal-corrupto".toByteArray(Charsets.UTF_8)
+        )
+        val vm2 = viewModel(lib)
+        send(vm2, EditorIntent.RefreshProjects)
+        val backupSummary = state(vm2).availableProjects.first { it.key == backupProject.key }
+        assertEquals(ProjectSource.BACKUP, backupSummary.source)
+        send(vm2, EditorIntent.RequestOpenProject(backupProject.key))
+        assertFalse(state(vm2).isHomeVisible)
+        assertEquals(backupV2, state(vm2).planSnapshot)
+        assertTrue(statusContains(vm2, R.string.status_backup_recovered))
+        assertTrue(state(vm2).hasUncommittedChanges)
+    }
+
+    @Test
+    fun abrirProyectoDanadoDesdeInicioFallaYPermaneceEnInicioSinModificarFicheros() {
+        val lib = library()
+        val bad = lib.createProject("Dañado", plan(0.0).snapshot())
+        val st = storage(bad.key)
+        val corrupt = "roto".toByteArray(Charsets.UTF_8)
+        for (name in listOf(
+            ProjectRepository.MAIN_FILE_NAME,
+            ProjectRepository.BACKUP_FILE_NAME,
+            ProjectRepository.AUTOSAVE_FILE_NAME
+        )) {
+            st.writeAtomic(name, corrupt)
         }
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RefreshProjects)
+        assertFalse(state(vm).availableProjects.single().isValid)
+        send(vm, EditorIntent.RequestOpenProject(bad.key))
+
+        assertTrue(state(vm).isHomeVisible)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertNotNull(state(vm).errorMessage)
+        assertEquals(R.string.error_project_load_failed, state(vm).errorMessage?.resId)
+        for (name in listOf(
+            ProjectRepository.MAIN_FILE_NAME,
+            ProjectRepository.BACKUP_FILE_NAME,
+            ProjectRepository.AUTOSAVE_FILE_NAME
+        )) {
+            assertArrayEquals(corrupt, st.read(name))
+        }
+    }
+
+    @Test
+    fun falloListadoMuestraErrorSinCambiarPantalla() {
+        val lib = library(storageFactory = { throw ProjectStorageException("fallo E/S") })
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RefreshProjects)
+        assertTrue(state(vm).isHomeVisible)
+        assertFalse(state(vm).isLoadingProjects)
+        assertEquals(R.string.error_projects_list_failed, state(vm).projectListErrorMessage?.resId)
+    }
+
+    @Test
+    fun proyectoLegadoF61SeListaYAbreDesdeInicio() {
+        val legacyRepo = ProjectRepository(AtomicFileStorage(directory), clock = { now++ })
+        val legacySnapshot = plan(0.0).snapshot()
+        legacyRepo.save("Legado", legacySnapshot)
+
+        val lib = library()
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RefreshProjects)
+        val summary = state(vm).availableProjects.single()
+        assertEquals(ProjectLibrary.LEGACY_KEY, summary.key)
+        assertEquals("Legado", summary.name)
+
+        send(vm, EditorIntent.RequestOpenProject(ProjectLibrary.LEGACY_KEY))
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals("Legado", state(vm).projectName)
+        assertEquals(legacySnapshot, state(vm).planSnapshot)
+        assertFalse(state(vm).hasUncommittedChanges)
+
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        send(vm, EditorIntent.SaveProject)
+        assertNull(state(vm).errorMessage)
+        val reloaded = legacyRepo.load() as ProjectLoadResult.Success
+        assertEquals(state(vm).planSnapshot, reloaded.plan.elements)
+        assertTrue(File(directory, ProjectRepository.MAIN_FILE_NAME).exists())
+    }
+
+    // ============================================
+    // Autosave, guardado y aislamiento entre proyectos
+    // ============================================
+
+    @Test
+    fun autosaveTrasEdicionSeRecuperaAlAbrirProyectoEnNuevaSesion() {
+        val lib = library()
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestCreateProject("Obra"))
+        val key = state(vm).activeProjectKey!!
+        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
+
+        val expected = state(vm).planSnapshot
+        assertTrue(expected.values.any { it is WallElement })
+        assertTrue(storage(key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        val storedBeforeClose = lib.repositoryFor(key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.AUTOSAVE, storedBeforeClose.source)
+        assertEquals(expected, storedBeforeClose.plan.elements)
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        assertNotNull(state(vm).lastSavedAtEpochMs)
+
+        val vm2 = viewModel(lib)
+        assertTrue(state(vm2).isHomeVisible)
+        assertTrue(state(vm2).planSnapshot.isEmpty())
+        send(vm2, EditorIntent.RequestOpenProject(key))
+        assertEquals(expected, state(vm2).planSnapshot)
+        assertFalse(state(vm2).canUndo)
+        assertFalse(state(vm2).canRedo)
+        assertTrue(statusContains(vm2, R.string.status_autosave_recovered))
+        assertTrue(state(vm2).hasUncommittedChanges)
+        assertNull(state(vm2).errorMessage)
+    }
+
+    @Test
+    fun guardadoManualPorIntentYRecargaEnNuevaSesion() {
+        val lib = library()
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestCreateProject("Proyecto"))
+        val key = state(vm).activeProjectKey!!
+        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
+        assertTrue(storage(key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        assertTrue(state(vm).hasUncommittedChanges)
+
+        send(vm, EditorIntent.SaveProject)
+        assertNull(state(vm).errorMessage)
+        assertEquals(R.string.status_project_saved, state(vm).statusMessage?.resId)
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertFalse(state(vm).hasUncommittedChanges)
+        assertTrue(storage(key).exists(ProjectRepository.MAIN_FILE_NAME))
+        assertFalse(storage(key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+
+        val expected = state(vm).planSnapshot
+        val vm2 = viewModel(lib)
+        send(vm2, EditorIntent.RequestOpenProject(key))
+        assertEquals(expected, state(vm2).planSnapshot)
+        assertEquals("Proyecto", state(vm2).projectName)
+        assertEquals(R.string.status_project_loaded, state(vm2).statusMessage?.resId)
+        assertFalse(state(vm2).hasUnsavedChanges)
+        assertFalse(state(vm2).hasUncommittedChanges)
+    }
+
+    @Test
+    fun multiplesProyectosSeConservanIdentificadosYNoSeMezclan() {
+        val lib = library()
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestCreateProject("Alfa"))
+        val keyA = state(vm).activeProjectKey!!
+        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
+        val snapshotA = state(vm).planSnapshot
+        send(vm, EditorIntent.SaveProject)
+        assertFalse(state(vm).hasUncommittedChanges)
+
+        // Crear Beta sin cambios pendientes cambia directamente y deja el editor vacío.
+        send(vm, EditorIntent.RequestCreateProject("Beta"))
+        assertNull(state(vm).pendingProjectAction)
+        assertFalse(state(vm).isHomeVisible)
+        val keyB = state(vm).activeProjectKey!!
+        assertNotEquals(keyA, keyB)
+        assertEquals("Beta", state(vm).projectName)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertFalse(state(vm).canUndo)
+        assertFalse(state(vm).canRedo)
+
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val snapshotB = state(vm).planSnapshot
+        send(vm, EditorIntent.SaveProject)
+        assertFalse(state(vm).hasUncommittedChanges)
+
+        // Volver a Alfa desde el selector: contenido y estado independientes.
+        send(vm, EditorIntent.RefreshProjects)
+        assertEquals(setOf(keyA, keyB), state(vm).availableProjects.map { it.key }.toSet())
+        send(vm, EditorIntent.RequestOpenProject(keyA))
+        assertEquals("Alfa", state(vm).projectName)
+        assertEquals(keyA, state(vm).activeProjectKey)
+        assertEquals(snapshotA, state(vm).planSnapshot)
+        assertFalse(state(vm).canUndo)
+        // El contenido de Beta permanece intacto.
+        val loadedB = lib.repositoryFor(keyB)!!.load() as ProjectLoadResult.Success
+        assertEquals(snapshotB, loadedB.plan.elements)
+        assertEquals("Beta", loadedB.plan.projectName)
+        val loadedA = lib.repositoryFor(keyA)!!.load() as ProjectLoadResult.Success
+        assertEquals(snapshotA, loadedA.plan.elements)
+        assertNotEquals(loadedA.plan.projectId, loadedB.plan.projectId)
+    }
+
+    @Test
+    fun cambioDeProyectoReseteaHistorialSeleccionYBorrador() {
+        val lib = library()
+        val planA = plan(0.0)
+        val snapshotB = plan(2000.0).snapshot()
+        val createdA = lib.createProject("A", planA.snapshot())
+        val createdB = lib.createProject("B", snapshotB)
+        val vm = viewModel(lib)
+
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        val revisionBefore = state(vm).planRevision
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        assertTrue(state(vm).canUndo)
+        send(vm, EditorIntent.SetMode(EditorMode.WALL))
+        send(vm, EditorIntent.Tap(screen(vm, 3000.0, 3000.0)))
+        assertTrue(state(vm).isDraftActive)
+        val wallId = state(vm).planSnapshot.values.filterIsInstance<WallElement>().first().id
+        send(vm, EditorIntent.SetSelection(Selection.Wall(wallId)))
+
+        // A tiene cambios sin confirmar en principal: se pide confirmación.
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
+
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals(snapshotB, state(vm).planSnapshot)
+        assertEquals("B", state(vm).projectName)
+        assertEquals(Selection.None, state(vm).selection)
+        assertFalse(state(vm).isDraftActive)
+        assertNull(state(vm).dragVertexId)
+        assertNull(state(vm).measureStart)
+        assertFalse(state(vm).canUndo)
+        assertFalse(state(vm).canRedo)
+        assertNotEquals(revisionBefore, state(vm).planRevision)
+        assertNotNull(state(vm).wallJoinResult)
+        assertTrue(statusContains(vm, R.string.status_project_loaded))
+
+        // El historial anterior no puede deshacer sobre el proyecto nuevo.
+        send(vm, EditorIntent.Undo)
+        assertNotNull(state(vm).errorMessage)
+        assertEquals(snapshotB, state(vm).planSnapshot)
+
+        send(vm, EditorIntent.ClearMessages)
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        assertTrue(state(vm).canUndo)
+        send(vm, EditorIntent.Undo)
+        assertEquals(snapshotB, state(vm).planSnapshot)
+    }
+
+    // ============================================
+    // Protección de cambios pendientes antes de cambiar/crear
+    // ============================================
+
+    @Test
+    fun cambioConCambiosPendientesOfreceGuardarYAlConfirmarGuardaYLuegoAbre() {
+        val lib = library()
+        val snapshotB = plan(2000.0).snapshot()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", snapshotB)
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val editedA = state(vm).planSnapshot
+        // Con Direct el autosave ya se completó, pero sigue pendiente en principal.
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertEquals(
+            PendingProjectAction.Open(createdB.key),
+            state(vm).pendingProjectAction
+        )
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals(editedA, state(vm).planSnapshot)
+        assertEquals("A", state(vm).projectName)
+
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
+        assertNull(state(vm).pendingProjectAction)
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals(createdB.key, state(vm).activeProjectKey)
+        assertEquals("B", state(vm).projectName)
+        val mainA = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.MAIN, mainA.source)
+        assertEquals(editedA, mainA.plan.elements)
+        assertFalse(storage(createdA.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        val mainB = lib.repositoryFor(createdB.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(snapshotB, mainB.plan.elements)
+    }
+
+    @Test
+    fun cambioConCambiosPendientesCancelarPermaneceEnActual() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val editedA = state(vm).planSnapshot
+
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertNotNull(state(vm).pendingProjectAction)
+        send(vm, EditorIntent.CancelPendingProjectAction)
+        assertNull(state(vm).pendingProjectAction)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals(editedA, state(vm).planSnapshot)
+        assertTrue(state(vm).hasUncommittedChanges)
+        // Mientras hay confirmación pendiente, editar se ignora.
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        val before = state(vm).planSnapshot
+        drawCircle(vm, 300.0, 300.0, 50.0)
+        assertEquals(before, state(vm).planSnapshot)
+    }
+
+    @Test
+    fun cambioConCambiosPendientesContinuarSinGuardarNoMezclaAutosave() {
+        val lib = library()
+        val snapshotB = plan(2000.0).snapshot()
+        val createdA = lib.createProject("A")
+        val createdB = lib.createProject("B", snapshotB)
+        val scheduler = QueuedProjectTaskScheduler()
+        val vm = viewModel(lib, scheduler)
+        openAndDrain(vm, scheduler, createdA.key)
+        assertEquals("A", state(vm).projectName)
+
+        // Edición con autosave aún encolado (no ejecutado).
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        assertEquals(1, scheduler.pendingIo)
+        assertNotNull(latestAutosaveOf(vm))
+
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertEquals(
+            PendingProjectAction.Open(createdB.key),
+            state(vm).pendingProjectAction
+        )
+        send(vm, EditorIntent.DiscardPendingProjectAction)
+        assertTrue(state(vm).isLoadingProject)
+        assertNull(latestAutosaveOf(vm))
+        scheduler.drain()
+
+        assertFalse(state(vm).isLoadingProject)
+        assertEquals(createdB.key, state(vm).activeProjectKey)
+        assertEquals("B", state(vm).projectName)
+        assertEquals(snapshotB, state(vm).planSnapshot)
+        // El autosave descartado de A no se escribió y no afectó a B.
+        assertFalse(storage(createdA.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        assertEquals(
+            ProjectSource.MAIN,
+            (lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success).source
+        )
+        assertEquals(
+            snapshotB,
+            (lib.repositoryFor(createdB.key)!!.load() as ProjectLoadResult.Success).plan.elements
+        )
+    }
+
+    @Test
+    fun guardadoAntesDeCambiarSiFallaNoCambiaYConservaEdicion() {
+        val control = StorageControl()
+        val lib = library(storageFactory = control.factory())
+        val snapshotB = plan(2000.0).snapshot()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", snapshotB)
+        control.targetKey = createdA.key
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val editedA = state(vm).planSnapshot
+        val mainABefore = storage(createdA.key).read(ProjectRepository.MAIN_FILE_NAME)!!
+
+        control.failMainWrite = true
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
+
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals(editedA, state(vm).planSnapshot)
+        assertNull(state(vm).pendingProjectAction)
+        assertEquals(R.string.error_project_save_failed, state(vm).errorMessage?.resId)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        // Principal de A intacto y B no tocado.
+        assertArrayEquals(mainABefore, storage(createdA.key).read(ProjectRepository.MAIN_FILE_NAME))
+        assertEquals(
+            snapshotB,
+            (lib.repositoryFor(createdB.key)!!.load() as ProjectLoadResult.Success).plan.elements
+        )
+    }
+
+    @Test
+    fun guardadoAntesDeCambiarSiDestinoFallaMantieneProyectoActualYaGuardado() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val stB = storage(createdB.key)
+        val corrupt = "destino-roto".toByteArray(Charsets.UTF_8)
+        for (name in listOf(
+            ProjectRepository.MAIN_FILE_NAME,
+            ProjectRepository.BACKUP_FILE_NAME,
+            ProjectRepository.AUTOSAVE_FILE_NAME
+        )) {
+            stB.writeAtomic(name, corrupt)
+        }
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val editedA = state(vm).planSnapshot
+
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
+
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals(editedA, state(vm).planSnapshot)
+        assertNull(state(vm).pendingProjectAction)
+        assertEquals(R.string.error_project_load_failed, state(vm).errorMessage?.resId)
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertFalse(state(vm).hasUncommittedChanges)
+        val mainA = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.MAIN, mainA.source)
+        assertEquals(editedA, mainA.plan.elements)
+        assertArrayEquals(corrupt, stB.read(ProjectRepository.MAIN_FILE_NAME))
+    }
+
+    @Test
+    fun crearProyectoConCambiosPendientesPideGuardarYCancelarNoCreaNada() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val editedA = state(vm).planSnapshot
+
+        send(vm, EditorIntent.RequestCreateProject("Nueva"))
+        assertEquals(
+            PendingProjectAction.Create("Nueva"),
+            state(vm).pendingProjectAction
+        )
+        assertEquals(1, lib.listProjects().size)
+        send(vm, EditorIntent.CancelPendingProjectAction)
+        assertNull(state(vm).pendingProjectAction)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals(editedA, state(vm).planSnapshot)
+        assertEquals(1, lib.listProjects().size)
+
+        send(vm, EditorIntent.RequestCreateProject("Nueva"))
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
+        assertFalse(state(vm).isHomeVisible)
+        assertEquals("Nueva", state(vm).projectName)
+        assertNotEquals(createdA.key, state(vm).activeProjectKey)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertFalse(state(vm).hasUncommittedChanges)
+        assertEquals(2, lib.listProjects().size)
+        val mainA = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(editedA, mainA.plan.elements)
+    }
+
+    @Test
+    fun crearProyectoConCambiosPendientesContinuarSinGuardarCreaVacio() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        val mainABefore = storage(createdA.key).read(ProjectRepository.MAIN_FILE_NAME)!!
+        drawCircle(vm, 500.0, 500.0, 100.0)
+
+        send(vm, EditorIntent.RequestCreateProject("Nueva"))
+        send(vm, EditorIntent.DiscardPendingProjectAction)
+        assertEquals("Nueva", state(vm).projectName)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertEquals(2, lib.listProjects().size)
+        assertArrayEquals(mainABefore, storage(createdA.key).read(ProjectRepository.MAIN_FILE_NAME))
+    }
+
+    @Test
+    fun proyectoRecuperadoDeAutosavePideGuardarAntesDeCambiar() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val snapshotAuto = plan(400.0).snapshot()
+        lib.repositoryFor(createdA.key)!!.autosave(
+            "A",
+            snapshotAuto,
+            projectId = createdA.projectId
+        )
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        assertTrue(state(vm).hasUncommittedChanges)
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertNotNull(state(vm).pendingProjectAction)
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
+        assertEquals(createdB.key, state(vm).activeProjectKey)
+        val mainA = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.MAIN, mainA.source)
+        assertEquals(snapshotAuto, mainA.plan.elements)
+    }
+
+    // ============================================
+    // Concurrencia, cierre y regresiones F6.1
+    // ============================================
+
+    @Test
+    fun proyectoNoEjecutaIoEnElHiloLlamador() {
+        val lib = library()
+        val scheduler = QueuedProjectTaskScheduler()
+        val vm = viewModel(lib, scheduler)
+        // La pantalla inicial no programa E/S automáticamente.
+        assertTrue(state(vm).isHomeVisible)
+        assertEquals(0, scheduler.pendingIo)
+
+        send(vm, EditorIntent.RequestCreateProject("A"))
+        assertTrue(state(vm).isLoadingProject)
+        assertTrue(state(vm).isHomeVisible)
+        assertEquals(1, scheduler.pendingIo)
+        scheduler.drain()
+        assertFalse(state(vm).isLoadingProject)
+        assertFalse(state(vm).isHomeVisible)
+        val key = state(vm).activeProjectKey!!
+
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertEquals(1, scheduler.pendingIo)
+        assertFalse(storage(key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+
+        scheduler.drain()
+        assertFalse(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        assertTrue(storage(key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+
+        send(vm, EditorIntent.SaveProject)
+        assertTrue(state(vm).isSavingProject)
+        assertEquals(1, scheduler.pendingIo)
+        scheduler.drain()
+        assertFalse(state(vm).isSavingProject)
+        assertFalse(state(vm).hasUncommittedChanges)
+        assertEquals(R.string.status_project_saved, state(vm).statusMessage?.resId)
+    }
+
+    @Test
+    fun edicionDuranteCambioDeProyectoSeIgnoraHastaAplicar() {
+        val lib = library()
+        val snapshotA = plan(0.0).snapshot()
+        val createdA = lib.createProject("A", snapshotA)
+        val scheduler = QueuedProjectTaskScheduler()
+        val vm = viewModel(lib, scheduler)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        assertTrue(state(vm).isLoadingProject)
+        assertTrue(state(vm).isHomeVisible)
+        assertEquals(1, scheduler.pendingIo)
+
+        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
+        send(vm, EditorIntent.SaveProject)
+        assertTrue(state(vm).planSnapshot.isEmpty())
+        assertEquals(1, scheduler.pendingIo)
+
+        scheduler.drain()
+        assertFalse(state(vm).isLoadingProject)
+        assertEquals(snapshotA, state(vm).planSnapshot)
+        assertEquals("A", state(vm).projectName)
+        assertFalse(state(vm).canUndo)
+        assertFalse(state(vm).canRedo)
+        assertEquals(Selection.None, state(vm).selection)
+    }
+
+    @Test
+    fun falloCambioNoAlteraProyectoActivoNiDestruyeFicheros() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        send(vm, EditorIntent.SaveProject)
+        assertFalse(state(vm).hasUncommittedChanges)
+        val wallId = state(vm).planSnapshot.values.filterIsInstance<WallElement>().first().id
+        send(vm, EditorIntent.SetSelection(Selection.Wall(wallId)))
+        val snapshotBefore = state(vm).planSnapshot
+        val selectionBefore = state(vm).selection
+        val canUndoBefore = state(vm).canUndo
+
+        val stB = storage(createdB.key)
+        val corruptMain = "main-corrupto".toByteArray(Charsets.UTF_8)
+        val corruptBackup = "backup-corrupto".toByteArray(Charsets.UTF_8)
+        val corruptAuto = "auto-corrupto".toByteArray(Charsets.UTF_8)
+        stB.writeAtomic(ProjectRepository.MAIN_FILE_NAME, corruptMain)
+        stB.writeAtomic(ProjectRepository.BACKUP_FILE_NAME, corruptBackup)
+        stB.writeAtomic(ProjectRepository.AUTOSAVE_FILE_NAME, corruptAuto)
+
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertNull(state(vm).pendingProjectAction)
+        assertNotNull(state(vm).errorMessage)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals(snapshotBefore, state(vm).planSnapshot)
+        assertEquals(selectionBefore, state(vm).selection)
+        assertEquals(canUndoBefore, state(vm).canUndo)
+        assertArrayEquals(corruptMain, stB.read(ProjectRepository.MAIN_FILE_NAME))
+        assertArrayEquals(corruptBackup, stB.read(ProjectRepository.BACKUP_FILE_NAME))
+        assertArrayEquals(corruptAuto, stB.read(ProjectRepository.AUTOSAVE_FILE_NAME))
+    }
+
+    @Test
+    fun falloAutosaveMantieneEdicionActivaYMarcaCambios() {
+        val control = StorageControl()
+        val lib = library(storageFactory = control.factory())
+        val created = lib.createProject("A")
+        control.targetKey = created.key
+        control.failAutosaveWrite = true
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(created.key))
+        drawCircle(vm, 500.0, 500.0, 100.0, expectNoError = false)
+        assertNotNull(state(vm).errorMessage)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        assertTrue(state(vm).planSnapshot.isNotEmpty())
+        assertFalse(storage(created.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+
+        control.failAutosaveWrite = false
+        send(vm, EditorIntent.SaveProject)
+        assertNull(state(vm).errorMessage)
+        assertFalse(state(vm).hasUncommittedChanges)
+        assertTrue(storage(created.key).exists(ProjectRepository.MAIN_FILE_NAME))
+    }
+
+    @Test
+    fun falloGuardadoNoDestruyeUltimoGuardadoValidoNiPierdeEdicionActiva() {
+        val control = StorageControl()
+        val lib = library(storageFactory = control.factory())
+        val created = lib.createProject("A")
+        control.targetKey = created.key
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(created.key))
+        drawRectangle(vm, 0.0, 0.0, 1000.0, 1000.0)
+        send(vm, EditorIntent.SaveProject)
+        assertNull(state(vm).errorMessage)
+        val savedMainBytes = storage(created.key).read(ProjectRepository.MAIN_FILE_NAME)!!
+        val snapshotAtSave = state(vm).planSnapshot
+
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        val editedSnapshot = state(vm).planSnapshot
+        control.failMainWrite = true
+        send(vm, EditorIntent.SaveProject)
+        assertNotNull(state(vm).errorMessage)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        assertEquals(editedSnapshot, state(vm).planSnapshot)
+        assertArrayEquals(savedMainBytes, storage(created.key).read(ProjectRepository.MAIN_FILE_NAME))
+
+        control.failMainWrite = false
+        storage(created.key).delete(ProjectRepository.AUTOSAVE_FILE_NAME)
+        val loaded = lib.repositoryFor(created.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(snapshotAtSave, loaded.plan.elements)
+    }
+
+    @Test
+    fun falloSchedulerRevierteFlagsDeCargaYGuardadoYLiberaAutosave() {
+        val lib = library()
+        val snapshotA = plan(0.0).snapshot()
+        val createdA = lib.createProject("A", snapshotA)
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val scheduler = FailOnDemandScheduler()
+        val vm = viewModel(lib, scheduler)
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        assertFalse(state(vm).isLoadingProject)
+        assertEquals("A", state(vm).projectName)
+
+        scheduler.fail = true
+        send(vm, EditorIntent.SaveProject)
+        assertFalse(state(vm).isSavingProject)
+        assertNotNull(state(vm).errorMessage)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
+        assertEquals(snapshotA, state(vm).planSnapshot)
+
+        // Cambio sin cambios pendientes (tras guardar fallido sigue sucio -> se pide confirmar;
+        // se cancela y se prueba un cambio directo tras guardar con scheduler sano).
+        scheduler.fail = false
+        send(vm, EditorIntent.SaveProject)
+        assertNull(state(vm).errorMessage)
+        assertFalse(state(vm).hasUncommittedChanges)
+
+        scheduler.fail = true
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertFalse(state(vm).isLoadingProject)
+        assertNotNull(state(vm).errorMessage)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
+        assertEquals("A", state(vm).projectName)
+
+        drawCircle(vm, 500.0, 500.0, 100.0, expectNoError = false)
+        assertTrue(state(vm).hasUnsavedChanges)
+        assertNotNull(state(vm).errorMessage)
+        assertNull(latestAutosaveOf(vm))
+
+        scheduler.fail = false
+        send(vm, EditorIntent.SaveProject)
+        assertFalse(state(vm).isSavingProject)
+        assertNull(state(vm).errorMessage)
+        val expected = state(vm).planSnapshot
+        val loaded = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.MAIN, loaded.source)
+        assertEquals(expected, loaded.plan.elements)
+    }
+
+    @Test
+    fun ultimoAutosaveSeLiberaEnExitoFalloYDescarte() {
+        val lib = library()
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val scheduler = QueuedProjectTaskScheduler()
+        val vm = viewModel(lib, scheduler)
+        openAndDrain(vm, scheduler, createdA.key)
+        assertNull(latestAutosaveOf(vm))
+
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        assertNotNull(latestAutosaveOf(vm))
+        scheduler.drain()
+        assertNull(latestAutosaveOf(vm))
+
+        // Descarte al solicitar cambio y continuar sin guardar.
+        drawCircle(vm, 300.0, 300.0, 50.0)
+        assertNotNull(latestAutosaveOf(vm))
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        send(vm, EditorIntent.DiscardPendingProjectAction)
+        assertNull(latestAutosaveOf(vm))
+        scheduler.drain()
+        assertEquals(createdB.key, state(vm).activeProjectKey)
+
+        // Fallo de autoguardado en B.
+        val control = StorageControl()
+        val failingLib = library(storageFactory = control.factory())
+        val createdC = failingLib.createProject("C")
+        control.targetKey = createdC.key
+        control.failAutosaveWrite = true
+        val failingScheduler = QueuedProjectTaskScheduler()
+        val failingVm = viewModel(failingLib, failingScheduler)
+        openAndDrain(failingVm, failingScheduler, createdC.key)
+        drawCircle(failingVm, 400.0, 400.0, 80.0, expectNoError = false)
+        failingScheduler.drain()
+        assertNull(latestAutosaveOf(failingVm))
+        assertNotNull(state(failingVm).errorMessage)
     }
 
     @Test
@@ -648,7 +1134,10 @@ class EditorProjectCycleTest {
         }.apply { start() }
         scheduler.close()
         releaser.join(2_000)
-        assertTrue("close() debe esperar y completar las tareas aceptadas", queuedDone.await(1, TimeUnit.SECONDS))
+        assertTrue(
+            "close() debe esperar y completar las tareas aceptadas",
+            queuedDone.await(1, TimeUnit.SECONDS)
+        )
 
         var rejected = false
         try {
@@ -661,17 +1150,18 @@ class EditorProjectCycleTest {
 
     @Test
     fun destruccionViewModelNoDescartaAutosavePendiente() {
-        val time = AtomicLong(1_000L)
-        val repo = ProjectRepository(storage, clock = { time.incrementAndGet() })
+        val lib = library(clock = { now++ })
+        val created = lib.createProject("A", plan(0.0).snapshot())
         val poster = QueueMainPoster()
         val scheduler = AndroidProjectTaskScheduler(poster)
         val vm = EditorViewModel(
             model = GeometryModel(),
-            projectRepository = repo,
+            projectLibrary = lib,
             projectTaskScheduler = scheduler
         )
-        awaitCondition(5_000, poster, "Carga inicial no completada") {
-            !vm.state.value.isLoadingProject
+        send(vm, EditorIntent.RequestOpenProject(created.key))
+        awaitCondition(5_000, poster, "Apertura no completada") {
+            !vm.state.value.isLoadingProject && !vm.state.value.isHomeVisible
         }
 
         val blockerStarted = CountDownLatch(1)
@@ -686,7 +1176,7 @@ class EditorProjectCycleTest {
         val expected = state(vm).planSnapshot
         assertTrue(expected.isNotEmpty())
         assertTrue(state(vm).hasUnsavedChanges)
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        assertFalse(storage(created.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
 
         val releaser = Thread {
             Thread.sleep(100)
@@ -695,26 +1185,27 @@ class EditorProjectCycleTest {
         clearViewModel(vm)
         releaser.join(2_000)
         awaitCondition(5_000, poster, "El autoguardado aceptado no se persistió") {
-            storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME)
+            storage(created.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME)
         }
-        val loaded = repo.load() as ProjectLoadResult.Success
+        val loaded = lib.repositoryFor(created.key)!!.load() as ProjectLoadResult.Success
         assertEquals(ProjectSource.AUTOSAVE, loaded.source)
         assertEquals(expected, loaded.plan.elements)
     }
 
     @Test
     fun destruccionViewModelNoDescartaGuardadoManualPendiente() {
-        val time = AtomicLong(1_000L)
-        val repo = ProjectRepository(storage, clock = { time.incrementAndGet() })
+        val lib = library(clock = { now++ })
+        val created = lib.createProject("A", plan(0.0).snapshot())
         val poster = QueueMainPoster()
         val scheduler = AndroidProjectTaskScheduler(poster)
         val vm = EditorViewModel(
             model = GeometryModel(),
-            projectRepository = repo,
+            projectLibrary = lib,
             projectTaskScheduler = scheduler
         )
-        awaitCondition(5_000, poster, "Carga inicial vacía no completada") {
-            !vm.state.value.isLoadingProject
+        send(vm, EditorIntent.RequestOpenProject(created.key))
+        awaitCondition(5_000, poster, "Apertura no completada") {
+            !vm.state.value.isLoadingProject && !vm.state.value.isHomeVisible
         }
 
         val blockerStarted = CountDownLatch(1)
@@ -737,162 +1228,33 @@ class EditorProjectCycleTest {
         clearViewModel(vm)
         releaser.join(2_000)
         awaitCondition(5_000, poster, "El guardado manual aceptado no se persistió") {
-            storage.exists(ProjectRepository.MAIN_FILE_NAME) &&
-                !storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME)
+            storage(created.key).exists(ProjectRepository.MAIN_FILE_NAME) &&
+                !storage(created.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME)
         }
-        val loaded = repo.load() as ProjectLoadResult.Success
+        val loaded = lib.repositoryFor(created.key)!!.load() as ProjectLoadResult.Success
         assertEquals(ProjectSource.MAIN, loaded.source)
         assertEquals(expected, loaded.plan.elements)
-        assertEquals("Proyecto", loaded.plan.projectName)
+        assertEquals("A", loaded.plan.projectName)
     }
 
     @Test
-    fun autosaveEnCursoBloqueadoSeCancelaAntesDeConfirmarYLoadCargaProyectoNuevo() {
-        val blockingStorage = BlockingAutosaveGuardStorage(storage)
-        val time = AtomicLong(1_000L)
-        val repo = ProjectRepository(blockingStorage, clock = { time.incrementAndGet() })
-        val planB = plan(0.0)
-        val snapshotB = planB.snapshot()
-        val savedB = repo.save("B", snapshotB)
-        val projectId = savedB.projectId
-
-        val poster = QueueMainPoster()
-        val scheduler = AndroidProjectTaskScheduler(poster)
-        val vm = EditorViewModel(
-            model = GeometryModel(),
-            projectRepository = repo,
-            projectTaskScheduler = scheduler
-        )
-        awaitCondition(5_000, poster, "Carga inicial B no completada") {
-            !vm.state.value.isLoadingProject
-        }
-        assertEquals(snapshotB, state(vm).planSnapshot)
-
-        val planC = plan(4000.0)
-        val snapshotC = planC.snapshot()
-        // Misma identidad de proyecto: la generación y la puerta de commit
-        // deben impedir que el autosave antiguo gane al principal nuevo.
-        repo.save("C", snapshotC, projectId = projectId)
-
-        blockingStorage.blockAutosave.set(true)
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        assertTrue(blockingStorage.entered.await(5, TimeUnit.SECONDS))
-
-        send(vm, EditorIntent.LoadProject)
-        assertTrue(state(vm).isLoadingProject)
-        blockingStorage.release.countDown()
-
-        awaitCondition(5_000, poster, "LoadProject no completado") {
-            !state(vm).isLoadingProject
-        }
-        assertEquals(snapshotC, state(vm).planSnapshot)
-        assertEquals("C", state(vm).projectName)
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-        assertFalse(File(directory, "${ProjectRepository.AUTOSAVE_FILE_NAME}.tmp").exists())
-        val loaded = repo.load() as ProjectLoadResult.Success
-        assertEquals(ProjectSource.MAIN, loaded.source)
-        assertEquals(snapshotC, loaded.plan.elements)
-    }
-
-    @Test
-    fun falloSchedulerRevierteFlagsDeCargaYGuardadoYLiberaAutosave() {
-        val repo = repository()
+    fun autosavePendienteSeDescartaAnteCambioConSchedulerAndroidReal() {
+        val lib = library(clock = { now++ })
         val snapshotA = plan(0.0).snapshot()
-        repo.save("A", snapshotA)
-        val scheduler = FailOnDemandScheduler()
-        val vm = EditorViewModel(
-            model = GeometryModel(),
-            projectRepository = repo,
-            projectTaskScheduler = scheduler
-        )
-        assertEquals(snapshotA, state(vm).planSnapshot)
-        assertFalse(state(vm).isLoadingProject)
-
-        scheduler.fail = true
-        send(vm, EditorIntent.SaveProject)
-        assertFalse(state(vm).isSavingProject)
-        assertNotNull(state(vm).errorMessage)
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertEquals(snapshotA, state(vm).planSnapshot)
-
-        send(vm, EditorIntent.LoadProject)
-        assertFalse(state(vm).isLoadingProject)
-        assertNotNull(state(vm).errorMessage)
-        assertEquals(snapshotA, state(vm).planSnapshot)
-
-        drawCircle(vm, 500.0, 500.0, 100.0, expectNoError = false)
-        assertTrue(state(vm).hasUnsavedChanges)
-        assertNotNull(state(vm).errorMessage)
-        assertNull(latestAutosaveOf(vm))
-
-        scheduler.fail = false
-        send(vm, EditorIntent.SaveProject)
-        assertFalse(state(vm).isSavingProject)
-        assertNull(state(vm).errorMessage)
-        val expected = state(vm).planSnapshot
-        val loaded = repo.load() as ProjectLoadResult.Success
-        assertEquals(ProjectSource.MAIN, loaded.source)
-        assertEquals(expected, loaded.plan.elements)
-    }
-
-    @Test
-    fun latestAutosaveSeLiberaEnExitoFalloYDescarte() {
-        val repo = repository()
-        val scheduler = QueuedProjectTaskScheduler()
-        val vm = viewModel(repo, scheduler)
-        scheduler.drain()
-        assertNull(latestAutosaveOf(vm))
-
-        drawCircle(vm, 500.0, 500.0, 100.0)
-        assertNotNull(latestAutosaveOf(vm))
-        scheduler.drain()
-        assertNull(latestAutosaveOf(vm))
-
-        // Descarte al solicitar carga.
-        drawCircle(vm, 300.0, 300.0, 50.0)
-        assertNotNull(latestAutosaveOf(vm))
-        send(vm, EditorIntent.LoadProject)
-        assertNull(latestAutosaveOf(vm))
-        scheduler.drain()
-
-        // Fallo de autoguardado.
-        var failAutosave = true
-        val failingStorage = object : ProjectStorage {
-            override fun read(name: String): ByteArray? = storage.read(name)
-            override fun writeAtomic(name: String, data: ByteArray) {
-                if (failAutosave && name == ProjectRepository.AUTOSAVE_FILE_NAME) {
-                    throw ProjectStorageException("Fallo simulado")
-                }
-                storage.writeAtomic(name, data)
-            }
-            override fun delete(name: String) = storage.delete(name)
-            override fun exists(name: String): Boolean = storage.exists(name)
-        }
-        val failingVm = viewModel(repository(failingStorage))
-        drawCircle(failingVm, 400.0, 400.0, 80.0, expectNoError = false)
-        assertNull(latestAutosaveOf(failingVm))
-        assertNotNull(state(failingVm).errorMessage)
-        failAutosave = false
-    }
-
-    @Test
-    fun autosavePendienteSeDescartaAnteLoadConSchedulerAndroidReal() {
-        val time = AtomicLong(1_000L)
-        val repo = ProjectRepository(storage, clock = { time.incrementAndGet() })
-        val planB = plan(0.0)
-        val snapshotB = planB.snapshot()
-        val savedB = repo.save("B", snapshotB)
+        val snapshotB = plan(4000.0).snapshot()
+        val createdA = lib.createProject("A", snapshotA)
+        val createdB = lib.createProject("B", snapshotB)
         val poster = QueueMainPoster()
         val scheduler = AndroidProjectTaskScheduler(poster)
         val vm = EditorViewModel(
             model = GeometryModel(),
-            projectRepository = repo,
+            projectLibrary = lib,
             projectTaskScheduler = scheduler
         )
-        awaitCondition(5_000, poster, "Carga inicial B no completada") {
-            !vm.state.value.isLoadingProject
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        awaitCondition(5_000, poster, "Apertura A no completada") {
+            !vm.state.value.isLoadingProject && vm.state.value.activeProjectKey == createdA.key
         }
-        assertEquals(snapshotB, state(vm).planSnapshot)
 
         val blockerStarted = CountDownLatch(1)
         val releaseBlocker = CountDownLatch(1)
@@ -902,53 +1264,99 @@ class EditorProjectCycleTest {
         }
         assertTrue(blockerStarted.await(5, TimeUnit.SECONDS))
 
-        // Edición con autosave encolado (no iniciado).
         drawCircle(vm, 500.0, 500.0, 100.0)
-        val planC = plan(4000.0)
-        val snapshotC = planC.snapshot()
-        repo.save("C", snapshotC, projectId = savedB.projectId)
-        send(vm, EditorIntent.LoadProject)
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        send(vm, EditorIntent.DiscardPendingProjectAction)
         assertTrue(state(vm).isLoadingProject)
 
         releaseBlocker.countDown()
-        awaitCondition(5_000, poster, "LoadProject con scheduler real no completó") {
-            !state(vm).isLoadingProject
+        awaitCondition(5_000, poster, "Cambio con scheduler real no completó") {
+            !state(vm).isLoadingProject && state(vm).activeProjectKey == createdB.key
         }
-        assertEquals(snapshotC, state(vm).planSnapshot)
-        assertEquals("C", state(vm).projectName)
-        assertFalse(storage.exists(ProjectRepository.AUTOSAVE_FILE_NAME))
-        val loaded = repo.load() as ProjectLoadResult.Success
-        assertEquals(ProjectSource.MAIN, loaded.source)
-        assertEquals(snapshotC, loaded.plan.elements)
+        assertEquals("B", state(vm).projectName)
+        assertEquals(snapshotB, state(vm).planSnapshot)
+        assertFalse(storage(createdA.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        val loadedA = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.MAIN, loadedA.source)
+        assertEquals(snapshotA, loadedA.plan.elements)
     }
 
     @Test
-    fun rechazoDeSchedulerAndroidRealRevierteFlagsDeCargaYGuardado() {
-        val repo = repository()
+    fun autosaveEnCursoBloqueadoSeCancelaAntesDeConfirmarYCambioCargaDestino() {
+        val control = StorageControl()
+        val lib = library(storageFactory = control.factory(), clock = { now++ })
         val snapshotA = plan(0.0).snapshot()
-        repo.save("A", snapshotA)
+        val snapshotB = plan(4000.0).snapshot()
+        val createdA = lib.createProject("A", snapshotA)
+        val createdB = lib.createProject("B", snapshotB)
+        control.targetKey = createdA.key
+        control.blockAutosave = true
+
         val poster = QueueMainPoster()
         val scheduler = AndroidProjectTaskScheduler(poster)
         val vm = EditorViewModel(
             model = GeometryModel(),
-            projectRepository = repo,
+            projectLibrary = lib,
             projectTaskScheduler = scheduler
         )
-        awaitCondition(5_000, poster, "Carga inicial A no completada") {
-            !vm.state.value.isLoadingProject
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        awaitCondition(5_000, poster, "Apertura A no completada") {
+            !vm.state.value.isLoadingProject && vm.state.value.activeProjectKey == createdA.key
         }
-        assertEquals(snapshotA, state(vm).planSnapshot)
+
+        drawCircle(vm, 500.0, 500.0, 100.0)
+        assertTrue(control.entered.await(5, TimeUnit.SECONDS))
+
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        send(vm, EditorIntent.DiscardPendingProjectAction)
+        assertTrue(state(vm).isLoadingProject)
+        control.release.countDown()
+
+        awaitCondition(5_000, poster, "Cambio no completado") {
+            !state(vm).isLoadingProject && state(vm).activeProjectKey == createdB.key
+        }
+        assertEquals(snapshotB, state(vm).planSnapshot)
+        assertFalse(storage(createdA.key).exists(ProjectRepository.AUTOSAVE_FILE_NAME))
+        assertFalse(File(directory, createdA.key)
+            .let { File(it, ProjectRepository.AUTOSAVE_FILE_NAME + ".tmp").exists() })
+        val loadedA = lib.repositoryFor(createdA.key)!!.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.MAIN, loadedA.source)
+        assertEquals(snapshotA, loadedA.plan.elements)
+    }
+
+    @Test
+    fun rechazoDeSchedulerAndroidRealRevierteFlagsDeCargaYGuardado() {
+        val lib = library(clock = { now++ })
+        val createdA = lib.createProject("A", plan(0.0).snapshot())
+        val createdB = lib.createProject("B", plan(2000.0).snapshot())
+        val poster = QueueMainPoster()
+        val scheduler = AndroidProjectTaskScheduler(poster)
+        val vm = EditorViewModel(
+            model = GeometryModel(),
+            projectLibrary = lib,
+            projectTaskScheduler = scheduler
+        )
+        send(vm, EditorIntent.RequestOpenProject(createdA.key))
+        awaitCondition(5_000, poster, "Apertura A no completada") {
+            !vm.state.value.isLoadingProject && vm.state.value.activeProjectKey == createdA.key
+        }
 
         scheduler.close()
         send(vm, EditorIntent.SaveProject)
         assertFalse(state(vm).isSavingProject)
         assertNotNull(state(vm).errorMessage)
         assertTrue(state(vm).hasUnsavedChanges)
+        assertTrue(state(vm).hasUncommittedChanges)
 
-        send(vm, EditorIntent.LoadProject)
+        // Con cambios pendientes, el cambio pide confirmación; al confirmar con
+        // el scheduler cerrado se revierten los flags y se permanece en A.
+        send(vm, EditorIntent.RequestOpenProject(createdB.key))
+        assertNotNull(state(vm).pendingProjectAction)
+        send(vm, EditorIntent.ConfirmPendingProjectAction)
         assertFalse(state(vm).isLoadingProject)
+        assertNull(state(vm).pendingProjectAction)
         assertNotNull(state(vm).errorMessage)
-        assertEquals(snapshotA, state(vm).planSnapshot)
+        assertEquals(createdA.key, state(vm).activeProjectKey)
 
         drawCircle(vm, 500.0, 500.0, 100.0, expectNoError = false)
         assertNotNull(state(vm).errorMessage)
@@ -958,7 +1366,7 @@ class EditorProjectCycleTest {
 
     @Test
     fun cicloProyectoConservaPrimitivasRellenoDimensionesYNumeroDeHabitacion() {
-        val repo = repository()
+        val lib = library()
         val model = GeometryModel()
         FloorPlan.createRectangle(
             model,
@@ -995,20 +1403,21 @@ class EditorProjectCycleTest {
         assertTrue(expected.values.filterIsInstance<RoomElement>().single().number.isNotBlank())
         assertTrue(expected.values.any { it is RectangleElement })
         assertTrue(expected.values.any { it is DimensionElement })
-        repo.save("Completo", expected)
+        val created = lib.createProject("Completo", expected)
 
-        val vm = viewModel(repo)
+        val vm = viewModel(lib)
+        send(vm, EditorIntent.RequestOpenProject(created.key))
         assertEquals(expected, state(vm).planSnapshot)
         assertEquals("Completo", state(vm).projectName)
         assertEquals(R.string.status_project_loaded, state(vm).statusMessage?.resId)
         assertNull(state(vm).errorMessage)
 
-        // Una edición posterior y su autoguardado conservan todas las entidades.
         drawCircle(vm, 600.0, 600.0, 80.0)
         val edited = state(vm).planSnapshot
-        assertEquals(2, edited.values.count { it is com.personal.laserplan.geometry.CircleElement })
-        val recovered = viewModel(repo)
-        assertEquals(edited, state(recovered).planSnapshot)
+        assertEquals(2, edited.values.count { it is CircleElement })
+        val recoveredVm = viewModel(lib)
+        send(recoveredVm, EditorIntent.RequestOpenProject(created.key))
+        assertEquals(edited, state(recoveredVm).planSnapshot)
+        assertTrue(statusContains(recoveredVm, R.string.status_autosave_recovered))
     }
-
 }

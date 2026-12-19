@@ -93,6 +93,81 @@ F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-c
   que continúan si se supera; ajustes de vista/zoom no persistidos; sin niveles/
   materiales/mediciones BLE; validación física Android y CI oficial pendientes.
 
+### F6.1 ampliación — Gestión multiproyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
+
+- **Estado:** implementada en el worktree limpio
+  `/tmp/opencode/LaserPlan-f61-integration` sobre `raw-union-candidate`
+  (`8aeab1c`, F6.1); `main` intacto en `820b082`; sin merge/tag/release.
+  **CI oficial, APK y validación física Android pendientes al registrar esta
+  sección; no se declara la ampliación cerrada.** Verificación local no oficial
+  previa: `:geometry` 349/349, `:app` no-UI 297/297 (11 `ProjectLibraryTest`,
+  33 `EditorProjectCycleTest`, 27 `ProjectRepositoryTest`, 2
+  `ProjectWriteGuardTest`) y UI/Robolectric `editor.ui` 63/63 (incluidos
+  `ProjectManagementUiTest` 4/4 y los 10 flujos UI F5 adaptados al inicio),
+  compilación UI Compose exit 0. Incluye `ProjectLibrary`, `ProjectScreens`, pantalla inicial sin
+  apertura automática, menú único de carpeta, selector de proyectos, creación
+  con nombre/identidad y diálogo de protección de cambios pendientes.
+- **Almacenamiento multiproyecto (`ProjectLibrary`):** cada proyecto nuevo se
+  guarda en `filesDir/projects/p-<sha256(projectId)>` con `project.plan`,
+  `project.plan.bak` y `project.autosave` dentro, reutilizando sin cambios el
+  motor F6.1 `ProjectRepository` (principal/copia/autosave, `projectId`,
+  generación, timestamps monótonos, backup principal-first, round-trip previo
+  y escritura atómica). La clave solo acepta `p-` + 64 hex o `legacy`; se
+  rechazan claves inválidas/traversal y se ignoran directorios ajenos. Crear
+  proyecto valida nombre no vacío, evita `projectId` duplicado, publica un
+  principal vacío inicial y limpia el directorio si falla la escritura. El
+  listado lee sin modificar ficheros, es determinista y expone proyectos con
+  todos los ficheros dañados como no válidos sin ocultar los demás.
+  Compatibilidad F6.1: los ficheros de la raíz (`project.plan` y compañía) se
+  conservan y exponen como proyecto legado (`legacy`), conviviendo con los
+  nuevos sin mezclar ni sobrescribir. Se añadió el aviso
+  `BACKUP_FROM_OTHER_PROJECT` para diagnósticos de copia ajena.
+- **Inicio y UI:** al arrancar se muestra la pantalla LaserPlan con «Nuevo
+  proyecto» y «Cargar proyecto»; ningún proyecto se abre automáticamente y la
+  pantalla inicial bloquea intents de edición/guardado. El selector carga la
+  lista de forma asíncrona (nombre, fecha, fuente/aviso de recuperación,
+  proyecto actual) y permite elegir proyectos válidos. En el editor, un único
+  icono de carpeta sustituye al de guardado y abre Guardar proyecto / Cargar
+  proyecto / Nuevo proyecto; el proyecto activo se identifica en la etiqueta
+  accesible. Nuevo proyecto pide nombre visible.
+- **Protección de cambios pendientes:** `hasUncommittedChanges` distingue
+  cambios o estado recuperado no confirmados en el principal (aunque el
+  autosave ya los haya protegido). Antes de cambiar o crear proyecto se
+  muestra un diálogo modal con «Guardar y continuar», «Continuar sin guardar»
+  y «Cancelar»; mientras está pendiente se bloquean ediciones. «Guardar y
+  continuar» ejecuta en la misma tarea FIFO el guardado del proyecto anterior
+  y después la carga/creación destino; si falla el guardado permanece el
+  proyecto actual con marcas de cambios, y si falla el destino permanece el
+  proyecto actual (ya guardado si correspondió). «Continuar sin guardar»
+  invalida `ProjectWriteGuard`, cancela el autoguardado pendiente/en curso y
+  cambia sin mezclar datos; «Cancelar» permanece en el proyecto actual.
+- **Concurrencia y aislamiento:** cada tarea captura su repositorio/proyecto;
+  la generación de sustitución descarta callbacks antiguos; cerrar el
+  ViewModel mantiene el cierre ordenado del scheduler sin descartar escrituras
+  aceptadas; un cambio fallido no altera el proyecto activo ni destruye
+  ficheros. Se conservan las pruebas F6.1 de repositorio (27 con el nuevo
+  diagnóstico de copia ajena) y se amplían las de biblioteca, ciclo,
+  `ProjectWriteGuard` y UI/Robolectric. El diálogo de nombre de proyecto no
+  tiene prueba Robolectric interactiva por el ciclo de foco/parpadeo del campo
+  de texto bajo Robolectric; su creación/validación se cubre en ViewModel y
+  biblioteca.
+- **Auditoría independiente (solo lectura, Nemotron):** veredicto APROBADO
+  CON OBSERVACIONES, sin bloqueantes ni graves. Observaciones aplicadas:
+  limpieza de `pendingProjectAction` y error en salida temprana obsoleta de
+  `applyProjectSwitchOutcome`, diagnóstico de copia ajena en `load()`, pruebas
+  directas de `ProjectWriteGuard` y cobertura UI de guardado desde el menú
+  carpeta y «Guardar y continuar». La doble escritura tras un guardado manual
+  en vuelo se considera inofensiva por el orden FIFO y se documenta como
+  límite menor.
+- **Riesgos/limitaciones:** sin renombrado/borrado/duplicado de proyectos ni
+  orden manual del listado; los nombres visibles pueden repetirse (la
+  identidad estable es `projectId`/clave y el selector muestra fecha/estado);
+  el proyecto legado permanece en la raíz sin migración automática; límites F6.1 heredados (fallback `REPLACE_EXISTING`
+  sin atomicidad extra, `fsync` de directorio best-effort, espera de cierre
+  acotada a 2 s, ajustes de vista/zoom no persistidos); validación física
+  Android pendiente y CI oficial de la ampliación pendiente al registrar esta
+  sección.
+
 ### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, `raw-union-candidate`, solo documentación, sin commit)
 
 - **Estado:** completada como cambio documental en el árbol de trabajo de

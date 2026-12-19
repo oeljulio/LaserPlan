@@ -15,8 +15,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpRect
+import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
 import com.personal.laserplan.R
+import com.personal.laserplan.editor.presentation.EditorIntent
+import com.personal.laserplan.editor.presentation.EditorViewModel
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -79,8 +82,20 @@ class EditorF51RegressionTest {
         )
     }
 
+    private fun enterEditor() {
+        val viewModel = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]
+        composeRule.runOnIdle {
+            viewModel.onIntent(EditorIntent.RequestCreateProject("Prueba UI"))
+        }
+        composeRule.waitForState(message = "No se abrió el editor de prueba") {
+            val state = viewModel.state.value
+            !state.isHomeVisible && !state.isLoadingProject
+        }
+    }
+
     @Test
     fun cincoCategoriasEquidistantesYAncladasAlFondoConCanvasUtil() {
+        enterEditor()
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         val rootHeight = heightDp(root)
@@ -144,6 +159,7 @@ class EditorF51RegressionTest {
 
     @Test
     fun cadaCategoriaAbreSuMenuContextualConHerramientasVisibles() {
+        enterEditor()
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         val expectations = listOf(
@@ -192,6 +208,7 @@ class EditorF51RegressionTest {
 
     @Test
     fun rejillaAlternaEstadoVisualYElCanvasSigueDisponible() {
+        enterEditor()
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
 
@@ -236,6 +253,7 @@ class EditorF51RegressionTest {
 
     @Test
     fun interaccionAccesibleConservadaAlActivarHerramientaDeLienzo() {
+        enterEditor()
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         val buildDescription = categoryDescription(R.string.category_build)
@@ -290,6 +308,7 @@ class EditorF51RegressionTest {
     @Test
     @Config(fontScale = 1.5f)
     fun barraInferiorSigueAncladaYOperativaConFuenteEscalada() {
+        enterEditor()
         composeRule.waitForIdle()
         val root = composeRule.onRoot().getUnclippedBoundsInRoot()
         val editDescription = categoryDescription(R.string.category_edit)

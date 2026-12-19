@@ -848,4 +848,36 @@ class ProjectRepositoryTest {
         })
     }
 
+    @Test
+    fun copiaDeProyectoDistintoSeIgnoraConDiagnosticoAlElegirAutosave() {
+        val repo = repository()
+        val snapshotAuto = smallPlan(0.0).snapshot()
+        val snapshotForeignBackup = smallPlan(500.0).snapshot()
+        now = 1_000L
+        repo.autosave("Auto", snapshotAuto, projectId = "proyecto-auto")
+        now = 1_500L
+        val savedAuto = repo.autosave("Auto", snapshotAuto, projectId = "proyecto-auto")
+        assertEquals(2L, savedAuto!!.generation)
+        now = 2_000L
+        val foreignBackup = PlanPersistence.encode(
+            PlanMetadata("Ajeno", 2_000L, "proyecto-ajeno", 1L),
+            snapshotForeignBackup
+        ).toByteArray(Charsets.UTF_8)
+        storage.writeAtomic(ProjectRepository.BACKUP_FILE_NAME, foreignBackup)
+        storage.delete(ProjectRepository.MAIN_FILE_NAME)
+
+        val loaded = repo.load() as ProjectLoadResult.Success
+        assertEquals(ProjectSource.AUTOSAVE, loaded.source)
+        assertEquals(snapshotAuto, loaded.plan.elements)
+        assertEquals("proyecto-auto", loaded.plan.projectId)
+        assertTrue(loaded.warnings.any {
+            it.code == ProjectLoadWarningCode.BACKUP_FROM_OTHER_PROJECT &&
+                it.fileName == ProjectRepository.BACKUP_FILE_NAME
+        })
+        assertArrayEquals(
+            foreignBackup,
+            storage.read(ProjectRepository.BACKUP_FILE_NAME)
+        )
+    }
+
 }

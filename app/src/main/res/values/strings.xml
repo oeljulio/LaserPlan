@@ -495,4 +495,32 @@
     <string name="error_load_schedule_failed">No se pudo programar la carga</string>
     <string name="error_persistence_save_unavailable">No se pudo guardar: persistencia local no disponible</string>
     <string name="error_persistence_load_unavailable">No se pudo cargar: persistencia local no disponible</string>
+    <string name="error_projects_list_failed">No se pudo obtener la lista de proyectos</string>
+    <string name="error_project_name_required">Introduzca un nombre para el proyecto</string>
+    <string name="error_project_create_failed">No se pudo crear el proyecto</string>
+    <string name="status_project_created">Proyecto creado</string>
+
+    <!-- Gestión de proyectos (ampliación F6.1) -->
+    <string name="home_subtitle">Dibujo técnico y medición offline</string>
+    <string name="action_new_project">Nuevo proyecto</string>
+    <string name="action_load_project">Cargar proyecto</string>
+    <string name="action_create_project">Crear proyecto</string>
+    <string name="project_picker_title">Cargar proyecto</string>
+    <string name="project_picker_empty">No hay proyectos guardados</string>
+    <string name="project_picker_loading">Cargando proyectos…</string>
+    <string name="project_picker_current_suffix">(actual)</string>
+    <string name="project_saved_at">Guardado: %1$s</string>
+    <string name="project_recovered_autosave">Se recuperará el autoguardado</string>
+    <string name="project_recovered_backup">Se recuperará la copia de seguridad</string>
+    <string name="project_damaged">Proyecto dañado</string>
+    <string name="project_unreadable">No se pudo leer ningún guardado válido</string>
+    <string name="new_project_dialog_title">Nuevo proyecto</string>
+    <string name="field_project_name">Nombre del proyecto</string>
+    <string name="default_project_name">Proyecto</string>
+    <string name="editor_project_menu_with_name">Proyecto: %1$s</string>
+    <string name="editor_project_menu_with_name_unsaved">Proyecto: %1$s (cambios sin guardar)</string>
+    <string name="save_before_switch_title">Cambios sin guardar</string>
+    <string name="save_before_switch_message">El proyecto «%1$s» tiene cambios sin guardar. ¿Desea guardarlos antes de continuar?</string>
+    <string name="action_save_and_continue">Guardar y continuar</string>
+    <string name="action_continue_without_saving">Continuar sin guardar</string>
 </resources>
