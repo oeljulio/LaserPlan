@@ -15,14 +15,17 @@ F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-c
 
 ### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
 
-- **Estado:** integrada sobre `raw-union-candidate` (`0f1cb95`, F2–F5.2.3) en
-  el worktree limpio `/tmp/opencode/LaserPlan-f61-integration` (rama
+- **Estado:** integrada y publicada en `raw-union-candidate` (commit
+  `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`, F2–F5.2.3)
+  desde el worktree limpio `/tmp/opencode/LaserPlan-f61-integration` (rama
   `f6.1-integration`); `main` intacto en `820b082`; sin merge, tag ni release.
-  Verificación local **no oficial** (sin Gradle): `:geometry` **349/349**
-  pruebas (336 previas + 13 persistencia), `:app` no-UI **272/272** (224
-  previas + 48 F6.1: 26 repositorio + 22 ciclo) y compilación completa de UI
-  Compose exit 0. **CI oficial, APK y validación Android física pendientes al
-  registrar esta sección**; no se declara F6.1 cerrada.
+  CI oficial run **`50525653810`** (`success`, job `155900594343` "Build, tests
+  and APK", 5m42s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 18s`, `Upload debug APK`).
+  Verificación local no oficial previa: `:geometry` **349/349** pruebas (336
+  previas + 13 persistencia), `:app` no-UI **272/272** (224 previas + 48 F6.1:
+  26 repositorio + 22 ciclo) y compilación completa de UI Compose exit 0.
+  **Validación física Android pendiente; no se declara F6.1 cerrada.**
 - **Esquema v1 y DTOs (`:geometry/persistence`):** JSON estricto propio sin
   dependencias nuevas, determinista, con `project{name, savedAtEpochMs,
   projectId, generation}` y arrays actuales `vertices`, `walls`, `openings`,
@@ -72,6 +75,19 @@ F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-c
   sobre guardado manual FIFO previo a carga y verificación round-trip. Las
   cadenas F6.1 ya están externalizadas en `strings.xml` (la observación sobre
   textos inline correspondía al worktree antiguo de `main`).
+- **Artefacto y APK oficiales (run `50525653810`):** artefacto
+  `LaserPlan-debug` ID `17325510842`, 13.827.000 bytes, digest ZIP
+  `sha256:5321cfbec1210aa98e44bdc57a2fbe1264679794a2f32551167bd802d60bfe98`;
+  descarga y `unzip -t` correctos (`app-debug.apk` único). APK
+  `app-debug.apk` 14.496.766 bytes, SHA-256
+  `147d03b719034c23c46f31acee72734511ec7e8e4512a60ad99896e9a94bd088`,
+  `unzip -t` correcto, paquete `com.personal.laserplan` versión `0.1.0`
+  (`versionCode=1`, compileSdk 37, minSdk 26, targetSdk 36), firma V2 Android
+  Debug (certificado SHA-256
+  `724f190684e7e3860317cf7b25c1733be47fef26f4e0c5c40d05526d8beb7226`),
+  assets `assets/third_party/` (4) presentes. El commit documental posterior
+  que registra esta evidencia no fue probado por la ejecución CI de `8f4d7f5`;
+  el código verificado permanece en `8f4d7f5`.
 - **Riesgos/limitaciones:** fallback sin `ATOMIC_MOVE` sin atomicidad adicional;
   `fsync` de directorio best-effort; espera de cierre acotada (2 s) con tareas
   que continúan si se supera; ajustes de vista/zoom no persistidos; sin niveles/
