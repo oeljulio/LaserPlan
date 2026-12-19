@@ -737,9 +737,10 @@ compatible con AGP y Compose Compiler.
   `EditorUiState`, `EditorViewModel`, `EditHistory`, `EditorUseCases`,
   `EditorDimensionUseCases`, `strings.xml`; `:geometry` sin modificar.
   Auditoría final Nemotron **APTO** sin bloqueantes. Pendientes: verificación
-  en dispositivo de TalkBack, teclado físico (incluido foco del Canvas),
-  escalado de fuente y contraste; el commit documental posterior que registra
-  esta evidencia no fue probado por la ejecución CI de `263cd9a`.
+  en dispositivo de teclado físico (incluido foco del Canvas), escalado de
+  fuente y contraste; TalkBack no es requisito de aceptación. El commit
+  documental posterior que registra esta evidencia no fue probado por la
+  ejecución CI de `263cd9a`.
 - **F5.1 corrección de regresión visual:** publicada en `raw-union-candidate`
   (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`); CI oficial run
   `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s;
@@ -758,9 +759,9 @@ compatible con AGP y Compose Compiler.
   y pruebas Compose/Robolectric + JVM. Auditoría independiente final Nemotron
   **APTO** sin bloqueantes. Validación funcional física en dispositivo
   confirmada por el usuario con el APK oficial; no se confunde con mediciones
-  de rendimiento ni con pruebas específicas pendientes (p. ej. TalkBack,
-  teclado físico, contraste). El commit documental posterior no fue probado por
-  la ejecución CI de `2012e64`.
+  de rendimiento ni con pruebas específicas pendientes (p. ej. teclado físico,
+  contraste). TalkBack no es requisito. El commit documental posterior no fue
+  probado por la ejecución CI de `2012e64`.
 - **F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades):**
   implementados y publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`,
   base `b00bf89`), con CI oficial run `50472455910` `success` (job
@@ -786,12 +787,40 @@ compatible con AGP y Compose Compiler.
   `DrawingF1Test` a la nueva semántica ORTO sin `ALIGNMENT`. Verificación local
   diagnóstica no oficial (`:geometry:test` 336/336, `:app:testDebugUnitTest`
   264/264, `lintDebug` y `assembleDebug` locales) y CI oficial `50472455910`
-  `success`; validación física en dispositivo pendiente. Sin dependencias
-  nuevas; `:geometry` sin Android; offline conservado.
-- **F5.2+ pendiente y F5.4:** bottom sheet 3 estados, háptica, teclado numérico
-  propio/IME, orientación/estado transitorio, RTL y corrección de contraste
-  canvas; caché por revisión, culling general, sin allocaciones y lupa. `main`
-  intacto en `820b082`; sin merge, tag ni release.
+  `success`; validación física en dispositivo confirmada por el usuario
+  (2026-12-19). Sin dependencias nuevas; `:geometry` sin Android; offline
+  conservado.
+- **F5.2.3 (panel de propiedades en dos estados y SNAP; árbol de trabajo
+  2026-12-19, sin commit/CI):**
+  - El panel de propiedades es un bottom sheet no modal propio (no
+    `ModalBottomSheet`/`BottomSheetScaffold` de Material 3) con exactamente dos
+    estados: **Principal** (propiedades esenciales/frecuentes) y **Completo**
+    (todas las propiedades editables necesarias para configurar el objeto).
+    `EditorPropertySheetPolicy` (pura) define los campos reales por entidad y
+    la transición por gesto vertical (umbral 24 dp); la UI añade un control
+    segmentado Principal/Completo con semántica `Role.Tab`/`selected`. No se
+    muestran propiedades ficticias ni controles sin funcionalidad; las
+    métricas/valores derivados son de solo lectura y las acciones reales
+    (invertir eje/cara/lado, dividir, eliminar) conservan transacciones,
+    validación y Undo/Redo.
+  - El sheet vive en la columna del layout (no como overlay), con alto máximo
+    del 42 % del alto útil (tope 340 dp) y contenido con scroll vertical; se
+    mantiene oculto durante operaciones activas según F5.2.2 y
+    `safeDrawingPadding` cubre el teclado/IME. El estado del sheet se reinicia
+    al cambiar de selección y no se conserva si el panel se oculta.
+  - SNAP es un control independiente de GRID y ORTO en la barra superior
+    (orden GRID, ORTO `∠`, SNAP `🧲`, zoom/ajustar). SNAP alterna los
+    candidatos geométricos de `SnapEngine` sin modificar el motor (con SNAP
+    desactivado se le pasa un plano vacío); GRID conserva la rejilla visual y
+    el fallback de rejilla; ORTO aplica `AngularConstraint` después del snap.
+    Los tres conservan estados `selected`/`stateDescription` accesibles y la
+    barra es desplazable horizontalmente en anchos estrechos. El símbolo emoji
+    de SNAP queda pendiente de comprobar en dispositivo físico.
+- **F5.2+ pendiente y F5.4:** gestión avanzada del bottom sheet distinta de los
+  dos estados de F5.2.3, háptica, teclado numérico propio/IME,
+  orientación/estado transitorio, RTL y corrección de contraste canvas; caché
+  por revisión, culling general, sin allocaciones y lupa. `main` intacto en
+  `820b082`; sin merge, tag ni release.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

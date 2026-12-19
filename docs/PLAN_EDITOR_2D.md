@@ -607,13 +607,15 @@ una mano.
 **Cambios**
 - Barra inferior de herramientas (una activa), barra contextual de selección,
   barra superior con undo/redo, ajustar vista, rejilla/snap; panel de propiedades
-  como bottom sheet con estados (colapsado/medio/expandido).
+  como bottom sheet no modal con dos estados (Principal/Completo) según F5.2.3
+  (el plan inicial de tres estados colapsado/medio/expandido queda descartado).
 - Lupa táctil, feedback háptico al snap/confirmar, previsualizaciones fantasma,
   confirmación de acciones destructivas, estados vacíos y de error claros.
 - Teclado numérico propio (mm, coma, signo, incrementos) sin tapar el punto de
   edición; orientación horizontal y vertical.
-- Accesibilidad: `contentDescription`, objetivos ≥ 48 dp, contraste, TalkBack,
-  navegación por teclado físico, escalado de fuente.
+- Accesibilidad: `contentDescription`, objetivos ≥ 48 dp, contraste,
+  navegación por teclado físico y escalado de fuente (TalkBack no es
+  requisito).
 - i18n: textos a `strings.xml`; mm y coma decimal localizables.
 - Rendimiento: snapshot y listas de render cacheados por revisión, dibujo sin
   asignaciones por frame, culling por bounds visibles; objetivo 60 fps con 200
@@ -624,8 +626,8 @@ una mano.
 
 **Criterios de aceptación**
 - [ ] Todas las acciones accesibles con una mano en pantalla de 6".
-- [ ] Ningún objetivo interactivo < 48 dp; TalkBack nombra herramientas y
-      elementos seleccionados.
+- [ ] Ningún objetivo interactivo < 48 dp; semántica accesible disponible
+      (TalkBack no es requisito).
 - [ ] 60 fps sostenidos en el escenario de 200 paredes (medición documentada).
 - [ ] Sin regresiones funcionales; CI verde.
 
@@ -670,13 +672,12 @@ una mano.
 >   preexistentes, `:app:assembleDebug` local OK. Auditoría final Nemotron
 >   **APTO** sin bloqueantes. Validación funcional física en dispositivo
 >   confirmada por el usuario (no confundir con mediciones de rendimiento ni
->   pruebas específicas pendientes). Pendientes específicos: TalkBack, teclado
->   físico (incluido foco del Canvas), escalado de fuente y contraste;
->   selección directa de elementos del canvas por TalkBack no implementada; el
->   commit documental posterior no fue probado por la ejecución CI de
->   `263cd9a`.
+>   pruebas específicas pendientes). Pendientes específicos: teclado físico
+>   (incluido foco del Canvas), escalado de fuente y contraste; TalkBack no es
+>   requisito de aceptación. El commit documental posterior no fue probado por
+>   la ejecución CI de `263cd9a`.
 > - **F5.1 corrección de regresión visual (2026-12-18, rama `raw-union-candidate`, publicado):** publicada en commit `2012e64f0452323d87451f40bb16bb06a65d31cd`; CI oficial run `50395239934` `success`; detectada en el APK oficial F5.0+F5.1 (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK `14.351.848` bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`). Síntomas (reproducidos por usuario y confirmados por captura): barra inferior de categorías desplazada/centrada a media altura inferior con hueco hasta navegación del sistema; botón de rejilla resaltado en violeta pero sin cuadrícula apreciable; al seleccionar categorías no aparece menú contextual; lienzo vacío. Causa raíz comprobada: en F5.1 `EditorScreen` cambió la ranura inferior de `.height(52.dp)` a `.heightIn(min = 52.dp)` pero mantuvo `Modifier.fillMaxSize()` en `EditorBottomBar` y `ActiveToolHud`; en `Column(fillMaxSize)` el hijo no ponderado se mide contra la altura máxima de la columna, `fillMaxSize()` ocupa toda esa altura, el `Box` del Canvas `.weight(1f)` queda con altura 0, los chips de 48 dp se centran (`barTop=446.5` sobre `rootHeight=891.0` en prueba Robolectric w411dp-h891dp), el menú contextual (hijo del Box del Canvas) queda con altura 0 y `drawGrid` dibuja sobre un Canvas de altura 0. Los estados `selectedCategory`/`openMenuCategory`/`contextMenuCategory`/`isNavigationChromeVisible` eran correctos y no se modificaron; `combinedClickable`/`selectable` sí ejecutan callbacks (barra superior de rejilla cambia estado), por lo que el fallo no estaba en la lógica de navegación. Corrección mínima: en `EditorScreen.kt`, `EditorBottomBar` y `ActiveToolHud` reciben `Modifier.fillMaxWidth()` (altura wrap-content) dentro de la ranura `.heightIn(min = 52.dp)`, conservando el crecimiento por escalado de fuente; se extrajo `EditorGridRenderPolicy.lines(viewport, gridMm, gridEnabled)` (nuevo `app/.../editor/ui/EditorGridRenderPolicy.kt`) usada por `drawGrid` para conservar exactamente la semántica original (histéresis de paso mínimo 24 px, paso en mm, rango) y permitir prueba JVM de que rejilla desactivada no genera líneas y activa sí. Pruebas nuevas: `EditorF51RegressionTest.kt` (5 casos Robolectric+Compose UI: cinco categorías equidistantes/ancladas al fondo con Canvas útil; selección de cada categoría abre su menú con herramientas visibles y toggle; rejilla alterna estado visual/semántico y Canvas disponible; interacción accesible al activar herramienta de lienzo/HUD y salir; barra anclada y operativa con fontScale 1.5) y `EditorGridRenderPolicyTest.kt` (3 casos JVM de líneas de rejilla). Dependencias SOLO de test añadidas y justificadas para pruebas UI: `androidx.compose.ui:ui-test-junit4` vía Compose BOM, `org.robolectric:robolectric:4.12`, `androidx.test:core:1.7.0`, `androidx.test.ext:junit:1.3.0`; `testOptions.unitTests.isIncludeAndroidResources = true`; en Linux aarch64 `@ConscryptMode(OFF)` y `@GraphicsMode(LEGACY)` porque el runtime nativo de Robolectric no soporta Linux aarch64. Verificación local no oficial: antes de la corrección, revirtiendo temporalmente a `fillMaxSize`, `EditorF51RegressionTest` 5/5 falló (`El Canvas debe conservar altura útil; altura=0.0` ×2, `Barra inferior debe estar en la zona inferior (barTop=446.5, rootHeight=891.0)`, `Failed to inject touch input` herramienta/HUD, barra no anclada con fontScale 1.5); después de la corrección `EditorF51RegressionTest` 5/5 correcto; suite `:app:testDebugUnitTest` 229 pruebas (228 correctas + 1 fallo inicial en aserción nueva de `EditorGridRenderPolicyTest` por exigir líneas dentro de bounds cuando el algoritmo original dibuja líneas fuera de bounds que el Canvas recorta; corregida la aserción → `EditorGridRenderPolicyTest` 3/3 en ejecución dirigida); sin cambio de producción tras la suite completa. Verificación oficial CI/APK: run `50395239934` `success` (job `155483406238`, 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`); APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`, ZIP íntegro, v2 Android Debug (certificado SHA-256 `9680d8a5783a0fc91048f0ce9c97a13e44b1688b157382e40d717aab4d263b51`). Validación funcional física en dispositivo confirmada por el usuario; no se confunde con mediciones de rendimiento ni pruebas específicas pendientes.
-> - **Verificación funcional en Android (validación física confirmada por el usuario; no confundir con mediciones/pruebas específicas pendientes):** se descargó el artefacto `LaserPlan-debug` ID `17270802885` de CI oficial run `50395239934` (https://github.com/oeljulio/LaserPlan/actions/runs/50395239934/artifacts/17270802885; APK 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`), instalar con `adb install -r app-debug.apk`, abrir en Android 15/HONOR y comprobar: (1) barra inferior anclada al pie con las 5 categorías equidistantes y sin hueco hasta la navegación del sistema; (2) al tocar cada categoría se abre/cierra su menú contextual y se ven las herramientas/modalidades de ese menú; (3) alternar rejilla comprobando que el icono/estado cambia y que aparecen líneas reales en el lienzo (rejilla desactivada = sin líneas); (4) activar una herramienta de lienzo y salir por el HUD/Atrás, verificando interacción accesible; (5) TalkBack anuncia `Role.Tab`/`selected` de las categorías y descripción de herramienta activa; (6) fontScale grande (1.5×) mantiene la barra anclada y el Canvas útil; (7) rotación de pantalla conserva la barra anclada y el viewport. La compilación local no es evidencia oficial; la verificación oficial del APK por CI ya está hecha (run `50395239934` `success`) y la validación funcional física en dispositivo fue confirmada por el usuario (sin confundirla con mediciones de rendimiento ni pruebas específicas pendientes). El APK local diagnóstico de esta corrección (no publicado, no oficial) quedó en `app/build/outputs/apk/debug/app-debug.apk` (14.368.232 bytes, SHA-256 `f8140310238e9e13c382d456b0545cc34bbe2f5008c86a167c3fcda8c50e05ce`). Auditoría independiente final previa al commit (Nemotron 3.5 Super VL 120B): **APTO** sin bloqueantes.
+> - **Verificación funcional en Android (validación física confirmada por el usuario; no confundir con mediciones/pruebas específicas pendientes):** se descargó el artefacto `LaserPlan-debug` ID `17270802885` de CI oficial run `50395239934` (https://github.com/oeljulio/LaserPlan/actions/runs/50395239934/artifacts/17270802885; APK 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`), instalar con `adb install -r app-debug.apk`, abrir en Android 15/HONOR y comprobar: (1) barra inferior anclada al pie con las 5 categorías equidistantes y sin hueco hasta la navegación del sistema; (2) al tocar cada categoría se abre/cierra su menú contextual y se ven las herramientas/modalidades de ese menú; (3) alternar rejilla comprobando que el icono/estado cambia y que aparecen líneas reales en el lienzo (rejilla desactivada = sin líneas); (4) activar una herramienta de lienzo y salir por el HUD/Atrás, verificando interacción accesible; (5) semántica accesible `Role.Tab`/`selected` y descripción de herramienta activa disponible (TalkBack no es requisito); (6) fontScale grande (1.5×) mantiene la barra anclada y el Canvas útil; (7) rotación de pantalla conserva la barra anclada y el viewport. La compilación local no es evidencia oficial; la verificación oficial del APK por CI ya está hecha (run `50395239934` `success`) y la validación funcional física en dispositivo fue confirmada por el usuario (sin confundirla con mediciones de rendimiento ni pruebas específicas pendientes). El APK local diagnóstico de esta corrección (no publicado, no oficial) quedó en `app/build/outputs/apk/debug/app-debug.apk` (14.368.232 bytes, SHA-256 `f8140310238e9e13c382d456b0545cc34bbe2f5008c86a167c3fcda8c50e05ce`). Auditoría independiente final previa al commit (Nemotron 3.5 Super VL 120B): **APTO** sin bloqueantes.
 > - **F5.0 optimización de rendimiento (2026-12-19, rama `raw-union-candidate`, publicado):** publicada en commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce` (base `9cee7ff`); `main` intacto en `820b082`; sin merge, tag ni release. Auditoría y optimizaciones locales sin dependencias nuevas, benchmarks ni generadores: índice lazy y caché de frontera por pared en `WallJoinGeometry`; `HitTester` con sobrecargas por snapshot y una captura por golpe; `SnapEngine` con mejor candidato sin lista, intersecciones restringidas a paredes cercanas con epsilon, `WallFace.entries`, normal reutilizada y exclusión opcional de IDs; `DimensionAnchorSnapper` sin ordenaciones redundantes; `EditorViewModel.currentElements` reutiliza `planSnapshot` si coincide la revisión del modelo (fallback a `model.snapshot()` ante mutación externa) y precomputa exclusiones de arrastre; `EditorScreen` cachea por snapshot orden/resoluciones de cotas y previsualizaciones, acota `remember`, `TopBar` con parámetros primitivos, bucles de dibujo sin filtros intermedios, `visibleWorldBounds()` fuera de bucles, `rememberTextMeasurer(cacheSize=256)` y `drawText` de habitación con layout medido; `ToolCategory.entries`. Pruebas locales diagnósticas (no oficiales): `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0; nuevas regresiones en `WallJoinGeometryLookupTest`, `HitTesterSnapshotTest`, `SnapEngineTest`, `DimensionAnchorSnapperTest`, `EditorF2Test` y `EditorDimensionRenderPolicyTest`. Verificación oficial CI/APK: run `50417964297` `success` (job `155560778924`, 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`); APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, ZIP íntegro y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Validación funcional física en dispositivo confirmada por el usuario; no hay medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento. Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
 > - **F5.2.1 y F5.2.2 (2026-12-19, `raw-union-candidate`, publicados):**
 >   implementados y publicados en commit `41625959de61c43467ae2e5d53fe0726548b7edc` (base `b00bf89`) sin tocar
@@ -701,16 +702,40 @@ una mano.
 >   `EditorPanelPolicyTest` (9), `EditorF522PanelVisibilityTest` (7) y ajuste de
 >   `DrawingF1Test`. Verificación local diagnóstica no oficial: suites
 >   `:geometry:test` 336/336 y `:app:testDebugUnitTest` 264/264 correctas,
->   `:app:lintDebug` y `:app:assembleDebug` locales correctos (APK no
->   publicado); CI oficial y publicación pendientes de autorización expresa
->   (restricción Git de la sesión). No se declara ningún incremento verificado
->   en CI.
+>   `:app:lintDebug` y `:app:assembleDebug` locales correctos (APK local no
+>   publicado). Publicados en CI oficial run `50472455910` `success` con APK
+>   verificado (ver estado F5.2.1/F5.2.2 y `docs/PROJECT_STATUS.md`);
+>   validación física en dispositivo confirmada por el usuario (2026-12-19).
+> - **F5.2.3 (2026-12-19, `raw-union-candidate`, árbol de trabajo sin
+>   commit/CI):** implementado localmente sobre `ee8b8a3`. Panel de propiedades
+>   como bottom sheet no modal propio con exactamente dos estados
+>   (Principal/Completo) mediante `EditorPropertySheetPolicy` pura, control
+>   segmentado accesible y gesto vertical (umbral 24 dp); contenido real por
+>   entidad (pared, hueco puerta/ventana/paso, habitación, círculo, rectángulo,
+>   línea, cota, vértice), sin controles ficticios y con transacciones,
+>   validación y Undo/Redo conservados; alto máximo 42 % del alto útil (tope
+>   340 dp) con scroll y sin solapamientos con HUD/borradores/mensajes/teclado;
+>   F5.2.2 intacto. SNAP `🧲` añadido junto a ORTO `∠` en la barra superior
+>   (GRID/ORTO/SNAP independientes; SNAP alterna candidatos geométricos de
+>   `SnapEngine` pasando plano vacío sin modificarlo; GRID mantiene rejilla y
+>   fallback; ORTO aplica `AngularConstraint` después; barra con scroll
+>   horizontal en anchos estrechos). Pruebas nuevas: `EditorPropertySheetPolicyTest`
+>   (9), `EditorF523PrecisionControlsTest` (6) y
+>   `EditorF523PropertySheetUiTest` (4 Compose/Robolectric). Verificación local
+>   diagnóstica no oficial: `:app:testDebugUnitTest` 283/283 (264 previas + 19
+>   nuevas), `:app:lintDebug` 0 errores y 4 avisos preexistentes; sin
+>   `:geometry:test` ni APK local en esta sesión. Auditoría independiente
+>   Nemotron 3.5 Super VL 120B: **APTO con observaciones no bloqueantes**
+>   (sheet propio documentado, emoji SNAP a validar en dispositivo,
+>   `WALL_START_POSITION` funcional existente); CI oficial, APK y validación
+>   física pendientes. No se declara verificado en CI.
 > - **No declaradas como completadas:** F5.0 en medición Android
 >   (validación funcional física confirmada por el usuario; falta FPS/frame
 >   time/jank), F5.1 pruebas específicas/mediciones pendientes (validación
->   funcional física confirmada por el usuario), F5.2.1/F5.2.2 (árbol de
->   trabajo sin CI), F5.2+ restante y F5.4. `main` intacto en `820b082`; sin
->   merge, tag ni release.
+>   funcional física confirmada por el usuario), F5.2.1/F5.2.2 publicados en
+>   CI `50472455910` con validación física confirmada por el usuario
+>   (2026-12-19), F5.2.3 (árbol de trabajo sin CI ni commit), F5.2+ restante y
+>   F5.4. `main` intacto en `820b082`; sin merge, tag ni release.
 
 ---
 

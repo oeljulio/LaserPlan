@@ -51,7 +51,8 @@ data class EditorUiState(
     val openingHeightMm: Double = 2100.0,
     val gridMm: Double = 100.0,
     val gridEnabled: Boolean = true,
-    val snapToVertices: Boolean = true,
+    /** SNAP geométrico (vértices, ejes, huecos, intersecciones, etc.). */
+    val snapEnabled: Boolean = true,
     val densityPxPerDp: Double = 1.0,
     val wallChainStart: Point2D? = null,
     val draftStartVertexId: GeometryId? = null,

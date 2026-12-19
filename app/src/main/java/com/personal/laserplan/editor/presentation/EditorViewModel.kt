@@ -223,6 +223,7 @@ class EditorViewModel(
                 is EditorIntent.SetDraftLengthText -> setDraftLengthText(intent.text)
                 is EditorIntent.SetDraftAngleText -> setDraftAngleText(intent.text)
                 EditorIntent.ToggleOrtho -> toggleOrtho()
+                EditorIntent.ToggleSnap -> toggleSnap()
                 is EditorIntent.BeginVertexDrag -> beginVertexDrag(intent.id)
                 is EditorIntent.UpdateVertexDrag -> updateVertexDrag(intent.world)
                 EditorIntent.EndVertexDrag -> endVertexDrag()
@@ -725,7 +726,11 @@ class EditorViewModel(
             gridEnabled = current.gridEnabled,
             referencePoint = reference
         )
-        return SnapEngine.snap(currentElements(current), world, tolerance, context)
+        // SNAP off desactiva los candidatos geométricos sin duplicar ni
+        // alterar SnapEngine: se le pasa un plano vacío y GRID conserva su
+        // semántica independiente como fallback.
+        val elements = if (current.snapEnabled) currentElements(current) else emptyMap()
+        return SnapEngine.snap(elements, world, tolerance, context)
     }
 
     /**
@@ -971,6 +976,11 @@ class EditorViewModel(
 
     private fun toggleOrtho() {
         update { it.copy(orthoEnabled = !it.orthoEnabled) }
+        recomputeDraft()
+    }
+
+    private fun toggleSnap() {
+        update { it.copy(snapEnabled = !it.snapEnabled) }
         recomputeDraft()
     }
 
@@ -1621,11 +1631,11 @@ class EditorViewModel(
             referencePoint = null
         )
         val snap = SnapEngine.snap(
-            elements = elements,
+            elements = if (current.snapEnabled) elements else emptyMap(),
             cursor = world,
             toleranceMm = tolerance,
             context = context,
-            excludedIds = vertexDragExcludedIds
+            excludedIds = if (current.snapEnabled) vertexDragExcludedIds else emptySet()
         )
         val dragReference = (elements[current.dragVertexId] as? VertexElement)?.position
         val target = constrainOrtho(dragReference, snap)

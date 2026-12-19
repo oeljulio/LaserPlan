@@ -45,6 +45,7 @@ sealed interface EditorIntent {
     data class SetDraftLengthText(val text: String) : EditorIntent
     data class SetDraftAngleText(val text: String) : EditorIntent
     data object ToggleOrtho : EditorIntent
+    data object ToggleSnap : EditorIntent
     data class BeginVertexDrag(val id: GeometryId) : EditorIntent
     data class UpdateVertexDrag(val world: Point2D) : EditorIntent
     data object EndVertexDrag : EditorIntent

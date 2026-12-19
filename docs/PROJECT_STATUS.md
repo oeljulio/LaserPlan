@@ -7,7 +7,8 @@ Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geomet
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
 Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); F5.0/F5.1 tienen validación funcional física en dispositivo confirmada por el usuario, sin confundirla con mediciones de rendimiento (FPS/frame time/jank) ni pruebas específicas pendientes. Optimización de rendimiento F5.0 publicada en `raw-union-candidate` (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`): CI oficial run `50417964297` `success` (job `155560778924` "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, `unzip -t` y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Pruebas locales diagnósticas: `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0. Validación funcional física en dispositivo confirmada por el usuario; siguen pendientes la medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento.
-F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades) publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`): CI oficial run `50472455910` `success` (job `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto y v2 Android Debug (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `4162595`. Validación física en dispositivo de F5.2.1/F5.2.2 pendiente.
+F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades) publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`): CI oficial run `50472455910` `success` (job `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto y v2 Android Debug (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `4162595`. Validación física en dispositivo de F5.2.1/F5.2.2 confirmada por el usuario (2026-12-19).
+F5.2.3 (panel de propiedades en dos estados y SNAP) implementado localmente en el árbol de trabajo de `raw-union-candidate` sobre `ee8b8a3`, sin commit, push, merge, tag ni release; CI oficial, APK y validación física pendientes. Verificación local diagnóstica no oficial: `:app:testDebugUnitTest` 283/283 y `:app:lintDebug` sin errores (4 avisos preexistentes); auditoría independiente Nemotron 3.5 Super VL 120B **APTO con observaciones no bloqueantes**. Detalle en la sección «F5.2.3 — Panel de propiedades en dos estados y SNAP».
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
@@ -253,7 +254,7 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 - **Verificación local (NO oficial):** antes de la corrección, revirtiendo temporalmente a `fillMaxSize`, `EditorF51RegressionTest` 5/5 falló con: `El Canvas debe conservar altura útil; altura=0.0` (2 casos), `Barra inferior debe estar en la zona inferior (barTop=446.5, rootHeight=891.0)`, `Failed to inject touch input` (herramienta/HUD), y barra no anclada con fontScale 1.5. Después de la corrección: `EditorF51RegressionTest` 5/5 correcto. Suite `:app:testDebugUnitTest` ejecutó 229 pruebas: 228 correctas y 1 fallo inicial en una aserción nueva de `EditorGridRenderPolicyTest` (exigía que todas las líneas estuvieran dentro de bounds; el algoritmo original también dibuja líneas fuera de bounds que el Canvas recorta); corregida la aserción, `EditorGridRenderPolicyTest` 3/3 correcto en ejecución dirigida. No se cambió código de producción tras la suite completa. Build local diagnóstico `:app:assembleDebug` correcto (`BUILD SUCCESSFUL in 5m 5s`): `app/build/outputs/apk/debug/app-debug.apk`, 14.368.232 bytes, SHA-256 `f8140310238e9e13c382d456b0545cc34bbe2f5008c86a167c3fcda8c50e05ce`; no es evidencia oficial ni se ha publicado.
 - **Verificación oficial CI y APK (2026-12-18):** CI run `50395239934` `success` (`workflow_dispatch` sobre `raw-union-candidate`, 2026-12-18T21:47:48Z–21:54:04Z; job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`). URL: https://github.com/oeljulio/LaserPlan/actions/runs/50395239934 · Artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`, creado 2026-12-18T21:54:00Z, expira 2027-01-01T21:53:59Z, URL https://github.com/oeljulio/LaserPlan/actions/runs/50395239934/artifacts/17270802885). APK descargado `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`; `unzip -t` sin errores y 4 assets `assets/third_party/` presentes; `aapt2`: paquete `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36; `apksigner verify`: APK Signature Scheme v2 correcto, firmante único `CN=Android Debug` (certificado SHA-256 `9680d8a5783a0fc91048f0ce9c97a13e44b1688b157382e40d717aab4d263b51`, RSA 2048).
 - **Auditoría independiente final previa al commit (Nemotron 3.5 Super VL 120B):** dictamen **APTO** sin bloqueantes; confirmó la causa raíz compartida, la preservación de navegación/accesibilidad/i18n/RAW_UNION-JTS/Undo-Redo/offline y la equivalencia semántica de `EditorGridRenderPolicy` con `drawGrid`. Observaciones no bloqueantes: vigilar la combinación Robolectric 4.12/API 37 y la dependencia del texto de descripción del Canvas en la prueba (la CI oficial Linux x86_64 pasó correctamente).
-- **Pendientes:** verificación física en dispositivo Android de la corrección por el usuario con el nuevo APK (barra anclada con 5 categorías, menú de cada categoría, rejilla con icono/estado y líneas en lienzo, TalkBack/Role.Tab/selected, fontScale grande, rotación). No se declara F5 completada hasta esa prueba física.
+- **Pendientes:** verificación física en dispositivo Android de la corrección por el usuario con el nuevo APK (barra anclada con 5 categorías, menú de cada categoría, rejilla con icono/estado y líneas en lienzo, semántica Role.Tab/selected, fontScale grande, rotación); TalkBack no es requisito. No se declara F5 completada hasta esa prueba física.
 
 #### F5.0 — Medición y rendimiento (definido, sin dependencias nuevas; medición Android pendiente)
 - **Estado:** definido, no implementado como medición Android real. Escenario
@@ -498,22 +499,22 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 #### Pendientes reales de F5 (no bloqueantes, no declarados como completados)
 - Validación funcional física de F5.0/F5.1 confirmada por el usuario. Quedan
   pendientes las pruebas específicas y mediciones que no equivalen a esa
-  validación: TalkBack, teclado físico (incluido foco del Canvas), contraste,
-  escalado de fuente y 60 FPS/medición Android real de FPS/frame time/jank;
-  dependencias de medición no añadidas.
+  validación: teclado físico (incluido foco del Canvas), contraste, escalado
+  de fuente y 60 FPS/medición Android real de FPS/frame time/jank;
+  dependencias de medición no añadidas. TalkBack no es requisito.
 - F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad de panel de propiedades)
   publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, CI oficial `50472455910`
   `success`, artefacto APK ID `17303289722`, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`); validación
-  física en dispositivo pendiente; detalle en `docs/PLAN_EDITOR_2D.md` §F5.2
-  y en el historial de esta sección.
-- F5.2+ restante (bottom sheet 3 estados, háptica, teclado numérico propio/IME,
-  orientación/estado transitorio, RTL, corrección de contraste canvas) y F5.4
-  no implementados.
+  física en dispositivo confirmada por el usuario (2026-12-19); detalle en
+  `docs/PLAN_EDITOR_2D.md` §F5.2 y en el historial de esta sección.
+- F5.2.3 implementado en árbol de trabajo (sin commit ni CI): bottom sheet de
+  propiedades con exactamente dos estados, Principal y Completo, y SNAP
+  independiente junto a ORTO; pendientes CI oficial, APK y validación física.
+- F5.2+ restante (gestión avanzada del bottom sheet fuera de los dos estados de
+  F5.2.3, háptica, teclado numérico propio/IME, orientación/estado transitorio,
+  RTL, corrección de contraste canvas) y F5.4 no implementados.
 - F5.4 render (caché por revisión, culling general, sin allocaciones, lupa)
   pendiente.
-- Selección directa de elementos del canvas por TalkBack no implementada: el
-  canvas expone descripción/anuncio de selección y atajos de teclado físico,
-  pero no una alternativa accesible para elegir elementos dibujados.
 - Riesgo documentado: `EditorErrorMessages.fromThrowable` mapea patrones de
   texto de excepciones en español; es frágil si cambian esos mensajes en
   `:geometry`.
@@ -543,7 +544,7 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 - **Estado:** implementado y publicado en `raw-union-candidate` (commit
   `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`); `main` intacto en `820b082`; sin merge, tag ni
   release. CI oficial run `50472455910` `success`; validación física en dispositivo
-  pendiente.
+  confirmada por el usuario (2026-12-19).
 - **Decisiones y cambios:**
   - `:geometry` incorpora `AngularConstraint` puro (sin Android ni tipos de
     presentación): restringe a los 8 incrementos de 45° (0°…315°) mediante
@@ -600,14 +601,15 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   0.1.0, compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36;
   `apksigner verify`: APK Signature Scheme v2 correcto, firmante único
   `CN=Android Debug`, certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`; 4 assets
-  `assets/third_party/` presentes. La validación física en dispositivo queda
-  pendiente y el commit documental posterior no fue probado por esta ejecución.
+  `assets/third_party/` presentes. La validación física en dispositivo fue
+  confirmada por el usuario (2026-12-19) y el commit documental posterior no
+  fue probado por esta ejecución.
 
 #### F5.2.2 — Visibilidad del panel de propiedades (2026-12-19, `raw-union-candidate`, publicado)
 
 - **Estado:** implementado y publicado en `raw-union-candidate` (commit
   `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`); CI oficial run `50472455910` `success`; validación
-  física en dispositivo pendiente.
+  física en dispositivo confirmada por el usuario (2026-12-19).
 - **Decisiones y cambios:**
   - `EditorInteractionPolicy.kt` centraliza `EditorPanelPolicy` pura y
     `EditorPanelKind` (`NONE`, `EXTERIOR_DIMENSION_PREVIEW`, `DRAFT`,
@@ -638,6 +640,94 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   `:app:assembleDebug` locales correctos (APK diagnóstico no oficial, no
   publicado); CI oficial `50472455910` `success` con APK oficial verificado
   (artefacto `17303289722`, APK SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`).
+
+#### F5.2.3 — Panel de propiedades en dos estados y SNAP (2026-12-19, `raw-union-candidate`, árbol de trabajo sin commit)
+
+- **Estado:** implementado localmente en el árbol de trabajo de
+  `raw-union-candidate` sobre `ee8b8a3` (F5.2.1/F5.2.2 publicados en CI
+  `50472455910`). **Sin commit, push, merge, tag ni release; CI oficial, APK
+  y validación física en dispositivo pendientes.** Sin dependencias nuevas y
+  sin cambios en `:geometry`/`SnapEngine`.
+- **Panel de propiedades (`EditorPropertySheetPolicy.kt`, `EditorScreen.kt`):**
+  - `EditorPropertySheetPolicy` pura define exactamente dos estados
+    (`PropertySheetState.PRINCIPAL`/`COMPLETO`), los `PropertyField` reales por
+    entidad y la transición por gesto vertical
+    (`stateAfterVerticalDrag`, umbral `24 dp`).
+  - Bottom sheet no modal propio en la columna del layout (no
+    `ModalBottomSheet`/`BottomSheetScaffold` de Material 3) con asa/gesto
+    vertical y control segmentado Principal/Completo (`Role.Tab`, `selected`,
+    `contentDescription`), título del objeto, contenido con scroll vertical,
+    alto máximo 42 % del alto útil (tope 340 dp) y Eliminar en pie. Al cambiar
+    de selección se reinicia a Principal y el scroll vuelve al inicio al
+    cambiar de estado. `safeDrawingPadding` cubre IME/teclado; al ser hijo de
+    la columna no se superpone a HUD, borradores ni banners.
+  - Contenido real por entidad (sin campos ficticios; métricas/valores
+    derivados solo lectura):
+    - Pared: Principal Longitud y Espesor; Completo añade Altura, Ángulo,
+      Inicio X/Y, Dividir en e Invertir eje.
+    - Hueco puerta/ventana/paso: Principal Ancho y Alto; Completo añade
+      Posición e Invertir cara.
+    - Habitación: Principal Nombre y métricas; Completo añade Número;
+      Guardar actualiza identidad.
+    - Círculo: Principal Radio y Centro X/Y; Completo añade Relleno.
+    - Rectángulo geométrico: Principal métricas; Completo añade Relleno.
+    - Línea geométrica: Longitud derivada; Vértice: X/Y.
+    - Cota: Principal valor y Offset; Completo añade Nivel e Invertir lado.
+  - Todos los controles emiten intents existentes hacia casos de uso con
+    validación/transacción/`EditRecorder`/Undo-Redo; se conserva
+    `EditorPanelPolicy` de F5.2.2 (propiedades ocultas durante herramienta,
+    borrador, arrastres, previsualizaciones y creación de habitación).
+  - `NumericPropertyField` compacto en fila con botón Aplicar de 48 dp y
+    `contentDescription` «Aplicar <campo>»; controles de estado y Eliminar de
+    48 dp.
+- **SNAP (`EditorUiState.kt`, `EditorIntent.kt`, `EditorViewModel.kt`,
+  `EditorScreen.kt`):**
+  - `EditorUiState.snapEnabled` (sustituye el antiguo `snapToVertices` no
+    usado) y `EditorIntent.ToggleSnap`; botón `🧲` inmediatamente a la derecha
+    de ORTO `∠` (orden GRID, ORTO, SNAP, zoom−/+, ajustar) con
+    `selected`/`stateDescription` y etiquetas accesibles
+    (`editor_enable_snap`/`editor_disable_snap`/`editor_snap_state_on/off`).
+  - `EditorViewModel.snapAt` y el arrastre de vértices pasan `emptyMap()` a
+    `SnapEngine` cuando SNAP está desactivado, sin duplicar ni alterar el
+    motor; GRID conserva rejilla visual y fallback de rejilla; ORTO sigue
+    aplicando `AngularConstraint` tras el snap; los tres controles son
+    independientes y `toggleSnap()` recalcula el borrador activo.
+  - Barra superior con `horizontalScroll` y hueco central adaptativo: en
+    `w411dp` se mantiene el agrupado y en `w360dp` GRID/ORTO/SNAP quedan
+    visibles y operativos (el resto se desplaza).
+- **Pruebas añadidas (19):**
+  - `EditorPropertySheetPolicyTest` (9 JVM): estados, campos por entidad,
+    superset Completo, umbral de gesto y selección vacía.
+  - `EditorF523PrecisionControlsTest` (6 JVM): independencia GRID/ORTO/SNAP;
+    snap a vértice on/off; fallback GRID con SNAP off; arrastre de vértice;
+    edición de pared en Principal/Completo con selección y Undo/Redo; edición
+    de hueco, habitación, círculo, rectángulo y cota con Undo/Redo.
+  - `EditorF523PropertySheetUiTest` (4 Robolectric/Compose): botón SNAP junto
+    a ORTO con estados semánticos independientes; panel con dos estados por
+    control y gesto, adaptación pared→círculo, no solapamiento con canvas/barra
+    inferior; edición con Invertir eje + Undo/Redo conservando selección y
+    estado; controles visibles en pantalla de 360 dp.
+- **Verificación local diagnóstica (NO oficial):** `:app:testDebugUnitTest`
+  283/283 correctas (264 previas + 19 nuevas; 0 fallos/errores),
+  `:app:lintDebug` correcto con 0 errores y 4 avisos preexistentes
+  (`OldTargetApi`, `AndroidGradlePluginVersion`, `DataExtractionRules`,
+  `MissingApplicationIcon`); `:app:compileDebugKotlin` correcto. No se ejecutó
+  `:geometry:test` (sin cambios en `:geometry`) ni `:app:assembleDebug` local
+  en esta sesión. La compilación local no se considera evidencia oficial.
+- **Auditoría independiente Nemotron 3.5 Super VL 120B (solo lectura):**
+  **APTO con observaciones no bloqueantes**. Confirmó dos estados, transición
+  por gesto/control, contenido por entidad sin controles ficticios, F5.2.2
+  intacto, SNAP independiente sin tocar `SnapEngine`, transacciones/Undo-Redo,
+  accesibilidad 48 dp/semantics y strings. Observaciones no bloqueantes:
+  implementación de sheet propio documentada (no `ModalBottomSheet` M3),
+  emoji `🧲` a validar en dispositivo físico, `WALL_START_POSITION` funcional
+  existente y pruebas instrumentadas/teclado físico pendientes de validación
+  física; TalkBack no es requisito. No detectó defectos de lógica ni de
+  compilación.
+- **Pendiente:** CI oficial (`:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug`, `:app:assembleDebug`), APK oficial y validación física en
+  dispositivo (SNAP `🧲`, gesto/scroll del sheet, teclado/ime y escalado de
+  fuente).
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 

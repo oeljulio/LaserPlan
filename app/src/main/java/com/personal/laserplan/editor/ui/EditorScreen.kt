@@ -13,9 +13,12 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,6 +119,7 @@ import com.personal.laserplan.geometry.DimensionResolver
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RectangleElement
@@ -315,10 +320,17 @@ fun EditorScreen(
         if (escapeHandled()) return@BackHandler
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .safeDrawingPadding()
+    ) {
+    // El bottom sheet de propiedades nunca ocupa más del 42 % del alto útil
+    // (máximo 340 dp) para que el lienzo siga siendo utilizable y para
+    // adaptarse al espacio reducido cuando aparece el teclado.
+    val propertySheetMaxHeight = (maxHeight * 0.42f).coerceAtMost(340.dp)
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
         TopBar(
             canUndo = state.canUndo,
@@ -328,6 +340,7 @@ fun EditorScreen(
             gridEnabled = state.gridEnabled,
             gridMm = state.gridMm,
             orthoEnabled = state.orthoEnabled,
+            snapEnabled = state.snapEnabled,
             viewportWidthPx = state.viewport.widthPx,
             viewportHeightPx = state.viewport.heightPx,
             onIntent = onIntent
@@ -924,7 +937,8 @@ fun EditorScreen(
                 panelKind = panelKind,
                 state = state,
                 onIntent = onIntent,
-                onRequestDelete = requestDelete
+                onRequestDelete = requestDelete,
+                propertiesMaxHeight = propertySheetMaxHeight
             )
         }
 
@@ -958,6 +972,7 @@ fun EditorScreen(
                 }
             }
         }
+    }
     }
 
     deleteCandidate?.let { candidate ->
@@ -1107,6 +1122,8 @@ private fun ToolIconButton(
     }
 }
 
+private const val TOP_BAR_CONTROL_COUNT = 8
+
 @Composable
 private fun TopBar(
     canUndo: Boolean,
@@ -1116,6 +1133,7 @@ private fun TopBar(
     gridEnabled: Boolean,
     gridMm: Double,
     orthoEnabled: Boolean,
+    snapEnabled: Boolean,
     viewportWidthPx: Double,
     viewportHeightPx: Double,
     onIntent: (EditorIntent) -> Unit
@@ -1146,10 +1164,26 @@ private fun TopBar(
     val orthoStateDescription = stringResource(
         if (orthoEnabled) R.string.editor_ortho_state_on else R.string.editor_ortho_state_off
     )
-    Box(modifier = Modifier.fillMaxWidth()) {
+    val snapLabel = stringResource(
+        if (snapEnabled) R.string.editor_disable_snap else R.string.editor_enable_snap
+    )
+    val snapStateDescription = stringResource(
+        if (snapEnabled) R.string.editor_snap_state_on else R.string.editor_snap_state_off
+    )
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // En anchos estrechos la barra se desplaza horizontalmente en lugar de
+        // recortar los controles; en anchos normales el hueco central conserva
+        // el agrupado histórico (historial a la izquierda, precisión a la derecha).
+        val controlsWidth = (
+            EditorAccessibility.MIN_TOUCH_TARGET_DP * TOP_BAR_CONTROL_COUNT
+        ).dp
+        val horizontalPadding = 8.dp
+        val centralGap = (maxWidth - controlsWidth - horizontalPadding)
+            .coerceAtLeast(0.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1167,7 +1201,33 @@ private fun TopBar(
                 onClick = { onIntent(EditorIntent.Redo) },
                 onLongPress = { tooltip = redoLabelText }
             )
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(centralGap))
+            ToolIconButton(
+                symbol = if (gridEnabled) "▦" else "▢",
+                label = gridLabel,
+                selected = gridEnabled,
+                stateDescription = gridStateDescription,
+                onClick = {
+                    onIntent(EditorIntent.SetGrid(!gridEnabled, gridMm))
+                },
+                onLongPress = { tooltip = gridLabel }
+            )
+            ToolIconButton(
+                symbol = "∠",
+                label = orthoLabel,
+                selected = orthoEnabled,
+                stateDescription = orthoStateDescription,
+                onClick = { onIntent(EditorIntent.ToggleOrtho) },
+                onLongPress = { tooltip = orthoLabel }
+            )
+            ToolIconButton(
+                symbol = "🧲",
+                label = snapLabel,
+                selected = snapEnabled,
+                stateDescription = snapStateDescription,
+                onClick = { onIntent(EditorIntent.ToggleSnap) },
+                onLongPress = { tooltip = snapLabel }
+            )
             ToolIconButton(
                 symbol = "−",
                 label = zoomOutLabel,
@@ -1197,24 +1257,6 @@ private fun TopBar(
                 label = fitToContentLabel,
                 onClick = { onIntent(EditorIntent.FitToContent) },
                 onLongPress = { tooltip = fitToContentLabel }
-            )
-            ToolIconButton(
-                symbol = if (gridEnabled) "▦" else "▢",
-                label = gridLabel,
-                selected = gridEnabled,
-                stateDescription = gridStateDescription,
-                onClick = {
-                    onIntent(EditorIntent.SetGrid(!gridEnabled, gridMm))
-                },
-                onLongPress = { tooltip = gridLabel }
-            )
-            ToolIconButton(
-                symbol = "∠",
-                label = orthoLabel,
-                selected = orthoEnabled,
-                stateDescription = orthoStateDescription,
-                onClick = { onIntent(EditorIntent.ToggleOrtho) },
-                onLongPress = { tooltip = orthoLabel }
             )
         }
         tooltip?.let { label ->
@@ -1364,9 +1406,18 @@ private fun EditorPanel(
     panelKind: EditorPanelKind,
     state: EditorUiState,
     onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    onRequestDelete: () -> Unit,
+    propertiesMaxHeight: Dp
 ) {
-    val selection = state.selection
+    if (panelKind == EditorPanelKind.PROPERTIES) {
+        PropertiesSheetPanel(
+            state = state,
+            maxHeight = propertiesMaxHeight,
+            onIntent = onIntent,
+            onRequestDelete = onRequestDelete
+        )
+        return
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1379,58 +1430,272 @@ private fun EditorPanel(
             EditorPanelKind.DRAFT -> DraftPanel(state = state, onIntent = onIntent)
             EditorPanelKind.ROOM_CREATION -> RoomCreationPanel(state = state, onIntent = onIntent)
             EditorPanelKind.DIMENSION_TOOL -> DimensionToolPanel(state = state, onIntent = onIntent)
-            EditorPanelKind.PROPERTIES -> when (selection) {
+            EditorPanelKind.PROPERTIES, EditorPanelKind.NONE -> Unit
+        }
+    }
+}
+
+@Composable
+private fun propertySheetTitle(
+    selection: Selection,
+    modelSnapshot: Map<GeometryId, GeometryElement>
+): String = when (selection) {
+    Selection.None -> stringResource(R.string.property_sheet_title_default)
+    is Selection.Vertex -> stringResource(R.string.vertex_title)
+    is Selection.Wall -> stringResource(R.string.wall_title)
+    is Selection.Opening -> when (
+        (modelSnapshot[selection.id] as? WallOpeningElement)?.type
+    ) {
+        OpeningType.DOOR -> stringResource(R.string.opening_door)
+        OpeningType.WINDOW -> stringResource(R.string.opening_window)
+        OpeningType.PASSAGE -> stringResource(R.string.opening_passage)
+        null -> stringResource(R.string.property_sheet_title_default)
+    }
+    is Selection.Room -> stringResource(R.string.room_title)
+    is Selection.Circle -> stringResource(R.string.circle_title)
+    is Selection.Segment -> stringResource(R.string.segment_title)
+    is Selection.Rectangle -> stringResource(R.string.rectangle_title)
+    is Selection.Dimension -> stringResource(R.string.dimension_title)
+}
+
+/**
+ * Bottom sheet no modal del panel de propiedades.
+ *
+ * Solo tiene dos estados (Principal y Completo), se cambia con el control
+ * segmentado o deslizando el asa, y vive en la columna del layout para no
+ * solaparse con HUD, borradores, mensajes ni el teclado. El contenido se
+ * desplaza verticalmente cuando no cabe y el alto total queda acotado por
+ * [maxHeight] para conservar un lienzo utilizable.
+ */
+@Composable
+private fun PropertiesSheetPanel(
+    state: EditorUiState,
+    maxHeight: Dp,
+    onIntent: (EditorIntent) -> Unit,
+    onRequestDelete: () -> Unit
+) {
+    val selection = state.selection
+    var sheetState by remember(selection) {
+        mutableStateOf(PropertySheetState.PRINCIPAL)
+    }
+    val title = propertySheetTitle(selection, state.planSnapshot)
+    val handleDescription = stringResource(R.string.property_sheet_handle_description)
+    val dragThresholdPx = with(LocalDensity.current) {
+        EditorPropertySheetPolicy.DRAG_SWITCH_THRESHOLD_DP.dp.toPx()
+    }
+    val contentScrollState = rememberScrollState()
+    LaunchedEffect(sheetState) {
+        contentScrollState.scrollTo(0)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = maxHeight)
+            .background(
+                MaterialTheme.colorScheme.surfaceVariant,
+                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+            )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                    .pointerInput(sheetState) {
+                        var totalDrag = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onVerticalDrag = { change, dragAmount ->
+                                totalDrag += dragAmount
+                                change.consume()
+                            },
+                            onDragEnd = {
+                                val next = EditorPropertySheetPolicy.stateAfterVerticalDrag(
+                                    current = sheetState,
+                                    totalDragPx = totalDrag,
+                                    thresholdPx = dragThresholdPx
+                                )
+                                if (next != sheetState) {
+                                    sheetState = next
+                                }
+                            },
+                            onDragCancel = { totalDrag = 0f }
+                        )
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = handleDescription
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 12.dp)
+                        .width(32.dp)
+                        .height(4.dp)
+                        .background(
+                            MaterialTheme.colorScheme.outline,
+                            RoundedCornerShape(2.dp)
+                        )
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            PropertySheetStateControl(
+                sheetState = sheetState,
+                onStateChange = { next -> sheetState = next }
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(contentScrollState)
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            when (selection) {
                 is Selection.Vertex -> VertexPanel(
                     vertexId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    onIntent = onIntent
                 )
                 is Selection.Wall -> WallPanel(
                     wallId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    sheetState = sheetState,
+                    onIntent = onIntent
                 )
                 is Selection.Opening -> OpeningPanel(
                     openingId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    sheetState = sheetState,
+                    onIntent = onIntent
                 )
                 is Selection.Room -> RoomPanel(
                     roomId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    sheetState = sheetState,
+                    onIntent = onIntent
                 )
                 is Selection.Circle -> CirclePanel(
                     circleId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    sheetState = sheetState,
+                    onIntent = onIntent
                 )
                 is Selection.Segment -> SegmentPanel(
                     segmentId = selection.id,
-                    modelSnapshot = state.planSnapshot,
-                    onRequestDelete = onRequestDelete
+                    modelSnapshot = state.planSnapshot
                 )
                 is Selection.Rectangle -> RectanglePanel(
                     rectangleId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    sheetState = sheetState,
+                    onIntent = onIntent
                 )
                 is Selection.Dimension -> DimensionPanel(
                     dimensionId = selection.id,
                     modelSnapshot = state.planSnapshot,
-                    onIntent = onIntent,
-                    onRequestDelete = onRequestDelete
+                    sheetState = sheetState,
+                    onIntent = onIntent
                 )
                 Selection.None -> Unit
             }
-            EditorPanelKind.NONE -> Unit
         }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedButton(
+                onClick = onRequestDelete,
+                modifier = Modifier.heightIn(
+                    min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                )
+            ) {
+                Text(stringResource(R.string.action_delete))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropertySheetStateControl(
+    sheetState: PropertySheetState,
+    onStateChange: (PropertySheetState) -> Unit
+) {
+    Row(
+        modifier = Modifier.padding(end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PropertySheetStateOption(
+            label = stringResource(R.string.property_sheet_principal),
+            description = stringResource(R.string.property_sheet_show_principal),
+            selected = sheetState == PropertySheetState.PRINCIPAL,
+            onClick = { onStateChange(PropertySheetState.PRINCIPAL) }
+        )
+        PropertySheetStateOption(
+            label = stringResource(R.string.property_sheet_complete),
+            description = stringResource(R.string.property_sheet_show_complete),
+            selected = sheetState == PropertySheetState.COMPLETO,
+            onClick = { onStateChange(PropertySheetState.COMPLETO) }
+        )
+    }
+}
+
+@Composable
+private fun PropertySheetStateOption(
+    label: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+            .widthIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    Color.Transparent
+                },
+                RoundedCornerShape(8.dp)
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                this.selected = selected
+            }
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
+        )
     }
 }
 
@@ -1519,8 +1784,8 @@ private fun ExteriorDimensionPreviewPanel(
 private fun DimensionPanel(
     dimensionId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    sheetState: PropertySheetState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val dimension = modelSnapshot[dimensionId] as? DimensionElement ?: return
     val resolution = DimensionResolver.resolveDimension(dimension, modelSnapshot)
@@ -1530,6 +1795,10 @@ private fun DimensionPanel(
     var tierText by remember(dimensionId, dimension.tier) {
         mutableStateOf(dimension.tier.toString())
     }
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        Selection.Dimension(dimensionId),
+        sheetState
+    )
     val ok = resolution.status == DimensionResolutionStatus.OK
     val valueLabel = if (ok) {
         stringResource(R.string.label_mm_decimal, resolution.valueMm ?: 0.0)
@@ -1539,65 +1808,27 @@ private fun DimensionPanel(
         } ?: stringResource(R.string.dimension_orphan)
     }
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.dimension_title), fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = valueLabel,
-                color = if (ok) {
-                    MaterialTheme.colorScheme.onSurface
-                } else {
-                    MaterialTheme.colorScheme.error
-                },
-                fontSize = 12.sp,
-                maxLines = 1,
-                softWrap = false
-            )
-            if (dimension.generated) {
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.dimension_automatic), fontSize = 11.sp)
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            NumericPropertyField(stringResource(R.string.field_offset_mm), offsetText, { offsetText = it }) {
-                val value = DecimalInput.parse(offsetText)
-                if (value == null) {
-                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_offset)))
-                } else {
-                    onIntent(EditorIntent.SetDimensionOffset(value))
-                }
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                OutlinedTextField(
-                    value = tierText,
-                    onValueChange = { tierText = it },
-                    label = { Text(stringResource(R.string.field_tier), fontSize = 10.sp) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(80.dp)
-                )
-                TextButton(onClick = {
-                    val tier = tierText.trim().toIntOrNull()
-                    if (tier == null) {
-                        onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_tier)))
+        if (PropertyField.DIMENSION_VALUE in fields) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = valueLabel,
+                    color = if (ok) {
+                        MaterialTheme.colorScheme.onSurface
                     } else {
-                        onIntent(EditorIntent.SetDimensionTier(tier))
-                    }
-                }) {
-                    Text(stringResource(R.string.action_apply), fontSize = 10.sp)
+                        MaterialTheme.colorScheme.error
+                    },
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f)
+                )
+                if (dimension.generated) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.dimension_automatic), fontSize = 11.sp)
                 }
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            OutlinedButton(onClick = { onIntent(EditorIntent.FlipDimensionSide) }) {
-                Text(stringResource(R.string.dimension_flip_side))
-            }
-            Spacer(modifier = Modifier.width(6.dp))
-            OutlinedButton(onClick = onRequestDelete) {
-                Text(stringResource(R.string.action_delete))
             }
         }
         if (!ok) {
@@ -1607,6 +1838,45 @@ private fun DimensionPanel(
                 fontSize = 11.sp,
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
             )
+        }
+        if (PropertyField.DIMENSION_OFFSET in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_offset_mm),
+                offsetText,
+                { offsetText = it }
+            ) {
+                val value = DecimalInput.parse(offsetText)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_offset)))
+                } else {
+                    onIntent(EditorIntent.SetDimensionOffset(value))
+                }
+            }
+        }
+        if (PropertyField.DIMENSION_TIER in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_tier),
+                tierText,
+                { tierText = it },
+                keyboardType = KeyboardType.Number
+            ) {
+                val tier = tierText.trim().toIntOrNull()
+                if (tier == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_tier)))
+                } else {
+                    onIntent(EditorIntent.SetDimensionTier(tier))
+                }
+            }
+        }
+        if (PropertyField.DIMENSION_FLIP_SIDE in fields) {
+            OutlinedButton(
+                onClick = { onIntent(EditorIntent.FlipDimensionSide) },
+                modifier = Modifier.heightIn(
+                    min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                )
+            ) {
+                Text(stringResource(R.string.dimension_flip_side))
+            }
         }
     }
 }
@@ -1709,20 +1979,28 @@ private fun NumericPropertyField(
     label: String,
     value: String,
     onChange: (String) -> Unit,
+    keyboardType: KeyboardType = KeyboardType.Decimal,
     onApply: () -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    val applyDescription = stringResource(R.string.property_apply_description, label)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
             label = { Text(label, fontSize = 10.sp) },
             singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.width(124.dp)
+            keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+            modifier = Modifier.weight(1f)
         )
+        Spacer(modifier = Modifier.width(6.dp))
         TextButton(
             onClick = onApply,
-            modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+            modifier = Modifier
+                .heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                .semantics { contentDescription = applyDescription }
         ) {
             Text(stringResource(R.string.action_apply), fontSize = 10.sp)
         }
@@ -1733,8 +2011,7 @@ private fun NumericPropertyField(
 private fun VertexPanel(
     vertexId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    onIntent: (EditorIntent) -> Unit
 ) {
     val vertex = modelSnapshot[vertexId] as? VertexElement ?: return
     var x by remember(vertexId, vertex.position.x) {
@@ -1753,18 +2030,9 @@ private fun VertexPanel(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.vertex_title), fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.width(8.dp))
-        NumericPropertyField(stringResource(R.string.field_x_mm), x, { x = it }, apply)
-        NumericPropertyField(stringResource(R.string.field_y_mm), y, { y = it }, apply)
-        Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        NumericPropertyField(stringResource(R.string.field_x_mm), x, { x = it }, onApply = apply)
+        NumericPropertyField(stringResource(R.string.field_y_mm), y, { y = it }, onApply = apply)
     }
 }
 
@@ -1772,8 +2040,8 @@ private fun VertexPanel(
 private fun WallPanel(
     wallId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    sheetState: PropertySheetState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val wall = modelSnapshot[wallId] as? WallElement ?: return
     var length by remember(wallId, wall.lengthMm) {
@@ -1805,79 +2073,120 @@ private fun WallPanel(
     var splitOffset by remember(wallId, wall.lengthMm) {
         mutableStateOf(formatNumberInput(wall.lengthMm / 2.0))
     }
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        Selection.Wall(wallId),
+        sheetState
+    )
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.wall_title), fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.width(6.dp))
-        NumericPropertyField(stringResource(R.string.field_length_mm), length, { length = it }) {
-            val value = DecimalInput.parse(length)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_length)))
-            } else {
-                onIntent(EditorIntent.SetWallLength(value))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (PropertyField.WALL_LENGTH in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_length_mm),
+                length,
+                { length = it }
+            ) {
+                val value = DecimalInput.parse(length)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_length)))
+                } else {
+                    onIntent(EditorIntent.SetWallLength(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_thickness_mm), thickness, { thickness = it }) {
-            val value = DecimalInput.parse(thickness)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_thickness)))
-            } else {
-                onIntent(EditorIntent.ApplyThickness(value))
+        if (PropertyField.WALL_THICKNESS in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_thickness_mm),
+                thickness,
+                { thickness = it }
+            ) {
+                val value = DecimalInput.parse(thickness)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_thickness)))
+                } else {
+                    onIntent(EditorIntent.ApplyThickness(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_height_mm), height, { height = it }) {
-            val value = DecimalInput.parse(height)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_height)))
-            } else {
-                onIntent(EditorIntent.SetWallHeight(value))
+        if (PropertyField.WALL_HEIGHT in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_height_mm),
+                height,
+                { height = it }
+            ) {
+                val value = DecimalInput.parse(height)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_height)))
+                } else {
+                    onIntent(EditorIntent.SetWallHeight(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_angle_deg), angle, { angle = it }) {
-            val value = DecimalInput.parse(angle)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_angle)))
-            } else {
-                onIntent(EditorIntent.SetWallAngle(value))
+        if (PropertyField.WALL_ANGLE in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_angle_deg),
+                angle,
+                { angle = it }
+            ) {
+                val value = DecimalInput.parse(angle)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_angle)))
+                } else {
+                    onIntent(EditorIntent.SetWallAngle(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_start_x_mm), startX, { startX = it }) {
-            val px = DecimalInput.parse(startX)
-            val py = DecimalInput.parse(startY)
-            if (px == null || py == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
-            } else {
-                onIntent(EditorIntent.SetWallPosition(px, py))
+        if (PropertyField.WALL_START_POSITION in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_start_x_mm),
+                startX,
+                { startX = it }
+            ) {
+                val px = DecimalInput.parse(startX)
+                val py = DecimalInput.parse(startY)
+                if (px == null || py == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
+                } else {
+                    onIntent(EditorIntent.SetWallPosition(px, py))
+                }
+            }
+            NumericPropertyField(
+                stringResource(R.string.field_start_y_mm),
+                startY,
+                { startY = it }
+            ) {
+                val px = DecimalInput.parse(startX)
+                val py = DecimalInput.parse(startY)
+                if (px == null || py == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
+                } else {
+                    onIntent(EditorIntent.SetWallPosition(px, py))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_start_y_mm), startY, { startY = it }) {
-            val px = DecimalInput.parse(startX)
-            val py = DecimalInput.parse(startY)
-            if (px == null || py == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
-            } else {
-                onIntent(EditorIntent.SetWallPosition(px, py))
+        if (PropertyField.WALL_SPLIT in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_split_at_mm),
+                splitOffset,
+                { splitOffset = it }
+            ) {
+                val value = DecimalInput.parse(splitOffset)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
+                } else {
+                    onIntent(EditorIntent.SplitWall(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_split_at_mm), splitOffset, { splitOffset = it }) {
-            val value = DecimalInput.parse(splitOffset)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
-            } else {
-                onIntent(EditorIntent.SplitWall(value))
+        if (PropertyField.WALL_REVERSE in fields) {
+            OutlinedButton(
+                onClick = { onIntent(EditorIntent.ReverseWall) },
+                modifier = Modifier.heightIn(
+                    min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                )
+            ) {
+                Text(stringResource(R.string.wall_reverse_axis))
             }
         }
-        Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = { onIntent(EditorIntent.ReverseWall) }) {
-            Text(stringResource(R.string.wall_reverse_axis))
-        }
-        Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1885,8 +2194,8 @@ private fun WallPanel(
 private fun OpeningPanel(
     openingId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    sheetState: PropertySheetState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val opening = modelSnapshot[openingId] as? WallOpeningElement ?: return
     var width by remember(openingId, opening.widthMm) {
@@ -1898,53 +2207,64 @@ private fun OpeningPanel(
     var offset by remember(openingId, opening.offsetFromStartMm) {
         mutableStateOf(formatNumberInput(opening.offsetFromStartMm))
     }
-    val typeLabel = when (opening.type) {
-        com.personal.laserplan.geometry.OpeningType.DOOR ->
-            stringResource(R.string.opening_door)
-        com.personal.laserplan.geometry.OpeningType.WINDOW ->
-            stringResource(R.string.opening_window)
-        com.personal.laserplan.geometry.OpeningType.PASSAGE ->
-            stringResource(R.string.opening_passage)
-    }
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        Selection.Opening(openingId),
+        sheetState
+    )
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(typeLabel, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.width(6.dp))
-        NumericPropertyField(stringResource(R.string.field_width_mm), width, { width = it }) {
-            val value = DecimalInput.parse(width)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_width)))
-            } else {
-                onIntent(EditorIntent.ApplyOpeningWidth(value))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (PropertyField.OPENING_WIDTH in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_width_mm),
+                width,
+                { width = it }
+            ) {
+                val value = DecimalInput.parse(width)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_width)))
+                } else {
+                    onIntent(EditorIntent.ApplyOpeningWidth(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_height_mm), height, { height = it }) {
-            val value = DecimalInput.parse(height)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_height)))
-            } else {
-                onIntent(EditorIntent.ApplyOpeningHeight(value))
+        if (PropertyField.OPENING_HEIGHT in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_height_mm),
+                height,
+                { height = it }
+            ) {
+                val value = DecimalInput.parse(height)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_height)))
+                } else {
+                    onIntent(EditorIntent.ApplyOpeningHeight(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_position_mm), offset, { offset = it }) {
-            val value = DecimalInput.parse(offset)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
-            } else {
-                onIntent(EditorIntent.SetOpeningOffset(value))
+        if (PropertyField.OPENING_OFFSET in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_position_mm),
+                offset,
+                { offset = it }
+            ) {
+                val value = DecimalInput.parse(offset)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
+                } else {
+                    onIntent(EditorIntent.SetOpeningOffset(value))
+                }
             }
         }
-        Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = { onIntent(EditorIntent.FlipOpeningFace) }) {
-            Text(stringResource(R.string.opening_flip_face))
+        if (PropertyField.OPENING_FLIP_FACE in fields) {
+            OutlinedButton(
+                onClick = { onIntent(EditorIntent.FlipOpeningFace) },
+                modifier = Modifier.heightIn(
+                    min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                )
+            ) {
+                Text(stringResource(R.string.opening_flip_face))
+            }
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
 
@@ -1952,54 +2272,69 @@ private fun OpeningPanel(
 private fun RoomPanel(
     roomId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    sheetState: PropertySheetState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val room = modelSnapshot[roomId] as? RoomElement ?: return
     var number by remember(roomId, room.number) { mutableStateOf(room.number) }
     var name by remember(roomId, room.name) { mutableStateOf(room.name) }
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        Selection.Room(roomId),
+        sheetState
+    )
+    val save = {
+        onIntent(EditorIntent.UpdateRoom(room.id, number, name))
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(stringResource(R.string.room_title), fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.width(6.dp))
-            OutlinedTextField(
-                value = number,
-                onValueChange = { number = it },
-                label = { Text(stringResource(R.string.field_number)) },
-                singleLine = true,
-                modifier = Modifier.width(90.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text(stringResource(R.string.field_name)) },
-                singleLine = true,
-                modifier = Modifier.width(150.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            TextButton(onClick = {
-                onIntent(EditorIntent.UpdateRoom(room.id, number, name))
-            }) {
-                Text(stringResource(R.string.action_save))
+        if (PropertyField.ROOM_NUMBER in fields) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = number,
+                    onValueChange = { number = it },
+                    label = { Text(stringResource(R.string.field_number)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
             }
-            OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
         }
-        Text(
-            text = stringResource(
-                R.string.room_metrics,
-                room.areaM2(),
-                room.perimeterM()
-            ),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold
-        )
+        if (PropertyField.ROOM_NAME in fields) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.field_name)) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                TextButton(
+                    onClick = save,
+                    modifier = Modifier.heightIn(
+                        min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                    )
+                ) {
+                    Text(stringResource(R.string.action_save), fontSize = 10.sp)
+                }
+            }
+        }
+        if (PropertyField.ROOM_METRICS in fields) {
+            Text(
+                text = stringResource(
+                    R.string.room_metrics,
+                    room.areaM2(),
+                    room.perimeterM()
+                ),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
@@ -2165,8 +2500,8 @@ private fun RoomsListPanel(
 private fun CirclePanel(
     circleId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    sheetState: PropertySheetState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val circle = modelSnapshot[circleId] as? CircleElement ?: return
     var radius by remember(circleId, circle.radiusMm) {
@@ -2187,91 +2522,91 @@ private fun CirclePanel(
             onIntent(EditorIntent.SetCircleCenter(px, py))
         }
     }
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        Selection.Circle(circleId),
+        sheetState
+    )
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.circle_title), fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.width(6.dp))
-        NumericPropertyField(stringResource(R.string.field_radius_mm), radius, { radius = it }) {
-            val value = DecimalInput.parse(radius)
-            if (value == null) {
-                onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_radius)))
-            } else {
-                onIntent(EditorIntent.SetCircleRadius(value))
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (PropertyField.CIRCLE_RADIUS in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_radius_mm),
+                radius,
+                { radius = it }
+            ) {
+                val value = DecimalInput.parse(radius)
+                if (value == null) {
+                    onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_radius)))
+                } else {
+                    onIntent(EditorIntent.SetCircleRadius(value))
+                }
             }
         }
-        NumericPropertyField(stringResource(R.string.field_center_x_mm), centerX, { centerX = it }, applyCenter)
-        NumericPropertyField(stringResource(R.string.field_center_y_mm), centerY, { centerY = it }, applyCenter)
-        Spacer(modifier = Modifier.width(6.dp))
-        FillPropertyControl(
-            current = circle.fill,
-            onFillChange = { onIntent(EditorIntent.SetCircleFill(it)) }
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
+        if (PropertyField.CIRCLE_CENTER in fields) {
+            NumericPropertyField(
+                stringResource(R.string.field_center_x_mm),
+                centerX,
+                { centerX = it },
+                onApply = applyCenter
+            )
+            NumericPropertyField(
+                stringResource(R.string.field_center_y_mm),
+                centerY,
+                { centerY = it },
+                onApply = applyCenter
+            )
+        }
+        if (PropertyField.CIRCLE_FILL in fields) {
+            FillPropertyControl(
+                current = circle.fill,
+                onFillChange = { onIntent(EditorIntent.SetCircleFill(it)) }
+            )
+        }
     }
 }
 
 @Composable
 private fun SegmentPanel(
     segmentId: GeometryId,
-    modelSnapshot: Map<GeometryId, GeometryElement>,
-    onRequestDelete: () -> Unit
+    modelSnapshot: Map<GeometryId, GeometryElement>
 ) {
     val segment = modelSnapshot[segmentId] as? SegmentElement ?: return
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.segment_title), fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(R.string.segment_length, segment.segment.length),
-            fontSize = 12.sp
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
-    }
+    Text(
+        text = stringResource(R.string.segment_length, segment.segment.length),
+        fontSize = 12.sp
+    )
 }
 
 @Composable
 private fun RectanglePanel(
     rectangleId: GeometryId,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    onIntent: (EditorIntent) -> Unit,
-    onRequestDelete: () -> Unit
+    sheetState: PropertySheetState,
+    onIntent: (EditorIntent) -> Unit
 ) {
     val rectangle = modelSnapshot[rectangleId] as? RectangleElement ?: return
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.rectangle_title), fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(
-                R.string.rectangle_metrics,
-                rectangle.widthMm,
-                rectangle.heightMm,
-                rectangle.areaMm2() / 1_000_000.0
-            ),
-            fontSize = 12.sp
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        FillPropertyControl(
-            current = rectangle.fill,
-            onFillChange = { onIntent(EditorIntent.SetRectangleFill(it)) }
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        OutlinedButton(onClick = onRequestDelete) { Text(stringResource(R.string.action_delete)) }
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        Selection.Rectangle(rectangleId),
+        sheetState
+    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        if (PropertyField.RECTANGLE_METRICS in fields) {
+            Text(
+                text = stringResource(
+                    R.string.rectangle_metrics,
+                    rectangle.widthMm,
+                    rectangle.heightMm,
+                    rectangle.areaMm2() / 1_000_000.0
+                ),
+                fontSize = 12.sp
+            )
+        }
+        if (PropertyField.RECTANGLE_FILL in fields) {
+            FillPropertyControl(
+                current = rectangle.fill,
+                onFillChange = { onIntent(EditorIntent.SetRectangleFill(it)) }
+            )
+        }
     }
 }
 

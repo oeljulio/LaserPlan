@@ -46,6 +46,10 @@
     <string name="editor_disable_ortho">Desactivar orto (45°)</string>
     <string name="editor_ortho_state_on">Activado</string>
     <string name="editor_ortho_state_off">Desactivado</string>
+    <string name="editor_enable_snap">Activar ajuste (SNAP)</string>
+    <string name="editor_disable_snap">Desactivar ajuste (SNAP)</string>
+    <string name="editor_snap_state_on">Activado</string>
+    <string name="editor_snap_state_off">Desactivado</string>
     <string name="active_tool_title">%1$s · %2$s</string>
     <string name="active_tool_content_description">Herramienta activa: %1$s. %2$s</string>
     <string name="tool_none">Ninguna</string>
@@ -118,6 +122,13 @@
     <string name="draft_readout">%1$.1f mm · %2$.1f°</string>
 
     <!-- Paneles de propiedades -->
+    <string name="property_sheet_title_default">Propiedades</string>
+    <string name="property_sheet_principal">Principal</string>
+    <string name="property_sheet_complete">Completo</string>
+    <string name="property_sheet_show_principal">Mostrar propiedades principales</string>
+    <string name="property_sheet_show_complete">Mostrar todas las propiedades</string>
+    <string name="property_sheet_handle_description">Panel de propiedades. Desliza hacia arriba para ver todas las propiedades o hacia abajo para ver las principales.</string>
+    <string name="property_apply_description">Aplicar %1$s</string>
     <string name="vertex_title">Vértice</string>
     <string name="wall_title">Pared</string>
     <string name="wall_reverse_axis">Invertir eje</string>
