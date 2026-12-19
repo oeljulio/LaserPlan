@@ -25,6 +25,7 @@ class WallJoinCache private constructor(
     constructor(options: WallJoinOptions = WallJoinOptions()) : this(options, null)
 
     private var cachedRevision: Long = Long.MIN_VALUE
+    private var cachedScopeKey: String = ""
     private var cachedResult: WallJoinResult? = null
     private var hitCount: Long = 0L
     private var missCount: Long = 0L
@@ -109,14 +110,28 @@ class WallJoinCache private constructor(
     fun resolve(
         snapshot: Map<GeometryId, GeometryElement>,
         revision: Long
+    ): WallJoinResult = resolve(snapshot, revision, "")
+
+    /**
+     * Resuelve la unión para un snapshot y revisión explícitos delimitado por
+     * una clave de ámbito (p. ej. el nivel activo). La caché distingue tanto
+     * la revisión como el ámbito para no reutilizar geometría de otro nivel
+     * cuando la revisión del modelo no cambia.
+     */
+    @Synchronized
+    fun resolve(
+        snapshot: Map<GeometryId, GeometryElement>,
+        revision: Long,
+        scopeKey: String
     ): WallJoinResult {
         val cached = cachedResult
-        if (cached != null && cachedRevision == revision) {
+        if (cached != null && cachedRevision == revision && cachedScopeKey == scopeKey) {
             hitCount++
             return cached
         }
         val result = resolveFresh(snapshot)
         cachedRevision = revision
+        cachedScopeKey = scopeKey
         cachedResult = result
         missCount++
         return result
@@ -125,6 +140,7 @@ class WallJoinCache private constructor(
     @Synchronized
     fun invalidate() {
         cachedRevision = Long.MIN_VALUE
+        cachedScopeKey = ""
         cachedResult = null
     }
 

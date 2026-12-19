@@ -2,6 +2,8 @@ package com.personal.laserplan.project
 
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.persistence.PlanValidationException
 import java.io.File
 import java.security.MessageDigest
@@ -113,7 +115,8 @@ class ProjectLibrary(
     @Synchronized
     fun createProject(
         projectName: String,
-        elements: Map<GeometryId, GeometryElement> = emptyMap()
+        elements: Map<GeometryId, GeometryElement> = emptyMap(),
+        levels: Map<LevelId, LevelElement>? = null
     ): CreatedProject {
         val trimmedName = projectName.trim()
         if (trimmedName.isEmpty()) {
@@ -156,7 +159,8 @@ class ProjectLibrary(
             val saved = repository.save(
                 projectName = trimmedName,
                 elements = elements,
-                projectId = chosenId
+                projectId = chosenId,
+                levels = levels
             )
             return CreatedProject(
                 key = chosenKey,

@@ -12,19 +12,23 @@ internal object TopologyValidation {
     private val IDENTITY_TOL = GeometryTolerances.VERTEX_IDENTITY_MM
 
     fun validate(elements: Map<GeometryId, GeometryElement>) {
-        val vertices = elements.values.filterIsInstance<VertexElement>()
-            .sortedBy { it.id.value }
-        val walls = elements.values.filterIsInstance<WallElement>()
-            .sortedBy { it.id.value }
-        val rooms = elements.values.filterIsInstance<RoomElement>()
-            .sortedBy { it.id.value }
+        val levelIds = elements.values.map { it.levelId }.distinct().sortedBy { it.value }
+        for (levelId in levelIds) {
+            val levelElements = elements.values.filter { it.levelId == levelId }
+            val vertices = levelElements.filterIsInstance<VertexElement>()
+                .sortedBy { it.id.value }
+            val walls = levelElements.filterIsInstance<WallElement>()
+                .sortedBy { it.id.value }
+            val rooms = levelElements.filterIsInstance<RoomElement>()
+                .sortedBy { it.id.value }
 
-        validateUniqueVertices(vertices)
-        validateUniqueWalls(walls)
-        validateWallOverlaps(walls)
-        validateWallIntersections(walls)
-        validateWallEndpointsConnected(vertices, walls)
-        validateRooms(rooms)
+            validateUniqueVertices(vertices)
+            validateUniqueWalls(walls)
+            validateWallOverlaps(walls)
+            validateWallIntersections(walls)
+            validateWallEndpointsConnected(vertices, walls)
+            validateRooms(rooms)
+        }
     }
 
     private fun validateUniqueVertices(vertices: List<VertexElement>) {

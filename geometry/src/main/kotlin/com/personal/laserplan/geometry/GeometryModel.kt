@@ -21,6 +21,9 @@ import java.util.concurrent.atomic.AtomicLong
 class GeometryModel {
 
     private val elements = mutableMapOf<GeometryId, GeometryElement>()
+    private val levels = linkedMapOf<LevelId, LevelElement>(
+        LevelId.DEFAULT to LevelElement.DEFAULT
+    )
     private val revision = AtomicLong(0L)
 
     /**
@@ -31,9 +34,45 @@ class GeometryModel {
     fun currentRevision(): Long = synchronized(this) { revision.get() }
 
     /**
-     * Cantidad de elementos registrados en el modelo.
+     * Cantidad de elementos registrados en el modelo (sin contar niveles,
+     * que forman el catálogo del proyecto).
      */
     fun elementCount(): Int = synchronized(this) { elements.size }
+
+    /**
+     * Devuelve el catálogo de niveles como copia inmutable.
+     */
+    fun snapshotLevels(): Map<LevelId, LevelElement> = synchronized(this) {
+        levels.toMap()
+    }
+
+    /**
+     * Devuelve los niveles ordenados de forma determinista por orden e ID.
+     */
+    fun allLevels(): List<LevelElement> = synchronized(this) {
+        LevelPlan.sorted(levels)
+    }
+
+    /**
+     * Devuelve el nivel con el identificador dado o lanza [LevelNotFoundException].
+     */
+    fun getLevel(id: LevelId): LevelElement = synchronized(this) {
+        levels[id] ?: throw LevelNotFoundException(id)
+    }
+
+    /**
+     * Devuelve el nivel con el identificador dado, o null si no existe.
+     */
+    fun getLevelOrNull(id: LevelId): LevelElement? = synchronized(this) {
+        levels[id]
+    }
+
+    /**
+     * Indica si existe un nivel con el identificador dado.
+     */
+    fun containsLevel(id: LevelId): Boolean = synchronized(this) {
+        levels.containsKey(id)
+    }
 
     /**
      * Indica si existe un elemento con el identificador dado.
@@ -76,6 +115,11 @@ class GeometryModel {
             }
             if (elements.containsKey(elementId)) {
                 throw DuplicateElementIdException(elementId)
+            }
+            if (!levels.containsKey(element.levelId)) {
+                throw InvalidGeometryException(
+                    "El elemento $elementId referencia un nivel inexistente: ${element.levelId}"
+                )
             }
             elements[elementId] = element
             revision.incrementAndGet()
@@ -135,6 +179,17 @@ class GeometryModel {
                     "Use operaciones de dominio con transacción para modificar geometría."
                 )
             }
+            if (updated.levelId != current.levelId) {
+                throw InvalidGeometryException(
+                    "updateMetadata() no permite cambiar el nivel de un elemento. " +
+                    "Use operaciones de dominio con transacción."
+                )
+            }
+            if (!levels.containsKey(updated.levelId)) {
+                throw InvalidGeometryException(
+                    "El elemento $id referencia un nivel inexistente: ${updated.levelId}"
+                )
+            }
             elements[id] = updated
             revision.incrementAndGet()
             return updated
@@ -160,7 +215,8 @@ class GeometryModel {
      */
     fun beginTransaction(): TransactionCandidate = synchronized(this) {
         val snapshot = elements.toMap() // copia inmutable del mapa actual
-        TransactionCandidate(snapshot, revision.get())
+        val levelSnapshot = levels.toMap()
+        TransactionCandidate(snapshot, levelSnapshot, revision.get())
     }
 
     /**
@@ -177,8 +233,11 @@ class GeometryModel {
     internal fun applyCommittedTransaction(transaction: TransactionCandidate): Map<GeometryId, GeometryElement> =
         synchronized(this) {
             val result = transaction.validateCommitLocked(this)
+            val levelResult = transaction.validatedLevelsLocked()
             elements.clear()
             elements.putAll(result)
+            levels.clear()
+            levels.putAll(levelResult)
             revision.incrementAndGet()
             transaction.markCommitted()
             result

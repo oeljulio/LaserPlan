@@ -13,6 +13,8 @@ import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomFaceCandidate
 import com.personal.laserplan.geometry.RoomListing
@@ -100,6 +102,14 @@ data class EditorUiState(
     val dragDimensionOffsetMm: Double? = null,
     /** Cotas con anclas huérfanas o inválidas (aviso de diagnóstico). */
     val unresolvedDimensionIds: List<GeometryId> = emptyList(),
+    /** Niveles del proyecto ordenados de forma determinista. */
+    val levels: List<LevelElement> = listOf(LevelElement.DEFAULT),
+    /** Nivel activo del editor; el 2D filtra por él. */
+    val activeLevelId: LevelId = LevelId.DEFAULT,
+    /**
+     * Snapshot de solo lectura del nivel activo. La UI, hit-test y snapping
+     * consumen únicamente este snapshot filtrado.
+     */
     val planSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
     val planRevision: Long = 0L,
     val wallJoinResult: WallJoinResult? = null,
@@ -134,6 +144,12 @@ data class EditorUiState(
     val pendingProjectAction: PendingProjectAction? = null
 ) {
     val isDraftActive: Boolean get() = wallChainStart != null
+
+    /** Nivel activo resuelto a partir de [levels] y [activeLevelId]. */
+    val activeLevel: LevelElement
+        get() = levels.firstOrNull { it.id == activeLevelId }
+            ?: levels.firstOrNull()
+            ?: LevelElement.DEFAULT
 
     /**
      * Herramienta modal de lienzo activa, derivada del catálogo y del modo

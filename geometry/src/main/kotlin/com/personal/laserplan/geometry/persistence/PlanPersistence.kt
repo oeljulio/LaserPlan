@@ -2,6 +2,8 @@ package com.personal.laserplan.geometry.persistence
 
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 
 /**
  * API pública para persistencia de planos.
@@ -9,56 +11,43 @@ import com.personal.laserplan.geometry.GeometryId
  * Este objeto es la única entrada point para codificar y decodificar planos.
  * Ofrece una API simple y segura sin dependencias externas.
  *
- * ### Uso básico
- *
- * ```kotlin
- * // Codificar un plano
- * val json = PlanPersistence.encode(metadata, elements)
- *
- * // Decodificar un plano
- * val plan = PlanPersistence.decode(json)
- * println(plan.projectName)
- * println(plan.elements.size)
- * ```
- *
  * ### Formato
  *
- * El formato es un JSON con versión de esquema y metadatos:
+ * JSON estricto con versión de esquema 2:
  * - format: "laserplan-plan" (identificador fijo)
- * - schemaVersion: 1 (versión actual)
+ * - schemaVersion: 2
  * - project: metadatos del proyecto
- * - elements: todos los elementos geométricos
+ * - levels: catálogo de niveles (identidad, nombre, elevación, altura, orden)
+ * - elements: todos los elementos geométricos con su `levelId`
+ *
+ * Los documentos v1 se migran explícitamente a v2 creando el nivel por
+ * defecto y asignándolo a todas las entidades existentes.
  */
 object PlanPersistence {
-    
+
     /**
      * Versión actual del esquema de persistencia.
      */
-    const val CURRENT_SCHEMA_VERSION: Int = 1
-    
+    const val CURRENT_SCHEMA_VERSION: Int = 2
+
     /**
      * Identificador del formato.
      */
     const val FORMAT_ID: String = "laserplan-plan"
-    
+
     private val codec = PlanCodec()
-    
+
     /**
-     * Codifica un plano a una cadena JSON.
-     *
-     * @param metadata Metadatos del proyecto.
-     * @param elements Mapa de elementos del dominio.
-     * @return Cadena JSON determinista que representa el plano.
-     * @throws PlanPersistenceException Si algún elemento no es persistible
-     *     o hay valores inválidos.
+     * Codifica un plano con sus niveles a una cadena JSON (esquema vigente).
      */
     @Throws(PlanPersistenceException::class)
     fun encode(
         metadata: PlanMetadata,
-        elements: Map<GeometryId, GeometryElement>
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>
     ): String {
         return try {
-            codec.encode(metadata, elements)
+            codec.encode(metadata, elements, levels)
         } catch (e: PlanPersistenceException) {
             throw e
         } catch (e: Exception) {
@@ -68,15 +57,32 @@ object PlanPersistence {
             )
         }
     }
-    
+
     /**
-     * Decodifica una cadena JSON a un plano.
-     *
-     * @param text Cadena JSON del plano.
-     * @return Plano cargado con metadatos y elementos.
-     * @throws PlanPersistenceException PlanFormatException si el JSON está corrupto,
-     *     PlanUnsupportedVersionException si la versión no es soportada,
-     *     PlanValidationException si hay errores de validación.
+     * Compatibilidad: codifica con el nivel por defecto cuando todos los
+     * elementos pertenecen a él sin niveles explícitos. Si los elementos
+     * referencian otros niveles, exige usar la sobrecarga con [levels].
+     */
+    @Throws(PlanPersistenceException::class)
+    fun encode(
+        metadata: PlanMetadata,
+        elements: Map<GeometryId, GeometryElement>
+    ): String = encode(metadata, elements, implicitDefaultLevels(elements))
+
+    private fun implicitDefaultLevels(
+        elements: Map<GeometryId, GeometryElement>
+    ): Map<LevelId, LevelElement> {
+        val allDefault = elements.values.all { it.levelId == LevelId.DEFAULT }
+        return if (allDefault) {
+            mapOf(LevelId.DEFAULT to LevelElement.DEFAULT)
+        } else {
+            emptyMap()
+        }
+    }
+
+    /**
+     * Decodifica una cadena JSON a un plano, aplicando la migración explícita
+     * desde versiones anteriores (v1 → v2).
      */
     @Throws(PlanPersistenceException::class)
     fun decode(text: String): LoadedPlan {

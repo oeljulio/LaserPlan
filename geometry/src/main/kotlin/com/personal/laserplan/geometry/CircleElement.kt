@@ -11,8 +11,9 @@ data class CircleElement(
     override val layerId: LayerId? = null,
     override val visible: Boolean = true,
     /** Relleno opcional; null (por defecto) significa sin relleno. */
-    val fill: FillStyle? = null
-) : GeometryElement(id, layerId, visible), NonTopologicalElement {
+    val fill: FillStyle? = null,
+    override val levelId: LevelId = LevelId.DEFAULT
+) : GeometryElement(id, layerId, visible, levelId), NonTopologicalElement {
 
     init {
         require(radiusMm > 0 && radiusMm.isFinite()) {

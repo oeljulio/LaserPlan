@@ -841,7 +841,9 @@ compatible con AGP y Compose Compiler.
   multiproyecto) integrada y verificada en CI oficial en
   `raw-union-candidate` (código `b39791e`, run `50538117988`, base F6.1
   `8f4d7f5`/run `50525653810`) sobre F2–F5.2.3, con validación física Android
-  pendiente**, y **F6.2–F6.12 pendientes de implementación**. Las referencias
+  pendiente**, **F6.2 (gestión de niveles) implementada y auditada localmente
+  en `raw-union-candidate` con CI oficial pendiente** y **F6.3–F6.12 pendientes
+  de implementación**. Las referencias
   históricas a «F6» como persistencia local equivalen a **F6.1**. Detalle de
   fases, contratos y aceptación en `docs/PLAN_EDITOR_2D.md` §F6.
 
@@ -1062,10 +1064,71 @@ compatible con AGP y Compose Compiler.
 - **Límites conocidos:** fallback `REPLACE_EXISTING` sin atomicidad adicional
   si el proveedor no soporta `ATOMIC_MOVE`; `fsync` de directorio best-effort;
   espera de cierre acotada (2 s; las tareas aceptadas continúan hasta
-  terminar); ajustes de vista/zoom no persistidos; sin niveles/capas
-  catálogo/materiales/cotas futuras; validación física Android pendiente; CI
+  terminar); ajustes de vista/zoom no persistidos; niveles disponibles desde
+  F6.2; sin capas catálogo/materiales/cotas futuras; validación física Android
+  pendiente; CI
   oficial de código verificada en commit `b39791e` (run `50538117988`,
   `success`; base F6.1 `8f4d7f5`, run `50525653810`, `success`).
+
+## Niveles del proyecto (F6.2, rama `raw-union-candidate`)
+- **Modelo único:** `GeometryModel` conserva el catálogo de niveles
+  (`LevelElement`) separado de los elementos geométricos, bajo la misma
+  revisión y transacción atómica. `LevelId` es un value class con identidad
+  estable (`LevelId.DEFAULT = "default"` para el nivel heredado/migrado); no
+  cambia al renombrar, reordenar o editar elevación/altura.
+- **Nivel (`LevelElement`):** `id`, `name` no vacío, `elevationMm` finito
+  (admite negativos para sótanos), `heightMm` positivo/finito (2600 mm por
+  defecto) y `order` único y contiguo 0..n-1. `LevelPlan` concentra las
+  operaciones transaccionales de crear, actualizar, reordenar y eliminar
+  (nunca el último ni uno con elementos) y la validación del catálogo.
+- **Pertenencia y aislamiento:** toda entidad (`GeometryElement`: vértices,
+  paredes, huecos, habitaciones, círculos, rectángulos, puntos, segmentos y
+  cotas) declara `levelId` (por defecto `LevelId.DEFAULT` por compatibilidad).
+  La topología se valida por nivel: vértices duplicados, solapes,
+  intersecciones, extremos desconectados y numeración de habitaciones son
+  independientes en cada nivel; dos niveles pueden compartir coordenadas.
+  Las referencias obligatorias (pared→vértices, hueco→pared,
+  habitación→paredes, cota→anclas existentes) deben permanecer en el mismo
+  nivel y las referencias cruzadas se rechazan en la transacción y en la
+  carga. Los elementos verticales futuros referenciarán niveles por
+  `LevelId` sin fusionar topología; escaleras y 3D no se implementan en F6.2.
+- **Edición:** `FloorPlan` crea vértices/paredes/habitaciones/huecos/cotas y
+  primitivas en el `levelId` solicitado (por defecto `LevelId.DEFAULT`);
+  `WorkingPlan` filtra vértices y paredes por nivel para no reutilizar
+  identidades ni dividir paredes de otro nivel; `RoomFaceFinder` y
+  `DimensionPlanner` trabajan sobre el nivel indicado; `DimensionPlan` y
+  `RoomNaming` asignan/validan por nivel. `GeometryModel.add` y
+  `updateMetadata` rechazan niveles inexistentes y cambios de nivel fuera de
+  transacción.
+- **Undo/Redo:** `EditHistory` registra `ElementDelta` y `LevelDelta` en el
+  mismo comando; deshacer/rehacer aplica ambos en una única transacción
+  validada, de modo que crear/editar/reordenar/eliminar niveles se revierte
+  preservando identidades y orden.
+- **Persistencia (esquema v2):** JSON estricto propio con
+  `schemaVersion = 2`, `levels[]` (`id`, `name`, `elevationMm`, `heightMm`,
+  `order`) y `levelId` obligatorio en cada DTO de elemento. La migración
+  explícita v1→v2 crea exactamente el nivel por defecto (`id="default"`,
+  `name="Nivel 1"`, elevación 0, altura 2600, orden 0), asigna ese `levelId` a
+  todas las entidades y rechaza campos desconocidos de v1. `PlanPersistence`
+  mantiene sobrecargas de compatibilidad sin catálogo solo si todas las
+  entidades son del nivel por defecto; con varios niveles exige `levels`.
+  `ProjectRepository`/`ProjectLibrary` persisten y verifican niveles en
+  guardado manual, autosave, copia y recuperación; `LoadedPlan` incluye
+  `levels`.
+- **Editor y UI:** `EditorUiState` expone `levels`, `activeLevelId` y
+  `planSnapshot` filtrado al nivel activo; render, hit-test, snapping,
+  mediciones, habitaciones, cotas, listados y RAW_UNION consumen el snapshot
+  activo. `WallJoinCache` distingue revisión y ámbito de nivel; el
+  ViewModel limpia selección/borrador/mediciones al cambiar de nivel y
+  normaliza el nivel activo si desaparece. La barra superior muestra el nivel
+  activo con menú de selección y acceso a un gestor de niveles (crear,
+  seleccionar, editar nombre/elevación/altura, reordenar y eliminar vacíos)
+  con cadenas accesibles en `strings.xml`. Los elementos creados se asignan al
+  nivel activo; las cotas exteriores se generan y reemplazan solo en su nivel.
+  Limitaciones: el nivel activo no se persiste entre sesiones (se inicia en el
+  de menor orden), los nombres visibles de nivel pueden repetirse (la identidad
+  estable es `LevelId`) y no hay historial visual de cambios de nivel fuera de
+  Undo/Redo.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

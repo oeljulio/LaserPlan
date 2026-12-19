@@ -48,7 +48,7 @@ object DimensionValidation {
         val keyToIds = mutableMapOf<String, MutableList<GeometryId>>()
 
         for (dim in dimensions) {
-            val key = dimensionKey(dim)
+            val key = "${dim.levelId.value}|${dimensionKey(dim)}"
             keyToIds.getOrPut(key) { mutableListOf() }.add(dim.id)
         }
 
@@ -157,9 +157,16 @@ object DimensionValidation {
     ) {
         // Validate anchorA
         validateSingleAnchorReference(dimension.anchorA, dimension.id, elements)
-
-        // Validate anchorB
         validateSingleAnchorReference(dimension.anchorB, dimension.id, elements)
+        for (anchor in listOf(dimension.anchorA, dimension.anchorB)) {
+            val element = elements[anchor.elementId] ?: continue
+            if (element.levelId != dimension.levelId) {
+                throw TransactionException(
+                    "DimensionElement ${dimension.id}: el ancla ${anchor.elementId} pertenece a otro nivel " +
+                        "(${element.levelId} frente a ${dimension.levelId})"
+                )
+            }
+        }
     }
 
     private fun validateSingleAnchorReference(

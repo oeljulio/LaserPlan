@@ -10,5 +10,6 @@ data class VertexDto(
     val xMm: Double,
     val yMm: Double,
     val layerId: String? = null,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val levelId: String = "default"
 )

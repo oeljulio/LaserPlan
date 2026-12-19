@@ -2,6 +2,8 @@ package com.personal.laserplan.geometry.persistence
 
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 
 /**
  * Codec JSON estricto de planes con esquema versionado y migraciones explícitas.
@@ -14,7 +16,7 @@ import com.personal.laserplan.geometry.GeometryId
  */
 internal class PlanCodec(
     val currentSchemaVersion: Int = PlanPersistence.CURRENT_SCHEMA_VERSION,
-    val migrations: List<PlanSchemaMigration> = emptyList()
+    val migrations: List<PlanSchemaMigration> = defaultMigrations()
 ) {
 
     init {
@@ -81,6 +83,8 @@ internal class PlanCodec(
         val projectId = requireString(project, "projectId", "$.project")
         val generation = requireLong(project, "generation", "$.project")
 
+        val levelsDto = parseLevels(requireArray(dom, "levels", "$"), "$.levels")
+
         val elementsObj = requireObject(dom, "elements", "$")
         validateAllowedKeys(elementsObj, ELEMENTS_KEYS, "$.elements")
         val elementsDto = parseElements(elementsObj)
@@ -94,21 +98,35 @@ internal class PlanCodec(
                 projectId = projectId,
                 generation = generation
             ),
+            levels = levelsDto,
             elements = elementsDto
         )
-        val (metadata, elements) = PlanDtoMapper.fromDto(dto)
+        val decoded = PlanDtoMapper.fromDtoWithLevels(dto)
+        val metadata = decoded.metadata
         return LoadedPlan(
             projectName = metadata.projectName,
             savedAtEpochMs = metadata.savedAtEpochMs,
             projectId = metadata.projectId,
             generation = metadata.generation,
             sourceSchemaVersion = originalVersion,
-            elements = elements
+            elements = decoded.elements,
+            levels = decoded.levels
         )
     }
 
     fun encode(metadata: PlanMetadata, elements: Map<GeometryId, GeometryElement>): String {
         val dto = PlanDtoMapper.toDto(metadata, elements)
+        val dom = dtoToMap(dto)
+        dom["schemaVersion"] = currentSchemaVersion.toLong()
+        return JsonWriter().write(dom)
+    }
+
+    fun encode(
+        metadata: PlanMetadata,
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>
+    ): String {
+        val dto = PlanDtoMapper.toDto(metadata, elements, levels)
         val dom = dtoToMap(dto)
         dom["schemaVersion"] = currentSchemaVersion.toLong()
         return JsonWriter().write(dom)
@@ -141,6 +159,27 @@ internal class PlanCodec(
         return value
     }
 
+    private fun parseLevels(raw: List<*>, parentPath: String): List<LevelDto> =
+        raw.mapIndexed { i, item ->
+            val path = "$parentPath[$i]"
+            val map = item as? Map<*, *>
+                ?: throw PlanFormatException("$path debe ser un objeto")
+            @Suppress("UNCHECKED_CAST")
+            val o = map as Map<String, Any?>
+            validateAllowedKeys(o, LEVEL_KEYS, path)
+            val orderLong = requireLong(o, "order", path)
+            if (orderLong < 0L || orderLong > Int.MAX_VALUE.toLong()) {
+                throw PlanFormatException("$path.order fuera de rango: $orderLong")
+            }
+            LevelDto(
+                id = requireString(o, "id", path),
+                name = requireString(o, "name", path),
+                elevationMm = requireDouble(o, "elevationMm", path),
+                heightMm = requireDouble(o, "heightMm", path),
+                order = orderLong.toInt()
+            )
+        }
+
     private fun parseElements(obj: Map<String, Any?>): ElementsDto = ElementsDto(
         vertices = parseArrayOfObjects(obj, "vertices", "$.elements").mapIndexed { i, o ->
             val path = "$.elements.vertices[$i]"
@@ -150,7 +189,8 @@ internal class PlanCodec(
                 xMm = requireDouble(o, "xMm", path),
                 yMm = requireDouble(o, "yMm", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         walls = parseArrayOfObjects(obj, "walls", "$.elements").mapIndexed { i, o ->
@@ -163,7 +203,8 @@ internal class PlanCodec(
                 thicknessMm = requireDouble(o, "thicknessMm", path),
                 heightMm = requireDouble(o, "heightMm", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         openings = parseArrayOfObjects(obj, "openings", "$.elements").mapIndexed { i, o ->
@@ -178,7 +219,8 @@ internal class PlanCodec(
                 heightMm = requireDouble(o, "heightMm", path),
                 referenceFace = requireString(o, "referenceFace", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         rooms = parseArrayOfObjects(obj, "rooms", "$.elements").mapIndexed { i, o ->
@@ -204,7 +246,8 @@ internal class PlanCodec(
                 outline = outline,
                 number = requireString(o, "number", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         circles = parseArrayOfObjects(obj, "circles", "$.elements").mapIndexed { i, o ->
@@ -217,7 +260,8 @@ internal class PlanCodec(
                 radiusMm = requireDouble(o, "radiusMm", path),
                 layerId = requireNullableString(o, "layerId", path),
                 visible = requireBoolean(o, "visible", path),
-                fill = parseFill(o, "fill", path)
+                fill = parseFill(o, "fill", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         rectangles = parseArrayOfObjects(obj, "rectangles", "$.elements").mapIndexed { i, o ->
@@ -231,7 +275,8 @@ internal class PlanCodec(
                 cornerBYMm = requireDouble(o, "cornerBYMm", path),
                 layerId = requireNullableString(o, "layerId", path),
                 visible = requireBoolean(o, "visible", path),
-                fill = parseFill(o, "fill", path)
+                fill = parseFill(o, "fill", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         points = parseArrayOfObjects(obj, "points", "$.elements").mapIndexed { i, o ->
@@ -242,7 +287,8 @@ internal class PlanCodec(
                 xMm = requireDouble(o, "xMm", path),
                 yMm = requireDouble(o, "yMm", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         segments = parseArrayOfObjects(obj, "segments", "$.elements").mapIndexed { i, o ->
@@ -255,7 +301,8 @@ internal class PlanCodec(
                 endXMm = requireDouble(o, "endXMm", path),
                 endYMm = requireDouble(o, "endYMm", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         },
         dimensions = parseArrayOfObjects(obj, "dimensions", "$.elements").mapIndexed { i, o ->
@@ -271,7 +318,8 @@ internal class PlanCodec(
                 chainId = requireNullableString(o, "chainId", path),
                 generated = requireBoolean(o, "generated", path),
                 layerId = requireNullableString(o, "layerId", path),
-                visible = requireBoolean(o, "visible", path)
+                visible = requireBoolean(o, "visible", path),
+                levelId = requireString(o, "levelId", path)
             )
         }
     )
@@ -481,13 +529,23 @@ internal class PlanCodec(
     }
 
     private fun dtoToMap(dto: PlanDocumentDto): MutableMap<String, Any?> {
+        val levels = dto.levels.sortedBy { it.id }.map { l ->
+            linkedMapOf<String, Any?>(
+                "id" to l.id,
+                "name" to l.name,
+                "elevationMm" to l.elevationMm,
+                "heightMm" to l.heightMm,
+                "order" to l.order.toLong()
+            )
+        }
         val vertices = dto.elements.vertices.sortedBy { it.id }.map { v ->
             linkedMapOf<String, Any?>(
                 "id" to v.id,
                 "xMm" to v.xMm,
                 "yMm" to v.yMm,
                 "layerId" to v.layerId,
-                "visible" to v.visible
+                "visible" to v.visible,
+                "levelId" to v.levelId
             )
         }
         val walls = dto.elements.walls.sortedBy { it.id }.map { w ->
@@ -498,7 +556,8 @@ internal class PlanCodec(
                 "thicknessMm" to w.thicknessMm,
                 "heightMm" to w.heightMm,
                 "layerId" to w.layerId,
-                "visible" to w.visible
+                "visible" to w.visible,
+                "levelId" to w.levelId
             )
         }
         val openings = dto.elements.openings.sortedBy { it.id }.map { o ->
@@ -511,7 +570,8 @@ internal class PlanCodec(
                 "heightMm" to o.heightMm,
                 "referenceFace" to o.referenceFace,
                 "layerId" to o.layerId,
-                "visible" to o.visible
+                "visible" to o.visible,
+                "levelId" to o.levelId
             )
         }
         val rooms = dto.elements.rooms.sortedBy { it.id }.map { r ->
@@ -524,7 +584,8 @@ internal class PlanCodec(
                 },
                 "number" to r.number,
                 "layerId" to r.layerId,
-                "visible" to r.visible
+                "visible" to r.visible,
+                "levelId" to r.levelId
             )
         }
         val circles = dto.elements.circles.sortedBy { it.id }.map { c ->
@@ -535,7 +596,8 @@ internal class PlanCodec(
                 "radiusMm" to c.radiusMm,
                 "layerId" to c.layerId,
                 "visible" to c.visible,
-                "fill" to fillToMap(c.fill)
+                "fill" to fillToMap(c.fill),
+                "levelId" to c.levelId
             )
         }
         val rectangles = dto.elements.rectangles.sortedBy { it.id }.map { r ->
@@ -547,7 +609,8 @@ internal class PlanCodec(
                 "cornerBYMm" to r.cornerBYMm,
                 "layerId" to r.layerId,
                 "visible" to r.visible,
-                "fill" to fillToMap(r.fill)
+                "fill" to fillToMap(r.fill),
+                "levelId" to r.levelId
             )
         }
         val points = dto.elements.points.sortedBy { it.id }.map { p ->
@@ -556,7 +619,8 @@ internal class PlanCodec(
                 "xMm" to p.xMm,
                 "yMm" to p.yMm,
                 "layerId" to p.layerId,
-                "visible" to p.visible
+                "visible" to p.visible,
+                "levelId" to p.levelId
             )
         }
         val segments = dto.elements.segments.sortedBy { it.id }.map { s ->
@@ -567,7 +631,8 @@ internal class PlanCodec(
                 "endXMm" to s.endXMm,
                 "endYMm" to s.endYMm,
                 "layerId" to s.layerId,
-                "visible" to s.visible
+                "visible" to s.visible,
+                "levelId" to s.levelId
             )
         }
         val dimensions = dto.elements.dimensions.sortedBy { it.id }.map { d ->
@@ -581,7 +646,8 @@ internal class PlanCodec(
                 "chainId" to d.chainId,
                 "generated" to d.generated,
                 "layerId" to d.layerId,
-                "visible" to d.visible
+                "visible" to d.visible,
+                "levelId" to d.levelId
             )
         }
         val elements = linkedMapOf<String, Any?>(
@@ -605,6 +671,7 @@ internal class PlanCodec(
             "format" to dto.format,
             "schemaVersion" to dto.schemaVersion.toLong(),
             "project" to project,
+            "levels" to levels,
             "elements" to elements
         )
     }
@@ -622,42 +689,98 @@ internal class PlanCodec(
         )
 
     companion object {
-        private val ROOT_KEYS = setOf("format", "schemaVersion", "project", "elements")
+        private val ROOT_KEYS = setOf("format", "schemaVersion", "project", "levels", "elements")
+        private val V1_ROOT_KEYS = setOf("format", "schemaVersion", "project", "elements")
         private val PROJECT_KEYS = setOf("name", "savedAtEpochMs", "projectId", "generation")
+        private val LEVEL_KEYS = setOf("id", "name", "elevationMm", "heightMm", "order")
         private val ELEMENTS_KEYS = setOf(
             "vertices", "walls", "openings", "rooms", "circles", "rectangles",
             "points", "segments", "dimensions"
         )
-        private val VERTEX_KEYS = setOf("id", "xMm", "yMm", "layerId", "visible")
+        private val LEVEL_ASSIGNED_ELEMENT_ARRAYS = ELEMENTS_KEYS
+        private val VERTEX_KEYS = setOf("id", "xMm", "yMm", "layerId", "visible", "levelId")
         private val WALL_KEYS = setOf(
-            "id", "startVertexId", "endVertexId", "thicknessMm", "heightMm", "layerId", "visible"
+            "id", "startVertexId", "endVertexId", "thicknessMm", "heightMm",
+            "layerId", "visible", "levelId"
         )
         private val OPENING_KEYS = setOf(
             "id", "wallId", "type", "offsetFromStartMm", "widthMm", "heightMm",
-            "referenceFace", "layerId", "visible"
+            "referenceFace", "layerId", "visible", "levelId"
         )
         private val ROOM_KEYS = setOf(
-            "id", "name", "wallIds", "outline", "number", "layerId", "visible"
+            "id", "name", "wallIds", "outline", "number", "layerId", "visible", "levelId"
         )
         private val POINT_KEYS = setOf("xMm", "yMm")
         private val CIRCLE_KEYS = setOf(
-            "id", "centerX", "centerY", "radiusMm", "layerId", "visible", "fill"
+            "id", "centerX", "centerY", "radiusMm", "layerId", "visible", "fill", "levelId"
         )
         private val RECTANGLE_KEYS = setOf(
             "id", "cornerAXMm", "cornerAYMm", "cornerBXMm", "cornerBYMm",
-            "layerId", "visible", "fill"
+            "layerId", "visible", "fill", "levelId"
         )
         private val FILL_KEYS = setOf("colorArgb")
         private val DIMENSION_KEYS = setOf(
             "id", "anchorA", "anchorB", "orientation", "offsetMm", "tier",
-            "chainId", "generated", "layerId", "visible"
+            "chainId", "generated", "layerId", "visible", "levelId"
         )
         private val ANCHOR_KEYS = setOf(
             "kind", "elementId", "offsetFromStartMm", "face", "edge"
         )
-        private val POINT_ELEMENT_KEYS = setOf("id", "xMm", "yMm", "layerId", "visible")
-        private val SEGMENT_ELEMENT_KEYS = setOf(
-            "id", "startXMm", "startYMm", "endXMm", "endYMm", "layerId", "visible"
+        private val POINT_ELEMENT_KEYS = setOf(
+            "id", "xMm", "yMm", "layerId", "visible", "levelId"
         )
+        private val SEGMENT_ELEMENT_KEYS = setOf(
+            "id", "startXMm", "startYMm", "endXMm", "endYMm",
+            "layerId", "visible", "levelId"
+        )
+
+        fun defaultMigrations(): List<PlanSchemaMigration> = listOf(
+            PlanSchemaMigration(1, 2, ::migrateV1ToV2)
+        )
+
+        /**
+         * Migración explícita v1 → v2:
+         * - rechaza campos desconocidos del esquema v1;
+         * - añade el nivel por defecto determinista;
+         * - asigna ese nivel a todas las entidades v1 existentes.
+         */
+        internal fun migrateV1ToV2(root: JsonObject): JsonObject {
+            val unknownRoot = root.keys - V1_ROOT_KEYS
+            if (unknownRoot.isNotEmpty()) {
+                throw PlanFormatException(
+                    "v1: campos desconocidos ${unknownRoot.sorted()}"
+                )
+            }
+            val elements = root["elements"]
+            if (elements is MutableMap<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                val elementsMap = elements as MutableMap<String, Any?>
+                for (arrayKey in LEVEL_ASSIGNED_ELEMENT_ARRAYS) {
+                    val array = elementsMap[arrayKey] ?: continue
+                    if (array !is List<*>) continue
+                    for (item in array) {
+                        if (item !is MutableMap<*, *>) continue
+                        @Suppress("UNCHECKED_CAST")
+                        val itemMap = item as MutableMap<String, Any?>
+                        if (itemMap.containsKey("levelId")) {
+                            throw PlanFormatException(
+                                "v1: campo desconocido 'levelId' en $.elements.$arrayKey"
+                            )
+                        }
+                        itemMap["levelId"] = LevelId.DEFAULT_VALUE
+                    }
+                }
+            }
+            root["levels"] = mutableListOf<Any?>(
+                linkedMapOf<String, Any?>(
+                    "id" to LevelElement.DEFAULT.id.value,
+                    "name" to LevelElement.DEFAULT.name,
+                    "elevationMm" to LevelElement.DEFAULT.elevationMm,
+                    "heightMm" to LevelElement.DEFAULT.heightMm,
+                    "order" to LevelElement.DEFAULT.order.toLong()
+                )
+            )
+            return root
+        }
     }
 }

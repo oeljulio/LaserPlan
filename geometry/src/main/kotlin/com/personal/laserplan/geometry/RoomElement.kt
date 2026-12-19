@@ -24,8 +24,9 @@ data class RoomElement(
      * Número visible editable ("001", "002", ...). La identidad interna
      * estable sigue siendo [id]; este valor solo etiqueta y ordena.
      */
-    val number: String = ""
-) : GeometryElement(id, layerId, visible) {
+    val number: String = "",
+    override val levelId: LevelId = LevelId.DEFAULT
+) : GeometryElement(id, layerId, visible, levelId) {
 
     init {
         require(name.isNotBlank()) { "El nombre de la habitación no puede estar vacío" }

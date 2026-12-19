@@ -31,8 +31,9 @@ data class WallOpeningElement(
     val referenceFace: WallFace,
     val placement: Segment,
     override val layerId: LayerId? = null,
-    override val visible: Boolean = true
-) : GeometryElement(id, layerId, visible) {
+    override val visible: Boolean = true,
+    override val levelId: LevelId = LevelId.DEFAULT
+) : GeometryElement(id, layerId, visible, levelId) {
 
     init {
         require(widthMm > 0 && widthMm.isFinite()) {

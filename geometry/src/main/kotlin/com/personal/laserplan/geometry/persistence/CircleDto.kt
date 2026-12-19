@@ -10,5 +10,6 @@ data class CircleDto(
     val radiusMm: Double,
     val layerId: String? = null,
     val visible: Boolean = true,
-    val fill: FillDto? = null
+    val fill: FillDto? = null,
+    val levelId: String = "default"
 )

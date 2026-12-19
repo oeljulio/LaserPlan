@@ -11,6 +11,7 @@ import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionOrientation
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.Point2D
 
 /**
@@ -110,4 +111,23 @@ sealed interface EditorIntent {
     data object DiscardPendingProjectAction : EditorIntent
     /** Cancela el cambio de proyecto pendiente y permanece en el actual. */
     data object CancelPendingProjectAction : EditorIntent
+    /** Cambia el nivel activo de trabajo; el 2D filtra por ese nivel. */
+    data class SetActiveLevel(val levelId: LevelId) : EditorIntent
+    /** Crea un nivel nuevo y lo selecciona como activo. */
+    data class CreateLevel(
+        val name: String,
+        val elevationMm: Double,
+        val heightMm: Double
+    ) : EditorIntent
+    /** Renombra o edita elevación/altura de un nivel conservando su ID. */
+    data class UpdateLevel(
+        val levelId: LevelId,
+        val name: String,
+        val elevationMm: Double,
+        val heightMm: Double
+    ) : EditorIntent
+    /** Reordena un nivel a la posición indicada (0 = inferior). */
+    data class ReorderLevel(val levelId: LevelId, val newIndex: Int) : EditorIntent
+    /** Elimina un nivel vacío (nunca el último). */
+    data class DeleteLevel(val levelId: LevelId) : EditorIntent
 }

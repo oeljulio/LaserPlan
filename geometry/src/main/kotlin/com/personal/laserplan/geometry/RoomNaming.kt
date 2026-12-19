@@ -38,12 +38,14 @@ object RoomNaming {
     fun isNumberUsed(
         elements: Map<GeometryId, GeometryElement>,
         number: String,
-        excludingRoomId: GeometryId? = null
+        excludingRoomId: GeometryId? = null,
+        levelId: LevelId? = null
     ): Boolean {
         val key = numberKey(number)
         if (key.isEmpty()) return false
         return elements.values
             .filterIsInstance<RoomElement>()
+            .filter { levelId == null || it.levelId == levelId }
             .any { room ->
                 room.id != excludingRoomId && numberKey(room.number) == key
             }
@@ -58,9 +60,11 @@ object RoomNaming {
      * comprueba igualmente que el candidato no colisione con ellos.
      */
     fun nextAvailableNumber(
-        elements: Map<GeometryId, GeometryElement>
+        elements: Map<GeometryId, GeometryElement>,
+        levelId: LevelId? = null
     ): String {
         val rooms = elements.values.filterIsInstance<RoomElement>()
+            .filter { levelId == null || it.levelId == levelId }
         val occupied = rooms
             .map { numberKey(it.number) }
             .filter { it.isNotEmpty() }
@@ -81,10 +85,12 @@ object RoomNaming {
      * Siguiente nombre automático "Área N" libre.
      */
     fun nextAvailableName(
-        elements: Map<GeometryId, GeometryElement>
+        elements: Map<GeometryId, GeometryElement>,
+        levelId: LevelId? = null
     ): String {
         val usedNames = elements.values
             .filterIsInstance<RoomElement>()
+            .filter { levelId == null || it.levelId == levelId }
             .map { it.name.trim().lowercase(Locale.ROOT) }
             .toSet()
         var index = 1
@@ -104,16 +110,18 @@ object RoomNaming {
      */
     fun defaultNameForNumber(
         elements: Map<GeometryId, GeometryElement>,
-        number: String
+        number: String,
+        levelId: LevelId? = null
     ): String {
         val numeric = normalizeNumber(number).toLongOrNull()
         if (numeric != null && numeric >= 0L) {
             val candidate = "Área $numeric"
             val used = elements.values
                 .filterIsInstance<RoomElement>()
+                .filter { levelId == null || it.levelId == levelId }
                 .any { it.name.trim().equals(candidate, ignoreCase = true) }
             if (!used) return candidate
         }
-        return nextAvailableName(elements)
+        return nextAvailableName(elements, levelId)
     }
 }

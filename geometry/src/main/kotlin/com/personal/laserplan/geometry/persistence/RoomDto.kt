@@ -13,5 +13,6 @@ data class RoomDto(
     val outline: List<PointDto>,
     val number: String,
     val layerId: String? = null,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val levelId: String = "default"
 )

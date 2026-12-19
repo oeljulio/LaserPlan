@@ -12,8 +12,9 @@ package com.personal.laserplan.geometry
 class TestOnlyTopologicalElement(
     override val id: GeometryId,
     override val layerId: LayerId?,
-    override val visible: Boolean
-) : GeometryElement(id, layerId, visible) {
+    override val visible: Boolean,
+    override val levelId: LevelId = LevelId.DEFAULT
+) : GeometryElement(id, layerId, visible, levelId) {
 
     override fun bounds(): BoundingBox = BoundingBox(Point2D(0.0, 0.0), Point2D(0.0, 0.0))
 }

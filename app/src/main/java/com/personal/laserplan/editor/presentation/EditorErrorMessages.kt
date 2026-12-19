@@ -47,6 +47,12 @@ object EditorErrorMessages {
     val DIMENSION_ANCHOR = EditorMessage(R.string.error_dimension_anchor)
     val DIMENSION_EXTERIOR = EditorMessage(R.string.error_dimension_exterior)
     val DIMENSION_GENERIC = EditorMessage(R.string.error_dimension_generic)
+    val LEVEL_NAME_REQUIRED = EditorMessage(R.string.error_level_name_required)
+    val LEVEL_ELEVATION_INVALID = EditorMessage(R.string.error_level_elevation_invalid)
+    val LEVEL_HEIGHT_INVALID = EditorMessage(R.string.error_level_height_invalid)
+    val LEVEL_DELETE_NOT_EMPTY = EditorMessage(R.string.error_level_delete_not_empty)
+    val LEVEL_DELETE_LAST = EditorMessage(R.string.error_level_delete_last)
+    val LEVEL_GENERIC = EditorMessage(R.string.error_level_generic)
 
     fun fromThrowable(
         error: Throwable,
@@ -57,6 +63,14 @@ object EditorErrorMessages {
             ?: error::class.simpleName
         val lower = raw.lowercase()
         val message = when {
+            lower.contains("nivel") -> when {
+                lower.contains("nombre del nivel") && lower.contains("vac") -> LEVEL_NAME_REQUIRED
+                lower.contains("elevaci") -> LEVEL_ELEVATION_INVALID
+                lower.contains("altura del nivel") -> LEVEL_HEIGHT_INVALID
+                lower.contains("único nivel") -> LEVEL_DELETE_LAST
+                lower.contains("contiene") && lower.contains("elementos") -> LEVEL_DELETE_NOT_EMPTY
+                else -> LEVEL_GENERIC
+            }
             lower.contains("cota") || lower.contains("acotaci") -> when {
                 lower.contains("duplicad") || lower.contains("ya existe una cota") ->
                     DIMENSION_DUPLICATE

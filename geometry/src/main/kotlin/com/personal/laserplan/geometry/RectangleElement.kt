@@ -14,8 +14,9 @@ data class RectangleElement(
     override val layerId: LayerId? = null,
     override val visible: Boolean = true,
     /** Relleno opcional; null (por defecto) significa sin relleno. */
-    val fill: FillStyle? = null
-) : GeometryElement(id, layerId, visible), NonTopologicalElement {
+    val fill: FillStyle? = null,
+    override val levelId: LevelId = LevelId.DEFAULT
+) : GeometryElement(id, layerId, visible, levelId), NonTopologicalElement {
 
     val minX: Double get() = kotlin.math.min(cornerA.x, cornerB.x)
     val maxX: Double get() = kotlin.math.max(cornerA.x, cornerB.x)

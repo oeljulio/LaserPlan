@@ -121,6 +121,8 @@ import com.personal.laserplan.geometry.DimensionResolver
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -188,6 +190,7 @@ fun EditorScreen(
     var deleteCandidate by remember { mutableStateOf<Selection?>(null) }
     var showProjectPicker by remember { mutableStateOf(false) }
     var showNewProjectDialog by remember { mutableStateOf(false) }
+    var showLevelManager by remember { mutableStateOf(false) }
     var canvasBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
     var listingOverlayBounds by remember { mutableStateOf<Rect?>(null) }
@@ -349,6 +352,8 @@ fun EditorScreen(
             undoLabel = state.undoLabel,
             redoLabel = state.redoLabel,
             projectName = state.projectName,
+            levels = state.levels,
+            activeLevelId = state.activeLevelId,
             hasUncommittedChanges = state.hasUncommittedChanges,
             isLoadingProject = state.isLoadingProject,
             isSavingProject = state.isSavingProject,
@@ -363,6 +368,7 @@ fun EditorScreen(
                 onIntent(EditorIntent.RefreshProjects)
             },
             onRequestNewProject = { showNewProjectDialog = true },
+            onRequestManageLevels = { showLevelManager = true },
             onIntent = onIntent
         )
 
@@ -1037,6 +1043,17 @@ fun EditorScreen(
             }
         )
     }
+    if (showLevelManager) {
+        val errorText = state.errorMessage?.let { resolveText(it) }
+        LevelManagerDialog(
+            levels = state.levels,
+            activeLevelId = state.activeLevelId,
+            busy = state.isLoadingProject || state.isSavingProject,
+            errorText = errorText,
+            onIntent = onIntent,
+            onDismiss = { showLevelManager = false }
+        )
+    }
 }
 
 @Suppress("DEPRECATION")
@@ -1162,7 +1179,7 @@ private fun ToolIconButton(
     }
 }
 
-private const val TOP_BAR_CONTROL_COUNT = 9
+private const val TOP_BAR_CONTROL_COUNT = 10
 
 @Composable
 private fun TopBar(
@@ -1171,6 +1188,8 @@ private fun TopBar(
     undoLabel: EditorMessage?,
     redoLabel: EditorMessage?,
     projectName: String,
+    levels: List<LevelElement>,
+    activeLevelId: LevelId,
     hasUncommittedChanges: Boolean,
     isLoadingProject: Boolean,
     isSavingProject: Boolean,
@@ -1182,9 +1201,17 @@ private fun TopBar(
     viewportHeightPx: Double,
     onRequestLoadProjects: () -> Unit,
     onRequestNewProject: () -> Unit,
+    onRequestManageLevels: () -> Unit,
     onIntent: (EditorIntent) -> Unit
 ) {
     var tooltip by remember { mutableStateOf<String?>(null) }
+    var levelMenuExpanded by remember { mutableStateOf(false) }
+    val activeLevel = levels.firstOrNull { it.id == activeLevelId } ?: levels.firstOrNull()
+    val levelLabel = stringResource(
+        R.string.editor_level_menu_with_name,
+        activeLevel?.name ?: ""
+    )
+    val manageLevelsLabel = stringResource(R.string.level_manager_title)
     val undoLabelText = if (undoLabel != null) {
         stringResource(R.string.action_undo_with_label, editorMessageText(undoLabel))
     } else {
@@ -1260,6 +1287,42 @@ private fun TopBar(
                 onClick = { onIntent(EditorIntent.Redo) },
                 onLongPress = { tooltip = redoLabelText }
             )
+            Box {
+                ToolIconButton(
+                    symbol = "▤",
+                    label = levelLabel,
+                    enabled = !isLoadingProject,
+                    onClick = { levelMenuExpanded = true },
+                    onLongPress = { tooltip = levelLabel }
+                )
+                DropdownMenu(
+                    expanded = levelMenuExpanded,
+                    onDismissRequest = { levelMenuExpanded = false }
+                ) {
+                    levels.forEach { level ->
+                        val activeSuffix = if (level.id == activeLevelId) {
+                            " " + stringResource(R.string.level_manager_active)
+                        } else {
+                            ""
+                        }
+                        DropdownMenuItem(
+                            text = { Text(level.name + activeSuffix) },
+                            onClick = {
+                                levelMenuExpanded = false
+                                onIntent(EditorIntent.SetActiveLevel(level.id))
+                            }
+                        )
+                    }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(manageLevelsLabel) },
+                        onClick = {
+                            levelMenuExpanded = false
+                            onRequestManageLevels()
+                        }
+                    )
+                }
+            }
             Box {
                 ToolIconButton(
                     symbol = "📁",

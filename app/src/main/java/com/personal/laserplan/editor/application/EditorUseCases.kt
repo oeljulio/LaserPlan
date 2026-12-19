@@ -12,6 +12,9 @@ import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.InvalidGeometryException
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.LevelPlan
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -40,13 +43,18 @@ class EditRecorder(
     private val history: EditHistory
 ) {
     fun <T> execute(label: EditorMessage, block: () -> T): T {
-        val before = model.snapshot()
+        val beforeElements = model.snapshot()
+        val beforeLevels = model.snapshotLevels()
         val result = block()
-        val after = model.snapshot()
-        if (before != after) {
+        val afterElements = model.snapshot()
+        val afterLevels = model.snapshotLevels()
+        val elementDelta = ElementDelta.between(beforeElements, afterElements)
+        val levelDelta = LevelDelta.between(beforeLevels, afterLevels)
+        if (!elementDelta.isEmpty || !levelDelta.isEmpty) {
             history.record(
                 label = label,
-                delta = ElementDelta.between(before, after),
+                delta = elementDelta,
+                levelDelta = levelDelta,
                 revisionAfter = model.currentRevision()
             )
         } else {
@@ -64,14 +72,16 @@ class CreateWallUseCase(
         start: Point2D,
         end: Point2D,
         thicknessMm: Double,
-        snapToleranceMm: Double
+        snapToleranceMm: Double,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId = recorder.execute(EditorMessage(R.string.undo_create_wall)) {
         FloorPlan.createWallAt(
             model = model,
             start = start,
             end = end,
             thicknessMm = thicknessMm,
-            snapToleranceMm = snapToleranceMm
+            snapToleranceMm = snapToleranceMm,
+            levelId = levelId
         )
     }
 }
@@ -83,13 +93,15 @@ class CreateWallBetweenUseCase(
     operator fun invoke(
         start: WallAnchor,
         end: WallAnchor,
-        thicknessMm: Double
+        thicknessMm: Double,
+        levelId: LevelId = LevelId.DEFAULT
     ): WallCreationResult = recorder.execute(EditorMessage(R.string.undo_create_wall)) {
         FloorPlan.createWallBetweenDetailed(
             model = model,
             start = start,
             end = end,
-            thicknessMm = thicknessMm
+            thicknessMm = thicknessMm,
+            levelId = levelId
         )
     }
 }
@@ -103,7 +115,8 @@ class CreateRectangleUseCase(
         cornerB: Point2D,
         thicknessMm: Double,
         createRoom: Boolean = false,
-        roomName: String = "Habitación"
+        roomName: String = "Habitación",
+        levelId: LevelId = LevelId.DEFAULT
     ): RectangleResult = recorder.execute(EditorMessage(R.string.undo_create_rectangle)) {
         FloorPlan.createRectangle(
             model = model,
@@ -111,7 +124,8 @@ class CreateRectangleUseCase(
             cornerB = cornerB,
             thicknessMm = thicknessMm,
             createRoom = createRoom,
-            roomName = roomName
+            roomName = roomName,
+            levelId = levelId
         )
     }
 }
@@ -123,10 +137,11 @@ class CreateCircleUseCase(
     operator fun invoke(
         center: Point2D,
         radiusMm: Double,
-        fill: FillStyle? = null
+        fill: FillStyle? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId =
         recorder.execute(EditorMessage(R.string.undo_create_circle)) {
-            FloorPlan.createCircle(model, center, radiusMm, fill = fill)
+            FloorPlan.createCircle(model, center, radiusMm, fill = fill, levelId = levelId)
         }
 }
 
@@ -134,9 +149,13 @@ class CreateSegmentUseCase(
     private val model: GeometryModel,
     private val recorder: EditRecorder
 ) {
-    operator fun invoke(start: Point2D, end: Point2D): GeometryId =
+    operator fun invoke(
+        start: Point2D,
+        end: Point2D,
+        levelId: LevelId = LevelId.DEFAULT
+    ): GeometryId =
         recorder.execute(EditorMessage(R.string.undo_create_line)) {
-            FloorPlan.createSegment(model, start, end)
+            FloorPlan.createSegment(model, start, end, levelId = levelId)
         }
 }
 
@@ -147,10 +166,11 @@ class CreateGeometricRectangleUseCase(
     operator fun invoke(
         cornerA: Point2D,
         cornerB: Point2D,
-        fill: FillStyle? = null
+        fill: FillStyle? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId =
         recorder.execute(EditorMessage(R.string.undo_create_geom_rectangle)) {
-            FloorPlan.createGeometricRectangle(model, cornerA, cornerB, fill = fill)
+            FloorPlan.createGeometricRectangle(model, cornerA, cornerB, fill = fill, levelId = levelId)
         }
 }
 
@@ -172,7 +192,8 @@ class CreateRoomFromWallUseCase(
 class PreviewRoomAtUseCase(
     private val model: GeometryModel
 ) {
-    operator fun invoke(point: Point2D) = FloorPlan.previewRoomAt(model, point)
+    operator fun invoke(point: Point2D, levelId: LevelId = LevelId.DEFAULT) =
+        FloorPlan.previewRoomAt(model, point, levelId)
 }
 
 class CreateRoomFromPointUseCase(
@@ -182,13 +203,15 @@ class CreateRoomFromPointUseCase(
     operator fun invoke(
         point: Point2D,
         number: String = "",
-        name: String = ""
+        name: String = "",
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId = recorder.execute(EditorMessage(R.string.undo_create_room)) {
         FloorPlan.createRoomFromPoint(
             model = model,
             point = point,
             number = number,
-            name = name
+            name = name,
+            levelId = levelId
         )
     }
 }
@@ -638,6 +661,54 @@ class DeleteElementUseCase(
             else -> throw InvalidGeometryException(
                 "Tipo de elemento no eliminable: ${element::class.simpleName}"
             )
+        }
+    }
+}
+
+class CreateLevelUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        name: String,
+        elevationMm: Double,
+        heightMm: Double = LevelElement.DEFAULT_LEVEL_HEIGHT_MM
+    ): LevelId = recorder.execute(EditorMessage(R.string.undo_create_level)) {
+        LevelPlan.createLevel(model, name, elevationMm, heightMm)
+    }
+}
+
+class UpdateLevelUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        levelId: LevelId,
+        name: String,
+        elevationMm: Double,
+        heightMm: Double
+    ): LevelElement = recorder.execute(EditorMessage(R.string.undo_edit_level)) {
+        LevelPlan.updateLevel(model, levelId, name, elevationMm, heightMm)
+    }
+}
+
+class ReorderLevelUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(levelId: LevelId, newIndex: Int): List<LevelElement> =
+        recorder.execute(EditorMessage(R.string.undo_reorder_level)) {
+            LevelPlan.reorderLevel(model, levelId, newIndex)
+        }
+}
+
+class DeleteLevelUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(levelId: LevelId) {
+        recorder.execute(EditorMessage(R.string.undo_delete_level)) {
+            LevelPlan.deleteLevel(model, levelId)
         }
     }
 }

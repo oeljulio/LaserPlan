@@ -503,54 +503,47 @@ class PlanPersistenceTest {
 
     @Test
     fun versionesNoSoportadasSeRechazan() {
+        val migrated = PlanPersistence.decode(simpleJson())
+        val currentJson = PlanPersistence.encode(
+            emptyMetadata(),
+            migrated.elements,
+            migrated.levels
+        )
         val future = assertFailsWith<PlanUnsupportedVersionException> {
-            PlanPersistence.decode(simpleJson().replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":2", "\"schemaVersion\":3"))
         }
-        assertEquals(2, future.foundVersion)
-        assertEquals(1, future.supportedVersion)
+        assertEquals(3, future.foundVersion)
+        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, future.supportedVersion)
 
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(simpleJson().replace("\"schemaVersion\": 1", "\"schemaVersion\": 0"))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":2", "\"schemaVersion\":0"))
         }
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(simpleJson().replace("\"schemaVersion\": 1", "\"schemaVersion\": \"1\""))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":2", "\"schemaVersion\":\"2\""))
         }
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(simpleJson().replace("  \"schemaVersion\": 1,\n", ""))
+            PlanPersistence.decode(currentJson.replace(",\"schemaVersion\":2", ""))
         }
     }
 
     @Test
-    fun migracionV1aV2SimuladaYFalloDeCadena() {
-        // Fixture legado: mismo documento sin `heightMm` en paredes.
-        val legacyV1 = simpleJson().replace("\"heightMm\":2600.0,", "")
-        assertTrue(!legacyV1.contains("heightMm"))
-
-        // El esquema v1 estricto actual rechaza el campo ausente.
-        assertFailsWith<PlanFormatException> { PlanPersistence.decode(legacyV1) }
-
-        val migration = PlanSchemaMigration(1, 2) { root ->
-            @Suppress("UNCHECKED_CAST")
-            val elements = root["elements"] as MutableMap<String, Any?>
-            @Suppress("UNCHECKED_CAST")
-            val walls = elements["walls"] as MutableList<Any?>
-            for (wall in walls) {
-                @Suppress("UNCHECKED_CAST")
-                val map = wall as MutableMap<String, Any?>
-                if (!map.containsKey("heightMm")) {
-                    map["heightMm"] = WallElement.DEFAULT_WALL_HEIGHT_MM
-                }
-            }
-            root
-        }
-        val v2Codec = PlanCodec(
-            currentSchemaVersion = 2,
-            migrations = listOf(migration)
-        )
-        val migrated = v2Codec.decode(legacyV1)
+    fun migracionV1aV2YFalloDeCadena() {
+        // Fixture v1 válido: se migra al esquema v2 creando el nivel por defecto
+        // y asignándolo exactamente a todas las entidades existentes.
+        val legacyV1 = simpleJson()
+        val migrated = PlanPersistence.decode(legacyV1)
         assertEquals(1, migrated.sourceSchemaVersion)
+        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, 2)
+        assertEquals(mapOf(com.personal.laserplan.geometry.LevelId.DEFAULT to com.personal.laserplan.geometry.LevelElement.DEFAULT), migrated.levels)
+        assertTrue(migrated.elements.values.all {
+            it.levelId == com.personal.laserplan.geometry.LevelId.DEFAULT
+        })
         val wall = migrated.elements[GeometryId("w1")] as WallElement
-        assertEquals(WallElement.DEFAULT_WALL_HEIGHT_MM, wall.heightMm)
+        assertEquals(2600.0, wall.heightMm)
+
+        // v1 estricto: un campo ausente no se inventa durante la migración.
+        val missingHeight = simpleJson().replace("\"heightMm\":2600.0,", "")
+        assertFailsWith<PlanFormatException> { PlanPersistence.decode(missingHeight) }
 
         // Sin migración disponible falla explícitamente.
         assertFailsWith<PlanMigrationException> {
@@ -563,9 +556,18 @@ class PlanPersistenceTest {
             )
         }
         // Versión futura respecto al codec v2.
+        val v2Codec = PlanCodec(currentSchemaVersion = 2)
         assertFailsWith<PlanUnsupportedVersionException> {
             v2Codec.decode(legacyV1.replace("\"schemaVersion\": 1", "\"schemaVersion\": 3"))
         }
+        // v1 con campo desconocido (p. ej. levelId ya presente) se rechaza.
+        val invalidV1WithLevel = legacyV1.replace(
+            "\"layerId\":null,\"visible\":true",
+            "\"layerId\":null,\"visible\":true,\"levelId\":\"default\""
+        )
+        assertTrue(invalidV1WithLevel != legacyV1)
+        assertFailsWith<PlanFormatException> { PlanPersistence.decode(invalidV1WithLevel) }
+
         // Cadena de dos pasos (v1 -> v2 -> v3) con transformación acumulativa.
         val step2 = PlanSchemaMigration(2, 3) { root ->
             root["format"] = PlanPersistence.FORMAT_ID
@@ -573,7 +575,7 @@ class PlanPersistenceTest {
         }
         val v3Codec = PlanCodec(
             currentSchemaVersion = 3,
-            migrations = listOf(migration, step2)
+            migrations = PlanCodec.defaultMigrations() + step2
         )
         assertEquals(1, v3Codec.decode(legacyV1).sourceSchemaVersion)
     }
@@ -614,7 +616,7 @@ class PlanPersistenceTest {
     fun dtoEsIndependienteYElMapeadorValidaReferencias() {
         val dto = PlanDtoMapper.toDto(emptyMetadata("DTO", 55L), emptyMap())
         assertEquals(PlanPersistence.FORMAT_ID, dto.format)
-        assertEquals(1, dto.schemaVersion)
+        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, dto.schemaVersion)
         assertEquals("DTO", dto.project.name)
         assertEquals(55L, dto.project.savedAtEpochMs)
         assertEquals("proyecto-1", dto.project.projectId)

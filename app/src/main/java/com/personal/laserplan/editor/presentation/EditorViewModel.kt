@@ -23,18 +23,22 @@ import com.personal.laserplan.editor.application.CreateDimensionUseCase
 import com.personal.laserplan.editor.application.FlipDimensionSideUseCase
 import com.personal.laserplan.editor.application.UpdateDimensionOffsetUseCase
 import com.personal.laserplan.editor.application.UpdateDimensionTierUseCase
+import com.personal.laserplan.editor.application.UpdateLevelUseCase
 import com.personal.laserplan.editor.application.CreateGeometricRectangleUseCase
+import com.personal.laserplan.editor.application.CreateLevelUseCase
 import com.personal.laserplan.editor.application.CreateRectangleUseCase
 import com.personal.laserplan.editor.application.CreateSegmentUseCase
 import com.personal.laserplan.editor.application.CreateRoomFromPointUseCase
 import com.personal.laserplan.editor.application.CreateWallBetweenUseCase
 import com.personal.laserplan.editor.application.DeleteElementUseCase
+import com.personal.laserplan.editor.application.DeleteLevelUseCase
 import com.personal.laserplan.editor.application.EditHistory
 import com.personal.laserplan.editor.application.EditRecorder
 import com.personal.laserplan.editor.application.FlipOpeningFaceUseCase
 import com.personal.laserplan.editor.application.MoveVertexUseCase
 import com.personal.laserplan.editor.application.PreviewRoomAtUseCase
 import com.personal.laserplan.editor.application.RedoUseCase
+import com.personal.laserplan.editor.application.ReorderLevelUseCase
 import com.personal.laserplan.editor.application.RenameRoomUseCase
 import com.personal.laserplan.editor.application.ReverseWallUseCase
 import com.personal.laserplan.editor.application.SetCircleCenterUseCase
@@ -71,6 +75,8 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.InvalidGeometryException
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -194,6 +200,10 @@ class EditorViewModel(
     private val renameRoomUseCase = RenameRoomUseCase(model, recorder)
     private val updateRoomUseCase = UpdateRoomUseCase(model, recorder)
     private val deleteElementUseCase = DeleteElementUseCase(model, recorder)
+    private val createLevelUseCase = CreateLevelUseCase(model, recorder)
+    private val updateLevelUseCase = UpdateLevelUseCase(model, recorder)
+    private val reorderLevelUseCase = ReorderLevelUseCase(model, recorder)
+    private val deleteLevelUseCase = DeleteLevelUseCase(model, recorder)
     private val undoUseCase = UndoUseCase(history)
     private val redoUseCase = RedoUseCase(history)
     private val initialWallJoin = requireNotNull(
@@ -202,13 +212,31 @@ class EditorViewModel(
         "No se pudo capturar un estado coherente inicial del modelo para RAW_UNION"
     }
 
+    private val initialLevels: List<LevelElement> = model.allLevels()
+    private val initialActiveLevelId: LevelId =
+        initialLevels.firstOrNull()?.id ?: LevelId.DEFAULT
+    private val initialActiveSnapshot: Map<GeometryId, GeometryElement> =
+        filterElementsByLevel(initialWallJoin.snapshot, initialActiveLevelId)
+    private val initialActiveJoinResult =
+        if (initialActiveSnapshot.size == initialWallJoin.snapshot.size) {
+            initialWallJoin.result
+        } else {
+            wallJoinCache.resolve(
+                initialActiveSnapshot,
+                initialWallJoin.revision,
+                initialActiveLevelId.value
+            )
+        }
+
     private val _uiState = MutableStateFlow(
         EditorUiState(
-            roomListings = FloorPlan.roomListings(initialWallJoin.snapshot),
-            unresolvedDimensionIds = DimensionValidation.unresolvedIds(initialWallJoin.snapshot),
-            planSnapshot = initialWallJoin.snapshot,
+            levels = initialLevels,
+            activeLevelId = initialActiveLevelId,
+            roomListings = FloorPlan.roomListings(initialActiveSnapshot),
+            unresolvedDimensionIds = DimensionValidation.unresolvedIds(initialActiveSnapshot),
+            planSnapshot = initialActiveSnapshot,
             planRevision = initialWallJoin.revision,
-            wallJoinResult = initialWallJoin.result,
+            wallJoinResult = initialActiveJoinResult,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -327,6 +355,20 @@ class EditorViewModel(
                 EditorIntent.ConfirmPendingProjectAction -> confirmPendingProjectAction()
                 EditorIntent.DiscardPendingProjectAction -> discardPendingProjectAction()
                 EditorIntent.CancelPendingProjectAction -> cancelPendingProjectAction()
+                is EditorIntent.SetActiveLevel -> setActiveLevel(intent.levelId)
+                is EditorIntent.CreateLevel -> createLevel(
+                    intent.name,
+                    intent.elevationMm,
+                    intent.heightMm
+                )
+                is EditorIntent.UpdateLevel -> updateLevel(
+                    intent.levelId,
+                    intent.name,
+                    intent.elevationMm,
+                    intent.heightMm
+                )
+                is EditorIntent.ReorderLevel -> reorderLevel(intent.levelId, intent.newIndex)
+                is EditorIntent.DeleteLevel -> deleteLevel(intent.levelId)
             }
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(e)
@@ -362,14 +404,24 @@ class EditorViewModel(
             )
             return
         }
-        val snapshot = joined.snapshot
+        val fullSnapshot = joined.snapshot
+        val modelLevels = model.allLevels()
         val base = transform(_uiState.value)
         val normalizedBase = if (base.errorMessage == null) {
             base.copy(errorDetail = null)
         } else {
             base
         }
-        val normalizedSelection = normalizeSelection(normalizedBase.selection, snapshot)
+        val activeLevel = modelLevels.firstOrNull { it.id == normalizedBase.activeLevelId }
+            ?: modelLevels.firstOrNull()
+            ?: LevelElement.DEFAULT
+        val activeSnapshot = filterElementsByLevel(fullSnapshot, activeLevel.id)
+        val activeJoinResult = if (activeSnapshot.size == fullSnapshot.size) {
+            joined.result
+        } else {
+            wallJoinCache.resolve(activeSnapshot, joined.revision, activeLevel.id.value)
+        }
+        val normalizedSelection = normalizeSelection(normalizedBase.selection, activeSnapshot)
         val revisionChanged = normalizedBase.planRevision != joined.revision
         val hasUnsaved = if (revisionChanged && hasPersistence) true else normalizedBase.hasUnsavedChanges
         val hasUncommitted = if (revisionChanged && hasPersistence) {
@@ -378,12 +430,14 @@ class EditorViewModel(
             normalizedBase.hasUncommittedChanges
         }
         _uiState.value = normalizedBase.copy(
+            levels = modelLevels,
+            activeLevelId = activeLevel.id,
             selection = normalizedSelection,
-            roomListings = FloorPlan.roomListings(snapshot),
-            unresolvedDimensionIds = DimensionValidation.unresolvedIds(snapshot),
-            planSnapshot = snapshot,
+            roomListings = FloorPlan.roomListings(activeSnapshot),
+            unresolvedDimensionIds = DimensionValidation.unresolvedIds(activeSnapshot),
+            planSnapshot = activeSnapshot,
             planRevision = joined.revision,
-            wallJoinResult = joined.result,
+            wallJoinResult = activeJoinResult,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -394,7 +448,12 @@ class EditorViewModel(
         if (revisionChanged && hasPersistence && !loadingProject && !uiClosed &&
             !normalizedBase.isHomeVisible && activeRepository != null
         ) {
-            scheduleAutosave(normalizedBase.projectName, snapshot, joined.revision)
+            scheduleAutosave(
+                normalizedBase.projectName,
+                fullSnapshot,
+                model.snapshotLevels(),
+                joined.revision
+            )
         }
     }
 
@@ -543,6 +602,7 @@ class EditorViewModel(
         val oldProjectId = activeProjectId
         val oldProjectName = state.projectName
         val oldElements = if (saveCurrent) model.snapshot() else emptyMap()
+        val oldLevels = if (saveCurrent) model.snapshotLevels() else emptyMap()
         val oldRevision = model.currentRevision()
         val requestSubstitution = substitutionGeneration.get()
 
@@ -567,6 +627,7 @@ class EditorViewModel(
                     oldProjectId = oldProjectId,
                     oldProjectName = oldProjectName,
                     oldElements = oldElements,
+                    oldLevels = oldLevels,
                     oldRevision = oldRevision
                 )
                 if (uiClosed) return@executeIo
@@ -603,6 +664,7 @@ class EditorViewModel(
         oldProjectId: String?,
         oldProjectName: String,
         oldElements: Map<GeometryId, GeometryElement>,
+        oldLevels: Map<LevelId, LevelElement>,
         oldRevision: Long
     ): ProjectSwitchOutcome {
         var savedOld: SavedOldState? = null
@@ -619,7 +681,8 @@ class EditorViewModel(
                 val saved = repository.save(
                     projectName = oldProjectName,
                     elements = oldElements,
-                    projectId = oldProjectId
+                    projectId = oldProjectId,
+                    levels = oldLevels
                 )
                 savedOld = SavedOldState(
                     revision = oldRevision,
@@ -725,7 +788,7 @@ class EditorViewModel(
             is ProjectSwitchOutcome.OpenSuccess -> {
                 val result = outcome.result
                 try {
-                    replaceModelElements(result.plan.elements)
+                    replaceModelState(result.plan.elements, result.plan.levels)
                 } catch (e: Exception) {
                     applyProjectSwitchFailure(
                         message = EditorMessage(R.string.error_project_apply_failed),
@@ -749,7 +812,10 @@ class EditorViewModel(
             }
             is ProjectSwitchOutcome.CreateSuccess -> {
                 try {
-                    replaceModelElements(emptyMap())
+                    replaceModelState(
+                        emptyMap(),
+                        mapOf(LevelId.DEFAULT to LevelElement.DEFAULT)
+                    )
                 } catch (e: Exception) {
                     applyProjectSwitchFailure(
                         message = EditorMessage(R.string.error_project_create_failed),
@@ -845,6 +911,14 @@ class EditorViewModel(
             revision = revision,
             result = wallJoinCache.resolve(snapshot, revision)
         )
+        val levels = model.allLevels()
+        val activeLevel = levels.firstOrNull() ?: LevelElement.DEFAULT
+        val activeSnapshot = filterElementsByLevel(joined.snapshot, activeLevel.id)
+        val activeJoinResult = if (activeSnapshot.size == joined.snapshot.size) {
+            joined.result
+        } else {
+            wallJoinCache.resolve(activeSnapshot, joined.revision, activeLevel.id.value)
+        }
         activeRepository = repository
         activeProjectId = projectId
         persistedRevision = joined.revision
@@ -854,12 +928,14 @@ class EditorViewModel(
         autosaveErrorDetail = null
         val base = _uiState.value.clearedDraft()
         _uiState.value = base.copy(
+            levels = levels,
+            activeLevelId = activeLevel.id,
             selection = Selection.None,
-            roomListings = FloorPlan.roomListings(joined.snapshot),
-            unresolvedDimensionIds = DimensionValidation.unresolvedIds(joined.snapshot),
-            planSnapshot = joined.snapshot,
+            roomListings = FloorPlan.roomListings(activeSnapshot),
+            unresolvedDimensionIds = DimensionValidation.unresolvedIds(activeSnapshot),
+            planSnapshot = activeSnapshot,
             planRevision = joined.revision,
-            wallJoinResult = joined.result,
+            wallJoinResult = activeJoinResult,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -900,6 +976,7 @@ class EditorViewModel(
             projectId = activeProjectId,
             projectName = current.projectName,
             elements = model.snapshot(),
+            levels = model.snapshotLevels(),
             revision = model.currentRevision()
         )
         pendingSaveCount += 1
@@ -913,7 +990,8 @@ class EditorViewModel(
                         repository.save(
                             projectName = request.projectName,
                             elements = request.elements,
-                            projectId = request.projectId
+                            projectId = request.projectId,
+                            levels = request.levels
                         )
                     )
                 } catch (e: Exception) {
@@ -942,13 +1020,14 @@ class EditorViewModel(
         if (state.isHomeVisible || activeRepository == null) return
         val revision = model.currentRevision()
         if (state.hasUnsavedChanges && persistedRevision != revision) {
-            scheduleAutosave(state.projectName, model.snapshot(), revision)
+            scheduleAutosave(state.projectName, model.snapshot(), model.snapshotLevels(), revision)
         }
     }
 
     private fun scheduleAutosave(
         projectName: String,
         elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>,
         revision: Long
     ) {
         val repository = activeRepository ?: return
@@ -960,6 +1039,7 @@ class EditorViewModel(
             projectId = activeProjectId,
             projectName = projectName,
             elements = elements,
+            levels = levels,
             revision = revision
         )
         latestAutosave.set(request)
@@ -981,7 +1061,8 @@ class EditorViewModel(
                             projectName = request.projectName,
                             elements = request.elements,
                             projectId = request.projectId,
-                            commitGate = gate
+                            commitGate = gate,
+                            levels = request.levels
                         )
                     )
                 } catch (e: Exception) {
@@ -1167,18 +1248,32 @@ class EditorViewModel(
         super.onCleared()
     }
 
-    private fun replaceModelElements(elements: Map<GeometryId, GeometryElement>) {
-        val current = model.snapshot()
+    private fun replaceModelState(
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>
+    ) {
+        val currentElements = model.snapshot()
+        val currentLevels = model.snapshotLevels()
         val tx = model.beginTransaction()
         try {
-            for (id in current.keys) {
+            for (id in currentElements.keys) {
                 if (!elements.containsKey(id)) {
                     tx.applyRemoval(id)
                 }
             }
             for ((id, element) in elements) {
-                if (current[id] != element) {
+                if (currentElements[id] != element) {
                     tx.applyChange(element)
+                }
+            }
+            for (id in currentLevels.keys) {
+                if (!levels.containsKey(id)) {
+                    tx.applyLevelRemoval(id)
+                }
+            }
+            for ((id, level) in levels) {
+                if (currentLevels[id] != level) {
+                    tx.applyLevelChange(level)
                 }
             }
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
@@ -1592,7 +1687,7 @@ class EditorViewModel(
         if (model.currentRevision() == state.planRevision) {
             state.planSnapshot
         } else {
-            model.snapshot()
+            filterElementsByLevel(model.snapshot(), state.activeLevelId)
         }
 
     private fun snapAt(world: Point2D, reference: Point2D?): SnapResult {
@@ -2147,7 +2242,12 @@ class EditorViewModel(
         }
 
         val creation = try {
-            createWallBetweenUseCase(startAnchor, endAnchor, current.thicknessMm)
+            createWallBetweenUseCase(
+                startAnchor,
+                endAnchor,
+                current.thicknessMm,
+                current.activeLevelId
+            )
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(
                 e,
@@ -2222,7 +2322,8 @@ class EditorViewModel(
             cornerA = cornerA,
             cornerB = cornerB,
             thicknessMm = current.thicknessMm,
-            createRoom = false
+            createRoom = false,
+            levelId = current.activeLevelId
         )
         refresh {
             it.clearedDraft().copy(
@@ -2246,7 +2347,11 @@ class EditorViewModel(
     }
 
     private fun commitGeometryRectangle(cornerA: Point2D, cornerB: Point2D) {
-        createGeometricRectangleUseCase(cornerA, cornerB)
+        createGeometricRectangleUseCase(
+            cornerA,
+            cornerB,
+            levelId = _uiState.value.activeLevelId
+        )
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
@@ -2284,7 +2389,7 @@ class EditorViewModel(
             }
             return
         }
-        createSegmentUseCase(start, end)
+        createSegmentUseCase(start, end, levelId = _uiState.value.activeLevelId)
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
@@ -2317,7 +2422,7 @@ class EditorViewModel(
             }
             return
         }
-        createCircleUseCase(center, radius)
+        createCircleUseCase(center, radius, levelId = _uiState.value.activeLevelId)
         refresh {
             it.clearedDraft().copy(
                 selection = Selection.None,
@@ -2329,7 +2434,7 @@ class EditorViewModel(
 
     private fun handleRoomTap(world: Point2D) {
         val candidate = try {
-            previewRoomAtUseCase(world)
+            previewRoomAtUseCase(world, _uiState.value.activeLevelId)
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(
                 e,
@@ -2373,7 +2478,7 @@ class EditorViewModel(
             }
             return
         }
-        val roomId = createRoomUseCase(point, number, name)
+        val roomId = createRoomUseCase(point, number, name, current.activeLevelId)
         refresh {
             it.clearedDraft().copy(
                 roomCreationPreview = null,
@@ -2787,7 +2892,8 @@ class EditorViewModel(
                 anchorA,
                 snap.anchor,
                 orientation,
-                DimensionPlan.DEFAULT_OFFSET_MM
+                DimensionPlan.DEFAULT_OFFSET_MM,
+                current.activeLevelId
             )
             refresh {
                 it.copy(
@@ -2814,7 +2920,8 @@ class EditorViewModel(
             anchorA,
             anchorB,
             orientation,
-            offsetMm ?: DimensionPlan.DEFAULT_OFFSET_MM
+            offsetMm ?: DimensionPlan.DEFAULT_OFFSET_MM,
+            _uiState.value.activeLevelId
         )
         refresh {
             it.copy(
@@ -2861,7 +2968,10 @@ class EditorViewModel(
     }
 
     private fun previewExteriorDimensions(replaceGenerated: Boolean) {
-        val candidates = DimensionPlanner.exterior(_uiState.value.planSnapshot)
+        val candidates = DimensionPlanner.exterior(
+            _uiState.value.planSnapshot,
+            levelId = _uiState.value.activeLevelId
+        )
         if (candidates.isEmpty()) {
             throw IllegalArgumentException(
                 "No hay contorno exterior cerrado para generar cotas"
@@ -2889,7 +2999,8 @@ class EditorViewModel(
         if (current.dimensionExteriorPreview.isEmpty()) return
         val result = addExteriorDimensionsUseCase(
             current.dimensionExteriorPreview,
-            current.dimensionExteriorPreviewReplaceGenerated
+            current.dimensionExteriorPreviewReplaceGenerated,
+            current.activeLevelId
         )
         val status = if (result.addedIds.isEmpty() && result.removedIds.isEmpty()) {
             pluralEditorMessage(
@@ -3160,6 +3271,124 @@ class EditorViewModel(
             )
         }
     }
+
+    // ============================================
+    // Gestión de niveles
+    // ============================================
+
+    private fun filterElementsByLevel(
+        snapshot: Map<GeometryId, GeometryElement>,
+        levelId: LevelId
+    ): Map<GeometryId, GeometryElement> =
+        snapshot.filterValues { it.levelId == levelId }
+
+    private fun setActiveLevel(levelId: LevelId) {
+        if (!model.containsLevel(levelId)) return
+        if (_uiState.value.activeLevelId == levelId) return
+        refresh {
+            it.clearedDraft().copy(
+                activeLevelId = levelId,
+                selection = Selection.None,
+                dragVertexId = null,
+                dragPreviewPosition = null,
+                measureStart = null,
+                measureEnd = null,
+                snapCandidate = null,
+                previewIntersections = emptyList(),
+                roomCreationPreview = null,
+                roomCreationPoint = null,
+                dimensionAnchorA = null,
+                dimensionExteriorPreview = emptyList(),
+                dimensionExteriorPreviewReplaceGenerated = false,
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun createLevel(name: String, elevationMm: Double, heightMm: Double) {
+        val newId = createLevelUseCase(name, elevationMm, heightMm)
+        refresh {
+            it.clearedDraft().copy(
+                activeLevelId = newId,
+                selection = Selection.None,
+                dragVertexId = null,
+                dragPreviewPosition = null,
+                measureStart = null,
+                measureEnd = null,
+                snapCandidate = null,
+                previewIntersections = emptyList(),
+                roomCreationPreview = null,
+                roomCreationPoint = null,
+                dimensionAnchorA = null,
+                dimensionExteriorPreview = emptyList(),
+                dimensionExteriorPreviewReplaceGenerated = false,
+                statusMessage = EditorMessage(R.string.status_level_created),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun updateLevel(
+        levelId: LevelId,
+        name: String,
+        elevationMm: Double,
+        heightMm: Double
+    ) {
+        updateLevelUseCase(levelId, name, elevationMm, heightMm)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_level_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun reorderLevel(levelId: LevelId, newIndex: Int) {
+        reorderLevelUseCase(levelId, newIndex)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_level_reordered),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun deleteLevel(levelId: LevelId) {
+        val deletingActive = _uiState.value.activeLevelId == levelId
+        deleteLevelUseCase(levelId)
+        val remaining = model.allLevels()
+        val nextActive = if (deletingActive) {
+            remaining.firstOrNull()?.id ?: LevelId.DEFAULT
+        } else {
+            _uiState.value.activeLevelId
+        }
+        refresh {
+            val cleared = if (deletingActive) {
+                it.clearedDraft().copy(
+                    selection = Selection.None,
+                    dragVertexId = null,
+                    dragPreviewPosition = null,
+                    measureStart = null,
+                    measureEnd = null,
+                    snapCandidate = null,
+                    previewIntersections = emptyList(),
+                    roomCreationPreview = null,
+                    roomCreationPoint = null,
+                    dimensionAnchorA = null,
+                    dimensionExteriorPreview = emptyList(),
+                    dimensionExteriorPreviewReplaceGenerated = false
+                )
+            } else {
+                it
+            }
+            cleared.copy(
+                activeLevelId = nextActive,
+                statusMessage = EditorMessage(R.string.status_level_deleted),
+                errorMessage = null
+            )
+        }
+    }
+
 }
 
 private data class SavedOldState(
@@ -3198,6 +3427,7 @@ private data class AutosaveRequest(
     val projectId: String?,
     val projectName: String,
     val elements: Map<GeometryId, GeometryElement>,
+    val levels: Map<LevelId, LevelElement>,
     val revision: Long
 )
 
@@ -3206,6 +3436,7 @@ private data class SaveRequest(
     val projectId: String?,
     val projectName: String,
     val elements: Map<GeometryId, GeometryElement>,
+    val levels: Map<LevelId, LevelElement>,
     val revision: Long
 )
 

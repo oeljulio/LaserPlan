@@ -185,6 +185,63 @@ F6.1 ampliación de gestión multiproyecto publicada en `raw-union-candidate` (c
   directorio best-effort, espera de cierre acotada a 2 s, ajustes de vista/zoom
   no persistidos); validación física Android pendiente.
 
+### F6.2 — Gestión de niveles (2026-12-19, rama `raw-union-candidate`, árbol de trabajo, sin commit)
+
+- **Estado:** implementada en el árbol de trabajo de `raw-union-candidate`
+  (base `93d3bca`, F6.1); `main` intacto en `820b082`; sin merge/tag/release.
+  **CI oficial y APK pendientes; validación física pendiente.** Verificación
+  local no oficial con Gradle offline: `:geometry:test` **362/362** pruebas
+  (349 previas + 13 nuevas de niveles/aislamiento/persistencia),
+  `:app:testDebugUnitTest` **371/371** (297 no-UI previas + 10 nuevas no-UI +
+  63 UI previas + 1 UI nueva), `:app:lintDebug` sin errores y
+  `:app:assembleDebug` correcto (APK local de diagnóstico, no oficial). No se
+  declara F6.2 cerrada sin CI oficial ni APK verificado.
+- **Dominio (`:geometry`):** `LevelId`, `LevelElement` y `LevelPlan`; catálogo
+  de niveles en `GeometryModel` separado de elementos y bajo la misma revisión
+  y transacción. `LevelElement`: `id`, `name`, `elevationMm` (admite negativos),
+  `heightMm` (por defecto 2600 mm), `order` único y contiguo 0..n-1.
+  Operaciones atómicas crear/actualizar/reordenar/eliminar (rechaza el último
+  y los no vacíos). `levelId` en todas las entidades con
+  `LevelId.DEFAULT="default"` por compatibilidad. Topología por nivel en
+  `TopologyValidation` (vértices duplicados, solapes, intersecciones, extremos,
+  numeración de habitaciones); referencias cruzadas entre niveles rechazadas
+  en `FloorPlan.validatePlan`, `DimensionValidation`, transacciones integradas
+  y carga. `WorkingPlan`/`FloorPlan` crean y editan en el nivel indicado sin
+  reutilizar vértices ni dividir paredes de otro nivel; `RoomFaceFinder`,
+  `DimensionPlan`/`DimensionPlanner` y `RoomNaming` trabajan por nivel.
+- **Persistencia (esquema v2):** `PlanDocumentDto` incluye `levels`;
+  los DTO de elementos incluyen `levelId` obligatorio; `PlanCodec` migra v1→v2
+  creando el nivel por defecto determinista y rechazando campos desconocidos;
+  validación estricta de niveles (IDs únicos/no vacíos, orden contiguo,
+  elevación finita, altura positiva), referencias y topología por nivel;
+  `PlanPersistence.encode(metadata, elements, levels)` y sobrecarga compatible
+  para el nivel por defecto; `LoadedPlan.levels`; determinismo independiente
+  del orden. `ProjectRepository`/`ProjectLibrary` guardan/autoguardan/cargan y
+  verifican niveles en round-trip.
+- **Aplicación y UI:** `EditHistory` con `ElementDelta` + `LevelDelta` para
+  Undo/Redo atómico de niveles; casos de uso de niveles y casos de creación
+  con `levelId`; `EditorUiState` expone `levels`, `activeLevelId` y
+  `planSnapshot` filtrado al nivel activo; render/hit/snap/cotas/listados/
+  RAW_UNION filtrados (caché de unión con clave de revisión + ámbito de
+  nivel); selección/borrador/mediciones se limpian al cambiar de nivel;
+  guardado/carga/autosave/sustitución conservan y aplican niveles; selector de
+  nivel en barra superior y `LevelManagerDialog` accesible con crear,
+  seleccionar, editar, reordenar y eliminar niveles vacíos; cadenas en
+  `strings.xml`. Limitación: el nivel activo no se persiste.
+- **Pruebas nuevas:** `LevelIsolationTest` (8), `PlanPersistenceLevelsTest`
+  (5), `PlanPersistenceTest` actualizado a esquema v2 con migración v1 real,
+  `LevelEditorTest` (6), `LevelProjectPersistenceTest` (4), `LevelUiTest` (1).
+- **Auditoría independiente (solo lectura, Nemotron):** veredicto **APTO CON
+  OBSERVACIONES**, sin defectos bloqueantes ni graves. Observaciones aplicadas:
+  `currentElements` filtra por nivel activo también ante revisión
+  desincronizada; `DimensionPlan.addExteriorDimensions` acota el reemplazo de
+  cotas generadas al nivel indicado (o al nivel único de los candidatos);
+  `DimensionValidation.findDuplicates` agrupa duplicados por nivel; prueba
+  directa de `ProjectRepository` con niveles en principal/autosave/copia; y
+  documentación del comportamiento del overload de compatibilidad. Se documenta
+  que los nombres visibles de nivel pueden repetirse (identidad por `LevelId`).
+- **CI oficial/APK:** pendientes; se actualizará con evidencia oficial.
+
 ### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, `raw-union-candidate`, solo documentación, sin commit)
 
 - **Estado:** completada como cambio documental en el árbol de trabajo de

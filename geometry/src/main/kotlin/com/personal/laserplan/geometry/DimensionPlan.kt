@@ -39,8 +39,12 @@ object DimensionPlan {
         offsetMm: Double = DEFAULT_OFFSET_MM,
         tier: Int = MIN_TIER,
         chainId: String? = null,
-        generated: Boolean = false
+        generated: Boolean = false,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId {
+        if (!model.containsLevel(levelId)) {
+            throw InvalidGeometryException("El nivel $levelId no existe en el proyecto")
+        }
         if (!offsetMm.isFinite()) {
             throw InvalidGeometryException("offsetMm debe ser finito: $offsetMm mm")
         }
@@ -61,7 +65,8 @@ object DimensionPlan {
             offsetMm = offsetMm,
             tier = tier,
             chainId = chainId,
-            generated = generated
+            generated = generated,
+            levelId = levelId
         )
 
         val resolution = DimensionResolver.resolveDimension(dimension, snapshot)
@@ -76,6 +81,7 @@ object DimensionPlan {
         val newKey = DimensionValidation.dimensionKey(dimension)
         val duplicate = snapshot.values
             .filterIsInstance<DimensionElement>()
+            .filter { it.levelId == levelId }
             .any { DimensionValidation.dimensionKey(it) == newKey }
         if (duplicate) {
             throw InvalidGeometryException(
@@ -193,11 +199,20 @@ object DimensionPlan {
     fun addExteriorDimensions(
         model: GeometryModel,
         candidates: List<DimensionElement>,
-        replaceGenerated: Boolean = false
+        replaceGenerated: Boolean = false,
+        levelId: LevelId? = null
     ): ExteriorAddResult {
+        if (levelId != null && candidates.any { it.levelId != levelId }) {
+            throw InvalidGeometryException(
+                "Las cotas exteriores deben pertenecer al nivel indicado ($levelId)"
+            )
+        }
+        val scopeLevelId = levelId
+            ?: candidates.map { it.levelId }.distinct().singleOrNull()
         val snapshot = model.snapshot()
         val existingDimensions = snapshot.values
             .filterIsInstance<DimensionElement>()
+            .filter { scopeLevelId == null || it.levelId == scopeLevelId }
         val removedIds = if (replaceGenerated) {
             existingDimensions.filter { it.generated }.map { it.id }.sortedBy { it.value }
         } else {

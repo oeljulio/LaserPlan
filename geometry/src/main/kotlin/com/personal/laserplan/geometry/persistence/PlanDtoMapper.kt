@@ -10,6 +10,9 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.LayerId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.LevelPlan
 import com.personal.laserplan.geometry.OpeningEdgeRef
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
@@ -36,13 +39,61 @@ import com.personal.laserplan.geometry.WallPointRef
  *   [FloorPlan.validatePlan]; cualquier incoherencia lanza
  *   [PlanValidationException].
  */
+/**
+ * Contenido decodificado y validado de un documento (metadatos, elementos y niveles).
+ */
+data class DecodedPlanContent(
+    val metadata: PlanMetadata,
+    val elements: Map<GeometryId, GeometryElement>,
+    val levels: Map<LevelId, LevelElement>
+)
+
 object PlanDtoMapper {
 
     fun toDto(
         metadata: PlanMetadata,
         elements: Map<GeometryId, GeometryElement>
     ): PlanDocumentDto {
+        val implicitLevels = if (elements.values.all { it.levelId == LevelId.DEFAULT }) {
+            mapOf(LevelId.DEFAULT to LevelElement.DEFAULT)
+        } else {
+            emptyMap()
+        }
+        return toDto(metadata, elements, implicitLevels)
+    }
+
+    fun toDto(
+        metadata: PlanMetadata,
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>
+    ): PlanDocumentDto {
         validateMetadata(metadata)
+        try {
+            LevelPlan.validateLevels(levels)
+            LevelPlan.validateElementLevelReferences(elements, levels)
+        } catch (e: Exception) {
+            throw PlanValidationException(
+                "Niveles del proyecto inválidos: ${e.message}",
+                e
+            )
+        }
+        val levelDtos = mutableListOf<LevelDto>()
+        for ((key, level) in levels) {
+            if (key != level.id) {
+                throw PlanValidationException(
+                    "Clave de nivel $key no coincide con el id del nivel ${level.id}"
+                )
+            }
+            levelDtos.add(
+                LevelDto(
+                    id = level.id.value,
+                    name = level.name,
+                    elevationMm = level.elevationMm,
+                    heightMm = level.heightMm,
+                    order = level.order
+                )
+            )
+        }
         val vertices = mutableListOf<VertexDto>()
         val walls = mutableListOf<WallDto>()
         val openings = mutableListOf<OpeningDto>()
@@ -67,7 +118,8 @@ object PlanDtoMapper {
                             xMm = element.position.x,
                             yMm = element.position.y,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is WallElement -> walls.add(
@@ -78,7 +130,8 @@ object PlanDtoMapper {
                             thicknessMm = element.thicknessMm,
                             heightMm = element.heightMm,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is WallOpeningElement -> openings.add(
@@ -91,7 +144,8 @@ object PlanDtoMapper {
                             heightMm = element.heightMm,
                             referenceFace = element.referenceFace.name,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is RoomElement -> rooms.add(
@@ -102,7 +156,8 @@ object PlanDtoMapper {
                             outline = element.outline.map { PointDto(it.x, it.y) },
                             number = element.number,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is CircleElement -> circles.add(
@@ -113,7 +168,8 @@ object PlanDtoMapper {
                             radiusMm = element.radiusMm,
                             layerId = element.layerId?.value,
                             visible = element.visible,
-                            fill = element.fill?.let { FillDto(it.colorArgb) }
+                            fill = element.fill?.let { FillDto(it.colorArgb) },
+                            levelId = element.levelId.value
                         )
                     )
                     is RectangleElement -> rectangles.add(
@@ -125,7 +181,8 @@ object PlanDtoMapper {
                             cornerBYMm = element.cornerB.y,
                             layerId = element.layerId?.value,
                             visible = element.visible,
-                            fill = element.fill?.let { FillDto(it.colorArgb) }
+                            fill = element.fill?.let { FillDto(it.colorArgb) },
+                            levelId = element.levelId.value
                         )
                     )
                     is PointElement -> points.add(
@@ -134,7 +191,8 @@ object PlanDtoMapper {
                             xMm = element.position.x,
                             yMm = element.position.y,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is SegmentElement -> segments.add(
@@ -145,7 +203,8 @@ object PlanDtoMapper {
                             endXMm = element.segment.end.x,
                             endYMm = element.segment.end.y,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is DimensionElement -> dimensions.add(
@@ -159,7 +218,8 @@ object PlanDtoMapper {
                             chainId = element.chainId,
                             generated = element.generated,
                             layerId = element.layerId?.value,
-                            visible = element.visible
+                            visible = element.visible,
+                            levelId = element.levelId.value
                         )
                     )
                     is TestOnlyTopologicalElement -> throw PlanValidationException(
@@ -177,6 +237,7 @@ object PlanDtoMapper {
                     projectId = metadata.projectId,
                     generation = metadata.generation
                 ),
+                levels = levelDtos,
                 elements = ElementsDto(
                     vertices = vertices,
                     walls = walls,
@@ -191,7 +252,7 @@ object PlanDtoMapper {
             )
             // Validación completa antes de devolver el DTO: referencias, IDs
             // únicos, restricciones del dominio y coherencia geométrica.
-            fromDto(dto)
+            fromDtoWithLevels(dto)
             return dto
         } catch (e: PlanPersistenceException) {
             throw e
@@ -204,6 +265,11 @@ object PlanDtoMapper {
     }
 
     fun fromDto(dto: PlanDocumentDto): Pair<PlanMetadata, Map<GeometryId, GeometryElement>> {
+        val decoded = fromDtoWithLevels(dto)
+        return decoded.metadata to decoded.elements
+    }
+
+    fun fromDtoWithLevels(dto: PlanDocumentDto): DecodedPlanContent {
         if (dto.format != PlanPersistence.FORMAT_ID) {
             throw PlanFormatException(
                 "Formato no reconocido: '${dto.format}'"
@@ -216,6 +282,29 @@ object PlanDtoMapper {
             generation = dto.project.generation
         )
         validateMetadata(metadata)
+
+        val levels = linkedMapOf<LevelId, LevelElement>()
+        val seenLevelIds = HashSet<String>()
+        for (d in dto.levels) {
+            if (d.id.isBlank()) {
+                throw PlanValidationException("Nivel: identificador vacío")
+            }
+            if (!seenLevelIds.add(d.id)) {
+                throw PlanValidationException("Nivel duplicado: '${d.id}'")
+            }
+            val level = try {
+                LevelElement(
+                    id = LevelId(d.id),
+                    name = d.name,
+                    elevationMm = d.elevationMm,
+                    heightMm = d.heightMm,
+                    order = d.order
+                )
+            } catch (e: IllegalArgumentException) {
+                throw PlanValidationException("Nivel ${d.id} inválido: ${e.message}", e)
+            }
+            levels[level.id] = level
+        }
 
         val elements = linkedMapOf<GeometryId, GeometryElement>()
         val seenIds = HashSet<String>()
@@ -235,6 +324,12 @@ object PlanDtoMapper {
             }
             return LayerId(value)
         }
+        fun level(value: String): LevelId {
+            if (value.isBlank()) {
+                throw PlanValidationException("levelId vacío no permitido")
+            }
+            return LevelId(value)
+        }
 
         try {
             for (d in dto.elements.vertices) {
@@ -243,7 +338,8 @@ object PlanDtoMapper {
                     id = id,
                     position = Point2D(d.xMm, d.yMm),
                     layerId = layer(d.layerId),
-                    visible = d.visible
+                    visible = d.visible,
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.walls) {
@@ -275,7 +371,8 @@ object PlanDtoMapper {
                     heightMm = d.heightMm,
                     axis = Segment(start.position, end.position),
                     layerId = layer(d.layerId),
-                    visible = d.visible
+                    visible = d.visible,
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.openings) {
@@ -325,7 +422,8 @@ object PlanDtoMapper {
                     referenceFace = face,
                     placement = placement,
                     layerId = layer(d.layerId),
-                    visible = d.visible
+                    visible = d.visible,
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.rooms) {
@@ -368,7 +466,8 @@ object PlanDtoMapper {
                     outline = outline,
                     layerId = layer(d.layerId),
                     visible = d.visible,
-                    number = d.number
+                    number = d.number,
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.circles) {
@@ -384,7 +483,8 @@ object PlanDtoMapper {
                     radiusMm = d.radiusMm,
                     layerId = layer(d.layerId),
                     visible = d.visible,
-                    fill = fromFillDto(d.fill, "Círculo ${d.id}")
+                    fill = fromFillDto(d.fill, "Círculo ${d.id}"),
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.rectangles) {
@@ -404,7 +504,8 @@ object PlanDtoMapper {
                     cornerB = cornerB,
                     layerId = layer(d.layerId),
                     visible = d.visible,
-                    fill = fromFillDto(d.fill, "Rectángulo ${d.id}")
+                    fill = fromFillDto(d.fill, "Rectángulo ${d.id}"),
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.points) {
@@ -413,7 +514,8 @@ object PlanDtoMapper {
                     id = id,
                     position = Point2D(d.xMm, d.yMm),
                     layerId = layer(d.layerId),
-                    visible = d.visible
+                    visible = d.visible,
+                    levelId = level(d.levelId)
                 )
             }
             for (d in dto.elements.segments) {
@@ -425,7 +527,8 @@ object PlanDtoMapper {
                         Point2D(d.endXMm, d.endYMm)
                     ),
                     layerId = layer(d.layerId),
-                    visible = d.visible
+                    visible = d.visible,
+                    levelId = level(d.levelId)
                 )
             }
 
@@ -459,11 +562,12 @@ object PlanDtoMapper {
                     chainId = d.chainId,
                     generated = d.generated,
                     layerId = layer(d.layerId),
-                    visible = d.visible
+                    visible = d.visible,
+                    levelId = level(d.levelId)
                 )
             }
 
-            FloorPlan.validatePlan(elements)
+            FloorPlan.validatePlan(elements, levels)
         } catch (e: PlanPersistenceException) {
             throw e
         } catch (e: Exception) {
@@ -472,7 +576,7 @@ object PlanDtoMapper {
                 e
             )
         }
-        return metadata to elements
+        return DecodedPlanContent(metadata, elements, levels)
     }
 
     private fun toAnchorDto(anchor: DimensionAnchor): DimensionAnchorDto = when (anchor) {

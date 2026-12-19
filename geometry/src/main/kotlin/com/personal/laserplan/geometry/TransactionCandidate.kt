@@ -21,9 +21,12 @@ import java.util.LinkedHashSet
  */
 class TransactionCandidate internal constructor(
     private val originalSnapshot: Map<GeometryId, GeometryElement>,
+    private val originalLevels: Map<LevelId, LevelElement> = emptyMap(),
     private val baseRevision: Long,
     private val candidateChanges: MutableMap<GeometryId, GeometryElement> = LinkedHashMap(),
     private val removedIds: MutableSet<GeometryId> = LinkedHashSet(),
+    private val candidateLevelChanges: MutableMap<LevelId, LevelElement> = LinkedHashMap(),
+    private val removedLevelIds: MutableSet<LevelId> = LinkedHashSet(),
     private var committed: Boolean = false,
     private var rolledBack: Boolean = false,
     private var validated: Boolean = false,
@@ -40,6 +43,12 @@ class TransactionCandidate internal constructor(
      */
     val affectedIds: Set<GeometryId>
         get() = (candidateChanges.keys + removedIds).toSet()
+
+    /**
+     * IDs de nivel afectados por esta transacción (cambios + eliminaciones).
+     */
+    val affectedLevelIds: Set<LevelId>
+        get() = (candidateLevelChanges.keys + removedLevelIds).toSet()
 
     /**
      * Propone la adición o actualización de un elemento en el candidato.
@@ -100,6 +109,68 @@ class TransactionCandidate internal constructor(
     }
 
     /**
+     * Propone la adición o actualización de un nivel en el candidato.
+     */
+    fun applyLevelChange(level: LevelElement): TransactionCandidate {
+        checkState()
+        val id = level.id
+        if (removedLevelIds.contains(id)) {
+            throw InvalidGeometryException(
+                "Reutilización de ID de nivel rechazada: $id fue eliminado en esta transacción"
+            )
+        }
+        if (candidateLevelChanges.containsKey(id) && candidateLevelChanges[id] != level) {
+            throw InvalidGeometryException(
+                "Colisión de identidad de nivel en la transacción: $id"
+            )
+        }
+        candidateLevelChanges[id] = level
+        removedLevelIds.remove(id)
+        return this
+    }
+
+    /**
+     * Propone la eliminación de un nivel en el candidato.
+     */
+    fun applyLevelRemoval(id: LevelId): TransactionCandidate {
+        checkState()
+        if (!originalLevels.containsKey(id) && !candidateLevelChanges.containsKey(id)) {
+            throw TransactionException(
+                "Eliminación de nivel rechazada: el identificador $id no existe en la transacción."
+            )
+        }
+        candidateLevelChanges.remove(id)
+        removedLevelIds.add(id)
+        return this
+    }
+
+    /**
+     * Obtiene un nivel del estado candidato, cayendo al snapshot original.
+     */
+    fun getLevel(id: LevelId): LevelElement? {
+        checkState()
+        if (removedLevelIds.contains(id)) return null
+        return candidateLevelChanges[id] ?: originalLevels[id]
+    }
+
+    /**
+     * Indica si el candidato contiene cambios para el nivel dado.
+     */
+    fun hasLevelChangesFor(id: LevelId): Boolean =
+        candidateLevelChanges.containsKey(id) || removedLevelIds.contains(id)
+
+    /**
+     * Obtiene una vista de solo lectura del estado resultante de los niveles.
+     */
+    fun previewLevels(): Map<LevelId, LevelElement> {
+        checkState()
+        val preview = originalLevels.toMutableMap()
+        preview.putAll(candidateLevelChanges)
+        removedLevelIds.forEach { preview.remove(it) }
+        return preview.toMap()
+    }
+
+    /**
      * Obtiene un elemento del estado candidato, cayendo al snapshot original.
      *
      * Lanza [TransactionException] si la transacción está cerrada.
@@ -154,6 +225,7 @@ class TransactionCandidate internal constructor(
         }
 
         val preview = preview()
+        val previewLevels = previewLevels()
 
         // 1. Validación técnica integrada (integridad estructural mínima)
         // Verifica coherencia entre claves del mapa e IDs de elementos
@@ -162,11 +234,24 @@ class TransactionCandidate internal constructor(
             markFailed()
             throw TransactionException(
                 "Validación técnica fallida: incoherencia entre clave de mapa e ID de elemento. " +
-                "Entradas incoherentes: ${incoherentEntries.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
+                    "Entradas incoherentes: ${incoherentEntries.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
             )
         }
-        // Nota: Map<GeometryId, GeometryElement> no permite valores null por tipado,
-        // por lo que la comprobación de nulidad es redundante y se omite.
+        val incoherentLevels = previewLevels.filter { (id, level) -> id != level.id }.toList()
+        if (incoherentLevels.isNotEmpty()) {
+            markFailed()
+            throw TransactionException(
+                "Validación técnica fallida: incoherencia entre clave de nivel e ID de nivel. " +
+                    "Entradas incoherentes: ${incoherentLevels.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
+            )
+        }
+        try {
+            LevelPlan.validateLevels(previewLevels)
+            LevelPlan.validateElementLevelReferences(preview, previewLevels)
+        } catch (e: Exception) {
+            markFailed()
+            throw e
+        }
 
         // 2. Validadores técnicos adicionales (proporcionados por el llamante)
         technicalValidators.forEach { validator ->
@@ -228,6 +313,12 @@ class TransactionCandidate internal constructor(
     }
 
     /**
+     * Devuelve el estado validado de niveles para publicarlo junto al de
+     * elementos en el commit atómico.
+     */
+    internal fun validatedLevelsLocked(): Map<LevelId, LevelElement> = previewLevels()
+
+    /**
      * Marca la transacción como confirmada una vez publicado el resultado.
      */
     internal fun markCommitted() {
@@ -275,6 +366,7 @@ class TransactionCandidate internal constructor(
 fun TransactionCandidate.fromModel(model: GeometryModel): TransactionCandidate {
     return synchronized(model) {
         val snapshot = model.snapshot() // ya devuelve copia inmutable
-        TransactionCandidate(snapshot, model.currentRevision())
+        val levelSnapshot = model.snapshotLevels()
+        TransactionCandidate(snapshot, levelSnapshot, model.currentRevision())
     }
 }

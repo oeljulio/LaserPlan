@@ -13,5 +13,6 @@ data class WallDto(
     val thicknessMm: Double,
     val heightMm: Double,
     val layerId: String? = null,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val levelId: String = "default"
 )

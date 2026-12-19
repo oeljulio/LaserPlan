@@ -19,12 +19,14 @@ object FloorPlan {
     fun findVertexAt(
         model: GeometryModel,
         point: Point2D,
-        toleranceMm: Double = DEFAULT_TOLERANCE
+        toleranceMm: Double = DEFAULT_TOLERANCE,
+        levelId: LevelId? = null
     ): VertexElement? {
         val vertices = model.snapshot()
             .entries
             .filter { it.value is VertexElement }
             .map { it.value as VertexElement }
+            .filter { levelId == null || it.levelId == levelId }
 
         val candidates = vertices.filter { 
             it.position.distanceTo(point) <= toleranceMm 
@@ -59,8 +61,10 @@ object FloorPlan {
         end: Point2D,
         thicknessMm: Double,
         layerId: LayerId? = null,
-        snapToleranceMm: Double = DEFAULT_TOLERANCE
+        snapToleranceMm: Double = DEFAULT_TOLERANCE,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId {
+        requireExistingLevel(model, levelId)
         if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
             throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
         }
@@ -71,11 +75,11 @@ object FloorPlan {
         val snapshot = model.snapshot()
 
         // Resolver vértices: reutilizar uno existente o crear uno nuevo.
-        val startVertex = findVertexAtInSnapshot(snapshot, start, snapToleranceMm)
+        val startVertex = findVertexAtInSnapshot(snapshot, start, snapToleranceMm, levelId)
         val startPos = startVertex?.position ?: start
         val startVertexId = startVertex?.id
 
-        val endVertex = findVertexAtInSnapshot(snapshot, end, snapToleranceMm)
+        val endVertex = findVertexAtInSnapshot(snapshot, end, snapToleranceMm, levelId)
         val endPos = endVertex?.position ?: end
         val endVertexId = endVertex?.id
 
@@ -92,7 +96,7 @@ object FloorPlan {
             )
         }
 
-        val working = WorkingPlan(snapshot)
+        val working = WorkingPlan(snapshot, levelId)
         val startAnchor = if (startVertexId != null) {
             WallAnchor.ExistingVertex(startVertexId)
         } else {
@@ -136,9 +140,10 @@ object FloorPlan {
         start: WallAnchor,
         end: WallAnchor,
         thicknessMm: Double,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId = createWallBetweenDetailed(
-        model, start, end, thicknessMm, layerId
+        model, start, end, thicknessMm, layerId, levelId
     ).wallIds.first()
 
     /**
@@ -159,13 +164,15 @@ object FloorPlan {
         start: WallAnchor,
         end: WallAnchor,
         thicknessMm: Double,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): WallCreationResult {
+        requireExistingLevel(model, levelId)
         if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
             throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
         }
         val snapshot = model.snapshot()
-        val working = WorkingPlan(snapshot)
+        val working = WorkingPlan(snapshot, levelId)
         val result = working.insertWall(start, end, thicknessMm, layerId)
         commitWorkingMap(model, snapshot, working.elements)
         return result
@@ -194,8 +201,10 @@ object FloorPlan {
         thicknessMm: Double,
         createRoom: Boolean = false,
         roomName: String = "Habitación",
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): RectangleResult {
+        requireExistingLevel(model, levelId)
         if (thicknessMm <= 0 || !thicknessMm.isFinite()) {
             throw InvalidGeometryException("El espesor debe ser positivo y finito: $thicknessMm mm")
         }
@@ -223,7 +232,7 @@ object FloorPlan {
             Point2D(minX, maxY)
         )
         val snapshot = model.snapshot()
-        val working = WorkingPlan(snapshot)
+        val working = WorkingPlan(snapshot, levelId)
 
         val resolvedIds = mutableListOf<GeometryId>()
         val resolvedPositions = mutableListOf<Point2D>()
@@ -318,7 +327,8 @@ object FloorPlan {
                 wallIds = wallIds.toList(),
                 outline = outline,
                 layerId = layerId,
-                number = RoomNaming.nextAvailableNumber(working.elements)
+                number = RoomNaming.nextAvailableNumber(working.elements, levelId),
+                levelId = levelId
             )
         }
 
@@ -345,7 +355,9 @@ object FloorPlan {
         point: Point2D
     ): SplitResult {
         val snapshot = model.snapshot()
-        val working = WorkingPlan(snapshot)
+        val wallElement = snapshot[wallId] as? WallElement
+            ?: throw ElementNotFoundException(wallId)
+        val working = WorkingPlan(snapshot, wallElement.levelId)
         val wall = working.wall(wallId)
         val projected = PlanGeometry.projectPointOnSegment(wall.axis, point)
         if (point.distanceTo(projected) > GeometryTolerances.VERTEX_IDENTITY_MM) {
@@ -386,7 +398,9 @@ object FloorPlan {
         wallId: GeometryId
     ): WallElement {
         val snapshot = model.snapshot()
-        val working = WorkingPlan(snapshot)
+        val wallElement = snapshot[wallId] as? WallElement
+            ?: throw ElementNotFoundException(wallId)
+        val working = WorkingPlan(snapshot, wallElement.levelId)
         val reversed = working.reverseWall(wallId)
         commitWorkingMap(model, snapshot, working.elements)
         return reversed
@@ -402,8 +416,10 @@ object FloorPlan {
         model: GeometryModel,
         start: Point2D,
         end: Point2D,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId {
+        requireExistingLevel(model, levelId)
         if (!start.x.isFinite() || !start.y.isFinite() ||
             !end.x.isFinite() || !end.y.isFinite()
         ) {
@@ -417,7 +433,7 @@ object FloorPlan {
         val segmentId = GeometryId.generate()
         val tx = model.beginTransaction()
         try {
-            tx.applyChange(SegmentElement(segmentId, Segment(start, end), layerId = layerId))
+            tx.applyChange(SegmentElement(segmentId, Segment(start, end), layerId = layerId, levelId = levelId))
             tx.validateAll(emptyList(), listOf(::validatePlan))
             tx.commit(model)
             return segmentId
@@ -443,8 +459,10 @@ object FloorPlan {
         cornerA: Point2D,
         cornerB: Point2D,
         layerId: LayerId? = null,
-        fill: FillStyle? = null
+        fill: FillStyle? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId {
+        requireExistingLevel(model, levelId)
         val width = kotlin.math.abs(cornerB.x - cornerA.x)
         val height = kotlin.math.abs(cornerB.y - cornerA.y)
         if (width <= GeometryTolerances.VERTEX_IDENTITY_MM ||
@@ -463,7 +481,8 @@ object FloorPlan {
                     cornerA = cornerA,
                     cornerB = cornerB,
                     layerId = layerId,
-                    fill = fill
+                    fill = fill,
+                    levelId = levelId
                 )
             )
             tx.validateAll(emptyList(), listOf(::validatePlan))
@@ -487,8 +506,10 @@ object FloorPlan {
         center: Point2D,
         radiusMm: Double,
         layerId: LayerId? = null,
-        fill: FillStyle? = null
+        fill: FillStyle? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId {
+        requireExistingLevel(model, levelId)
         if (radiusMm <= 0 || !radiusMm.isFinite()) {
             throw InvalidGeometryException("El radio debe ser positivo y finito: $radiusMm mm")
         }
@@ -501,7 +522,8 @@ object FloorPlan {
                     center = center,
                     radiusMm = radiusMm,
                     layerId = layerId,
-                    fill = fill
+                    fill = fill,
+                    levelId = levelId
                 )
             )
             tx.validateAll(emptyList(), listOf(::validatePlan))
@@ -671,7 +693,8 @@ object FloorPlan {
             heightMm = heightMm,
             referenceFace = referenceFace,
             placement = placement,
-            layerId = layerId
+            layerId = layerId,
+            levelId = wall.levelId
         )
 
         val tx = model.beginTransaction()
@@ -709,10 +732,16 @@ object FloorPlan {
             throw TransactionException("Los IDs de paredes no pueden repetirse")
         }
 
-        // Verificar todas las paredes existen y son WallElement
+        // Verificar todas las paredes existen, son WallElement y del mismo nivel
         val walls = wallIds.map { wallId ->
             model.get(wallId) as? WallElement
                 ?: throw ElementNotFoundException(wallId)
+        }
+        val roomLevelId = walls.first().levelId
+        if (walls.any { it.levelId != roomLevelId }) {
+            throw InvalidGeometryException(
+                "Las paredes de una habitación deben pertenecer al mismo nivel"
+            )
         }
 
         // Verificar que forman un ciclo cerrado usando el trazador
@@ -733,14 +762,14 @@ object FloorPlan {
         }
         val snapshot = model.snapshot()
         val finalNumber = if (number.isNullOrBlank()) {
-            RoomNaming.nextAvailableNumber(snapshot)
+            RoomNaming.nextAvailableNumber(snapshot, roomLevelId)
         } else {
             RoomNaming.normalizeNumber(number)
         }
         if (finalNumber.isBlank()) {
             throw InvalidGeometryException("El número de la habitación no puede estar vacío")
         }
-        if (RoomNaming.isNumberUsed(snapshot, finalNumber)) {
+        if (RoomNaming.isNumberUsed(snapshot, finalNumber, levelId = roomLevelId)) {
             throw InvalidGeometryException("El número de habitación '$finalNumber' ya está en uso")
         }
         if (name.isBlank()) {
@@ -754,7 +783,8 @@ object FloorPlan {
             wallIds = wallIds,
             outline = outline,
             layerId = layerId,
-            number = finalNumber
+            number = finalNumber,
+            levelId = roomLevelId
         )
 
         val tx = model.beginTransaction()
@@ -774,8 +804,12 @@ object FloorPlan {
      */
     fun previewRoomAt(
         model: GeometryModel,
-        point: Point2D
-    ): RoomFaceCandidate = RoomFaceFinder.find(model.snapshot(), point)
+        point: Point2D,
+        levelId: LevelId = LevelId.DEFAULT
+    ): RoomFaceCandidate = RoomFaceFinder.find(
+        model.snapshot().filterValues { it.levelId == levelId },
+        point
+    )
 
     /**
      * Crea una habitación a partir de un toque interior en [point],
@@ -791,25 +825,28 @@ object FloorPlan {
         point: Point2D,
         number: String = "",
         name: String = "",
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId {
+        requireExistingLevel(model, levelId)
         val tx = model.beginTransaction()
         try {
             val snapshot = tx.preview()
-            val candidate = RoomFaceFinder.find(snapshot, point)
+            val levelSnapshot = snapshot.filterValues { it.levelId == levelId }
+            val candidate = RoomFaceFinder.find(levelSnapshot, point)
             val finalNumber = if (number.isBlank()) {
-                RoomNaming.nextAvailableNumber(snapshot)
+                RoomNaming.nextAvailableNumber(snapshot, levelId)
             } else {
                 RoomNaming.normalizeNumber(number)
             }
             if (finalNumber.isBlank()) {
                 throw InvalidGeometryException("El número de la habitación no puede estar vacío")
             }
-            if (RoomNaming.isNumberUsed(snapshot, finalNumber)) {
+            if (RoomNaming.isNumberUsed(snapshot, finalNumber, levelId = levelId)) {
                 throw InvalidGeometryException("El número de habitación '$finalNumber' ya está en uso")
             }
             val finalName = if (name.isBlank()) {
-                RoomNaming.defaultNameForNumber(snapshot, finalNumber)
+                RoomNaming.defaultNameForNumber(snapshot, finalNumber, levelId = levelId)
             } else {
                 name.trim()
             }
@@ -823,7 +860,8 @@ object FloorPlan {
                 wallIds = candidate.wallIds,
                 outline = candidate.outline,
                 layerId = layerId,
-                number = finalNumber
+                number = finalNumber,
+                levelId = levelId
             )
             tx.applyChange(room)
             tx.validateAll(emptyList(), listOf(::validatePlan))
@@ -856,7 +894,7 @@ object FloorPlan {
         if (normalizedNumber.isBlank()) {
             throw InvalidGeometryException("El número de la habitación no puede estar vacío")
         }
-        if (RoomNaming.isNumberUsed(snapshot, normalizedNumber, excludingRoomId = roomId)) {
+        if (RoomNaming.isNumberUsed(snapshot, normalizedNumber, excludingRoomId = roomId, levelId = room.levelId)) {
             throw InvalidGeometryException(
                 "El número de habitación '$normalizedNumber' ya está en uso"
             )
@@ -952,7 +990,11 @@ object FloorPlan {
             )
         }
         val expandedRoom = if (referencingRooms.size == 1) {
-            expandRoomAcrossDeletedWall(snapshot, wall, referencingRooms.single())
+            expandRoomAcrossDeletedWall(
+                snapshot.filterValues { it.levelId == wall.levelId },
+                wall,
+                referencingRooms.single()
+            )
         } else {
             null
         }
@@ -970,6 +1012,7 @@ object FloorPlan {
         }
         working.remove(wallId)
         val remainingWalls = working.values.filterIsInstance<WallElement>()
+            .filter { it.levelId == wall.levelId }
         val orphanVertexIds = listOf(wall.startVertexId, wall.endVertexId)
             .distinct()
             .filter { vertexId ->
@@ -1208,7 +1251,23 @@ object FloorPlan {
      * - Para cada hueco: pared existe, placement coincide con derivado.
      * - Para cada habitación: paredes existen, forman ciclo cerrado, outline es correcto, área > 0.
      */
+    fun validatePlan(
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>
+    ) {
+        LevelPlan.validateLevels(levels)
+        for ((id, element) in elements) {
+            if (!levels.containsKey(element.levelId)) {
+                throw TransactionException(
+                    "Elemento $id: referencia a nivel inexistente ${element.levelId}"
+                )
+            }
+        }
+        validatePlan(elements)
+    }
+
     fun validatePlan(elements: Map<GeometryId, GeometryElement>) {
+        LevelPlan.validateCrossLevelReferences(elements)
         for ((id, element) in elements) {
             when (element) {
                 is VertexElement -> {
@@ -1435,13 +1494,23 @@ object FloorPlan {
         }
     }
 
+    private fun requireExistingLevel(model: GeometryModel, levelId: LevelId) {
+        if (!model.containsLevel(levelId)) {
+            throw InvalidGeometryException(
+                "El nivel $levelId no existe en el proyecto"
+            )
+        }
+    }
+
     private fun findVertexAtInSnapshot(
         snapshot: Map<GeometryId, GeometryElement>,
         point: Point2D,
-        toleranceMm: Double
+        toleranceMm: Double,
+        levelId: LevelId? = null
     ): VertexElement? {
         return snapshot.values
             .filterIsInstance<VertexElement>()
+            .filter { levelId == null || it.levelId == levelId }
             .filter { it.position.distanceTo(point) <= toleranceMm }
             .minWithOrNull(
                 compareBy<VertexElement>(

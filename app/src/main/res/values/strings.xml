@@ -523,4 +523,36 @@
     <string name="save_before_switch_message">El proyecto «%1$s» tiene cambios sin guardar. ¿Desea guardarlos antes de continuar?</string>
     <string name="action_save_and_continue">Guardar y continuar</string>
     <string name="action_continue_without_saving">Continuar sin guardar</string>
+
+    <!-- Niveles F6.2 -->
+    <string name="undo_create_level">Crear nivel</string>
+    <string name="undo_edit_level">Editar nivel</string>
+    <string name="undo_reorder_level">Reordenar nivel</string>
+    <string name="undo_delete_level">Eliminar nivel</string>
+    <string name="status_level_created">Nivel creado</string>
+    <string name="status_level_updated">Nivel actualizado</string>
+    <string name="status_level_reordered">Orden de niveles actualizado</string>
+    <string name="status_level_deleted">Nivel eliminado</string>
+    <string name="editor_level_menu_with_name">Nivel: %1$s</string>
+    <string name="level_manager_title">Niveles</string>
+    <string name="level_manager_hint">El nivel activo filtra el dibujo 2D. Los elementos existentes conservan su nivel.</string>
+    <string name="level_manager_add">Añadir nivel</string>
+    <string name="level_manager_edit">Editar</string>
+    <string name="level_manager_save">Guardar</string>
+    <string name="level_manager_up">Subir nivel</string>
+    <string name="level_manager_down">Bajar nivel</string>
+    <string name="level_manager_delete">Eliminar nivel</string>
+    <string name="level_manager_active">(activo)</string>
+    <string name="level_manager_summary">%1$s mm · altura %2$s mm</string>
+    <string name="level_name_label">Nombre del nivel</string>
+    <string name="level_elevation_label">Elevación (mm)</string>
+    <string name="level_height_label">Altura (mm)</string>
+    <string name="level_edit_title">Editar nivel</string>
+    <string name="level_create_title">Nuevo nivel</string>
+    <string name="error_level_name_required">Introduzca un nombre para el nivel</string>
+    <string name="error_level_elevation_invalid">La elevación debe ser un número finito en mm</string>
+    <string name="error_level_height_invalid">La altura debe ser mayor que cero y finita en mm</string>
+    <string name="error_level_delete_not_empty">No se puede eliminar un nivel con elementos</string>
+    <string name="error_level_delete_last">No se puede eliminar el único nivel</string>
+    <string name="error_level_generic">No se pudo completar la operación con el nivel</string>
 </resources>

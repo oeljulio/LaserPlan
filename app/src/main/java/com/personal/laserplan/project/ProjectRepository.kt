@@ -2,6 +2,9 @@ package com.personal.laserplan.project
 
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.LevelPlan
 import com.personal.laserplan.geometry.persistence.LoadedPlan
 import com.personal.laserplan.geometry.persistence.PlanMetadata
 import com.personal.laserplan.geometry.persistence.PlanPersistence
@@ -146,8 +149,10 @@ class ProjectRepository(
         projectName: String,
         elements: Map<GeometryId, GeometryElement>,
         savedAtEpochMs: Long = clock(),
-        projectId: String? = null
+        projectId: String? = null,
+        levels: Map<LevelId, LevelElement>? = null
     ): ProjectSaveResult {
+        val resolvedLevels = levels ?: LevelPlan.implicitDefaultLevels(elements)
         val mainBytes = storage.read(MAIN_FILE_NAME)
         val mainPlan = mainBytes?.let { decodePlanOrNull(it) }
         val autosavePlan = storage.read(AUTOSAVE_FILE_NAME)?.let { decodePlanOrNull(it) }
@@ -158,7 +163,7 @@ class ProjectRepository(
         val generation = nextGeneration(chosenId, existing)
         val effectiveSavedAt = effectiveTimestamp(savedAtEpochMs, existing)
         val metadata = PlanMetadata(projectName, effectiveSavedAt, chosenId, generation)
-        val bytes = encodeVerified(metadata, elements)
+        val bytes = encodeVerified(metadata, elements, resolvedLevels)
 
         // Publicar primero el principal: si falla, la copia previa queda intacta.
         // El guardado manual aceptado no se cancela por una carga posterior:
@@ -206,9 +211,11 @@ class ProjectRepository(
         elements: Map<GeometryId, GeometryElement>,
         savedAtEpochMs: Long = clock(),
         projectId: String? = null,
-        commitGate: AtomicCommitGate? = null
+        commitGate: AtomicCommitGate? = null,
+        levels: Map<LevelId, LevelElement>? = null
     ): ProjectSaveResult? {
         if (commitGate != null && !commitGate.isCurrent()) return null
+        val resolvedLevels = levels ?: LevelPlan.implicitDefaultLevels(elements)
         val mainPlan = storage.read(MAIN_FILE_NAME)?.let { decodePlanOrNull(it) }
         val autosavePlan = storage.read(AUTOSAVE_FILE_NAME)?.let { decodePlanOrNull(it) }
         val backupPlan = storage.read(BACKUP_FILE_NAME)?.let { decodePlanOrNull(it) }
@@ -218,7 +225,7 @@ class ProjectRepository(
         val generation = nextGeneration(chosenId, existing)
         val effectiveSavedAt = effectiveTimestamp(savedAtEpochMs, existing)
         val metadata = PlanMetadata(projectName, effectiveSavedAt, chosenId, generation)
-        val bytes = encodeVerified(metadata, elements)
+        val bytes = encodeVerified(metadata, elements, resolvedLevels)
 
         val committed = if (commitGate != null) {
             storage.writeAtomicGuarded(AUTOSAVE_FILE_NAME, bytes, commitGate)
@@ -415,9 +422,10 @@ class ProjectRepository(
      */
     private fun encodeVerified(
         metadata: PlanMetadata,
-        elements: Map<GeometryId, GeometryElement>
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>
     ): ByteArray {
-        val text = PlanPersistence.encode(metadata, elements)
+        val text = PlanPersistence.encode(metadata, elements, levels)
         // Verificar antes de escribir: un fallo de codificación jamás debe
         // llegar al almacenamiento ni sustituir el último guardado válido.
         val decoded = PlanPersistence.decode(text)
@@ -425,7 +433,8 @@ class ProjectRepository(
             decoded.savedAtEpochMs != metadata.savedAtEpochMs ||
             decoded.projectId != metadata.projectId ||
             decoded.generation != metadata.generation ||
-            decoded.elements != elements
+            decoded.elements != elements ||
+            decoded.levels != levels
         ) {
             throw PlanValidationException(
                 "El documento codificado no reproduce exactamente el proyecto"

@@ -29,7 +29,8 @@ object DimensionPlanner {
     fun exterior(
         elements: Map<GeometryId, GeometryElement>,
         tiers: Int = DimensionPlan.MAX_EXTERIOR_TIERS,
-        tierSpacingMm: Double = DimensionPlan.DEFAULT_TIER_SPACING_MM
+        tierSpacingMm: Double = DimensionPlan.DEFAULT_TIER_SPACING_MM,
+        levelId: LevelId? = null
     ): List<DimensionElement> {
         require(tiers in 1..DimensionPlan.MAX_EXTERIOR_TIERS) {
             "tiers debe estar en rango [1, ${DimensionPlan.MAX_EXTERIOR_TIERS}]: $tiers"
@@ -38,7 +39,15 @@ object DimensionPlanner {
             "tierSpacingMm debe ser positivo y finito: $tierSpacingMm mm"
         }
 
-        val faces = PlanarFaceTraversal.faces(elements)
+        val scopedElements = if (levelId == null) {
+            elements
+        } else {
+            elements.filterValues { it.levelId == levelId }
+        }
+        val dimensionLevelId = levelId
+            ?: scopedElements.values.filterIsInstance<WallElement>().firstOrNull()?.levelId
+            ?: LevelId.DEFAULT
+        val faces = PlanarFaceTraversal.faces(scopedElements)
         val exterior = faces
             .filter { it.signedAreaMm2 < -EPS }
             .sortedWith(
@@ -54,7 +63,7 @@ object DimensionPlanner {
             )
 
         val vertexPosition: (GeometryId) -> Point2D = { id ->
-            (elements[id] as? VertexElement)?.position
+            (scopedElements[id] as? VertexElement)?.position
                 ?: throw InvalidGeometryException("Vértice inexistente en el contorno: $id")
         }
         val points = exterior.pointVertices.map(vertexPosition)
@@ -83,11 +92,12 @@ object DimensionPlanner {
                 offsetMm = offset,
                 tier = tier,
                 chainId = chainId,
-                generated = true
+                generated = true,
+                levelId = dimensionLevelId
             )
             val key = DimensionValidation.dimensionKey(dimension)
             if (key in seenKeys) return false
-            val resolution = DimensionResolver.resolveDimension(dimension, elements)
+            val resolution = DimensionResolver.resolveDimension(dimension, scopedElements)
             if (resolution.status != DimensionResolutionStatus.OK ||
                 resolution.valueMm == null ||
                 resolution.valueMm <= EPS
@@ -102,7 +112,7 @@ object DimensionPlanner {
         for (runIndex in runs.indices) {
             val run = runs[runIndex]
             val side = run.sideLabel
-            val openingMarkers = collectOpeningMarkers(run, elements)
+            val openingMarkers = collectOpeningMarkers(run, scopedElements)
 
             // Tier 1: huecos y huecos entre extremos del lado.
             if (tiers >= 1 && openingMarkers.isNotEmpty()) {

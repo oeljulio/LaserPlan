@@ -15,5 +15,6 @@ data class OpeningDto(
     val heightMm: Double,
     val referenceFace: String,  // Nombre exacto de WallFace: LEFT, RIGHT
     val layerId: String? = null,
-    val visible: Boolean = true
+    val visible: Boolean = true,
+    val levelId: String = "default"
 )

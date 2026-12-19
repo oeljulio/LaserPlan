@@ -10,7 +10,8 @@ package com.personal.laserplan.geometry
 sealed class GeometryElement(
     open val id: GeometryId,
     open val layerId: LayerId?,
-    open val visible: Boolean
+    open val visible: Boolean,
+    open val levelId: LevelId = LevelId.DEFAULT
 ) {
 
     /**

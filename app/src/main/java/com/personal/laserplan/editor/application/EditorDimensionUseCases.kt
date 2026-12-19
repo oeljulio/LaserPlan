@@ -8,6 +8,7 @@ import com.personal.laserplan.geometry.DimensionOrientation
 import com.personal.laserplan.geometry.DimensionPlan
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
+import com.personal.laserplan.geometry.LevelId
 
 /**
  * Crea una cota manual transaccional y registra su delta en el historial.
@@ -20,14 +21,16 @@ class CreateDimensionUseCase(
         anchorA: DimensionAnchor,
         anchorB: DimensionAnchor,
         orientation: DimensionOrientation,
-        offsetMm: Double = DimensionPlan.DEFAULT_OFFSET_MM
+        offsetMm: Double = DimensionPlan.DEFAULT_OFFSET_MM,
+        levelId: LevelId = LevelId.DEFAULT
     ): GeometryId = recorder.execute(EditorMessage(R.string.undo_create_dimension)) {
         DimensionPlan.create(
             model,
             anchorA,
             anchorB,
             orientation,
-            offsetMm = offsetMm
+            offsetMm = offsetMm,
+            levelId = levelId
         )
     }
 }
@@ -83,7 +86,8 @@ class AddExteriorDimensionsUseCase(
 ) {
     operator fun invoke(
         candidates: List<DimensionElement>,
-        replaceGenerated: Boolean
+        replaceGenerated: Boolean,
+        levelId: LevelId? = null
     ): DimensionPlan.ExteriorAddResult = recorder.execute(
         if (replaceGenerated) {
             EditorMessage(R.string.undo_regenerate_exterior_dimensions)
@@ -91,6 +95,6 @@ class AddExteriorDimensionsUseCase(
             EditorMessage(R.string.undo_generate_exterior_dimensions)
         }
     ) {
-        DimensionPlan.addExteriorDimensions(model, candidates, replaceGenerated)
+        DimensionPlan.addExteriorDimensions(model, candidates, replaceGenerated, levelId)
     }
 }

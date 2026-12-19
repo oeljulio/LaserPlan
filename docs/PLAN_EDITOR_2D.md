@@ -781,6 +781,31 @@ una mano.
 > (2026-12-19); F5.4 queda aplazada hasta completar la aplicación y no forma
 > parte de F6.
 
+#### F6.2 — Niveles identificados y topología independiente (implementación local 2026-12-19, `raw-union-candidate`)
+
+> **Estado:** implementada en el árbol de trabajo de `raw-union-candidate`
+> (base `93d3bca`); **CI oficial pendiente**. Añade `LevelId`/`LevelElement`
+> en `:geometry` (catálogo transaccional con ID estable, nombre, elevación mm,
+> altura y orden), `levelId` en toda entidad, validación topológica y
+> numeración por nivel, rechazo de referencias cruzadas y `WorkingPlan`
+> aislado por nivel. Esquema de persistencia v2 con `levels[]` y `levelId`,
+> migración real v1→v2 al nivel por defecto y compatibilidad de sobrecargas;
+> `ProjectRepository`, autosave, recuperación y `LoadedPlan` conservan
+> niveles; `EditHistory` incorpora `LevelDelta` (Undo/Redo de niveles).
+> `EditorViewModel`/`EditorUiState` filtran render, hit-test, snapping,
+> cotas, listados y RAW_UNION por nivel activo y añaden selector y gestor de
+> niveles en UI. Pruebas nuevas: `LevelIsolationTest` (8), migración/
+> multinivel en `PlanPersistenceLevelsTest` (5), `LevelEditorTest` (6),
+> `LevelProjectPersistenceTest` (4) y `LevelUiTest` (1). Verificación local
+> no oficial con Gradle offline: `:geometry:test` **362/362**, `:app:testDebugUnitTest`
+> **371/371** (307 no-UI + 64 UI/Robolectric), `:app:lintDebug` sin errores y
+> `:app:assembleDebug` correcto. Auditoría independiente Nemotron: **APTO con
+> observaciones** (sin bloqueantes ni graves); se aplicaron las observaciones
+> de filtrado por nivel en revisión desincronizada, alcance por nivel de cotas
+> exteriores, duplicados de cota por nivel, prueba directa de repositorio con
+> niveles y documentación de compatibilidad. Sin escaleras ni 3D. CI oficial y
+> APK pendientes; no se declara F6.2 cerrada.
+
 #### F6.1 — Persistencia local y gestión de proyectos (integrada 2026-12-19, `raw-union-candidate`)
 
 > **Estado:** integración F6.1 y su ampliación de gestión multiproyecto

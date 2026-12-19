@@ -35,7 +35,10 @@ data class WallCreationResult(
  * [FloorPlan.commitWorkingMap]. Si cualquier paso falla, el modelo original
  * permanece intacto.
  */
-internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
+internal class WorkingPlan(
+    initial: Map<GeometryId, GeometryElement>,
+    val levelId: LevelId = LevelId.DEFAULT
+) {
 
     val elements: LinkedHashMap<GeometryId, GeometryElement> = LinkedHashMap(initial)
 
@@ -74,6 +77,7 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
     fun findVertexWithin(point: Point2D, toleranceMm: Double): VertexElement? {
         return elements.values
             .filterIsInstance<VertexElement>()
+            .filter { it.levelId == levelId }
             .filter { it.position.distanceTo(point) <= toleranceMm }
             .minWithOrNull(
                 compareBy<VertexElement>(
@@ -85,7 +89,7 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
 
     fun addVertex(point: Point2D): GeometryId {
         val id = GeometryId.generate()
-        elements[id] = VertexElement(id, point)
+        elements[id] = VertexElement(id, point, levelId = levelId)
         return id
     }
 
@@ -94,6 +98,11 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
     private fun resolveAnchor(anchor: WallAnchor): ResolvedAnchor = when (anchor) {
         is WallAnchor.ExistingVertex -> {
             val vertex = vertex(anchor.vertexId)
+            if (vertex.levelId != levelId) {
+                throw InvalidGeometryException(
+                    "El vértice ${vertex.id} pertenece a otro nivel (${vertex.levelId} frente a $levelId)"
+                )
+            }
             ResolvedAnchor(vertex.id, vertex.position)
         }
         is WallAnchor.NewPoint -> {
@@ -160,7 +169,9 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
         }
 
         // Solapes colineales con paredes existentes (incluye duplicados geométricos).
-        val existingWalls = elements.values.filterIsInstance<WallElement>().sortedBy { it.id.value }
+        val existingWalls = elements.values.filterIsInstance<WallElement>()
+            .filter { it.levelId == levelId }
+            .sortedBy { it.id.value }
         for (wall in existingWalls) {
             val overlap = PlanGeometry.collinearOverlapLength(initialSegment, wall.axis)
             if (overlap > eps) {
@@ -380,7 +391,8 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
                 endVertexId = endId,
                 thicknessMm = thicknessMm,
                 axis = Segment(startPos, endPos),
-                layerId = layerId
+                layerId = layerId,
+                levelId = levelId
             )
             elements[wallId] = wall
             createdWallIds.add(wallId)
@@ -431,6 +443,7 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
         }
         val initialSegment = Segment(start0, end0)
         val existingWalls = elements.values.filterIsInstance<WallElement>()
+            .filter { it.levelId == levelId }
             .sortedBy { it.id.value }
 
         val collinearOverlapWalls = ArrayList<WallElement>()
@@ -673,7 +686,9 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
                 val aPos = vertexPosition(a)
                 val bPos = vertexPosition(b)
                 val newSegment = Segment(aPos, bPos)
-                for (wall in elements.values.filterIsInstance<WallElement>()) {
+                for (wall in elements.values.filterIsInstance<WallElement>()
+                    .filter { it.levelId == levelId }
+                ) {
                     val overlap = PlanGeometry.collinearOverlapLength(newSegment, wall.axis)
                     if (overlap > eps) {
                         throw InvalidGeometryException(
@@ -688,7 +703,8 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
                     endVertexId = b,
                     thicknessMm = thicknessMm,
                     axis = newSegment,
-                    layerId = layerId
+                    layerId = layerId,
+                    levelId = levelId
                 )
                 createdOrReused.add(wallId)
             }
@@ -715,7 +731,8 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
         if (direct != null && isStrictlyInsideWallAxis(direct, point)) return direct
         val candidates = elements.values.filterIsInstance<WallElement>()
             .filter { wall ->
-                wall.thicknessMm == original.thicknessMm &&
+                wall.levelId == levelId &&
+                    wall.thicknessMm == original.thicknessMm &&
                     wall.heightMm == original.heightMm &&
                     wall.layerId == original.layerId &&
                     isStrictlyInsideWallAxis(wall, point) &&
@@ -749,6 +766,11 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
             )
         }
         val splitVertex = vertex(vertexId)
+        if (splitVertex.levelId != wall.levelId) {
+            throw InvalidGeometryException(
+                "El vértice $vertexId pertenece a otro nivel que la pared $wallId"
+            )
+        }
         val startPos = vertexPosition(wall.startVertexId)
         val endPos = vertexPosition(wall.endVertexId)
         val splitPos = splitVertex.position
@@ -1081,6 +1103,7 @@ internal class WorkingPlan(initial: Map<GeometryId, GeometryElement>) {
     private fun findWallBetween(a: GeometryId, b: GeometryId): WallElement? {
         return elements.values
             .filterIsInstance<WallElement>()
+            .filter { it.levelId == levelId }
             .firstOrNull {
                 (it.startVertexId == a && it.endVertexId == b) ||
                     (it.startVertexId == b && it.endVertexId == a)

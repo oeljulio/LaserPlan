@@ -5,6 +5,8 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
+import com.personal.laserplan.geometry.LevelElement
+import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.TransactionException
 
 /**
@@ -45,11 +47,47 @@ data class ElementDelta(
 }
 
 /**
+ * Cambio de estado del catálogo de niveles por identificador.
+ */
+data class LevelDelta(
+    val before: Map<LevelId, LevelElement?>,
+    val after: Map<LevelId, LevelElement?>
+) {
+    val isEmpty: Boolean
+        get() = before.isEmpty() && after.isEmpty()
+
+    companion object {
+        val EMPTY: LevelDelta = LevelDelta(emptyMap(), emptyMap())
+
+        fun between(
+            before: Map<LevelId, LevelElement>,
+            after: Map<LevelId, LevelElement>
+        ): LevelDelta {
+            val ids = LinkedHashSet<LevelId>()
+            ids.addAll(before.keys)
+            ids.addAll(after.keys)
+            val beforeChanges = LinkedHashMap<LevelId, LevelElement?>()
+            val afterChanges = LinkedHashMap<LevelId, LevelElement?>()
+            for (id in ids) {
+                val b = before[id]
+                val a = after[id]
+                if (b != a) {
+                    beforeChanges[id] = b
+                    afterChanges[id] = a
+                }
+            }
+            return LevelDelta(beforeChanges, afterChanges)
+        }
+    }
+}
+
+/**
  * Comando de edición deshacible.
  */
 data class EditCommand(
     val label: EditorMessage,
-    val delta: ElementDelta
+    val delta: ElementDelta,
+    val levelDelta: LevelDelta = LevelDelta.EMPTY
 )
 
 /**
@@ -107,8 +145,17 @@ class EditHistory(
         delta: ElementDelta,
         revisionAfter: Long
     ) {
-        if (delta.isEmpty) return
-        undoStack.addLast(EditCommand(label, delta))
+        record(label, delta, LevelDelta.EMPTY, revisionAfter)
+    }
+
+    fun record(
+        label: EditorMessage,
+        delta: ElementDelta,
+        levelDelta: LevelDelta,
+        revisionAfter: Long
+    ) {
+        if (delta.isEmpty && levelDelta.isEmpty) return
+        undoStack.addLast(EditCommand(label, delta, levelDelta))
         while (undoStack.size > capacity) {
             undoStack.removeFirst()
         }
@@ -123,7 +170,7 @@ class EditHistory(
         val command = undoStack.lastOrNull()
             ?: throw TransactionException("No hay acciones para deshacer")
         checkKnownRevision(model)
-        applyDelta(model, command.delta.before)
+        applyDelta(model, command.delta.before, command.levelDelta.before)
         undoStack.removeLast()
         redoStack.addLast(command)
         knownRevision = model.currentRevision()
@@ -137,7 +184,7 @@ class EditHistory(
         val command = redoStack.lastOrNull()
             ?: throw TransactionException("No hay acciones para rehacer")
         checkKnownRevision(model)
-        applyDelta(model, command.delta.after)
+        applyDelta(model, command.delta.after, command.levelDelta.after)
         redoStack.removeLast()
         undoStack.addLast(command)
         knownRevision = model.currentRevision()
@@ -162,7 +209,8 @@ class EditHistory(
 
     private fun applyDelta(
         model: GeometryModel,
-        target: Map<GeometryId, GeometryElement?>
+        target: Map<GeometryId, GeometryElement?>,
+        levelTarget: Map<LevelId, LevelElement?> = emptyMap()
     ) {
         val tx = model.beginTransaction()
         try {
@@ -173,6 +221,15 @@ class EditHistory(
                     }
                 } else {
                     tx.applyChange(element)
+                }
+            }
+            for ((id, level) in levelTarget) {
+                if (level == null) {
+                    if (tx.getLevel(id) != null) {
+                        tx.applyLevelRemoval(id)
+                    }
+                } else {
+                    tx.applyLevelChange(level)
                 }
             }
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
