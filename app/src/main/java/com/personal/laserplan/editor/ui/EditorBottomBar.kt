@@ -49,7 +49,7 @@ internal fun EditorBottomBar(
             .padding(horizontal = 2.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ToolCategory.values().forEach { category ->
+        ToolCategory.entries.forEach { category ->
             val selected = category == selectedCategory
             val background = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer

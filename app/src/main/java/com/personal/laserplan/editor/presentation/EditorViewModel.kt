@@ -119,6 +119,13 @@ class EditorViewModel(
     private val history = EditHistory()
     private val recorder = EditRecorder(model, history)
 
+    /**
+     * IDs excluidos del snapping mientras se arrastra un vértice: el propio
+     * vértice, sus paredes incidentes y los huecos de esas paredes. Se calcula
+     * una vez al iniciar el arrastre porque el modelo no cambia hasta soltar.
+     */
+    private var vertexDragExcludedIds: Set<GeometryId> = emptySet()
+
     private val createWallBetweenUseCase = CreateWallBetweenUseCase(model, recorder)
     private val createRectangleUseCase = CreateRectangleUseCase(model, recorder)
     private val createGeometricRectangleUseCase = CreateGeometricRectangleUseCase(model, recorder)
@@ -637,6 +644,21 @@ class EditorViewModel(
     // Snapping y borrador de dibujo
     // ============================================
 
+    /**
+     * Devuelve el snapshot coherente del estado si sigue correspondiendo a la
+     * revisión actual del modelo; si el modelo cambió fuera del ViewModel usa
+     * una captura fresca. Evita copiar el mapa en cada evento de puntero sin
+     * perder actualización ante mutaciones externas.
+     */
+    private fun currentElements(
+        state: EditorUiState
+    ): Map<GeometryId, GeometryElement> =
+        if (model.currentRevision() == state.planRevision) {
+            state.planSnapshot
+        } else {
+            model.snapshot()
+        }
+
     private fun snapAt(world: Point2D, reference: Point2D?): SnapResult {
         val current = _uiState.value
         val tolerance = InteractionTolerances.snapToleranceMm(
@@ -653,7 +675,7 @@ class EditorViewModel(
                 emptyList()
             }
         )
-        return SnapEngine.snap(model.snapshot(), world, tolerance, context)
+        return SnapEngine.snap(currentElements(current), world, tolerance, context)
     }
 
     private fun resolveAnchor(point: Point2D, candidate: SnapCandidate?): WallAnchor {
@@ -694,10 +716,10 @@ class EditorViewModel(
     private fun previewIntersectionsFor(
         mode: EditorMode,
         start: Point2D,
-        end: Point2D
+        end: Point2D,
+        elements: Map<GeometryId, GeometryElement>
     ): List<PlanIntersection> {
         if (start.distanceTo(end) <= GeometryTolerances.GEOMETRIC_EPSILON) return emptyList()
-        val elements = model.snapshot()
         return when (mode) {
             EditorMode.WALL -> IntersectionDetector.intersectionsWithPlan(
                 elements,
@@ -773,7 +795,12 @@ class EditorViewModel(
         val usedSnap = end.distanceTo(snap.point) <= GeometryTolerances.GEOMETRIC_EPSILON
         val candidate = if (usedSnap) snap.candidate else null
         val hasGeometry = end.distanceTo(start) > GeometryTolerances.GEOMETRIC_EPSILON
-        val intersections = previewIntersectionsFor(current.mode, start, end)
+        val intersections = previewIntersectionsFor(
+            current.mode,
+            start,
+            end,
+            currentElements(current)
+        )
         update {
             it.copy(
                 draftCursorWorld = rawWorld,
@@ -804,7 +831,7 @@ class EditorViewModel(
                 draftCurrent = if (hasGeometry) end else null,
                 snapCandidate = null,
                 previewIntersections = if (hasGeometry) {
-                    previewIntersectionsFor(it.mode, start, end)
+                    previewIntersectionsFor(it.mode, start, end, currentElements(it))
                 } else {
                     emptyList()
                 }
@@ -893,7 +920,7 @@ class EditorViewModel(
         when (current.mode) {
             EditorMode.SELECT -> {
                 val hit = HitTester.hit(
-                    model,
+                    currentElements(current),
                     world,
                     InteractionTolerances.HIT_TOLERANCE_MM,
                     current.wallJoinResult
@@ -984,7 +1011,12 @@ class EditorViewModel(
             EditorMode.RECTANGLE, EditorMode.GEOMETRY_RECTANGLE, EditorMode.CIRCLE -> {
                 val snap = snapAt(world, start)
                 val end = snap.point
-                val intersections = previewIntersectionsFor(current.mode, start, end)
+                val intersections = previewIntersectionsFor(
+                    current.mode,
+                    start,
+                    end,
+                    currentElements(current)
+                )
                 update {
                     it.copy(
                         draftCursorWorld = world,
@@ -1419,7 +1451,7 @@ class EditorViewModel(
     private fun handleOpeningTap(world: Point2D, type: OpeningType) {
         val current = _uiState.value
         val selection = HitTester.hit(
-            model,
+            currentElements(current),
             world,
             InteractionTolerances.HIT_TOLERANCE_MM,
             current.wallJoinResult
@@ -1472,7 +1504,26 @@ class EditorViewModel(
     // ============================================
 
     private fun beginVertexDrag(id: GeometryId) {
-        val element = model.getOrNull(id) as? VertexElement ?: return
+        val current = _uiState.value
+        val snapshot = currentElements(current)
+        val element = snapshot[id] as? VertexElement ?: return
+        val incidentWallIds = HashSet<GeometryId>()
+        for (candidate in snapshot.values) {
+            if (candidate is WallElement &&
+                (candidate.startVertexId == id || candidate.endVertexId == id)
+            ) {
+                incidentWallIds.add(candidate.id)
+            }
+        }
+        val excluded = HashSet<GeometryId>()
+        excluded.add(id)
+        excluded.addAll(incidentWallIds)
+        for (candidate in snapshot.values) {
+            if (candidate is WallOpeningElement && candidate.wallId in incidentWallIds) {
+                excluded.add(candidate.id)
+            }
+        }
+        vertexDragExcludedIds = excluded
         update {
             it.copy(
                 dragVertexId = id,
@@ -1485,25 +1536,11 @@ class EditorViewModel(
 
     private fun updateVertexDrag(world: Point2D) {
         val current = _uiState.value
-        val draggedId = current.dragVertexId ?: return
+        current.dragVertexId ?: return
         if (!world.x.isFinite() || !world.y.isFinite()) return
 
         // Excluir el vértice arrastrado y sus paredes/huecos incidentes del
         // snapping para evitar que el imán lo atraiga a su posición anterior.
-        val snapshot = model.snapshot()
-        val incidentWallIds = snapshot.values
-            .filterIsInstance<WallElement>()
-            .filter { it.startVertexId == draggedId || it.endVertexId == draggedId }
-            .map { it.id }
-            .toSet()
-        val snapElements = snapshot.filterKeys { id ->
-            if (id == draggedId || id in incidentWallIds) return@filterKeys false
-            val element = snapshot[id]
-            if (element is WallOpeningElement && element.wallId in incidentWallIds) {
-                return@filterKeys false
-            }
-            true
-        }
         val tolerance = InteractionTolerances.snapToleranceMm(
             current.viewport.scalePxPerMm,
             current.densityPxPerDp
@@ -1514,7 +1551,13 @@ class EditorViewModel(
             referencePoint = null,
             alignmentAnglesDeg = emptyList()
         )
-        val snap = SnapEngine.snap(snapElements, world, tolerance, context)
+        val snap = SnapEngine.snap(
+            elements = currentElements(current),
+            cursor = world,
+            toleranceMm = tolerance,
+            context = context,
+            excludedIds = vertexDragExcludedIds
+        )
         update {
             it.copy(
                 dragPreviewPosition = snap.point,
@@ -1526,10 +1569,14 @@ class EditorViewModel(
     private fun endVertexDrag() {
         val current = _uiState.value
         val vertexId = current.dragVertexId ?: return
-        val preview = current.dragPreviewPosition ?: return
+        val preview = current.dragPreviewPosition ?: run {
+            vertexDragExcludedIds = emptySet()
+            return
+        }
 
         try {
             moveVertexUseCase(vertexId, preview)
+            vertexDragExcludedIds = emptySet()
             refresh {
                 it.copy(
                     dragVertexId = null,
@@ -1540,6 +1587,7 @@ class EditorViewModel(
                 )
             }
         } catch (e: Exception) {
+            vertexDragExcludedIds = emptySet()
             val error = EditorErrorMessages.fromThrowable(e)
             setError(error.message, error.detail)
             update {
@@ -1553,6 +1601,7 @@ class EditorViewModel(
     }
 
     private fun cancelVertexDrag() {
+        vertexDragExcludedIds = emptySet()
         update {
             it.copy(
                 dragVertexId = null,
@@ -2093,8 +2142,9 @@ class EditorViewModel(
     }
 
     private fun fitToContent() {
-        val elements = model.snapshot()
-        val currentViewport = _uiState.value.viewport
+        val current = _uiState.value
+        val elements = currentElements(current)
+        val currentViewport = current.viewport
         val boxes = elements.values.mapNotNull { element ->
             if (element is DimensionElement) {
                 DimensionResolver.bounds(element, elements)

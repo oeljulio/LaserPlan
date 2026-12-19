@@ -107,6 +107,17 @@ class DimensionAnchorSnapperTest {
     }
 
     @Test
+    fun snapEsIndependienteDelOrdenDelMapaYDesempataPorId() {
+        val elements = linkedMapOf<GeometryId, GeometryElement>(
+            GeometryId("b") to VertexElement(GeometryId("b"), Point2D(10.0, 0.0)),
+            GeometryId("a") to VertexElement(GeometryId("a"), Point2D(-10.0, 0.0))
+        )
+        val snap = DimensionAnchorSnapper.snap(elements, Point2D(0.0, 0.0), 20.0)
+        assertEquals(VertexRef(GeometryId("a")), snap?.anchor)
+        assertEquals(Point2D(-10.0, 0.0), snap?.point)
+    }
+
+    @Test
     fun snapDevuelveNullLejosDeCualquierAncla() {
         val (model, _, _) = setup()
         assertNull(DimensionAnchorSnapper.snap(model, Point2D(2000.0, 5000.0), 50.0))

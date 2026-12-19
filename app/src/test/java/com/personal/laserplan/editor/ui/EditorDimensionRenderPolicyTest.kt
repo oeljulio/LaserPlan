@@ -1,8 +1,15 @@
 package com.personal.laserplan.editor.ui
 
+import com.personal.laserplan.geometry.DimensionElement
+import com.personal.laserplan.geometry.DimensionOrientation
 import com.personal.laserplan.geometry.DimensionResolution
 import com.personal.laserplan.geometry.DimensionResolutionStatus
+import com.personal.laserplan.geometry.DimensionResolver
+import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.Point2D
+import com.personal.laserplan.geometry.VertexElement
+import com.personal.laserplan.geometry.VertexRef
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -121,5 +128,46 @@ class EditorDimensionRenderPolicyTest {
         assertEquals(45f, EditorDimensionRenderPolicy.readableTextAngleDegrees(100.0, 100.0), 1e-4f)
         assertEquals(45f, EditorDimensionRenderPolicy.readableTextAngleDegrees(-100.0, -100.0), 1e-4f)
         assertEquals(0f, EditorDimensionRenderPolicy.readableTextAngleDegrees(0.0, 0.0), 1e-4f)
+    }
+
+    @Test
+    fun preparaCotasEnOrdenDeIdYResolucionesCoincidenConElResolver() {
+        val v1 = VertexElement(GeometryId("v1"), Point2D(0.0, 0.0))
+        val v2 = VertexElement(GeometryId("v2"), Point2D(1000.0, 500.0))
+        val dimB = DimensionElement(
+            id = GeometryId("b"),
+            anchorA = VertexRef(v1.id),
+            anchorB = VertexRef(v2.id),
+            orientation = DimensionOrientation.HORIZONTAL,
+            offsetMm = 600.0,
+            tier = 1
+        )
+        val dimA = DimensionElement(
+            id = GeometryId("a"),
+            anchorA = VertexRef(v1.id),
+            anchorB = VertexRef(v2.id),
+            orientation = DimensionOrientation.VERTICAL,
+            offsetMm = 300.0,
+            tier = 1
+        )
+        val elements = linkedMapOf<GeometryId, GeometryElement>(
+            v1.id to v1,
+            dimB.id to dimB,
+            v2.id to v2,
+            dimA.id to dimA
+        )
+
+        val ordered = EditorDimensionRenderPolicy.dimensionsInDrawOrder(elements)
+        assertEquals(listOf(GeometryId("a"), GeometryId("b")), ordered.map { it.id })
+
+        val resolved = EditorDimensionRenderPolicy.resolveDimensions(elements, ordered)
+        assertEquals(setOf(dimA.id, dimB.id), resolved.keys)
+        for (dimension in ordered) {
+            assertEquals(
+                DimensionResolver.resolveDimension(dimension, elements),
+                resolved.getValue(dimension.id)
+            )
+            assertEquals(DimensionResolutionStatus.OK, resolved.getValue(dimension.id).status)
+        }
     }
 }

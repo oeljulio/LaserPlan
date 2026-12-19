@@ -1,7 +1,11 @@
 package com.personal.laserplan.editor.ui
 
+import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionResolution
 import com.personal.laserplan.geometry.DimensionResolutionStatus
+import com.personal.laserplan.geometry.DimensionResolver
+import com.personal.laserplan.geometry.GeometryElement
+import com.personal.laserplan.geometry.GeometryId
 import java.util.Locale
 import kotlin.math.atan2
 
@@ -25,6 +29,28 @@ data class DimensionRenderStyle(
  * previsualización y anclas perdidas. No almacena ni recalcula medidas.
  */
 object EditorDimensionRenderPolicy {
+
+    /**
+     * Cotas del snapshot en el orden estable de dibujo (ID ascendente).
+     * Se calcula una vez por snapshot/revisión, fuera del bucle de render.
+     */
+    fun dimensionsInDrawOrder(
+        elements: Map<GeometryId, GeometryElement>
+    ): List<DimensionElement> = elements.values
+        .filterIsInstance<DimensionElement>()
+        .sortedBy { it.id.value }
+
+    /**
+     * Resoluciones de cota indexadas por ID para reutilizarlas entre frames
+     * mientras el snapshot no cambie. Una cota en arrastre se resuelve aparte
+     * porque su offset efectivo es el de previsualización.
+     */
+    fun resolveDimensions(
+        elements: Map<GeometryId, GeometryElement>,
+        dimensions: List<DimensionElement>
+    ): Map<GeometryId, DimensionResolution> = dimensions.associate { dimension ->
+        dimension.id to DimensionResolver.resolveDimension(dimension, elements)
+    }
 
     private const val COLOR_NORMAL_LINE = 0xFF37474FL
     private const val COLOR_NORMAL_EXTENSION = 0xFF607D8BL

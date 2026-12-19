@@ -577,4 +577,41 @@ class EditorF2Test {
         send(EditorIntent.Redo)
         assertEquals(Point2D(1500.0, 0.0), (model.get(endVertexId) as VertexElement).position)
     }
+
+    @Test
+    fun arrastreDeVerticeExcluyeParedYVerticeIncidentesPeroNoParedesAjenas() {
+        val wallAId = FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(1000.0, 0.0),
+            200.0
+        )
+        val wallA = model.get(wallAId) as WallElement
+        val draggedVertexId = wallA.startVertexId
+        FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 500.0),
+            Point2D(1000.0, 500.0),
+            200.0
+        )
+        viewModel = EditorViewModel(model)
+        canvas()
+        send(EditorIntent.SetGrid(false, 100.0))
+
+        send(EditorIntent.BeginVertexDrag(draggedVertexId))
+        // Cerca del eje de la pared incidente (excluida): no debe engancharse.
+        send(EditorIntent.UpdateVertexDrag(Point2D(505.0, 5.0)))
+        assertEquals(Point2D(505.0, 5.0), state().dragPreviewPosition)
+        assertNull(state().snapCandidate)
+
+        // Cerca de una pared no incidente: conserva el snapping normal.
+        send(EditorIntent.UpdateVertexDrag(Point2D(500.0, 505.0)))
+        assertEquals(Point2D(500.0, 500.0), state().dragPreviewPosition)
+        assertNotNull(state().snapCandidate)
+
+        send(EditorIntent.CancelVertexDrag)
+        assertNull(state().dragVertexId)
+        assertNull(state().dragPreviewPosition)
+        assertNull(state().snapCandidate)
+    }
 }

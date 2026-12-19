@@ -6,7 +6,7 @@ F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en c
 Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
-Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); verificación física de F5 en dispositivo pendiente.
+Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); verificación física de F5 en dispositivo pendiente. Optimización de rendimiento F5.0 en árbol de trabajo sobre `9cee7ff` (sin commit, push ni CI oficial; pendiente de autorización expresa): pruebas locales diagnósticas `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0; sin medición Android real ni FPS y sin declarar F5.0 completada.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
@@ -311,6 +311,88 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   No se declara F5.0 completada: la medición 60 FPS/Android real sigue
   pendiente.
 
+##### Optimización de rendimiento F5.0 (2026-12-18, árbol de trabajo sin commit sobre `9cee7ff`)
+
+- **Estado:** cambios implementados en el árbol de trabajo de
+  `raw-union-candidate` sobre el commit `9cee7ff`; sin commit, push, merge, tag
+  ni release. `main` intacto en `820b082`. CI oficial, lint y APK oficial
+  pendientes de autorización expresa; la evidencia local no es oficial.
+- **Auditoría inicial y problemas demostrables:** en `EditorScreen` se
+  recalculaban por frame filtros/ordenaciones/mapas de elementos, resoluciones
+  de todas las cotas (incluida la previsualización exterior), estilos y estilos
+  de texto, `visibleWorldBounds()` dentro del bucle de huecos, y claves
+  `remember(state)` demasiado amplias que reconstruían el menú contextual y
+  `TopBar` recibía el estado completo (recomposición en pan/zoom/arrastre). En
+  `EditorViewModel` se copiaba `model.snapshot()` en cada movimiento de snap y
+  se filtraba el mapa completo en cada arrastre de vértice. En `:geometry`,
+  `HitTester.hit` capturaba hasta 8 snapshots por golpe y reordenaba listas;
+  `SnapEngine` construía candidatos y ordenaba listas por movimiento, recorría
+  `WallFace.values()` y calculaba todas las intersecciones O(n²) aunque el
+  cursor estuviera lejos; `WallJoinGeometry.outlineFor` y
+  `boundarySegmentsForWall` recorrían listas linealmente; `DimensionAnchorSnapper`
+  ordenaba tres listas en cada llamada. La caché RAW_UNION por revisión y el
+  paso de `wallJoinResult` ya evitaban recalcular JTS en render/pan/zoom/drag.
+- **Optimizaciones implementadas (semántica conservada):**
+  - `WallJoinGeometry`: índice lazy de `outlines` por `wallId` (conserva el
+    primer contorno si hubiera duplicados) y caché `@Synchronized` por pared de
+    `boundarySegmentsForWall`; `copy()` y consultas mantienen resultados.
+  - `HitTester`: sobrecargas por snapshot para todos los tipos y `hit()`;
+    `hit(model, ...)` captura un solo snapshot y delega; bucles manuales con
+    desempate por ID/distancia equivalentes, `hitWall` conserva coincidencia
+    exacta, fallback y prioridad; se evita ordenar y recalcular distancias.
+  - `SnapEngine`: seguimiento del mejor candidato sin lista ni objetos por
+    candidato descartado, mismo orden de prioridad/distancia/IDs/tipo;
+    `WallFace.entries` y normal de pared reutilizada; intersecciones pares solo
+    entre paredes cuya distancia al eje está dentro de tolerancia + epsilon
+    (equivalente porque una intersección dentro de tolerancia implica ambos
+    segmentos cerca), manteniendo el orden determinista de sourceIds; parámetro
+    opcional `excludedIds` para excluir vértice/paredes/huecos incidentes.
+  - `DimensionAnchorSnapper`: eliminadas las tres ordenaciones por ID porque
+    los comparadores de cada fase ya desempatan por ID/cara/borde.
+  - `EditorViewModel`: `currentElements(state)` reutiliza `planSnapshot` solo
+    si `model.currentRevision() == state.planRevision` y recurre a
+    `model.snapshot()` ante mutación externa (preserva semántica y evita copias
+    por evento normal); `previewIntersectionsFor` recibe el snapshot;
+    `vertexDragExcludedIds` se precomputa al iniciar el arrastre y se limpia al
+    terminar/cancelar; `HitTester`/`SnapEngine` usan la variante por snapshot.
+  - `EditorScreen`: `remember` por `planSnapshot` para orden y resoluciones de
+    cotas, resoluciones de previsualización exterior, índice de listados de
+    habitaciones, banner/joinDisplay, descripción del canvas, `onIntent` y menú
+    contextual con claves suficientes; `TopBar` recibe parámetros primitivos;
+    bucles `drawRooms`/`drawOpenings`/`drawVertices` sin `filter` intermedio y
+    `visibleWorldBounds()` movido fuera del bucle de huecos; etiqueta de
+    habitación dibujada con el `TextLayoutResult` ya medido;
+    `rememberTextMeasurer(cacheSize=256)`; `ToolCategory.entries` en la barra.
+  - `EditorDimensionRenderPolicy`: helpers puros `dimensionsInDrawOrder` y
+    `resolveDimensions` para cachear por snapshot sin cambiar formato,
+    prioridad ni estado de cotas.
+- **Pruebas:** nuevas regresiones `WallJoinGeometryLookupTest` (índice, caché y
+  `copy`), `HitTesterSnapshotTest` (equivalencia snapshot/modelo en todos los
+  tipos y desempate por ID), `SnapEngineTest.exclusionIgnoraVerticeParedYHuecosIndicados`,
+  `DimensionAnchorSnapperTest.snapEsIndependienteDelOrdenDelMapaYDesempataPorId`,
+  `EditorF2Test.arrastreDeVerticeExcluyeParedYVerticeIncidentesPeroNoParedesAjenas`
+  y `EditorDimensionRenderPolicyTest.preparaCotasEnOrdenDeIdYResolucionesCoincidenConElResolver`.
+  Verificación local diagnóstica (NO oficial) ejecutada por tareas separadas
+  con `--max-workers=2`: `:geometry:test` 330 pruebas, 0 fallos/errores;
+  `:app:testDebugUnitTest` 231 pruebas, 0 fallos/errores. Una ejecución
+  combinada previa de ambas tareas sufrió timeout de conexión del worker de
+  Gradle bajo carga de la máquina (sin fallo de test); la repetición separada
+  fue correcta. No se añadió benchmark, generador artificial, dependencia ni
+  código de prueba en producción.
+- **Limitaciones y pendientes no bloqueantes:** no hay medición Android real de
+  frame time/FPS/jank ni build Release/R8; no se declara 60 FPS. Siguen sin
+  optimizar las asignaciones de `Path` por frame en paredes/habitaciones/
+  primitivas, el formateo de etiquetas de pared/cotas más allá de la caché de
+  `TextMeasurer`, la recomposición de paneles de selección y del `EditorScreen`
+  ante cada cambio de estado, el coste del bucle de intersecciones sobre el
+  subconjunto de paredes cercanas en planos muy densos y la validación O(n²) en
+  commits (fuera del bucle de puntero); no se hicieron cambios especulativos
+  sin evidencia. Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO**
+  sin bloqueantes (observación no bloqueante: limpiar `vertexDragExcludedIds`
+  también en `setMode`; inofensivo porque el siguiente `beginVertexDrag` lo
+  reemplaza y no se usa con `dragVertexId` nulo). Commit, push y CI/APK
+  oficiales pendientes de autorización expresa.
+
 #### F5.1 — Accesibilidad e internacionalización (publicado y verificado en CI; no declarado completado)
 - **Estado:** alcance F5.1 implementado en `:app`, publicado en
   `raw-union-candidate` (commit `263cd9a`, CI oficial `50373253101` `success`)
@@ -414,6 +496,10 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 - F5.0/F5.1 publicados en `raw-union-candidate` (commit `263cd9a`; commit
   documental posterior no probado por la ejecución CI de `263cd9a`); `main`
   intacto en `820b082`; sin merge, tag ni release.
+- Optimización de rendimiento F5.0 en árbol de trabajo sobre `9cee7ff`:
+  pruebas locales 330/0 (`:geometry:test`) y 231/0 (`:app:testDebugUnitTest`);
+  sin commit, push, CI oficial ni APK; pendiente de autorización expresa y de
+  medición Android real (no declarar FPS).
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 

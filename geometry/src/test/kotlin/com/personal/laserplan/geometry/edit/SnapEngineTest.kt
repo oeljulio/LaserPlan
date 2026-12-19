@@ -338,4 +338,62 @@ class SnapEngineTest {
         assertEquals(first, second)
         assertTrue(first.candidate?.kind == SnapKind.INTERSECTION)
     }
+
+    @Test
+    fun exclusionIgnoraVerticeParedYHuecosIndicados() {
+        val model = GeometryModel()
+        val wallId = FloorPlan.createWallAt(
+            model,
+            Point2D(0.0, 0.0),
+            Point2D(4000.0, 0.0),
+            200.0
+        )
+        val openingId = FloorPlan.addOpening(
+            model,
+            wallId,
+            OpeningType.DOOR,
+            500.0,
+            800.0,
+            2100.0,
+            WallFace.LEFT
+        )
+        val snapshot = model.snapshot()
+        val wall = snapshot[wallId] as WallElement
+        val vertexId = wall.startVertexId
+
+        // Sin exclusiones: punto medio de pared y borde de hueco.
+        val midResult = SnapEngine.snap(snapshot, Point2D(2000.0, 5.0), 20.0, noGrid)
+        assertEquals(SnapKind.MIDPOINT, midResult.candidate?.kind)
+        val openingResult = SnapEngine.snap(snapshot, Point2D(503.0, 2.0), 20.0, noGrid)
+        assertEquals(SnapKind.OPENING_EDGE, openingResult.candidate?.kind)
+
+        // Excluir pared y hueco elimina sus candidatos, pero no los vértices.
+        val withoutWallOrOpening = SnapEngine.snap(
+            elements = snapshot,
+            cursor = Point2D(2000.0, 5.0),
+            toleranceMm = 20.0,
+            context = noGrid,
+            excludedIds = setOf(wallId, openingId)
+        )
+        assertNull(withoutWallOrOpening.candidate)
+        val withoutOpening = SnapEngine.snap(
+            elements = snapshot,
+            cursor = Point2D(503.0, 2.0),
+            toleranceMm = 20.0,
+            context = noGrid,
+            excludedIds = setOf(openingId)
+        )
+        assertEquals(SnapKind.WALL_AXIS, withoutOpening.candidate?.kind)
+
+        // Excluir el vértice arrastrado deja el extremo de pared como candidato.
+        val withoutVertex = SnapEngine.snap(
+            elements = snapshot,
+            cursor = Point2D(2.0, 2.0),
+            toleranceMm = 20.0,
+            context = noGrid,
+            excludedIds = setOf(vertexId)
+        )
+        assertEquals(SnapKind.WALL_ENDPOINT, withoutVertex.candidate?.kind)
+        assertEquals(wallId, withoutVertex.candidate?.sourceIds?.single())
+    }
 }

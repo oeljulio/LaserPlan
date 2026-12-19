@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionResolver
 import com.personal.laserplan.geometry.DimensionResolutionStatus
+import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.PlanGeometry
@@ -34,23 +35,30 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
+    ): GeometryHit.Vertex? = hitVertex(model.snapshot(), point, toleranceMm)
+
+    /**
+     * Variante sobre un snapshot ya capturado; evita copias repetidas del modelo.
+     */
+    fun hitVertex(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
     ): GeometryHit.Vertex? {
-        val snapshot = model.snapshot()
-        val vertices = snapshot.values
-            .filterIsInstance<VertexElement>()
-
-        val candidates = vertices.filter {
-            it.position.distanceTo(point) <= toleranceMm
+        var bestId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (element in elements.values) {
+            if (element !is VertexElement) continue
+            val distance = element.position.distanceTo(point)
+            if (distance <= toleranceMm &&
+                (distance < bestDistance ||
+                    (distance == bestDistance && bestId != null && element.id.value < bestId.value))
+            ) {
+                bestDistance = distance
+                bestId = element.id
+            }
         }
-
-        val nearest = candidates.minWithOrNull(
-            compareBy<VertexElement>(
-                { it.position.distanceTo(point) },
-                { it.id.value }
-            )
-        ) ?: return null
-
-        return GeometryHit.Vertex(nearest.id)
+        return bestId?.let { GeometryHit.Vertex(it) }
     }
 
     /**
@@ -70,50 +78,67 @@ object HitTester {
         point: Point2D,
         toleranceMm: Double,
         joinResult: WallJoinResult? = null
+    ): GeometryHit.Wall? = hitWall(model.snapshot(), point, toleranceMm, joinResult)
+
+    /**
+     * Variante sobre un snapshot ya capturado y, opcionalmente, la unión
+     * RAW_UNION cacheada de esa misma revisión.
+     */
+    fun hitWall(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double,
+        joinResult: WallJoinResult? = null
     ): GeometryHit.Wall? {
-        val snapshot = model.snapshot()
-        val walls = snapshot.values
-            .filterIsInstance<WallElement>()
-            .sortedBy { it.id.value }
-        val result = joinResult ?: WallJoinResolver.resolve(snapshot)
+        val result = joinResult ?: WallJoinResolver.resolve(elements)
         val joinGeometry: WallJoinGeometry = when (result) {
             is WallJoinResult.Success -> result.geometry
             is WallJoinResult.Failure -> result.fallback
         }
 
         // 1. Coincidencia exacta en la región propietaria (incluye borde).
-        for (wall in walls) {
-            val outline = joinGeometry.outlineFor(wall.id)
-            if (outline != null && outline.polygons.isNotEmpty()) {
-                if (outline.contains(point)) return GeometryHit.Wall(wall.id)
+        // El desempate histórico es por ID menor, independiente del orden del mapa.
+        var exactId: GeometryId? = null
+        for (element in elements.values) {
+            if (element !is WallElement) continue
+            val outline = joinGeometry.outlineFor(element.id)
+            val matches = if (outline != null && outline.polygons.isNotEmpty()) {
+                outline.contains(point)
             } else if (outline == null) {
                 // Pared sin geometría derivada (p. ej. oculta): conservar el
                 // criterio histórico de distancia al eje.
-                val distance = PlanGeometry.distancePointToSegment(point, wall.axis)
-                if (distance <= wall.thicknessMm / 2.0) {
-                    return GeometryHit.Wall(wall.id)
-                }
+                PlanGeometry.distancePointToSegment(point, element.axis) <=
+                    element.thicknessMm / 2.0
+            } else {
+                false
+            }
+            if (matches && (exactId == null || element.id.value < exactId.value)) {
+                exactId = element.id
             }
         }
+        exactId?.let { return GeometryHit.Wall(it) }
 
         // 2. Proximidad al contorno del propietario o al eje si no hay contorno.
         var bestWallId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
-        for (wall in walls) {
-            val outline = joinGeometry.outlineFor(wall.id)
+        for (element in elements.values) {
+            if (element !is WallElement) continue
+            val outline = joinGeometry.outlineFor(element.id)
             val distance = if (outline != null && outline.polygons.isNotEmpty()) {
                 outline.distanceToBoundary(point)
             } else if (outline == null) {
-                PlanGeometry.distancePointToSegment(point, wall.axis) - wall.thicknessMm / 2.0
+                PlanGeometry.distancePointToSegment(point, element.axis) -
+                    element.thicknessMm / 2.0
             } else {
                 Double.POSITIVE_INFINITY
             }
             if (distance <= toleranceMm &&
                 (distance < bestDistance ||
-                    (distance == bestDistance && bestWallId != null && wall.id.value < bestWallId.value))
+                    (distance == bestDistance && bestWallId != null &&
+                        element.id.value < bestWallId.value))
             ) {
                 bestDistance = distance
-                bestWallId = wall.id
+                bestWallId = element.id
             }
         }
         return bestWallId?.let { GeometryHit.Wall(it) }
@@ -128,18 +153,31 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
+    ): GeometryHit.Circle? = hitCircle(model.snapshot(), point, toleranceMm)
+
+    /**
+     * Variante sobre un snapshot ya capturado.
+     */
+    fun hitCircle(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
     ): GeometryHit.Circle? {
-        val snapshot = model.snapshot()
-        val circles = snapshot.values
-            .filterIsInstance<CircleElement>()
-            .filter { it.center.distanceTo(point) <= it.radiusMm + toleranceMm }
-        val nearest = circles.minWithOrNull(
-            compareBy<CircleElement>(
-                { kotlin.math.abs(it.center.distanceTo(point) - it.radiusMm) },
-                { it.id.value }
-            )
-        ) ?: return null
-        return GeometryHit.Circle(nearest.id)
+        var bestId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (element in elements.values) {
+            if (element !is CircleElement) continue
+            val centerDistance = element.center.distanceTo(point)
+            if (centerDistance > element.radiusMm + toleranceMm) continue
+            val distance = kotlin.math.abs(centerDistance - element.radiusMm)
+            if (distance < bestDistance ||
+                (distance == bestDistance && bestId != null && element.id.value < bestId.value)
+            ) {
+                bestDistance = distance
+                bestId = element.id
+            }
+        }
+        return bestId?.let { GeometryHit.Circle(it) }
     }
 
     /**
@@ -149,18 +187,30 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
+    ): GeometryHit.Segment? = hitSegment(model.snapshot(), point, toleranceMm)
+
+    /**
+     * Variante sobre un snapshot ya capturado.
+     */
+    fun hitSegment(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
     ): GeometryHit.Segment? {
-        val snapshot = model.snapshot()
-        val segments = snapshot.values
-            .filterIsInstance<SegmentElement>()
-            .filter { PlanGeometry.distancePointToSegment(point, it.segment) <= toleranceMm }
-        val nearest = segments.minWithOrNull(
-            compareBy<SegmentElement>(
-                { PlanGeometry.distancePointToSegment(point, it.segment) },
-                { it.id.value }
-            )
-        ) ?: return null
-        return GeometryHit.Segment(nearest.id)
+        var bestId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (element in elements.values) {
+            if (element !is SegmentElement) continue
+            val distance = PlanGeometry.distancePointToSegment(point, element.segment)
+            if (distance <= toleranceMm &&
+                (distance < bestDistance ||
+                    (distance == bestDistance && bestId != null && element.id.value < bestId.value))
+            ) {
+                bestDistance = distance
+                bestId = element.id
+            }
+        }
+        return bestId?.let { GeometryHit.Segment(it) }
     }
 
     /**
@@ -171,23 +221,28 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
+    ): GeometryHit.Rectangle? = hitRectangle(model.snapshot(), point, toleranceMm)
+
+    /**
+     * Variante sobre un snapshot ya capturado. En empate gana el ID menor.
+     */
+    fun hitRectangle(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
     ): GeometryHit.Rectangle? {
-        val snapshot = model.snapshot()
-        val rectangles = snapshot.values
-            .filterIsInstance<RectangleElement>()
-            .filter { rectangle ->
-                point.x >= rectangle.minX - toleranceMm &&
-                    point.x <= rectangle.maxX + toleranceMm &&
-                    point.y >= rectangle.minY - toleranceMm &&
-                    point.y <= rectangle.maxY + toleranceMm
+        var bestId: GeometryId? = null
+        for (element in elements.values) {
+            if (element !is RectangleElement) continue
+            val matches = point.x >= element.minX - toleranceMm &&
+                point.x <= element.maxX + toleranceMm &&
+                point.y >= element.minY - toleranceMm &&
+                point.y <= element.maxY + toleranceMm
+            if (matches && (bestId == null || element.id.value < bestId.value)) {
+                bestId = element.id
             }
-            .sortedWith(
-                compareBy<RectangleElement>(
-                    { it.id.value }
-                )
-            )
-        val hit = rectangles.firstOrNull() ?: return null
-        return GeometryHit.Rectangle(hit.id)
+        }
+        return bestId?.let { GeometryHit.Rectangle(it) }
     }
 
     /**
@@ -198,25 +253,29 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
-    ): GeometryHit.Opening? {
-        val snapshot = model.snapshot()
-        val openings = snapshot.values
-            .filterIsInstance<WallOpeningElement>()
-            .sortedBy { it.id.value }
+    ): GeometryHit.Opening? = hitOpening(model.snapshot(), point, toleranceMm)
 
+    /**
+     * Variante sobre un snapshot ya capturado.
+     */
+    fun hitOpening(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
+    ): GeometryHit.Opening? {
         var bestId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
-        for (opening in openings) {
-            val dist = PlanGeometry.distancePointToSegment(point, opening.placement)
+        for (element in elements.values) {
+            if (element !is WallOpeningElement) continue
+            val dist = PlanGeometry.distancePointToSegment(point, element.placement)
             if (dist <= toleranceMm &&
                 (dist < bestDistance ||
-                    (dist == bestDistance && bestId != null && opening.id.value < bestId.value))
+                    (dist == bestDistance && bestId != null && element.id.value < bestId.value))
             ) {
                 bestDistance = dist
-                bestId = opening.id
+                bestId = element.id
             }
         }
-
         return bestId?.let { GeometryHit.Opening(it) }
     }
 
@@ -230,18 +289,22 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
+    ): GeometryHit.Dimension? = hitDimension(model.snapshot(), point, toleranceMm)
+
+    /**
+     * Variante sobre un snapshot ya capturado.
+     */
+    fun hitDimension(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
     ): GeometryHit.Dimension? {
-        val snapshot = model.snapshot()
-        val dimensions = snapshot.values.filterIsInstance<DimensionElement>()
-
-        val resolutions = dimensions.map { dim ->
-            dim to DimensionResolver.resolveDimension(dim, snapshot)
-        }
-
         var bestId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
 
-        for ((dimension, resolution) in resolutions) {
+        for (element in elements.values) {
+            if (element !is DimensionElement) continue
+            val resolution = DimensionResolver.resolveDimension(element, elements)
             if (resolution.status != DimensionResolutionStatus.OK) continue
 
             val lineStart = resolution.lineStart ?: continue
@@ -252,10 +315,10 @@ object HitTester {
 
             if (dist <= toleranceMm &&
                 (dist < bestDistance ||
-                    (dist == bestDistance && bestId != null && dimension.id.value < bestId.value))
+                    (dist == bestDistance && bestId != null && element.id.value < bestId.value))
             ) {
                 bestDistance = dist
-                bestId = dimension.id
+                bestId = element.id
             }
         }
 
@@ -269,16 +332,22 @@ object HitTester {
         model: GeometryModel,
         point: Point2D,
         toleranceMm: Double
-    ): GeometryHit.Room? {
-        val snapshot = model.snapshot()
-        val rooms = snapshot.values.filterIsInstance<RoomElement>()
+    ): GeometryHit.Room? = hitRoom(model.snapshot(), point, toleranceMm)
 
-        for (room in rooms) {
-            if (isWithinPolygon(room.outline, point, toleranceMm)) {
-                return GeometryHit.Room(room.id)
+    /**
+     * Variante sobre un snapshot ya capturado.
+     */
+    fun hitRoom(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double
+    ): GeometryHit.Room? {
+        for (element in elements.values) {
+            if (element !is RoomElement) continue
+            if (isWithinPolygon(element.outline, point, toleranceMm)) {
+                return GeometryHit.Room(element.id)
             }
         }
-
         return null
     }
 
@@ -321,28 +390,39 @@ object HitTester {
         world: Point2D,
         toleranceMm: Double,
         joinResult: WallJoinResult? = null
+    ): GeometryHit = hit(model.snapshot(), world, toleranceMm, joinResult)
+
+    /**
+     * Variante sobre un snapshot ya capturado: una sola captura coherente por
+     * golpe en lugar de una copia del modelo por cada tipo de elemento.
+     */
+    fun hit(
+        elements: Map<GeometryId, GeometryElement>,
+        world: Point2D,
+        toleranceMm: Double,
+        joinResult: WallJoinResult? = null
     ): GeometryHit {
         // Prioridad vértice
-        hitVertex(model, world, toleranceMm)?.let { return it }
+        hitVertex(elements, world, toleranceMm)?.let { return it }
 
         // Prioridad hueco
-        hitOpening(model, world, toleranceMm)?.let { return it }
+        hitOpening(elements, world, toleranceMm)?.let { return it }
 
         // Prioridad dimensión
-        hitDimension(model, world, toleranceMm)?.let { return it }
+        hitDimension(elements, world, toleranceMm)?.let { return it }
 
         // Prioridad pared
-        hitWall(model, world, toleranceMm, joinResult)?.let { return it }
+        hitWall(elements, world, toleranceMm, joinResult)?.let { return it }
 
         // Prioridad círculo (elemento no topológico visible)
-        hitCircle(model, world, toleranceMm)?.let { return it }
+        hitCircle(elements, world, toleranceMm)?.let { return it }
 
         // Prioridad rectángulo y segmento geométricos independientes
-        hitRectangle(model, world, toleranceMm)?.let { return it }
-        hitSegment(model, world, toleranceMm)?.let { return it }
+        hitRectangle(elements, world, toleranceMm)?.let { return it }
+        hitSegment(elements, world, toleranceMm)?.let { return it }
 
         // Prioridad habitación
-        hitRoom(model, world, toleranceMm)?.let { return it }
+        hitRoom(elements, world, toleranceMm)?.let { return it }
 
         return GeometryHit.None
     }

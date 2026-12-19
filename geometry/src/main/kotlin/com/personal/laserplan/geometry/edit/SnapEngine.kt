@@ -116,115 +116,175 @@ object SnapEngine {
         elements: Map<GeometryId, GeometryElement>,
         cursor: Point2D,
         toleranceMm: Double,
-        context: SnapContext = SnapContext()
+        context: SnapContext = SnapContext(),
+        excludedIds: Set<GeometryId> = emptySet()
     ): SnapResult {
         require(toleranceMm > 0 && toleranceMm.isFinite()) {
             "La tolerancia de snap debe ser positiva y finita: $toleranceMm mm"
         }
 
-        val candidates = mutableListOf<SnapCandidate>()
+        // Mejor candidato acumulado sin construir objetos por candidato
+        // descartado. El orden de comparación es el histórico: prioridad
+        // descendente, distancia ascendente, IDs de origen ascendentes y tipo.
+        var bestPoint: Point2D? = null
+        var bestKind: SnapKind? = null
+        var bestPriority = Int.MIN_VALUE
+        var bestDistance = Double.POSITIVE_INFINITY
+        var bestFirstSource: GeometryId? = null
+        var bestSecondSource: GeometryId? = null
 
-        val vertices = elements.values.filterIsInstance<VertexElement>()
-            .sortedBy { it.id.value }
-        val walls = elements.values.filterIsInstance<WallElement>()
-            .sortedBy { it.id.value }
-        val openings = elements.values.filterIsInstance<WallOpeningElement>()
-            .sortedBy { it.id.value }
-
-        fun add(
+        fun consider(
             point: Point2D,
             kind: SnapKind,
             priority: Int,
-            sourceIds: List<GeometryId>,
-            forceEligible: Boolean = false
+            firstSource: GeometryId? = null,
+            secondSource: GeometryId? = null,
+            forceEligible: Boolean = false,
+            knownDistance: Double? = null
         ) {
-            val distance = cursor.distanceTo(point)
+            val distance = knownDistance ?: cursor.distanceTo(point)
             if (!forceEligible && distance > toleranceMm) return
-            candidates.add(
-                SnapCandidate(
-                    point = point,
-                    kind = kind,
-                    sourceIds = sourceIds,
-                    distanceMm = distance,
-                    priority = priority
-                )
-            )
+            val currentKind = bestKind
+            val better = if (currentKind == null) {
+                true
+            } else when {
+                priority != bestPriority -> priority > bestPriority
+                distance != bestDistance -> distance < bestDistance
+                else -> {
+                    val sourceCompare = compareSourceIds(
+                        firstSource,
+                        secondSource,
+                        bestFirstSource,
+                        bestSecondSource
+                    )
+                    if (sourceCompare != 0) {
+                        sourceCompare < 0
+                    } else {
+                        kind.ordinal < currentKind.ordinal
+                    }
+                }
+            }
+            if (better) {
+                bestPoint = point
+                bestKind = kind
+                bestPriority = priority
+                bestDistance = distance
+                bestFirstSource = firstSource
+                bestSecondSource = secondSource
+            }
         }
 
         // Puntos explícitos: vértices.
-        for (vertex in vertices) {
-            add(vertex.position, SnapKind.VERTEX, PRIORITY_VERTEX, listOf(vertex.id))
+        for (element in elements.values) {
+            if (element is VertexElement && element.id !in excludedIds) {
+                consider(element.position, SnapKind.VERTEX, PRIORITY_VERTEX, element.id)
+            }
         }
 
-        // Extremos, punto medio, eje y caras de pared.
-        for (wall in walls) {
-            add(wall.axis.start, SnapKind.WALL_ENDPOINT, PRIORITY_WALL_ENDPOINT, listOf(wall.id))
-            add(wall.axis.end, SnapKind.WALL_ENDPOINT, PRIORITY_WALL_ENDPOINT, listOf(wall.id))
-            add(wall.axis.midpoint, SnapKind.MIDPOINT, PRIORITY_MIDPOINT, listOf(wall.id))
+        val reference = context.referencePoint
+        val nearWalls = ArrayList<WallElement>()
 
-            val onAxis = PlanGeometry.projectPointOnSegment(wall.axis, cursor)
-            add(onAxis, SnapKind.WALL_AXIS, PRIORITY_WALL_AXIS, listOf(wall.id))
+        // Extremos, punto medio, eje, caras, perpendicular y extensión de pared.
+        for (element in elements.values) {
+            if (element !is WallElement || element.id in excludedIds) continue
+            val axis = element.axis
+            consider(axis.start, SnapKind.WALL_ENDPOINT, PRIORITY_WALL_ENDPOINT, element.id)
+            consider(axis.end, SnapKind.WALL_ENDPOINT, PRIORITY_WALL_ENDPOINT, element.id)
+            consider(axis.midpoint, SnapKind.MIDPOINT, PRIORITY_MIDPOINT, element.id)
 
-            for (face in WallFace.values()) {
-                val faceStart = PlanGeometry.facePoint(wall, wall.axis.start, face)
-                val faceEnd = PlanGeometry.facePoint(wall, wall.axis.end, face)
-                val faceSegment = Segment(faceStart, faceEnd)
-                val onFace = PlanGeometry.projectPointOnSegment(faceSegment, cursor)
-                add(onFace, SnapKind.WALL_FACE, PRIORITY_WALL_FACE, listOf(wall.id))
+            val onAxis = PlanGeometry.projectPointOnSegment(axis, cursor)
+            val axisDistance = cursor.distanceTo(onAxis)
+            consider(
+                onAxis,
+                SnapKind.WALL_AXIS,
+                PRIORITY_WALL_AXIS,
+                element.id,
+                knownDistance = axisDistance
+            )
+            // Si el cursor está más lejos que la tolerancia del eje, ninguna
+            // intersección sobre ese segmento puede caer dentro de la tolerancia
+            // (se conserva un epsilon para no perder casos límite por redondeo).
+            if (axisDistance <= toleranceMm + EPS) nearWalls.add(element)
+
+            val normal = PlanGeometry.leftNormal(element)
+            val halfThickness = element.thicknessMm / 2.0
+            for (face in WallFace.entries) {
+                val offset = if (face == WallFace.LEFT) halfThickness else -halfThickness
+                val faceStart = Point2D(
+                    axis.start.x + normal.x * offset,
+                    axis.start.y + normal.y * offset
+                )
+                val faceEnd = Point2D(
+                    axis.end.x + normal.x * offset,
+                    axis.end.y + normal.y * offset
+                )
+                val onFace = PlanGeometry.projectPointOnSegment(
+                    Segment(faceStart, faceEnd),
+                    cursor
+                )
+                consider(onFace, SnapKind.WALL_FACE, PRIORITY_WALL_FACE, element.id)
+            }
+
+            if (reference != null) {
+                val foot = PlanGeometry.projectPointOnLine(axis, reference)
+                if (PlanGeometry.pointOnSegment(axis, foot)) {
+                    consider(foot, SnapKind.PERPENDICULAR, PRIORITY_PERPENDICULAR, element.id)
+                }
+            }
+
+            val start = axis.start
+            val end = axis.end
+            val dx = end.x - start.x
+            val dy = end.y - start.y
+            val length = hypot(dx, dy)
+            if (length > EPS) {
+                val ux = dx / length
+                val uy = dy / length
+                val along = (cursor.x - start.x) * ux + (cursor.y - start.y) * uy
+                val t = along / length
+                if (t < -EPS || t > 1.0 + EPS) {
+                    val extensionDistance = if (t < 0.0) -along else along - length
+                    if (extensionDistance <= context.extensionLimitMm) {
+                        val point = Point2D(start.x + ux * along, start.y + uy * along)
+                        consider(point, SnapKind.EXTENSION, PRIORITY_EXTENSION, element.id)
+                    }
+                }
             }
         }
 
         // Aristas y centro de huecos.
-        for (opening in openings) {
-            val placement = opening.placement
-            add(placement.start, SnapKind.OPENING_EDGE, PRIORITY_OPENING_EDGE, listOf(opening.id))
-            add(placement.end, SnapKind.OPENING_EDGE, PRIORITY_OPENING_EDGE, listOf(opening.id))
+        for (element in elements.values) {
+            if (element !is WallOpeningElement || element.id in excludedIds) continue
+            val placement = element.placement
+            consider(placement.start, SnapKind.OPENING_EDGE, PRIORITY_OPENING_EDGE, element.id)
+            consider(placement.end, SnapKind.OPENING_EDGE, PRIORITY_OPENING_EDGE, element.id)
             val center = Point2D(
                 (placement.start.x + placement.end.x) / 2.0,
                 (placement.start.y + placement.end.y) / 2.0
             )
-            add(center, SnapKind.OPENING_CENTER, PRIORITY_OPENING_CENTER, listOf(opening.id))
+            consider(center, SnapKind.OPENING_CENTER, PRIORITY_OPENING_CENTER, element.id)
         }
 
-        // Intersecciones válidas entre ejes de paredes (solo segmentos).
-        for (i in walls.indices) {
-            for (j in i + 1 until walls.size) {
-                val wallA = walls[i]
-                val wallB = walls[j]
+        // Intersecciones válidas entre ejes de paredes cercanas al cursor. Si
+        // una intersección está dentro de la tolerancia, ambos segmentos que la
+        // contienen también están a distancia <= tolerancia del cursor.
+        for (i in nearWalls.indices) {
+            val wallA = nearWalls[i]
+            for (j in i + 1 until nearWalls.size) {
+                val wallB = nearWalls[j]
                 val intersection = PlanGeometry.segmentIntersection(wallA.axis, wallB.axis)
                     ?: continue
-                val sources = listOf(wallA.id, wallB.id).sortedBy { it.value }
-                add(intersection, SnapKind.INTERSECTION, PRIORITY_INTERSECTION, sources)
+                val aBeforeB = wallA.id.value <= wallB.id.value
+                val first = if (aBeforeB) wallA.id else wallB.id
+                val second = if (aBeforeB) wallB.id else wallA.id
+                consider(
+                    intersection,
+                    SnapKind.INTERSECTION,
+                    PRIORITY_INTERSECTION,
+                    firstSource = first,
+                    secondSource = second
+                )
             }
-        }
-
-        // Perpendicular desde el punto de referencia sobre el eje de cada pared.
-        val reference = context.referencePoint
-        if (reference != null) {
-            for (wall in walls) {
-                val foot = PlanGeometry.projectPointOnLine(wall.axis, reference)
-                if (!PlanGeometry.pointOnSegment(wall.axis, foot)) continue
-                add(foot, SnapKind.PERPENDICULAR, PRIORITY_PERPENDICULAR, listOf(wall.id))
-            }
-        }
-
-        // Extensión limitada de ejes más allá de sus extremos.
-        for (wall in walls) {
-            val start = wall.axis.start
-            val end = wall.axis.end
-            val dx = end.x - start.x
-            val dy = end.y - start.y
-            val length = hypot(dx, dy)
-            if (length <= EPS) continue
-            val ux = dx / length
-            val uy = dy / length
-            val along = (cursor.x - start.x) * ux + (cursor.y - start.y) * uy
-            val t = along / length
-            if (t >= -EPS && t <= 1.0 + EPS) continue
-            val extensionDistance = if (t < 0.0) -along else along - length
-            if (extensionDistance > context.extensionLimitMm) continue
-            val point = Point2D(start.x + ux * along, start.y + uy * along)
-            add(point, SnapKind.EXTENSION, PRIORITY_EXTENSION, listOf(wall.id))
         }
 
         // Alineación desde el punto de referencia en las direcciones permitidas.
@@ -235,11 +295,10 @@ object SnapEngine {
                 val uy = sin(radians)
                 val along = (cursor.x - reference.x) * ux + (cursor.y - reference.y) * uy
                 val point = Point2D(reference.x + ux * along, reference.y + uy * along)
-                add(
+                consider(
                     point,
                     SnapKind.ALIGNMENT,
                     PRIORITY_ALIGNMENT,
-                    emptyList(),
                     forceEligible = true
                 )
             }
@@ -248,45 +307,56 @@ object SnapEngine {
         // Rejilla como fallback.
         if (context.gridEnabled && context.gridMm > 0.0 && context.gridMm.isFinite()) {
             val gridPoint = Snapping.snapToGrid(cursor, context.gridMm)
-            add(
+            consider(
                 gridPoint,
                 SnapKind.GRID,
                 PRIORITY_GRID,
-                emptyList(),
                 forceEligible = true
             )
         }
 
-        if (candidates.isEmpty()) {
-            return SnapResult(cursor, null)
+        val kind = bestKind ?: return SnapResult(cursor, null)
+        val point = bestPoint ?: return SnapResult(cursor, null)
+        val firstSource = bestFirstSource
+        val secondSource = bestSecondSource
+        val sources = when {
+            firstSource == null -> emptyList()
+            secondSource == null -> listOf(firstSource)
+            else -> listOf(firstSource, secondSource)
         }
-
-        val best = candidates.minWithOrNull(compareCandidates)
-        return if (best == null) SnapResult(cursor, null) else SnapResult(best.point, best)
+        return SnapResult(
+            point,
+            SnapCandidate(
+                point = point,
+                kind = kind,
+                sourceIds = sources,
+                distanceMm = bestDistance,
+                priority = bestPriority
+            )
+        )
     }
 
-    /**
-     * Orden determinista de candidatos:
-     * prioridad descendente, distancia ascendente, IDs de origen ascendentes
-     * y tipo como último desempate.
-     */
-    private val compareCandidates: Comparator<SnapCandidate> =
-        Comparator<SnapCandidate> { a, b ->
-            val priorityCompare = b.priority.compareTo(a.priority)
-            if (priorityCompare != 0) return@Comparator priorityCompare
-            val distanceCompare = a.distanceMm.compareTo(b.distanceMm)
-            if (distanceCompare != 0) return@Comparator distanceCompare
-            val sourceCompare = compareSourceIds(a.sourceIds, b.sourceIds)
-            if (sourceCompare != 0) return@Comparator sourceCompare
-            a.kind.ordinal.compareTo(b.kind.ordinal)
+    private fun compareSourceIds(
+        aFirst: GeometryId?,
+        aSecond: GeometryId?,
+        bFirst: GeometryId?,
+        bSecond: GeometryId?
+    ): Int {
+        if (aFirst == null || bFirst == null) {
+            return when {
+                aFirst == null && bFirst == null -> 0
+                aFirst == null -> -1
+                else -> 1
+            }
         }
-
-    private fun compareSourceIds(a: List<GeometryId>, b: List<GeometryId>): Int {
-        val common = minOf(a.size, b.size)
-        for (i in 0 until common) {
-            val result = a[i].value.compareTo(b[i].value)
-            if (result != 0) return result
+        val firstCompare = aFirst.value.compareTo(bFirst.value)
+        if (firstCompare != 0) return firstCompare
+        if (aSecond != null && bSecond != null) {
+            val secondCompare = aSecond.value.compareTo(bSecond.value)
+            if (secondCompare != 0) return secondCompare
         }
-        return a.size.compareTo(b.size)
+        val aSize = if (aSecond == null) 1 else 2
+        val bSize = if (bSecond == null) 1 else 2
+        return aSize.compareTo(bSize)
     }
 }

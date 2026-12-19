@@ -142,10 +142,11 @@ import kotlin.math.roundToInt
 fun EditorRoute(viewModel: EditorViewModel) {
     val state by viewModel.state.collectAsState()
     val density = LocalDensity.current.density
+    val onIntent = remember(viewModel) { viewModel::onIntent }
     LaunchedEffect(density) {
-        viewModel.onIntent(EditorIntent.SetDensity(density.toDouble()))
+        onIntent(EditorIntent.SetDensity(density.toDouble()))
     }
-    EditorScreen(state = state, onIntent = viewModel::onIntent)
+    EditorScreen(state = state, onIntent = onIntent)
 }
 
 /**
@@ -159,7 +160,10 @@ fun EditorScreen(
     state: EditorUiState,
     onIntent: (EditorIntent) -> Unit
 ) {
-    val textMeasurer = rememberTextMeasurer()
+    // El editor dibuja etiquetas de todas las paredes y cotas visibles en cada
+    // pasada; una caché de layouts mayor que la predeterminada (8) evita
+    // volver a medir los mismos textos estables en cada frame.
+    val textMeasurer = rememberTextMeasurer(cacheSize = 256)
     val resolveText = rememberEditorMessageResolver()
     val locale = LocalConfiguration.current.locales[0]
     val view = LocalView.current
@@ -174,18 +178,46 @@ fun EditorScreen(
     val latestState = rememberUpdatedState(state)
     val latestOnIntent = rememberUpdatedState(onIntent)
     val gripRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
-    val joinGeometry = state.wallJoinResult.geometryOrFallback()
-    val joinDisplay = wallJoinDisplayInfo(state.wallJoinResult)
-    val joinFailure = joinDisplay.isFallback
-    val joinBanner = wallJoinBannerText(joinDisplay, wallJoinFallbackBanner)
-    val activeToolTitleMessage: EditorMessage? = state.activeCanvasTool?.let { tool ->
-        state.activeCanvasModality?.let { modality ->
-            EditorMessage(R.string.active_tool_title, listOf(tool.label, modality.label))
-        } ?: tool.label
+    val planSnapshot = state.planSnapshot
+    val renderDimensions = remember(planSnapshot) {
+        EditorDimensionRenderPolicy.dimensionsInDrawOrder(planSnapshot)
     }
-    val canvasDescription = resolveText(
-        EditorAccessibility.canvasDescription(activeToolTitleMessage, state.selection)
-    )
+    val dimensionResolutions = remember(planSnapshot, renderDimensions) {
+        EditorDimensionRenderPolicy.resolveDimensions(planSnapshot, renderDimensions)
+    }
+    val exteriorPreviewResolutions = remember(state.dimensionExteriorPreview, planSnapshot) {
+        EditorDimensionRenderPolicy.resolveDimensions(
+            planSnapshot,
+            state.dimensionExteriorPreview
+        )
+    }
+    val roomListingsById = remember(state.roomListings) {
+        state.roomListings.associateBy { it.roomId }
+    }
+    val joinGeometry = state.wallJoinResult.geometryOrFallback()
+    val joinDisplay = remember(state.wallJoinResult) {
+        wallJoinDisplayInfo(state.wallJoinResult)
+    }
+    val joinFailure = joinDisplay.isFallback
+    val joinBanner = remember(joinDisplay, wallJoinFallbackBanner) {
+        wallJoinBannerText(joinDisplay, wallJoinFallbackBanner)
+    }
+    val activeToolTitleMessage: EditorMessage? = remember(state.mode) {
+        state.activeCanvasTool?.let { tool ->
+            state.activeCanvasModality?.let { modality ->
+                EditorMessage(R.string.active_tool_title, listOf(tool.label, modality.label))
+            } ?: tool.label
+        }
+    }
+    val canvasDescription = remember(
+        activeToolTitleMessage,
+        state.selection,
+        resolveText
+    ) {
+        resolveText(
+            EditorAccessibility.canvasDescription(activeToolTitleMessage, state.selection)
+        )
+    }
     var previousSelection by remember { mutableStateOf(state.selection) }
     LaunchedEffect(state.selection) {
         if (state.selection != previousSelection) {
@@ -208,7 +240,16 @@ fun EditorScreen(
             )
         }
     }
-    val contextMenuModel = remember(state) {
+    val contextMenuModel = remember(
+        state.contextMenuCategory,
+        state.mode,
+        state.expandedToolId,
+        state.selection,
+        state.canUndo,
+        state.canRedo,
+        state.undoLabel,
+        state.redoLabel
+    ) {
         state.contextMenuCategory?.let { category ->
             EditorContextMenuModel.build(
                 NavigationViewState(
@@ -280,7 +321,14 @@ fun EditorScreen(
             .safeDrawingPadding()
     ) {
         TopBar(
-            state = state,
+            canUndo = state.canUndo,
+            canRedo = state.canRedo,
+            undoLabel = state.undoLabel,
+            redoLabel = state.redoLabel,
+            gridEnabled = state.gridEnabled,
+            gridMm = state.gridMm,
+            viewportWidthPx = state.viewport.widthPx,
+            viewportHeightPx = state.viewport.heightPx,
             onIntent = onIntent
         )
 
@@ -604,6 +652,9 @@ fun EditorScreen(
                     this,
                     viewport,
                     modelSnapshot,
+                    renderDimensions,
+                    dimensionResolutions,
+                    exteriorPreviewResolutions,
                     state,
                     textMeasurer,
                     dimensionOrphanLabel,
@@ -629,7 +680,14 @@ fun EditorScreen(
                     textMeasurer,
                     resolveText
                 )
-                drawSelectionHighlight(this, viewport, modelSnapshot, state.selection, joinGeometry)
+                drawSelectionHighlight(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    state.selection,
+                    joinGeometry,
+                    dimensionResolutions
+                )
                 drawGrips(this, viewport, modelSnapshot, state)
                 drawLabels(
                     this,
@@ -637,7 +695,7 @@ fun EditorScreen(
                     modelSnapshot,
                     textMeasurer,
                     resolveText,
-                    state.roomListings
+                    roomListingsById
                 )
             }
 
@@ -685,6 +743,9 @@ fun EditorScreen(
                         this,
                         loupeViewport,
                         state.planSnapshot,
+                        renderDimensions,
+                        dimensionResolutions,
+                        exteriorPreviewResolutions,
                         state,
                         textMeasurer,
                         dimensionOrphanLabel,
@@ -1045,19 +1106,24 @@ private fun ToolIconButton(
 
 @Composable
 private fun TopBar(
-    state: EditorUiState,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    undoLabel: EditorMessage?,
+    redoLabel: EditorMessage?,
+    gridEnabled: Boolean,
+    gridMm: Double,
+    viewportWidthPx: Double,
+    viewportHeightPx: Double,
     onIntent: (EditorIntent) -> Unit
 ) {
     var tooltip by remember { mutableStateOf<String?>(null) }
-    val undoLabelMessage = state.undoLabel
-    val undoLabelText = if (undoLabelMessage != null) {
-        stringResource(R.string.action_undo_with_label, editorMessageText(undoLabelMessage))
+    val undoLabelText = if (undoLabel != null) {
+        stringResource(R.string.action_undo_with_label, editorMessageText(undoLabel))
     } else {
         stringResource(R.string.action_undo)
     }
-    val redoLabelMessage = state.redoLabel
-    val redoLabelText = if (redoLabelMessage != null) {
-        stringResource(R.string.action_redo_with_label, editorMessageText(redoLabelMessage))
+    val redoLabelText = if (redoLabel != null) {
+        stringResource(R.string.action_redo_with_label, editorMessageText(redoLabel))
     } else {
         stringResource(R.string.action_redo)
     }
@@ -1065,10 +1131,10 @@ private fun TopBar(
     val zoomInLabel = stringResource(R.string.editor_zoom_in)
     val fitToContentLabel = stringResource(R.string.editor_fit_to_content)
     val gridLabel = stringResource(
-        if (state.gridEnabled) R.string.editor_hide_grid else R.string.editor_show_grid
+        if (gridEnabled) R.string.editor_hide_grid else R.string.editor_show_grid
     )
     val gridStateDescription = stringResource(
-        if (state.gridEnabled) R.string.editor_grid_state_on else R.string.editor_grid_state_off
+        if (gridEnabled) R.string.editor_grid_state_on else R.string.editor_grid_state_off
     )
     Box(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1080,14 +1146,14 @@ private fun TopBar(
             ToolIconButton(
                 symbol = "↶",
                 label = undoLabelText,
-                enabled = state.canUndo,
+                enabled = canUndo,
                 onClick = { onIntent(EditorIntent.Undo) },
                 onLongPress = { tooltip = undoLabelText }
             )
             ToolIconButton(
                 symbol = "↷",
                 label = redoLabelText,
-                enabled = state.canRedo,
+                enabled = canRedo,
                 onClick = { onIntent(EditorIntent.Redo) },
                 onLongPress = { tooltip = redoLabelText }
             )
@@ -1097,8 +1163,8 @@ private fun TopBar(
                 label = zoomOutLabel,
                 onClick = {
                     val focus = ScreenPoint(
-                        state.viewport.widthPx / 2,
-                        state.viewport.heightPx / 2
+                        viewportWidthPx / 2,
+                        viewportHeightPx / 2
                     )
                     onIntent(EditorIntent.Zoom(0.8, focus))
                 },
@@ -1109,8 +1175,8 @@ private fun TopBar(
                 label = zoomInLabel,
                 onClick = {
                     val focus = ScreenPoint(
-                        state.viewport.widthPx / 2,
-                        state.viewport.heightPx / 2
+                        viewportWidthPx / 2,
+                        viewportHeightPx / 2
                     )
                     onIntent(EditorIntent.Zoom(1.2, focus))
                 },
@@ -1123,12 +1189,12 @@ private fun TopBar(
                 onLongPress = { tooltip = fitToContentLabel }
             )
             ToolIconButton(
-                symbol = if (state.gridEnabled) "▦" else "▢",
+                symbol = if (gridEnabled) "▦" else "▢",
                 label = gridLabel,
-                selected = state.gridEnabled,
+                selected = gridEnabled,
                 stateDescription = gridStateDescription,
                 onClick = {
-                    onIntent(EditorIntent.SetGrid(!state.gridEnabled, state.gridMm))
+                    onIntent(EditorIntent.SetGrid(!gridEnabled, gridMm))
                 },
                 onLongPress = { tooltip = gridLabel }
             )
@@ -2361,7 +2427,7 @@ private fun drawLabels(
     modelSnapshot: Map<GeometryId, GeometryElement>,
     measurer: TextMeasurer,
     resolveText: (EditorMessage) -> String,
-    roomListings: List<RoomListing> = emptyList()
+    roomListingsById: Map<GeometryId, RoomListing> = emptyMap()
 ) {
     val style = TextStyle(fontSize = 11.sp, color = Color(0xFF37474F))
     val roomStyle = TextStyle(
@@ -2370,7 +2436,6 @@ private fun drawLabels(
         fontWeight = FontWeight.Bold
     )
     val bounds = viewport.visibleWorldBounds()
-    val listingsById = roomListings.associateBy { it.roomId }
 
     for (element in modelSnapshot.values) {
         when (element) {
@@ -2396,7 +2461,7 @@ private fun drawLabels(
 
             is RoomElement -> {
                 if (element.outline.isEmpty() || element.number.isBlank()) continue
-                val center = listingsById[element.id]?.labelPointMm
+                val center = roomListingsById[element.id]?.labelPointMm
                     ?: runCatching { element.labelPointMm() }.getOrNull()
                     ?: continue
                 if (!isPointInBounds(center, bounds)) continue
@@ -2404,13 +2469,11 @@ private fun drawLabels(
                 val screen = viewport.worldToScreen(center)
                 val layout = measurer.measure(text, roomStyle)
                 canvas.drawText(
-                    textMeasurer = measurer,
-                    text = text,
+                    textLayoutResult = layout,
                     topLeft = Offset(
                         screen.x.toFloat() - layout.size.width / 2f,
                         screen.y.toFloat() - layout.size.height / 2f
-                    ),
-                    style = roomStyle
+                    )
                 )
             }
 
@@ -2479,8 +2542,8 @@ private fun drawRooms(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>
 ) {
-    for ((_, element) in modelSnapshot.filter { it.value is RoomElement }) {
-        val room = element as RoomElement
+    for (element in modelSnapshot.values) {
+        val room = element as? RoomElement ?: continue
         val outline = room.outline
         if (outline.isEmpty()) continue
 
@@ -2533,11 +2596,11 @@ private fun drawOpenings(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>
 ) {
-    for ((_, element) in modelSnapshot.filter { it.value is WallOpeningElement }) {
-        val opening = element as WallOpeningElement
+    val bounds = viewport.visibleWorldBounds()
+    for (element in modelSnapshot.values) {
+        val opening = element as? WallOpeningElement ?: continue
         val wall = modelSnapshot[opening.wallId] as? WallElement ?: continue
 
-        val bounds = viewport.visibleWorldBounds()
         if (!isPointInBounds(opening.placement.start, bounds) &&
             !isPointInBounds(opening.placement.end, bounds)
         ) {
@@ -2663,8 +2726,8 @@ private fun drawVertices(
     val radiusPx = 4f
     val color = Color(0xFF2196F3)
 
-    for ((_, element) in modelSnapshot.filter { it.value is VertexElement }) {
-        val vertex = element as VertexElement
+    for (element in modelSnapshot.values) {
+        val vertex = element as? VertexElement ?: continue
         val position = when {
             dragVertexId == vertex.id && dragPreviewPosition != null -> dragPreviewPosition
             else -> vertex.position
@@ -2963,15 +3026,15 @@ private fun drawDimensions(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
+    dimensions: List<DimensionElement>,
+    dimensionResolutions: Map<GeometryId, DimensionResolution>,
+    exteriorPreviewResolutions: Map<GeometryId, DimensionResolution>,
     state: EditorUiState,
     measurer: TextMeasurer,
     orphanLabel: String,
     degenerateLabel: String,
     locale: Locale
 ) {
-    val dimensions = modelSnapshot.values
-        .filterIsInstance<DimensionElement>()
-        .sortedBy { it.id.value }
     val selectedId = (state.selection as? Selection.Dimension)?.id
     for (dimension in dimensions) {
         val previewOffset = if (state.dragDimensionId == dimension.id) {
@@ -2979,12 +3042,15 @@ private fun drawDimensions(
         } else {
             null
         }
-        val effective = if (previewOffset != null) {
-            dimension.copy(offsetMm = previewOffset)
+        val resolution = if (previewOffset != null) {
+            DimensionResolver.resolveDimension(
+                dimension.copy(offsetMm = previewOffset),
+                modelSnapshot
+            )
         } else {
-            dimension
+            dimensionResolutions[dimension.id]
+                ?: DimensionResolver.resolveDimension(dimension, modelSnapshot)
         }
-        val resolution = DimensionResolver.resolveDimension(effective, modelSnapshot)
         val style = EditorDimensionRenderPolicy.style(
             selected = dimension.id == selectedId,
             unresolved = resolution.status != DimensionResolutionStatus.OK
@@ -3002,7 +3068,8 @@ private fun drawDimensions(
     }
 
     for (preview in state.dimensionExteriorPreview) {
-        val resolution = DimensionResolver.resolveDimension(preview, modelSnapshot)
+        val resolution = exteriorPreviewResolutions[preview.id]
+            ?: DimensionResolver.resolveDimension(preview, modelSnapshot)
         val style = EditorDimensionRenderPolicy.style(
             selected = false,
             unresolved = resolution.status != DimensionResolutionStatus.OK,
@@ -3191,7 +3258,8 @@ private fun drawSelectionHighlight(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     selection: Selection,
-    joinGeometry: WallJoinGeometry
+    joinGeometry: WallJoinGeometry,
+    dimensionResolutions: Map<GeometryId, DimensionResolution> = emptyMap()
 ) {
     when (selection) {
         is Selection.Wall -> {
@@ -3286,7 +3354,8 @@ private fun drawSelectionHighlight(
         }
         is Selection.Dimension -> {
             val dimension = modelSnapshot[selection.id] as? DimensionElement ?: return
-            val resolution = DimensionResolver.resolveDimension(dimension, modelSnapshot)
+            val resolution = dimensionResolutions[dimension.id]
+                ?: DimensionResolver.resolveDimension(dimension, modelSnapshot)
             if (resolution.status != DimensionResolutionStatus.OK) return
             val lineStart = resolution.lineStart ?: return
             val lineEnd = resolution.lineEnd ?: return

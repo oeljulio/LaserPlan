@@ -677,6 +677,33 @@ compatible con AGP y Compose Compiler.
   instrumentación (Macrobenchmark, JankStats, Perfetto/tracing, Compose UI
   test/Robolectric, `adb dumpsys gfxinfo`/FrameMetrics) sin añadirlas; aún no
   hay medición Android real.
+- **F5.0 optimización de rendimiento (2026-12-18, árbol de trabajo sin commit
+  sobre `9cee7ff`):** auditoría estática de Compose/Canvas, recomposiciones,
+  snapshots, snapping, hit-testing y RAW_UNION/JTS; sin dependencias nuevas,
+  benchmarks, generadores artificiales ni código de prueba en producción.
+  Optimizaciones aplicadas: `WallJoinGeometry` con índice lazy en `outlineFor`
+  y caché sincronizada de `boundarySegmentsForWall`; `HitTester` con
+  sobrecargas por snapshot, una sola captura por golpe y bucles con desempate
+  por ID equivalente; `SnapEngine` con mejor candidato sin lista de candidatos,
+  intersecciones limitadas a paredes cercanas al cursor con margen epsilon,
+  `WallFace.entries`, normal reutilizada y exclusión opcional de IDs para
+  arrastre; `DimensionAnchorSnapper` sin ordenaciones redundantes;
+  `EditorViewModel.currentElements` reutiliza `planSnapshot` si la revisión
+  coincide y recurre a `model.snapshot()` ante mutación externa, con exclusión
+  de arrastre precomputada; `EditorScreen` cachea por snapshot cotas,
+  resoluciones y previsualizaciones, acota `remember` y `TopBar` con parámetros
+  primitivos, elimina filtros intermedios y `visibleWorldBounds()` repetidos en
+  bucles, amplía `rememberTextMeasurer(cacheSize=256)` y dibuja el layout de
+  habitación ya medido; `ToolCategory.entries`. Semántica geométrica,
+  topología, precisión, selección, cotas, historial y RAW_UNION/JTS
+  conservados. Pruebas locales (NO evidencia oficial): `:geometry:test` 330/0 y
+  `:app:testDebugUnitTest` 231/0; regresiones en
+  `WallJoinGeometryLookupTest`, `HitTesterSnapshotTest`, `SnapEngineTest`,
+  `DimensionAnchorSnapperTest`, `EditorF2Test` y
+  `EditorDimensionRenderPolicyTest`. No hay medición Android real ni FPS; no se
+  declara F5.0 completada. `main` intacto en `820b082`; sin commit, push,
+  merge, tag ni release; CI oficial y APK pendientes de autorización expresa.
+  Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
 - **F5.1 (accesibilidad + i18n):** cambios implementados y publicados en
   `:app` en el commit `263cd9acdb6220496fde0af3b103d9fa682be1da` (CI oficial
   `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK

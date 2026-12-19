@@ -50,12 +50,11 @@ object DimensionAnchorSnapper {
             "La tolerancia de snapping debe ser positiva y finita: $toleranceMm mm"
         }
 
+        // Los comparadores de cada fase desempatan por ID (y cara/borde), por lo
+        // que no es necesario ordenar las listas de entrada en cada llamada.
         val vertices = elements.values.filterIsInstance<VertexElement>()
-            .sortedBy { it.id.value }
         val walls = elements.values.filterIsInstance<WallElement>()
-            .sortedBy { it.id.value }
         val openings = elements.values.filterIsInstance<WallOpeningElement>()
-            .sortedBy { it.id.value }
 
         // 1. Vértices: prioridad máxima si están dentro de la tolerancia.
         val vertexCandidates = vertices.mapNotNull { vertex ->

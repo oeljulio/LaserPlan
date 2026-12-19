@@ -168,8 +168,23 @@ data class WallJoinGeometry(
     val unionAreaMm2: Double? = null,
     val isFallback: Boolean = false
 ) {
-    fun outlineFor(wallId: GeometryId): WallOutline? =
-        outlines.firstOrNull { it.wallId == wallId }
+    /**
+     * Índice de solo lectura derivado de [outlines]. La geometría de unión es
+     * inmutable y se reutiliza desde la caché por revisión; indexar evita un
+     * recorrido lineal en cada consulta de render y de hit-testing.
+     *
+     * Si existieran IDs repetidos se conserva el primer contorno, igual que el
+     * recorrido lineal anterior.
+     */
+    private val outlinesByWallId: Map<GeometryId, WallOutline> by lazy {
+        buildMap {
+            for (outline in outlines) {
+                if (!containsKey(outline.wallId)) put(outline.wallId, outline)
+            }
+        }
+    }
+
+    fun outlineFor(wallId: GeometryId): WallOutline? = outlinesByWallId[wallId]
 
     /**
      * Segmentos de la frontera visible de la unión atribuidos a [wallId].
@@ -181,24 +196,29 @@ data class WallJoinGeometry(
      * respaldo explícita). Si la pared no conserva región visible, devuelve
      * una lista vacía.
      */
+    private val boundarySegmentsCache = HashMap<GeometryId, List<Segment>>()
+
+    @Synchronized
     fun boundarySegmentsForWall(wallId: GeometryId): List<Segment> {
         val outline = outlineFor(wallId) ?: return emptyList()
         if (outline.polygons.isEmpty()) return emptyList()
-        val result = ArrayList<Segment>()
-        for (loop in boundaryLoops) {
-            for (i in loop.points.indices) {
-                val a = loop.points[i]
-                val b = loop.points[(i + 1) % loop.points.size]
-                if (a.distanceTo(b) <= GeometryTolerances.GEOMETRIC_EPSILON) continue
-                val midpoint = Point2D((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
-                if (outline.distanceToBoundary(midpoint) <=
-                    GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
-                ) {
-                    result.add(Segment(a, b))
+        return boundarySegmentsCache.getOrPut(wallId) {
+            val result = ArrayList<Segment>()
+            for (loop in boundaryLoops) {
+                for (i in loop.points.indices) {
+                    val a = loop.points[i]
+                    val b = loop.points[(i + 1) % loop.points.size]
+                    if (a.distanceTo(b) <= GeometryTolerances.GEOMETRIC_EPSILON) continue
+                    val midpoint = Point2D((a.x + b.x) / 2.0, (a.y + b.y) / 2.0)
+                    if (outline.distanceToBoundary(midpoint) <=
+                        GeometryTolerances.JOIN_BOUNDARY_MATCH_MM
+                    ) {
+                        result.add(Segment(a, b))
+                    }
                 }
             }
+            result
         }
-        return result
     }
 
     fun roomsForWall(wallId: GeometryId): List<GeometryId> =
