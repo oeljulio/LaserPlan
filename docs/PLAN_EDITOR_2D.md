@@ -783,15 +783,21 @@ una mano.
 
 #### F6.1 — Persistencia local y gestión de proyectos (integrada 2026-12-19, `raw-union-candidate`)
 
-> **Estado:** integración F6.1 publicada en `raw-union-candidate` (commit
-> `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`, F2–F5.2.3) en
-> rama `f6.1-integration`; `main` intacto en `820b082`; sin merge/tag/release.
-> CI oficial run `50525653810` `success` (job `155900594343`,
-> `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
-> `:app:assembleDebug`, APK `LaserPlan-debug` ID `17325510842` verificado).
-> Verificación local no oficial: `:geometry` 349/349, `:app` no-UI 272/272,
-> compilación UI Compose exit 0. **Validación física Android pendiente; no se
-> declara F6.1 cerrada.**
+> **Estado:** integración F6.1 y su ampliación de gestión multiproyecto
+> publicadas en `raw-union-candidate` (código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`,
+> base F6.1 `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`,
+> F2–F5.2.3) en rama `f6.1-integration`; `main` intacto en `820b082`; sin
+> merge/tag/release. CI oficial de la ampliación: run `50538117988` `success`
+> (job `155939544059`, 6m58s; `:geometry:test`, `:app:testDebugUnitTest`,
+> `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, APK
+> `LaserPlan-debug` ID `17329819329` verificado, `app-debug.apk` 14.556.938
+> bytes SHA-256
+> `38fa42f64d862b563deb1a0ca88234978d399263dddde20769f0f134b8ca82c4`).
+> CI oficial base F6.1: run `50525653810` `success` (job `155900594343`, APK
+> `LaserPlan-debug` ID `17325510842`). Verificación local no oficial de la
+> ampliación: `:geometry` 349/349, `:app` no-UI 297/297, UI/Robolectric
+> `editor.ui` 63/63, compilación UI Compose exit 0. **Validación física
+> Android pendiente; no se declara F6.1 cerrada.**
 > **Ampliación de gestión multiproyecto (2026-12-19, mismo worktree):**
 > pantalla inicial LaserPlan (Nuevo proyecto/Cargar proyecto, sin abrir
 > automáticamente el último proyecto), icono único de carpeta en el editor
@@ -804,9 +810,9 @@ una mano.
 > proyecto. La confirmación guarda y cambia en una tarea FIFO; el descarte
 > invalida la puerta de commit y cancela autosaves pendientes/en curso.
 > Verificación local no oficial de la ampliación: `:geometry` 349/349, `:app`
-> no-UI 297/297 y UI/Robolectric `editor.ui` 63/63. CI oficial de esta
-> ampliación pendiente al registrar esta sección; validación física Android
-> pendiente.
+> no-UI 297/297 y UI/Robolectric `editor.ui` 63/63. CI oficial de la
+> ampliación verificada en run `50538117988` (`success`, commit `b39791e`);
+> validación física Android pendiente.
 > Implementado base F6.1: esquema JSON v1 estricto propio sin dependencias con
 > `projectId`/`generation`, entidades actuales F2–F5 (relleno, rectángulos,
 > cotas con anclas tipadas, número de habitación), DTOs independientes,

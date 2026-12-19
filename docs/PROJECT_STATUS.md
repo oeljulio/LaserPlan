@@ -13,6 +13,8 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
 
 F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-candidate`, solo documentación) completada sobre `0f1cb95`: F6 pasa a ser el programa general F6.0–F6.12 y la persistencia local pasa a F6.1; se actualizaron `AGENTS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/PROJECT_STATUS.md` con contratos, fases, dependencias, riesgos y criterios de aceptación. Sin cambios de código de producción, dependencias, Gradle, builds, commit ni push; F6.1–F6.12 no están implementadas. La evaluación preliminar de mecanismos/bibliotecas de exportación (DXF prioritario, SVG complementario, PDF vectorial, siempre desde el modelo) queda documentada sin seleccionar dependencia. F5.2.3 está cerrada y validada físicamente por el usuario (2026-12-19); F5.4 permanece aplazada. Detalle en la sección «F6.0 — Auditoría y planificación arquitectónica» y en `docs/PLAN_EDITOR_2D.md` §F6.
 
+F6.1 ampliación de gestión multiproyecto publicada en `raw-union-candidate` (commit de código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`): CI oficial run `50538117988` `success` (job `155939544059` "Build, tests and APK", 6m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17329819329` (13.878.956 bytes, digest ZIP `sha256:f107f23708ba6af3a6141cd4669f58ee210843c1c8725aeeb2f7a13f9c1e2bc4`); APK `app-debug.apk` 14.556.938 bytes, SHA-256 `38fa42f64d862b563deb1a0ca88234978d399263dddde20769f0f134b8ca82c4`, firma V2 Android Debug (certificado SHA-256 `07cd1daada493bc36c9bcb1d2462fd2a3013a6679666570a4800de6882de1156`), paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, 4 assets `assets/third_party/`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `b39791e`; el código verificado permanece en `b39791e`. Detalle en «F6.1 ampliación — Gestión multiproyecto». Validación física Android pendiente.
+
 ### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
 
 - **Estado:** integrada y publicada en `raw-union-candidate` (commit
@@ -91,16 +93,21 @@ F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-c
 - **Riesgos/limitaciones:** fallback sin `ATOMIC_MOVE` sin atomicidad adicional;
   `fsync` de directorio best-effort; espera de cierre acotada (2 s) con tareas
   que continúan si se supera; ajustes de vista/zoom no persistidos; sin niveles/
-  materiales/mediciones BLE; validación física Android y CI oficial pendientes.
+  materiales/mediciones BLE; validación física Android pendiente (CI oficial
+  base verificada en run `50525653810`, commit `8f4d7f5`).
 
 ### F6.1 ampliación — Gestión multiproyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
 
-- **Estado:** implementada en el worktree limpio
-  `/tmp/opencode/LaserPlan-f61-integration` sobre `raw-union-candidate`
-  (`8aeab1c`, F6.1); `main` intacto en `820b082`; sin merge/tag/release.
-  **CI oficial, APK y validación física Android pendientes al registrar esta
-  sección; no se declara la ampliación cerrada.** Verificación local no oficial
-  previa: `:geometry` 349/349, `:app` no-UI 297/297 (11 `ProjectLibraryTest`,
+- **Estado:** implementada y publicada en `raw-union-candidate` (commit
+  `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`, base `8aeab1c`, F6.1) desde el
+  worktree limpio `/tmp/opencode/LaserPlan-f61-integration` (rama
+  `f6.1-integration`); `main` intacto en `820b082`; sin merge/tag/release.
+  CI oficial run **`50538117988`** (`success`, job `155939544059`, 6m58s;
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, `Upload debug APK`).
+  **Validación física Android pendiente; no se declara la ampliación
+  cerrada.** Verificación local no oficial previa: `:geometry` 349/349,
+  `:app` no-UI 297/297 (11 `ProjectLibraryTest`,
   33 `EditorProjectCycleTest`, 27 `ProjectRepositoryTest`, 2
   `ProjectWriteGuardTest`) y UI/Robolectric `editor.ui` 63/63 (incluidos
   `ProjectManagementUiTest` 4/4 y los 10 flujos UI F5 adaptados al inicio),
@@ -159,14 +166,24 @@ F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-c
   carpeta y «Guardar y continuar». La doble escritura tras un guardado manual
   en vuelo se considera inofensiva por el orden FIFO y se documenta como
   límite menor.
+- **Artefacto y APK oficiales (run `50538117988`):** artefacto
+  `LaserPlan-debug` ID `17329819329`, 13.878.956 bytes, digest ZIP
+  `sha256:f107f23708ba6af3a6141cd4669f58ee210843c1c8725aeeb2f7a13f9c1e2bc4`;
+  descarga y `unzip -t` correctos (`app-debug.apk` único). APK
+  `app-debug.apk` 14.556.938 bytes, SHA-256
+  `38fa42f64d862b563deb1a0ca88234978d399263dddde20769f0f134b8ca82c4`,
+  `unzip -t` correcto, paquete `com.personal.laserplan` versión `0.1.0`
+  (`versionCode=1`, compileSdk 37, minSdk 26, targetSdk 36), firma V2 Android
+  Debug (certificado SHA-256
+  `07cd1daada493bc36c9bcb1d2462fd2a3013a6679666570a4800de6882de1156`),
+  4 assets `assets/third_party/` presentes.
 - **Riesgos/limitaciones:** sin renombrado/borrado/duplicado de proyectos ni
   orden manual del listado; los nombres visibles pueden repetirse (la
   identidad estable es `projectId`/clave y el selector muestra fecha/estado);
-  el proyecto legado permanece en la raíz sin migración automática; límites F6.1 heredados (fallback `REPLACE_EXISTING`
-  sin atomicidad extra, `fsync` de directorio best-effort, espera de cierre
-  acotada a 2 s, ajustes de vista/zoom no persistidos); validación física
-  Android pendiente y CI oficial de la ampliación pendiente al registrar esta
-  sección.
+  el proyecto legado permanece en la raíz sin migración automática; límites F6.1
+  heredados (fallback `REPLACE_EXISTING` sin atomicidad extra, `fsync` de
+  directorio best-effort, espera de cierre acotada a 2 s, ajustes de vista/zoom
+  no persistidos); validación física Android pendiente.
 
 ### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, `raw-union-candidate`, solo documentación, sin commit)
 
