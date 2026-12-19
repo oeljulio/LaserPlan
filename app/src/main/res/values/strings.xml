@@ -474,4 +474,25 @@
     <string name="nav_action_undo_description">Deshace la última edición</string>
     <string name="nav_action_redo_description">Rehace la última edición deshecha</string>
 
+
+    <!-- Persistencia local F6.1 -->
+    <string name="action_save_project">Guardar proyecto</string>
+    <string name="action_save_project_unsaved">Guardar proyecto (cambios sin guardar)</string>
+    <string name="action_saving_project">Guardando proyecto…</string>
+    <string name="action_loading_project">Cargando proyecto…</string>
+    <string name="status_project_saved">Proyecto guardado</string>
+    <string name="status_project_loaded">Proyecto cargado</string>
+    <string name="status_autosave_recovered">Autoguardado recuperado</string>
+    <string name="status_backup_recovered">Copia de seguridad recuperada</string>
+    <string name="status_no_saved_project">No hay ningún proyecto guardado</string>
+    <string name="status_project_loaded_with_warnings">%1$s (%2$s)</string>
+    <string name="error_project_load_failed">No se pudo cargar el proyecto</string>
+    <string name="error_project_apply_failed">No se pudo aplicar el proyecto cargado</string>
+    <string name="error_project_save_failed">No se pudo guardar el proyecto</string>
+    <string name="error_autosave_failed">No se pudo autoguardar el proyecto</string>
+    <string name="error_autosave_schedule_failed">No se pudo programar el autoguardado</string>
+    <string name="error_save_schedule_failed">No se pudo programar el guardado</string>
+    <string name="error_load_schedule_failed">No se pudo programar la carga</string>
+    <string name="error_persistence_save_unavailable">No se pudo guardar: persistencia local no disponible</string>
+    <string name="error_persistence_load_unavailable">No se pudo cargar: persistencia local no disponible</string>
 </resources>

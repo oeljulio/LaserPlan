@@ -1,0 +1,19 @@
+package com.personal.laserplan.geometry.persistence
+
+/**
+ * DTO para un hueco en una pared.
+ *
+ * Un hueco atraviesa todo el espesor de la pared y está anclado a una cara.
+ * El placement se recalcula durante la deserialización usando PlanGeometry.openingSpan().
+ */
+data class OpeningDto(
+    val id: String,
+    val wallId: String,
+    val type: String,           // Nombre exacto del enum OpeningType: DOOR, WINDOW, PASSAGE
+    val offsetFromStartMm: Double,
+    val widthMm: Double,
+    val heightMm: Double,
+    val referenceFace: String,  // Nombre exacto de WallFace: LEFT, RIGHT
+    val layerId: String? = null,
+    val visible: Boolean = true
+)

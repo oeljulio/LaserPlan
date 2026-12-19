@@ -8,8 +8,141 @@ Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597
 
 Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); F5.0/F5.1 tienen validación funcional física en dispositivo confirmada por el usuario, sin confundirla con mediciones de rendimiento (FPS/frame time/jank) ni pruebas específicas pendientes. Optimización de rendimiento F5.0 publicada en `raw-union-candidate` (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`): CI oficial run `50417964297` `success` (job `155560778924` "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, `unzip -t` y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Pruebas locales diagnósticas: `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0. Validación funcional física en dispositivo confirmada por el usuario; siguen pendientes la medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento.
 F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades) publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`): CI oficial run `50472455910` `success` (job `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto y v2 Android Debug (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `4162595`. Validación física en dispositivo de F5.2.1/F5.2.2 confirmada por el usuario (2026-12-19).
-F5.2.3 (panel de propiedades en dos estados y SNAP) publicado en `raw-union-candidate` (commit `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`): CI oficial run `50480854489` `success` (job `155762396361` "Build, tests and APK", 5m31s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 6s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17307570611` (API 13.724.153 bytes, digest zip `sha256:9eafbce72acf48140c5d1d5fabca21f45a7b5e170cc176ab4eccd4b39556366d`), APK `app-debug.apk` 14.390.128 bytes, SHA-256 `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`, `unzip -t` correcto, `aapt2` paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, firma V2 Android Debug (único firmante `CN=Android Debug`, certificado SHA-256 `23ce345455b9213341dd03caebb2e29ad8cf12a44c9e3ec48a9f9c31758fd288`), 4 assets `assets/third_party/` presentes. Validación física en dispositivo de F5.2.3 pendiente (SNAP `🧲`, gesto/scroll del sheet, teclado/IME y escalado de fuente; TalkBack no es requisito). Verificación local diagnóstica no oficial previa: `:app:testDebugUnitTest` 283/283 y `:app:lintDebug` sin errores (4 avisos preexistentes); auditoría independiente Nemotron 3.5 Super VL 120B **APTO con observaciones no bloqueantes**. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `42fef1c`. Detalle en la sección «F5.2.3 — Panel de propiedades en dos estados y SNAP».
+F5.2.3 (panel de propiedades en dos estados y SNAP) publicado en `raw-union-candidate` (commit `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`): CI oficial run `50480854489` `success` (job `155762396361` "Build, tests and APK", 5m31s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 6s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17307570611` (API 13.724.153 bytes, digest zip `sha256:9eafbce72acf48140c5d1d5fabca21f45a7b5e170cc176ab4eccd4b39556366d`), APK `app-debug.apk` 14.390.128 bytes, SHA-256 `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`, `unzip -t` correcto, `aapt2` paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, firma V2 Android Debug (único firmante `CN=Android Debug`, certificado SHA-256 `23ce345455b9213341dd03caebb2e29ad8cf12a44c9e3ec48a9f9c31758fd288`), 4 assets `assets/third_party/` presentes. Validación física en dispositivo de F5.2.3 confirmada por el usuario (2026-12-19; funcionamiento completo, incluidos SNAP `🧲`, gesto/scroll del sheet, teclado/IME y escalado de fuente; TalkBack no es requisito); F5.2.3 cerrada y validada. Verificación local diagnóstica no oficial previa: `:app:testDebugUnitTest` 283/283 y `:app:lintDebug` sin errores (4 avisos preexistentes); auditoría independiente Nemotron 3.5 Super VL 120B **APTO con observaciones no bloqueantes**. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `42fef1c`. Detalle en la sección «F5.2.3 — Panel de propiedades en dos estados y SNAP».
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
+
+F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-candidate`, solo documentación) completada sobre `0f1cb95`: F6 pasa a ser el programa general F6.0–F6.12 y la persistencia local pasa a F6.1; se actualizaron `AGENTS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/PROJECT_STATUS.md` con contratos, fases, dependencias, riesgos y criterios de aceptación. Sin cambios de código de producción, dependencias, Gradle, builds, commit ni push; F6.1–F6.12 no están implementadas. La evaluación preliminar de mecanismos/bibliotecas de exportación (DXF prioritario, SVG complementario, PDF vectorial, siempre desde el modelo) queda documentada sin seleccionar dependencia. F5.2.3 está cerrada y validada físicamente por el usuario (2026-12-19); F5.4 permanece aplazada. Detalle en la sección «F6.0 — Auditoría y planificación arquitectónica» y en `docs/PLAN_EDITOR_2D.md` §F6.
+
+### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
+
+- **Estado:** integrada sobre `raw-union-candidate` (`0f1cb95`, F2–F5.2.3) en
+  el worktree limpio `/tmp/opencode/LaserPlan-f61-integration` (rama
+  `f6.1-integration`); `main` intacto en `820b082`; sin merge, tag ni release.
+  Verificación local **no oficial** (sin Gradle): `:geometry` **349/349**
+  pruebas (336 previas + 13 persistencia), `:app` no-UI **272/272** (224
+  previas + 48 F6.1: 26 repositorio + 22 ciclo) y compilación completa de UI
+  Compose exit 0. **CI oficial, APK y validación Android física pendientes al
+  registrar esta sección**; no se declara F6.1 cerrada.
+- **Esquema v1 y DTOs (`:geometry/persistence`):** JSON estricto propio sin
+  dependencias nuevas, determinista, con `project{name, savedAtEpochMs,
+  projectId, generation}` y arrays actuales `vertices`, `walls`, `openings`,
+  `rooms` (incluye `number`), `circles`/`rectangles` (con `fill` opcional),
+  `points`, `segments` y `dimensions` (anclas `VERTEX`/`WALL_POINT`/`WALL_FACE`/
+  `OPENING_EDGE`, orientación, offset, tier, chainId, generated). Se
+  recalcula lo derivado (`axis`, `placement`, contornos, resolución de cotas);
+  no se anticipan niveles/materiales/BLE. Validación completa, rechazo de
+  corrupción/truncado/versión futura, migraciones contiguas v→v+1 y round-trip
+  de todas las entidades F2–F5 (incluidas cotas huérfanas permitidas por el
+  modelo).
+- **Ciclo de proyecto (`:app/project` y `EditorViewModel`):**
+  - `AtomicFileStorage` privado y sincronizado con escritura temporal +
+    `fsync` + rename atómico (fallback `REPLACE_EXISTING`) + `fsync` de
+    directorio best-effort; `writeAtomicGuarded` evalúa `AtomicCommitGate`
+    justo antes del rename.
+  - `ProjectRepository` con principal/copia/autoguardado, round-trip previo,
+    publicación principal-first y copia best-effort (fallo de principal
+    preserva principal y copia; fallo de copia preserva copia previa y
+    principal nuevo), selección por `projectId`/`generation`/timestamp
+    monótono, ignorando autosaves de otra identidad y sin modificar ficheros al
+    cargar.
+  - `AndroidProjectTaskScheduler` con un hilo de fondo FIFO y `Handler`
+    principal, cierre ordenado (`shutdown` + espera acotada 2 s) sin descartar
+    tareas aceptadas; `ProjectWriteGuard` cancela autosaves antes del commit en
+    disco; `onCleared()` solo deja de publicar UI y permite terminar escrituras
+    aceptadas; `latestAutosave` se libera con `compareAndSet`; fallos de
+    `executeIo` revierten flags; carga exitosa resetea Undo/Redo, selección,
+    borrador, arrastre, medición y previsualizaciones y reenlaza historial.
+- **Pruebas:** `PlanPersistenceTest` (13, adaptado a entidades actuales),
+  `ProjectRepositoryTest` (26) y `EditorProjectCycleTest` (22) con
+  `AndroidProjectTaskScheduler` real + `QueueMainPoster`, reproduciendo
+  destrucción del ViewModel con guardados pendientes, autosave bloqueado en
+  curso durante `LoadProject`, puerta de confirmación en disco, backups,
+  concurrencia, reinicios, reloj retrógrado y rechazo de scheduler. Se
+  conservan sin regresiones las pruebas previas de `:geometry` y `:app`
+  no-UI.
+- **Documentación y worktrees:** se integró el WIP documental F6.0/F5.2.3 del
+  worktree `raw-union-candidate` sin modificar ese worktree; `main` y los
+  worktrees `LaserPlan-f1f2-candidate` y `LaserPlan-raw-union-candidate`
+  permanecen intactos. Regla permanente añadida a `AGENTS.md`: verificar rama,
+  worktree, commit base y estado Git antes de implementar cada fase.
+- **Auditoría independiente (solo lectura, Nemotron):** sin hallazgos
+  bloqueantes ni graves; se atendieron las observaciones aplicables: selección
+  autosave/copia por generación también cuando difieren identidades (con aviso
+  de autosave ajeno), rama defensiva en `load()` e invariantes documentadas
+  sobre guardado manual FIFO previo a carga y verificación round-trip. Las
+  cadenas F6.1 ya están externalizadas en `strings.xml` (la observación sobre
+  textos inline correspondía al worktree antiguo de `main`).
+- **Riesgos/limitaciones:** fallback sin `ATOMIC_MOVE` sin atomicidad adicional;
+  `fsync` de directorio best-effort; espera de cierre acotada (2 s) con tareas
+  que continúan si se supera; ajustes de vista/zoom no persistidos; sin niveles/
+  materiales/mediciones BLE; validación física Android y CI oficial pendientes.
+
+### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, `raw-union-candidate`, solo documentación, sin commit)
+
+- **Estado:** completada como cambio documental en el árbol de trabajo de
+  `raw-union-candidate` sobre `0f1cb95`; `main` intacto en `820b082`; **sin
+  cambios de código de producción, dependencias, Gradle, compilaciones,
+  commit, push, merge, tag ni release**. Los cambios documentales quedan sin
+  commit; no se declara F6.0 verificada en CI (no hay cambios de código) ni
+  ninguna fase F6.1–F6.12 implementada.
+- **Auditoría de solo lectura:** revisados `AGENTS.md`,
+  `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`, código de `:geometry` y
+  `:app`, Gradle y Git. Base contrastada: rama `raw-union-candidate`, commit
+  `0f1cb95` (código F5.2.3 verificado en CI oficial `50480854489` `success`
+  sobre `42fef1c`, artefacto `LaserPlan-debug` ID `17307570611`; commit
+  documental `0f1cb95` no probado por esa ejecución). Informes locales
+  existentes (diagnósticos, no oficiales): `:geometry:test` 336/336 y
+  `:app:testDebugUnitTest` 283/283. No se ejecutó Gradle en esta tarea.
+- **Hechos de código comprobados:** `:geometry` es Kotlin/JVM puro con JTS
+  1.20.0 encapsulado en `jts/JtsOverlayAdapter.kt`; entidades actuales:
+  `VertexElement`, `WallElement` (incluye `heightMm`), `WallOpeningElement`
+  (`DOOR`/`WINDOW`/`PASSAGE`), `RoomElement`, `PointElement`,
+  `SegmentElement`, `RectangleElement`, `CircleElement`,
+  `DimensionElement` (lineal/alineada; angular/radial/diametral planificadas).
+  Transacciones/`validatePlan`/Undo-Redo y RAW_UNION derivado con caché por
+  revisión existen; no hay persistencia, niveles, capas como catálogo,
+  materiales, pilares, suelos, cubiertas, escaleras, mediciones persistentes
+  ni exportación. El catálogo de navegación declara esas herramientas como
+  `PLANNED`. `EditorScreen.kt` (~3847 líneas) y `EditorViewModel.kt` (~2305)
+  concentran acoplamiento a vigilar en F6.3/F6.4.
+- **Decisiones aprobadas e incorporadas al plan:**
+  - F6 es el programa general F6.0–F6.12; la persistencia local y el ciclo de
+    proyecto pasan a **F6.1**.
+  - Persistencia F6.1 con esquema versionado, migraciones explícitas y
+    **DTOs/versionado de persistencia propios independientes de las clases
+    internas del dominio**; el esquema v1 cubre solo lo existente y evoluciona
+    con F6.2–F6.12 sin anticipar entidades; evaluar el mecanismo de
+    serialización en F6.1 antes de elegir dependencia.
+  - Modelo único de proyecto con niveles identificados y topología
+    independiente por nivel; elementos que cruzan niveles usan referencias por
+    ID; el 3D no se implementa.
+  - Exportación desde el modelo en **DXF** (prioritario para intercambio CAD:
+    entidades editables, mm, capas, geometría y cotas), **SVG** (vectorial
+    complementario) y **PDF vectorial** (documentación e impresión); nunca por
+    captura ni exportación del Canvas Compose. DWG nativo fuera del alcance
+    inicial. La evaluación preliminar de mecanismos/bibliotecas está en
+    `docs/PLAN_EDITOR_2D.md` §F6.12.2; no se seleccionó dependencia.
+  - BLE dentro de F6 en F6.10, con puerto desacoplado en `:app`, cuando
+    niveles y mediciones estén preparados.
+  - Capas y materiales con alcance arquitectónico práctico (sin BIM completo,
+    cálculos de ingeniería ni bibliotecas externas).
+- **Documentos actualizados:** `AGENTS.md` (sección permanente del programa
+  F6 y correcciones de nomenclatura F6.1), `docs/PLAN_EDITOR_2D.md` (fases
+  F6.0–F6.12, contratos, dependencias, riesgos, aceptación, §F6.12.1 de
+  exportación y §F6.12.2 de evaluación preliminar de mecanismos) y
+  `docs/PROJECT_STATUS.md` (este registro). Sin cambios en código, tests,
+  Gradle, assets, workflows ni `docs/THIRD_PARTY_NOTICES.md`.
+- **Riesgos abiertos:** elección de mecanismo de serialización y de
+  exportadores sin dependencia/justificada; migraciones de esquema;
+  aislamiento por niveles; control del crecimiento de `when`/UI al añadir
+  entidades; interoperabilidad real DXF/SVG/PDF; anclas huérfanas y precisión
+  de `canonicalAnchorKey`; rendimiento en proyectos grandes (F5.4 sigue
+  aplazada); revisión legal/R8 de JTS antes de Release. F5.2.3 está cerrada y
+  validada físicamente por el usuario (2026-12-19). Detalle en
+  `docs/PLAN_EDITOR_2D.md` §F6 y §5.
+- **Pendiente:** aprobación de inicio de F6.1; no hay implementación F6 en
+  esta tarea. Las referencias históricas a «F6» como persistencia local se
+  conservan como registro y equivalen a F6.1.
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
 
@@ -511,9 +644,9 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   artefacto `LaserPlan-debug` ID `17307570611`, APK SHA-256
   `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`) con
   bottom sheet de propiedades de exactamente dos estados (Principal/Completo) y
-  SNAP independiente junto a ORTO; validación física en dispositivo pendiente
-  (SNAP `🧲`, gesto/scroll, teclado/IME, escalado de fuente; TalkBack no es
-  requisito).
+  SNAP independiente junto a ORTO; validación física en dispositivo confirmada
+  por el usuario (2026-12-19; funcionamiento completo, TalkBack no es
+  requisito). F5.2.3 cerrada y validada.
 - F5.2+ restante (gestión avanzada del bottom sheet fuera de los dos estados de
   F5.2.3, háptica, teclado numérico propio/IME, orientación/estado transitorio,
   RTL, corrección de contraste canvas) y F5.4 no implementados.
@@ -645,14 +778,15 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   publicado); CI oficial `50472455910` `success` con APK oficial verificado
   (artefacto `17303289722`, APK SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`).
 
-#### F5.2.3 — Panel de propiedades en dos estados y SNAP (2026-12-19, `raw-union-candidate`, publicado)
+#### F5.2.3 — Panel de propiedades en dos estados y SNAP (2026-12-19, `raw-union-candidate`, publicado y validado físicamente)
 
 - **Estado:** implementado y publicado en `raw-union-candidate` (commit
   `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`; F5.2.1/F5.2.2
   publicados en CI `50472455910`); `main` intacto en `820b082`; sin merge, tag
-  ni release. CI oficial run `50480854489` `success` y APK verificado; la
-  validación física en dispositivo de F5.2.3 queda pendiente. Sin dependencias
-  nuevas y sin cambios en `:geometry`/`SnapEngine`.
+  ni release. CI oficial run `50480854489` `success` y APK verificado;
+  validación física en dispositivo confirmada por el usuario (2026-12-19;
+  funcionamiento completo). F5.2.3 cerrada y validada. Sin dependencias nuevas
+  y sin cambios en `:geometry`/`SnapEngine`.
 - **Panel de propiedades (`EditorPropertySheetPolicy.kt`, `EditorScreen.kt`):**
   - `EditorPropertySheetPolicy` pura define exactamente dos estados
     (`PropertySheetState.PRINCIPAL`/`COMPLETO`), los `PropertyField` reales por
@@ -745,14 +879,14 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   intacto, SNAP independiente sin tocar `SnapEngine`, transacciones/Undo-Redo,
   accesibilidad 48 dp/semantics y strings. Observaciones no bloqueantes:
   implementación de sheet propio documentada (no `ModalBottomSheet` M3),
-  emoji `🧲` a validar en dispositivo físico, `WALL_START_POSITION` funcional
-  existente y pruebas instrumentadas/teclado físico pendientes de validación
-  física; TalkBack no es requisito. No detectó defectos de lógica ni de
+  emoji `🧲` y teclado físico a validar en dispositivo físico (posteriormente
+  confirmados por el usuario el 2026-12-19), `WALL_START_POSITION` funcional
+  existente; TalkBack no es requisito. No detectó defectos de lógica ni de
   compilación.
-- **Pendiente:** validación física en dispositivo de F5.2.3 (SNAP `🧲`,
-  gesto/scroll del sheet, teclado/IME y escalado de fuente); TalkBack no es
-  requisito. F5.2.1/F5.2.2 ya fueron validadas físicamente por el usuario
-  (2026-12-19). No se declara F5.2.3 verificada físicamente hasta esa prueba.
+- **Validación física:** confirmada por el usuario (2026-12-19) con
+  funcionamiento completo, incluidos SNAP `🧲`, gesto/scroll del sheet,
+  teclado/IME y escalado de fuente; TalkBack no es requisito. F5.2.1/F5.2.2 y
+  F5.2.3 cerradas y validadas físicamente. Sin pendientes de F5.2.3.
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 
@@ -831,7 +965,7 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   «Personalizado»).
 - **Riesgos/pendientes:** verificación física en dispositivo Android de panel,
   render y contraste; no hay prueba Compose UI instrumentada del canvas/panel;
-  persistencia F6 futura deberá conservar `fill`; la selección de
+  persistencia F6.1 futura deberá conservar `fill`; la selección de
   círculo/rectángulo no se resalta en `drawSelectionHighlight` (comportamiento
   preexistente, fuera del alcance). No modificados: paredes, RAW_UNION,
   topología, habitaciones, huecos, hit-testing, dependencias ni módulos.
@@ -2588,7 +2722,7 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
 1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
    - [Fase 7] Verificado en CI 49196597109: 125 pruebas de :geometry y 40 de :app correctas, lint y APK publicados. Iteraciones fallidas previas: 49193228264, 49193664409, 49194214618, 49195768416 y 49196208882 (compilación y expectativas de test), todas corregidas.
-   - [Fase 7] Pendientes funcionales: arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas, cotas editables, deshacer/rehacer, persistencia local y ajuste de uniones entre espesores distintos.
+   - [Fase 7] Pendientes funcionales históricos (posteriormente cubiertos en F1–F5 o planificados en F6): arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas (F6.5), cotas editables (F4), deshacer/rehacer (F0/F3), persistencia local (F6.1) y ajuste de uniones entre espesores distintos (RAW_UNION/F3).
    - Verificado en CI 49185841332: corrección de atomicidad commit/publicación y test determinista de obsolescencia correctos.
 2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
 3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (49 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 110 total). Verificado en CI 49185841332.
@@ -2597,10 +2731,10 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 6. [PENDIENTE] Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices) — planificado en F3.
 7. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.5: Aberturas (puertas, ventanas, pasos, huecos personalizados); simbología pendiente.
 8. [PENDIENTE] Fase 6.6: Cotas vinculadas y BLE — cotas planificadas en F4.
-9. [EN CURSO] Editor 2D: Fase 7 implementada y reestructurada en F0; continúa con F1–F6 según `docs/PLAN_EDITOR_2D.md`.
-10. Incorporar persistencia local.
-11. Integrar medición BLE.
-12. Desarrollar exportación PDF y futuro 3D.
+9. [EN CURSO] Editor 2D: Fase 7 implementada y reestructurada en F0; F0–F5.2.3 publicadas; continúa con el programa F6.0–F6.12 según `docs/PLAN_EDITOR_2D.md` (F6.0 planificación completada sin commit; F6.1–F6.12 pendientes).
+10. Incorporar persistencia local versionada y ciclo de proyecto (F6.1), con DTOs/versionado propios independientes del dominio y evolutivos con F6.2–F6.12 sin anticipar entidades inexistentes.
+11. Integrar medición BLE desacoplada en F6.10, cuando niveles y mediciones estén preparados.
+12. Desarrollar exportación técnica desde el modelo DXF (prioritario), SVG y PDF vectorial en F6.12; preparar datos para futuro 3D sin implementarlo.
 
 ## Evidencia CI
 - Ejecución inicial: 49105244216.

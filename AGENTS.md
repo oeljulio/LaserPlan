@@ -10,7 +10,7 @@ Funciones previstas:
   zoom y desplazamiento.
 - Mediciones manuales y mediante medidor láser Bluetooth BLE.
 - Historial y trazabilidad de mediciones.
-- Acotación y exportación técnica PDF.
+- Acotación y exportación técnica PDF, DXF y SVG.
 - Futuro entorno 3D derivado del mismo modelo geométrico.
 - Hardware láser BLE propio como evolución futura.
 
@@ -346,11 +346,12 @@ Funciones previstas:
   centroide geométrico esté dentro. La posición se recalcula al cambiar la
   geometría y no se almacena como segunda fuente de verdad. `RoomListing` expone
   número, nombre, superficie, perímetro y punto de etiqueta derivados para
-  futuros listados y exportación PDF.
+  futuros listados y exportación técnica (DXF/SVG/PDF).
 - La barra inferior incluye la categoría "Listados", que muestra todas las
   habitaciones y permite editar número y nombre. El modelo es solo en memoria:
-  la persistencia local sigue siendo F6 (pendiente); cualquier esquema futuro
-  debe conservar identidad, número, nombre, paredes y contorno validados.
+  la persistencia local sigue siendo F6.1 (pendiente); cualquier esquema futuro
+  debe conservar identidad, número, nombre, paredes y contorno validados,
+  además de niveles/capas/materiales cuando existan.
 - El área se calcula por la fórmula del cordelero sobre el contorno, en mm².
 - Los cuadrados y rectángulos son rectángulos; no existe una entidad Square.
 - Las operaciones de creación, movimiento y edición son atómicas: transacción,
@@ -464,7 +465,7 @@ Funciones previstas:
     `ORPHANED` y el usuario puede regenerar o borrar.
   - En `:app`, `SplitWallUseCase` y `ReverseWallUseCase` registran deltas en
     `EditRecorder`/`EditHistory` (Undo/Redo completo); el panel de pared y la
-    acción contextual `REVERSE_WALL` exponen las operaciones. La persistencia F6
+    acción contextual `REVERSE_WALL` exponen las operaciones. La persistencia F6.1
     futura debe serializar anclas por ID, offset firmado, tier, `chainId` y
     `generated` (nunca el valor), y unificar la precisión del offset en la clave
     de duplicados.
@@ -491,7 +492,7 @@ Funciones previstas:
   F3 reconocida como completada (validación física de F3.2 reconocida por
   dirección el 2026-12-18). Seguimientos no bloqueantes: pruebas Compose UI
   instrumentadas (F5), reparación guiada de ancla huérfana y precisión de
-  offsets en `canonicalAnchorKey` (F6).
+  offsets en `canonicalAnchorKey` (F6.1).
   Observación no bloqueante: split se expone por panel (no acción contextual
   `SPLIT_WALL`) y rechazo de vértice en extremo cae en mensaje genérico. El
   commit documental posterior que registra esta evidencia no fue probado por la
@@ -542,6 +543,11 @@ Funciones previstas:
 - No exponer credenciales ni secretos.
 
 ## Metodología
+0. **Verificar rama, worktree, commit base y estado Git antes de implementar cada
+   fase.** Trabajar solo en la rama/línea autorizada explícitamente; revisar
+   worktrees, divergencia y cambios WIP. Si aparece una divergencia o un cambio
+   ajeno, detenerse antes de modificar o publicar y conservar intactos los
+   worktrees y cambios existentes (no limpiar, sobrescribir ni descartar).
 1. Inspeccionar código, documentación y Git.
 2. Investigar documentación oficial y alternativas.
 3. Identificar causa raíz y planificar.
@@ -667,7 +673,7 @@ compatible con AGP y Compose Compiler.
   2026-12-18 en la rama `raw-union-candidate` (CI oficial `50331995242` y
   `50266693219` verdes). Seguimientos no bloqueantes: pruebas Compose UI
   instrumentadas (F5), reparación guiada de ancla huérfana y precisión de
-  offsets en `canonicalAnchorKey` (F6).
+  offsets en `canonicalAnchorKey` (F6.1).
 - **F5.0 (medición):** definido y publicado en `raw-union-candidate` (commit
   `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101`
   `success`), sin dependencias nuevas; escenario 200 paredes + 50 huecos basado
@@ -792,7 +798,8 @@ compatible con AGP y Compose Compiler.
   conservado.
 - **F5.2.3 (panel de propiedades en dos estados y SNAP; 2026-12-19, publicado
   en `raw-union-candidate` commit `42fef1c`, CI oficial `50480854489`
-  `success`, APK `17307570611`; validación física pendiente):**
+  `success`, APK `17307570611`; validada físicamente por el usuario
+  (2026-12-19); cerrada):**
   - El panel de propiedades es un bottom sheet no modal propio (no
     `ModalBottomSheet`/`BottomSheetScaffold` de Material 3) con exactamente dos
     estados: **Principal** (propiedades esenciales/frecuentes) y **Completo**
@@ -816,17 +823,200 @@ compatible con AGP y Compose Compiler.
     el fallback de rejilla; ORTO aplica `AngularConstraint` después del snap.
     Los tres conservan estados `selected`/`stateDescription` accesibles y la
     barra es desplazable horizontalmente en anchos estrechos. El símbolo emoji
-    de SNAP queda pendiente de comprobar en dispositivo físico. F5.2.3 está
-    publicado en `raw-union-candidate` (commit `42fef1c`; CI oficial
-    `50480854489` `success`; APK `LaserPlan-debug` ID `17307570611`, SHA-256
+    de SNAP y el resto de la funcionalidad fueron confirmados en dispositivo
+    físico por el usuario (2026-12-19). F5.2.3 está publicado en
+    `raw-union-candidate` (commit `42fef1c`; CI oficial `50480854489`
+    `success`; APK `LaserPlan-debug` ID `17307570611`, SHA-256
     `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`);
-    validación física pendiente (SNAP `🧲`, gesto/scroll, teclado/IME,
+    **cerrada y validada físicamente** (SNAP `🧲`, gesto/scroll, teclado/IME,
     escalado de fuente; TalkBack no es requisito).
 - **F5.2+ pendiente y F5.4:** gestión avanzada del bottom sheet distinta de los
   dos estados de F5.2.3, háptica, teclado numérico propio/IME,
   orientación/estado transitorio, RTL y corrección de contraste canvas; caché
   por revisión, culling general, sin allocaciones y lupa. `main` intacto en
   `820b082`; sin merge, tag ni release.
+- **F6.0–F6.12 (2026-12-19):** F6 pasa a ser el programa general de evolución
+  CAD arquitectónica; **F6.0 (auditoría y planificación) completada como
+  documentación**, **F6.1 (persistencia local y ciclo de proyecto) integrada en
+  `raw-union-candidate` sobre F2–F5.2.3, pendiente de evidencias CI/Android
+  oficiales al registrar esta sección** y **F6.2–F6.12 pendientes de
+  implementación**. Las referencias históricas a «F6» como persistencia local
+  equivalen a **F6.1**. Detalle de fases, contratos y aceptación en
+  `docs/PLAN_EDITOR_2D.md` §F6.
+
+## Programa F6 — evolución CAD arquitectónica (decisión permanente, 2026-12-19)
+
+- **Alcance aprobado:** F6 es el programa general F6.0–F6.12 hacia un editor
+  CAD arquitectónico 2D profesional (paredes, habitaciones, puertas/ventanas,
+  pilares, escaleras, suelos, cubiertas, niveles, mediciones, listados y
+  exportación DXF/SVG/PDF). La persistencia local y el ciclo de proyecto son F6.1.
+  F5.2.3 está cerrada y validada físicamente por el usuario (2026-12-19);
+  F5.4 sigue aplazada hasta completar la aplicación y no se reabren fases
+  cerradas F0–F5.2.3.
+- **Modelo único de proyecto:** un único modelo de proyecto como fuente de
+  verdad, coordinado en `:geometry` y consumido por `:app` mediante casos de
+  uso; un único `GeometryModel` con referencias a niveles. Identidades
+  estables para todas las entidades y relaciones; unidades internas en mm;
+  nunca se persiste o duplica geometría derivada, valores de cota, cantidades
+  ni cachés. Toda edición pasa por transacción, validación y Undo/Redo.
+- **Niveles y topología:** los niveles tienen identidad estable, nombre,
+  elevación en mm, altura por defecto y orden; la UI trabaja con un nivel
+  activo. Cada vértice, pared, hueco y habitación pertenece a un único nivel
+  y la topología se valida independientemente dentro de cada nivel; no se
+  comparten vértices, paredes ni habitaciones entre niveles. Los elementos que
+  cruzan niveles (escaleras, pilares, cubiertas, futuras instalaciones)
+  referencian niveles por ID y validan referencias/elevaciones sin fusionar
+  topología. El 2D filtra por nivel; el futuro 3D derivará del mismo modelo y
+  **no se implementa en F6**.
+- **Geometría derivada:** RAW_UNION sigue siendo derivado y regenerable de
+  paredes sin modificar el modelo. Los huecos profesionales (F6.5), pilares,
+  suelos, cubiertas y escaleras se derivan en `:geometry` con contratos puros,
+  validados, con caché por revisión e invalidación determinista. JTS 1.20.0
+  permanece encapsulado en un adaptador interno de `:geometry`; ningún tipo
+  JTS se expone fuera ni se persiste. Render, hit-test, snap, listados y
+  exportación consumen las mismas vistas/políticas derivadas; los fallos devuelven
+  diagnóstico/fallback sin modificar el modelo.
+- **Extensión de entidades:** cada entidad nueva declara contratos pequeños y
+  explícitos de validación, edición transaccional, persistencia, render/hit,
+  snapping, derivación y listado cuando aplique. Se usan funciones/políticas
+  puras y `when` exhaustivos controlados; **no** se construyen frameworks
+  genéricos prematuros ni abstracciones sin caso real, y no se crean módulos
+  Gradle nuevos sin necesidad justificada.
+- **Capas y materiales (práctico, no BIM):** capas con ID estable, nombre,
+  visibilidad, bloqueo, color, grosor básico e impresión; materiales con ID,
+  nombre, categoría y representación mínima (color/trama). Los elementos
+  referencian capa/material por ID; los listados agregan cantidades derivadas.
+  No hay cálculo estructural, térmico, acústico, energético, MEP ni
+  bibliotecas externas; la ausencia se representa explícitamente y las
+  migraciones asignan valores por defecto.
+- **Persistencia (F6.1):** esquema versionado del proyecto con migraciones
+  explícitas y **DTOs/versionado de persistencia propios, independientes de
+  las clases internas del dominio** (`GeometryElement`, `FloorPlan`,
+  `GeometryModel`, etc.), con mapeadores explícitos. El esquema v1 de F6.1
+  cubre solo el estado existente (metadatos, elementos actuales e IDs, anclas
+  por ID, `layerId`/`visible`/`fill`, ajustes) y evoluciona mediante nuevos
+  DTOs/migraciones en F6.2–F6.12 **sin anticipar entidades inexistentes**.
+  Validación completa al cargar; archivo corrupto, truncado o de versión
+  futura no altera el proyecto activo ni borra el último guardado válido;
+  guardado manual, autosave y recuperación offline en almacenamiento privado
+  con escritura atómica. Se persiste solo la fuente de verdad, nunca
+  derivados. El mecanismo de serialización se evaluará en F6.1 (códec propio
+  versionado frente a `kotlinx.serialization` u otra opción) antes de añadir
+  dependencia; F6.0 no añade ninguna.
+- **Mediciones y BLE (F6.10):** mediciones persistentes con identidad, nivel,
+  origen manual/BLE, fecha/notas y anclas por ID; valores derivados; historial
+  y listado. Cotas actuales conservan `OK`/`ORPHANED`/`INVALID`; Angular,
+  Radial y Diametral se incorporan con anclas explícitas. BLE se integra en
+  `:app` con puerto desacoplado de `:geometry`, con pruebas sin hardware, solo
+  cuando niveles y mediciones estén preparados.
+- **Listados e informes (F6.11):** vistas derivadas de solo lectura por nivel,
+  tipo y material; fórmulas únicas compartidas con exportación; sin copias de
+  cantidades. Listados planificados solo se habilitan con entidad/contrato
+  implementados.
+- **Exportación (F6.12):** LaserPlan exporta **DXF, SVG y PDF**, siempre
+  generados desde el modelo del proyecto y las vistas derivadas/cotas
+  resueltas/listados, **nunca mediante captura de pantalla ni exportación del
+  Canvas Compose**:
+  - **DXF prioritario para intercambio CAD** con AutoCAD y otros programas:
+    ASCII documentado, entidades editables, unidades mm, capas, geometría y
+    cotas; subconjunto de entidades/estilos y limitaciones documentados.
+  - **SVG vectorial complementario** para visualización e intercambio:
+    `viewBox`, grupos por capa/nivel, geometría, textos y estilos, sin
+    scripts ni recursos externos.
+  - **PDF vectorial para documentación e impresión:** hojas por nivel/escala,
+    cajetín, norte/leyenda, estilos por capa/material, símbolos, cotas,
+    etiquetas y anexos de listados; multipágina y determinista.
+  - Los tres formatos deben tener contrato, alcance, limitaciones y pruebas
+    de interoperabilidad documentados (incluida prueba con AutoCAD y otros
+    visores/CAD cuando aplique). No se crea un framework de exportación ni un
+    IR gráfico universal; se comparten solo utilidades puras mínimas y las
+    vistas derivadas existentes.
+  - Antes de añadir dependencias se investigan y comparan alternativas
+    (códec/escritor propio, plataforma Android, bibliotecas) valorando
+    compatibilidad, licencia, mantenimiento, offline, tamaño/R8 y pruebas. La
+    evaluación preliminar está en `docs/PLAN_EDITOR_2D.md` §F6.12.2 y no
+    selecciona dependencia; F6.0 no añade ninguna. DWG nativo, objetos
+    propietarios AutoCAD y edición bidireccional quedan fuera del alcance
+    inicial.
+- **Fases y dependencias:** F6.0 (auditoría/contratos) → F6.1 (persistencia) →
+  F6.2 (niveles) → F6.3 (extensión/capas/materiales) → F6.4 (edición CAD
+  profesional: selección múltiple, transformar, recortar/alargar/desfase,
+  primitivas avanzadas) → F6.5 (puertas/ventanas profesionales) / F6.6
+  (pilares) / F6.7 (suelos) → F6.8 (cubiertas) y F6.9 (escaleras, requiere
+  F6.7) → F6.10 (mediciones/BLE, requiere F6.2–F6.9) → F6.11 (listados e
+  informes, F6.3–F6.10) → F6.12 (DXF/SVG/PDF desde el modelo, F6.1–F6.11).
+  F6.5, F6.6 y F6.7 pueden solaparse tras F6.4 si no comparten archivos
+  críticos.
+- **Criterios transversales:** cada fase cierra con CI oficial verde (tests de
+  `:geometry`/`:app`, lint y APK Debug verificado), pruebas nuevas y de
+  regresión, migraciones probadas (round-trip, corrupción, versión futura),
+  `:geometry` puro y JTS encapsulado, mm internos, transacciones/validación/
+  Undo-Redo, UI honesta/accesible y validación física cuando aplique. No se
+  añaden dependencias sin justificación/aprobación; no se compila localmente
+  como evidencia oficial.
+- **Límites explícitos:** sin 3D implementado, sin BIM completo ni cálculos de
+  ingeniería, sin DWG nativo/edición bidireccional CAD, sin
+  cuentas/nube/colaboración, sin microservicios de dominio ni duplicación
+  geométrica. F5.4 permanece aplazada.
+
+## Persistencia local y ciclo de proyecto (F6.1, rama `raw-union-candidate`)
+- **Rama oficial de desarrollo:** `raw-union-candidate`. `main` permanece
+  intacta en `820b082`; sin merge, tag ni release.
+- **Formato:** JSON estricto propio sin dependencias nuevas, determinista,
+  `format="laserplan-plan"`, `schemaVersion=1`. Metadatos
+  `project{name, savedAtEpochMs, projectId, generation}` y elementos actuales:
+  `vertices`, `walls`, `openings`, `rooms` (con `number`), `circles`/`rectangles`
+  (con `fill` opcional), `points`, `segments` y `dimensions` (anclas tipadas
+  `VERTEX`/`WALL_POINT`/`WALL_FACE`/`OPENING_EDGE`, orientación, offset, tier,
+  chainId, generated). `axis`, `placement`, resoluciones/valores de cota y
+  contornos derivados se recalculan; no se anticipan niveles, materiales,
+  mediciones BLE ni entidades futuras.
+- **DTOs y validación (`:geometry/persistence`):** DTOs independientes del
+  dominio con primitivos/String/List/Boolean; `PlanDtoMapper.toDto/fromDto`
+  valida IDs globales, referencias, enums, anchuras/alturas/finitos,
+  `FloorPlan.validatePlan` (incluye `DimensionValidation` y números de
+  habitación únicos) y rechaza `TestOnlyTopologicalElement`. Se preservan
+  cotas huérfanas válidas del modelo (`ORPHANED`), sin inventar valores.
+  Excepciones: `PlanFormatException`, `PlanValidationException`,
+  `PlanMigrationException`, `PlanUnsupportedVersionException`. Migraciones
+  explícitas contiguas v→v+1 (v1 vigente; test v1→v2 simulado).
+- **Ciclo de proyecto (`:app/project`):**
+  - `AtomicFileStorage`: privado (`filesDir/projects`), temporal + `flush` +
+    `fd.sync()` + `ATOMIC_MOVE` (fallback `REPLACE_EXISTING`) + `fsync` de
+    directorio best-effort; métodos sincronizados; `writeAtomicGuarded` evalúa
+    `AtomicCommitGate` justo antes del rename.
+  - `ProjectRepository`: `project.plan`, `project.plan.bak`,
+    `project.autosave`, métodos sincronizados. Verifica round-trip antes de
+    escribir. Guardado manual publica primero el principal y después actualiza
+    la copia best-effort si el principal previo es válido y de la misma
+    identidad: fallo del principal conserva principal y copia previos; fallo de
+    copia conserva la copia previa y el principal nuevo. Selección de carga por
+    `projectId` + `generation` + timestamp monótono (no solo reloj), ignorando
+    autoguardados de otra identidad; si todo es inválido devuelve `Failure` sin
+    modificar ficheros. Cargar nunca modifica ficheros.
+  - `ProjectTaskScheduler`: producción `AndroidProjectTaskScheduler` (hilo de
+    fondo único FIFO + `Handler` principal). `close()` es ordenado (`shutdown` +
+    espera acotada de 2 s), no descarta tareas aceptadas y rechaza nuevos
+    envíos. Sin E/S ni codificación en el hilo principal.
+  - `EditorViewModel`: repositorio/planificador opcionales (si hay repositorio
+    exige planificador); carga inicial asíncrona bloqueando edición/guardado;
+    autosave por revisión modificada; `SaveProject`/`LoadProject`;
+    `ProjectWriteGuard` invalida generaciones y cancela autosaves antes del
+    commit en disco; `latestAutosave` se libera con `compareAndSet`; fallos de
+    `executeIo` revierten `loadingProject`/`pendingSaveCount`; `onCleared()`
+    solo cierra la publicación UI (`uiClosed`) y deja terminar las escrituras
+    aceptadas; una carga exitosa limpia Undo/Redo, selección, borrador,
+    arrastre, medición, previsualizaciones de habitación/cotas y reenlaza el
+    historial; un fallo no altera estado/modelo activos y reintenta el
+    autosave pendiente. UI: botón Guardar proyecto deshabilitado mientras
+    carga/guarda; `MainActivity` inyecta repositorio y planificador sobre
+    `filesDir/projects` sin permisos nuevos.
+- **Límites conocidos:** fallback `REPLACE_EXISTING` sin atomicidad adicional
+  si el proveedor no soporta `ATOMIC_MOVE`; `fsync` de directorio best-effort;
+  espera de cierre acotada (2 s; las tareas aceptadas continúan hasta
+  terminar); ajustes de vista/zoom no persistidos; sin niveles/capas
+  catálogo/materiales/cotas futuras; validación física Android y evidencias CI
+  oficiales pendientes al registrar esta sección.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

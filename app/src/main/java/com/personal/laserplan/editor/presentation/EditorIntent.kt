@@ -97,4 +97,6 @@ sealed interface EditorIntent {
     data object FitToContent : EditorIntent
     data object Undo : EditorIntent
     data object Redo : EditorIntent
+    data object SaveProject : EditorIntent
+    data object LoadProject : EditorIntent
 }

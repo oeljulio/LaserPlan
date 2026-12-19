@@ -96,7 +96,12 @@ data class EditorUiState(
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val undoLabel: EditorMessage? = null,
-    val redoLabel: EditorMessage? = null
+    val redoLabel: EditorMessage? = null,
+    val projectName: String = "Proyecto",
+    val lastSavedAtEpochMs: Long? = null,
+    val hasUnsavedChanges: Boolean = false,
+    val isLoadingProject: Boolean = false,
+    val isSavingProject: Boolean = false
 ) {
     val isDraftActive: Boolean get() = wallChainStart != null
 

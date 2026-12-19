@@ -337,6 +337,9 @@ fun EditorScreen(
             canRedo = state.canRedo,
             undoLabel = state.undoLabel,
             redoLabel = state.redoLabel,
+            hasUnsavedChanges = state.hasUnsavedChanges,
+            isLoadingProject = state.isLoadingProject,
+            isSavingProject = state.isSavingProject,
             gridEnabled = state.gridEnabled,
             gridMm = state.gridMm,
             orthoEnabled = state.orthoEnabled,
@@ -1122,7 +1125,7 @@ private fun ToolIconButton(
     }
 }
 
-private const val TOP_BAR_CONTROL_COUNT = 8
+private const val TOP_BAR_CONTROL_COUNT = 9
 
 @Composable
 private fun TopBar(
@@ -1130,6 +1133,9 @@ private fun TopBar(
     canRedo: Boolean,
     undoLabel: EditorMessage?,
     redoLabel: EditorMessage?,
+    hasUnsavedChanges: Boolean,
+    isLoadingProject: Boolean,
+    isSavingProject: Boolean,
     gridEnabled: Boolean,
     gridMm: Double,
     orthoEnabled: Boolean,
@@ -1148,6 +1154,12 @@ private fun TopBar(
         stringResource(R.string.action_redo_with_label, editorMessageText(redoLabel))
     } else {
         stringResource(R.string.action_redo)
+    }
+    val saveLabel = when {
+        isSavingProject -> stringResource(R.string.action_saving_project)
+        isLoadingProject -> stringResource(R.string.action_loading_project)
+        hasUnsavedChanges -> stringResource(R.string.action_save_project_unsaved)
+        else -> stringResource(R.string.action_save_project)
     }
     val zoomOutLabel = stringResource(R.string.editor_zoom_out)
     val zoomInLabel = stringResource(R.string.editor_zoom_in)
@@ -1200,6 +1212,13 @@ private fun TopBar(
                 enabled = canRedo,
                 onClick = { onIntent(EditorIntent.Redo) },
                 onLongPress = { tooltip = redoLabelText }
+            )
+            ToolIconButton(
+                symbol = "💾",
+                label = saveLabel,
+                enabled = !isSavingProject && !isLoadingProject,
+                onClick = { onIntent(EditorIntent.SaveProject) },
+                onLongPress = { tooltip = saveLabel }
             )
             Spacer(modifier = Modifier.width(centralGap))
             ToolIconButton(
