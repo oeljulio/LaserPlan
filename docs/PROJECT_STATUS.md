@@ -7,6 +7,7 @@ Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geomet
 Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
 
 Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); F5.0/F5.1 tienen validación funcional física en dispositivo confirmada por el usuario, sin confundirla con mediciones de rendimiento (FPS/frame time/jank) ni pruebas específicas pendientes. Optimización de rendimiento F5.0 publicada en `raw-union-candidate` (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`): CI oficial run `50417964297` `success` (job `155560778924` "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, `unzip -t` y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Pruebas locales diagnósticas: `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0. Validación funcional física en dispositivo confirmada por el usuario; siguen pendientes la medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento.
+F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades) publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`): CI oficial run `50472455910` `success` (job `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto y v2 Android Debug (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `4162595`. Validación física en dispositivo de F5.2.1/F5.2.2 pendiente.
 Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
@@ -501,9 +502,10 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   escalado de fuente y 60 FPS/medición Android real de FPS/frame time/jank;
   dependencias de medición no añadidas.
 - F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad de panel de propiedades)
-  implementados en árbol de trabajo sobre `raw-union-candidate`, sin commit,
-  push ni CI oficial por restricción de publicación; detalle en
-  `docs/PLAN_EDITOR_2D.md` §F5.2 y en el historial de esta sección.
+  publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, CI oficial `50472455910`
+  `success`, artefacto APK ID `17303289722`, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`); validación
+  física en dispositivo pendiente; detalle en `docs/PLAN_EDITOR_2D.md` §F5.2
+  y en el historial de esta sección.
 - F5.2+ restante (bottom sheet 3 estados, háptica, teclado numérico propio/IME,
   orientación/estado transitorio, RTL, corrección de contraste canvas) y F5.4
   no implementados.
@@ -536,12 +538,12 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   pendiente la medición Android real de FPS/frame time (no declarar FPS ni
   F5.0 cerrada en rendimiento).
 
-#### F5.2.1 — GRID, SNAP y ORTO (2026-12-19, árbol de trabajo, sin commit)
+#### F5.2.1 — GRID, SNAP y ORTO (2026-12-19, `raw-union-candidate`, publicado)
 
-- **Estado:** implementado en árbol de trabajo sobre `raw-union-candidate`;
-  `main` intacto en `820b082`; sin commit, push, tag, release ni CI oficial
-  (la restricción Git de esta sesión no autoriza publicar). Verificación local
-  diagnóstica no oficial; CI oficial pendiente de autorización expresa.
+- **Estado:** implementado y publicado en `raw-union-candidate` (commit
+  `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`); `main` intacto en `820b082`; sin merge, tag ni
+  release. CI oficial run `50472455910` `success`; validación física en dispositivo
+  pendiente.
 - **Decisiones y cambios:**
   - `:geometry` incorpora `AngularConstraint` puro (sin Android ni tipos de
     presentación): restringe a los 8 incrementos de 45° (0°…315°) mediante
@@ -583,11 +585,29 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   inconsistente de `snapCandidate` en arrastre de rectángulo/círculo con
   ORTO+grid fuera de eje y se añadieron pruebas de arrastre con snap explícito
   y rectángulo arquitectónico.
+- **Verificación oficial CI y APK (2026-12-19):** CI run `50472455910` `success`
+  (`workflow_dispatch` sobre `raw-union-candidate`, 2026-12-19T09:46:13Z–09:51:23Z;
+  commit verificado `41625959de61c43467ae2e5d53fe0726548b7edc`; job `155736402627` "Build, tests and APK", 5m2s;
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`).
+  URL: https://github.com/oeljulio/LaserPlan/actions/runs/50472455910 · Artefacto
+  `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip
+  `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`, creado 2026-12-19T09:51:20Z, expira
+  2027-01-02T09:51:19Z). Descargado y verificado: `LaserPlan-debug.zip`
+  13.708.439 bytes con SHA-256 coincidente y `unzip -t` correcto;
+  `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto;
+  `aapt2`: paquete `com.personal.laserplan`, versionCode 1, versionName
+  0.1.0, compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36;
+  `apksigner verify`: APK Signature Scheme v2 correcto, firmante único
+  `CN=Android Debug`, certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`; 4 assets
+  `assets/third_party/` presentes. La validación física en dispositivo queda
+  pendiente y el commit documental posterior no fue probado por esta ejecución.
 
-#### F5.2.2 — Visibilidad del panel de propiedades (2026-12-19, árbol de trabajo, sin commit)
+#### F5.2.2 — Visibilidad del panel de propiedades (2026-12-19, `raw-union-candidate`, publicado)
 
-- **Estado:** implementado en árbol de trabajo sobre `raw-union-candidate`;
-  sin commit, push ni CI oficial; verificación local diagnóstica no oficial.
+- **Estado:** implementado y publicado en `raw-union-candidate` (commit
+  `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`); CI oficial run `50472455910` `success`; validación
+  física en dispositivo pendiente.
 - **Decisiones y cambios:**
   - `EditorInteractionPolicy.kt` centraliza `EditorPanelPolicy` pura y
     `EditorPanelKind` (`NONE`, `EXTERIOR_DIMENSION_PREVIEW`, `DRAFT`,
@@ -616,7 +636,8 @@ Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas
   suite combinada local `:geometry:test` 336/336 y
   `:app:testDebugUnitTest` 264/264 correctas; `:app:lintDebug` y
   `:app:assembleDebug` locales correctos (APK diagnóstico no oficial, no
-  publicado); CI oficial pendiente de autorización expresa de publicación.
+  publicado); CI oficial `50472455910` `success` con APK oficial verificado
+  (artefacto `17303289722`, APK SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`).
 
 ### F2 — Relleno opcional de rectángulos y círculos (2026-12-17, rama `raw-union-candidate`)
 

@@ -762,8 +762,16 @@ compatible con AGP y Compose Compiler.
   teclado físico, contraste). El commit documental posterior no fue probado por
   la ejecución CI de `2012e64`.
 - **F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades):**
-  implementados en árbol de trabajo sobre `raw-union-candidate` (sin commit,
-  push ni CI oficial; requiere autorización expresa para publicar).
+  implementados y publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`,
+  base `b00bf89`), con CI oficial run `50472455910` `success` (job
+  `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`,
+  `BUILD SUCCESSFUL in 4m 35s`); artefacto `LaserPlan-debug` ID `17303289722`
+  (API 13.708.439 bytes, digest zip
+  `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256
+  `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto, firma V2 Android Debug
+  (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que
+  registra esta evidencia no fue probado por la ejecución CI de `4162595`.
   F5.2.1: `AngularConstraint` puro en `:geometry` (8 ángulos de 45°, sin acoplar
   a `SnapEngine`), composición ORTO+SNAP con prioridad de snap explícito a
   referencias geométricas, botón ORTO `∠` junto a GRID en la barra superior con
@@ -776,8 +784,10 @@ compatible con AGP y Compose Compiler.
   selección al entrar/salir de herramientas y evita paneles superpuestos.
   Pruebas nuevas en `:geometry` y `:app` (JVM y Robolectric/Compose) y ajuste de
   `DrawingF1Test` a la nueva semántica ORTO sin `ALIGNMENT`. Verificación local
-  diagnóstica no oficial y CI pendiente de autorización de publicación. Sin
-  dependencias nuevas; `:geometry` sin Android; offline conservado.
+  diagnóstica no oficial (`:geometry:test` 336/336, `:app:testDebugUnitTest`
+  264/264, `lintDebug` y `assembleDebug` locales) y CI oficial `50472455910`
+  `success`; validación física en dispositivo pendiente. Sin dependencias
+  nuevas; `:geometry` sin Android; offline conservado.
 - **F5.2+ pendiente y F5.4:** bottom sheet 3 estados, háptica, teclado numérico
   propio/IME, orientación/estado transitorio, RTL y corrección de contraste
   canvas; caché por revisión, culling general, sin allocaciones y lupa. `main`
