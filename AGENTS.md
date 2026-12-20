@@ -670,22 +670,22 @@ compatible con AGP y Compose Compiler.
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
 ## Estado de fases reconocido (actualizado 2026-12-20)
-- **Estado vigente:** `main` = `35faa2668f2d0eb89411ecaf883546ea7d2ea2b5`
-  (`docs: registrar evidencias CI y APK de F6.3`; sincronizada con
-  `origin/main`; evidencia CI oficial y validaciones físicas en
-  `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada hasta completar
-  la aplicación; F6.0 completada y cerrada; F6.1 y F6.2 completadas,
-  publicadas en `main`, verificadas por CI oficial y validadas físicamente por
-  el usuario; **F6.3 completada, publicada en `main`, verificada por CI oficial
-  (run `50651701726`, job `156294505469`, APK `LaserPlan-debug`
-  ID `17376643415`) y validada físicamente por el usuario (cerrada)**;
-  **F6.4 implementada en el árbol de trabajo local sobre `main` (sin commit ni
-  push autorizados), pendiente de CI oficial, verificación de APK y validación
-  física**; F6.5–F6.12 pendientes según dependencias. No se reabren fases
-  cerradas. Evidencia CI oficial de F6.3: run `50651701726` (`success`, commit
-  `28f644220f6006528fc98fdeab3a96778cded4f2`; `:geometry:test`,
-  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`); detalle
-  de ZIP, SHA-256 y expiración en
+- **Estado vigente:** `main` = `16dbec5479400982aacf12418a12bd31c036b410`
+  (`feat(edicion): implementar F6.4 selección múltiple, transformar y
+  modificar`; sincronizada con `origin/main`; evidencia CI oficial y
+  validaciones físicas en `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4
+  aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
+  F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
+  validadas físicamente por el usuario; **F6.3 completada, publicada en `main`,
+  verificada por CI oficial (run `50651701726`, job `156294505469`, APK
+  `LaserPlan-debug` ID `17376643415`) y validada físicamente por el usuario
+  (cerrada)**; **F6.4 publicada en `main` (`16dbec5`), verificada por CI
+  oficial (run `50679102587`, job `156380406603`, APK `LaserPlan-debug`
+  ID `17387054014`) y pendiente únicamente de validación física del usuario;
+  no se declara cerrada**; F6.5–F6.12 pendientes según dependencias. No se
+  reabren fases cerradas. Evidencia CI oficial de F6.3: run `50651701726`
+  (`success`, commit `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de
+  ZIP, SHA-256 y expiración en
   `docs/PROJECT_STATUS.md`. Las secciones fechadas y las referencias a
   `raw-union-candidate`, `f1-f2-candidate` o `f6.1-integration` son registro
   histórico de la línea ya integrada en `main`.
@@ -865,9 +865,9 @@ compatible con AGP y Compose Compiler.
   (gestión de niveles) completada, publicada en `main`, verificada por CI
   oficial y validada físicamente por el usuario**; **F6.3 completada,
   publicada en `main`, verificada por CI oficial y validada físicamente por el
-  usuario (cerrada); F6.4 implementada localmente sobre `main`, pendiente de
-  commit/push autorizados, CI oficial y validación física; F6.5–F6.12
-  pendientes de implementación según dependencias**.
+  usuario (cerrada); F6.4 publicada en `main` (`16dbec5`), verificada por CI
+  oficial y APK Debug verificado, pendiente de validación física del usuario;
+  F6.5–F6.12 pendientes de implementación según dependencias**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
   en `docs/PLAN_EDITOR_2D.md` §F6.
@@ -1244,11 +1244,18 @@ compatible con AGP y Compose Compiler.
   exportación DXF/SVG/PDF (F6.12). Sin dependencias nuevas, sin módulos nuevos,
   `:geometry` independiente de Android y JTS encapsulado.
 
-## Edición CAD F6.4 (implementada localmente, pendiente de CI y validación física)
-- **Estado:** implementación local en el árbol de trabajo de `main` (base
-  `35faa26`), sin commit ni push autorizados; pendiente de CI oficial, APK
-  Debug verificado y validación física del usuario. No se reabren fases
-  cerradas.
+## Edición CAD F6.4 (publicada en `main`, CI y APK verificados; validación física pendiente)
+- **Estado:** publicada en `main` en el commit
+  `16dbec5479400982aacf12418a12bd31c036b410` (`feat(edicion): implementar F6.4
+  selección múltiple, transformar y modificar`), sin tags ni releases.
+  **Verificada por CI oficial (run `50679102587`, `success`, job
+  `156380406603`, `BUILD SUCCESSFUL in 4m 37s`; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`) y APK
+  `LaserPlan-debug` ID `17387054014` verificado; pendiente únicamente de
+  validación física del usuario, por lo que no se declara cerrada.** Auditorías
+  de cierre DeepSeek + Nemotron 3.5 Super VL: **APTO** sin bloqueantes. El
+  commit documental posterior que registra esta evidencia no fue probado por
+  la ejecución CI de `16dbec5`.
 - **Alcance aprobado:** F6.4.1 selección múltiple (`Selection.Multiple` por
   IDs únicos, normalización con snapshot interactivo, submodo Múltiple,
   resaltado de selección, panel de recuento y accesibilidad plural);
@@ -1262,12 +1269,25 @@ compatible con AGP y Compose Compiler.
   transformaciones no representables se rechazan atómicamente; sin borrado
   múltiple, lazo ni auto-resolución de intersecciones; RAW_UNION/JTS, capas,
   materiales, niveles y huecos/cotas se conservan.
-- **Pruebas locales diagnósticas (NO evidencia oficial):**
-  `:geometry:test` **389/389** y `:app:testDebugUnitTest` **387/387**, con
-  nuevas pruebas `CadTransformPlanTest`, `CadModifyPlanTest`, `EditorF64Test`
-  y `EditorF64UiPolicyTest`; `:app:lintDebug` sin errores (11 avisos
-  preexistentes) y `:app:assembleDebug` correcto en local. La evidencia
-  oficial y la validación física están pendientes.
+- **Evidencia CI oficial y APK (2026-12-20):** run `50679102587` (`success`,
+  workflow `LaserPlan Android CI`, push a `main`, 2026-12-20T20:58:48Z –
+  21:04:20Z), job `156380406603` "Build, tests and APK" (5m23s;
+  `BUILD SUCCESSFUL in 4m 37s`; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`; pasos
+  `Run unit tests, lint and build debug APK` y `Upload debug APK` en
+  `success`). Artefacto `LaserPlan-debug` ID `17387054014` (14.156.395 bytes,
+  digest ZIP `sha256:d88be5b1fe594b8171af485305b3afbf57ff3fac38cc6e431488ef7786298e02`,
+  creado 2026-12-20T21:04:16Z, expira 2027-01-03T21:04:15Z; descarga y
+  `unzip -t` correctos). APK `app-debug.apk` 14.893.230 bytes, SHA-256
+  `c5357da66f8f8e1d94511fb64771e3a1df3fe93e8eed8668f82dea5061ea1a2e`,
+  `unzip -t` correcto, paquete `com.personal.laserplan` versión `0.1.0`
+  (`versionCode=1`, compileSdk 37, minSdk 26, targetSdk 36), firma Android
+  Debug APK Signature Scheme v2 (firmante único `C=US, O=Android, CN=Android
+  Debug`, certificado SHA-256
+  `9e9f7e714fea3bc22fa8a27ec5eda0293aecabd30127f59899931b7a8aa3be81`), 4
+  assets `assets/third_party/` presentes. Pruebas locales diagnósticas
+  previas no oficiales: `:geometry:test` 389/389 y
+  `:app:testDebugUnitTest` 387/387. Validación física pendiente.
 
 ## Siguiente trabajo de diseño (no implementado): especificación gráfica arquitectónica previa a F6.5
 - Antes de F6.5 debe definirse la representación gráfica arquitectónica de

@@ -1,65 +1,90 @@
 # LaserPlan — PROJECT STATUS
 
 ## Estado actual
-- **Rama oficial y sincronización:** `main` = `35faa2668f2d0eb89411ecaf883546ea7d2ea2b5`
-  (`docs: registrar evidencias CI y APK de F6.3`), sincronizada con
-  `origin/main` el 2026-12-20. Sin tags ni releases. Las referencias a
-  `raw-union-candidate`, `f1-f2-candidate`, `f6.1-integration` y estados
-  anteriores en secciones fechadas son registro histórico de la línea ya
-  integrada en `main`.
+- **Rama oficial y sincronización:** `main` = `16dbec5479400982aacf12418a12bd31c036b410`
+  (`feat(edicion): implementar F6.4 selección múltiple, transformar y
+  modificar`), sincronizada con `origin/main` el 2026-12-20. Sin tags ni
+  releases. Las referencias a `raw-union-candidate`, `f1-f2-candidate`,
+  `f6.1-integration` y estados anteriores en secciones fechadas son registro
+  histórico de la línea ya integrada en `main`.
 - **Estado de fases:** F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la
   aplicación; F6.0 completada y cerrada (documentación integrada en `8f4d7f5`);
   F6.1 y F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
   validadas físicamente en dispositivo Android por el usuario; **F6.3
   completada, publicada en `main` (`28f6442`), verificada por CI oficial y
   validada físicamente en dispositivo Android por el usuario (cerrada)**;
-  **F6.4 implementada en el árbol de trabajo local sobre `main` (sin commit ni
-  push autorizados), pendiente de CI oficial, verificación de APK Debug y
-  validación física**; F6.5–F6.12 pendientes según dependencias.
-- **Evidencia CI oficial vigente (F6.3):** commit
-  `28f644220f6006528fc98fdeab3a96778cded4f2`, GitHub Actions run
-  **`50651701726`**, conclusión **`success`** (`createdAt`
-  2026-12-20T16:40:40Z, `updatedAt` 16:47:31Z), job **`156294505469`**
-  ("Build, tests and APK", 6m43s): `:geometry:test`,
-  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`
-  (`BUILD SUCCESSFUL in 5m 52s`). Artefacto `LaserPlan-debug` ID
-  **`17376643415`**, ZIP de **14.077.753 bytes**, SHA-256/digest
-  `411e6f07aaa59bb57fddaf1d5c3674b5930eef48cfea4c9efb52b4931ed861d1`,
-  creado 2026-12-20T16:47:26Z, expira **2027-01-03T16:47:24Z**; descarga y
+  **F6.4 publicada en `main` (`16dbec5`), verificada por CI oficial y APK
+  oficial verificado; pendiente de validación física del usuario, por lo que
+  no se declara cerrada**; F6.5–F6.12 pendientes según dependencias.
+- **Evidencia CI oficial vigente (F6.4):** commit
+  `16dbec5479400982aacf12418a12bd31c036b410`, GitHub Actions run
+  **`50679102587`**, conclusión **`success`** (`createdAt`
+  2026-12-20T20:58:48Z, `updatedAt` 2026-12-20T21:04:20Z), job
+  **`156380406603`** ("Build, tests and APK", 5m23s, 20:58:56Z–21:04:19Z):
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` (`BUILD SUCCESSFUL in 4m 37s`), pasos
+  `Run unit tests, lint and build debug APK` y `Upload debug APK` en
+  `success`. Artefacto `LaserPlan-debug` ID **`17387054014`**, ZIP de
+  **14.156.395 bytes**, SHA-256/digest
+  `d88be5b1fe594b8171af485305b3afbf57ff3fac38cc6e431488ef7786298e02`,
+  creado 2026-12-20T21:04:16Z, expira **2027-01-03T21:04:15Z**; descarga y
   `unzip -t` correctos (`app-debug.apk` único). APK `app-debug.apk`
-  **14.797.090 bytes**, SHA-256
-  `82e7564a3de515a163f886ff5667dcd7c03e57c909b6d474a27739888b3ac398`,
+  **14.893.230 bytes**, SHA-256
+  `c5357da66f8f8e1d94511fb64771e3a1df3fe93e8eed8668f82dea5061ea1a2e`,
   `unzip -t` correcto, paquete `com.personal.laserplan` versión `0.1.0`
   (`versionCode=1`, compileSdk 37, minSdk 26, targetSdk 36), firma Android
   Debug APK Signature Scheme v2 (firmante único `C=US, O=Android, CN=Android
   Debug`, certificado SHA-256
-  `3164eaf0cff5a8fbe39a593e289b0f8fdf5456eb170d77a8ab1ef14611be3034`),
-  4 assets `assets/third_party/` presentes. Esta verificación de CI no
-  sustituye la validación física.
+  `9e9f7e714fea3bc22fa8a27ec5eda0293aecabd30127f59899931b7a8aa3be81`),
+  4 assets `assets/third_party/` presentes. El commit documental posterior que
+  registra esta evidencia no fue probado por la ejecución CI de `16dbec5`.
+  Esta verificación de CI no sustituye la validación física.
+- **Evidencia CI oficial histórica (F6.3):** commit
+  `28f644220f6006528fc98fdeab3a96778cded4f2`, run `50651701726` `success`
+  (job `156294505469`, APK `LaserPlan-debug` ID `17376643415`).
 - **Validación física:** F6.1, F6.2 y F6.3 confirmadas en dispositivo Android
   por el usuario; las validaciones físicas de F3.2, F5.0, F5.1, F5.2.1 y
   F5.2.2/F5.2.3 se conservan en sus secciones fechadas. TalkBack no es
   requisito de aceptación.
-- **Pendientes reales:** F6.4 pendiente de autorización de commit/push, CI
-  oficial, APK verificado y validación física; F6.5–F6.12; F5.4 aplazada y
-  requisitos de una futura Release (firma definitiva, revalidación R8/JTS,
-  revisión legal y APK Release firmado con validación física). No hay
+- **Pendientes reales:** validación física de F6.4; F6.5–F6.12; F5.4
+  aplazada y requisitos de una futura Release (firma definitiva, revalidación
+  R8/JTS, revisión legal y APK Release firmado con validación física). No hay
   pendientes funcionales de F3, F4, F6.0, F6.1, F6.2 ni F6.3.
-- **Métricas de código relevantes (árbol local F6.4, base `35faa26`):**
-  **776 pruebas estáticas diagnósticas** (`389` en `:geometry` y `387` en
-  `:app`); la evidencia CI oficial vigente sigue siendo la de F6.3 (754
-  pruebas en `28f6442`).
+- **Métricas de código relevantes (`16dbec5`, verificadas en CI oficial):**
+  **776 pruebas estáticas** (`389` en `:geometry` y `387` en `:app`).
 - **Antecedentes:** los detalles técnicos, auditorías, evidencias CI/APK y
   decisiones históricas de F5.0–F5.2.3, F3, F4, RAW_UNION, navegación y fases
   previas se conservan en las secciones fechadas siguientes y en `## Evidencia CI`.
 
-### F6.4 — Edición CAD: selección múltiple, transformar y modificar (implementación local, pendiente de CI y validación física)
+### F6.4 — Edición CAD: selección múltiple, transformar y modificar (publicada en `main`, pendiente de validación física)
 
-- **Estado:** implementada en el árbol de trabajo local sobre `main`
-  (`35faa26`), sin commit ni push autorizados. **No verificada aún por CI
-  oficial ni validada físicamente**; no se declara cerrada. Persistencia sin
-  cambios (esquema v3), sin dependencias ni módulos nuevos, sin cambios en
-  RAW_UNION/JTS.
+- **Estado:** publicada en `main` en el commit
+  `16dbec5479400982aacf12418a12bd31c036b410` (`feat(edicion): implementar F6.4
+  selección múltiple, transformar y modificar`), sincronizada con
+  `origin/main`; sin tags ni releases. **Verificada por CI oficial y APK
+  oficial verificado; no cerrada hasta la validación física del usuario.**
+  Auditorías de cierre DeepSeek + Nemotron 3.5 Super VL: **APTO** sin
+  bloqueantes. Persistencia sin cambios (esquema v3), sin dependencias ni
+  módulos nuevos, sin cambios en RAW_UNION/JTS.
+- **Evidencia CI oficial:** run **`50679102587`** (`success`, workflow
+  `LaserPlan Android CI`, evento `push` a `main`, 2026-12-20T20:58:48Z –
+  21:04:20Z), job **`156380406603`** "Build, tests and APK" (5m23s,
+  20:58:56Z–21:04:19Z), pasos `Run unit tests, lint and build debug APK` y
+  `Upload debug APK` en `success`; `BUILD SUCCESSFUL in 4m 37s` con
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug`. Artefacto `LaserPlan-debug` ID **`17387054014`**
+  (14.156.395 bytes, digest ZIP
+  `sha256:d88be5b1fe594b8171af485305b3afbf57ff3fac38cc6e431488ef7786298e02`,
+  creado 2026-12-20T21:04:16Z, expira 2027-01-03T21:04:15Z; descarga y
+  `unzip -t` correctos). APK `app-debug.apk` 14.893.230 bytes, SHA-256
+  `c5357da66f8f8e1d94511fb64771e3a1df3fe93e8eed8668f82dea5061ea1a2e`,
+  `unzip -t` correcto, paquete `com.personal.laserplan` versión `0.1.0`
+  (`versionCode=1`, compileSdk 37, minSdk 26, targetSdk 36), firma V2 Android
+  Debug (certificado SHA-256
+  `9e9f7e714fea3bc22fa8a27ec5eda0293aecabd30127f59899931b7a8aa3be81`),
+  4 assets `assets/third_party/` presentes. Nota: el commit documental
+  posterior que registra esta evidencia no fue probado por la ejecución CI de
+  `16dbec5`.
 - **F6.4.1 Selección múltiple:** `Selection.Multiple(ids)` con IDs únicos y
   normalización a simple/`None`; submodo `EditorMode.SELECT_MULTIPLE` en
   catálogo (`Editar → Seleccionar → Múltiple`, `AVAILABLE`); toque alterna
@@ -91,17 +116,15 @@
   `EDIT_TRANSFORM`/`EDIT_MODIFY`, HUD activo, `BackHandler`/Escape y strings
   accesibles. Catálogo actualiza solo estas modalidades a `AVAILABLE`; el resto
   de planificadas permanece `PLANNED`.
-- **Pruebas locales diagnósticas (NO evidencia oficial):** `:geometry:test`
-  **389/389** y `:app:testDebugUnitTest` **387/387** (con `--offline`); nuevas
-  pruebas `CadTransformPlanTest` (7), `CadModifyPlanTest` (8), `EditorF64Test`
-  (5) y `EditorF64UiPolicyTest` (2), más adaptación de `EditorNavigationTest`.
-  `:app:lintDebug` sin errores (11 avisos preexistentes) y
-  `:app:assembleDebug` correcto en local (`app-debug.apk` local de diagnóstico,
-  no artefacto oficial).
-- **Pendiente para cerrar F6.4:** autorización expresa para commit/push, CI
-  oficial verde con `:geometry:test`, `:app:testDebugUnitTest`,
-  `:app:lintDebug`, `:app:assembleDebug` y verificación del APK
-  `LaserPlan-debug` publicado por el workflow; validación física del usuario.
+- **Pruebas:** `:geometry:test` **389/389** y `:app:testDebugUnitTest`
+  **387/387** (verificadas en CI oficial `50679102587`; antes también en local
+  con `--offline`); nuevas pruebas `CadTransformPlanTest` (7),
+  `CadModifyPlanTest` (8), `EditorF64Test` (5) y `EditorF64UiPolicyTest` (2),
+  más adaptación de `EditorNavigationTest`. `:app:lintDebug` sin errores (11
+  avisos preexistentes) y `:app:assembleDebug` correcto en CI oficial.
+- **Pendiente para cerrar F6.4:** validación física del usuario con el APK
+  oficial `LaserPlan-debug` ID `17387054014`; no hay pendientes funcionales ni
+  de CI/APK.
 - **Siguiente trabajo de diseño (no implementado):** especificación gráfica
   arquitectónica previa a F6.5 (representación de paredes, puertas, ventanas,
   pilares, cotas, grosores de línea y jerarquía visual), sin anticipar su
@@ -3098,10 +3121,10 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
-- **F6.4:** implementada localmente en el árbol de trabajo; pendiente de
-  autorización expresa de commit/push, CI oficial verde, verificación del APK
-  Debug publicado y validación física del usuario. Detalle en la sección F6.4
-  del estado actual.
+- **F6.4:** publicada en `main` (`16dbec5`), CI oficial `50679102587` verde y
+  APK `LaserPlan-debug` ID `17387054014` verificado; **pendiente únicamente de
+  validación física del usuario**, por lo que no se declara cerrada. Detalle en
+  la sección F6.4 del estado actual.
 - **F6.5–F6.12:** pendientes de implementación según dependencias y contratos
   de `docs/PLAN_EDITOR_2D.md` §F6. F6.0, F6.1, F6.2 y F6.3 están completadas y
   cerradas; F3, F4 y F5.2.3 no están pendientes y no se reabren.
@@ -3125,6 +3148,7 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   reabrir fases cerradas.
 - **Evidencia histórica resuelta:** RAW_UNION, F1/F2, F3, F4, F5.0–F5.2.3,
   F6.0, F6.1, F6.2 y F6.3 están integrados/publicados/verificados según corresponda;
+  F6.4 está publicada y verificada por CI/APK, pendiente de validación física;
   sus evidencias CI/APK se conservan en las secciones fechadas y en
   `## Evidencia CI`.
 
