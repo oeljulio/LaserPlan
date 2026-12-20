@@ -13,8 +13,10 @@ import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LayerElement
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomFaceCandidate
 import com.personal.laserplan.geometry.RoomListing
@@ -106,9 +108,14 @@ data class EditorUiState(
     val levels: List<LevelElement> = listOf(LevelElement.DEFAULT),
     /** Nivel activo del editor; el 2D filtra por él. */
     val activeLevelId: LevelId = LevelId.DEFAULT,
+    /** Catálogo de capas del proyecto ordenado de forma determinista. */
+    val layers: List<LayerElement> = listOf(LayerElement.DEFAULT),
+    /** Catálogo de materiales del proyecto ordenado de forma determinista. */
+    val materials: List<MaterialElement> = emptyList(),
     /**
-     * Snapshot de solo lectura del nivel activo. La UI, hit-test y snapping
-     * consumen únicamente este snapshot filtrado.
+     * Snapshot de solo lectura visible del nivel activo (excluye elementos
+     * ocultos y los de capas ocultas). Hit-test y snapping aplican además la
+     * política de bloqueo de capa.
      */
     val planSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
     val planRevision: Long = 0L,

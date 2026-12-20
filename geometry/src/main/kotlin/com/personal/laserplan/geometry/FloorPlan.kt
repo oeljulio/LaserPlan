@@ -659,6 +659,11 @@ object FloorPlan {
     ): GeometryId {
         val wall = model.get(wallId) as? WallElement
             ?: throw ElementNotFoundException(wallId)
+        if (ElementStylePolicy.isEffectivelyLocked(wall, model.snapshotLayers())) {
+            throw InvalidGeometryException(
+                "No se puede añadir un hueco a la pared $wallId: su capa ${wall.layerId} está bloqueada"
+            )
+        }
 
         if (offsetFromStartMm < 0 || !offsetFromStartMm.isFinite()) {
             throw InvalidGeometryException("El offset debe ser no negativo y finito: $offsetFromStartMm mm")
@@ -1263,6 +1268,33 @@ object FloorPlan {
                 )
             }
         }
+        validatePlan(elements)
+    }
+
+    /**
+     * Validación completa incluyendo catálogos de niveles, capas y materiales
+     * y todas sus referencias. Es la ruta autoritativa de transacciones y
+     * persistencia.
+     */
+    fun validatePlan(
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>,
+        layers: Map<LayerId, LayerElement>,
+        materials: Map<MaterialId, MaterialElement>
+    ) {
+        LevelPlan.validateLevels(levels)
+        LayerPlan.validateLayers(layers)
+        MaterialPlan.validateMaterials(materials)
+        for ((id, element) in elements) {
+            if (!levels.containsKey(element.levelId)) {
+                throw TransactionException(
+                    "Elemento $id: referencia a nivel inexistente ${element.levelId}"
+                )
+            }
+        }
+        LevelPlan.validateElementLevelReferences(elements, levels)
+        LayerPlan.validateElementLayerReferences(elements, layers)
+        MaterialPlan.validateElementMaterialReferences(elements, materials)
         validatePlan(elements)
     }
 

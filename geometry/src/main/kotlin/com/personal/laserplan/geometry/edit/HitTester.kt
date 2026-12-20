@@ -48,6 +48,7 @@ object HitTester {
         var bestId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is VertexElement) continue
             val distance = element.position.distanceTo(point)
             if (distance <= toleranceMm &&
@@ -100,6 +101,7 @@ object HitTester {
         // El desempate histórico es por ID menor, independiente del orden del mapa.
         var exactId: GeometryId? = null
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is WallElement) continue
             val outline = joinGeometry.outlineFor(element.id)
             val matches = if (outline != null && outline.polygons.isNotEmpty()) {
@@ -122,6 +124,7 @@ object HitTester {
         var bestWallId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is WallElement) continue
             val outline = joinGeometry.outlineFor(element.id)
             val distance = if (outline != null && outline.polygons.isNotEmpty()) {
@@ -166,6 +169,7 @@ object HitTester {
         var bestId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is CircleElement) continue
             val centerDistance = element.center.distanceTo(point)
             if (centerDistance > element.radiusMm + toleranceMm) continue
@@ -200,6 +204,7 @@ object HitTester {
         var bestId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is SegmentElement) continue
             val distance = PlanGeometry.distancePointToSegment(point, element.segment)
             if (distance <= toleranceMm &&
@@ -233,6 +238,7 @@ object HitTester {
     ): GeometryHit.Rectangle? {
         var bestId: GeometryId? = null
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is RectangleElement) continue
             val matches = point.x >= element.minX - toleranceMm &&
                 point.x <= element.maxX + toleranceMm &&
@@ -266,6 +272,7 @@ object HitTester {
         var bestId: GeometryId? = null
         var bestDistance = Double.POSITIVE_INFINITY
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is WallOpeningElement) continue
             val dist = PlanGeometry.distancePointToSegment(point, element.placement)
             if (dist <= toleranceMm &&
@@ -303,6 +310,7 @@ object HitTester {
         var bestDistance = Double.POSITIVE_INFINITY
 
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is DimensionElement) continue
             val resolution = DimensionResolver.resolveDimension(element, elements)
             if (resolution.status != DimensionResolutionStatus.OK) continue
@@ -343,6 +351,7 @@ object HitTester {
         toleranceMm: Double
     ): GeometryHit.Room? {
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is RoomElement) continue
             if (isWithinPolygon(element.outline, point, toleranceMm)) {
                 return GeometryHit.Room(element.id)

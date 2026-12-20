@@ -32,7 +32,9 @@ data class WallOpeningElement(
     val placement: Segment,
     override val layerId: LayerId? = null,
     override val visible: Boolean = true,
-    override val levelId: LevelId = LevelId.DEFAULT
+    override val levelId: LevelId = LevelId.DEFAULT,
+    /** Material arquitectónico opcional; null significa sin material. */
+    val materialId: MaterialId? = null
 ) : GeometryElement(id, layerId, visible, levelId) {
 
     init {

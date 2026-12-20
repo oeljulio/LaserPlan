@@ -27,6 +27,7 @@ import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallFaceRef
 import com.personal.laserplan.geometry.WallOpeningElement
 import com.personal.laserplan.geometry.WallPointRef
+import com.personal.laserplan.geometry.ensureTestLayer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -88,7 +89,11 @@ class PlanPersistenceTest {
 
     private fun complexPlan(): GeometryModel {
         val model = GeometryModel()
-        val layerMuros = LayerId("Muros")
+        val layerMuros = model.ensureTestLayer(LayerId("Muros"))
+        model.ensureTestLayer(LayerId("Tabiques"))
+        model.ensureTestLayer(LayerId("Huecos"))
+        model.ensureTestLayer(LayerId("Pilares"))
+        model.ensureTestLayer(LayerId("Auxiliares"))
         // Dos habitaciones adyacentes que comparten una pared.
         FloorPlan.createRectangle(
             model,
@@ -510,19 +515,19 @@ class PlanPersistenceTest {
             migrated.levels
         )
         val future = assertFailsWith<PlanUnsupportedVersionException> {
-            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":2", "\"schemaVersion\":3"))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":3", "\"schemaVersion\":4"))
         }
-        assertEquals(3, future.foundVersion)
+        assertEquals(4, future.foundVersion)
         assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, future.supportedVersion)
 
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":2", "\"schemaVersion\":0"))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":3", "\"schemaVersion\":0"))
         }
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":2", "\"schemaVersion\":\"2\""))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":3", "\"schemaVersion\":\"3\""))
         }
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(currentJson.replace(",\"schemaVersion\":2", ""))
+            PlanPersistence.decode(currentJson.replace(",\"schemaVersion\":3", ""))
         }
     }
 
@@ -533,8 +538,9 @@ class PlanPersistenceTest {
         val legacyV1 = simpleJson()
         val migrated = PlanPersistence.decode(legacyV1)
         assertEquals(1, migrated.sourceSchemaVersion)
-        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, 2)
+        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, 3)
         assertEquals(mapOf(com.personal.laserplan.geometry.LevelId.DEFAULT to com.personal.laserplan.geometry.LevelElement.DEFAULT), migrated.levels)
+        assertEquals(mapOf(com.personal.laserplan.geometry.LayerId.DEFAULT to com.personal.laserplan.geometry.LayerElement.DEFAULT), migrated.layers)
         assertTrue(migrated.elements.values.all {
             it.levelId == com.personal.laserplan.geometry.LevelId.DEFAULT
         })

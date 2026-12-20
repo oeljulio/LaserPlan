@@ -25,8 +25,17 @@ import com.personal.laserplan.editor.application.UpdateDimensionOffsetUseCase
 import com.personal.laserplan.editor.application.UpdateDimensionTierUseCase
 import com.personal.laserplan.editor.application.UpdateLevelUseCase
 import com.personal.laserplan.editor.application.CreateGeometricRectangleUseCase
+import com.personal.laserplan.editor.application.CreateLayerUseCase
 import com.personal.laserplan.editor.application.CreateLevelUseCase
+import com.personal.laserplan.editor.application.CreateMaterialUseCase
 import com.personal.laserplan.editor.application.CreateRectangleUseCase
+import com.personal.laserplan.editor.application.DeleteLayerUseCase
+import com.personal.laserplan.editor.application.DeleteMaterialUseCase
+import com.personal.laserplan.editor.application.SetElementLayerUseCase
+import com.personal.laserplan.editor.application.SetElementMaterialUseCase
+import com.personal.laserplan.editor.application.SetElementVisibilityUseCase
+import com.personal.laserplan.editor.application.UpdateLayerUseCase
+import com.personal.laserplan.editor.application.UpdateMaterialUseCase
 import com.personal.laserplan.editor.application.CreateSegmentUseCase
 import com.personal.laserplan.editor.application.CreateRoomFromPointUseCase
 import com.personal.laserplan.editor.application.CreateWallBetweenUseCase
@@ -68,6 +77,7 @@ import com.personal.laserplan.geometry.DimensionPlanner
 import com.personal.laserplan.geometry.DimensionResolutionStatus
 import com.personal.laserplan.geometry.DimensionResolver
 import com.personal.laserplan.geometry.DimensionValidation
+import com.personal.laserplan.geometry.ElementStylePolicy
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
@@ -75,8 +85,13 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.InvalidGeometryException
+import com.personal.laserplan.geometry.LayerElement
+import com.personal.laserplan.geometry.LayerId
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
+import com.personal.laserplan.geometry.MaterialPattern
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -204,6 +219,15 @@ class EditorViewModel(
     private val updateLevelUseCase = UpdateLevelUseCase(model, recorder)
     private val reorderLevelUseCase = ReorderLevelUseCase(model, recorder)
     private val deleteLevelUseCase = DeleteLevelUseCase(model, recorder)
+    private val createLayerUseCase = CreateLayerUseCase(model, recorder)
+    private val updateLayerUseCase = UpdateLayerUseCase(model, recorder)
+    private val deleteLayerUseCase = DeleteLayerUseCase(model, recorder)
+    private val createMaterialUseCase = CreateMaterialUseCase(model, recorder)
+    private val updateMaterialUseCase = UpdateMaterialUseCase(model, recorder)
+    private val deleteMaterialUseCase = DeleteMaterialUseCase(model, recorder)
+    private val setElementLayerUseCase = SetElementLayerUseCase(model, recorder)
+    private val setElementVisibilityUseCase = SetElementVisibilityUseCase(model, recorder)
+    private val setElementMaterialUseCase = SetElementMaterialUseCase(model, recorder)
     private val undoUseCase = UndoUseCase(history)
     private val redoUseCase = RedoUseCase(history)
     private val initialWallJoin = requireNotNull(
@@ -213,10 +237,16 @@ class EditorViewModel(
     }
 
     private val initialLevels: List<LevelElement> = model.allLevels()
+    private val initialLayers: List<LayerElement> = model.allLayers()
+    private val initialMaterials: List<MaterialElement> = model.allMaterials()
+    private val initialLayerMap: Map<LayerId, LayerElement> = model.snapshotLayers()
     private val initialActiveLevelId: LevelId =
         initialLevels.firstOrNull()?.id ?: LevelId.DEFAULT
     private val initialActiveSnapshot: Map<GeometryId, GeometryElement> =
-        filterElementsByLevel(initialWallJoin.snapshot, initialActiveLevelId)
+        ElementStylePolicy.visibleElements(
+            filterElementsByLevel(initialWallJoin.snapshot, initialActiveLevelId),
+            initialLayerMap
+        )
     private val initialActiveJoinResult =
         if (initialActiveSnapshot.size == initialWallJoin.snapshot.size) {
             initialWallJoin.result
@@ -232,6 +262,8 @@ class EditorViewModel(
         EditorUiState(
             levels = initialLevels,
             activeLevelId = initialActiveLevelId,
+            layers = initialLayers,
+            materials = initialMaterials,
             roomListings = FloorPlan.roomListings(initialActiveSnapshot),
             unresolvedDimensionIds = DimensionValidation.unresolvedIds(initialActiveSnapshot),
             planSnapshot = initialActiveSnapshot,
@@ -369,6 +401,45 @@ class EditorViewModel(
                 )
                 is EditorIntent.ReorderLevel -> reorderLevel(intent.levelId, intent.newIndex)
                 is EditorIntent.DeleteLevel -> deleteLevel(intent.levelId)
+                is EditorIntent.CreateLayer -> createLayer(
+                    intent.name,
+                    intent.colorArgb,
+                    intent.lineWidthMm,
+                    intent.printEnabled
+                )
+                is EditorIntent.UpdateLayer -> updateLayer(intent)
+                is EditorIntent.SetLayerVisibility -> setLayerVisibility(
+                    intent.layerId,
+                    intent.visible
+                )
+                is EditorIntent.SetLayerLocked -> setLayerLocked(intent.layerId, intent.locked)
+                is EditorIntent.DeleteLayer -> deleteLayer(intent.layerId)
+                is EditorIntent.CreateMaterial -> createMaterial(
+                    intent.name,
+                    intent.category,
+                    intent.colorArgb,
+                    intent.pattern
+                )
+                is EditorIntent.UpdateMaterial -> updateMaterial(
+                    intent.materialId,
+                    intent.name,
+                    intent.category,
+                    intent.colorArgb,
+                    intent.pattern
+                )
+                is EditorIntent.DeleteMaterial -> deleteMaterial(intent.materialId)
+                is EditorIntent.SetElementLayer -> setElementLayer(
+                    intent.elementId,
+                    intent.layerId
+                )
+                is EditorIntent.SetElementVisibility -> setElementVisibility(
+                    intent.elementId,
+                    intent.visible
+                )
+                is EditorIntent.SetElementMaterial -> setElementMaterial(
+                    intent.elementId,
+                    intent.materialId
+                )
             }
         } catch (e: Exception) {
             val error = EditorErrorMessages.fromThrowable(e)
@@ -406,6 +477,10 @@ class EditorViewModel(
         }
         val fullSnapshot = joined.snapshot
         val modelLevels = model.allLevels()
+        val modelLayers = model.allLayers()
+        val modelMaterials = model.allMaterials()
+        val layerMap = model.snapshotLayers()
+        val materialMap = model.snapshotMaterials()
         val base = transform(_uiState.value)
         val normalizedBase = if (base.errorMessage == null) {
             base.copy(errorDetail = null)
@@ -415,13 +490,21 @@ class EditorViewModel(
         val activeLevel = modelLevels.firstOrNull { it.id == normalizedBase.activeLevelId }
             ?: modelLevels.firstOrNull()
             ?: LevelElement.DEFAULT
-        val activeSnapshot = filterElementsByLevel(fullSnapshot, activeLevel.id)
+        val activeLevelSnapshot = filterElementsByLevel(fullSnapshot, activeLevel.id)
+        val activeSnapshot = ElementStylePolicy.visibleElements(activeLevelSnapshot, layerMap)
         val activeJoinResult = if (activeSnapshot.size == fullSnapshot.size) {
             joined.result
         } else {
             wallJoinCache.resolve(activeSnapshot, joined.revision, activeLevel.id.value)
         }
-        val normalizedSelection = normalizeSelection(normalizedBase.selection, activeSnapshot)
+        val interactiveSnapshot = ElementStylePolicy.interactiveElements(
+            activeSnapshot,
+            layerMap
+        )
+        val normalizedSelection = normalizeSelection(
+            normalizedBase.selection,
+            interactiveSnapshot
+        )
         val revisionChanged = normalizedBase.planRevision != joined.revision
         val hasUnsaved = if (revisionChanged && hasPersistence) true else normalizedBase.hasUnsavedChanges
         val hasUncommitted = if (revisionChanged && hasPersistence) {
@@ -432,6 +515,8 @@ class EditorViewModel(
         _uiState.value = normalizedBase.copy(
             levels = modelLevels,
             activeLevelId = activeLevel.id,
+            layers = modelLayers,
+            materials = modelMaterials,
             selection = normalizedSelection,
             roomListings = FloorPlan.roomListings(activeSnapshot),
             unresolvedDimensionIds = DimensionValidation.unresolvedIds(activeSnapshot),
@@ -452,6 +537,8 @@ class EditorViewModel(
                 normalizedBase.projectName,
                 fullSnapshot,
                 model.snapshotLevels(),
+                layerMap,
+                materialMap,
                 joined.revision
             )
         }
@@ -603,6 +690,8 @@ class EditorViewModel(
         val oldProjectName = state.projectName
         val oldElements = if (saveCurrent) model.snapshot() else emptyMap()
         val oldLevels = if (saveCurrent) model.snapshotLevels() else emptyMap()
+        val oldLayers = if (saveCurrent) model.snapshotLayers() else emptyMap()
+        val oldMaterials = if (saveCurrent) model.snapshotMaterials() else emptyMap()
         val oldRevision = model.currentRevision()
         val requestSubstitution = substitutionGeneration.get()
 
@@ -628,6 +717,8 @@ class EditorViewModel(
                     oldProjectName = oldProjectName,
                     oldElements = oldElements,
                     oldLevels = oldLevels,
+                    oldLayers = oldLayers,
+                    oldMaterials = oldMaterials,
                     oldRevision = oldRevision
                 )
                 if (uiClosed) return@executeIo
@@ -665,6 +756,8 @@ class EditorViewModel(
         oldProjectName: String,
         oldElements: Map<GeometryId, GeometryElement>,
         oldLevels: Map<LevelId, LevelElement>,
+        oldLayers: Map<LayerId, LayerElement>,
+        oldMaterials: Map<MaterialId, MaterialElement>,
         oldRevision: Long
     ): ProjectSwitchOutcome {
         var savedOld: SavedOldState? = null
@@ -682,7 +775,9 @@ class EditorViewModel(
                     projectName = oldProjectName,
                     elements = oldElements,
                     projectId = oldProjectId,
-                    levels = oldLevels
+                    levels = oldLevels,
+                    layers = oldLayers,
+                    materials = oldMaterials
                 )
                 savedOld = SavedOldState(
                     revision = oldRevision,
@@ -788,7 +883,12 @@ class EditorViewModel(
             is ProjectSwitchOutcome.OpenSuccess -> {
                 val result = outcome.result
                 try {
-                    replaceModelState(result.plan.elements, result.plan.levels)
+                    replaceModelState(
+                        result.plan.elements,
+                        result.plan.levels,
+                        result.plan.layers,
+                        result.plan.materials
+                    )
                 } catch (e: Exception) {
                     applyProjectSwitchFailure(
                         message = EditorMessage(R.string.error_project_apply_failed),
@@ -814,7 +914,9 @@ class EditorViewModel(
                 try {
                     replaceModelState(
                         emptyMap(),
-                        mapOf(LevelId.DEFAULT to LevelElement.DEFAULT)
+                        mapOf(LevelId.DEFAULT to LevelElement.DEFAULT),
+                        mapOf(LayerId.DEFAULT to LayerElement.DEFAULT),
+                        emptyMap()
                     )
                 } catch (e: Exception) {
                     applyProjectSwitchFailure(
@@ -912,8 +1014,14 @@ class EditorViewModel(
             result = wallJoinCache.resolve(snapshot, revision)
         )
         val levels = model.allLevels()
+        val layers = model.allLayers()
+        val materials = model.allMaterials()
+        val layerMap = model.snapshotLayers()
         val activeLevel = levels.firstOrNull() ?: LevelElement.DEFAULT
-        val activeSnapshot = filterElementsByLevel(joined.snapshot, activeLevel.id)
+        val activeSnapshot = ElementStylePolicy.visibleElements(
+            filterElementsByLevel(joined.snapshot, activeLevel.id),
+            layerMap
+        )
         val activeJoinResult = if (activeSnapshot.size == joined.snapshot.size) {
             joined.result
         } else {
@@ -930,6 +1038,8 @@ class EditorViewModel(
         _uiState.value = base.copy(
             levels = levels,
             activeLevelId = activeLevel.id,
+            layers = layers,
+            materials = materials,
             selection = Selection.None,
             roomListings = FloorPlan.roomListings(activeSnapshot),
             unresolvedDimensionIds = DimensionValidation.unresolvedIds(activeSnapshot),
@@ -977,6 +1087,8 @@ class EditorViewModel(
             projectName = current.projectName,
             elements = model.snapshot(),
             levels = model.snapshotLevels(),
+            layers = model.snapshotLayers(),
+            materials = model.snapshotMaterials(),
             revision = model.currentRevision()
         )
         pendingSaveCount += 1
@@ -991,7 +1103,9 @@ class EditorViewModel(
                             projectName = request.projectName,
                             elements = request.elements,
                             projectId = request.projectId,
-                            levels = request.levels
+                            levels = request.levels,
+                            layers = request.layers,
+                            materials = request.materials
                         )
                     )
                 } catch (e: Exception) {
@@ -1020,7 +1134,14 @@ class EditorViewModel(
         if (state.isHomeVisible || activeRepository == null) return
         val revision = model.currentRevision()
         if (state.hasUnsavedChanges && persistedRevision != revision) {
-            scheduleAutosave(state.projectName, model.snapshot(), model.snapshotLevels(), revision)
+            scheduleAutosave(
+                state.projectName,
+                model.snapshot(),
+                model.snapshotLevels(),
+                model.snapshotLayers(),
+                model.snapshotMaterials(),
+                revision
+            )
         }
     }
 
@@ -1028,6 +1149,8 @@ class EditorViewModel(
         projectName: String,
         elements: Map<GeometryId, GeometryElement>,
         levels: Map<LevelId, LevelElement>,
+        layers: Map<LayerId, LayerElement>,
+        materials: Map<MaterialId, MaterialElement>,
         revision: Long
     ) {
         val repository = activeRepository ?: return
@@ -1040,6 +1163,8 @@ class EditorViewModel(
             projectName = projectName,
             elements = elements,
             levels = levels,
+            layers = layers,
+            materials = materials,
             revision = revision
         )
         latestAutosave.set(request)
@@ -1062,7 +1187,9 @@ class EditorViewModel(
                             elements = request.elements,
                             projectId = request.projectId,
                             commitGate = gate,
-                            levels = request.levels
+                            levels = request.levels,
+                            layers = request.layers,
+                            materials = request.materials
                         )
                     )
                 } catch (e: Exception) {
@@ -1250,10 +1377,14 @@ class EditorViewModel(
 
     private fun replaceModelState(
         elements: Map<GeometryId, GeometryElement>,
-        levels: Map<LevelId, LevelElement>
+        levels: Map<LevelId, LevelElement>,
+        layers: Map<LayerId, LayerElement>,
+        materials: Map<MaterialId, MaterialElement>
     ) {
         val currentElements = model.snapshot()
         val currentLevels = model.snapshotLevels()
+        val currentLayers = model.snapshotLayers()
+        val currentMaterials = model.snapshotMaterials()
         val tx = model.beginTransaction()
         try {
             for (id in currentElements.keys) {
@@ -1276,6 +1407,27 @@ class EditorViewModel(
                     tx.applyLevelChange(level)
                 }
             }
+            for (id in currentLayers.keys) {
+                if (!layers.containsKey(id)) {
+                    tx.applyLayerRemoval(id)
+                }
+            }
+            for ((id, layer) in layers) {
+                if (currentLayers[id] != layer) {
+                    tx.applyLayerChange(layer)
+                }
+            }
+            for (id in currentMaterials.keys) {
+                if (!materials.containsKey(id)) {
+                    tx.applyMaterialRemoval(id)
+                }
+            }
+            for ((id, material) in materials) {
+                if (currentMaterials[id] != material) {
+                    tx.applyMaterialChange(material)
+                }
+            }
+            tx.allowLockedLayerMutationsForProjectLoad()
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
         } catch (e: Exception) {
@@ -1355,7 +1507,7 @@ class EditorViewModel(
         } else {
             EditorToolCatalog.categoryForMode(mode) ?: current.selectedCategory
         }
-        val normalizedSelection = normalizeSelection(current.selection, current.planSnapshot)
+        val normalizedSelection = normalizeSelection(current.selection, current.interactiveSnapshot())
         if (mode != EditorMode.SELECT) {
             if (current.mode == EditorMode.SELECT || normalizedSelection != Selection.None) {
                 selectionBeforeTool = normalizedSelection
@@ -1365,7 +1517,7 @@ class EditorViewModel(
             if (normalizedSelection != Selection.None) {
                 normalizedSelection
             } else {
-                normalizeSelection(selectionBeforeTool, current.planSnapshot)
+                normalizeSelection(selectionBeforeTool, current.interactiveSnapshot())
             }
         } else {
             Selection.None
@@ -1512,14 +1664,14 @@ class EditorViewModel(
                 val closingSameListing = current.selectedListingToolId == modalityId
                 val currentSelection = normalizeSelection(
                     current.selection,
-                    current.planSnapshot
+                    current.interactiveSnapshot()
                 )
                 val restoredSelection = if (current.mode == EditorMode.SELECT) {
                     currentSelection
                 } else if (currentSelection != Selection.None) {
                     currentSelection
                 } else {
-                    normalizeSelection(selectionBeforeTool, current.planSnapshot)
+                    normalizeSelection(selectionBeforeTool, current.interactiveSnapshot())
                 }
                 selectionBeforeTool = Selection.None
                 update {
@@ -1560,11 +1712,11 @@ class EditorViewModel(
      */
     private fun activateDirectSelection(category: ToolCategory) {
         val current = _uiState.value
-        val currentSelection = normalizeSelection(current.selection, current.planSnapshot)
+        val currentSelection = normalizeSelection(current.selection, current.interactiveSnapshot())
         val validSelection = if (currentSelection != Selection.None) {
             currentSelection
         } else {
-            normalizeSelection(selectionBeforeTool, current.planSnapshot)
+            normalizeSelection(selectionBeforeTool, current.interactiveSnapshot())
         }
         selectionBeforeTool = Selection.None
         update {
@@ -1608,12 +1760,12 @@ class EditorViewModel(
         val leavingCanvasTool = current.mode != EditorMode.SELECT
         val category = current.selectedCategory
             ?: if (leavingCanvasTool) EditorToolCatalog.categoryForMode(current.mode) else null
-        val validSelection = normalizeSelection(current.selection, current.planSnapshot)
+        val validSelection = normalizeSelection(current.selection, current.interactiveSnapshot())
         val restoredSelection = if (leavingCanvasTool) {
             if (validSelection != Selection.None) {
                 validSelection
             } else {
-                normalizeSelection(selectionBeforeTool, current.planSnapshot)
+                normalizeSelection(selectionBeforeTool, current.interactiveSnapshot())
             }
         } else {
             validSelection
@@ -1683,12 +1835,20 @@ class EditorViewModel(
      */
     private fun currentElements(
         state: EditorUiState
-    ): Map<GeometryId, GeometryElement> =
-        if (model.currentRevision() == state.planRevision) {
+    ): Map<GeometryId, GeometryElement> {
+        val sameRevision = model.currentRevision() == state.planRevision
+        val base = if (sameRevision) {
             state.planSnapshot
         } else {
             filterElementsByLevel(model.snapshot(), state.activeLevelId)
         }
+        val layerMap = if (sameRevision) {
+            state.layers.associateBy { it.id }
+        } else {
+            model.snapshotLayers()
+        }
+        return ElementStylePolicy.interactiveElements(base, layerMap)
+    }
 
     private fun snapAt(world: Point2D, reference: Point2D?): SnapResult {
         val current = _uiState.value
@@ -3389,6 +3549,162 @@ class EditorViewModel(
         }
     }
 
+    // ============================================
+    // Gestión de capas y materiales
+    // ============================================
+
+    private fun createLayer(
+        name: String,
+        colorArgb: Long,
+        lineWidthMm: Double,
+        printEnabled: Boolean
+    ) {
+        createLayerUseCase(name, colorArgb, lineWidthMm, printEnabled)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_layer_created),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun updateLayer(intent: EditorIntent.UpdateLayer) {
+        updateLayerUseCase(
+            layerId = intent.layerId,
+            name = intent.name,
+            colorArgb = intent.colorArgb,
+            lineWidthMm = intent.lineWidthMm,
+            printEnabled = intent.printEnabled,
+            visible = intent.visible,
+            locked = intent.locked
+        )
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_layer_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun setLayerVisibility(layerId: LayerId, visible: Boolean) {
+        val layer = model.getLayer(layerId)
+        updateLayerUseCase(
+            layerId = layerId,
+            name = layer.name,
+            colorArgb = layer.colorArgb,
+            lineWidthMm = layer.lineWidthMm,
+            printEnabled = layer.printEnabled,
+            visible = visible,
+            locked = layer.locked
+        )
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_layer_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun setLayerLocked(layerId: LayerId, locked: Boolean) {
+        val layer = model.getLayer(layerId)
+        updateLayerUseCase(
+            layerId = layerId,
+            name = layer.name,
+            colorArgb = layer.colorArgb,
+            lineWidthMm = layer.lineWidthMm,
+            printEnabled = layer.printEnabled,
+            visible = layer.visible,
+            locked = locked
+        )
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_layer_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun deleteLayer(layerId: LayerId) {
+        deleteLayerUseCase(layerId)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_layer_deleted),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun createMaterial(
+        name: String,
+        category: String,
+        colorArgb: Long,
+        pattern: MaterialPattern
+    ) {
+        createMaterialUseCase(name, category, colorArgb, pattern)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_material_created),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun updateMaterial(
+        materialId: MaterialId,
+        name: String,
+        category: String,
+        colorArgb: Long,
+        pattern: MaterialPattern
+    ) {
+        updateMaterialUseCase(materialId, name, category, colorArgb, pattern)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_material_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun deleteMaterial(materialId: MaterialId) {
+        deleteMaterialUseCase(materialId)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_material_deleted),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun setElementLayer(elementId: GeometryId, layerId: LayerId?) {
+        setElementLayerUseCase(elementId, layerId)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_layer_assignment_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun setElementVisibility(elementId: GeometryId, visible: Boolean) {
+        setElementVisibilityUseCase(elementId, visible)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_element_visibility_updated),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun setElementMaterial(elementId: GeometryId, materialId: MaterialId?) {
+        setElementMaterialUseCase(elementId, materialId)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_material_assignment_updated),
+                errorMessage = null
+            )
+        }
+    }
+
 }
 
 private data class SavedOldState(
@@ -3428,6 +3744,8 @@ private data class AutosaveRequest(
     val projectName: String,
     val elements: Map<GeometryId, GeometryElement>,
     val levels: Map<LevelId, LevelElement>,
+    val layers: Map<LayerId, LayerElement>,
+    val materials: Map<MaterialId, MaterialElement>,
     val revision: Long
 )
 
@@ -3437,8 +3755,16 @@ private data class SaveRequest(
     val projectName: String,
     val elements: Map<GeometryId, GeometryElement>,
     val levels: Map<LevelId, LevelElement>,
+    val layers: Map<LayerId, LayerElement>,
+    val materials: Map<MaterialId, MaterialElement>,
     val revision: Long
 )
+
+private fun EditorUiState.interactiveSnapshot(): Map<GeometryId, GeometryElement> =
+    ElementStylePolicy.interactiveElements(
+        planSnapshot,
+        layers.associateBy { it.id }
+    )
 
 private fun EditorUiState.clearedDraft(): EditorUiState = copy(
     wallChainStart = null,

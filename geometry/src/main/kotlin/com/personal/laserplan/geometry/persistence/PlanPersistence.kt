@@ -2,8 +2,13 @@ package com.personal.laserplan.geometry.persistence
 
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LayerElement
+import com.personal.laserplan.geometry.LayerId
+import com.personal.laserplan.geometry.LayerPlan
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
 
 /**
  * API pública para persistencia de planos.
@@ -13,22 +18,25 @@ import com.personal.laserplan.geometry.LevelId
  *
  * ### Formato
  *
- * JSON estricto con versión de esquema 2:
+ * JSON estricto con versión de esquema 3:
  * - format: "laserplan-plan" (identificador fijo)
- * - schemaVersion: 2
+ * - schemaVersion: 3
  * - project: metadatos del proyecto
  * - levels: catálogo de niveles (identidad, nombre, elevación, altura, orden)
- * - elements: todos los elementos geométricos con su `levelId`
+ * - layers: catálogo de capas (identidad, nombre, visibilidad, bloqueo, color, grosor, impresión)
+ * - materials: catálogo de materiales (identidad, nombre, categoría, color, trama)
+ * - elements: todos los elementos geométricos con su `levelId`, `layerId` y `materialId` cuando aplica
  *
  * Los documentos v1 se migran explícitamente a v2 creando el nivel por
- * defecto y asignándolo a todas las entidades existentes.
+ * defecto; los documentos v2 se migran a v3 creando la capa predeterminada y
+ * sintetizando capas para los `layerId` existentes sin reasignar `null`.
  */
 object PlanPersistence {
 
     /**
      * Versión actual del esquema de persistencia.
      */
-    const val CURRENT_SCHEMA_VERSION: Int = 2
+    const val CURRENT_SCHEMA_VERSION: Int = 3
 
     /**
      * Identificador del formato.
@@ -45,9 +53,27 @@ object PlanPersistence {
         metadata: PlanMetadata,
         elements: Map<GeometryId, GeometryElement>,
         levels: Map<LevelId, LevelElement>
+    ): String = encode(
+        metadata,
+        elements,
+        levels,
+        LayerPlan.implicitLayers(elements),
+        emptyMap()
+    )
+
+    /**
+     * Codifica un plano con sus catálogos completos (esquema v3).
+     */
+    @Throws(PlanPersistenceException::class)
+    fun encode(
+        metadata: PlanMetadata,
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>,
+        layers: Map<LayerId, LayerElement>,
+        materials: Map<MaterialId, MaterialElement>
     ): String {
         return try {
-            codec.encode(metadata, elements, levels)
+            codec.encode(metadata, elements, levels, layers, materials)
         } catch (e: PlanPersistenceException) {
             throw e
         } catch (e: Exception) {

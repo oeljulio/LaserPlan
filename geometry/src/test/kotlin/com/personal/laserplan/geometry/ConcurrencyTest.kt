@@ -205,6 +205,7 @@ class ConcurrencyTest {
         val doneLatch = CountDownLatch(6)
         val readCount = AtomicInteger(0)
 
+        repeat(50) { i -> model.ensureTestLayer(LayerId("writer-$i")) }
         val ids = mutableListOf<GeometryId>()
         repeat(10) { i ->
             ids.add(model.add(PointElement(GeometryId.generate(), Point2D(i.toDouble(), i.toDouble()))))

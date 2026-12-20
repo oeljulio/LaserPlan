@@ -27,10 +27,17 @@ class TransactionCandidate internal constructor(
     private val removedIds: MutableSet<GeometryId> = LinkedHashSet(),
     private val candidateLevelChanges: MutableMap<LevelId, LevelElement> = LinkedHashMap(),
     private val removedLevelIds: MutableSet<LevelId> = LinkedHashSet(),
+    private val originalLayers: Map<LayerId, LayerElement> = mapOf(LayerId.DEFAULT to LayerElement.DEFAULT),
+    private val originalMaterials: Map<MaterialId, MaterialElement> = emptyMap(),
+    private val candidateLayerChanges: MutableMap<LayerId, LayerElement> = LinkedHashMap(),
+    private val removedLayerIds: MutableSet<LayerId> = LinkedHashSet(),
+    private val candidateMaterialChanges: MutableMap<MaterialId, MaterialElement> = LinkedHashMap(),
+    private val removedMaterialIds: MutableSet<MaterialId> = LinkedHashSet(),
     private var committed: Boolean = false,
     private var rolledBack: Boolean = false,
     private var validated: Boolean = false,
-    private var failed: Boolean = false
+    private var failed: Boolean = false,
+    private var enforceLockedLayerGuard: Boolean = true
 ) {
 
     /**
@@ -171,6 +178,124 @@ class TransactionCandidate internal constructor(
     }
 
     /**
+     * Propone la adición o actualización de una capa en el candidato.
+     */
+    fun applyLayerChange(layer: LayerElement): TransactionCandidate {
+        checkState()
+        val id = layer.id
+        if (removedLayerIds.contains(id)) {
+            throw InvalidGeometryException(
+                "Reutilización de ID de capa rechazada: $id fue eliminada en esta transacción"
+            )
+        }
+        if (candidateLayerChanges.containsKey(id) && candidateLayerChanges[id] != layer) {
+            throw InvalidGeometryException(
+                "Colisión de identidad de capa en la transacción: $id"
+            )
+        }
+        candidateLayerChanges[id] = layer
+        removedLayerIds.remove(id)
+        return this
+    }
+
+    /**
+     * Propone la eliminación de una capa en el candidato.
+     */
+    fun applyLayerRemoval(id: LayerId): TransactionCandidate {
+        checkState()
+        if (!originalLayers.containsKey(id) && !candidateLayerChanges.containsKey(id)) {
+            throw TransactionException(
+                "Eliminación de capa rechazada: el identificador $id no existe en la transacción."
+            )
+        }
+        candidateLayerChanges.remove(id)
+        removedLayerIds.add(id)
+        return this
+    }
+
+    fun getLayer(id: LayerId): LayerElement? {
+        checkState()
+        if (removedLayerIds.contains(id)) return null
+        return candidateLayerChanges[id] ?: originalLayers[id]
+    }
+
+    /**
+     * Obtiene una vista de solo lectura del estado resultante de las capas.
+     */
+    fun previewLayers(): Map<LayerId, LayerElement> {
+        checkState()
+        val preview = originalLayers.toMutableMap()
+        preview.putAll(candidateLayerChanges)
+        removedLayerIds.forEach { preview.remove(it) }
+        return preview.toMap()
+    }
+
+    /**
+     * Propone la adición o actualización de un material en el candidato.
+     */
+    fun applyMaterialChange(material: MaterialElement): TransactionCandidate {
+        checkState()
+        val id = material.id
+        if (removedMaterialIds.contains(id)) {
+            throw InvalidGeometryException(
+                "Reutilización de ID de material rechazada: $id fue eliminado en esta transacción"
+            )
+        }
+        if (candidateMaterialChanges.containsKey(id) && candidateMaterialChanges[id] != material) {
+            throw InvalidGeometryException(
+                "Colisión de identidad de material en la transacción: $id"
+            )
+        }
+        candidateMaterialChanges[id] = material
+        removedMaterialIds.remove(id)
+        return this
+    }
+
+    /**
+     * Propone la eliminación de un material en el candidato.
+     */
+    fun applyMaterialRemoval(id: MaterialId): TransactionCandidate {
+        checkState()
+        if (!originalMaterials.containsKey(id) && !candidateMaterialChanges.containsKey(id)) {
+            throw TransactionException(
+                "Eliminación de material rechazada: el identificador $id no existe en la transacción."
+            )
+        }
+        candidateMaterialChanges.remove(id)
+        removedMaterialIds.add(id)
+        return this
+    }
+
+    fun getMaterial(id: MaterialId): MaterialElement? {
+        checkState()
+        if (removedMaterialIds.contains(id)) return null
+        return candidateMaterialChanges[id] ?: originalMaterials[id]
+    }
+
+    /**
+     * Obtiene una vista de solo lectura del estado resultante de los materiales.
+     */
+    fun previewMaterials(): Map<MaterialId, MaterialElement> {
+        checkState()
+        val preview = originalMaterials.toMutableMap()
+        preview.putAll(candidateMaterialChanges)
+        removedMaterialIds.forEach { preview.remove(it) }
+        return preview.toMap()
+    }
+
+    /**
+     * IDs de capa afectados por esta transacción (cambios + eliminaciones).
+     */
+    val affectedLayerIds: Set<LayerId>
+        get() = (candidateLayerChanges.keys + removedLayerIds).toSet()
+
+    /**
+     * IDs de material afectados por esta transacción (cambios + eliminaciones).
+     */
+    val affectedMaterialIds: Set<MaterialId>
+        get() = (candidateMaterialChanges.keys + removedMaterialIds).toSet()
+
+    /**
      * Obtiene un elemento del estado candidato, cayendo al snapshot original.
      *
      * Lanza [TransactionException] si la transacción está cerrada.
@@ -226,6 +351,8 @@ class TransactionCandidate internal constructor(
 
         val preview = preview()
         val previewLevels = previewLevels()
+        val previewLayers = previewLayers()
+        val previewMaterials = previewMaterials()
 
         // 1. Validación técnica integrada (integridad estructural mínima)
         // Verifica coherencia entre claves del mapa e IDs de elementos
@@ -245,9 +372,33 @@ class TransactionCandidate internal constructor(
                     "Entradas incoherentes: ${incoherentLevels.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
             )
         }
+        val incoherentLayers = previewLayers.filter { (id, layer) -> id != layer.id }.toList()
+        if (incoherentLayers.isNotEmpty()) {
+            markFailed()
+            throw TransactionException(
+                "Validación técnica fallida: incoherencia entre clave de capa e ID de capa. " +
+                    "Entradas incoherentes: ${incoherentLayers.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
+            )
+        }
+        val incoherentMaterials = previewMaterials.filter { (id, material) -> id != material.id }.toList()
+        if (incoherentMaterials.isNotEmpty()) {
+            markFailed()
+            throw TransactionException(
+                "Validación técnica fallida: incoherencia entre clave de material e ID de material. " +
+                    "Entradas incoherentes: ${incoherentMaterials.map { "${it.first} -> ${it.second.id}" }.joinToString(", ")}"
+            )
+        }
         try {
             LevelPlan.validateLevels(previewLevels)
             LevelPlan.validateElementLevelReferences(preview, previewLevels)
+            LayerPlan.validateLayers(previewLayers)
+            MaterialPlan.validateMaterials(previewMaterials)
+            LayerPlan.validateElementLayerReferences(preview, previewLayers)
+            MaterialPlan.validateElementMaterialReferences(preview, previewMaterials)
+            validateNoLockedLayerMutations(
+                preview,
+                previewLayers
+            )
         } catch (e: Exception) {
             markFailed()
             throw e
@@ -313,10 +464,63 @@ class TransactionCandidate internal constructor(
     }
 
     /**
+     * Permite a la carga/sustitución atómica de un proyecto restaurar el
+     * estado persistido (incluidas capas bloqueadas con elementos) sin que la
+     * guardia de bloqueo impida la importación del documento ya validado.
+     * No debe usarse para ediciones de usuario.
+     */
+    fun allowLockedLayerMutationsForProjectLoad(): TransactionCandidate {
+        checkState()
+        enforceLockedLayerGuard = false
+        return this
+    }
+
+    /**
+     * Rechaza cualquier transacción que cree, modifique o elimine un elemento
+     * cuya capa original o destino esté bloqueada (incluidas cascadas
+     * topológicas que cambian paredes, huecos, habitaciones o vértices).
+     */
+    private fun validateNoLockedLayerMutations(
+        preview: Map<GeometryId, GeometryElement>,
+        previewLayers: Map<LayerId, LayerElement>
+    ) {
+        if (!enforceLockedLayerGuard) return
+        for ((id, original) in originalSnapshot) {
+            val updated = preview[id]
+            if (updated == original) continue
+            val originalLocked = original.layerId?.let { originalLayers[it]?.locked } == true
+            if (originalLocked) {
+                throw TransactionException(
+                    "No se puede modificar el elemento $id: su capa ${original.layerId} está bloqueada"
+                )
+            }
+            val targetLocked = updated?.layerId?.let { previewLayers[it]?.locked } == true
+            if (targetLocked) {
+                throw TransactionException(
+                    "No se puede modificar el elemento $id en la capa bloqueada ${updated?.layerId}"
+                )
+            }
+        }
+        for ((id, updated) in preview) {
+            if (originalSnapshot.containsKey(id)) continue
+            val targetLocked = updated.layerId?.let { previewLayers[it]?.locked } == true
+            if (targetLocked) {
+                throw TransactionException(
+                    "No se puede añadir el elemento $id a la capa bloqueada ${updated.layerId}"
+                )
+            }
+        }
+    }
+
+    /**
      * Devuelve el estado validado de niveles para publicarlo junto al de
      * elementos en el commit atómico.
      */
     internal fun validatedLevelsLocked(): Map<LevelId, LevelElement> = previewLevels()
+
+    internal fun validatedLayersLocked(): Map<LayerId, LayerElement> = previewLayers()
+
+    internal fun validatedMaterialsLocked(): Map<MaterialId, MaterialElement> = previewMaterials()
 
     /**
      * Marca la transacción como confirmada una vez publicado el resultado.
@@ -367,6 +571,12 @@ fun TransactionCandidate.fromModel(model: GeometryModel): TransactionCandidate {
     return synchronized(model) {
         val snapshot = model.snapshot() // ya devuelve copia inmutable
         val levelSnapshot = model.snapshotLevels()
-        TransactionCandidate(snapshot, levelSnapshot, model.currentRevision())
+        TransactionCandidate(
+            snapshot,
+            levelSnapshot,
+            model.currentRevision(),
+            originalLayers = model.snapshotLayers(),
+            originalMaterials = model.snapshotMaterials()
+        )
     }
 }

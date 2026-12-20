@@ -175,6 +175,7 @@ object SnapEngine {
 
         // Puntos explícitos: vértices.
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element is VertexElement && element.id !in excludedIds) {
                 consider(element.position, SnapKind.VERTEX, PRIORITY_VERTEX, element.id)
             }
@@ -185,6 +186,7 @@ object SnapEngine {
 
         // Extremos, punto medio, eje, caras, perpendicular y extensión de pared.
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is WallElement || element.id in excludedIds) continue
             val axis = element.axis
             consider(axis.start, SnapKind.WALL_ENDPOINT, PRIORITY_WALL_ENDPOINT, element.id)
@@ -253,6 +255,7 @@ object SnapEngine {
 
         // Aristas y centro de huecos.
         for (element in elements.values) {
+            if (!element.visible) continue
             if (element !is WallOpeningElement || element.id in excludedIds) continue
             val placement = element.placement
             consider(placement.start, SnapKind.OPENING_EDGE, PRIORITY_OPENING_EDGE, element.id)

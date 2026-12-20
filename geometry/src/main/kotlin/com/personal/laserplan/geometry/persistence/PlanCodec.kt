@@ -2,8 +2,13 @@ package com.personal.laserplan.geometry.persistence
 
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LayerElement
+import com.personal.laserplan.geometry.LayerId
+import com.personal.laserplan.geometry.LayerPlan
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
 
 /**
  * Codec JSON estricto de planes con esquema versionado y migraciones explícitas.
@@ -84,6 +89,8 @@ internal class PlanCodec(
         val generation = requireLong(project, "generation", "$.project")
 
         val levelsDto = parseLevels(requireArray(dom, "levels", "$"), "$.levels")
+        val layersDto = parseLayers(requireArray(dom, "layers", "$"), "$.layers")
+        val materialsDto = parseMaterials(requireArray(dom, "materials", "$"), "$.materials")
 
         val elementsObj = requireObject(dom, "elements", "$")
         validateAllowedKeys(elementsObj, ELEMENTS_KEYS, "$.elements")
@@ -99,6 +106,8 @@ internal class PlanCodec(
                 generation = generation
             ),
             levels = levelsDto,
+            layers = layersDto,
+            materials = materialsDto,
             elements = elementsDto
         )
         val decoded = PlanDtoMapper.fromDtoWithLevels(dto)
@@ -110,7 +119,9 @@ internal class PlanCodec(
             generation = metadata.generation,
             sourceSchemaVersion = originalVersion,
             elements = decoded.elements,
-            levels = decoded.levels
+            levels = decoded.levels,
+            layers = decoded.layers,
+            materials = decoded.materials
         )
     }
 
@@ -125,8 +136,16 @@ internal class PlanCodec(
         metadata: PlanMetadata,
         elements: Map<GeometryId, GeometryElement>,
         levels: Map<LevelId, LevelElement>
+    ): String = encode(metadata, elements, levels, LayerPlan.implicitLayers(elements), emptyMap())
+
+    fun encode(
+        metadata: PlanMetadata,
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>,
+        layers: Map<LayerId, LayerElement>,
+        materials: Map<MaterialId, MaterialElement>
     ): String {
-        val dto = PlanDtoMapper.toDto(metadata, elements, levels)
+        val dto = PlanDtoMapper.toDto(metadata, elements, levels, layers, materials)
         val dom = dtoToMap(dto)
         dom["schemaVersion"] = currentSchemaVersion.toLong()
         return JsonWriter().write(dom)
@@ -180,6 +199,42 @@ internal class PlanCodec(
             )
         }
 
+    private fun parseLayers(raw: List<*>, parentPath: String): List<LayerDto> =
+        raw.mapIndexed { i, item ->
+            val path = "$parentPath[$i]"
+            val map = item as? Map<*, *>
+                ?: throw PlanFormatException("$path debe ser un objeto")
+            @Suppress("UNCHECKED_CAST")
+            val o = map as Map<String, Any?>
+            validateAllowedKeys(o, LAYER_KEYS, path)
+            LayerDto(
+                id = requireString(o, "id", path),
+                name = requireString(o, "name", path),
+                visible = requireBoolean(o, "visible", path),
+                locked = requireBoolean(o, "locked", path),
+                colorArgb = requireLong(o, "colorArgb", path),
+                lineWidthMm = requireDouble(o, "lineWidthMm", path),
+                printEnabled = requireBoolean(o, "printEnabled", path)
+            )
+        }
+
+    private fun parseMaterials(raw: List<*>, parentPath: String): List<MaterialDto> =
+        raw.mapIndexed { i, item ->
+            val path = "$parentPath[$i]"
+            val map = item as? Map<*, *>
+                ?: throw PlanFormatException("$path debe ser un objeto")
+            @Suppress("UNCHECKED_CAST")
+            val o = map as Map<String, Any?>
+            validateAllowedKeys(o, MATERIAL_KEYS, path)
+            MaterialDto(
+                id = requireString(o, "id", path),
+                name = requireString(o, "name", path),
+                category = requireString(o, "category", path),
+                colorArgb = requireLong(o, "colorArgb", path),
+                pattern = requireString(o, "pattern", path)
+            )
+        }
+
     private fun parseElements(obj: Map<String, Any?>): ElementsDto = ElementsDto(
         vertices = parseArrayOfObjects(obj, "vertices", "$.elements").mapIndexed { i, o ->
             val path = "$.elements.vertices[$i]"
@@ -204,7 +259,8 @@ internal class PlanCodec(
                 heightMm = requireDouble(o, "heightMm", path),
                 layerId = requireNullableString(o, "layerId", path),
                 visible = requireBoolean(o, "visible", path),
-                levelId = requireString(o, "levelId", path)
+                levelId = requireString(o, "levelId", path),
+                materialId = requireNullableString(o, "materialId", path)
             )
         },
         openings = parseArrayOfObjects(obj, "openings", "$.elements").mapIndexed { i, o ->
@@ -220,7 +276,8 @@ internal class PlanCodec(
                 referenceFace = requireString(o, "referenceFace", path),
                 layerId = requireNullableString(o, "layerId", path),
                 visible = requireBoolean(o, "visible", path),
-                levelId = requireString(o, "levelId", path)
+                levelId = requireString(o, "levelId", path),
+                materialId = requireNullableString(o, "materialId", path)
             )
         },
         rooms = parseArrayOfObjects(obj, "rooms", "$.elements").mapIndexed { i, o ->
@@ -538,6 +595,26 @@ internal class PlanCodec(
                 "order" to l.order.toLong()
             )
         }
+        val layers = dto.layers.sortedBy { it.id }.map { l ->
+            linkedMapOf<String, Any?>(
+                "id" to l.id,
+                "name" to l.name,
+                "visible" to l.visible,
+                "locked" to l.locked,
+                "colorArgb" to l.colorArgb,
+                "lineWidthMm" to l.lineWidthMm,
+                "printEnabled" to l.printEnabled
+            )
+        }
+        val materials = dto.materials.sortedBy { it.id }.map { m ->
+            linkedMapOf<String, Any?>(
+                "id" to m.id,
+                "name" to m.name,
+                "category" to m.category,
+                "colorArgb" to m.colorArgb,
+                "pattern" to m.pattern
+            )
+        }
         val vertices = dto.elements.vertices.sortedBy { it.id }.map { v ->
             linkedMapOf<String, Any?>(
                 "id" to v.id,
@@ -557,7 +634,8 @@ internal class PlanCodec(
                 "heightMm" to w.heightMm,
                 "layerId" to w.layerId,
                 "visible" to w.visible,
-                "levelId" to w.levelId
+                "levelId" to w.levelId,
+                "materialId" to w.materialId
             )
         }
         val openings = dto.elements.openings.sortedBy { it.id }.map { o ->
@@ -571,7 +649,8 @@ internal class PlanCodec(
                 "referenceFace" to o.referenceFace,
                 "layerId" to o.layerId,
                 "visible" to o.visible,
-                "levelId" to o.levelId
+                "levelId" to o.levelId,
+                "materialId" to o.materialId
             )
         }
         val rooms = dto.elements.rooms.sortedBy { it.id }.map { r ->
@@ -672,6 +751,8 @@ internal class PlanCodec(
             "schemaVersion" to dto.schemaVersion.toLong(),
             "project" to project,
             "levels" to levels,
+            "layers" to layers,
+            "materials" to materials,
             "elements" to elements
         )
     }
@@ -689,10 +770,19 @@ internal class PlanCodec(
         )
 
     companion object {
-        private val ROOT_KEYS = setOf("format", "schemaVersion", "project", "levels", "elements")
+        private val ROOT_KEYS = setOf(
+            "format", "schemaVersion", "project", "levels", "layers", "materials", "elements"
+        )
         private val V1_ROOT_KEYS = setOf("format", "schemaVersion", "project", "elements")
+        private val V2_ROOT_KEYS = setOf("format", "schemaVersion", "project", "levels", "elements")
         private val PROJECT_KEYS = setOf("name", "savedAtEpochMs", "projectId", "generation")
         private val LEVEL_KEYS = setOf("id", "name", "elevationMm", "heightMm", "order")
+        private val LAYER_KEYS = setOf(
+            "id", "name", "visible", "locked", "colorArgb", "lineWidthMm", "printEnabled"
+        )
+        private val MATERIAL_KEYS = setOf(
+            "id", "name", "category", "colorArgb", "pattern"
+        )
         private val ELEMENTS_KEYS = setOf(
             "vertices", "walls", "openings", "rooms", "circles", "rectangles",
             "points", "segments", "dimensions"
@@ -701,11 +791,11 @@ internal class PlanCodec(
         private val VERTEX_KEYS = setOf("id", "xMm", "yMm", "layerId", "visible", "levelId")
         private val WALL_KEYS = setOf(
             "id", "startVertexId", "endVertexId", "thicknessMm", "heightMm",
-            "layerId", "visible", "levelId"
+            "layerId", "visible", "levelId", "materialId"
         )
         private val OPENING_KEYS = setOf(
             "id", "wallId", "type", "offsetFromStartMm", "widthMm", "heightMm",
-            "referenceFace", "layerId", "visible", "levelId"
+            "referenceFace", "layerId", "visible", "levelId", "materialId"
         )
         private val ROOM_KEYS = setOf(
             "id", "name", "wallIds", "outline", "number", "layerId", "visible", "levelId"
@@ -735,8 +825,97 @@ internal class PlanCodec(
         )
 
         fun defaultMigrations(): List<PlanSchemaMigration> = listOf(
-            PlanSchemaMigration(1, 2, ::migrateV1ToV2)
+            PlanSchemaMigration(1, 2, ::migrateV1ToV2),
+            PlanSchemaMigration(2, 3, ::migrateV2ToV3)
         )
+
+        /**
+         * Migración explícita v2 → v3:
+         * - rechaza campos desconocidos del esquema v2;
+         * - añade la capa predeterminada determinista;
+         * - sintetiza una capa por cada `layerId` no nulo existente,
+         *   conservando exactamente su ID y sin reasignar `null`;
+         * - añade catálogo de materiales vacío y `materialId = null` en
+         *   paredes y huecos.
+         */
+        internal fun migrateV2ToV3(root: JsonObject): JsonObject {
+            val unknownRoot = root.keys - V2_ROOT_KEYS
+            if (unknownRoot.isNotEmpty()) {
+                throw PlanFormatException(
+                    "v2: campos desconocidos ${unknownRoot.sorted()}"
+                )
+            }
+            val elements = root["elements"]
+            if (elements is MutableMap<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                val elementsMap = elements as MutableMap<String, Any?>
+                val referencedLayerIds = sortedSetOf<String>()
+                for (arrayKey in LEVEL_ASSIGNED_ELEMENT_ARRAYS) {
+                    val array = elementsMap[arrayKey] ?: continue
+                    if (array !is List<*>) continue
+                    for (item in array) {
+                        if (item !is MutableMap<*, *>) continue
+                        @Suppress("UNCHECKED_CAST")
+                        val itemMap = item as MutableMap<String, Any?>
+                        if (!itemMap.containsKey("layerId")) continue
+                        val raw = itemMap["layerId"]
+                        if (raw != null) {
+                            if (raw !is String) {
+                                throw PlanFormatException(
+                                    "v2: layerId inválido en $.elements.$arrayKey"
+                                )
+                            }
+                            referencedLayerIds.add(raw)
+                        }
+                    }
+                }
+                for (arrayKey in listOf("walls", "openings")) {
+                    val array = elementsMap[arrayKey] ?: continue
+                    if (array !is List<*>) continue
+                    for (item in array) {
+                        if (item !is MutableMap<*, *>) continue
+                        @Suppress("UNCHECKED_CAST")
+                        val itemMap = item as MutableMap<String, Any?>
+                        if (itemMap.containsKey("materialId")) {
+                            throw PlanFormatException(
+                                "v2: campo desconocido 'materialId' en $.elements.$arrayKey"
+                            )
+                        }
+                        itemMap["materialId"] = null
+                    }
+                }
+                val layers = mutableListOf<Any?>()
+                layers.add(layerToMap(LayerElement.DEFAULT))
+                for (id in referencedLayerIds) {
+                    if (id == LayerId.DEFAULT_VALUE) continue
+                    layers.add(
+                        linkedMapOf<String, Any?>(
+                            "id" to id,
+                            "name" to id,
+                            "visible" to true,
+                            "locked" to false,
+                            "colorArgb" to LayerElement.DEFAULT_COLOR_ARGB,
+                            "lineWidthMm" to LayerElement.DEFAULT_LINE_WIDTH_MM,
+                            "printEnabled" to true
+                        )
+                    )
+                }
+                root["layers"] = layers
+                root["materials"] = mutableListOf<Any?>()
+            }
+            return root
+        }
+
+        private fun layerToMap(layer: LayerElement): MutableMap<String, Any?> =
+            linkedMapOf(
+                "id" to layer.id.value,
+                "name" to layer.name,
+                "visible" to layer.visible,
+                "locked" to layer.locked,
+                "colorArgb" to layer.colorArgb,
+                "lineWidthMm" to layer.lineWidthMm,
+                "printEnabled" to layer.printEnabled
+            )
 
         /**
          * Migración explícita v1 → v2:

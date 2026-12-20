@@ -241,6 +241,8 @@ class ValidationTest {
     @Test
     fun updateMetadataSoloPermiteCambiosEnMetadatos() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("original"))
+        model.ensureTestLayer(LayerId("nuevo"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0), LayerId("original"), true))
 
         val updated1 = model.updateMetadata(id) { el ->
@@ -286,6 +288,7 @@ class ValidationTest {
     @Test
     fun pointElementYSegmentElementSonNonTopologicalElement() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("p"))
 
         val pointId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         val segmentId = model.add(SegmentElement(GeometryId.generate(), Segment(Point2D(0.0, 0.0), Point2D(10.0, 10.0))))

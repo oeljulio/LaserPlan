@@ -238,6 +238,7 @@ class FloorPlanF1Test {
     @Test
     fun circleElementEsIndependienteNoTopologicoYValida() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("pilares"))
         val circleId = FloorPlan.createCircle(
             model,
             center = Point2D(1000.0, 500.0),

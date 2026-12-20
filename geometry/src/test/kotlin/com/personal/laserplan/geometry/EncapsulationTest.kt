@@ -75,7 +75,7 @@ class EncapsulationTest {
     @Test
     fun elementsInLayerDevuelveListaIndependiente() {
         val model = GeometryModel()
-        val layer = LayerId("test")
+        val layer = model.ensureTestLayer(LayerId("test"))
         model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), layerId = layer))
         model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), layerId = layer))
 
@@ -135,6 +135,7 @@ class EncapsulationTest {
     @Test
     fun elementosDevueltosSonInmutablesDataClasses() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("original"))
         val original = PointElement(GeometryId.generate(), Point2D(5.0, 10.0), LayerId("original"), true)
         val id = model.add(original)
 
@@ -158,6 +159,7 @@ class EncapsulationTest {
     @Test
     fun segmentElementInmutabilidad() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("layer"))
         val segment = Segment(Point2D(0.0, 0.0), Point2D(3.0, 4.0))
         val original = SegmentElement(GeometryId.generate(), segment, LayerId("layer"), true)
         val id = model.add(original)
@@ -196,6 +198,7 @@ class EncapsulationTest {
     @Test
     fun transaccionAisladaDeModificacionesExternas() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("externo"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
 
         val tx = model.beginTransaction()

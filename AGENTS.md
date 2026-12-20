@@ -675,8 +675,10 @@ compatible con AGP y Compose Compiler.
   físicas en `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada
   hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y F6.2
   completadas, publicadas en `main`, verificadas por CI oficial y validadas
-  físicamente por el usuario; F6.3–F6.12 pendientes según dependencias
-  (siguiente fase: F6.3). No se reabren fases cerradas. Evidencia CI oficial
+  físicamente por el usuario; **F6.3 implementada en el árbol de trabajo de
+  `main` (sin commit/push por restricción de autorización), con verificación
+  local diagnóstica y pendiente de CI oficial y validación física**;
+  F6.4–F6.12 pendientes según dependencias. No se reabren fases cerradas. Evidencia CI oficial
   vigente: run `50556242401` (`success`, job `155996178757`, commit
   `837e2470487fb304c014456cd284545fa37cedf6`; `:geometry:test`,
   `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`; artefacto
@@ -1164,6 +1166,69 @@ compatible con AGP y Compose Compiler.
   `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`.
   Evidencia vigente de `main` y validación física del usuario en
   `docs/PROJECT_STATUS.md`.
+
+## Capas y materiales (F6.3, implementado en el árbol de trabajo de `main`)
+- **Estado:** implementado en código y pruebas sobre `main` sin commit/push ni
+  publicación (pendiente de autorización expresa y CI oficial); F6.3 no se
+  declara cerrada hasta CI verde, APK verificado y validación física.
+- **Capas:** catálogo propio en `GeometryModel` (`LayerId`, `LayerElement`,
+  `LayerPlan`) con identidad estable, nombre, `visible`, `locked`, `colorArgb`
+  de 32 bits, `lineWidthMm` positivo y `printEnabled`. La capa predeterminada
+  `LayerId.DEFAULT = "default"` (`Capa 0`) siempre existe, no se elimina y es
+  determinista en la migración; una capa referenciada por elementos tampoco se
+  elimina. `layerId = null` representa ausencia explícita de capa.
+- **Materiales:** catálogo propio (`MaterialId`, `MaterialElement`,
+  `MaterialPlan`, `MaterialPattern`) con identidad, nombre, categoría, color
+  ARGB de 32 bits y trama básica. No se inventan materiales predeterminados.
+  `materialId` se declara explícitamente solo en `WallElement` y
+  `WallOpeningElement` (F6.3); otras entidades y fases constructivas futuras lo
+  añadirán en su propia fase.
+- **Visibilidad y bloqueo efectivos:** un elemento es visible si su `visible`
+  y su capa lo son; un elemento está bloqueado si su capa está bloqueada.
+  Capas ocultas quedan fuera de render, hit-test, selección, snapping y
+  RAW_UNION (el snapshot visible alimenta la unión derivada y la caché se
+  invalida por revisión del modelo, que incluye cambios de catálogo). Capas
+  bloqueadas se dibujan pero no son golpeables, seleccionables ni objetivo de
+  snapping; toda transacción que cree, modifique o elimine un elemento en capa
+  bloqueada, incluidas cascadas topológicas y la creación de huecos sobre
+  paredes bloqueadas, se rechaza atómicamente. La carga/sustitución atómica de
+  proyecto restaura capas bloqueadas con elementos sin aplicar la guardia de
+  edición.
+- **Operaciones y preservación:** `ElementStylePlan` asigna capa, visibilidad
+  propia y material (solo paredes/huecos) en transacción validada conservando
+  geometría, IDs, nivel y RAW_UNION. `splitWall`, `reverseWall`, la
+  reutilización/dividido de paredes colineales y el reparto de huecos
+  conservan `layerId` y `materialId`; la comprobación de ambigüedad de tramos
+  colineales incluye `materialId`. `updateMetadata` valida referencias de capa
+  y bloqueo en entidades no topológicas.
+- **Undo/Redo e integridad:** `EditHistory` incorpora `LayerDelta` y
+  `MaterialDelta` junto con `ElementDelta`/`LevelDelta`; `EditRecorder` captura
+  los cuatro estados y los aplica en una sola transacción validada.
+  `TransactionCandidate` añade cambios de capas/materiales y valida catálogos,
+  referencias y guardia de bloqueo; `GeometryModel.add/updateMetadata/remove`
+  validan referencias y bloqueo. La recuperación de un proyecto persistido
+  valida las capas/materiales y el round-trip los incluye.
+- **Persistencia v3:** `PlanPersistence.CURRENT_SCHEMA_VERSION = 3`, raíz con
+  `levels`, `layers`, `materials` y `elements`; DTOs `LayerDto`/`MaterialDto`
+  estrictos y `materialId` nullable en `WallDto`/`OpeningDto`. Migración
+  explícita v2→v3: rechaza campos desconocidos de v2, añade la capa
+  predeterminada determinista, sintetiza una capa por cada `layerId` no nulo
+  heredado conservando exactamente su ID, mantiene `null` como ausencia,
+  añade `materials: []` y `materialId: null`; la cadena v1→v2→v3 es contigua.
+  Documentos v3 no son legibles por builds F6.2 (avance de esquema).
+- **UI:** gestor de capas/materiales accesible desde la barra superior con
+  iconos ojo/ojo tachado (`eye`/`eye-off`) y candado/desbloqueado
+  (`lock`/`unlock`), compactos, con acción inmediata y descripción accesible;
+  creación/edición/eliminación de catálogos; panel de propiedades en estado
+  Completo con capa, visibilidad y material para paredes/huecos; estilos de
+  render derivados de capa/material sin alterar geometría. Las cadenas se
+  añaden a `strings.xml`; `Listados → Materiales` permanece `PLANNED` hasta
+  F6.11.
+- **Alcance:** no se implementan selección múltiple/transformaciones (F6.4),
+  huecos profesionales (F6.5), pilares/suelos/cubiertas/escaleras
+  (F6.6–F6.9), mediciones/BLE (F6.10), listados/informes (F6.11) ni
+  exportación DXF/SVG/PDF (F6.12). Sin dependencias nuevas, sin módulos nuevos,
+  `:geometry` independiente de Android y JTS encapsulado.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

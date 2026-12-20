@@ -118,11 +118,16 @@ import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionResolution
 import com.personal.laserplan.geometry.DimensionResolutionStatus
 import com.personal.laserplan.geometry.DimensionResolver
+import com.personal.laserplan.geometry.ElementStylePolicy
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LayerElement
+import com.personal.laserplan.geometry.LayerId
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -191,6 +196,7 @@ fun EditorScreen(
     var showProjectPicker by remember { mutableStateOf(false) }
     var showNewProjectDialog by remember { mutableStateOf(false) }
     var showLevelManager by remember { mutableStateOf(false) }
+    var showLayerMaterialManager by remember { mutableStateOf(false) }
     var canvasBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
     var listingOverlayBounds by remember { mutableStateOf<Rect?>(null) }
@@ -198,6 +204,8 @@ fun EditorScreen(
     val latestOnIntent = rememberUpdatedState(onIntent)
     val gripRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
     val planSnapshot = state.planSnapshot
+    val layerMap = remember(state.layers) { state.layers.associateBy { it.id } }
+    val materialMap = remember(state.materials) { state.materials.associateBy { it.id } }
     val renderDimensions = remember(planSnapshot) {
         EditorDimensionRenderPolicy.dimensionsInDrawOrder(planSnapshot)
     }
@@ -369,6 +377,7 @@ fun EditorScreen(
             },
             onRequestNewProject = { showNewProjectDialog = true },
             onRequestManageLevels = { showLevelManager = true },
+            onRequestManageLayers = { showLayerMaterialManager = true },
             onIntent = onIntent
         )
 
@@ -682,12 +691,12 @@ fun EditorScreen(
                 val modelSnapshot = state.planSnapshot
 
                 drawGrid(this, viewport, state.gridMm, state.gridEnabled)
-                drawRooms(this, viewport, modelSnapshot)
+                drawRooms(this, viewport, modelSnapshot, layerMap)
                 drawRoomCreationPreview(this, viewport, state.roomCreationPreview)
-                drawWalls(this, viewport, joinGeometry)
-                drawOpenings(this, viewport, modelSnapshot)
-                drawCircles(this, viewport, modelSnapshot)
-                drawGeometricPrimitives(this, viewport, modelSnapshot)
+                drawWalls(this, viewport, joinGeometry, modelSnapshot, layerMap, materialMap)
+                drawOpenings(this, viewport, modelSnapshot, layerMap, materialMap)
+                drawCircles(this, viewport, modelSnapshot, layerMap)
+                drawGeometricPrimitives(this, viewport, modelSnapshot, layerMap)
                 drawDimensions(
                     this,
                     viewport,
@@ -701,7 +710,14 @@ fun EditorScreen(
                     dimensionDegenerateLabel,
                     locale
                 )
-                drawVertices(this, viewport, modelSnapshot, state.dragPreviewPosition, state.dragVertexId)
+                drawVertices(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    state.dragPreviewPosition,
+                    state.dragVertexId,
+                    layerMap
+                )
                 drawReferences(this, viewport, modelSnapshot, state, joinGeometry)
                 drawDraftPreview(this, viewport, state, textMeasurer, resolveText)
                 drawMeasurePreview(this, viewport, state, textMeasurer, resolveText)
@@ -769,16 +785,34 @@ fun EditorScreen(
                         .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                 ) {
                     drawGrid(this, loupeViewport, state.gridMm, state.gridEnabled)
-                    drawRooms(this, loupeViewport, state.planSnapshot)
+                    drawRooms(this, loupeViewport, state.planSnapshot, layerMap)
                     drawRoomCreationPreview(
                         this,
                         loupeViewport,
                         state.roomCreationPreview
                     )
-                    drawWalls(this, loupeViewport, joinGeometry)
-                    drawOpenings(this, loupeViewport, state.planSnapshot)
-                    drawCircles(this, loupeViewport, state.planSnapshot)
-                    drawGeometricPrimitives(this, loupeViewport, state.planSnapshot)
+                    drawWalls(
+                        this,
+                        loupeViewport,
+                        joinGeometry,
+                        state.planSnapshot,
+                        layerMap,
+                        materialMap
+                    )
+                    drawOpenings(
+                        this,
+                        loupeViewport,
+                        state.planSnapshot,
+                        layerMap,
+                        materialMap
+                    )
+                    drawCircles(this, loupeViewport, state.planSnapshot, layerMap)
+                    drawGeometricPrimitives(
+                        this,
+                        loupeViewport,
+                        state.planSnapshot,
+                        layerMap
+                    )
                     drawDimensions(
                         this,
                         loupeViewport,
@@ -797,7 +831,8 @@ fun EditorScreen(
                         loupeViewport,
                         state.planSnapshot,
                         state.dragPreviewPosition,
-                        state.dragVertexId
+                        state.dragVertexId,
+                        layerMap
                     )
                     drawReferences(
                         this,
@@ -1054,6 +1089,16 @@ fun EditorScreen(
             onDismiss = { showLevelManager = false }
         )
     }
+    if (showLayerMaterialManager) {
+        val errorText = state.errorMessage?.let { resolveText(it) }
+        LayerMaterialManagerDialog(
+            layers = state.layers,
+            materials = state.materials,
+            errorText = errorText,
+            onIntent = onIntent,
+            onDismiss = { showLayerMaterialManager = false }
+        )
+    }
 }
 
 @Suppress("DEPRECATION")
@@ -1179,7 +1224,7 @@ private fun ToolIconButton(
     }
 }
 
-private const val TOP_BAR_CONTROL_COUNT = 10
+private const val TOP_BAR_CONTROL_COUNT = 11
 
 @Composable
 private fun TopBar(
@@ -1202,6 +1247,7 @@ private fun TopBar(
     onRequestLoadProjects: () -> Unit,
     onRequestNewProject: () -> Unit,
     onRequestManageLevels: () -> Unit,
+    onRequestManageLayers: () -> Unit,
     onIntent: (EditorIntent) -> Unit
 ) {
     var tooltip by remember { mutableStateOf<String?>(null) }
@@ -1212,6 +1258,7 @@ private fun TopBar(
         activeLevel?.name ?: ""
     )
     val manageLevelsLabel = stringResource(R.string.level_manager_title)
+    val manageLayersLabel = stringResource(R.string.editor_layers_materials_menu)
     val undoLabelText = if (undoLabel != null) {
         stringResource(R.string.action_undo_with_label, editorMessageText(undoLabel))
     } else {
@@ -1361,6 +1408,13 @@ private fun TopBar(
                     )
                 }
             }
+            ToolIconButton(
+                symbol = "◈",
+                label = manageLayersLabel,
+                enabled = !isLoadingProject,
+                onClick = onRequestManageLayers,
+                onLongPress = { tooltip = manageLayersLabel }
+            )
             Spacer(modifier = Modifier.width(centralGap))
             ToolIconButton(
                 symbol = if (gridEnabled) "▦" else "▢",
@@ -1770,6 +1824,13 @@ private fun PropertiesSheetPanel(
                 )
                 Selection.None -> Unit
             }
+            if (sheetState == PropertySheetState.COMPLETO && selection != Selection.None) {
+                ElementStylePropertiesSection(
+                    selection = selection,
+                    state = state,
+                    onIntent = onIntent
+                )
+            }
         }
         Row(
             modifier = Modifier
@@ -1785,6 +1846,180 @@ private fun PropertiesSheetPanel(
                 )
             ) {
                 Text(stringResource(R.string.action_delete))
+            }
+        }
+    }
+}
+
+private fun selectionElementId(selection: Selection): GeometryId? = when (selection) {
+    Selection.None -> null
+    is Selection.Vertex -> selection.id
+    is Selection.Wall -> selection.id
+    is Selection.Opening -> selection.id
+    is Selection.Room -> selection.id
+    is Selection.Circle -> selection.id
+    is Selection.Segment -> selection.id
+    is Selection.Rectangle -> selection.id
+    is Selection.Dimension -> selection.id
+}
+
+@Composable
+private fun ElementStylePropertiesSection(
+    selection: Selection,
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
+    val elementId = selectionElementId(selection) ?: return
+    val element = state.planSnapshot[elementId] ?: return
+    val fields = EditorPropertySheetPolicy.fieldsFor(
+        selection,
+        PropertySheetState.COMPLETO
+    )
+    if (PropertyField.LAYER !in fields &&
+        PropertyField.ELEMENT_VISIBILITY !in fields &&
+        PropertyField.MATERIAL !in fields
+    ) return
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.property_layer_section),
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp
+        )
+        if (PropertyField.LAYER in fields) {
+            var expanded by remember(elementId) { mutableStateOf(false) }
+            val currentLayer = state.layers.firstOrNull { it.id == element.layerId }
+            val currentLabel = currentLayer?.name
+                ?: stringResource(R.string.field_no_layer)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.field_layer),
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Box {
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        modifier = Modifier.heightIn(
+                            min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                        )
+                    ) {
+                        Text(currentLabel, fontSize = 10.sp, maxLines = 1)
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.field_no_layer)) },
+                            onClick = {
+                                expanded = false
+                                onIntent(EditorIntent.SetElementLayer(elementId, null))
+                            }
+                        )
+                        state.layers.forEach { layer ->
+                            DropdownMenuItem(
+                                text = { Text(layer.name) },
+                                onClick = {
+                                    expanded = false
+                                    onIntent(
+                                        EditorIntent.SetElementLayer(elementId, layer.id)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (PropertyField.ELEMENT_VISIBILITY in fields) {
+            val visibleLabel = stringResource(R.string.field_element_visible)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                    .clickable(role = Role.Checkbox) {
+                        onIntent(
+                            EditorIntent.SetElementVisibility(elementId, !element.visible)
+                        )
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = visibleLabel,
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                androidx.compose.material3.Checkbox(
+                    checked = element.visible,
+                    onCheckedChange = null
+                )
+            }
+        }
+        if (PropertyField.MATERIAL in fields) {
+            var expanded by remember(elementId) { mutableStateOf(false) }
+            val currentMaterialId = when (element) {
+                is WallElement -> element.materialId
+                is WallOpeningElement -> element.materialId
+                else -> null
+            }
+            val currentLabel = state.materials
+                .firstOrNull { it.id == currentMaterialId }?.name
+                ?: stringResource(R.string.field_no_material)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.field_material),
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Box {
+                    OutlinedButton(
+                        onClick = { expanded = true },
+                        modifier = Modifier.heightIn(
+                            min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
+                        )
+                    ) {
+                        Text(currentLabel, fontSize = 10.sp, maxLines = 1)
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.field_no_material)) },
+                            onClick = {
+                                expanded = false
+                                onIntent(
+                                    EditorIntent.SetElementMaterial(elementId, null)
+                                )
+                            }
+                        )
+                        state.materials.forEach { material ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text("${material.name} (${material.category})")
+                                },
+                                onClick = {
+                                    expanded = false
+                                    onIntent(
+                                        EditorIntent.SetElementMaterial(
+                                            elementId,
+                                            material.id
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -2877,12 +3112,19 @@ private fun FillPropertyControl(
 // Funciones de dibujo
 // ============================================
 
+private fun layerStrokeWidthFactor(style: com.personal.laserplan.geometry.ElementStyle): Float {
+    val width = style.lineWidthMm ?: return 1f
+    return (width / LayerElement.DEFAULT_LINE_WIDTH_MM).toFloat().coerceIn(0.25f, 8f)
+}
+
 private fun drawGeometricPrimitives(
     canvas: DrawScope,
     viewport: Viewport,
-    modelSnapshot: Map<GeometryId, GeometryElement>
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    layers: Map<LayerId, LayerElement>
 ) {
     for (element in modelSnapshot.values) {
+        val style = ElementStylePolicy.resolve(element, layers, emptyMap())
         when (element) {
             is SegmentElement -> {
                 val start = viewport.worldToScreen(element.segment.start)
@@ -2890,8 +3132,8 @@ private fun drawGeometricPrimitives(
                 canvas.drawLine(
                     start = Offset(start.x.toFloat(), start.y.toFloat()),
                     end = Offset(end.x.toFloat(), end.y.toFloat()),
-                    color = Color(0xFF5D4037),
-                    strokeWidth = 2.5f
+                    color = Color(style.colorArgb ?: 0xFF5D4037),
+                    strokeWidth = 2.5f * layerStrokeWidthFactor(style)
                 )
             }
             is RectangleElement -> {
@@ -2903,8 +3145,8 @@ private fun drawGeometricPrimitives(
                     lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
                     close()
                 }
-                val style = rectangleRenderStyle(element)
-                style.fillColorArgb?.let { fillArgb ->
+                val rectangleStyle = rectangleRenderStyle(element)
+                rectangleStyle.fillColorArgb?.let { fillArgb ->
                     canvas.drawPath(
                         path = path,
                         color = Color(fillArgb)
@@ -2912,8 +3154,10 @@ private fun drawGeometricPrimitives(
                 }
                 canvas.drawPath(
                     path = path,
-                    color = Color(style.strokeColorArgb),
-                    style = Stroke(width = style.strokeWidthPx)
+                    color = Color(style.colorArgb ?: rectangleStyle.strokeColorArgb),
+                    style = Stroke(
+                        width = rectangleStyle.strokeWidthPx * layerStrokeWidthFactor(style)
+                    )
                 )
             }
             else -> Unit
@@ -3040,7 +3284,8 @@ private fun drawRoomCreationPreview(
 private fun drawRooms(
     canvas: DrawScope,
     viewport: Viewport,
-    modelSnapshot: Map<GeometryId, GeometryElement>
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    layers: Map<LayerId, LayerElement>
 ) {
     for (element in modelSnapshot.values) {
         val room = element as? RoomElement ?: continue
@@ -3057,10 +3302,11 @@ private fun drawRooms(
             }
             close()
         }
-
+        val style = ElementStylePolicy.resolve(room, layers, emptyMap())
+        val fillArgb = style.colorArgb?.let { (it and 0x00FFFFFFL) or 0x40000000L } ?: 0x408AB4F5L
         canvas.drawPath(
             path = path,
-            color = Color(0x408AB4F5),
+            color = Color(fillArgb),
         )
     }
 }
@@ -3068,13 +3314,15 @@ private fun drawRooms(
 private fun drawCircles(
     canvas: DrawScope,
     viewport: Viewport,
-    modelSnapshot: Map<GeometryId, GeometryElement>
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    layers: Map<LayerId, LayerElement>
 ) {
     for (element in modelSnapshot.values) {
         val circle = element as? CircleElement ?: continue
         val center = viewport.worldToScreen(circle.center)
         val radiusPx = (circle.radiusMm * viewport.scalePxPerMm).toFloat()
         val style = circleRenderStyle(circle)
+        val elementStyle = ElementStylePolicy.resolve(circle, layers, emptyMap())
         style.fillColorArgb?.let { fillArgb ->
             canvas.drawCircle(
                 center = Offset(center.x.toFloat(), center.y.toFloat()),
@@ -3085,8 +3333,8 @@ private fun drawCircles(
         canvas.drawCircle(
             center = Offset(center.x.toFloat(), center.y.toFloat()),
             radius = radiusPx,
-            color = Color(style.strokeColorArgb),
-            style = Stroke(width = style.strokeWidthPx)
+            color = Color(elementStyle.colorArgb ?: style.strokeColorArgb),
+            style = Stroke(width = style.strokeWidthPx * layerStrokeWidthFactor(elementStyle))
         )
     }
 }
@@ -3094,7 +3342,9 @@ private fun drawCircles(
 private fun drawOpenings(
     canvas: DrawScope,
     viewport: Viewport,
-    modelSnapshot: Map<GeometryId, GeometryElement>
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    layers: Map<LayerId, LayerElement>,
+    materials: Map<MaterialId, MaterialElement>
 ) {
     val bounds = viewport.visibleWorldBounds()
     for (element in modelSnapshot.values) {
@@ -3110,11 +3360,13 @@ private fun drawOpenings(
         val p1 = viewport.worldToScreen(opening.placement.start)
         val p2 = viewport.worldToScreen(opening.placement.end)
         val thicknessPx = (wall.thicknessMm * viewport.scalePxPerMm).toFloat()
+        val style = ElementStylePolicy.resolve(opening, layers, materials)
+        val color = style.materialColorArgb ?: style.colorArgb ?: 0xFFFF9800
 
         canvas.drawLine(
             start = Offset(p1.x.toFloat(), p1.y.toFloat()),
             end = Offset(p2.x.toFloat(), p2.y.toFloat()),
-            color = Color(0xFFFF9800),
+            color = Color(color),
             strokeWidth = thicknessPx * 0.8f
         )
     }
@@ -3174,26 +3426,46 @@ private fun addWallOutlineToPath(
 private fun drawWalls(
     canvas: DrawScope,
     viewport: Viewport,
-    joinGeometry: WallJoinGeometry
+    joinGeometry: WallJoinGeometry,
+    modelSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
+    layers: Map<LayerId, LayerElement> = emptyMap(),
+    materials: Map<MaterialId, MaterialElement> = emptyMap()
 ) {
     if (joinGeometry.outlines.isEmpty()) return
     val fallback = joinGeometry.isFallback
 
-    // Un único Path relleno con polígonos propietarios sin solape. NonZero es
-    // correcto con exteriores CCW y agujeros CW, y en fallback evita que el
-    // solape de perfiles crudos se interprete como hueco por paridad.
-    val fillPath = Path().apply {
-        fillType = PathFillType.NonZero
-        for (outline in joinGeometry.outlines) {
-            for (polygon in outline.polygons) {
-                addWallPolygonToPath(this, polygon, viewport)
+    if (fallback) {
+        // Perfiles crudos en fallback: un único relleno de diagnóstico.
+        val fillPath = Path().apply {
+            fillType = PathFillType.NonZero
+            for (outline in joinGeometry.outlines) {
+                for (polygon in outline.polygons) {
+                    addWallPolygonToPath(this, polygon, viewport)
+                }
             }
         }
+        canvas.drawPath(path = fillPath, color = Color(0x66FF5252))
+    } else {
+        // Un relleno por región propietaria no solapada: material si existe,
+        // si no color de capa, si no gris neutro. No cambia la geometría
+        // RAW_UNION ni sus propietarios.
+        for (outline in joinGeometry.outlines) {
+            val wall = modelSnapshot[outline.wallId]
+            val style = wall?.let {
+                ElementStylePolicy.resolve(it, layers, materials)
+            }
+            val color = style?.materialColorArgb
+                ?: style?.colorArgb
+                ?: 0xFFBDBDBD
+            val path = Path().apply {
+                fillType = PathFillType.NonZero
+                for (polygon in outline.polygons) {
+                    addWallPolygonToPath(this, polygon, viewport)
+                }
+            }
+            canvas.drawPath(path = path, color = Color(color))
+        }
     }
-    canvas.drawPath(
-        path = fillPath,
-        color = if (fallback) Color(0x66FF5252) else Color(0xFFBDBDBD)
-    )
 
     // Perfilar el contorno real; en fallback se muestra en rojo discontinuo
     // para distinguir claramente los perfiles crudos sin unir.
@@ -3221,13 +3493,15 @@ private fun drawVertices(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     dragPreviewPosition: Point2D?,
-    dragVertexId: GeometryId?
+    dragVertexId: GeometryId?,
+    layers: Map<LayerId, LayerElement> = emptyMap()
 ) {
     val radiusPx = 4f
-    val color = Color(0xFF2196F3)
 
     for (element in modelSnapshot.values) {
         val vertex = element as? VertexElement ?: continue
+        val style = ElementStylePolicy.resolve(vertex, layers, emptyMap())
+        val color = Color(style.colorArgb ?: 0xFF2196F3)
         val position = when {
             dragVertexId == vertex.id && dragPreviewPosition != null -> dragPreviewPosition
             else -> vertex.position

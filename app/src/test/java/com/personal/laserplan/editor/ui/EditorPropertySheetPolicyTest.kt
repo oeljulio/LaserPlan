@@ -38,7 +38,10 @@ class EditorPropertySheetPolicyTest {
                 PropertyField.WALL_ANGLE,
                 PropertyField.WALL_START_POSITION,
                 PropertyField.WALL_SPLIT,
-                PropertyField.WALL_REVERSE
+                PropertyField.WALL_REVERSE,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY,
+                PropertyField.MATERIAL
             ),
             complete(selection)
         )
@@ -57,7 +60,10 @@ class EditorPropertySheetPolicyTest {
                 PropertyField.OPENING_WIDTH,
                 PropertyField.OPENING_HEIGHT,
                 PropertyField.OPENING_OFFSET,
-                PropertyField.OPENING_FLIP_FACE
+                PropertyField.OPENING_FLIP_FACE,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY,
+                PropertyField.MATERIAL
             ),
             complete(selection)
         )
@@ -74,7 +80,9 @@ class EditorPropertySheetPolicyTest {
             setOf(
                 PropertyField.ROOM_NUMBER,
                 PropertyField.ROOM_NAME,
-                PropertyField.ROOM_METRICS
+                PropertyField.ROOM_METRICS,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY
             ),
             complete(selection)
         )
@@ -92,7 +100,9 @@ class EditorPropertySheetPolicyTest {
             setOf(
                 PropertyField.CIRCLE_RADIUS,
                 PropertyField.CIRCLE_CENTER,
-                PropertyField.CIRCLE_FILL
+                PropertyField.CIRCLE_FILL,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY
             ),
             complete(selection)
         )
@@ -104,12 +114,24 @@ class EditorPropertySheetPolicyTest {
         val rectangle = Selection.Rectangle(id)
         assertEquals(setOf(PropertyField.RECTANGLE_METRICS), principal(rectangle))
         assertEquals(
-            setOf(PropertyField.RECTANGLE_METRICS, PropertyField.RECTANGLE_FILL),
+            setOf(
+                PropertyField.RECTANGLE_METRICS,
+                PropertyField.RECTANGLE_FILL,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY
+            ),
             complete(rectangle)
         )
         val segment = Selection.Segment(id)
         assertEquals(setOf(PropertyField.SEGMENT_LENGTH), principal(segment))
-        assertEquals(setOf(PropertyField.SEGMENT_LENGTH), complete(segment))
+        assertEquals(
+            setOf(
+                PropertyField.SEGMENT_LENGTH,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY
+            ),
+            complete(segment)
+        )
     }
 
     @Test
@@ -124,7 +146,9 @@ class EditorPropertySheetPolicyTest {
                 PropertyField.DIMENSION_VALUE,
                 PropertyField.DIMENSION_OFFSET,
                 PropertyField.DIMENSION_TIER,
-                PropertyField.DIMENSION_FLIP_SIDE
+                PropertyField.DIMENSION_FLIP_SIDE,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY
             ),
             complete(selection)
         )
@@ -137,7 +161,15 @@ class EditorPropertySheetPolicyTest {
             setOf(PropertyField.VERTEX_X, PropertyField.VERTEX_Y),
             principal(selection)
         )
-        assertEquals(principal(selection), complete(selection))
+        assertEquals(
+            setOf(
+                PropertyField.VERTEX_X,
+                PropertyField.VERTEX_Y,
+                PropertyField.LAYER,
+                PropertyField.ELEMENT_VISIBILITY
+            ),
+            complete(selection)
+        )
     }
 
     @Test

@@ -43,7 +43,10 @@ internal enum class PropertyField {
     DIMENSION_VALUE,
     DIMENSION_OFFSET,
     DIMENSION_TIER,
-    DIMENSION_FLIP_SIDE
+    DIMENSION_FLIP_SIDE,
+    LAYER,
+    ELEMENT_VISIBILITY,
+    MATERIAL
 }
 
 /**
@@ -125,22 +128,33 @@ internal object EditorPropertySheetPolicy {
     fun fieldsFor(
         selection: Selection,
         state: PropertySheetState
-    ): Set<PropertyField> = when (selection) {
-        Selection.None -> emptySet()
-        is Selection.Vertex -> VERTEX_FIELDS
-        is Selection.Wall ->
-            if (state == PropertySheetState.PRINCIPAL) WALL_PRINCIPAL else WALL_COMPLETE
-        is Selection.Opening ->
-            if (state == PropertySheetState.PRINCIPAL) OPENING_PRINCIPAL else OPENING_COMPLETE
-        is Selection.Room ->
-            if (state == PropertySheetState.PRINCIPAL) ROOM_PRINCIPAL else ROOM_COMPLETE
-        is Selection.Circle ->
-            if (state == PropertySheetState.PRINCIPAL) CIRCLE_PRINCIPAL else CIRCLE_COMPLETE
-        is Selection.Segment -> SEGMENT_FIELDS
-        is Selection.Rectangle ->
-            if (state == PropertySheetState.PRINCIPAL) RECTANGLE_PRINCIPAL else RECTANGLE_COMPLETE
-        is Selection.Dimension ->
-            if (state == PropertySheetState.PRINCIPAL) DIMENSION_PRINCIPAL else DIMENSION_COMPLETE
+    ): Set<PropertyField> {
+        val base = when (selection) {
+            Selection.None -> emptySet()
+            is Selection.Vertex -> VERTEX_FIELDS
+            is Selection.Wall ->
+                if (state == PropertySheetState.PRINCIPAL) WALL_PRINCIPAL else WALL_COMPLETE
+            is Selection.Opening ->
+                if (state == PropertySheetState.PRINCIPAL) OPENING_PRINCIPAL else OPENING_COMPLETE
+            is Selection.Room ->
+                if (state == PropertySheetState.PRINCIPAL) ROOM_PRINCIPAL else ROOM_COMPLETE
+            is Selection.Circle ->
+                if (state == PropertySheetState.PRINCIPAL) CIRCLE_PRINCIPAL else CIRCLE_COMPLETE
+            is Selection.Segment -> SEGMENT_FIELDS
+            is Selection.Rectangle ->
+                if (state == PropertySheetState.PRINCIPAL) RECTANGLE_PRINCIPAL else RECTANGLE_COMPLETE
+            is Selection.Dimension ->
+                if (state == PropertySheetState.PRINCIPAL) DIMENSION_PRINCIPAL else DIMENSION_COMPLETE
+        }
+        if (selection == Selection.None || state != PropertySheetState.COMPLETO) return base
+        val styleFields = mutableSetOf(
+            PropertyField.LAYER,
+            PropertyField.ELEMENT_VISIBILITY
+        )
+        if (selection is Selection.Wall || selection is Selection.Opening) {
+            styleFields.add(PropertyField.MATERIAL)
+        }
+        return base + styleFields
     }
 
     /**

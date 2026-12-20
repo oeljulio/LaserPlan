@@ -5,8 +5,12 @@ import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
+import com.personal.laserplan.geometry.LayerElement
+import com.personal.laserplan.geometry.LayerId
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
 import com.personal.laserplan.geometry.TransactionException
 
 /**
@@ -82,12 +86,84 @@ data class LevelDelta(
 }
 
 /**
+ * Cambio de estado del catálogo de capas por identificador.
+ */
+data class LayerDelta(
+    val before: Map<LayerId, LayerElement?>,
+    val after: Map<LayerId, LayerElement?>
+) {
+    val isEmpty: Boolean
+        get() = before.isEmpty() && after.isEmpty()
+
+    companion object {
+        val EMPTY: LayerDelta = LayerDelta(emptyMap(), emptyMap())
+
+        fun between(
+            before: Map<LayerId, LayerElement>,
+            after: Map<LayerId, LayerElement>
+        ): LayerDelta {
+            val ids = LinkedHashSet<LayerId>()
+            ids.addAll(before.keys)
+            ids.addAll(after.keys)
+            val beforeChanges = LinkedHashMap<LayerId, LayerElement?>()
+            val afterChanges = LinkedHashMap<LayerId, LayerElement?>()
+            for (id in ids) {
+                val b = before[id]
+                val a = after[id]
+                if (b != a) {
+                    beforeChanges[id] = b
+                    afterChanges[id] = a
+                }
+            }
+            return LayerDelta(beforeChanges, afterChanges)
+        }
+    }
+}
+
+/**
+ * Cambio de estado del catálogo de materiales por identificador.
+ */
+data class MaterialDelta(
+    val before: Map<MaterialId, MaterialElement?>,
+    val after: Map<MaterialId, MaterialElement?>
+) {
+    val isEmpty: Boolean
+        get() = before.isEmpty() && after.isEmpty()
+
+    companion object {
+        val EMPTY: MaterialDelta = MaterialDelta(emptyMap(), emptyMap())
+
+        fun between(
+            before: Map<MaterialId, MaterialElement>,
+            after: Map<MaterialId, MaterialElement>
+        ): MaterialDelta {
+            val ids = LinkedHashSet<MaterialId>()
+            ids.addAll(before.keys)
+            ids.addAll(after.keys)
+            val beforeChanges = LinkedHashMap<MaterialId, MaterialElement?>()
+            val afterChanges = LinkedHashMap<MaterialId, MaterialElement?>()
+            for (id in ids) {
+                val b = before[id]
+                val a = after[id]
+                if (b != a) {
+                    beforeChanges[id] = b
+                    afterChanges[id] = a
+                }
+            }
+            return MaterialDelta(beforeChanges, afterChanges)
+        }
+    }
+}
+
+/**
  * Comando de edición deshacible.
  */
 data class EditCommand(
     val label: EditorMessage,
     val delta: ElementDelta,
-    val levelDelta: LevelDelta = LevelDelta.EMPTY
+    val levelDelta: LevelDelta = LevelDelta.EMPTY,
+    val layerDelta: LayerDelta = LayerDelta.EMPTY,
+    val materialDelta: MaterialDelta = MaterialDelta.EMPTY
 )
 
 /**
@@ -145,7 +221,14 @@ class EditHistory(
         delta: ElementDelta,
         revisionAfter: Long
     ) {
-        record(label, delta, LevelDelta.EMPTY, revisionAfter)
+        record(
+            label,
+            delta,
+            LevelDelta.EMPTY,
+            LayerDelta.EMPTY,
+            MaterialDelta.EMPTY,
+            revisionAfter
+        )
     }
 
     fun record(
@@ -154,8 +237,28 @@ class EditHistory(
         levelDelta: LevelDelta,
         revisionAfter: Long
     ) {
-        if (delta.isEmpty && levelDelta.isEmpty) return
-        undoStack.addLast(EditCommand(label, delta, levelDelta))
+        record(
+            label,
+            delta,
+            levelDelta,
+            LayerDelta.EMPTY,
+            MaterialDelta.EMPTY,
+            revisionAfter
+        )
+    }
+
+    fun record(
+        label: EditorMessage,
+        delta: ElementDelta,
+        levelDelta: LevelDelta,
+        layerDelta: LayerDelta,
+        materialDelta: MaterialDelta,
+        revisionAfter: Long
+    ) {
+        if (delta.isEmpty && levelDelta.isEmpty && layerDelta.isEmpty && materialDelta.isEmpty) return
+        undoStack.addLast(
+            EditCommand(label, delta, levelDelta, layerDelta, materialDelta)
+        )
         while (undoStack.size > capacity) {
             undoStack.removeFirst()
         }
@@ -170,7 +273,13 @@ class EditHistory(
         val command = undoStack.lastOrNull()
             ?: throw TransactionException("No hay acciones para deshacer")
         checkKnownRevision(model)
-        applyDelta(model, command.delta.before, command.levelDelta.before)
+        applyDelta(
+            model,
+            command.delta.before,
+            command.levelDelta.before,
+            command.layerDelta.before,
+            command.materialDelta.before
+        )
         undoStack.removeLast()
         redoStack.addLast(command)
         knownRevision = model.currentRevision()
@@ -184,7 +293,13 @@ class EditHistory(
         val command = redoStack.lastOrNull()
             ?: throw TransactionException("No hay acciones para rehacer")
         checkKnownRevision(model)
-        applyDelta(model, command.delta.after, command.levelDelta.after)
+        applyDelta(
+            model,
+            command.delta.after,
+            command.levelDelta.after,
+            command.layerDelta.after,
+            command.materialDelta.after
+        )
         redoStack.removeLast()
         undoStack.addLast(command)
         knownRevision = model.currentRevision()
@@ -210,7 +325,9 @@ class EditHistory(
     private fun applyDelta(
         model: GeometryModel,
         target: Map<GeometryId, GeometryElement?>,
-        levelTarget: Map<LevelId, LevelElement?> = emptyMap()
+        levelTarget: Map<LevelId, LevelElement?> = emptyMap(),
+        layerTarget: Map<LayerId, LayerElement?> = emptyMap(),
+        materialTarget: Map<MaterialId, MaterialElement?> = emptyMap()
     ) {
         val tx = model.beginTransaction()
         try {
@@ -230,6 +347,24 @@ class EditHistory(
                     }
                 } else {
                     tx.applyLevelChange(level)
+                }
+            }
+            for ((id, layer) in layerTarget) {
+                if (layer == null) {
+                    if (tx.getLayer(id) != null) {
+                        tx.applyLayerRemoval(id)
+                    }
+                } else {
+                    tx.applyLayerChange(layer)
+                }
+            }
+            for ((id, material) in materialTarget) {
+                if (material == null) {
+                    if (tx.getMaterial(id) != null) {
+                        tx.applyMaterialRemoval(id)
+                    }
+                } else {
+                    tx.applyMaterialChange(material)
                 }
             }
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))

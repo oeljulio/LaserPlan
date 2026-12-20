@@ -9,8 +9,10 @@
 - **Estado de fases:** F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la
   aplicación; F6.0 completada y cerrada (documentación integrada en `8f4d7f5`);
   F6.1 y F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
-  validadas físicamente en dispositivo Android por el usuario; F6.3–F6.12
-  pendientes según dependencias, con **F6.3 como siguiente fase**.
+  validadas físicamente en dispositivo Android por el usuario; **F6.3
+  implementada en el árbol de trabajo de `main` sin commit/push (pendiente de
+  autorización expresa, CI oficial, verificación de APK y validación física);
+  no se declara cerrada**; F6.4–F6.12 pendientes según dependencias.
 - **Evidencia CI oficial vigente:** commit
   `837e2470487fb304c014456cd284545fa37cedf6`, GitHub Actions run
   **`50556242401`**, conclusión **`success`**, job **`155996178757`**
@@ -29,10 +31,87 @@
   F6.0, F6.1 ni F6.2.
 - **Métricas de código relevantes (`837e247`):** `EditorViewModel.kt` ~3.463
   líneas y `EditorScreen.kt` ~4.007 líneas; 733 pruebas estáticas (`362` en
-  `:geometry` y `371` en `:app`).
+  `:geometry` y `371` en `:app`). Árbol de trabajo F6.3: 754 pruebas estáticas
+  (`374` en `:geometry` y `380` en `:app`).
 - **Antecedentes:** los detalles técnicos, auditorías, evidencias CI/APK y
   decisiones históricas de F5.0–F5.2.3, F3, F4, RAW_UNION, navegación y fases
   previas se conservan en las secciones fechadas siguientes y en `## Evidencia CI`.
+
+### F6.3 — Capas y materiales arquitectónicos (2026-12-20, implementada en árbol de trabajo de `main`, pendiente de CI oficial)
+
+- **Estado:** implementación y pruebas completas en el árbol de trabajo sobre
+  `main` (`HEAD` `74480fc`), **sin commit/push, tags ni releases** por la
+  restricción de autorización expresa. **No cerrada**: faltan CI oficial verde,
+  verificación del APK `LaserPlan-debug` y validación física en dispositivo.
+- **Verificación local diagnóstica (NO evidencia oficial):** `:geometry:test`
+  **374/374**, `:app:testDebugUnitTest` **380/380** (con `--offline`),
+  `:app:lintDebug` sin errores y `:app:assembleDebug` correcto. Sin ejecución
+  todavía de GitHub Actions sobre estos cambios.
+- **Dominio `:geometry`:**
+  - `LayerId` (`DEFAULT="default"`, `generate()`), `LayerElement` (`id`,
+    `name`, `visible`, `locked`, `colorArgb` 32 bits, `lineWidthMm` > 0,
+    `printEnabled`) y `LayerPlan` (crear/actualizar/eliminar/validar; capa
+    predeterminada `Capa 0` protegida; rechazo de eliminación referenciada).
+  - `MaterialId`, `MaterialElement` (`name`, `category`, `colorArgb`,
+    `pattern: MaterialPattern`), `MaterialPlan` (sin materiales
+    predeterminados; rechazo de eliminación referenciada).
+  - `materialId: MaterialId?` explícito solo en `WallElement` y
+    `WallOpeningElement`; `layerId = null` conserva ausencia explícita.
+  - `GeometryModel` incorpora catálogos `layers`/`materials` bajo la misma
+    revisión y transacción optimista; `add`/`updateMetadata`/`remove` validan
+    referencias y bloqueo.
+  - `TransactionCandidate` admite cambios/eliminaciones de capas y materiales,
+    valida catálogos, referencias y guardia de bloqueo (`validateNoLockedLayerMutations`),
+    con excepción acotada `allowLockedLayerMutationsForProjectLoad()` usada solo
+    por la sustitución atómica de proyecto (`replaceModelState`).
+  - `ElementStylePolicy` define visibilidad efectiva, bloqueo efectivo,
+    filtros `visibleElements`/`interactiveElements` y estilo resuelto;
+    `ElementStylePlan` realiza asignaciones transaccionales (`setLayer`,
+    `setVisible`, `setMaterial` solo paredes/huecos) conservando geometría e
+    IDs; `copyStyle` exhaustivo rechaza `TestOnlyTopologicalElement`.
+  - `FloorPlan.addOpening` rechaza pared en capa bloqueada;
+    `TopologyEditor.findCurrentWallCoveringPoint` incluye `materialId`;
+    `splitWall`/`reverseWall`/huecos conservan `layerId` y `materialId` vía
+    `copy`. `HitTester` y `SnapEngine` ignoran elementos con `visible=false`.
+  - Pruebas nuevas: `LayerMaterialDomainTest` (6) y
+    `PlanPersistenceLayersMaterialsTest` (6); adaptaciones en pruebas F1–F6.2
+    por validación estricta de capas (helper `TestLayers.kt`).
+- **Persistencia (esquema v3):** `CURRENT_SCHEMA_VERSION = 3`; raíz con
+  `levels`, `layers`, `materials`, `elements`; nuevos `LayerDto`/`MaterialDto`;
+  `materialId` nullable en `WallDto`/`OpeningDto`; claves estrictas. Migración
+  explícita v2→v3: capa predeterminada determinista + capas sintetizadas para
+  cada `layerId` no nulo heredado conservando ID exacto, `layerId = null`
+  preservado, `materials: []`, `materialId: null`; cadena v1→v2→v3. Round-trip
+  y `LoadedPlan`/`ProjectRepository`/`ProjectLibrary`/autosave verifican los
+  cuatro estados (`elements`, `levels`, `layers`, `materials`).
+- **Aplicación y UI:** `EditHistory` incorpora `LayerDelta`/`MaterialDelta`;
+  `EditRecorder` captura los cuatro estados; casos de uso y `EditorIntent`
+  para crear/editar/eliminar capas y materiales, alternar visibilidad/bloqueo y
+  asignar capa/visibilidad/material. `EditorUiState` expone `layers`/`materials`
+  y `planSnapshot` visible filtrado por nivel; hit/snap usan snapshot
+  interactivo (visible y desbloqueado); `WallJoinCache` recibe el snapshot
+  visible con invalidación por revisión. Gestor `LayerMaterialManagerDialog`
+  en barra superior con iconos ojo/ojo tachado y candado/desbloqueado con
+  descripciones accesibles; panel Completo con capa/visibilidad/material;
+  render de paredes/huecos/primitivas/círculos/etiquetas usa color/grosor de
+  capa y color de material sin alterar RAW_UNION; cadenas en `strings.xml`;
+  `Listados → Materiales` sigue `PLANNED`.
+  Pruebas nuevas: `LayerMaterialEditorTest` (5),
+  `LayerMaterialProjectPersistenceTest` (3), `LayerMaterialUiTest` (1), con
+  adaptación de `EditorPropertySheetPolicyTest` y pruebas de persistencia F6.1/F6.2
+  al esquema v3.
+- **Incidencias corregidas durante la implementación:** la carga de proyectos
+  con capas bloqueadas + elementos fallaba con la guardia de bloqueo; se
+  resolvió con bypass acotado exclusivo para sustitución atómica de proyecto
+  (no para ediciones de usuario). Los tests heredados que usaban `LayerId`
+  ad hoc se adaptaron creando capas explícitas (contrato F6.3 de referencias
+  validadas).
+- **Pendientes para cerrar F6.3:** autorización expresa para commit/push en
+  `main` (no se ha creado rama ni worktree), ejecución de CI oficial
+  (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`), descarga y verificación de `LaserPlan-debug` y
+  validación física del usuario; revisión independiente Nemotron opcional de
+  los cambios.
 
 ### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, integrada en `main`, cerrada y validada físicamente)
 

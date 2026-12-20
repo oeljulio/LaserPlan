@@ -6,15 +6,23 @@ import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionPlan
 import com.personal.laserplan.geometry.ElementNotFoundException
+import com.personal.laserplan.geometry.ElementStylePlan
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
 import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.InvalidGeometryException
+import com.personal.laserplan.geometry.LayerElement
+import com.personal.laserplan.geometry.LayerId
+import com.personal.laserplan.geometry.LayerPlan
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.LevelPlan
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
+import com.personal.laserplan.geometry.MaterialPattern
+import com.personal.laserplan.geometry.MaterialPlan
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
@@ -45,16 +53,26 @@ class EditRecorder(
     fun <T> execute(label: EditorMessage, block: () -> T): T {
         val beforeElements = model.snapshot()
         val beforeLevels = model.snapshotLevels()
+        val beforeLayers = model.snapshotLayers()
+        val beforeMaterials = model.snapshotMaterials()
         val result = block()
         val afterElements = model.snapshot()
         val afterLevels = model.snapshotLevels()
+        val afterLayers = model.snapshotLayers()
+        val afterMaterials = model.snapshotMaterials()
         val elementDelta = ElementDelta.between(beforeElements, afterElements)
         val levelDelta = LevelDelta.between(beforeLevels, afterLevels)
-        if (!elementDelta.isEmpty || !levelDelta.isEmpty) {
+        val layerDelta = LayerDelta.between(beforeLayers, afterLayers)
+        val materialDelta = MaterialDelta.between(beforeMaterials, afterMaterials)
+        if (!elementDelta.isEmpty || !levelDelta.isEmpty ||
+            !layerDelta.isEmpty || !materialDelta.isEmpty
+        ) {
             history.record(
                 label = label,
                 delta = elementDelta,
                 levelDelta = levelDelta,
+                layerDelta = layerDelta,
+                materialDelta = materialDelta,
                 revisionAfter = model.currentRevision()
             )
         } else {
@@ -709,6 +727,130 @@ class DeleteLevelUseCase(
     operator fun invoke(levelId: LevelId) {
         recorder.execute(EditorMessage(R.string.undo_delete_level)) {
             LevelPlan.deleteLevel(model, levelId)
+        }
+    }
+}
+
+class CreateLayerUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        name: String,
+        colorArgb: Long = LayerElement.DEFAULT_COLOR_ARGB,
+        lineWidthMm: Double = LayerElement.DEFAULT_LINE_WIDTH_MM,
+        printEnabled: Boolean = true
+    ): LayerId = recorder.execute(EditorMessage(R.string.undo_create_layer)) {
+        LayerPlan.createLayer(model, name, colorArgb, lineWidthMm, printEnabled)
+    }
+}
+
+class UpdateLayerUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        layerId: LayerId,
+        name: String,
+        colorArgb: Long,
+        lineWidthMm: Double,
+        printEnabled: Boolean,
+        visible: Boolean,
+        locked: Boolean
+    ): LayerElement = recorder.execute(EditorMessage(R.string.undo_edit_layer)) {
+        LayerPlan.updateLayer(
+            model = model,
+            layerId = layerId,
+            name = name,
+            colorArgb = colorArgb,
+            lineWidthMm = lineWidthMm,
+            printEnabled = printEnabled,
+            visible = visible,
+            locked = locked
+        )
+    }
+}
+
+class DeleteLayerUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(layerId: LayerId) {
+        recorder.execute(EditorMessage(R.string.undo_delete_layer)) {
+            LayerPlan.deleteLayer(model, layerId)
+        }
+    }
+}
+
+class CreateMaterialUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        name: String,
+        category: String = MaterialElement.DEFAULT_CATEGORY,
+        colorArgb: Long = MaterialElement.DEFAULT_COLOR_ARGB,
+        pattern: MaterialPattern = MaterialPattern.NONE
+    ): MaterialId = recorder.execute(EditorMessage(R.string.undo_create_material)) {
+        MaterialPlan.createMaterial(model, name, category, colorArgb, pattern)
+    }
+}
+
+class UpdateMaterialUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        materialId: MaterialId,
+        name: String,
+        category: String,
+        colorArgb: Long,
+        pattern: MaterialPattern
+    ): MaterialElement = recorder.execute(EditorMessage(R.string.undo_edit_material)) {
+        MaterialPlan.updateMaterial(model, materialId, name, category, colorArgb, pattern)
+    }
+}
+
+class DeleteMaterialUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(materialId: MaterialId) {
+        recorder.execute(EditorMessage(R.string.undo_delete_material)) {
+            MaterialPlan.deleteMaterial(model, materialId)
+        }
+    }
+}
+
+class SetElementLayerUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(elementId: GeometryId, layerId: LayerId?) {
+        recorder.execute(EditorMessage(R.string.undo_change_layer_assignment)) {
+            ElementStylePlan.setLayer(model, elementId, layerId)
+        }
+    }
+}
+
+class SetElementVisibilityUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(elementId: GeometryId, visible: Boolean) {
+        recorder.execute(EditorMessage(R.string.undo_toggle_visibility)) {
+            ElementStylePlan.setVisible(model, elementId, visible)
+        }
+    }
+}
+
+class SetElementMaterialUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(elementId: GeometryId, materialId: MaterialId?) {
+        recorder.execute(EditorMessage(R.string.undo_change_material_assignment)) {
+            ElementStylePlan.setMaterial(model, elementId, materialId)
         }
     }
 }

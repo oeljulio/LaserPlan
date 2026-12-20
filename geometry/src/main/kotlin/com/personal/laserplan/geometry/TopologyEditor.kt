@@ -735,6 +735,7 @@ internal class WorkingPlan(
                     wall.thicknessMm == original.thicknessMm &&
                     wall.heightMm == original.heightMm &&
                     wall.layerId == original.layerId &&
+                    wall.materialId == original.materialId &&
                     isStrictlyInsideWallAxis(wall, point) &&
                     PlanGeometry.collinearOverlapLength(wall.axis, original.axis) > eps
             }

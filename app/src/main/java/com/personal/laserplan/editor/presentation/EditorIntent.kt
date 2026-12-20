@@ -11,7 +11,10 @@ import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionOrientation
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LayerId
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.MaterialId
+import com.personal.laserplan.geometry.MaterialPattern
 import com.personal.laserplan.geometry.Point2D
 
 /**
@@ -130,4 +133,64 @@ sealed interface EditorIntent {
     data class ReorderLevel(val levelId: LevelId, val newIndex: Int) : EditorIntent
     /** Elimina un nivel vacío (nunca el último). */
     data class DeleteLevel(val levelId: LevelId) : EditorIntent
+
+    /** Crea una capa nueva en el catálogo del proyecto. */
+    data class CreateLayer(
+        val name: String,
+        val colorArgb: Long,
+        val lineWidthMm: Double,
+        val printEnabled: Boolean
+    ) : EditorIntent
+
+    /** Edita propiedades de una capa existente conservando identidad. */
+    data class UpdateLayer(
+        val layerId: LayerId,
+        val name: String,
+        val colorArgb: Long,
+        val lineWidthMm: Double,
+        val printEnabled: Boolean,
+        val visible: Boolean,
+        val locked: Boolean
+    ) : EditorIntent
+
+    /** Muestra u oculta una capa de forma independiente. */
+    data class SetLayerVisibility(val layerId: LayerId, val visible: Boolean) : EditorIntent
+
+    /** Bloquea o desbloquea una capa de forma independiente. */
+    data class SetLayerLocked(val layerId: LayerId, val locked: Boolean) : EditorIntent
+
+    /** Elimina una capa vacía (nunca la predeterminada ni referenciada). */
+    data class DeleteLayer(val layerId: LayerId) : EditorIntent
+
+    /** Crea un material nuevo en el catálogo del proyecto. */
+    data class CreateMaterial(
+        val name: String,
+        val category: String,
+        val colorArgb: Long,
+        val pattern: MaterialPattern
+    ) : EditorIntent
+
+    /** Edita propiedades de un material existente conservando identidad. */
+    data class UpdateMaterial(
+        val materialId: MaterialId,
+        val name: String,
+        val category: String,
+        val colorArgb: Long,
+        val pattern: MaterialPattern
+    ) : EditorIntent
+
+    /** Elimina un material no referenciado. */
+    data class DeleteMaterial(val materialId: MaterialId) : EditorIntent
+
+    /** Asigna o quita capa a un elemento existente. */
+    data class SetElementLayer(val elementId: GeometryId, val layerId: LayerId?) : EditorIntent
+
+    /** Cambia la visibilidad propia de un elemento existente. */
+    data class SetElementVisibility(val elementId: GeometryId, val visible: Boolean) : EditorIntent
+
+    /** Asigna o quita material a una pared o hueco existente. */
+    data class SetElementMaterial(
+        val elementId: GeometryId,
+        val materialId: MaterialId?
+    ) : EditorIntent
 }

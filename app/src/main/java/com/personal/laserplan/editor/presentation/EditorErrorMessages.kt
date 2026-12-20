@@ -53,6 +53,19 @@ object EditorErrorMessages {
     val LEVEL_DELETE_NOT_EMPTY = EditorMessage(R.string.error_level_delete_not_empty)
     val LEVEL_DELETE_LAST = EditorMessage(R.string.error_level_delete_last)
     val LEVEL_GENERIC = EditorMessage(R.string.error_level_generic)
+    val LAYER_NAME_REQUIRED = EditorMessage(R.string.error_layer_name_required)
+    val LAYER_COLOR_INVALID = EditorMessage(R.string.error_layer_color_invalid)
+    val LAYER_LINE_WIDTH_INVALID = EditorMessage(R.string.error_layer_line_width_invalid)
+    val LAYER_DELETE_DEFAULT = EditorMessage(R.string.error_layer_delete_default)
+    val LAYER_DELETE_NOT_EMPTY = EditorMessage(R.string.error_layer_delete_not_empty)
+    val LAYER_GENERIC = EditorMessage(R.string.error_layer_generic)
+    val MATERIAL_NAME_REQUIRED = EditorMessage(R.string.error_material_name_required)
+    val MATERIAL_CATEGORY_REQUIRED = EditorMessage(R.string.error_material_category_required)
+    val MATERIAL_COLOR_INVALID = EditorMessage(R.string.error_material_color_invalid)
+    val MATERIAL_DELETE_NOT_EMPTY = EditorMessage(R.string.error_material_delete_not_empty)
+    val MATERIAL_GENERIC = EditorMessage(R.string.error_material_generic)
+    val LAYER_LOCKED = EditorMessage(R.string.error_layer_locked)
+    val ELEMENT_STYLE_GENERIC = EditorMessage(R.string.error_element_style_generic)
 
     fun fromThrowable(
         error: Throwable,
@@ -63,6 +76,25 @@ object EditorErrorMessages {
             ?: error::class.simpleName
         val lower = raw.lowercase()
         val message = when {
+            lower.contains("capa") -> when {
+                lower.contains("nombre de la capa") && lower.contains("vac") -> LAYER_NAME_REQUIRED
+                lower.contains("color de la capa") -> LAYER_COLOR_INVALID
+                lower.contains("grosor de la capa") -> LAYER_LINE_WIDTH_INVALID
+                lower.contains("capa predeterminada") -> LAYER_DELETE_DEFAULT
+                lower.contains("bloqueada") -> LAYER_LOCKED
+                lower.contains("eliminar la capa") && lower.contains("elementos") ->
+                    LAYER_DELETE_NOT_EMPTY
+                else -> LAYER_GENERIC
+            }
+            lower.contains("material") -> when {
+                lower.contains("nombre del material") && lower.contains("vac") ->
+                    MATERIAL_NAME_REQUIRED
+                lower.contains("categoría del material") -> MATERIAL_CATEGORY_REQUIRED
+                lower.contains("color del material") -> MATERIAL_COLOR_INVALID
+                lower.contains("eliminar el material") -> MATERIAL_DELETE_NOT_EMPTY
+                lower.contains("solo puede asignarse a paredes") -> ELEMENT_STYLE_GENERIC
+                else -> MATERIAL_GENERIC
+            }
             lower.contains("nivel") -> when {
                 lower.contains("nombre del nivel") && lower.contains("vac") -> LEVEL_NAME_REQUIRED
                 lower.contains("elevaci") -> LEVEL_ELEVATION_INVALID

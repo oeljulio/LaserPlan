@@ -72,6 +72,7 @@ class GeometryModelTest {
     @Test
     fun modificacionDeElementoExistenteSoloMetadatos() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("nueva-capa"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         
         // Cambio válido: solo layerId
@@ -144,8 +145,8 @@ class GeometryModelTest {
     @Test
     fun elementosPorCapa() {
         val model = GeometryModel()
-        val layerA = LayerId("capa-a")
-        val layerB = LayerId("capa-b")
+        val layerA = model.ensureTestLayer(LayerId("capa-a"))
+        val layerB = model.ensureTestLayer(LayerId("capa-b"))
         model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), layerId = layerA))
         model.add(PointElement(GeometryId.generate(), Point2D(1.0, 1.0), layerId = layerA))
         model.add(PointElement(GeometryId.generate(), Point2D(2.0, 2.0), layerId = layerB))
@@ -209,6 +210,7 @@ class GeometryModelTest {
     @Test
     fun actualizacionValidaConservaIdentidadSoloMetadatos() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("nueva-capa"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         
         // Cambio válido: solo layerId
@@ -265,6 +267,7 @@ class GeometryModelTest {
     @Test
     fun transaccionCommitCorrecto() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("nueva"))
         val id1 = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
         val id2 = model.add(PointElement(GeometryId.generate(), Point2D(10.0, 10.0)))
 
@@ -403,6 +406,7 @@ class GeometryModelTest {
     @Test
     fun cambiosDePrimeraTransaccionNoSePierden() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("test"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0)))
 
         val tx1 = model.beginTransaction()
@@ -444,6 +448,7 @@ class GeometryModelTest {
     @Test
     fun updateMetadataNoPuedeModificarEntidadesTopologicas() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("nueva"))
 
         val pointId = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         val segmentId = model.add(SegmentElement(GeometryId.generate(), Segment(Point2D(0.0, 0.0), Point2D(10.0, 10.0))))
@@ -473,6 +478,7 @@ class GeometryModelTest {
     @Test
     fun modificacionesMetadatosIncrementanRevision() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("nueva"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
         val revisionInicial = model.currentRevision()
 
@@ -609,7 +615,7 @@ class GeometryModelTest {
         val sId = model.add(SegmentElement(GeometryId.generate(), Segment(Point2D(0.0, 0.0), Point2D(3.0, 4.0))))
         assertEquals(5.0, (model.get(sId) as SegmentElement).segment.length, 1e-9)
 
-        val layerId = LayerId("test")
+        val layerId = model.ensureTestLayer(LayerId("test"))
         model.add(PointElement(GeometryId.generate(), Point2D(0.0, 0.0), layerId = layerId))
         assertEquals(1, model.elementsInLayer(layerId).size)
 
@@ -720,6 +726,7 @@ class GeometryModelTest {
     @Test
     fun modificacionValidaDeIdExistente() {
         val model = GeometryModel()
+        model.ensureTestLayer(LayerId("nueva"))
         val id = model.add(PointElement(GeometryId.generate(), Point2D(1.0, 2.0)))
 
         val tx = model.beginTransaction()

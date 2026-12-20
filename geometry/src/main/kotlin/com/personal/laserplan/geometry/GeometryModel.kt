@@ -24,6 +24,10 @@ class GeometryModel {
     private val levels = linkedMapOf<LevelId, LevelElement>(
         LevelId.DEFAULT to LevelElement.DEFAULT
     )
+    private val layers = linkedMapOf<LayerId, LayerElement>(
+        LayerId.DEFAULT to LayerElement.DEFAULT
+    )
+    private val materials = linkedMapOf<MaterialId, MaterialElement>()
     private val revision = AtomicLong(0L)
 
     /**
@@ -75,6 +79,59 @@ class GeometryModel {
     }
 
     /**
+     * Devuelve el catálogo de capas como copia inmutable.
+     */
+    fun snapshotLayers(): Map<LayerId, LayerElement> = synchronized(this) {
+        layers.toMap()
+    }
+
+    /**
+     * Devuelve las capas ordenadas de forma determinista (predeterminada
+     * primero, después por identificador).
+     */
+    fun allLayers(): List<LayerElement> = synchronized(this) {
+        LayerPlan.sorted(layers)
+    }
+
+    fun getLayer(id: LayerId): LayerElement = synchronized(this) {
+        layers[id] ?: throw LayerNotFoundException(id)
+    }
+
+    fun getLayerOrNull(id: LayerId): LayerElement? = synchronized(this) {
+        layers[id]
+    }
+
+    fun containsLayer(id: LayerId): Boolean = synchronized(this) {
+        layers.containsKey(id)
+    }
+
+    /**
+     * Devuelve el catálogo de materiales como copia inmutable.
+     */
+    fun snapshotMaterials(): Map<MaterialId, MaterialElement> = synchronized(this) {
+        materials.toMap()
+    }
+
+    /**
+     * Devuelve los materiales ordenados de forma determinista por ID.
+     */
+    fun allMaterials(): List<MaterialElement> = synchronized(this) {
+        MaterialPlan.sorted(materials)
+    }
+
+    fun getMaterial(id: MaterialId): MaterialElement = synchronized(this) {
+        materials[id] ?: throw MaterialNotFoundException(id)
+    }
+
+    fun getMaterialOrNull(id: MaterialId): MaterialElement? = synchronized(this) {
+        materials[id]
+    }
+
+    fun containsMaterial(id: MaterialId): Boolean = synchronized(this) {
+        materials.containsKey(id)
+    }
+
+    /**
      * Indica si existe un elemento con el identificador dado.
      */
     fun contains(id: GeometryId): Boolean = synchronized(this) { elements.containsKey(id) }
@@ -119,6 +176,27 @@ class GeometryModel {
             if (!levels.containsKey(element.levelId)) {
                 throw InvalidGeometryException(
                     "El elemento $elementId referencia un nivel inexistente: ${element.levelId}"
+                )
+            }
+            val layerId = element.layerId
+            if (layerId != null) {
+                val layer = layers[layerId] ?: throw InvalidGeometryException(
+                    "El elemento $elementId referencia una capa inexistente: $layerId"
+                )
+                if (layer.locked) {
+                    throw InvalidGeometryException(
+                        "No se puede añadir el elemento $elementId a la capa bloqueada '$layerId'"
+                    )
+                }
+            }
+            val elementMaterialId = when (element) {
+                is WallElement -> element.materialId
+                is WallOpeningElement -> element.materialId
+                else -> null
+            }
+            if (elementMaterialId != null && !materials.containsKey(elementMaterialId)) {
+                throw InvalidGeometryException(
+                    "El elemento $elementId referencia un material inexistente: $elementMaterialId"
                 )
             }
             elements[elementId] = element
@@ -190,6 +268,24 @@ class GeometryModel {
                     "El elemento $id referencia un nivel inexistente: ${updated.levelId}"
                 )
             }
+            val currentLayerLocked = current.layerId?.let { layers[it]?.locked } == true
+            if (currentLayerLocked) {
+                throw InvalidGeometryException(
+                    "No se puede modificar el elemento $id: la capa ${current.layerId} está bloqueada"
+                )
+            }
+            val updatedLayerId = updated.layerId
+            if (updatedLayerId != null) {
+                val layer = layers[updatedLayerId]
+                    ?: throw InvalidGeometryException(
+                        "El elemento $id referencia una capa inexistente: $updatedLayerId"
+                    )
+                if (layer.locked) {
+                    throw InvalidGeometryException(
+                        "No se puede asignar el elemento $id a la capa bloqueada '$updatedLayerId'"
+                    )
+                }
+            }
             elements[id] = updated
             revision.incrementAndGet()
             return updated
@@ -203,7 +299,14 @@ class GeometryModel {
      */
     fun remove(id: GeometryId): GeometryElement {
         synchronized(this) {
-            val removed = elements.remove(id) ?: throw ElementNotFoundException(id)
+            val existing = elements[id] ?: throw ElementNotFoundException(id)
+            val locked = existing.layerId?.let { layers[it]?.locked } == true
+            if (locked) {
+                throw InvalidGeometryException(
+                    "No se puede eliminar el elemento $id: la capa ${existing.layerId} está bloqueada"
+                )
+            }
+            val removed = elements.remove(id)!!
             revision.incrementAndGet()
             return removed
         }
@@ -216,7 +319,15 @@ class GeometryModel {
     fun beginTransaction(): TransactionCandidate = synchronized(this) {
         val snapshot = elements.toMap() // copia inmutable del mapa actual
         val levelSnapshot = levels.toMap()
-        TransactionCandidate(snapshot, levelSnapshot, revision.get())
+        val layerSnapshot = layers.toMap()
+        val materialSnapshot = materials.toMap()
+        TransactionCandidate(
+            snapshot,
+            levelSnapshot,
+            revision.get(),
+            originalLayers = layerSnapshot,
+            originalMaterials = materialSnapshot
+        )
     }
 
     /**
@@ -234,10 +345,16 @@ class GeometryModel {
         synchronized(this) {
             val result = transaction.validateCommitLocked(this)
             val levelResult = transaction.validatedLevelsLocked()
+            val layerResult = transaction.validatedLayersLocked()
+            val materialResult = transaction.validatedMaterialsLocked()
             elements.clear()
             elements.putAll(result)
             levels.clear()
             levels.putAll(levelResult)
+            layers.clear()
+            layers.putAll(layerResult)
+            materials.clear()
+            materials.putAll(materialResult)
             revision.incrementAndGet()
             transaction.markCommitted()
             result

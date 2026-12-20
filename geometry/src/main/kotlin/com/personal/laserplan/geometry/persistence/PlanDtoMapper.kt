@@ -9,10 +9,16 @@ import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
+import com.personal.laserplan.geometry.LayerElement
 import com.personal.laserplan.geometry.LayerId
+import com.personal.laserplan.geometry.LayerPlan
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.LevelPlan
+import com.personal.laserplan.geometry.MaterialElement
+import com.personal.laserplan.geometry.MaterialId
+import com.personal.laserplan.geometry.MaterialPattern
+import com.personal.laserplan.geometry.MaterialPlan
 import com.personal.laserplan.geometry.OpeningEdgeRef
 import com.personal.laserplan.geometry.OpeningType
 import com.personal.laserplan.geometry.PlanGeometry
@@ -45,7 +51,9 @@ import com.personal.laserplan.geometry.WallPointRef
 data class DecodedPlanContent(
     val metadata: PlanMetadata,
     val elements: Map<GeometryId, GeometryElement>,
-    val levels: Map<LevelId, LevelElement>
+    val levels: Map<LevelId, LevelElement>,
+    val layers: Map<LayerId, LayerElement>,
+    val materials: Map<MaterialId, MaterialElement>
 )
 
 object PlanDtoMapper {
@@ -59,21 +67,45 @@ object PlanDtoMapper {
         } else {
             emptyMap()
         }
-        return toDto(metadata, elements, implicitLevels)
+        return toDto(
+            metadata = metadata,
+            elements = elements,
+            levels = implicitLevels,
+            layers = LayerPlan.implicitLayers(elements),
+            materials = emptyMap()
+        )
     }
 
     fun toDto(
         metadata: PlanMetadata,
         elements: Map<GeometryId, GeometryElement>,
         levels: Map<LevelId, LevelElement>
+    ): PlanDocumentDto = toDto(
+        metadata = metadata,
+        elements = elements,
+        levels = levels,
+        layers = LayerPlan.implicitLayers(elements),
+        materials = emptyMap()
+    )
+
+    fun toDto(
+        metadata: PlanMetadata,
+        elements: Map<GeometryId, GeometryElement>,
+        levels: Map<LevelId, LevelElement>,
+        layers: Map<LayerId, LayerElement>,
+        materials: Map<MaterialId, MaterialElement>
     ): PlanDocumentDto {
         validateMetadata(metadata)
         try {
             LevelPlan.validateLevels(levels)
             LevelPlan.validateElementLevelReferences(elements, levels)
+            LayerPlan.validateLayers(layers)
+            MaterialPlan.validateMaterials(materials)
+            LayerPlan.validateElementLayerReferences(elements, layers)
+            MaterialPlan.validateElementMaterialReferences(elements, materials)
         } catch (e: Exception) {
             throw PlanValidationException(
-                "Niveles del proyecto inválidos: ${e.message}",
+                "Catálogos del proyecto inválidos: ${e.message}",
                 e
             )
         }
@@ -91,6 +123,42 @@ object PlanDtoMapper {
                     elevationMm = level.elevationMm,
                     heightMm = level.heightMm,
                     order = level.order
+                )
+            )
+        }
+        val layerDtos = mutableListOf<LayerDto>()
+        for ((key, layer) in layers) {
+            if (key != layer.id) {
+                throw PlanValidationException(
+                    "Clave de capa $key no coincide con el id de la capa ${layer.id}"
+                )
+            }
+            layerDtos.add(
+                LayerDto(
+                    id = layer.id.value,
+                    name = layer.name,
+                    visible = layer.visible,
+                    locked = layer.locked,
+                    colorArgb = layer.colorArgb,
+                    lineWidthMm = layer.lineWidthMm,
+                    printEnabled = layer.printEnabled
+                )
+            )
+        }
+        val materialDtos = mutableListOf<MaterialDto>()
+        for ((key, material) in materials) {
+            if (key != material.id) {
+                throw PlanValidationException(
+                    "Clave de material $key no coincide con el id del material ${material.id}"
+                )
+            }
+            materialDtos.add(
+                MaterialDto(
+                    id = material.id.value,
+                    name = material.name,
+                    category = material.category,
+                    colorArgb = material.colorArgb,
+                    pattern = material.pattern.name
                 )
             )
         }
@@ -131,7 +199,8 @@ object PlanDtoMapper {
                             heightMm = element.heightMm,
                             layerId = element.layerId?.value,
                             visible = element.visible,
-                            levelId = element.levelId.value
+                            levelId = element.levelId.value,
+                            materialId = element.materialId?.value
                         )
                     )
                     is WallOpeningElement -> openings.add(
@@ -145,7 +214,8 @@ object PlanDtoMapper {
                             referenceFace = element.referenceFace.name,
                             layerId = element.layerId?.value,
                             visible = element.visible,
-                            levelId = element.levelId.value
+                            levelId = element.levelId.value,
+                            materialId = element.materialId?.value
                         )
                     )
                     is RoomElement -> rooms.add(
@@ -238,6 +308,8 @@ object PlanDtoMapper {
                     generation = metadata.generation
                 ),
                 levels = levelDtos,
+                layers = layerDtos,
+                materials = materialDtos,
                 elements = ElementsDto(
                     vertices = vertices,
                     walls = walls,
@@ -306,6 +378,72 @@ object PlanDtoMapper {
             levels[level.id] = level
         }
 
+        val layers = linkedMapOf<LayerId, LayerElement>()
+        val seenLayerIds = HashSet<String>()
+        for (d in dto.layers) {
+            if (d.id.isBlank()) {
+                throw PlanValidationException("Capa: identificador vacío")
+            }
+            if (!seenLayerIds.add(d.id)) {
+                throw PlanValidationException("Capa duplicada: '${d.id}'")
+            }
+            val layer = try {
+                LayerElement(
+                    id = LayerId(d.id),
+                    name = d.name,
+                    visible = d.visible,
+                    locked = d.locked,
+                    colorArgb = d.colorArgb,
+                    lineWidthMm = d.lineWidthMm,
+                    printEnabled = d.printEnabled
+                )
+            } catch (e: IllegalArgumentException) {
+                throw PlanValidationException("Capa ${d.id} inválida: ${e.message}", e)
+            }
+            layers[layer.id] = layer
+        }
+        try {
+            LayerPlan.validateLayers(layers)
+        } catch (e: Exception) {
+            throw PlanValidationException("Capas inválidas: ${e.message}", e)
+        }
+
+        val materials = linkedMapOf<MaterialId, MaterialElement>()
+        val seenMaterialIds = HashSet<String>()
+        for (d in dto.materials) {
+            if (d.id.isBlank()) {
+                throw PlanValidationException("Material: identificador vacío")
+            }
+            if (!seenMaterialIds.add(d.id)) {
+                throw PlanValidationException("Material duplicado: '${d.id}'")
+            }
+            val pattern = try {
+                MaterialPattern.valueOf(d.pattern)
+            } catch (e: IllegalArgumentException) {
+                throw PlanValidationException(
+                    "Material ${d.id}: trama inválida '${d.pattern}'",
+                    e
+                )
+            }
+            val material = try {
+                MaterialElement(
+                    id = MaterialId(d.id),
+                    name = d.name,
+                    category = d.category,
+                    colorArgb = d.colorArgb,
+                    pattern = pattern
+                )
+            } catch (e: IllegalArgumentException) {
+                throw PlanValidationException("Material ${d.id} inválido: ${e.message}", e)
+            }
+            materials[material.id] = material
+        }
+        try {
+            MaterialPlan.validateMaterials(materials)
+        } catch (e: Exception) {
+            throw PlanValidationException("Materiales inválidos: ${e.message}", e)
+        }
+
         val elements = linkedMapOf<GeometryId, GeometryElement>()
         val seenIds = HashSet<String>()
         fun register(id: String, kind: String): GeometryId {
@@ -323,6 +461,13 @@ object PlanDtoMapper {
                 throw PlanValidationException("layerId vacío no permitido")
             }
             return LayerId(value)
+        }
+        fun material(value: String?): MaterialId? {
+            if (value == null) return null
+            if (value.isBlank()) {
+                throw PlanValidationException("materialId vacío no permitido")
+            }
+            return MaterialId(value)
         }
         fun level(value: String): LevelId {
             if (value.isBlank()) {
@@ -372,7 +517,8 @@ object PlanDtoMapper {
                     axis = Segment(start.position, end.position),
                     layerId = layer(d.layerId),
                     visible = d.visible,
-                    levelId = level(d.levelId)
+                    levelId = level(d.levelId),
+                    materialId = material(d.materialId)
                 )
             }
             for (d in dto.elements.openings) {
@@ -423,7 +569,8 @@ object PlanDtoMapper {
                     placement = placement,
                     layerId = layer(d.layerId),
                     visible = d.visible,
-                    levelId = level(d.levelId)
+                    levelId = level(d.levelId),
+                    materialId = material(d.materialId)
                 )
             }
             for (d in dto.elements.rooms) {
@@ -567,7 +714,7 @@ object PlanDtoMapper {
                 )
             }
 
-            FloorPlan.validatePlan(elements, levels)
+            FloorPlan.validatePlan(elements, levels, layers, materials)
         } catch (e: PlanPersistenceException) {
             throw e
         } catch (e: Exception) {
@@ -576,7 +723,7 @@ object PlanDtoMapper {
                 e
             )
         }
-        return DecodedPlanContent(metadata, elements, levels)
+        return DecodedPlanContent(metadata, elements, levels, layers, materials)
     }
 
     private fun toAnchorDto(anchor: DimensionAnchor): DimensionAnchorDto = when (anchor) {

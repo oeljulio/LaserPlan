@@ -6,8 +6,9 @@
 > F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la aplicación; F6.0
 > completada y cerrada; F6.1 y F6.2 completadas, publicadas en `main`,
 > verificadas por CI oficial y validadas físicamente por el usuario;
-> **F6.3–F6.12 pendientes según dependencias, con F6.3 como siguiente fase**.
-> Evidencia CI oficial vigente: run `50556242401` (`success`, job
+> **F6.3 implementada en el árbol de trabajo de `main`, pendiente de commit/push
+> autorizado, CI oficial y validación física; F6.4–F6.12 pendientes según
+> dependencias**. Evidencia CI oficial vigente: run `50556242401` (`success`, job
 > `155996178757`, artefacto `LaserPlan-debug` ID `17337168252`); detalle y
 > estado en `docs/PROJECT_STATUS.md`.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
@@ -811,8 +812,10 @@ una mano.
 > **Estado (actualizado 2026-12-20):** F6.0 completada y cerrada
 > (documentación integrada en `8f4d7f5`); **F6.1 y F6.2 completadas,
 > publicadas en `main`, verificadas por CI oficial y validadas físicamente por
-> el usuario**; **F6.3–F6.12 pendientes de implementación según dependencias,
-> con F6.3 como siguiente fase** (extensión de entidades, capas y materiales).
+> el usuario**; **F6.3 implementada en el árbol de trabajo de `main` sin
+> commit/push (pendiente de autorización expresa, CI oficial y validación
+> física); F6.4–F6.12 pendientes según dependencias** (extensión de entidades,
+> capas y materiales).
 > `main` actual = `837e2470487fb304c014456cd284545fa37cedf6`; evidencia vigente
 > en `docs/PROJECT_STATUS.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
@@ -858,6 +861,60 @@ una mano.
 > firma V2 Android Debug, `unzip -t` correcto. El commit documental posterior
 > que registra esta evidencia no fue probado por la ejecución CI de `e646b26`;
 > el código verificado permanece en `e646b26`.
+
+#### F6.3 — Capas y materiales (implementada en el árbol de trabajo de `main`; pendiente de CI oficial)
+
+> **Estado (2026-12-20):** implementación y pruebas añadidas sobre `main`, sin
+> commit/push, etiquetas ni publicación (restricción de autorización Git). La
+> verificación local diagnóstica no es evidencia oficial: `:geometry:test`
+> 374/374, `:app:testDebugUnitTest` 380/380, `:app:lintDebug` sin errores y
+> `:app:assembleDebug` correcto. Pendiente: CI oficial verde en GitHub Actions,
+> verificación del APK `LaserPlan-debug` y validación física del usuario. **F6.3
+> no se declara cerrada.**
+>
+> **Contrato implementado:**
+> - **Capas:** `LayerId`/`LayerElement`/`LayerPlan` en `:geometry` con
+>   identidad, nombre, `visible`, `locked`, `colorArgb` (32 bits),
+>   `lineWidthMm` positivo y `printEnabled`; capa predeterminada determinista
+>   `default`/`Capa 0` no eliminable; `layerId = null` = ausencia explícita;
+>   eliminación rechazada si hay elementos referenciados. Catálogo en
+>   `GeometryModel` bajo revisión y transacción atómicas.
+> - **Materiales:** `MaterialId`/`MaterialElement`/`MaterialPlan` con nombre,
+>   categoría, color ARGB y trama básica (`MaterialPattern`); sin materiales
+>   predeterminados; `materialId` solo en `WallElement` y `WallOpeningElement`.
+> - **Visibilidad/bloqueo:** `ElementStylePolicy` deriva visibilidad efectiva
+>   (`elemento.visible && capa.visible`) y bloqueo por capa. Capas ocultas no
+>   participan en render, hit-test, selección, snapping ni RAW_UNION (el
+>   snapshot visible alimenta la unión y la caché se invalida por revisión,
+>   incluyendo cambios de catálogo). Capas bloqueadas se dibujan pero no son
+>   seleccionables/golpeables ni objetivo de snapping; `TransactionCandidate`
+>   rechaza atómicamente cualquier alta/modificación/eliminación de elementos en
+>   capa bloqueada, incluidas cascadas topológicas y huecos sobre pared bloqueada.
+>   La sustitución atómica de proyecto restaura capas bloqueadas con elementos.
+> - **Edición e integridad:** `ElementStylePlan` asigna capa/visibilidad/material
+>   en transacción validada conservando geometría, IDs y RAW_UNION. `splitWall`,
+>   `reverseWall`, reutilización/dividido colineal y reparto de huecos conservan
+>   `layerId`/`materialId`. `EditHistory` añade `LayerDelta`/`MaterialDelta` y
+>   `EditRecorder` captura los cuatro estados para Undo/Redo atómico.
+>   `FloorPlan.validatePlan(elements, levels, layers, materials)` y el
+>   `TransactionCandidate` validan catálogos y referencias.
+> - **Persistencia v3:** `schemaVersion = 3` con `layers[]`, `materials[]` y
+>   `materialId` nullable en paredes/huecos; migración explícita v2→v3 que
+>   conserva exactamente los `layerId` heredados (sintetizando capas), mantiene
+>   `null`, añade capa predeterminada, `materials: []` y `materialId: null`; la
+>   cadena v1→v2→v3 es contigua y estricta. `LoadedPlan`, repositorio, autosave,
+>   biblioteca y round-trip verifican los cuatro estados.
+> - **UI:** gestor de capas/materiales en barra superior con iconos ojo/ojo
+>   tachado y candado/desbloqueado, acción inmediata y descripciones accesibles;
+>   panel de propiedades en estado Completo con capa, visibilidad y material;
+>   estilos de render derivados sin modificar geometría; cadenas en
+>   `strings.xml`; `Listados → Materiales` sigue `PLANNED` hasta F6.11.
+> - **Pruebas nuevas:** `LayerMaterialDomainTest` (6), `PlanPersistenceLayersMaterialsTest`
+>   (6), `LayerMaterialEditorTest` (5), `LayerMaterialProjectPersistenceTest` (3)
+>   y `LayerMaterialUiTest` (1), más adaptación de pruebas F1–F6.2 a la
+>   validación estricta de capas y al esquema v3.
+> - **Fuera de alcance F6.3:** F6.4–F6.12, sin nuevas dependencias/módulos,
+>   `:geometry` puro y JTS encapsulado.
 
 #### F6.1 — Persistencia local y gestión de proyectos (completada, integrada en `main`, cerrada y validada físicamente)
 
@@ -1112,7 +1169,7 @@ fuente de verdad.
 | **F6.0** | Auditoría de solo lectura, contraste docs/código/Git, límites y contratos arquitectónicos; actualización de planificación. | Base F5.2.3 (`42fef1c`/`0f1cb95`) | Documentación actualizada con F6.0–F6.12, contratos, riesgos y aceptación; sin cambios de código, dependencias, builds, commit ni push; hechos verificados separados de propuestas. |
 | **F6.1** | Persistencia local versionada y ciclo de proyecto (metadatos, elementos actuales, anclas, capa/visibilidad/fill, ajustes; DTOs propios versionados). | F6.0 | **Completada y cerrada.** Esquema v1 inicial (migrado a v2 vigente con niveles en F6.2), DTOs/versionado independientes del dominio, mapeadores y migraciones explícitas, round-trip exacto de IDs/valores/relaciones, rechazo seguro de archivo inválido/truncado/versión futura, autosave/recuperación, offline sin permisos externos, códec JSON estricto propio sin dependencias nuevas; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
-| **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión básicos y persistencia; materiales con ID, nombre, categoría y representación; asignación transaccional a elementos existentes; render/hit/edición/listados respetan capa y material; prueba de contrato para extensión de entidad; `updateMetadata` ampliado donde aplique; JTS sigue encapsulado; regresiones verdes. |
+| **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Implementada en árbol de trabajo; pendiente CI oficial.** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión básicos y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; prueba de contrato de extensión; JTS encapsulado; verificación local diagnóstica 374+380 y lint/assemble local; pendiente CI oficial/APK/validación física. |
 | **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría, recortar/alargar/desfase y primitivas de dibujo avanzadas planificadas. | F6.3 | Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; snap/hit/selección integrados; accesibilidad y pruebas de regresión. |
 | **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
 | **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | Pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
