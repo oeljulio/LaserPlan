@@ -99,8 +99,12 @@ import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.isDimensionMode
+import com.personal.laserplan.editor.isModifyMode
+import com.personal.laserplan.editor.isSelectionMode
+import com.personal.laserplan.editor.isTransformMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.Viewport
+import com.personal.laserplan.editor.selectedIds
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorContextMenuModel
 import com.personal.laserplan.editor.navigation.EditorModalitySpec
@@ -259,10 +263,16 @@ fun EditorScreen(
         }
     }
     val requestDelete: () -> Unit = {
-        if (state.selection != Selection.None) {
-            deleteCandidate = state.selection
-        } else {
-            onIntent(
+        when {
+            state.selection is Selection.Multiple -> onIntent(
+                EditorIntent.ReportError(
+                    EditorMessage(R.string.error_delete_multiple_unavailable)
+                )
+            )
+            state.selection != Selection.None -> {
+                deleteCandidate = state.selection
+            }
+            else -> onIntent(
                 EditorIntent.ReportError(EditorMessage(R.string.error_no_selection))
             )
         }
@@ -311,7 +321,7 @@ fun EditorScreen(
                 onIntent(EditorIntent.CancelRoomCreation)
                 true
             }
-            state.mode != EditorMode.SELECT -> {
+            state.mode != EditorMode.SELECT && !state.mode.isSelectionMode() -> {
                 onIntent(EditorIntent.ExitTool)
                 true
             }
@@ -335,7 +345,7 @@ fun EditorScreen(
             state.roomCreationPreview != null ||
             state.dimensionExteriorPreview.isNotEmpty() ||
             state.dragDimensionId != null ||
-            state.mode != EditorMode.SELECT ||
+            !state.mode.isSelectionMode() ||
             state.selectedListingToolId != null ||
             state.isContextMenuOpen
     ) {
@@ -1157,6 +1167,7 @@ private fun findDraggableVertexGrip(
             val wall = state.planSnapshot[selection.id] as? WallElement
             if (wall != null) listOf(wall.startVertexId, wall.endVertexId) else emptyList()
         }
+        is Selection.Multiple -> emptyList()
         else -> emptyList()
     }
     if (vertexIds.isEmpty()) return null
@@ -1644,6 +1655,8 @@ private fun EditorPanel(
             EditorPanelKind.DRAFT -> DraftPanel(state = state, onIntent = onIntent)
             EditorPanelKind.ROOM_CREATION -> RoomCreationPanel(state = state, onIntent = onIntent)
             EditorPanelKind.DIMENSION_TOOL -> DimensionToolPanel(state = state, onIntent = onIntent)
+            EditorPanelKind.EDIT_TRANSFORM -> TransformToolPanel(state = state, onIntent = onIntent)
+            EditorPanelKind.EDIT_MODIFY -> ModifyToolPanel(state = state, onIntent = onIntent)
             EditorPanelKind.PROPERTIES, EditorPanelKind.NONE -> Unit
         }
     }
@@ -1670,6 +1683,11 @@ private fun propertySheetTitle(
     is Selection.Segment -> stringResource(R.string.segment_title)
     is Selection.Rectangle -> stringResource(R.string.rectangle_title)
     is Selection.Dimension -> stringResource(R.string.dimension_title)
+    is Selection.Multiple -> pluralStringResource(
+        R.plurals.selection_multiple,
+        selection.ids.size,
+        selection.ids.size
+    )
 }
 
 /**
@@ -1822,9 +1840,16 @@ private fun PropertiesSheetPanel(
                     sheetState = sheetState,
                     onIntent = onIntent
                 )
+                is Selection.Multiple -> Text(
+                    text = stringResource(R.string.selection_multiple_hint),
+                    fontSize = 12.sp
+                )
                 Selection.None -> Unit
             }
-            if (sheetState == PropertySheetState.COMPLETO && selection != Selection.None) {
+            if (sheetState == PropertySheetState.COMPLETO &&
+                selection != Selection.None &&
+                selection !is Selection.Multiple
+            ) {
                 ElementStylePropertiesSection(
                     selection = selection,
                     state = state,
@@ -1841,6 +1866,7 @@ private fun PropertiesSheetPanel(
         ) {
             OutlinedButton(
                 onClick = onRequestDelete,
+                enabled = selection !is Selection.Multiple,
                 modifier = Modifier.heightIn(
                     min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp
                 )
@@ -1861,6 +1887,7 @@ private fun selectionElementId(selection: Selection): GeometryId? = when (select
     is Selection.Segment -> selection.id
     is Selection.Rectangle -> selection.id
     is Selection.Dimension -> selection.id
+    is Selection.Multiple -> null
 }
 
 @Composable
@@ -2134,6 +2161,327 @@ private fun DimensionToolPanel(
             maxLines = 1,
             softWrap = false
         )
+    }
+}
+
+@Composable
+private fun TransformToolPanel(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
+    val ids = remember(state.selection) { state.selection.selectedIds().toSet() }
+    val center = remember(ids, state.planRevision) {
+        var minX = Double.POSITIVE_INFINITY
+        var minY = Double.POSITIVE_INFINITY
+        var maxX = Double.NEGATIVE_INFINITY
+        var maxY = Double.NEGATIVE_INFINITY
+        var found = false
+        for (element in state.planSnapshot.values) {
+            if (element.id !in ids) continue
+            val box = if (element is DimensionElement) {
+                DimensionResolver.bounds(element, state.planSnapshot) ?: continue
+            } else {
+                element.bounds()
+            }
+            minX = minOf(minX, box.min.x)
+            minY = minOf(minY, box.min.y)
+            maxX = maxOf(maxX, box.max.x)
+            maxY = maxOf(maxY, box.max.y)
+            found = true
+        }
+        if (found) Point2D((minX + maxX) / 2.0, (minY + maxY) / 2.0) else Point2D(0.0, 0.0)
+    }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        when (state.mode) {
+            EditorMode.TRANSFORM_MOVE,
+            EditorMode.TRANSFORM_COPY -> {
+                var dx by remember(state.mode, state.selection) { mutableStateOf("0") }
+                var dy by remember(state.mode, state.selection) { mutableStateOf("0") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = dx,
+                        onValueChange = { dx = it },
+                        label = { Text(stringResource(R.string.field_delta_x_mm), fontSize = 10.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    OutlinedTextField(
+                        value = dy,
+                        onValueChange = { dy = it },
+                        label = { Text(stringResource(R.string.field_delta_y_mm), fontSize = 10.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Button(
+                        onClick = {
+                            val x = DecimalInput.parse(dx)
+                            val y = DecimalInput.parse(dy)
+                            if (x == null || y == null) {
+                                onIntent(
+                                    EditorIntent.ReportError(
+                                        EditorMessage(R.string.error_invalid_position_value)
+                                    )
+                                )
+                            } else if (state.mode == EditorMode.TRANSFORM_MOVE) {
+                                onIntent(EditorIntent.MoveSelection(x, y))
+                            } else {
+                                onIntent(EditorIntent.CopySelection(x, y))
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                    ) {
+                        Text(stringResource(R.string.action_apply))
+                    }
+                }
+            }
+            EditorMode.TRANSFORM_ROTATE -> {
+                var pivotX by remember(state.mode, state.selection) {
+                    mutableStateOf(formatNumberInput(center.x))
+                }
+                var pivotY by remember(state.mode, state.selection) {
+                    mutableStateOf(formatNumberInput(center.y))
+                }
+                var angle by remember(state.mode, state.selection) { mutableStateOf("90") }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = pivotX,
+                        onValueChange = { pivotX = it },
+                        label = { Text(stringResource(R.string.field_pivot_x_mm), fontSize = 10.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    OutlinedTextField(
+                        value = pivotY,
+                        onValueChange = { pivotY = it },
+                        label = { Text(stringResource(R.string.field_pivot_y_mm), fontSize = 10.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    OutlinedTextField(
+                        value = angle,
+                        onValueChange = { angle = it },
+                        label = { Text(stringResource(R.string.field_angle_deg), fontSize = 10.sp) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Button(
+                        onClick = {
+                            val px = DecimalInput.parse(pivotX)
+                            val py = DecimalInput.parse(pivotY)
+                            val a = DecimalInput.parse(angle)
+                            when {
+                                px == null || py == null -> onIntent(
+                                    EditorIntent.ReportError(
+                                        EditorMessage(R.string.error_invalid_position_value)
+                                    )
+                                )
+                                a == null -> onIntent(
+                                    EditorIntent.ReportError(
+                                        EditorMessage(R.string.error_invalid_angle_value)
+                                    )
+                                )
+                                else -> onIntent(EditorIntent.RotateSelection(px, py, a))
+                            }
+                        },
+                        modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                    ) {
+                        Text(stringResource(R.string.action_apply))
+                    }
+                }
+            }
+            EditorMode.TRANSFORM_MIRROR -> {
+                var startX by remember(state.mode, state.selection) {
+                    mutableStateOf(formatNumberInput(center.x))
+                }
+                var startY by remember(state.mode, state.selection) {
+                    mutableStateOf(formatNumberInput(center.y - 1000.0))
+                }
+                var endX by remember(state.mode, state.selection) {
+                    mutableStateOf(formatNumberInput(center.x))
+                }
+                var endY by remember(state.mode, state.selection) {
+                    mutableStateOf(formatNumberInput(center.y + 1000.0))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = startX,
+                            onValueChange = { startX = it },
+                            label = { Text(stringResource(R.string.field_axis_start_x_mm), fontSize = 10.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        OutlinedTextField(
+                            value = startY,
+                            onValueChange = { startY = it },
+                            label = { Text(stringResource(R.string.field_axis_start_y_mm), fontSize = 10.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = endX,
+                            onValueChange = { endX = it },
+                            label = { Text(stringResource(R.string.field_axis_end_x_mm), fontSize = 10.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        OutlinedTextField(
+                            value = endY,
+                            onValueChange = { endY = it },
+                            label = { Text(stringResource(R.string.field_axis_end_y_mm), fontSize = 10.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Button(
+                            onClick = {
+                                val sx = DecimalInput.parse(startX)
+                                val sy = DecimalInput.parse(startY)
+                                val ex = DecimalInput.parse(endX)
+                                val ey = DecimalInput.parse(endY)
+                                if (sx == null || sy == null || ex == null || ey == null) {
+                                    onIntent(
+                                        EditorIntent.ReportError(
+                                            EditorMessage(R.string.error_invalid_position_value)
+                                        )
+                                    )
+                                } else {
+                                    onIntent(EditorIntent.MirrorSelection(sx, sy, ex, ey))
+                                }
+                            },
+                            modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                        ) {
+                            Text(stringResource(R.string.action_apply))
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun ModifyToolPanel(
+    state: EditorUiState,
+    onIntent: (EditorIntent) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        when (state.mode) {
+            EditorMode.MODIFY_TRIM -> {
+                Text(
+                    text = stringResource(
+                        if (state.modifyTargetId == null) {
+                            R.string.modify_trim_hint_target
+                        } else {
+                            R.string.modify_trim_hint_cutter
+                        }
+                    ),
+                    fontSize = 12.sp
+                )
+            }
+            EditorMode.MODIFY_EXTEND -> {
+                Text(
+                    text = stringResource(
+                        if (state.modifyTargetId == null) {
+                            R.string.modify_extend_hint_target
+                        } else {
+                            R.string.modify_extend_hint_cutter
+                        }
+                    ),
+                    fontSize = 12.sp
+                )
+            }
+            EditorMode.MODIFY_OFFSET -> {
+                val targetId = state.modifyTargetId
+                if (targetId == null) {
+                    Text(
+                        text = stringResource(R.string.modify_offset_hint_target),
+                        fontSize = 12.sp
+                    )
+                } else {
+                    var distance by remember(targetId) { mutableStateOf("100") }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.modify_offset_hint_distance),
+                            fontSize = 12.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = distance,
+                            onValueChange = { distance = it },
+                            label = {
+                                Text(
+                                    stringResource(R.string.field_offset_distance_mm),
+                                    fontSize = 10.sp
+                                )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.width(150.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Button(
+                            onClick = {
+                                val parsed = DecimalInput.parse(distance)
+                                if (parsed == null) {
+                                    onIntent(
+                                        EditorIntent.ReportError(
+                                            EditorMessage(R.string.error_invalid_length_value)
+                                        )
+                                    )
+                                } else {
+                                    onIntent(EditorIntent.OffsetElement(targetId, parsed))
+                                }
+                            },
+                            modifier = Modifier.heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                        ) {
+                            Text(stringResource(R.string.action_apply))
+                        }
+                    }
+                }
+            }
+            else -> Unit
+        }
     }
 }
 
@@ -4035,13 +4383,65 @@ private fun drawSelectionHighlight(
     joinGeometry: WallJoinGeometry,
     dimensionResolutions: Map<GeometryId, DimensionResolution> = emptyMap()
 ) {
-    when (selection) {
-        is Selection.Wall -> {
-            val wall = modelSnapshot[selection.id] as? WallElement ?: return
-            val segments = joinGeometry.boundarySegmentsForWall(wall.id)
-            for (segment in segments) {
-                val start = viewport.worldToScreen(segment.start)
-                val end = viewport.worldToScreen(segment.end)
+    for (elementId in selection.selectedIds()) {
+        val element = modelSnapshot[elementId] ?: continue
+        when (element) {
+            is WallElement -> {
+                val segments = joinGeometry.boundarySegmentsForWall(element.id)
+                for (segment in segments) {
+                    val start = viewport.worldToScreen(segment.start)
+                    val end = viewport.worldToScreen(segment.end)
+                    canvas.drawLine(
+                        start = Offset(start.x.toFloat(), start.y.toFloat()),
+                        end = Offset(end.x.toFloat(), end.y.toFloat()),
+                        color = Color(0xFFFFEB3B),
+                        strokeWidth = 3f
+                    )
+                }
+            }
+            is WallOpeningElement -> {
+                val p1 = viewport.worldToScreen(element.placement.start)
+                val p2 = viewport.worldToScreen(element.placement.end)
+                canvas.drawLine(
+                    start = Offset(p1.x.toFloat(), p1.y.toFloat()),
+                    end = Offset(p2.x.toFloat(), p2.y.toFloat()),
+                    color = Color(0xFFFFEB3B),
+                    strokeWidth = 3f
+                )
+            }
+            is VertexElement -> {
+                val pos = viewport.worldToScreen(element.position)
+                canvas.drawCircle(
+                    center = Offset(pos.x.toFloat(), pos.y.toFloat()),
+                    radius = 6f,
+                    color = Color(0xFFFFEB3B),
+                    style = Stroke(width = 2f)
+                )
+            }
+            is RoomElement -> {
+                if (element.outline.isEmpty()) continue
+                val path = Path().apply {
+                    addPolygonToPath(this, element.outline, viewport)
+                }
+                canvas.drawPath(
+                    path = path,
+                    color = Color(0xFFFFEB3B),
+                    style = Stroke(width = 3f)
+                )
+            }
+            is CircleElement -> {
+                val center = viewport.worldToScreen(element.center)
+                val radiusPx = (element.radiusMm * viewport.scalePxPerMm).toFloat()
+                canvas.drawCircle(
+                    center = Offset(center.x.toFloat(), center.y.toFloat()),
+                    radius = radiusPx,
+                    color = Color(0xFFFFEB3B),
+                    style = Stroke(width = 3f)
+                )
+            }
+            is SegmentElement -> {
+                val start = viewport.worldToScreen(element.segment.start)
+                val end = viewport.worldToScreen(element.segment.end)
                 canvas.drawLine(
                     start = Offset(start.x.toFloat(), start.y.toFloat()),
                     end = Offset(end.x.toFloat(), end.y.toFloat()),
@@ -4049,100 +4449,38 @@ private fun drawSelectionHighlight(
                     strokeWidth = 3f
                 )
             }
-        }
-        is Selection.Opening -> {
-            val opening = modelSnapshot[selection.id] as? WallOpeningElement ?: return
-            val p1 = viewport.worldToScreen(opening.placement.start)
-            val p2 = viewport.worldToScreen(opening.placement.end)
-
-            canvas.drawLine(
-                start = Offset(p1.x.toFloat(), p1.y.toFloat()),
-                end = Offset(p2.x.toFloat(), p2.y.toFloat()),
-                color = Color(0xFFFFEB3B),
-                strokeWidth = 3f
-            )
-        }
-        is Selection.Vertex -> {
-            val vertex = modelSnapshot[selection.id] as? VertexElement ?: return
-            val pos = viewport.worldToScreen(vertex.position)
-
-            canvas.drawCircle(
-                center = Offset(pos.x.toFloat(), pos.y.toFloat()),
-                radius = 6f,
-                color = Color(0xFFFFEB3B),
-                style = Stroke(width = 2f)
-            )
-        }
-        is Selection.Room -> {
-            val room = modelSnapshot[selection.id] as? RoomElement ?: return
-            val outline = room.outline
-            if (outline.isEmpty()) return
-
-            val path = Path().apply {
-                addPolygonToPath(this, outline, viewport)
+            is RectangleElement -> {
+                val corners = element.corners().map { viewport.worldToScreen(it) }
+                val path = Path().apply {
+                    moveTo(corners[0].x.toFloat(), corners[0].y.toFloat())
+                    lineTo(corners[1].x.toFloat(), corners[1].y.toFloat())
+                    lineTo(corners[2].x.toFloat(), corners[2].y.toFloat())
+                    lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
+                    close()
+                }
+                canvas.drawPath(
+                    path = path,
+                    color = Color(0xFFFFEB3B),
+                    style = Stroke(width = 3f)
+                )
             }
-
-            canvas.drawPath(
-                path = path,
-                color = Color(0xFFFFEB3B),
-                style = Stroke(width = 3f)
-            )
-        }
-        is Selection.Circle -> {
-            val circle = modelSnapshot[selection.id] as? CircleElement ?: return
-            val center = viewport.worldToScreen(circle.center)
-            val radiusPx = (circle.radiusMm * viewport.scalePxPerMm).toFloat()
-            canvas.drawCircle(
-                center = Offset(center.x.toFloat(), center.y.toFloat()),
-                radius = radiusPx,
-                color = Color(0xFFFFEB3B),
-                style = Stroke(width = 3f)
-            )
-        }
-        is Selection.Segment -> {
-            val segment = modelSnapshot[selection.id] as? SegmentElement ?: return
-            val start = viewport.worldToScreen(segment.segment.start)
-            val end = viewport.worldToScreen(segment.segment.end)
-            canvas.drawLine(
-                start = Offset(start.x.toFloat(), start.y.toFloat()),
-                end = Offset(end.x.toFloat(), end.y.toFloat()),
-                color = Color(0xFFFFEB3B),
-                strokeWidth = 3f
-            )
-        }
-        is Selection.Rectangle -> {
-            val rectangle = modelSnapshot[selection.id] as? RectangleElement ?: return
-            val corners = rectangle.corners().map { viewport.worldToScreen(it) }
-            val path = Path().apply {
-                moveTo(corners[0].x.toFloat(), corners[0].y.toFloat())
-                lineTo(corners[1].x.toFloat(), corners[1].y.toFloat())
-                lineTo(corners[2].x.toFloat(), corners[2].y.toFloat())
-                lineTo(corners[3].x.toFloat(), corners[3].y.toFloat())
-                close()
+            is DimensionElement -> {
+                val resolution = dimensionResolutions[element.id]
+                    ?: DimensionResolver.resolveDimension(element, modelSnapshot)
+                if (resolution.status != DimensionResolutionStatus.OK) continue
+                val lineStart = resolution.lineStart ?: continue
+                val lineEnd = resolution.lineEnd ?: continue
+                val start = viewport.worldToScreen(lineStart)
+                val end = viewport.worldToScreen(lineEnd)
+                canvas.drawLine(
+                    start = Offset(start.x.toFloat(), start.y.toFloat()),
+                    end = Offset(end.x.toFloat(), end.y.toFloat()),
+                    color = Color(0xFFFFEB3B),
+                    strokeWidth = 3f
+                )
             }
-            canvas.drawPath(
-                path = path,
-                color = Color(0xFFFFEB3B),
-                style = Stroke(width = 3f)
-            )
+            else -> Unit
         }
-        is Selection.Dimension -> {
-            val dimension = modelSnapshot[selection.id] as? DimensionElement ?: return
-            val resolution = dimensionResolutions[dimension.id]
-                ?: DimensionResolver.resolveDimension(dimension, modelSnapshot)
-            if (resolution.status != DimensionResolutionStatus.OK) return
-            val lineStart = resolution.lineStart ?: return
-            val lineEnd = resolution.lineEnd ?: return
-            val start = viewport.worldToScreen(lineStart)
-            val end = viewport.worldToScreen(lineEnd)
-            canvas.drawLine(
-                start = Offset(start.x.toFloat(), start.y.toFloat()),
-                end = Offset(end.x.toFloat(), end.y.toFloat()),
-                color = Color(0xFFFFEB3B),
-                strokeWidth = 3f
-            )
-        }
-        Selection.None -> {}
     }
 }
 
@@ -4231,6 +4569,7 @@ private fun drawGrips(
             for (corner in rectangle.corners()) drawGrip(corner)
         }
         is Selection.Dimension -> Unit
+        is Selection.Multiple -> Unit
         Selection.None -> Unit
     }
 }

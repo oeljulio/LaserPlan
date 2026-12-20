@@ -3,6 +3,9 @@ package com.personal.laserplan.editor.ui
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.isDimensionMode
+import com.personal.laserplan.editor.isModifyMode
+import com.personal.laserplan.editor.isSelectionMode
+import com.personal.laserplan.editor.isTransformMode
 import com.personal.laserplan.editor.presentation.EditorUiState
 
 /**
@@ -21,6 +24,8 @@ internal enum class EditorPanelKind {
     DRAFT,
     ROOM_CREATION,
     DIMENSION_TOOL,
+    EDIT_TRANSFORM,
+    EDIT_MODIFY,
     PROPERTIES
 }
 
@@ -39,7 +44,7 @@ internal enum class EditorPanelKind {
 internal object EditorPanelPolicy {
 
     fun isOperationActive(state: EditorUiState): Boolean =
-        state.mode != EditorMode.SELECT ||
+        !state.mode.isSelectionMode() ||
             state.isDraftActive ||
             state.dragVertexId != null ||
             state.dragDimensionId != null ||
@@ -57,11 +62,13 @@ internal object EditorPanelPolicy {
         if (state.isDraftActive) return EditorPanelKind.DRAFT
         if (state.roomCreationPreview != null) return EditorPanelKind.ROOM_CREATION
         if (state.mode.isDimensionMode()) return EditorPanelKind.DIMENSION_TOOL
+        if (state.mode.isTransformMode()) return EditorPanelKind.EDIT_TRANSFORM
+        if (state.mode.isModifyMode()) return EditorPanelKind.EDIT_MODIFY
 
-        // Cualquier herramienta activa oculta las propiedades.
-        if (state.mode != EditorMode.SELECT) return EditorPanelKind.NONE
+        // Cualquier otra herramienta activa oculta las propiedades.
+        if (!state.mode.isSelectionMode()) return EditorPanelKind.NONE
 
-        // Arrastres y operaciones activas en SELECT ocultan las propiedades.
+        // Arrastres y operaciones activas en selección ocultan las propiedades.
         if (state.dragVertexId != null || state.dragDimensionId != null) {
             return EditorPanelKind.NONE
         }

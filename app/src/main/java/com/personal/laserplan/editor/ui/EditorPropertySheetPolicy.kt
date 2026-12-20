@@ -145,8 +145,13 @@ internal object EditorPropertySheetPolicy {
                 if (state == PropertySheetState.PRINCIPAL) RECTANGLE_PRINCIPAL else RECTANGLE_COMPLETE
             is Selection.Dimension ->
                 if (state == PropertySheetState.PRINCIPAL) DIMENSION_PRINCIPAL else DIMENSION_COMPLETE
+            is Selection.Multiple -> emptySet()
         }
-        if (selection == Selection.None || state != PropertySheetState.COMPLETO) return base
+        if (selection == Selection.None || selection is Selection.Multiple ||
+            state != PropertySheetState.COMPLETO
+        ) {
+            return base
+        }
         val styleFields = mutableSetOf(
             PropertyField.LAYER,
             PropertyField.ELEMENT_VISIBILITY

@@ -11,6 +11,12 @@ import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
 import com.personal.laserplan.editor.Viewport
+import com.personal.laserplan.editor.isModifyMode
+import com.personal.laserplan.editor.isSelectionMode
+import com.personal.laserplan.editor.isTransformMode
+import com.personal.laserplan.editor.selectedIds
+import com.personal.laserplan.editor.selectionForId
+import com.personal.laserplan.editor.selectionFromIds
 import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorToolCatalog
 import com.personal.laserplan.editor.navigation.EditorToolId
@@ -38,8 +44,15 @@ import com.personal.laserplan.editor.application.UpdateLayerUseCase
 import com.personal.laserplan.editor.application.UpdateMaterialUseCase
 import com.personal.laserplan.editor.application.CreateSegmentUseCase
 import com.personal.laserplan.editor.application.CreateRoomFromPointUseCase
+import com.personal.laserplan.editor.application.CopySelectionUseCase
 import com.personal.laserplan.editor.application.CreateWallBetweenUseCase
 import com.personal.laserplan.editor.application.DeleteElementUseCase
+import com.personal.laserplan.editor.application.ExtendElementUseCase
+import com.personal.laserplan.editor.application.MirrorSelectionUseCase
+import com.personal.laserplan.editor.application.MoveSelectionUseCase
+import com.personal.laserplan.editor.application.OffsetElementUseCase
+import com.personal.laserplan.editor.application.RotateSelectionUseCase
+import com.personal.laserplan.editor.application.TrimElementUseCase
 import com.personal.laserplan.editor.application.DeleteLevelUseCase
 import com.personal.laserplan.editor.application.EditHistory
 import com.personal.laserplan.editor.application.EditRecorder
@@ -89,6 +102,7 @@ import com.personal.laserplan.geometry.LayerElement
 import com.personal.laserplan.geometry.LayerId
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.LinearEndpoint
 import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.MaterialId
 import com.personal.laserplan.geometry.MaterialPattern
@@ -228,6 +242,13 @@ class EditorViewModel(
     private val setElementLayerUseCase = SetElementLayerUseCase(model, recorder)
     private val setElementVisibilityUseCase = SetElementVisibilityUseCase(model, recorder)
     private val setElementMaterialUseCase = SetElementMaterialUseCase(model, recorder)
+    private val moveSelectionUseCase = MoveSelectionUseCase(model, recorder)
+    private val copySelectionUseCase = CopySelectionUseCase(model, recorder)
+    private val rotateSelectionUseCase = RotateSelectionUseCase(model, recorder)
+    private val mirrorSelectionUseCase = MirrorSelectionUseCase(model, recorder)
+    private val trimElementUseCase = TrimElementUseCase(model, recorder)
+    private val extendElementUseCase = ExtendElementUseCase(model, recorder)
+    private val offsetElementUseCase = OffsetElementUseCase(model, recorder)
     private val undoUseCase = UndoUseCase(history)
     private val redoUseCase = RedoUseCase(history)
     private val initialWallJoin = requireNotNull(
@@ -377,6 +398,26 @@ class EditorViewModel(
                 EditorIntent.DeleteSelected -> deleteSelected()
                 is EditorIntent.MoveSelectedVertex ->
                     moveSelectedVertex(intent.xMm, intent.yMm)
+                is EditorIntent.MoveSelection ->
+                    moveSelection(intent.deltaX, intent.deltaY)
+                is EditorIntent.CopySelection ->
+                    copySelection(intent.deltaX, intent.deltaY)
+                is EditorIntent.RotateSelection ->
+                    rotateSelection(
+                        Point2D(intent.pivotX, intent.pivotY),
+                        intent.angleDeg
+                    )
+                is EditorIntent.MirrorSelection ->
+                    mirrorSelection(
+                        Point2D(intent.axisStartX, intent.axisStartY),
+                        Point2D(intent.axisEndX, intent.axisEndY)
+                    )
+                is EditorIntent.TrimElement ->
+                    trimElement(intent.targetId, intent.cutterId, intent.pickPoint)
+                is EditorIntent.ExtendElement ->
+                    extendElement(intent.targetId, intent.cutterId, intent.endpoint)
+                is EditorIntent.OffsetElement ->
+                    offsetElement(intent.targetId, intent.distanceMm)
                 EditorIntent.FitToContent -> fitToContent()
                 EditorIntent.Undo -> undo()
                 EditorIntent.Redo -> redo()
@@ -1478,6 +1519,15 @@ class EditorViewModel(
             if (snapshot[selection.id] is RectangleElement) selection else Selection.None
         is Selection.Dimension ->
             if (snapshot[selection.id] is DimensionElement) selection else Selection.None
+        is Selection.Multiple -> {
+            val valid = selection.ids.sortedBy { it.value }
+                .mapNotNull { id -> selectionForId(id, snapshot) }
+            when (valid.size) {
+                0 -> Selection.None
+                1 -> valid.single()
+                else -> Selection.Multiple(valid.map { it.selectedIds().single() }.toSet())
+            }
+        }
         Selection.None -> Selection.None
     }
 
@@ -1490,7 +1540,7 @@ class EditorViewModel(
     private fun setMode(mode: EditorMode) {
         if (_uiState.value.mode == mode) return
         val resolved = EditorToolCatalog.resolveByMode(mode)
-        if (mode != EditorMode.SELECT &&
+        if (!mode.isSelectionMode() &&
             (resolved == null || resolved.modality.availability != ToolAvailability.AVAILABLE)
         ) {
             update {
@@ -1502,14 +1552,122 @@ class EditorViewModel(
             return
         }
         val current = _uiState.value
+        val interactive = current.interactiveSnapshot()
+        val normalizedSelection = normalizeSelection(current.selection, interactive)
+        val restoredFromBefore = normalizeSelection(selectionBeforeTool, interactive)
+
+        if (mode.isSelectionMode()) {
+            val nextSelection = if (normalizedSelection != Selection.None) {
+                normalizedSelection
+            } else {
+                restoredFromBefore
+            }
+            val category = current.selectedCategory
+                ?: EditorToolCatalog.categoryForMode(mode)
+                ?: ToolCategory.EDIT
+            selectionBeforeTool = Selection.None
+            update {
+                it.clearedDraft().copy(
+                    mode = mode,
+                    selectedCategory = category,
+                    openMenuCategory = null,
+                    expandedToolId = null,
+                    selectedListingToolId = null,
+                    selection = nextSelection,
+                    dragVertexId = null,
+                    dragPreviewPosition = null,
+                    modifyTargetId = null,
+                    modifyPickPoint = null,
+                    modifyEndpoint = null,
+                    measureStart = null,
+                    measureEnd = null,
+                    snapCandidate = null,
+                    previewIntersections = emptyList(),
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
+            return
+        }
+
+        if (mode.isTransformMode()) {
+            if (normalizedSelection == Selection.None) {
+                update {
+                    it.copy(
+                        errorMessage = EditorMessage(R.string.error_no_selection),
+                        errorDetail = null
+                    )
+                }
+                return
+            }
+            if (current.mode.isSelectionMode() || normalizedSelection != Selection.None) {
+                selectionBeforeTool = normalizedSelection
+            }
+            val category = EditorToolCatalog.categoryForMode(mode)
+                ?: current.selectedCategory
+                ?: ToolCategory.EDIT
+            update {
+                it.clearedDraft().copy(
+                    mode = mode,
+                    selectedCategory = category,
+                    openMenuCategory = null,
+                    expandedToolId = null,
+                    selectedListingToolId = null,
+                    selection = normalizedSelection,
+                    dragVertexId = null,
+                    dragPreviewPosition = null,
+                    modifyTargetId = null,
+                    modifyPickPoint = null,
+                    modifyEndpoint = null,
+                    measureStart = null,
+                    measureEnd = null,
+                    snapCandidate = null,
+                    previewIntersections = emptyList(),
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
+            return
+        }
+
+        if (mode.isModifyMode()) {
+            if (current.mode.isSelectionMode() || normalizedSelection != Selection.None) {
+                selectionBeforeTool = normalizedSelection
+            }
+            val category = EditorToolCatalog.categoryForMode(mode)
+                ?: current.selectedCategory
+                ?: ToolCategory.EDIT
+            update {
+                it.clearedDraft().copy(
+                    mode = mode,
+                    selectedCategory = category,
+                    openMenuCategory = null,
+                    expandedToolId = null,
+                    selectedListingToolId = null,
+                    selection = Selection.None,
+                    dragVertexId = null,
+                    dragPreviewPosition = null,
+                    modifyTargetId = null,
+                    modifyPickPoint = null,
+                    modifyEndpoint = null,
+                    measureStart = null,
+                    measureEnd = null,
+                    snapCandidate = null,
+                    previewIntersections = emptyList(),
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
+            return
+        }
+
         val category = if (mode == EditorMode.SELECT) {
             current.selectedCategory
         } else {
             EditorToolCatalog.categoryForMode(mode) ?: current.selectedCategory
         }
-        val normalizedSelection = normalizeSelection(current.selection, current.interactiveSnapshot())
         if (mode != EditorMode.SELECT) {
-            if (current.mode == EditorMode.SELECT || normalizedSelection != Selection.None) {
+            if (current.mode.isSelectionMode() || normalizedSelection != Selection.None) {
                 selectionBeforeTool = normalizedSelection
             }
         }
@@ -1517,7 +1675,7 @@ class EditorViewModel(
             if (normalizedSelection != Selection.None) {
                 normalizedSelection
             } else {
-                normalizeSelection(selectionBeforeTool, current.interactiveSnapshot())
+                restoredFromBefore
             }
         } else {
             Selection.None
@@ -1757,15 +1915,16 @@ class EditorViewModel(
      */
     private fun exitTool() {
         val current = _uiState.value
-        val leavingCanvasTool = current.mode != EditorMode.SELECT
+        val leavingCanvasTool = !current.mode.isSelectionMode()
         val category = current.selectedCategory
             ?: if (leavingCanvasTool) EditorToolCatalog.categoryForMode(current.mode) else null
-        val validSelection = normalizeSelection(current.selection, current.interactiveSnapshot())
+        val interactive = current.interactiveSnapshot()
+        val validSelection = normalizeSelection(current.selection, interactive)
         val restoredSelection = if (leavingCanvasTool) {
             if (validSelection != Selection.None) {
                 validSelection
             } else {
-                normalizeSelection(selectionBeforeTool, current.interactiveSnapshot())
+                normalizeSelection(selectionBeforeTool, interactive)
             }
         } else {
             validSelection
@@ -1785,6 +1944,9 @@ class EditorViewModel(
                 selection = restoredSelection,
                 dragVertexId = null,
                 dragPreviewPosition = null,
+                modifyTargetId = null,
+                modifyPickPoint = null,
+                modifyEndpoint = null,
                 measureStart = null,
                 measureEnd = null,
                 snapCandidate = null,
@@ -2132,6 +2294,33 @@ class EditorViewModel(
                 ).toSelection()
                 update { it.copy(selection = hit) }
             }
+            EditorMode.SELECT_MULTIPLE -> {
+                val hitIds = HitTester.hit(
+                    currentElements(current),
+                    world,
+                    InteractionTolerances.HIT_TOLERANCE_MM,
+                    current.wallJoinResult
+                ).toSelection().selectedIds()
+                if (hitIds.isEmpty()) {
+                    update { it.copy(selection = Selection.None) }
+                    return
+                }
+                val existing = current.selection.selectedIds().toMutableSet()
+                val hitId = hitIds.first()
+                if (!existing.add(hitId)) {
+                    existing.remove(hitId)
+                }
+                val snapshot = currentElements(current)
+                val next = selectionFromIds(existing, snapshot)
+                update { it.copy(selection = next) }
+            }
+            EditorMode.TRANSFORM_MOVE,
+            EditorMode.TRANSFORM_COPY,
+            EditorMode.TRANSFORM_ROTATE,
+            EditorMode.TRANSFORM_MIRROR -> Unit
+            EditorMode.MODIFY_TRIM,
+            EditorMode.MODIFY_EXTEND,
+            EditorMode.MODIFY_OFFSET -> handleModifyTap(world)
             EditorMode.WALL -> handleWallTap(world)
             EditorMode.RECTANGLE -> handleRectangleTap(world)
             EditorMode.GEOMETRY_RECTANGLE -> handleGeometryRectangleTap(world)
@@ -2144,6 +2333,139 @@ class EditorViewModel(
             EditorMode.DIMENSION_LINEAR -> handleDimensionTap(world, aligned = false)
             EditorMode.DIMENSION_ALIGNED -> handleDimensionTap(world, aligned = true)
         }
+    }
+
+    private fun handleModifyTap(world: Point2D) {
+        val current = _uiState.value
+        val hit = HitTester.hit(
+            currentElements(current),
+            world,
+            InteractionTolerances.HIT_TOLERANCE_MM,
+            current.wallJoinResult
+        ).toSelection()
+        val hitId = when (hit) {
+            is Selection.Wall -> hit.id
+            is Selection.Segment -> hit.id
+            else -> null
+        }
+        val targetId = current.modifyTargetId
+        if (targetId == null) {
+            if (hitId == null) {
+                setError(EditorMessage(R.string.error_modify_pick_linear), null)
+                return
+            }
+            val snapshot = currentElements(current)
+            val targetElement = snapshot[hitId]
+            val endpoint = if (current.mode == EditorMode.MODIFY_EXTEND) {
+                nearestEndpointOf(targetElement, world)
+            } else {
+                null
+            }
+            val status = when (current.mode) {
+                EditorMode.MODIFY_TRIM -> EditorMessage(R.string.modify_trim_hint_cutter)
+                EditorMode.MODIFY_EXTEND -> EditorMessage(R.string.modify_extend_hint_cutter)
+                EditorMode.MODIFY_OFFSET -> EditorMessage(R.string.modify_offset_hint_distance)
+                else -> null
+            }
+            update {
+                it.copy(
+                    modifyTargetId = hitId,
+                    modifyPickPoint = world,
+                    modifyEndpoint = endpoint,
+                    selection = hit,
+                    statusMessage = status,
+                    errorMessage = null
+                )
+            }
+            return
+        }
+        when (current.mode) {
+            EditorMode.MODIFY_TRIM -> {
+                if (hitId == null || hitId == targetId) {
+                    setError(EditorMessage(R.string.error_modify_pick_cutter), null)
+                    return
+                }
+                val pickPoint = current.modifyPickPoint ?: world
+                try {
+                    trimElementUseCase(targetId, hitId, pickPoint)
+                    refresh {
+                        it.copy(
+                            selection = Selection.Multiple(setOf(targetId)),
+                            modifyTargetId = null,
+                            modifyPickPoint = null,
+                            modifyEndpoint = null,
+                            statusMessage = EditorMessage(R.string.status_trim_element),
+                            errorMessage = null
+                        )
+                    }
+                } catch (e: Exception) {
+                    val error = EditorErrorMessages.fromThrowable(e)
+                    setError(error.message, error.detail)
+                }
+            }
+            EditorMode.MODIFY_EXTEND -> {
+                if (hitId == null || hitId == targetId) {
+                    setError(EditorMessage(R.string.error_modify_pick_cutter), null)
+                    return
+                }
+                val endpoint = current.modifyEndpoint ?: return
+                try {
+                    extendElementUseCase(targetId, hitId, endpoint)
+                    refresh {
+                        it.copy(
+                            selection = Selection.Multiple(setOf(targetId)),
+                            modifyTargetId = null,
+                            modifyPickPoint = null,
+                            modifyEndpoint = null,
+                            statusMessage = EditorMessage(R.string.status_extend_element),
+                            errorMessage = null
+                        )
+                    }
+                } catch (e: Exception) {
+                    val error = EditorErrorMessages.fromThrowable(e)
+                    setError(error.message, error.detail)
+                }
+            }
+            EditorMode.MODIFY_OFFSET -> {
+                if (hitId != null && hitId != targetId) {
+                    update {
+                        it.copy(
+                            modifyTargetId = hitId,
+                            modifyPickPoint = world,
+                            selection = hit,
+                            statusMessage = EditorMessage(R.string.modify_offset_hint_distance),
+                            errorMessage = null
+                        )
+                    }
+                }
+            }
+            else -> Unit
+        }
+    }
+
+    private fun nearestEndpointOf(
+        element: GeometryElement?,
+        point: Point2D
+    ): LinearEndpoint? = when (element) {
+        is WallElement -> {
+            val start = element.axis.start
+            val end = element.axis.end
+            if (point.distanceTo(start) <= point.distanceTo(end)) {
+                LinearEndpoint.START
+            } else {
+                LinearEndpoint.END
+            }
+        }
+        is SegmentElement -> {
+            val start = element.segment.start
+            val end = element.segment.end
+            if (point.distanceTo(start) <= point.distanceTo(end)) {
+                LinearEndpoint.START
+            } else {
+                LinearEndpoint.END
+            }
+        }
+        else -> null
     }
 
     private fun handleMeasureTap(world: Point2D) {
@@ -3297,12 +3619,146 @@ class EditorViewModel(
             is Selection.Segment -> deleteAndRefresh(selection.id)
             is Selection.Rectangle -> deleteAndRefresh(selection.id)
             is Selection.Dimension -> deleteAndRefresh(selection.id)
+            is Selection.Multiple -> update {
+                it.copy(
+                    errorMessage = EditorMessage(R.string.error_delete_multiple_unavailable),
+                    errorDetail = null
+                )
+            }
             Selection.None -> update {
                 it.copy(
                     errorMessage = EditorMessage(R.string.error_no_selection),
                     errorDetail = null
                 )
             }
+        }
+    }
+
+    private fun currentSelectionIds(): Set<GeometryId> =
+        _uiState.value.selection.selectedIds().toSet()
+
+    private fun moveSelection(deltaX: Double, deltaY: Double) {
+        val ids = currentSelectionIds()
+        if (ids.isEmpty()) {
+            update {
+                it.copy(
+                    errorMessage = EditorMessage(R.string.error_no_selection),
+                    errorDetail = null
+                )
+            }
+            return
+        }
+        moveSelectionUseCase(ids, deltaX, deltaY)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_move_selection),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun copySelection(deltaX: Double, deltaY: Double) {
+        val ids = currentSelectionIds()
+        if (ids.isEmpty()) {
+            update {
+                it.copy(
+                    errorMessage = EditorMessage(R.string.error_no_selection),
+                    errorDetail = null
+                )
+            }
+            return
+        }
+        val newIds = copySelectionUseCase(ids, deltaX, deltaY)
+        refresh {
+            it.copy(
+                selection = Selection.Multiple(newIds),
+                statusMessage = EditorMessage(R.string.status_copy_selection),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun rotateSelection(pivot: Point2D, angleDeg: Double) {
+        val ids = currentSelectionIds()
+        if (ids.isEmpty()) {
+            update {
+                it.copy(
+                    errorMessage = EditorMessage(R.string.error_no_selection),
+                    errorDetail = null
+                )
+            }
+            return
+        }
+        rotateSelectionUseCase(ids, pivot, angleDeg)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_rotate_selection),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun mirrorSelection(axisStart: Point2D, axisEnd: Point2D) {
+        val ids = currentSelectionIds()
+        if (ids.isEmpty()) {
+            update {
+                it.copy(
+                    errorMessage = EditorMessage(R.string.error_no_selection),
+                    errorDetail = null
+                )
+            }
+            return
+        }
+        mirrorSelectionUseCase(ids, axisStart, axisEnd)
+        refresh {
+            it.copy(
+                statusMessage = EditorMessage(R.string.status_mirror_selection),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun trimElement(
+        targetId: GeometryId,
+        cutterId: GeometryId,
+        pickPoint: Point2D
+    ) {
+        trimElementUseCase(targetId, cutterId, pickPoint)
+        refresh {
+            it.copy(
+                selection = Selection.Multiple(setOf(targetId)),
+                statusMessage = EditorMessage(R.string.status_trim_element),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun extendElement(
+        targetId: GeometryId,
+        cutterId: GeometryId,
+        endpoint: LinearEndpoint
+    ) {
+        extendElementUseCase(targetId, cutterId, endpoint)
+        refresh {
+            it.copy(
+                selection = Selection.Multiple(setOf(targetId)),
+                statusMessage = EditorMessage(R.string.status_extend_element),
+                errorMessage = null
+            )
+        }
+    }
+
+    private fun offsetElement(targetId: GeometryId, distanceMm: Double) {
+        val newId = offsetElementUseCase(targetId, distanceMm)
+        refresh {
+            it.copy(
+                selection = Selection.Multiple(setOf(newId)),
+                modifyTargetId = null,
+                modifyPickPoint = null,
+                modifyEndpoint = null,
+                statusMessage = EditorMessage(R.string.status_offset_element),
+                errorMessage = null
+            )
         }
     }
 
@@ -3781,6 +4237,9 @@ private fun EditorUiState.clearedDraft(): EditorUiState = copy(
     previewIntersections = emptyList(),
     roomCreationPreview = null,
     roomCreationPoint = null,
+    modifyTargetId = null,
+    modifyPickPoint = null,
+    modifyEndpoint = null,
     dimensionAnchorA = null,
     dimensionExteriorPreview = emptyList(),
     dimensionExteriorPreviewReplaceGenerated = false,

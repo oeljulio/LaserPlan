@@ -670,19 +670,22 @@ compatible con AGP y Compose Compiler.
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
 ## Estado de fases reconocido (actualizado 2026-12-20)
-- **Estado vigente:** `main` = `28f644220f6006528fc98fdeab3a96778cded4f2`
-  (sincronizada con `origin/main`; evidencia CI oficial y validaciones
-  físicas en `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada
-  hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y F6.2
-  completadas, publicadas en `main`, verificadas por CI oficial y validadas
-  físicamente por el usuario; **F6.3 publicada en `main` y verificada por CI
-  oficial (run `50651701726`, job `156294505469`, APK `LaserPlan-debug`
-  ID `17376643415`), pendiente únicamente de validación física del usuario;
-  no se declara cerrada hasta esa validación**; F6.4–F6.12 pendientes según
-  dependencias. No se reabren fases cerradas. Evidencia CI oficial vigente:
-  run `50651701726` (`success`, commit `28f644220f6006528fc98fdeab3a96778cded4f2`;
-  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
-  `:app:assembleDebug`); detalle de ZIP, SHA-256 y expiración en
+- **Estado vigente:** `main` = `35faa2668f2d0eb89411ecaf883546ea7d2ea2b5`
+  (`docs: registrar evidencias CI y APK de F6.3`; sincronizada con
+  `origin/main`; evidencia CI oficial y validaciones físicas en
+  `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada hasta completar
+  la aplicación; F6.0 completada y cerrada; F6.1 y F6.2 completadas,
+  publicadas en `main`, verificadas por CI oficial y validadas físicamente por
+  el usuario; **F6.3 completada, publicada en `main`, verificada por CI oficial
+  (run `50651701726`, job `156294505469`, APK `LaserPlan-debug`
+  ID `17376643415`) y validada físicamente por el usuario (cerrada)**;
+  **F6.4 implementada en el árbol de trabajo local sobre `main` (sin commit ni
+  push autorizados), pendiente de CI oficial, verificación de APK y validación
+  física**; F6.5–F6.12 pendientes según dependencias. No se reabren fases
+  cerradas. Evidencia CI oficial de F6.3: run `50651701726` (`success`, commit
+  `28f644220f6006528fc98fdeab3a96778cded4f2`; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`); detalle
+  de ZIP, SHA-256 y expiración en
   `docs/PROJECT_STATUS.md`. Las secciones fechadas y las referencias a
   `raw-union-candidate`, `f1-f2-candidate` o `f6.1-integration` son registro
   histórico de la línea ya integrada en `main`.
@@ -860,9 +863,11 @@ compatible con AGP y Compose Compiler.
   proyecto y gestión multiproyecto) completada, publicada en `main`,
   verificada por CI oficial y validada físicamente por el usuario**; **F6.2
   (gestión de niveles) completada, publicada en `main`, verificada por CI
-  oficial y validada físicamente por el usuario**; **F6.3 publicada en `main`
-  y verificada por CI oficial, pendiente de validación física del usuario
-  (no cerrada); F6.4–F6.12 pendientes de implementación según dependencias**.
+  oficial y validada físicamente por el usuario**; **F6.3 completada,
+  publicada en `main`, verificada por CI oficial y validada físicamente por el
+  usuario (cerrada); F6.4 implementada localmente sobre `main`, pendiente de
+  commit/push autorizados, CI oficial y validación física; F6.5–F6.12
+  pendientes de implementación según dependencias**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
   en `docs/PLAN_EDITOR_2D.md` §F6.
@@ -1168,8 +1173,8 @@ compatible con AGP y Compose Compiler.
   Evidencia vigente de `main` y validación física del usuario en
   `docs/PROJECT_STATUS.md`.
 
-## Capas y materiales (F6.3, publicada en `main`, pendiente de validación física)
-- **Estado:** publicada en `main` en el commit
+## Capas y materiales (F6.3, cerrada y validada físicamente)
+- **Estado:** completada, publicada en `main` en el commit
   `28f644220f6006528fc98fdeab3a96778cded4f2`, verificada por CI oficial
   (run `50651701726`, `success`, job `156294505469` "Build, tests and APK",
   `BUILD SUCCESSFUL in 5m 52s`; `:geometry:test`,
@@ -1177,9 +1182,9 @@ compatible con AGP y Compose Compiler.
   artefacto `LaserPlan-debug` ID `17376643415`, ZIP 14.077.753 bytes SHA-256
   `411e6f07aaa59bb57fddaf1d5c3674b5930eef48cfea4c9efb52b4931ed861d1`;
   APK `app-debug.apk` 14.797.090 bytes SHA-256
-  `82e7564a3de515a163f886ff5667dcd7c03e57c909b6d474a27739888b3ac398`).
-  F6.3 **no se declara cerrada** hasta la validación física del usuario con el
-  APK oficial. Sin tags ni releases; detalle en `docs/PROJECT_STATUS.md`.
+  `82e7564a3de515a163f886ff5667dcd7c03e57c909b6d474a27739888b3ac398`) y
+  validada físicamente por el usuario; no se reabre. Sin tags ni releases;
+  detalle en `docs/PROJECT_STATUS.md`.
 - **Capas:** catálogo propio en `GeometryModel` (`LayerId`, `LayerElement`,
   `LayerPlan`) con identidad estable, nombre, `visible`, `locked`, `colorArgb`
   de 32 bits, `lineWidthMm` positivo y `printEnabled`. La capa predeterminada
@@ -1238,6 +1243,37 @@ compatible con AGP y Compose Compiler.
   (F6.6–F6.9), mediciones/BLE (F6.10), listados/informes (F6.11) ni
   exportación DXF/SVG/PDF (F6.12). Sin dependencias nuevas, sin módulos nuevos,
   `:geometry` independiente de Android y JTS encapsulado.
+
+## Edición CAD F6.4 (implementada localmente, pendiente de CI y validación física)
+- **Estado:** implementación local en el árbol de trabajo de `main` (base
+  `35faa26`), sin commit ni push autorizados; pendiente de CI oficial, APK
+  Debug verificado y validación física del usuario. No se reabren fases
+  cerradas.
+- **Alcance aprobado:** F6.4.1 selección múltiple (`Selection.Multiple` por
+  IDs únicos, normalización con snapshot interactivo, submodo Múltiple,
+  resaltado de selección, panel de recuento y accesibilidad plural);
+  F6.4.2 transformar (`CadTransformPlan`: mover, copiar, girar y simetría con
+  cierre determinista de entidades/referencias dependientes); F6.4.3 modificar
+  (`CadModifyPlan`: recortar, alargar y desfase de paredes y segmentos).
+  Cada operación es una transacción validada con `FloorPlan.validatePlan` y un
+  único comando Undo/Redo; copia genera IDs nuevos y conserva originales.
+- **Decisiones preservadas:** sin primitivas avanzadas ni migración de
+  persistencia v4 (esquema v3 intacto); `RectangleElement` no se amplía y las
+  transformaciones no representables se rechazan atómicamente; sin borrado
+  múltiple, lazo ni auto-resolución de intersecciones; RAW_UNION/JTS, capas,
+  materiales, niveles y huecos/cotas se conservan.
+- **Pruebas locales diagnósticas (NO evidencia oficial):**
+  `:geometry:test` **389/389** y `:app:testDebugUnitTest` **387/387**, con
+  nuevas pruebas `CadTransformPlanTest`, `CadModifyPlanTest`, `EditorF64Test`
+  y `EditorF64UiPolicyTest`; `:app:lintDebug` sin errores (11 avisos
+  preexistentes) y `:app:assembleDebug` correcto en local. La evidencia
+  oficial y la validación física están pendientes.
+
+## Siguiente trabajo de diseño (no implementado): especificación gráfica arquitectónica previa a F6.5
+- Antes de F6.5 debe definirse la representación gráfica arquitectónica de
+  paredes, puertas, ventanas, pilares, cotas, grosores de línea y jerarquía
+  visual (símbolos de planta, estilos por capa/material, legibilidad y
+  prioridades de dibujo) sin anticipar su implementación en F6.4.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

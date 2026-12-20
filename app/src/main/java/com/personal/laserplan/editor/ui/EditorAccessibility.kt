@@ -3,6 +3,7 @@ package com.personal.laserplan.editor.ui
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.Selection
+import com.personal.laserplan.editor.pluralEditorMessage
 import com.personal.laserplan.geometry.edit.SnapKind
 
 /**
@@ -24,6 +25,11 @@ object EditorAccessibility {
         is Selection.Segment -> EditorMessage(R.string.selection_segment)
         is Selection.Rectangle -> EditorMessage(R.string.selection_rectangle)
         is Selection.Dimension -> EditorMessage(R.string.selection_dimension)
+        is Selection.Multiple -> pluralEditorMessage(
+            R.plurals.selection_multiple,
+            selection.ids.size,
+            selection.ids.size
+        )
     }
 
     fun canvasDescription(

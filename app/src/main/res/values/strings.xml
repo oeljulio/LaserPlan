@@ -70,6 +70,11 @@
     <string name="selection_segment">Línea geométrica seleccionada</string>
     <string name="selection_rectangle">Rectángulo geométrico seleccionado</string>
     <string name="selection_dimension">Cota seleccionada</string>
+    <plurals name="selection_multiple">
+        <item quantity="one">%1$d elemento seleccionado</item>
+        <item quantity="other">%1$d elementos seleccionados</item>
+    </plurals>
+    <string name="selection_multiple_hint">Selección múltiple activa. Usa Editar → Transformar o Modificar sobre los elementos seleccionados.</string>
     <plurals name="unresolved_dimensions_warning">
         <item quantity="one">⚠ %1$d cota con ancla perdida</item>
         <item quantity="other">⚠ %1$d cotas con ancla perdida</item>
@@ -108,6 +113,15 @@
     <string name="field_radius_mm">Radio (mm)</string>
     <string name="field_center_x_mm">Centro X (mm)</string>
     <string name="field_center_y_mm">Centro Y (mm)</string>
+    <string name="field_delta_x_mm">Desplazamiento X (mm)</string>
+    <string name="field_delta_y_mm">Desplazamiento Y (mm)</string>
+    <string name="field_pivot_x_mm">Pivote X (mm)</string>
+    <string name="field_pivot_y_mm">Pivote Y (mm)</string>
+    <string name="field_axis_start_x_mm">Eje inicio X (mm)</string>
+    <string name="field_axis_start_y_mm">Eje inicio Y (mm)</string>
+    <string name="field_axis_end_x_mm">Eje fin X (mm)</string>
+    <string name="field_axis_end_y_mm">Eje fin Y (mm)</string>
+    <string name="field_offset_distance_mm">Distancia de desfase (mm)</string>
     <string name="field_number">Número</string>
     <string name="field_name">Nombre</string>
     <string name="field_optional_number">Número (opcional)</string>
@@ -201,6 +215,15 @@
 
     <!-- Errores de validación de UI y ViewModel -->
     <string name="error_no_selection">No hay ningún elemento seleccionado</string>
+    <string name="error_delete_multiple_unavailable">El borrado múltiple no está disponible; usa Selección directa para eliminar elementos</string>
+    <string name="error_modify_pick_linear">Selecciona una pared o un segmento lineal</string>
+    <string name="error_modify_pick_cutter">Selecciona una pared o segmento distinto como arista de corte</string>
+    <string name="modify_trim_hint_target">Toque la pared o segmento que desea recortar</string>
+    <string name="modify_trim_hint_cutter">Toque la arista de corte</string>
+    <string name="modify_extend_hint_target">Toque cerca del extremo de la pared o segmento que desea alargar</string>
+    <string name="modify_extend_hint_cutter">Toque la arista de corte</string>
+    <string name="modify_offset_hint_target">Toque la pared o segmento que desea desfasar</string>
+    <string name="modify_offset_hint_distance">Introduce la distancia de desfase y aplica</string>
     <string name="error_no_coherent_state">No se pudo obtener un estado coherente del modelo para RAW_UNION</string>
     <string name="error_tool_unavailable">La herramienta seleccionada no está disponible todavía</string>
     <string name="error_unknown_modality">Modalidad de herramienta desconocida</string>
@@ -330,6 +353,20 @@
     <string name="undo_flip_dimension_side">Cambiar lado de cota</string>
     <string name="undo_generate_exterior_dimensions">Generar cotas exteriores</string>
     <string name="undo_regenerate_exterior_dimensions">Regenerar cotas exteriores</string>
+    <string name="undo_move_selection">Mover selección</string>
+    <string name="undo_copy_selection">Copiar selección</string>
+    <string name="undo_rotate_selection">Girar selección</string>
+    <string name="undo_mirror_selection">Simetría de selección</string>
+    <string name="undo_trim_element">Recortar elemento</string>
+    <string name="undo_extend_element">Alargar elemento</string>
+    <string name="undo_offset_element">Desfase de elemento</string>
+    <string name="status_move_selection">Selección movida</string>
+    <string name="status_copy_selection">Selección copiada</string>
+    <string name="status_rotate_selection">Selección girada</string>
+    <string name="status_mirror_selection">Simetría aplicada</string>
+    <string name="status_trim_element">Elemento recortado</string>
+    <string name="status_extend_element">Elemento alargado</string>
+    <string name="status_offset_element">Desfase creado</string>
     <string name="nav_tool_edit_selection_label">Seleccionar</string>
     <string name="nav_tool_edit_selection_description">Selecciona elementos en el lienzo y consulta sus acciones contextuales</string>
     <string name="nav_modality_edit_selection_direct_label">Directa</string>

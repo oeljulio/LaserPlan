@@ -13,6 +13,7 @@ import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.LayerId
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.LinearEndpoint
 import com.personal.laserplan.geometry.MaterialId
 import com.personal.laserplan.geometry.MaterialPattern
 import com.personal.laserplan.geometry.Point2D
@@ -98,6 +99,38 @@ sealed interface EditorIntent {
     data object CancelRoomCreation : EditorIntent
     data object DeleteSelected : EditorIntent
     data class MoveSelectedVertex(val xMm: Double, val yMm: Double) : EditorIntent
+
+    /** F6.4: transformación rígida/copia de la selección actual. */
+    data class MoveSelection(val deltaX: Double, val deltaY: Double) : EditorIntent
+    data class CopySelection(val deltaX: Double, val deltaY: Double) : EditorIntent
+    data class RotateSelection(
+        val pivotX: Double,
+        val pivotY: Double,
+        val angleDeg: Double
+    ) : EditorIntent
+    data class MirrorSelection(
+        val axisStartX: Double,
+        val axisStartY: Double,
+        val axisEndX: Double,
+        val axisEndY: Double
+    ) : EditorIntent
+
+    /** F6.4: modificación directa de paredes y segmentos. */
+    data class TrimElement(
+        val targetId: GeometryId,
+        val cutterId: GeometryId,
+        val pickPoint: Point2D
+    ) : EditorIntent
+    data class ExtendElement(
+        val targetId: GeometryId,
+        val cutterId: GeometryId,
+        val endpoint: LinearEndpoint
+    ) : EditorIntent
+    data class OffsetElement(
+        val targetId: GeometryId,
+        val distanceMm: Double
+    ) : EditorIntent
+
     data object FitToContent : EditorIntent
     data object Undo : EditorIntent
     data object Redo : EditorIntent

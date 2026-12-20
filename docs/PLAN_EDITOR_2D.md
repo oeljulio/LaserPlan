@@ -2,14 +2,16 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-20):** documento de planificación,
 > contratos y registro histórico. `main` =
-> `28f644220f6006528fc98fdeab3a96778cded4f2` (sincronizada con `origin/main`).
+> `35faa2668f2d0eb89411ecaf883546ea7d2ea2b5` (sincronizada con `origin/main`).
 > F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la aplicación; F6.0
 > completada y cerrada; F6.1 y F6.2 completadas, publicadas en `main`,
 > verificadas por CI oficial y validadas físicamente por el usuario;
-> **F6.3 publicada en `main`, verificada por CI oficial (run `50651701726`,
-> artefacto `LaserPlan-debug` ID `17376643415`) y APK verificado; pendiente de
-> validación física del usuario (no cerrada); F6.4–F6.12 pendientes según
-> dependencias**. Detalle y estado en `docs/PROJECT_STATUS.md`.
+> **F6.3 completada, publicada en `main`, verificada por CI oficial (run
+> `50651701726`, artefacto `LaserPlan-debug` ID `17376643415`) y validada
+> físicamente por el usuario (cerrada); F6.4 implementada en el árbol de
+> trabajo local sobre `main`, pendiente de commit/push autorizados, CI oficial
+> y validación física; F6.5–F6.12 pendientes según dependencias**. Detalle y
+> estado en `docs/PROJECT_STATUS.md`.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
 > commits, push, tags ni releases.
 >
@@ -811,10 +813,12 @@ una mano.
 > **Estado (actualizado 2026-12-20):** F6.0 completada y cerrada
 > (documentación integrada en `8f4d7f5`); **F6.1 y F6.2 completadas,
 > publicadas en `main`, verificadas por CI oficial y validadas físicamente por
-> el usuario**; **F6.3 publicada en `main` (`28f6442`) y verificada por CI
-> oficial, pendiente de validación física del usuario; F6.4–F6.12 pendientes
-> según dependencias** (extensión de entidades, capas y materiales).
-> `main` actual = `837e2470487fb304c014456cd284545fa37cedf6`; evidencia vigente
+> el usuario**; **F6.3 completada, publicada en `main` (`28f6442`), verificada
+> por CI oficial y validada físicamente por el usuario (cerrada); F6.4
+> implementada localmente sobre `main`, pendiente de commit/push, CI oficial y
+> validación física; F6.5–F6.12 pendientes según dependencias** (extensión de
+> entidades, capas y materiales). `main` actual = `35faa2668f2d0eb89411ecaf883546ea7d2ea2b5`
+> (cambios F6.4 sin commit); evidencia vigente
 > en `docs/PROJECT_STATUS.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
@@ -860,9 +864,26 @@ una mano.
 > que registra esta evidencia no fue probado por la ejecución CI de `e646b26`;
 > el código verificado permanece en `e646b26`.
 
-#### F6.3 — Capas y materiales (publicada en `main`, verificada por CI oficial; pendiente de validación física)
+#### F6.4 — Edición CAD: selección múltiple, transformar y modificar (implementación local, pendiente de CI y validación física)
 
-> **Estado (2026-12-20):** publicada en `main` en el commit
+> **Estado:** implementada en el árbol de trabajo local sobre `main`
+> (`35faa26`), sin commit/push; pendiente de CI oficial, APK verificado y
+> validación física del usuario. **Contrato:** `Selection.Multiple(ids)` y
+> submodo `SELECT_MULTIPLE`; `CadTransformPlan` con mover/copiar/girar/simetría
+> y cierre determinista de dependencias; `CadModifyPlan` con
+> recortar/alargar/desfase de paredes y segmentos; transacción validada y un
+> paso Undo/Redo por operación; `RectangleElement` solo admite transformaciones
+> axis-aligned representables (las demás se rechazan atómicamente); sin
+> primitivas avanzadas, sin persistencia v4, sin borrado múltiple, sin lazo y
+> sin auto-resolución de intersecciones. Pruebas locales diagnósticas
+> (no oficiales): `:geometry:test` 389/389,
+> `:app:testDebugUnitTest` 387/387, lint sin errores y assemble correcto en
+> local; CI oficial y APK pendientes de autorización de commit/push. Detalle en
+> `docs/PROJECT_STATUS.md`.
+
+#### F6.3 — Capas y materiales (cerrada y validada físicamente)
+
+> **Estado (2026-12-20):** completada, publicada en `main` en el commit
 > `28f644220f6006528fc98fdeab3a96778cded4f2`, sin tags ni releases. CI oficial
 > run **`50651701726`** `success` (job `156294505469` "Build, tests and APK",
 > 6m43s, `BUILD SUCCESSFUL in 5m 52s`; `:geometry:test`,
@@ -873,8 +894,8 @@ una mano.
 > `82e7564a3de515a163f886ff5667dcd7c03e57c909b6d474a27739888b3ac398`, firma
 > V2 Android Debug, `unzip -t` correcto. Verificación local diagnóstica no
 > oficial previa: `:geometry:test` 374/374, `:app:testDebugUnitTest` 380/380,
-> lint/assemble correctos. **F6.3 no se declara cerrada hasta la validación
-> física del usuario con el APK oficial.**
+> lint/assemble correctos. **Validación física Android confirmada por el
+> usuario; F6.3 cerrada.**
 >
 > **Contrato implementado:**
 > - **Capas:** `LayerId`/`LayerElement`/`LayerPlan` en `:geometry` con
@@ -1173,9 +1194,9 @@ fuente de verdad.
 | **F6.0** | Auditoría de solo lectura, contraste docs/código/Git, límites y contratos arquitectónicos; actualización de planificación. | Base F5.2.3 (`42fef1c`/`0f1cb95`) | Documentación actualizada con F6.0–F6.12, contratos, riesgos y aceptación; sin cambios de código, dependencias, builds, commit ni push; hechos verificados separados de propuestas. |
 | **F6.1** | Persistencia local versionada y ciclo de proyecto (metadatos, elementos actuales, anclas, capa/visibilidad/fill, ajustes; DTOs propios versionados). | F6.0 | **Completada y cerrada.** Esquema v1 inicial (migrado a v2 vigente con niveles en F6.2), DTOs/versionado independientes del dominio, mapeadores y migraciones explícitas, round-trip exacto de IDs/valores/relaciones, rechazo seguro de archivo inválido/truncado/versión futura, autosave/recuperación, offline sin permisos externos, códec JSON estricto propio sin dependencias nuevas; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
-| **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Publicada en `main` (`28f6442`), CI oficial `50651701726` `success`, APK `17376643415` verificado; pendiente validación física del usuario.** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; contrato de extensión; JTS encapsulado; pruebas 374+380 y lint/assemble en CI. |
-| **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría, recortar/alargar/desfase y primitivas de dibujo avanzadas planificadas. | F6.3 | Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; snap/hit/selección integrados; accesibilidad y pruebas de regresión. |
-| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
+| **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Completada, publicada en `main` (`28f6442`), CI oficial `50651701726` `success`, APK `17376643415` verificado y validada físicamente por el usuario (cerrada).** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; contrato de extensión; JTS encapsulado; pruebas 374+380 y lint/assemble en CI. |
+| **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría y recortar/alargar/desfase; primitivas de dibujo avanzadas permanecen `PLANNED`. | F6.3 | **Implementada localmente sobre `main` (`35faa26`), pendiente de commit/push, CI oficial y validación física.** Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; `RectangleElement` solo transformaciones representables; snap/hit/selección integrados; accesibilidad y pruebas de regresión locales (389+387, no oficiales). |
+| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **Trabajo de diseño previo obligatorio:** especificación gráfica arquitectónica (paredes, puertas, ventanas, pilares, cotas, grosores de línea y jerarquía visual), aún no implementada. Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
 | **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | Pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
 | **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | Suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
 | **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | Cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |

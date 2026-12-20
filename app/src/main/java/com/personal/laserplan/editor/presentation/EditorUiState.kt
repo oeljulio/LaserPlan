@@ -16,6 +16,7 @@ import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.LayerElement
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
+import com.personal.laserplan.geometry.LinearEndpoint
 import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomFaceCandidate
@@ -83,6 +84,12 @@ data class EditorUiState(
     val previewIntersections: List<PlanIntersection> = emptyList(),
     val dragVertexId: GeometryId? = null,
     val dragPreviewPosition: Point2D? = null,
+    /** F6.4: objetivo elegido en herramientas Recortar/Alargar/Desfase. */
+    val modifyTargetId: GeometryId? = null,
+    /** F6.4: punto tocado sobre el objetivo (indica lado/extremo). */
+    val modifyPickPoint: Point2D? = null,
+    /** F6.4: extremo elegido al alargar. */
+    val modifyEndpoint: LinearEndpoint? = null,
     val measureStart: Point2D? = null,
     val measureEnd: Point2D? = null,
     val statusMessage: EditorMessage? = null,

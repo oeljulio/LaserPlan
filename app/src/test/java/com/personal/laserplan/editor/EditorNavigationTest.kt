@@ -109,7 +109,8 @@ class EditorNavigationTest {
         )
         assertEquals(EditorMode.SELECT, select.modalities.first().legacyMode)
         assertEquals(ToolAvailability.AVAILABLE, select.modalities.first().availability)
-        assertEquals(ToolAvailability.PLANNED, select.modalities.last().availability)
+        assertEquals(EditorMode.SELECT_MULTIPLE, select.modalities.last().legacyMode)
+        assertEquals(ToolAvailability.AVAILABLE, select.modalities.last().availability)
 
         val transform = editTools.single { it.label.resId == R.string.nav_tool_edit_transform_label }
         assertEquals(
@@ -121,7 +122,17 @@ class EditorNavigationTest {
             ),
             transform.modalities.map { it.label.resId }
         )
-        assertTrue(transform.modalities.all { it.availability == ToolAvailability.PLANNED })
+        assertEquals(ToolAvailability.AVAILABLE, transform.availability)
+        assertTrue(transform.modalities.all { it.availability == ToolAvailability.AVAILABLE })
+        assertEquals(
+            listOf(
+                EditorMode.TRANSFORM_MOVE,
+                EditorMode.TRANSFORM_COPY,
+                EditorMode.TRANSFORM_ROTATE,
+                EditorMode.TRANSFORM_MIRROR
+            ),
+            transform.modalities.map { it.legacyMode }
+        )
         val modify = editTools.single { it.label.resId == R.string.nav_tool_edit_modify_label }
         assertEquals(
             listOf(
@@ -131,7 +142,16 @@ class EditorNavigationTest {
             ),
             modify.modalities.map { it.label.resId }
         )
-        assertTrue(modify.modalities.all { it.availability == ToolAvailability.PLANNED })
+        assertEquals(ToolAvailability.AVAILABLE, modify.availability)
+        assertTrue(modify.modalities.all { it.availability == ToolAvailability.AVAILABLE })
+        assertEquals(
+            listOf(
+                EditorMode.MODIFY_TRIM,
+                EditorMode.MODIFY_EXTEND,
+                EditorMode.MODIFY_OFFSET
+            ),
+            modify.modalities.map { it.legacyMode }
+        )
 
         val buildTools = EditorToolCatalog.toolsIn(ToolCategory.BUILD)
         val walls = buildTools.single { it.label.resId == R.string.nav_tool_build_wall_label }
@@ -533,9 +553,6 @@ class EditorNavigationTest {
         send(EditorIntent.SetToolCategory(ToolCategory.BUILD))
         val before = state()
         listOf(
-            "edit.selection.multiple",
-            "edit.transform.move",
-            "edit.modify.offset",
             "build.floor.create",
             "build.roof.create",
             "build.stairs.create",

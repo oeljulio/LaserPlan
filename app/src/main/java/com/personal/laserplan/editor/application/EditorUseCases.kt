@@ -2,6 +2,8 @@ package com.personal.laserplan.editor.application
 
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.EditorMessage
+import com.personal.laserplan.geometry.CadModifyPlan
+import com.personal.laserplan.geometry.CadTransformPlan
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionPlan
@@ -19,6 +21,7 @@ import com.personal.laserplan.geometry.LayerPlan
 import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.LevelPlan
+import com.personal.laserplan.geometry.LinearEndpoint
 import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.MaterialId
 import com.personal.laserplan.geometry.MaterialPattern
@@ -852,6 +855,100 @@ class SetElementMaterialUseCase(
         recorder.execute(EditorMessage(R.string.undo_change_material_assignment)) {
             ElementStylePlan.setMaterial(model, elementId, materialId)
         }
+    }
+}
+
+/**
+ * F6.4: transformaciones y modificaciones CAD sobre la selección actual.
+ * Cada caso de uso registra un único comando Undo/Redo transaccional.
+ */
+class MoveSelectionUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        selectedIds: Set<GeometryId>,
+        deltaX: Double,
+        deltaY: Double
+    ): Set<GeometryId> = recorder.execute(EditorMessage(R.string.undo_move_selection)) {
+        CadTransformPlan.move(model, selectedIds, deltaX, deltaY).selectedIds
+    }
+}
+
+class CopySelectionUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        selectedIds: Set<GeometryId>,
+        deltaX: Double,
+        deltaY: Double
+    ): Set<GeometryId> = recorder.execute(EditorMessage(R.string.undo_copy_selection)) {
+        CadTransformPlan.copy(model, selectedIds, deltaX, deltaY).selectedIds
+    }
+}
+
+class RotateSelectionUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        selectedIds: Set<GeometryId>,
+        pivot: Point2D,
+        angleDeg: Double
+    ): Set<GeometryId> = recorder.execute(EditorMessage(R.string.undo_rotate_selection)) {
+        CadTransformPlan.rotate(model, selectedIds, pivot, angleDeg).selectedIds
+    }
+}
+
+class MirrorSelectionUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        selectedIds: Set<GeometryId>,
+        axisStart: Point2D,
+        axisEnd: Point2D
+    ): Set<GeometryId> = recorder.execute(EditorMessage(R.string.undo_mirror_selection)) {
+        CadTransformPlan.mirror(model, selectedIds, axisStart, axisEnd).selectedIds
+    }
+}
+
+class TrimElementUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        targetId: GeometryId,
+        cutterId: GeometryId,
+        pickPoint: Point2D
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_trim_element)) {
+        CadModifyPlan.trim(model, targetId, cutterId, pickPoint)
+    }
+}
+
+class ExtendElementUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        targetId: GeometryId,
+        cutterId: GeometryId,
+        endpoint: LinearEndpoint
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_extend_element)) {
+        CadModifyPlan.extend(model, targetId, cutterId, endpoint)
+    }
+}
+
+class OffsetElementUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(
+        targetId: GeometryId,
+        distanceMm: Double
+    ): GeometryId = recorder.execute(EditorMessage(R.string.undo_offset_element)) {
+        CadModifyPlan.offset(model, targetId, distanceMm)
     }
 }
 

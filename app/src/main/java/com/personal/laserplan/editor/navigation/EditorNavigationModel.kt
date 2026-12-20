@@ -5,6 +5,7 @@ import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
 import com.personal.laserplan.editor.ToolCategory
+import com.personal.laserplan.editor.isSelectionMode
 
 /**
  * Identificador estable de una herramienta o modalidad del catálogo.
@@ -143,7 +144,7 @@ object EditorToolCatalog {
                     label = EditorMessage(R.string.nav_modality_edit_selection_multiple_label),
                     symbol = "☑",
                     description = EditorMessage(R.string.nav_modality_edit_selection_multiple_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.SELECT_MULTIPLE
                 )
             )
         ),
@@ -153,37 +154,36 @@ object EditorToolCatalog {
             label = EditorMessage(R.string.nav_tool_edit_transform_label),
             symbol = "⟳",
             description = EditorMessage(R.string.nav_tool_edit_transform_description),
-            activation = ToolActivation.INSTANT_ACTION,
+            activation = ToolActivation.CANVAS,
             target = ToolTarget.EDIT,
-            availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.move"),
                     label = EditorMessage(R.string.nav_modality_edit_transform_move_label),
                     symbol = "✥",
                     description = EditorMessage(R.string.nav_modality_edit_transform_move_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.TRANSFORM_MOVE
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.copy"),
                     label = EditorMessage(R.string.nav_modality_edit_transform_copy_label),
                     symbol = "⧉",
                     description = EditorMessage(R.string.nav_modality_edit_transform_copy_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.TRANSFORM_COPY
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.rotate"),
                     label = EditorMessage(R.string.nav_modality_edit_transform_rotate_label),
                     symbol = "↻",
                     description = EditorMessage(R.string.nav_modality_edit_transform_rotate_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.TRANSFORM_ROTATE
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.transform.mirror"),
                     label = EditorMessage(R.string.nav_modality_edit_transform_mirror_label),
                     symbol = "⇋",
                     description = EditorMessage(R.string.nav_modality_edit_transform_mirror_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.TRANSFORM_MIRROR
                 )
             )
         ),
@@ -193,30 +193,29 @@ object EditorToolCatalog {
             label = EditorMessage(R.string.nav_tool_edit_modify_label),
             symbol = "✂",
             description = EditorMessage(R.string.nav_tool_edit_modify_description),
-            activation = ToolActivation.INSTANT_ACTION,
+            activation = ToolActivation.CANVAS,
             target = ToolTarget.EDIT,
-            availability = ToolAvailability.PLANNED,
             modalities = listOf(
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.trim"),
                     label = EditorMessage(R.string.nav_modality_edit_modify_trim_label),
                     symbol = "✂",
                     description = EditorMessage(R.string.nav_modality_edit_modify_trim_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.MODIFY_TRIM
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.extend"),
                     label = EditorMessage(R.string.nav_modality_edit_modify_extend_label),
                     symbol = "⇥",
                     description = EditorMessage(R.string.nav_modality_edit_modify_extend_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.MODIFY_EXTEND
                 ),
                 EditorModalitySpec(
                     id = EditorToolId("edit.modify.offset"),
                     label = EditorMessage(R.string.nav_modality_edit_modify_offset_label),
                     symbol = "⇎",
                     description = EditorMessage(R.string.nav_modality_edit_modify_offset_description),
-                    availability = ToolAvailability.PLANNED
+                    legacyMode = EditorMode.MODIFY_OFFSET
                 )
             )
         ),
@@ -748,7 +747,7 @@ object EditorToolCatalog {
     fun activeModalityId(category: ToolCategory, mode: EditorMode): EditorToolId? {
         val resolved = resolveByMode(mode) ?: return null
         if (resolved.tool.category != category) return null
-        if (mode == EditorMode.SELECT && category != ToolCategory.EDIT) return null
+        if (mode.isSelectionMode() && category != ToolCategory.EDIT) return null
         return resolved.modality.id
     }
 
@@ -757,7 +756,7 @@ object EditorToolCatalog {
      * ocultar la barra inferior y el menú contextual derecho.
      */
     fun isCanvasToolMode(mode: EditorMode): Boolean {
-        if (mode == EditorMode.SELECT) return false
+        if (mode.isSelectionMode()) return false
         return resolveByMode(mode)?.tool?.activation == ToolActivation.CANVAS
     }
 }
@@ -878,6 +877,7 @@ object EditorContextMenuModel {
                             )
                         )
                     }
+                    is Selection.Multiple -> Unit
                     is Selection.None -> Unit
                     else -> {
                         add(

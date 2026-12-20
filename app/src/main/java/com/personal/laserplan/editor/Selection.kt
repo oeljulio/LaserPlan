@@ -17,8 +17,50 @@ import com.personal.laserplan.geometry.edit.GeometryHit
  *   nunca crea paredes.
  */
 enum class EditorMode {
-    SELECT, WALL, RECTANGLE, GEOMETRY_RECTANGLE, LINE, CIRCLE,
-    ROOM, DOOR, WINDOW, MEASURE, DIMENSION_LINEAR, DIMENSION_ALIGNED
+    SELECT,
+    SELECT_MULTIPLE,
+    TRANSFORM_MOVE,
+    TRANSFORM_COPY,
+    TRANSFORM_ROTATE,
+    TRANSFORM_MIRROR,
+    MODIFY_TRIM,
+    MODIFY_EXTEND,
+    MODIFY_OFFSET,
+    WALL,
+    RECTANGLE,
+    GEOMETRY_RECTANGLE,
+    LINE,
+    CIRCLE,
+    ROOM,
+    DOOR,
+    WINDOW,
+    MEASURE,
+    DIMENSION_LINEAR,
+    DIMENSION_ALIGNED
+}
+
+/**
+ * Indica si el modo es una modalidad de selección (directa o múltiple).
+ * Conserva el chrome de navegación y el panel de propiedades.
+ */
+fun EditorMode.isSelectionMode(): Boolean =
+    this == EditorMode.SELECT || this == EditorMode.SELECT_MULTIPLE
+
+/** Indica si el modo es una transformación F6.4 sobre la selección actual. */
+fun EditorMode.isTransformMode(): Boolean = when (this) {
+    EditorMode.TRANSFORM_MOVE,
+    EditorMode.TRANSFORM_COPY,
+    EditorMode.TRANSFORM_ROTATE,
+    EditorMode.TRANSFORM_MIRROR -> true
+    else -> false
+}
+
+/** Indica si el modo es una herramienta de modificación F6.4. */
+fun EditorMode.isModifyMode(): Boolean = when (this) {
+    EditorMode.MODIFY_TRIM,
+    EditorMode.MODIFY_EXTEND,
+    EditorMode.MODIFY_OFFSET -> true
+    else -> false
 }
 
 /**
@@ -89,7 +131,42 @@ sealed interface Selection {
      * Una cota arquitectónica está seleccionada.
      */
     data class Dimension(val id: GeometryId) : Selection
+
+    /**
+     * Varios elementos están seleccionados simultáneamente.
+     *
+     * Solo almacena identidades únicas y no se anida: la normalización del
+     * ViewModel colapsa a simple/`None` cuando quedan 0 o 1 elementos válidos.
+     */
+    data class Multiple(val ids: Set<GeometryId>) : Selection {
+        init {
+            require(ids.isNotEmpty()) {
+                "Selection.Multiple requiere al menos un identificador"
+            }
+        }
+    }
 }
+
+/**
+ * Identificadores de todos los elementos de la selección en orden canónico.
+ */
+fun Selection.selectedIds(): List<GeometryId> = when (this) {
+    Selection.None -> emptyList()
+    is Selection.Multiple -> ids.sortedBy { it.value }
+    is Selection.Vertex -> listOf(id)
+    is Selection.Wall -> listOf(id)
+    is Selection.Opening -> listOf(id)
+    is Selection.Room -> listOf(id)
+    is Selection.Circle -> listOf(id)
+    is Selection.Segment -> listOf(id)
+    is Selection.Rectangle -> listOf(id)
+    is Selection.Dimension -> listOf(id)
+}
+
+/**
+ * Número de elementos seleccionados.
+ */
+fun Selection.selectedCount(): Int = selectedIds().size
 
 /**
  * Convierte el resultado geométrico de un hit-test en selección de editor.
@@ -104,4 +181,40 @@ fun GeometryHit.toSelection(): Selection = when (this) {
     is GeometryHit.Segment -> Selection.Segment(id)
     is GeometryHit.Rectangle -> Selection.Rectangle(id)
     is GeometryHit.Dimension -> Selection.Dimension(id)
+}
+
+/**
+ * Convierte un identificador de elemento y el snapshot del plano en la
+ * selección simple correspondiente, o null si no existe/tipo desconocido.
+ */
+fun selectionForId(
+    id: GeometryId,
+    snapshot: Map<GeometryId, com.personal.laserplan.geometry.GeometryElement>
+): Selection? = when (snapshot[id]) {
+    is com.personal.laserplan.geometry.VertexElement -> Selection.Vertex(id)
+    is com.personal.laserplan.geometry.WallElement -> Selection.Wall(id)
+    is com.personal.laserplan.geometry.WallOpeningElement -> Selection.Opening(id)
+    is com.personal.laserplan.geometry.RoomElement -> Selection.Room(id)
+    is com.personal.laserplan.geometry.CircleElement -> Selection.Circle(id)
+    is com.personal.laserplan.geometry.SegmentElement -> Selection.Segment(id)
+    is com.personal.laserplan.geometry.RectangleElement -> Selection.Rectangle(id)
+    is com.personal.laserplan.geometry.DimensionElement -> Selection.Dimension(id)
+    else -> null
+}
+
+/**
+ * Normaliza una colección de identificadores en una selección canónica:
+ * vacío → None, uno → selección simple, varios → Multiple ordenado por ID.
+ */
+fun selectionFromIds(
+    ids: Collection<GeometryId>,
+    snapshot: Map<GeometryId, com.personal.laserplan.geometry.GeometryElement>
+): Selection {
+    val single = ids.sortedBy { it.value }
+        .mapNotNull { selectionForId(it, snapshot) }
+    return when (single.size) {
+        0 -> Selection.None
+        1 -> single.single()
+        else -> Selection.Multiple(single.map { it.selectedIds().single() }.toSet())
+    }
 }
