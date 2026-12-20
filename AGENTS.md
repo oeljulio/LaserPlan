@@ -348,10 +348,11 @@ Funciones previstas:
   número, nombre, superficie, perímetro y punto de etiqueta derivados para
   futuros listados y exportación técnica (DXF/SVG/PDF).
 - La barra inferior incluye la categoría "Listados", que muestra todas las
-  habitaciones y permite editar número y nombre. El modelo es solo en memoria:
-  la persistencia local sigue siendo F6.1 (pendiente); cualquier esquema futuro
-  debe conservar identidad, número, nombre, paredes y contorno validados,
-  además de niveles/capas/materiales cuando existan.
+  habitaciones y permite editar número y nombre. La persistencia local está
+  cubierta por F6.1 (implementada, verificada por CI y validada físicamente),
+  con esquema vigente v2 y niveles de F6.2; cualquier evolución futura debe
+  conservar identidad, número, nombre, paredes, contorno y nivel validados,
+  además de capas/materiales cuando existan.
 - El área se calcula por la fórmula del cordelero sobre el contorno, en mm².
 - Los cuadrados y rectángulos son rectángulos; no existe una entidad Square.
 - Las operaciones de creación, movimiento y edición son atómicas: transacción,
@@ -441,7 +442,8 @@ Funciones previstas:
   degenerada» y un marcador de aviso, nunca un número inventado; el editor
   muestra además un aviso con el número de cotas sin ancla válida. La precisión
   física (tamaño de texto/papel, separación impresa, flechas cerradas) y las
-  pruebas UI instrumentadas quedan pendientes de verificación en dispositivo.
+  pruebas UI instrumentadas quedan como seguimientos no bloqueantes históricos
+  sin reabrir F4 (cerrada).
 - F3 (topología y eje):
   - `FloorPlan.splitWall(model, wallId, point)` es atómica y transaccional:
     reutiliza/crea el vértice de corte, reparte los huecos conservando su
@@ -469,7 +471,7 @@ Funciones previstas:
     futura debe serializar anclas por ID, offset firmado, tier, `chainId` y
     `generated` (nunca el valor), y unificar la precisión del offset en la clave
     de duplicados.
-- **Estado F3 (publicado en `raw-union-candidate`, commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`):**
+- **Estado F3 (cerrada; código histórico publicado en la línea que hoy es `main`, commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`):**
   `splitWall` con migración determinista de cotas, `reverseWall`, casos de uso,
   intents y UI (panel de pared y acción contextual `REVERSE_WALL`), migración de
   anclas F4 (`DimensionAnchorMigration`), Undo/Redo por deltas y pruebas de
@@ -488,17 +490,17 @@ Funciones previstas:
   firmante `CN=Android Debug`, certificado SHA-256
   `e1c9f6df9e532b5f23d4d6556d397e12e508f5040ff26e8222d194ae7c766fb9`);
   4 assets `assets/third_party/` (JTS-LICENSES.md, THIRD_PARTY_NOTICES.txt,
-  EDL 1.0, EPL 2.0). `main` intacto en `820b082`; sin merge, tag ni release.
-  F3 reconocida como completada (validación física de F3.2 reconocida por
-  dirección el 2026-12-18). Seguimientos no bloqueantes: pruebas Compose UI
+  EDL 1.0, EPL 2.0). Integrado en `main` (`837e247`); sin tags ni releases.
+  F3 cerrada; validación física de F3.2 reconocida por dirección el
+  2026-12-18. Seguimientos no bloqueantes: pruebas Compose UI
   instrumentadas (F5), reparación guiada de ancla huérfana y precisión de
   offsets en `canonicalAnchorKey` (F6.1).
   Observación no bloqueante: split se expone por panel (no acción contextual
   `SPLIT_WALL`) y rechazo de vértice en extremo cae en mensaje genérico. El
   commit documental posterior que registra esta evidencia no fue probado por la
   ejecución CI de `540c182`.
-- **Estado F4:** código publicado en `raw-union-candidate` en el commit
-  `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`; CI oficial run `50266693219`
+- **Estado F4 (cerrada):** código publicado en la línea integrada en `main`
+  en el commit `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`; CI oficial run `50266693219`
   `success` (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
   `:app:assembleDebug`, `Upload debug APK`); artefacto `LaserPlan-debug` ID
   `17213657532`, APK `app-debug.apk` 14.139.568 bytes, SHA-256
@@ -667,13 +669,26 @@ compatible con AGP y Compose Compiler.
   60 FPS/p50/p90/p99 de frame time y % jank requiere dispositivo/emulador API 36
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
-## Estado de fases reconocido (2026-12-18)
-- **F0–F4:** reconocidas como completadas, incluida la validación física de
-  F3.2 (división e inversión de eje de pared) reconocida por dirección el
-  2026-12-18 en la rama `raw-union-candidate` (CI oficial `50331995242` y
-  `50266693219` verdes). Seguimientos no bloqueantes: pruebas Compose UI
-  instrumentadas (F5), reparación guiada de ancla huérfana y precisión de
-  offsets en `canonicalAnchorKey` (F6.1).
+## Estado de fases reconocido (actualizado 2026-12-20)
+- **Estado vigente:** `main` = `837e2470487fb304c014456cd284545fa37cedf6`
+  (sincronizada con `origin/main`; evidencia CI oficial y validaciones
+  físicas en `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada
+  hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y F6.2
+  completadas, publicadas en `main`, verificadas por CI oficial y validadas
+  físicamente por el usuario; F6.3–F6.12 pendientes según dependencias
+  (siguiente fase: F6.3). No se reabren fases cerradas. Evidencia CI oficial
+  vigente: run `50556242401` (`success`, job `155996178757`, commit
+  `837e2470487fb304c014456cd284545fa37cedf6`; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`; artefacto
+  `LaserPlan-debug` ID `17337168252`); detalle de ZIP, SHA-256 y expiración en
+  `docs/PROJECT_STATUS.md`. Las secciones fechadas y las referencias a
+  `raw-union-candidate`, `f1-f2-candidate` o `f6.1-integration` son registro
+  histórico de la línea ya integrada en `main`.
+- **F0–F4 (cerradas):** incluida la validación física de F3.2 (división e
+  inversión de eje de pared) reconocida por dirección el 2026-12-18 (CI
+  oficial `50331995242` y `50266693219` verdes). Seguimientos no bloqueantes:
+  pruebas Compose UI instrumentadas (F5), reparación guiada de ancla huérfana y
+  precisión de offsets en `canonicalAnchorKey` (F6.1).
 - **F5.0 (medición):** definido y publicado en `raw-union-candidate` (commit
   `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101`
   `success`), sin dependencias nuevas; escenario 200 paredes + 50 huecos basado
@@ -685,8 +700,8 @@ compatible con AGP y Compose Compiler.
   hay medición Android real.
 - **F5.0 optimización de rendimiento (2026-12-19, rama `raw-union-candidate`,
   publicado):** publicada en el commit
-  `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce` (base `9cee7ff`); `main` intacto
-  en `820b082`; sin merge, tag ni release. Auditoría estática de
+  `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce` (base `9cee7ff`); integrado
+  posteriormente en `main` (`837e247`); sin tags ni releases. Auditoría estática de
   Compose/Canvas, recomposiciones,
   snapshots, snapping, hit-testing y RAW_UNION/JTS; sin dependencias nuevas,
   benchmarks, generadores artificiales ni código de prueba en producción.
@@ -724,8 +739,8 @@ compatible con AGP y Compose Compiler.
   `CN=Android Debug`, certificado SHA-256
   `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`).
   Validación funcional física en dispositivo confirmada por el usuario para
-  F5.0/F5.1; no se confunde con la medición Android real de FPS/frame time/jank,
-  que sigue pendiente, ni se declara F5.0 completada en rendimiento.
+  F5.0/F5.1; F5.0 cerrada. La medición Android real de FPS/frame time/jank
+  corresponde a **F5.4, aplazada**, y no se declara cubierta.
   Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
   El commit documental posterior que registra esta evidencia no fue probado
   por la ejecución CI de `8a31fed`.
@@ -742,9 +757,10 @@ compatible con AGP y Compose Compiler.
   `WallJoinUiPresentation`, `EditorErrorMessages`, `EditorIntent`,
   `EditorUiState`, `EditorViewModel`, `EditHistory`, `EditorUseCases`,
   `EditorDimensionUseCases`, `strings.xml`; `:geometry` sin modificar.
-  Auditoría final Nemotron **APTO** sin bloqueantes. Pendientes: verificación
-  en dispositivo de teclado físico (incluido foco del Canvas), escalado de
-  fuente y contraste; TalkBack no es requisito de aceptación. El commit
+  Auditoría final Nemotron **APTO** sin bloqueantes. Seguimientos no
+  bloqueantes registrados en su fecha (no reabren F5.1): teclado físico,
+  foco del Canvas, escalado de fuente y contraste; TalkBack no es requisito de
+  aceptación. El commit
   documental posterior que registra esta evidencia no fue probado por la
   ejecución CI de `263cd9a`.
 - **F5.1 corrección de regresión visual:** publicada en `raw-union-candidate`
@@ -764,9 +780,10 @@ compatible con AGP y Compose Compiler.
   altura útil, menú contextual y rejilla visibles) y añade `EditorGridRenderPolicy`
   y pruebas Compose/Robolectric + JVM. Auditoría independiente final Nemotron
   **APTO** sin bloqueantes. Validación funcional física en dispositivo
-  confirmada por el usuario con el APK oficial; no se confunde con mediciones
-  de rendimiento ni con pruebas específicas pendientes (p. ej. teclado físico,
-  contraste). TalkBack no es requisito. El commit documental posterior no fue
+  confirmada por el usuario con el APK oficial; no se confunde con la medición
+  de rendimiento de F5.4 (aplazada) ni con seguimientos no bloqueantes
+  históricos (p. ej. teclado físico, contraste). TalkBack no es requisito. El
+  commit documental posterior no fue
   probado por la ejecución CI de `2012e64`.
 - **F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades):**
   implementados y publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`,
@@ -830,23 +847,22 @@ compatible con AGP y Compose Compiler.
     `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`);
     **cerrada y validada físicamente** (SNAP `🧲`, gesto/scroll, teclado/IME,
     escalado de fuente; TalkBack no es requisito).
-- **F5.2+ pendiente y F5.4:** gestión avanzada del bottom sheet distinta de los
-  dos estados de F5.2.3, háptica, teclado numérico propio/IME,
-  orientación/estado transitorio, RTL y corrección de contraste canvas; caché
-  por revisión, culling general, sin allocaciones y lupa. `main` intacto en
-  `820b082`; sin merge, tag ni release.
-- **F6.0–F6.12 (2026-12-19):** F6 pasa a ser el programa general de evolución
-  CAD arquitectónica; **F6.0 (auditoría y planificación) completada como
-  documentación**, **F6.1 (persistencia local, ciclo de proyecto y gestión
-  multiproyecto) integrada y verificada en CI oficial en
-  `raw-union-candidate` (código `b39791e`, run `50538117988`, base F6.1
-  `8f4d7f5`/run `50525653810`) sobre F2–F5.2.3, con validación física Android
-  pendiente**, **F6.2 (gestión de niveles) implementada, auditada y verificada
-  en CI oficial en `raw-union-candidate` (commit `e646b26`, run `50552154843`
-  `success`, APK oficial verificado; validación física Android pendiente)** y
-  **F6.3–F6.12 pendientes de implementación**. Las referencias
-  históricas a «F6» como persistencia local equivalen a **F6.1**. Detalle de
-  fases, contratos y aceptación en `docs/PLAN_EDITOR_2D.md` §F6.
+- **F5.4 (aplazada hasta completar la aplicación):** caché por revisión,
+  culling general, sin allocaciones y lupa. Las capacidades descartadas por
+  producto (háptica, RTL, idiomas adicionales y tareas de orientación) no son
+  pendientes ni se reabren; TalkBack no es requisito de aceptación. `main` =
+  `837e247`; sin tags ni releases.
+- **F6.0–F6.12 (2026-12-19/20):** F6 es el programa general de evolución CAD
+  arquitectónica. **F6.0 (auditoría y planificación) completada y cerrada**,
+  con documentación integrada en `main`; **F6.1 (persistencia local, ciclo de
+  proyecto y gestión multiproyecto) completada, publicada en `main`,
+  verificada por CI oficial y validada físicamente por el usuario**; **F6.2
+  (gestión de niveles) completada, publicada en `main`, verificada por CI
+  oficial y validada físicamente por el usuario**; **F6.3–F6.12 pendientes de
+  implementación según dependencias, siendo F6.3 la siguiente fase**. Las
+  referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
+  Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
+  en `docs/PLAN_EDITOR_2D.md` §F6.
 
 ## Programa F6 — evolución CAD arquitectónica (decisión permanente, 2026-12-19)
 
@@ -896,17 +912,18 @@ compatible con AGP y Compose Compiler.
 - **Persistencia (F6.1):** esquema versionado del proyecto con migraciones
   explícitas y **DTOs/versionado de persistencia propios, independientes de
   las clases internas del dominio** (`GeometryElement`, `FloorPlan`,
-  `GeometryModel`, etc.), con mapeadores explícitos. El esquema v1 de F6.1
-  cubre solo el estado existente (metadatos, elementos actuales e IDs, anclas
-  por ID, `layerId`/`visible`/`fill`, ajustes) y evoluciona mediante nuevos
-  DTOs/migraciones en F6.2–F6.12 **sin anticipar entidades inexistentes**.
-  Validación completa al cargar; archivo corrupto, truncado o de versión
-  futura no altera el proyecto activo ni borra el último guardado válido;
-  guardado manual, autosave y recuperación offline en almacenamiento privado
-  con escritura atómica. Se persiste solo la fuente de verdad, nunca
-  derivados. El mecanismo de serialización se evaluará en F6.1 (códec propio
-  versionado frente a `kotlinx.serialization` u otra opción) antes de añadir
-  dependencia; F6.0 no añade ninguna.
+  `GeometryModel`, etc.), con mapeadores explícitos. El esquema v1 inicial de
+  F6.1 cubría solo el estado existente (metadatos, elementos actuales e IDs,
+  anclas por ID, `layerId`/`visible`/`fill`, ajustes) y fue migrado en F6.2 al
+  **esquema vigente v2** con `levels[]` y `levelId` obligatorio; las fases
+  futuras evolucionan mediante nuevos DTOs/migraciones **sin anticipar
+  entidades inexistentes**. Validación completa al cargar; archivo corrupto,
+  truncado o de versión futura no altera el proyecto activo ni borra el último
+  guardado válido; guardado manual, autosave y recuperación offline en
+  almacenamiento privado con escritura atómica. Se persiste solo la fuente de
+  verdad, nunca derivados. El mecanismo de serialización se resolvió en F6.1
+  con códec JSON estricto propio sin dependencias nuevas; F6.0 no añadió
+  ninguna.
 - **Mediciones y BLE (F6.10):** mediciones persistentes con identidad, nivel,
   origen manual/BLE, fecha/notas y anclas por ID; valores derivados; historial
   y listado. Cotas actuales conservan `OK`/`ORPHANED`/`INVALID`; Angular,
@@ -963,18 +980,24 @@ compatible con AGP y Compose Compiler.
   cuentas/nube/colaboración, sin microservicios de dominio ni duplicación
   geométrica. F5.4 permanece aplazada.
 
-## Persistencia local y ciclo de proyecto (F6.1, rama `raw-union-candidate`)
-- **Rama oficial de desarrollo:** `raw-union-candidate`. `main` permanece
-  intacta en `820b082`; sin merge, tag ni release.
-- **Formato:** JSON estricto propio sin dependencias nuevas, determinista,
-  `format="laserplan-plan"`, `schemaVersion=1`. Metadatos
+## Persistencia local y ciclo de proyecto (F6.1, integrado en `main`)
+- **Estado:** completada, publicada en `main` (`837e247`), verificada por CI
+  oficial y validada físicamente por el usuario. Las referencias a
+  `raw-union-candidate` y `f6.1-integration` en el historial son registro de la
+  línea ya integrada; sin tags ni releases. Evidencia vigente en
+  `docs/PROJECT_STATUS.md`.
+- **Formato (esquema vigente v2):** JSON estricto propio sin dependencias
+  nuevas, determinista, `format="laserplan-plan"`, `schemaVersion=2`,
+  `levels[]` (`id`, `name`, `elevationMm`, `heightMm`, `order`) y `levelId`
+  obligatorio en cada DTO de elemento. Metadatos
   `project{name, savedAtEpochMs, projectId, generation}` y elementos actuales:
   `vertices`, `walls`, `openings`, `rooms` (con `number`), `circles`/`rectangles`
   (con `fill` opcional), `points`, `segments` y `dimensions` (anclas tipadas
   `VERTEX`/`WALL_POINT`/`WALL_FACE`/`OPENING_EDGE`, orientación, offset, tier,
-  chainId, generated). `axis`, `placement`, resoluciones/valores de cota y
-  contornos derivados se recalculan; no se anticipan niveles, materiales,
-  mediciones BLE ni entidades futuras.
+  chainId, generated). El esquema v1 histórico de F6.1 no incluía niveles y se
+  migra explícitamente v1→v2 al nivel por defecto; `axis`, `placement`,
+  resoluciones/valores de cota y contornos derivados se recalculan; no se
+  anticipan materiales, mediciones BLE ni entidades futuras.
 - **DTOs y validación (`:geometry/persistence`):** DTOs independientes del
   dominio con primitivos/String/List/Boolean; `PlanDtoMapper.toDto/fromDto`
   valida IDs globales, referencias, enums, anchuras/alturas/finitos,
@@ -983,7 +1006,10 @@ compatible con AGP y Compose Compiler.
   cotas huérfanas válidas del modelo (`ORPHANED`), sin inventar valores.
   Excepciones: `PlanFormatException`, `PlanValidationException`,
   `PlanMigrationException`, `PlanUnsupportedVersionException`. Migraciones
-  explícitas contiguas v→v+1 (v1 vigente; test v1→v2 simulado).
+  explícitas contiguas v→v+1; la migración real v1→v2 está implementada en
+  `PlanCodec` y cubierta por pruebas (nivel por defecto para todas las
+  entidades); el esquema vigente es v2 y se rechazan corrupción, truncado y
+  versión futura.
 - **Ciclo de proyecto (`:app/project`):**
   - `AtomicFileStorage`: privado (`filesDir/projects`), temporal + `flush` +
     `fd.sync()` + `ATOMIC_MOVE` (fallback `REPLACE_EXISTING`) + `fsync` de
@@ -1061,17 +1087,19 @@ compatible con AGP y Compose Compiler.
   `projectId`/clave; el selector muestra fecha/estado); la clave `legacy` solo
   aplica al espacio raíz F6.1; un guardado manual en vuelo seguido de
   confirmar un cambio puede repetir la escritura de forma inofensiva por el
-  orden FIFO; validación física Android pendiente.
+  orden FIFO; validación física Android confirmada por el usuario.
 - **Límites conocidos:** fallback `REPLACE_EXISTING` sin atomicidad adicional
   si el proveedor no soporta `ATOMIC_MOVE`; `fsync` de directorio best-effort;
   espera de cierre acotada (2 s; las tareas aceptadas continúan hasta
   terminar); ajustes de vista/zoom no persistidos; niveles disponibles desde
-  F6.2; sin capas catálogo/materiales/cotas futuras; validación física Android
-  pendiente; CI
-  oficial de código verificada en commit `b39791e` (run `50538117988`,
-  `success`; base F6.1 `8f4d7f5`, run `50525653810`, `success`).
+  F6.2; sin capas catálogo/materiales/cotas futuras. Validación física Android
+  confirmada por el usuario; CI oficial histórica de código verificada en
+  commit `b39791e` (run `50538117988`, `success`; base F6.1 `8f4d7f5`, run
+  `50525653810`, `success`); evidencia vigente en `docs/PROJECT_STATUS.md`.
 
-## Niveles del proyecto (F6.2, rama `raw-union-candidate`)
+## Niveles del proyecto (F6.2, integrado en `main`)
+- **Estado:** completada, publicada en `main` (`837e247`), verificada por CI
+  oficial y validada físicamente por el usuario; sin tags ni releases.
 - **Modelo único:** `GeometryModel` conserva el catálogo de niveles
   (`LevelElement`) separado de los elementos geométricos, bajo la misma
   revisión y transacción atómica. `LevelId` es un value class con identidad
@@ -1129,11 +1157,13 @@ compatible con AGP y Compose Compiler.
   Limitaciones: el nivel activo no se persiste entre sesiones (se inicia en el
   de menor orden), los nombres visibles de nivel pueden repetirse (la identidad
   estable es `LevelId`) y no hay historial visual de cambios de nivel fuera de
-  Undo/Redo. Evidencia oficial F6.2: commit `e646b26`, CI run `50552154843`
+  Undo/Redo. Evidencia histórica F6.2: commit `e646b26`, CI run `50552154843`
   (`success`, `BUILD SUCCESSFUL in 7m 58s`, `:geometry:test`,
   `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`), artefacto
   `LaserPlan-debug` ID `17335134847` y APK `app-debug.apk` SHA-256
   `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`.
+  Evidencia vigente de `main` y validación física del usuario en
+  `docs/PROJECT_STATUS.md`.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

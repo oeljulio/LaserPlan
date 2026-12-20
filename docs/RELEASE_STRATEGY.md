@@ -1,13 +1,22 @@
 # LaserPlan — Estrategia de APK Debug, firma futura y primera Release
 
-> **Estado (2026-12-15, rama `raw-union-candidate`):** estrategia implementada
-> y publicada en el commit `91bc4f650fbac87f9ef27200af3a62d4de9f1975`,
-> verificada en CI oficial run `49598362757` (`success`, `workflow_dispatch`,
-> artefacto único `LaserPlan-debug` ID `16907798214`). El commit documental
-> posterior que actualiza este estado no fue probado por esa ejecución. El
-> keystore definitivo **no se ha generado** y no se ha configurado ningún
-> secreto. Este documento separa hechos comprobados, cambios implementados y
-> requisitos pendientes.
+> **Estado actual (2026-12-20):** `main` =
+> `837e2470487fb304c014456cd284545fa37cedf6`, sincronizada con `origin/main`.
+> La estrategia de APK Debug y preparación condicional de Release está
+> implementada y publicada históricamente en el commit
+> `91bc4f650fbac87f9ef27200af3a62d4de9f1975`, verificado en CI oficial run
+> `49598362757` (`success`, `workflow_dispatch`, artefacto único
+> `LaserPlan-debug` ID `16907798214`). Evidencia CI oficial vigente sobre
+> `main`: run `50556242401` (`success`, job `155996178757`,
+> `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+> `:app:assembleDebug`), artefacto `LaserPlan-debug` ID `17337168252`, ZIP
+> 13.954.446 bytes, SHA-256
+> `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`,
+> expiración 2027-01-03. El keystore definitivo **no se ha generado** y no se
+> ha configurado ningún secreto. Este documento separa hechos comprobados,
+> cambios implementados y requisitos pendientes; no autoriza preparar ni
+> publicar una Release. Las referencias a `raw-union-candidate` en el historial
+> corresponden a la línea ya integrada en `main`.
 
 ## 1. Estrategia durante el desarrollo
 
@@ -28,8 +37,8 @@
 ### Descarga e instalación para pruebas internas
 
 1. Abrir **Actions** en el repositorio privado de GitHub y seleccionar la
-   ejecución oficial de la rama correspondiente (en la rama candidata se puede
-   lanzar con `workflow_dispatch`).
+   ejecución oficial de `main` (o de la rama de trabajo autorizada; el workflow
+   admite `workflow_dispatch` para lanzarla manualmente).
 2. Descargar el artefacto `LaserPlan-debug` desde la página de la ejecución.
 3. Descomprimirlo y obtener el APK (por ejemplo `app-debug.apk`).
 4. Instalarlo en un dispositivo Android de pruebas; si ya había una versión
@@ -157,26 +166,40 @@ publicará con **autorización expresa**. Checklist verificable:
   verificación de 6 clases JTS y 4 assets en el APK release unsigned. Esa
   evidencia no sustituye la revalidación sobre el APK Release firmado final.
 
-## 6. Estado real de RAW_UNION, CI y licencias
+## 6. Estado de integración, CI y licencias
 
-- **RAW_UNION:** implementado como candidato en la rama `raw-union-candidate`
-  sobre F1/F2; no fusionado a `main`; no se declara verificada ni F3 cerrada
-  mientras falten la validación física en dispositivo con APK Release firmado y
-  la revisión legal final. El contrato RAW_UNION no se ha alterado.
-- **CI:** el workflow reducido a Debug descrito en §1 quedó verificado en el
-  run oficial `49598362757` (`workflow_dispatch`, 2026-12-15), conclusión
-  `success`, sobre el commit `91bc4f650fbac87f9ef27200af3a62d4de9f1975`:
-  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
-  `:app:assembleDebug` correctos; artefacto único `LaserPlan-debug` ID
-  `16907798214` (13.406.710 bytes en API; `app-debug.apk` 13.893.749 bytes,
-  SHA-256 `113aec2f814e8cf213f159cc554d3d6ec902733de2d9b379623114aeafff2c97`).
+- **Integración funcional:** RAW_UNION y F3 están integrados en `main`
+  (`837e247`) y F3 está cerrada (validación física de F3.2 reconocida por
+  dirección el 2026-12-18). El cierre funcional de F3 y de las fases
+  F0–F5.2.3/F6.0–F6.2 no equivale al cumplimiento de los requisitos de una
+  futura Release descritos en §4. El contrato RAW_UNION no se ha alterado.
+- **CI oficial vigente (`main`):** commit
+  `837e2470487fb304c014456cd284545fa37cedf6`, run `50556242401` (`success`,
+  job `155996178757` "Build, tests and APK"), con `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`;
+  artefacto `LaserPlan-debug` ID `17337168252`, ZIP 13.954.446 bytes, SHA-256
+  `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`,
+  expiración 2027-01-03. Esta verificación no sustituye la validación física
+  en dispositivo ni la validación de una Release firmada.
+- **Evidencia histórica de CI:** el workflow reducido a Debug descrito en §1
+  quedó verificado en el run oficial `49598362757` (`workflow_dispatch`,
+  2026-12-15), conclusión `success`, sobre el commit
+  `91bc4f650fbac87f9ef27200af3a62d4de9f1975`: `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` correctos;
+  artefacto único `LaserPlan-debug` ID `16907798214` (13.406.710 bytes en API;
+  `app-debug.apk` 13.893.749 bytes, SHA-256
+  `113aec2f814e8cf213f159cc554d3d6ec902733de2d9b379623114aeafff2c97`).
   Evidencia histórica previa: runs `49541895703` (debug/tests/lint) y
   `49548216101` (incluía R8/release), también `success`. No se ejecutó Gradle
   local.
 - **Licencias:** textos EDL-1.0, EPL-2.0, `JTS-LICENSES.md` y
   `THIRD_PARTY_NOTICES.txt` presentes en `app/src/main/assets/third_party/` y
-  en `docs/THIRD_PARTY_NOTICES.md`; revisión legal final pendiente antes de
-  distribución pública.
-- **Firma:** infraestructura Gradle condicional y `.gitignore` preparados;
-  keystore definitivo no generado, secretos no configurados, Release no
-  publicada.
+  en `docs/THIRD_PARTY_NOTICES.md`; la selección EDL-1.0 está declarada como
+  opción de distribución, pero **la revisión legal final sigue pendiente** y no
+  existe dictamen jurídico definitivo. Debe revisarse antes de distribución
+  pública.
+- **Firma y Release:** infraestructura Gradle condicional y `.gitignore`
+  preparados; keystore definitivo no generado, secretos no configurados,
+  revalidación R8/JTS y validación física de una futura APK Release firmada
+  pendientes; no existe Release, tag ni publicación. Este trabajo no autoriza
+  preparar ni publicar una Release.

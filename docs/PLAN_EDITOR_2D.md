@@ -1,17 +1,32 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
-> **ESTADO: PLAN APROBADO (2026-12-14). SOLO F0 AUTORIZADA.**
-> Documento de auditoría y planificación. No autoriza por sí mismo cambios de
-> código, dependencias, commits, push, tags ni releases. Fecha: 2026-12-14.
+> **ESTADO ACTUAL (actualizado 2026-12-20):** documento de planificación,
+> contratos y registro histórico. `main` =
+> `837e2470487fb304c014456cd284545fa37cedf6` (sincronizada con `origin/main`).
+> F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la aplicación; F6.0
+> completada y cerrada; F6.1 y F6.2 completadas, publicadas en `main`,
+> verificadas por CI oficial y validadas físicamente por el usuario;
+> **F6.3–F6.12 pendientes según dependencias, con F6.3 como siguiente fase**.
+> Evidencia CI oficial vigente: run `50556242401` (`success`, job
+> `155996178757`, artefacto `LaserPlan-debug` ID `17337168252`); detalle y
+> estado en `docs/PROJECT_STATUS.md`.
+> Este documento no autoriza por sí mismo cambios de código, dependencias,
+> commits, push, tags ni releases.
 >
-> **Aprobación (2026-12-14):** plan aprobado con estos ajustes: usar
-> `lifecycle-viewmodel-compose` solo si no hay alternativa compatible ya
-> disponible (F0 usa `ViewModelProvider` + `collectAsState`, sin dependencia
-> nueva); reservar `kotlinx.serialization` para persistencia futura sin
-> incorporarla; círculos como geometría no topológica; cotas siempre derivadas
-> con colocación y presentación manuales; selección múltiple aplazada;
-> tolerancias geométricas y de interacción resueltas explícitamente. Solo se
-> autoriza implementar F0.
+> **Historial de hitos (registro fechado; no es el estado vigente):** las
+> entradas siguientes y las secciones fechadas (§10–§12 y estados F0–F6.2)
+> conservan el registro de commits, auditorías, pruebas, decisiones y
+> referencias históricas a ramas (`f1-f2-candidate`, `raw-union-candidate`,
+> `f6.1-integration`) ya integradas en `main`.
+>
+> **Aprobación histórica (2026-12-14):** plan aprobado en su fecha con estos
+> ajustes: usar `lifecycle-viewmodel-compose` solo si no hay alternativa
+> compatible ya disponible (F0 usa `ViewModelProvider` + `collectAsState`, sin
+> dependencia nueva); reservar `kotlinx.serialization` para persistencia futura
+> sin incorporarla; círculos como geometría no topológica; cotas siempre
+> derivadas con colocación y presentación manuales; selección múltiple
+> aplazada; tolerancias geométricas y de interacción resueltas explícitamente.
+> En su fecha, la aprobación autorizó únicamente implementar F0.
 > **Estado F0:** implementado, publicado en `main` (commit `5bc6721`) y
 > verificado en CI 49299871956. Ver `docs/PROJECT_STATUS.md`.
 > **Estado F1/F2 verificado:** F1 en CI 49372566366 (commit `46d06ed`) y
@@ -25,9 +40,10 @@
 > `success`; fase R8/release `74d1a01` verificada en CI `49548216101`
 > `success` (`lintRelease`, `assembleRelease` con R8/shrink, APK debug y
 > release unsigned, avisos/licencias empaquetados; artefactos ID 16884825596 y
-> 16883438926). **No fusionado a `main`; pendientes validación física en
-> dispositivo Android real con APK release firmado y revisión legal final.
-> No se declara RAW_UNION verificada ni F3 completa.**
+> 16883438926). Estado histórico de ese corte: aún no integrado en `main`;
+> posteriormente integrado en `837e247` y F3 cerrada (§12.8). Los requisitos
+> de una futura Release (validación física con APK Release firmado y revisión
+> legal final) siguen pendientes.
 > **Estrategia APK (2026-12-15):** durante desarrollo el CI se reduce a APK
 > Debug (`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
 > `:app:assembleDebug`, artefacto único `LaserPlan-debug` con retención 14
@@ -104,8 +120,9 @@
 > y **PDF vectorial** (documentación e impresión), nunca mediante captura del
 > Canvas; BLE dentro de F6 en F6.10; capas y materiales de alcance
 > arquitectónico práctico, sin BIM completo. **Sin cambios de código,
-> dependencias, builds, commit ni push; F6.1–F6.12 pendientes.** Detalle y
-> contratos en §F6.
+> dependencias, builds, commit ni push; en ese corte F6.1–F6.12 pendientes
+> (posteriormente F6.1 y F6.2 completadas y cerradas).** Detalle y contratos
+> en §F6.
 
 ## 1. Diagnóstico del estado real
 
@@ -276,13 +293,13 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 - `EditHistory`: undo/redo de alta, edición y borrado; rechazo si la revisión no
   coincide; tope y limpieza.
 
-**Criterios de aceptación**
-- [ ] Las 125 pruebas de `:geometry` y las 40 de `:app` siguen verdes en CI.
-- [ ] `EditorScreen` no importa `GeometryModel` ni muta el modelo.
-- [ ] Crear, seleccionar, editar espesor y borrar hueco/habitación funcionan igual
+**Criterios de aceptación (cumplidos; F0 cerrada y verificada en CI 49299871956)**
+- [x] Las 125 pruebas de `:geometry` y las 40 de `:app` siguen verdes en CI.
+- [x] `EditorScreen` no importa `GeometryModel` ni muta el modelo.
+- [x] Crear, seleccionar, editar espesor y borrar hueco/habitación funcionan igual
       que antes, ahora vía intents.
-- [ ] Undo/redo básico operativo y probado.
-- [ ] Sin dependencias nuevas.
+- [x] Undo/redo básico operativo y probado.
+- [x] Sin dependencias nuevas.
 
 ---
 
@@ -339,11 +356,11 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
   cadena de 10 paredes sin vértices duplicados dentro de 1 mm.
 - Regresión: 125 + 40 pruebas.
 
-> **Resolución visual de uniones (candidato RAW_UNION):** el solapamiento
-> visual L/T/cruz/oblicuas se resuelve en la rama `raw-union-candidate`
-> mediante geometría derivada RAW_UNION y render con relleno/contorno únicos;
-> pendiente CI oficial y validación visual en dispositivo. No se declara F3
-> cerrada.
+> **Resolución visual de uniones (estado histórico de ese corte):** el
+> solapamiento visual L/T/cruz/oblicuas se resolvió mediante geometría derivada
+> RAW_UNION y render con relleno/contorno únicos; posteriormente integrado en
+> `main` (`837e247`) y F3 cerrada (§12.8), con CI oficial y validación física
+> de F3.2 registradas.
 
 **Criterios de aceptación (verificados en CI 49372566366)**
 - [x] Se puede crear una pared de longitud exacta sin usar el dedo (solo teclado).
@@ -359,12 +376,14 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 
 ### F2 — Selección táctil, propiedades y edición numérica (P1)
 
-> **Estado (2026-12-15): implementada y verificada en CI oficial en rama
-> `f1-f2-candidate` (commit `1b66715`, base `820b082`).** CI GitHub Actions
-> 49507709796 (`success`): `:geometry:test`, `:app:testDebugUnitTest`,
-> `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID
-> 16863656630. No fusionada a `main`; sin tag ni release. Excluidas uniones
-> derivadas y dependencias nuevas. Detalle en `docs/PROJECT_STATUS.md`.
+> **Estado histórico (2026-12-15; hoy integrado en `main` `837e247`):**
+> implementada y verificada en CI oficial en la rama histórica
+> `f1-f2-candidate` (commit `1b66715`, base histórica previa a la integración).
+> CI GitHub Actions 49507709796 (`success`): `:geometry:test`,
+> `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto
+> `LaserPlan-debug` ID 16863656630. Posteriormente integrada en `main`; sin tags
+> ni releases. Excluidas uniones derivadas y dependencias nuevas. Detalle en
+> `docs/PROJECT_STATUS.md`.
 
 **Objetivo:** editar cualquier elemento con precisión y sin miedo.
 
@@ -430,11 +449,11 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > `success` (lintRelease, assembleRelease con R8/shrink, APK release unsigned
 > 1.430.320 bytes y avisos/licencias empaquetados). El CI habitual de
 > desarrollo se limita desde 2026-12-15 a APK Debug y conserva R8/Release para
-> la primera Release (ver `docs/RELEASE_STRATEGY.md`). **No fusionado a `main`;
-> pendientes validación física en dispositivo Android real con APK release
-> firmado, revisión legal final y reglas constructivas de F3 (NOMINAL_SUM,
-> ingletes/biseles, prioridades materiales, encuentros 3D). No declarar F3
-> cerrada.**
+> la primera Release (ver `docs/RELEASE_STRATEGY.md`). **Estado histórico de
+> ese corte:** aún no integrado en `main` (hoy integrado en `837e247`). F3 se
+> cerró posteriormente (§12.8) sin implementar NOMINAL_SUM, ingletes/biseles,
+> prioridades materiales ni encuentros 3D; los requisitos de una futura Release
+> (APK Release firmado y revisión legal) siguen pendientes.
 
 > **Actualización candidato 2026-12-16 (rama `raw-union-candidate`):**
 > se sustituyó el tratamiento de vértices de 3+ paredes por ingletes generales
@@ -448,8 +467,9 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > `LaserPlan-debug` ID `17008787567`, APK `app-debug.apk` SHA-256
 > `1a33466434ece35b78048fd324df860fa146a254b85929051b9c9275d4fdba0d`
 > (13.942.901 bytes). Verificación local diagnóstica previa: 266 pruebas
-> `:geometry` y 103 `:app` correctas. **No se declara F3 cerrada ni verificada
-> en dispositivo; sin merge a `main`, tag ni release.**
+> `:geometry` y 103 `:app` correctas. **Estado histórico de ese corte:** F3 se
+> cerró posteriormente (§12.8) y la línea quedó integrada en `main`
+> (`837e247`); sin tags ni releases.
 
 > **Actualización candidato 2026-12-16 (habitaciones y Listados):**
 > creación de habitaciones sustituida por toque interior con detección de la
@@ -463,14 +483,17 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > la barra inferior con panel de edición de número/nombre; `RoomListing`
 > derivado con superficie, perímetro y etiqueta para futuros listados y
 > exportación técnica (DXF/SVG/PDF).
-> Persistencia local F6 sigue pendiente. Verificación local diagnóstica:
-> 276 pruebas `:geometry` y 106 `:app`; auditoría Nemotron **APTO** sin
-> bloqueantes. Publicado en commit `04f2155` tras autorización expresa para
-> `raw-union-candidate`; CI oficial `49838108278` `success`; artefacto
+> En ese corte histórico la persistencia local seguía pendiente (F6.1 la
+> implementó después y F6.2 añadió niveles; esquema vigente v2 en `main`).
+> Verificación local diagnóstica: 276 pruebas `:geometry` y 106 `:app`;
+> auditoría Nemotron **APTO** sin bloqueantes. Publicado en commit `04f2155`
+> tras autorización expresa; CI oficial `49838108278` `success`; artefacto
 > `LaserPlan-debug` ID `17018442562`; APK `app-debug.apk` SHA-256
 > `bb2d665f7e6e18aff7a29bd9a25137769791d6b6a96469d2ef6c36913ac4c4f7`
-> (13.975.669 bytes). Persistencia local F6 pendiente. **No se declara F3
-> cerrada ni verificada en dispositivo; sin merge a `main`, tag ni release.**
+> (13.975.669 bytes). En ese corte histórico la persistencia local F6 seguía
+> pendiente (F6.1 la implementó y F6.2 añadió niveles; esquema vigente v2 en
+> `main`) y F3 se cerró posteriormente (§12.8); línea hoy integrada en `main`
+> (`837e247`); sin tags ni releases.
 
 > **Actualización cierre técnico F3 (2026-12-18, rama `raw-union-candidate`,
 > commit `540c1821c813fedd00590724bae4321262c70faf` sobre `add1ae9`):**
@@ -487,9 +510,9 @@ definen pronto); su cierre formal es posterior para no rehacer UI.
 > `sha256:457b893c2f851031117cbb7d96dace6aad008cc670fe2d703e116a3a7a9932bc`);
 > APK `app-debug.apk` 14.155.952 bytes, SHA-256
 > `189b103d6b696c849623bc3f754d05877ff72b8a893b83d434fd8a93690c56c9`.
-> `main` intacto en `820b082`; sin merge, tag ni release. F3 reconocida como
-> completada (validación física de F3.2 reconocida por dirección el
-> 2026-12-18); seguimiento no bloqueante: pruebas Compose UI instrumentadas
+> integrado en `main` (`837e247`); sin tags ni releases. F3 cerrada;
+> validación física de F3.2 reconocida por dirección el 2026-12-18;
+> seguimiento no bloqueante: pruebas Compose UI instrumentadas
 > (F5), reparación guiada de ancla huérfana y offsets en `canonicalAnchorKey`
 > (F6). El commit documental posterior que registra esta evidencia no fue
 > probado por la ejecución CI de `540c182`.
@@ -539,15 +562,15 @@ y habitaciones que comparten muros sin corromperse.
 - Validación: solapes, auto-intersección, referencias colgantes.
 - Estrés: 200 paredes, validación y uniones dentro de presupuesto (smoke test).
 
-**Criterios de aceptación**
-- [ ] Esquinas, T y cruces se ven cerrados, sin huecos ni dobles líneas, con
+**Criterios de aceptación (cumplidos; F3 cerrada en §12.8)**
+- [x] Esquinas, T y cruces se ven cerrados, sin huecos ni dobles líneas, con
       espesores iguales y distintos (golden tests).
-- [ ] Dividir una pared con huecos reparte correctamente o rechaza con mensaje
+- [x] Dividir una pared con huecos reparte correctamente o rechaza con mensaje
       claro; nunca pierde un hueco en silencio.
-- [ ] Invertir el eje conserva la posición física de los huecos.
-- [ ] Dos habitaciones adyacentes comparten pared sin duplicar geometría.
-- [ ] `validatePlan` rechaza los estados inválidos anteriores con pruebas.
-- [ ] CI verde.
+- [x] Invertir el eje conserva la posición física de los huecos.
+- [x] Dos habitaciones adyacentes comparten pared sin duplicar geometría.
+- [x] `validatePlan` rechaza los estados inválidos anteriores con pruebas.
+- [x] CI verde.
 
 ---
 
@@ -555,7 +578,7 @@ y habitaciones que comparten muros sin corromperse.
 
 **Objetivo:** cotas profesionales, derivadas y estables, no texto decorativo.
 
-**Base normativa (a verificar con fuente primaria al inicio de la fase)**
+**Base normativa (histórico de planificación; contrastada en §12.7 con ISO 129-1:2018, ISO 7519:2025 e ISO 128-2:2022)**
 - ISO 129-1 / UNE-EN ISO 129-1: principios de acotación (línea de cota fina,
   texto encima, lectura desde abajo, valor paralelo, una cota por medida, coma
   decimal).
@@ -601,20 +624,28 @@ y habitaciones que comparten muros sin corromperse.
   solapamiento en layouts golden; coma decimal.
 - Regresión completa.
 
-**Criterios de aceptación**
-- [ ] Las cotas son entidades seleccionables, editables y persistentes en el
+**Criterios de aceptación (cumplidos; F4 cerrada en §12.7; persistencia v2 en F6.1/F6.2)**
+- [x] Las cotas son entidades seleccionables, editables y persistentes en el
       modelo (cuando F6 exista).
-- [ ] Una cota sigue a su ancla al mover geometría; no se desincroniza.
-- [ ] Generación automática de 3 cadenas exteriores en un plano rectangular y en
+- [x] Una cota sigue a su ancla al mover geometría; no se desincroniza.
+- [x] Generación automática de 3 cadenas exteriores en un plano rectangular y en
       L, sin duplicar medidas.
-- [ ] Render conforme a ISO 129-1 en los aspectos verificables (línea fina, texto
+- [x] Render conforme a ISO 129-1 en los aspectos verificables (línea fina, texto
       encima, valor paralelo, una cota por medida, coma decimal).
-- [ ] La eliminación de un ancla produce aviso, nunca una cota falsa.
-- [ ] CI verde.
+- [x] La eliminación de un ancla produce aviso, nunca una cota falsa.
+- [x] CI verde.
 
 ---
 
 ### F5 — UX móvil, accesibilidad y rendimiento (P4)
+
+> **Estado (actualizado 2026-12-20):** F5.0, F5.1, F5.2.1, F5.2.2 y F5.2.3
+> cerradas y validadas físicamente por el usuario; **F5.4 aplazada** hasta
+> completar la aplicación. Quedan descartadas por decisión de producto y no son
+> pendientes: la gestión avanzada del bottom sheet fuera de los dos estados de
+> F5.2.3, la háptica, RTL, idiomas adicionales y las tareas de orientación.
+> TalkBack no es requisito de aceptación. Las notas fechadas de esta sección
+> son registro histórico de la línea ya integrada en `main` (`837e247`).
 
 **Objetivo:** que el editor se sienta profesional en un móvil y sea usable con
 una mano.
@@ -624,10 +655,11 @@ una mano.
   barra superior con undo/redo, ajustar vista, rejilla/snap; panel de propiedades
   como bottom sheet no modal con dos estados (Principal/Completo) según F5.2.3
   (el plan inicial de tres estados colapsado/medio/expandido queda descartado).
-- Lupa táctil, feedback háptico al snap/confirmar, previsualizaciones fantasma,
-  confirmación de acciones destructivas, estados vacíos y de error claros.
+- Lupa táctil (F5.4 aplazada), previsualizaciones fantasma, confirmación de
+  acciones destructivas, estados vacíos y de error claros; el feedback háptico
+  queda descartado.
 - Teclado numérico propio (mm, coma, signo, incrementos) sin tapar el punto de
-  edición; orientación horizontal y vertical.
+  edición; las tareas de orientación quedan descartadas.
 - Accesibilidad: `contentDescription`, objetivos ≥ 48 dp, contraste,
   navegación por teclado físico y escalado de fuente (TalkBack no es
   requisito).
@@ -640,13 +672,16 @@ una mano.
   documentada + pruebas de ViewModel.
 
 **Criterios de aceptación**
-- [ ] Todas las acciones accesibles con una mano en pantalla de 6".
-- [ ] Ningún objetivo interactivo < 48 dp; semántica accesible disponible
+- [x] Todas las acciones accesibles con una mano en pantalla de 6" (F5.2.3
+      cerrada y validada físicamente por el usuario).
+- [x] Ningún objetivo interactivo < 48 dp; semántica accesible disponible
       (TalkBack no es requisito).
-- [ ] 60 fps sostenidos en el escenario de 200 paredes (medición documentada).
-- [ ] Sin regresiones funcionales; CI verde.
+- [ ] 60 fps sostenidos en el escenario de 200 paredes (medición documentada):
+      **F5.4 aplazada**; no hay medición Android real de FPS/frame time/jank y
+      no se declara cubierta.
+- [x] Sin regresiones funcionales; CI verde.
 
-> **Estado F5 (2026-12-18, rama `raw-union-candidate`, no fusionado a `main`):**
+> **Estado F5 (2026-12-18, registro histórico; línea hoy integrada en `main` `837e247`):**
 > - **F5.0 medición:** definido y publicado en `raw-union-candidate` (commit
 >   `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101`
 >   `success`), sin dependencias nuevas ni medición Android real. Escenario
@@ -686,14 +721,15 @@ una mano.
 >   (208 previas + 13 nuevas), `:app:lintDebug` 0 errores y 5 warnings
 >   preexistentes, `:app:assembleDebug` local OK. Auditoría final Nemotron
 >   **APTO** sin bloqueantes. Validación funcional física en dispositivo
->   confirmada por el usuario (no confundir con mediciones de rendimiento ni
->   pruebas específicas pendientes). Pendientes específicos: teclado físico
->   (incluido foco del Canvas), escalado de fuente y contraste; TalkBack no es
+>   confirmada por el usuario; no se confunde con la medición de rendimiento de
+>   F5.4 (aplazada) ni con seguimientos históricos no bloqueantes. Seguimientos
+>   históricos no bloqueantes de F5.1: teclado físico (incluido foco del
+>   Canvas), escalado de fuente y contraste; no reabren F5.1. TalkBack no es
 >   requisito de aceptación. El commit documental posterior no fue probado por
 >   la ejecución CI de `263cd9a`.
-> - **F5.1 corrección de regresión visual (2026-12-18, rama `raw-union-candidate`, publicado):** publicada en commit `2012e64f0452323d87451f40bb16bb06a65d31cd`; CI oficial run `50395239934` `success`; detectada en el APK oficial F5.0+F5.1 (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK `14.351.848` bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`). Síntomas (reproducidos por usuario y confirmados por captura): barra inferior de categorías desplazada/centrada a media altura inferior con hueco hasta navegación del sistema; botón de rejilla resaltado en violeta pero sin cuadrícula apreciable; al seleccionar categorías no aparece menú contextual; lienzo vacío. Causa raíz comprobada: en F5.1 `EditorScreen` cambió la ranura inferior de `.height(52.dp)` a `.heightIn(min = 52.dp)` pero mantuvo `Modifier.fillMaxSize()` en `EditorBottomBar` y `ActiveToolHud`; en `Column(fillMaxSize)` el hijo no ponderado se mide contra la altura máxima de la columna, `fillMaxSize()` ocupa toda esa altura, el `Box` del Canvas `.weight(1f)` queda con altura 0, los chips de 48 dp se centran (`barTop=446.5` sobre `rootHeight=891.0` en prueba Robolectric w411dp-h891dp), el menú contextual (hijo del Box del Canvas) queda con altura 0 y `drawGrid` dibuja sobre un Canvas de altura 0. Los estados `selectedCategory`/`openMenuCategory`/`contextMenuCategory`/`isNavigationChromeVisible` eran correctos y no se modificaron; `combinedClickable`/`selectable` sí ejecutan callbacks (barra superior de rejilla cambia estado), por lo que el fallo no estaba en la lógica de navegación. Corrección mínima: en `EditorScreen.kt`, `EditorBottomBar` y `ActiveToolHud` reciben `Modifier.fillMaxWidth()` (altura wrap-content) dentro de la ranura `.heightIn(min = 52.dp)`, conservando el crecimiento por escalado de fuente; se extrajo `EditorGridRenderPolicy.lines(viewport, gridMm, gridEnabled)` (nuevo `app/.../editor/ui/EditorGridRenderPolicy.kt`) usada por `drawGrid` para conservar exactamente la semántica original (histéresis de paso mínimo 24 px, paso en mm, rango) y permitir prueba JVM de que rejilla desactivada no genera líneas y activa sí. Pruebas nuevas: `EditorF51RegressionTest.kt` (5 casos Robolectric+Compose UI: cinco categorías equidistantes/ancladas al fondo con Canvas útil; selección de cada categoría abre su menú con herramientas visibles y toggle; rejilla alterna estado visual/semántico y Canvas disponible; interacción accesible al activar herramienta de lienzo/HUD y salir; barra anclada y operativa con fontScale 1.5) y `EditorGridRenderPolicyTest.kt` (3 casos JVM de líneas de rejilla). Dependencias SOLO de test añadidas y justificadas para pruebas UI: `androidx.compose.ui:ui-test-junit4` vía Compose BOM, `org.robolectric:robolectric:4.12`, `androidx.test:core:1.7.0`, `androidx.test.ext:junit:1.3.0`; `testOptions.unitTests.isIncludeAndroidResources = true`; en Linux aarch64 `@ConscryptMode(OFF)` y `@GraphicsMode(LEGACY)` porque el runtime nativo de Robolectric no soporta Linux aarch64. Verificación local no oficial: antes de la corrección, revirtiendo temporalmente a `fillMaxSize`, `EditorF51RegressionTest` 5/5 falló (`El Canvas debe conservar altura útil; altura=0.0` ×2, `Barra inferior debe estar en la zona inferior (barTop=446.5, rootHeight=891.0)`, `Failed to inject touch input` herramienta/HUD, barra no anclada con fontScale 1.5); después de la corrección `EditorF51RegressionTest` 5/5 correcto; suite `:app:testDebugUnitTest` 229 pruebas (228 correctas + 1 fallo inicial en aserción nueva de `EditorGridRenderPolicyTest` por exigir líneas dentro de bounds cuando el algoritmo original dibuja líneas fuera de bounds que el Canvas recorta; corregida la aserción → `EditorGridRenderPolicyTest` 3/3 en ejecución dirigida); sin cambio de producción tras la suite completa. Verificación oficial CI/APK: run `50395239934` `success` (job `155483406238`, 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`); APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`, ZIP íntegro, v2 Android Debug (certificado SHA-256 `9680d8a5783a0fc91048f0ce9c97a13e44b1688b157382e40d717aab4d263b51`). Validación funcional física en dispositivo confirmada por el usuario; no se confunde con mediciones de rendimiento ni pruebas específicas pendientes.
-> - **Verificación funcional en Android (validación física confirmada por el usuario; no confundir con mediciones/pruebas específicas pendientes):** se descargó el artefacto `LaserPlan-debug` ID `17270802885` de CI oficial run `50395239934` (https://github.com/oeljulio/LaserPlan/actions/runs/50395239934/artifacts/17270802885; APK 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`), instalar con `adb install -r app-debug.apk`, abrir en Android 15/HONOR y comprobar: (1) barra inferior anclada al pie con las 5 categorías equidistantes y sin hueco hasta la navegación del sistema; (2) al tocar cada categoría se abre/cierra su menú contextual y se ven las herramientas/modalidades de ese menú; (3) alternar rejilla comprobando que el icono/estado cambia y que aparecen líneas reales en el lienzo (rejilla desactivada = sin líneas); (4) activar una herramienta de lienzo y salir por el HUD/Atrás, verificando interacción accesible; (5) semántica accesible `Role.Tab`/`selected` y descripción de herramienta activa disponible (TalkBack no es requisito); (6) fontScale grande (1.5×) mantiene la barra anclada y el Canvas útil; (7) rotación de pantalla conserva la barra anclada y el viewport. La compilación local no es evidencia oficial; la verificación oficial del APK por CI ya está hecha (run `50395239934` `success`) y la validación funcional física en dispositivo fue confirmada por el usuario (sin confundirla con mediciones de rendimiento ni pruebas específicas pendientes). El APK local diagnóstico de esta corrección (no publicado, no oficial) quedó en `app/build/outputs/apk/debug/app-debug.apk` (14.368.232 bytes, SHA-256 `f8140310238e9e13c382d456b0545cc34bbe2f5008c86a167c3fcda8c50e05ce`). Auditoría independiente final previa al commit (Nemotron 3.5 Super VL 120B): **APTO** sin bloqueantes.
-> - **F5.0 optimización de rendimiento (2026-12-19, rama `raw-union-candidate`, publicado):** publicada en commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce` (base `9cee7ff`); `main` intacto en `820b082`; sin merge, tag ni release. Auditoría y optimizaciones locales sin dependencias nuevas, benchmarks ni generadores: índice lazy y caché de frontera por pared en `WallJoinGeometry`; `HitTester` con sobrecargas por snapshot y una captura por golpe; `SnapEngine` con mejor candidato sin lista, intersecciones restringidas a paredes cercanas con epsilon, `WallFace.entries`, normal reutilizada y exclusión opcional de IDs; `DimensionAnchorSnapper` sin ordenaciones redundantes; `EditorViewModel.currentElements` reutiliza `planSnapshot` si coincide la revisión del modelo (fallback a `model.snapshot()` ante mutación externa) y precomputa exclusiones de arrastre; `EditorScreen` cachea por snapshot orden/resoluciones de cotas y previsualizaciones, acota `remember`, `TopBar` con parámetros primitivos, bucles de dibujo sin filtros intermedios, `visibleWorldBounds()` fuera de bucles, `rememberTextMeasurer(cacheSize=256)` y `drawText` de habitación con layout medido; `ToolCategory.entries`. Pruebas locales diagnósticas (no oficiales): `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0; nuevas regresiones en `WallJoinGeometryLookupTest`, `HitTesterSnapshotTest`, `SnapEngineTest`, `DimensionAnchorSnapperTest`, `EditorF2Test` y `EditorDimensionRenderPolicyTest`. Verificación oficial CI/APK: run `50417964297` `success` (job `155560778924`, 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`); APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, ZIP íntegro y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Validación funcional física en dispositivo confirmada por el usuario; no hay medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento. Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
+> - **F5.1 corrección de regresión visual (2026-12-18, rama `raw-union-candidate`, publicado):** publicada en commit `2012e64f0452323d87451f40bb16bb06a65d31cd`; CI oficial run `50395239934` `success`; detectada en el APK oficial F5.0+F5.1 (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`, APK `14.351.848` bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`). Síntomas (reproducidos por usuario y confirmados por captura): barra inferior de categorías desplazada/centrada a media altura inferior con hueco hasta navegación del sistema; botón de rejilla resaltado en violeta pero sin cuadrícula apreciable; al seleccionar categorías no aparece menú contextual; lienzo vacío. Causa raíz comprobada: en F5.1 `EditorScreen` cambió la ranura inferior de `.height(52.dp)` a `.heightIn(min = 52.dp)` pero mantuvo `Modifier.fillMaxSize()` en `EditorBottomBar` y `ActiveToolHud`; en `Column(fillMaxSize)` el hijo no ponderado se mide contra la altura máxima de la columna, `fillMaxSize()` ocupa toda esa altura, el `Box` del Canvas `.weight(1f)` queda con altura 0, los chips de 48 dp se centran (`barTop=446.5` sobre `rootHeight=891.0` en prueba Robolectric w411dp-h891dp), el menú contextual (hijo del Box del Canvas) queda con altura 0 y `drawGrid` dibuja sobre un Canvas de altura 0. Los estados `selectedCategory`/`openMenuCategory`/`contextMenuCategory`/`isNavigationChromeVisible` eran correctos y no se modificaron; `combinedClickable`/`selectable` sí ejecutan callbacks (barra superior de rejilla cambia estado), por lo que el fallo no estaba en la lógica de navegación. Corrección mínima: en `EditorScreen.kt`, `EditorBottomBar` y `ActiveToolHud` reciben `Modifier.fillMaxWidth()` (altura wrap-content) dentro de la ranura `.heightIn(min = 52.dp)`, conservando el crecimiento por escalado de fuente; se extrajo `EditorGridRenderPolicy.lines(viewport, gridMm, gridEnabled)` (nuevo `app/.../editor/ui/EditorGridRenderPolicy.kt`) usada por `drawGrid` para conservar exactamente la semántica original (histéresis de paso mínimo 24 px, paso en mm, rango) y permitir prueba JVM de que rejilla desactivada no genera líneas y activa sí. Pruebas nuevas: `EditorF51RegressionTest.kt` (5 casos Robolectric+Compose UI: cinco categorías equidistantes/ancladas al fondo con Canvas útil; selección de cada categoría abre su menú con herramientas visibles y toggle; rejilla alterna estado visual/semántico y Canvas disponible; interacción accesible al activar herramienta de lienzo/HUD y salir; barra anclada y operativa con fontScale 1.5) y `EditorGridRenderPolicyTest.kt` (3 casos JVM de líneas de rejilla). Dependencias SOLO de test añadidas y justificadas para pruebas UI: `androidx.compose.ui:ui-test-junit4` vía Compose BOM, `org.robolectric:robolectric:4.12`, `androidx.test:core:1.7.0`, `androidx.test.ext:junit:1.3.0`; `testOptions.unitTests.isIncludeAndroidResources = true`; en Linux aarch64 `@ConscryptMode(OFF)` y `@GraphicsMode(LEGACY)` porque el runtime nativo de Robolectric no soporta Linux aarch64. Verificación local no oficial: antes de la corrección, revirtiendo temporalmente a `fillMaxSize`, `EditorF51RegressionTest` 5/5 falló (`El Canvas debe conservar altura útil; altura=0.0` ×2, `Barra inferior debe estar en la zona inferior (barTop=446.5, rootHeight=891.0)`, `Failed to inject touch input` herramienta/HUD, barra no anclada con fontScale 1.5); después de la corrección `EditorF51RegressionTest` 5/5 correcto; suite `:app:testDebugUnitTest` 229 pruebas (228 correctas + 1 fallo inicial en aserción nueva de `EditorGridRenderPolicyTest` por exigir líneas dentro de bounds cuando el algoritmo original dibuja líneas fuera de bounds que el Canvas recorta; corregida la aserción → `EditorGridRenderPolicyTest` 3/3 en ejecución dirigida); sin cambio de producción tras la suite completa. Verificación oficial CI/APK: run `50395239934` `success` (job `155483406238`, 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`); APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`, ZIP íntegro, v2 Android Debug (certificado SHA-256 `9680d8a5783a0fc91048f0ce9c97a13e44b1688b157382e40d717aab4d263b51`). Validación funcional física en dispositivo confirmada por el usuario; no se confunde con la medición de rendimiento de F5.4 (aplazada) ni con seguimientos históricos no bloqueantes.
+> - **Verificación funcional en Android (validación física confirmada por el usuario; no confundir con la medición de rendimiento de F5.4 (aplazada) ni con seguimientos históricos):** se descargó el artefacto `LaserPlan-debug` ID `17270802885` de CI oficial run `50395239934` (https://github.com/oeljulio/LaserPlan/actions/runs/50395239934/artifacts/17270802885; APK 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`), instalar con `adb install -r app-debug.apk`, abrir en Android 15/HONOR y comprobar: (1) barra inferior anclada al pie con las 5 categorías equidistantes y sin hueco hasta la navegación del sistema; (2) al tocar cada categoría se abre/cierra su menú contextual y se ven las herramientas/modalidades de ese menú; (3) alternar rejilla comprobando que el icono/estado cambia y que aparecen líneas reales en el lienzo (rejilla desactivada = sin líneas); (4) activar una herramienta de lienzo y salir por el HUD/Atrás, verificando interacción accesible; (5) semántica accesible `Role.Tab`/`selected` y descripción de herramienta activa disponible (TalkBack no es requisito); (6) fontScale grande (1.5×) mantiene la barra anclada y el Canvas útil; (7) rotación de pantalla conserva la barra anclada y el viewport. La compilación local no es evidencia oficial; la verificación oficial del APK por CI ya está hecha (run `50395239934` `success`) y la validación funcional física en dispositivo fue confirmada por el usuario (sin confundirla con la medición de rendimiento de F5.4 (aplazada) ni con seguimientos históricos). El APK local diagnóstico de esta corrección (no publicado, no oficial) quedó en `app/build/outputs/apk/debug/app-debug.apk` (14.368.232 bytes, SHA-256 `f8140310238e9e13c382d456b0545cc34bbe2f5008c86a167c3fcda8c50e05ce`). Auditoría independiente final previa al commit (Nemotron 3.5 Super VL 120B): **APTO** sin bloqueantes.
+> - **F5.0 optimización de rendimiento (2026-12-19, rama `raw-union-candidate`, publicado):** publicada en commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce` (base `9cee7ff`); integrado posteriormente en `main` (`837e247`); sin tags ni releases. Auditoría y optimizaciones locales sin dependencias nuevas, benchmarks ni generadores: índice lazy y caché de frontera por pared en `WallJoinGeometry`; `HitTester` con sobrecargas por snapshot y una captura por golpe; `SnapEngine` con mejor candidato sin lista, intersecciones restringidas a paredes cercanas con epsilon, `WallFace.entries`, normal reutilizada y exclusión opcional de IDs; `DimensionAnchorSnapper` sin ordenaciones redundantes; `EditorViewModel.currentElements` reutiliza `planSnapshot` si coincide la revisión del modelo (fallback a `model.snapshot()` ante mutación externa) y precomputa exclusiones de arrastre; `EditorScreen` cachea por snapshot orden/resoluciones de cotas y previsualizaciones, acota `remember`, `TopBar` con parámetros primitivos, bucles de dibujo sin filtros intermedios, `visibleWorldBounds()` fuera de bucles, `rememberTextMeasurer(cacheSize=256)` y `drawText` de habitación con layout medido; `ToolCategory.entries`. Pruebas locales diagnósticas (no oficiales): `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0; nuevas regresiones en `WallJoinGeometryLookupTest`, `HitTesterSnapshotTest`, `SnapEngineTest`, `DimensionAnchorSnapperTest`, `EditorF2Test` y `EditorDimensionRenderPolicyTest`. Verificación oficial CI/APK: run `50417964297` `success` (job `155560778924`, 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`); APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, ZIP íntegro y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Validación funcional física en dispositivo confirmada por el usuario; F5.0 cerrada. La medición Android real de FPS/frame time/jank corresponde a **F5.4, aplazada**, y no se declara cubierta. Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
 > - **F5.2.1 y F5.2.2 (2026-12-19, `raw-union-candidate`, publicados):**
 >   implementados y publicados en commit `41625959de61c43467ae2e5d53fe0726548b7edc` (base `b00bf89`) sin tocar
 >   `main`; CI oficial run `50472455910` `success` (job `155736402627`, 5m2s;
@@ -753,13 +789,13 @@ una mano.
 >   gesto/scroll, teclado/IME y escalado de fuente; TalkBack no es requisito).
 >   F5.2.3 cerrada y validada. El commit documental posterior que registra esta
 >   evidencia no fue probado por la ejecución CI de `42fef1c`.
-> - **No declaradas como completadas:** F5.0 en medición Android
->   (validación funcional física confirmada por el usuario; falta FPS/frame
->   time/jank), F5.1 pruebas específicas/mediciones pendientes (validación
->   funcional física confirmada por el usuario), F5.2+ restante y F5.4.
->   F5.2.1/F5.2.2/F5.2.3 están publicados en CI y validados físicamente por el
->   usuario (2026-12-19; F5.2.3 en CI `50480854489`). `main` intacto en
->   `820b082`; sin merge, tag ni release.
+> - **Estado de cierre:** F5.0, F5.1, F5.2.1, F5.2.2 y F5.2.3 están
+>   cerradas y con validación física confirmada por el usuario (F5.2.3 en CI
+>   `50480854489`). La medición Android de FPS/frame time/jank y el resto de
+>   F5.4 permanecen **aplazados**; las funcionalidades descartadas (gestión
+>   avanzada del sheet fuera de dos estados, háptica, RTL, idiomas adicionales
+>   y tareas de orientación) no son pendientes ni se reintroducen. Línea
+>   integrada en `main` (`837e247`); sin tags ni releases.
 
 ---
 
@@ -772,22 +808,29 @@ una mano.
 > secciones anteriores o en el historial de `PROJECT_STATUS.md` se conservan
 > como registro y equivalen a F6.1.
 >
-> **Estado:** F6.0 (auditoría y planificación) completada como cambio
-> documental; **F6.1–F6.12 pendientes de aprobación/implementación**. No se
-> declara ninguna fase F6 implementada. Base auditada: rama
-> `raw-union-candidate`, código verificado en CI oficial `50480854489`
-> (commit `42fef1c`, APK `LaserPlan-debug` ID `17307570611`) y documentación
-> en `0f1cb95`. F5.2.3 está cerrada y validada físicamente por el usuario
-> (2026-12-19); F5.4 queda aplazada hasta completar la aplicación y no forma
-> parte de F6.
+> **Estado (actualizado 2026-12-20):** F6.0 completada y cerrada
+> (documentación integrada en `8f4d7f5`); **F6.1 y F6.2 completadas,
+> publicadas en `main`, verificadas por CI oficial y validadas físicamente por
+> el usuario**; **F6.3–F6.12 pendientes de implementación según dependencias,
+> con F6.3 como siguiente fase** (extensión de entidades, capas y materiales).
+> `main` actual = `837e2470487fb304c014456cd284545fa37cedf6`; evidencia vigente
+> en `docs/PROJECT_STATUS.md`. Las referencias a `raw-union-candidate`,
+> `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
+> integrada en `main`. Base histórica auditada: código verificado en CI oficial
+> `50480854489` (commit `42fef1c`, APK `LaserPlan-debug` ID `17307570611`) y
+> documentación en `0f1cb95`. F5.2.3 está cerrada y validada físicamente por el
+> usuario (2026-12-19); F5.4 queda aplazada hasta completar la aplicación y no
+> forma parte de F6.
 
-#### F6.2 — Niveles identificados y topología independiente (verificada en CI oficial 2026-12-19, `raw-union-candidate`)
+#### F6.2 — Niveles identificados y topología independiente (completada, integrada en `main`, cerrada y validada físicamente)
 
-> **Estado:** implementada, auditada y verificada en CI oficial en
-> `raw-union-candidate` (commit `e646b26`, base `93d3bca`; CI run
-> `50552154843` `success`, APK `LaserPlan-debug` ID `17335134847` verificado;
-> validación física Android pendiente). `main` intacto en `820b082`; sin
-> merge/tag/release. Añade `LevelId`/`LevelElement`
+> **Estado:** completada y cerrada; integrada en `main` (`837e247`) tras su
+> publicación histórica (código `e646b26`, base `93d3bca`; CI histórica run
+> `50552154843` `success`, APK `LaserPlan-debug` ID `17335134847` verificado).
+> Evidencia CI oficial vigente de `main`: run `50556242401` `success`, job
+> `155996178757`, artefacto `LaserPlan-debug` ID `17337168252` (detalle en
+> `docs/PROJECT_STATUS.md`); **validación física Android confirmada por el
+> usuario; F6.2 cerrada.** Sin tags ni releases. Añade `LevelId`/`LevelElement`
 > en `:geometry` (catálogo transaccional con ID estable, nombre, elevación mm,
 > altura y orden), `levelId` en toda entidad, validación topológica y
 > numeración por nivel, rechazo de referencias cruzadas y `WorkingPlan`
@@ -816,23 +859,25 @@ una mano.
 > que registra esta evidencia no fue probado por la ejecución CI de `e646b26`;
 > el código verificado permanece en `e646b26`.
 
-#### F6.1 — Persistencia local y gestión de proyectos (integrada 2026-12-19, `raw-union-candidate`)
+#### F6.1 — Persistencia local y gestión de proyectos (completada, integrada en `main`, cerrada y validada físicamente)
 
-> **Estado:** integración F6.1 y su ampliación de gestión multiproyecto
-> publicadas en `raw-union-candidate` (código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`,
-> base F6.1 `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`,
-> F2–F5.2.3) en rama `f6.1-integration`; `main` intacto en `820b082`; sin
-> merge/tag/release. CI oficial de la ampliación: run `50538117988` `success`
-> (job `155939544059`, 6m58s; `:geometry:test`, `:app:testDebugUnitTest`,
-> `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, APK
-> `LaserPlan-debug` ID `17329819329` verificado, `app-debug.apk` 14.556.938
-> bytes SHA-256
+> **Estado:** completada y cerrada; integración F6.1 y su ampliación de gestión
+> multiproyecto integradas en `main` (`837e247`) tras su publicación histórica
+> (código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`, base F6.1
+> `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`, F2–F5.2.3,
+> worktree histórico `f6.1-integration`); sin tags ni releases. CI oficial
+> histórica de la ampliación: run `50538117988` `success` (job `155939544059`,
+> 6m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+> `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, APK `LaserPlan-debug` ID
+> `17329819329` verificado, `app-debug.apk` 14.556.938 bytes SHA-256
 > `38fa42f64d862b563deb1a0ca88234978d399263dddde20769f0f134b8ca82c4`).
-> CI oficial base F6.1: run `50525653810` `success` (job `155900594343`, APK
-> `LaserPlan-debug` ID `17325510842`). Verificación local no oficial de la
-> ampliación: `:geometry` 349/349, `:app` no-UI 297/297, UI/Robolectric
-> `editor.ui` 63/63, compilación UI Compose exit 0. **Validación física
-> Android pendiente; no se declara F6.1 cerrada.**
+> CI oficial histórica base F6.1: run `50525653810` `success` (job
+> `155900594343`, APK `LaserPlan-debug` ID `17325510842`). Evidencia CI oficial
+> vigente de `main`: run `50556242401` `success`, job `155996178757`, artefacto
+> `LaserPlan-debug` ID `17337168252` (detalle en `docs/PROJECT_STATUS.md`).
+> Verificación local no oficial de la ampliación: `:geometry` 349/349, `:app`
+> no-UI 297/297, UI/Robolectric `editor.ui` 63/63, compilación UI Compose exit
+> 0. **Validación física Android confirmada por el usuario; F6.1 cerrada.**
 > **Ampliación de gestión multiproyecto (2026-12-19, mismo worktree):**
 > pantalla inicial LaserPlan (Nuevo proyecto/Cargar proyecto, sin abrir
 > automáticamente el último proyecto), icono único de carpeta en el editor
@@ -847,8 +892,9 @@ una mano.
 > Verificación local no oficial de la ampliación: `:geometry` 349/349, `:app`
 > no-UI 297/297 y UI/Robolectric `editor.ui` 63/63. CI oficial de la
 > ampliación verificada en run `50538117988` (`success`, commit `b39791e`);
-> validación física Android pendiente.
-> Implementado base F6.1: esquema JSON v1 estricto propio sin dependencias con
+> validación física Android confirmada por el usuario.
+> Implementado base F6.1: esquema JSON v1 inicial estricto propio (migrado al
+> esquema vigente v2 con niveles en F6.2) sin dependencias con
 > `projectId`/`generation`, entidades actuales F2–F5 (relleno, rectángulos,
 > cotas con anclas tipadas, número de habitación), DTOs independientes,
 > validación completa, migraciones explícitas, rechazo seguro de
@@ -861,7 +907,7 @@ una mano.
 > `latestAutosave` y reseteo seguro al sustituir proyecto. Regla permanente:
 > verificar rama/worktree/commit/estado Git antes de cada fase.
 
-#### F6.0 — Límites arquitectónicos y contratos (aprobado 2026-12-19)
+#### F6.0 — Límites arquitectónicos y contratos (completada y cerrada; documentación integrada en `main`)
 
 **Objetivo:** fijar los límites y contratos entre modelo de proyecto,
 niveles, geometría derivada, capas, materiales, persistencia, mediciones y
@@ -954,13 +1000,16 @@ fuente de verdad.
      identidades y no altera RAW_UNION.
 
 5. **Persistencia y ciclo de proyecto (F6.1)**
-   - **Esquema v1 acotado al estado real:** se persiste un contrato de datos
-     propio y versionado (DTOs de persistencia) que cubre solo lo existente en
-     F6.1: metadatos del proyecto, elementos geométricos actuales y sus IDs,
-     anclas de cota por ID, `layerId`/`visible`/`fill` y ajustes persistibles.
-     No se anticipan entidades de fases posteriores (niveles, capas como
-     catálogo, materiales, pilares, suelos, cubiertas, escaleras, mediciones
-     persistentes, etc.); cada una añadirá sus DTOs y migración en F6.2–F6.12.
+   - **Esquema v1 inicial acotado al estado real (histórico; sustituido por el
+     esquema vigente v2 con `levels[]` y `levelId` en F6.2):** en F6.0 se
+     definió un contrato de datos propio y versionado (DTOs de persistencia)
+     limitado a lo existente en F6.1: metadatos del proyecto, elementos
+     geométricos actuales y sus IDs, anclas de cota por ID,
+     `layerId`/`visible`/`fill` y ajustes persistibles. En F6.0 no se
+     anticipaban entidades de fases posteriores (niveles, capas como catálogo,
+     materiales, pilares, suelos, cubiertas, escaleras, mediciones persistentes,
+     etc.); cada fase añade sus DTOs y migración y F6.2 ya incorporó los
+     niveles con migración real v1→v2.
    - **DTOs independientes del dominio:** los DTOs y el versionado de
      persistencia son un contrato propio, separado de las clases internas de
      `:geometry` (`GeometryElement`, `FloorPlan`, `GeometryModel`, etc.), con
@@ -976,11 +1025,10 @@ fuente de verdad.
    - Guardado manual, autosave y recuperación tras cierre en almacenamiento
      privado de la app; escritura atómica; 100 % offline, sin permisos de
      almacenamiento externo, cuentas ni red.
-   - **Mecanismo de serialización:** se evaluará en F6.1, antes de elegir
-     dependencia, entre un códec propio versionado y `kotlinx.serialization`
-     u otra alternativa, considerando necesidad real, licencia, compatibilidad
-     con JDK/Android, mantenimiento y tamaño del APK. F6.0 no añade ninguna
-     dependencia.
+   - **Mecanismo de serialización (decisión resuelta):** se evaluó en F6.1 entre
+     un códec propio versionado y `kotlinx.serialization` u otras alternativas;
+     se resolvió con códec JSON estricto propio sin dependencias nuevas. F6.0 no
+     añadió ninguna dependencia.
 
 6. **Mediciones y trazabilidad (F6.10)**
    - Las mediciones manuales persistentes tendrán identidad, nivel, origen
@@ -1062,8 +1110,8 @@ fuente de verdad.
 | Fase | Objetivo | Depende de | Criterios de aceptación clave |
 |---|---|---|---|
 | **F6.0** | Auditoría de solo lectura, contraste docs/código/Git, límites y contratos arquitectónicos; actualización de planificación. | Base F5.2.3 (`42fef1c`/`0f1cb95`) | Documentación actualizada con F6.0–F6.12, contratos, riesgos y aceptación; sin cambios de código, dependencias, builds, commit ni push; hechos verificados separados de propuestas. |
-| **F6.1** | Persistencia local versionada y ciclo de proyecto (metadatos, elementos actuales, anclas, capa/visibilidad/fill, ajustes; DTOs propios versionados). | F6.0 | Esquema v1 acotado a entidades existentes sin anticipar fases futuras; DTOs/versionado de persistencia independientes de las clases internas del dominio con mapeadores y migraciones explícitas para evolucionar en F6.2–F6.12; round-trip exacto de IDs/valores/relaciones; rechazo de archivo inválido/truncado/versión futura sin corromper memoria ni guardado previo; autosave/recuperación; offline sin permisos externos; mecanismo de serialización evaluado; CI oficial verde. |
-| **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo. |
+| **F6.1** | Persistencia local versionada y ciclo de proyecto (metadatos, elementos actuales, anclas, capa/visibilidad/fill, ajustes; DTOs propios versionados). | F6.0 | **Completada y cerrada.** Esquema v1 inicial (migrado a v2 vigente con niveles en F6.2), DTOs/versionado independientes del dominio, mapeadores y migraciones explícitas, round-trip exacto de IDs/valores/relaciones, rechazo seguro de archivo inválido/truncado/versión futura, autosave/recuperación, offline sin permisos externos, códec JSON estricto propio sin dependencias nuevas; CI oficial verde y validación física confirmada por el usuario. |
+| **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión básicos y persistencia; materiales con ID, nombre, categoría y representación; asignación transaccional a elementos existentes; render/hit/edición/listados respetan capa y material; prueba de contrato para extensión de entidad; `updateMetadata` ampliado donde aplique; JTS sigue encapsulado; regresiones verdes. |
 | **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría, recortar/alargar/desfase y primitivas de dibujo avanzadas planificadas. | F6.3 | Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; snap/hit/selección integrados; accesibilidad y pruebas de regresión. |
 | **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
@@ -1219,7 +1267,7 @@ evaluada. **F6.0 no añade ninguna dependencia.**
 ## 4. Dependencias y secuencia
 
 ```
-F0 ──> F1 ──> F2 ──> F3 ──> F4 ──> F5 (F5.0–F5.2.3; F5.2+ y F5.4 aplazados)
+F0 ──> F1 ──> F2 ──> F3 ──> F4 ──> F5 (F5.0–F5.2.3 cerradas; F5.4 aplazada)
                       │               │
                       └───────────────┴──> F6.0 ──> F6.1 ──> F6.2 ──> F6.3 ──> F6.4
                                                                                      ├──> F6.5
@@ -1286,10 +1334,11 @@ F6.2–F6.9 ─────────> F6.10 (mediciones/BLE) ──> F6.11 (l
    `EditorViewModel` (intents → estado), sin Android.
 3. **UI:** pruebas de estado y, si se aprueba la dependencia, Compose UI en JVM
    (Robolectric); verificación manual en dispositivo documentada.
-4. **Regresión:** la línea base vigente al abrir F6 es la documentada en
+4. **Regresión:** la línea base histórica al abrir F6 fue la documentada en
    `docs/PROJECT_STATUS.md` (informes locales diagnósticos: 336 pruebas en
    `:geometry` y 283 en `:app`; CI oficial `50480854489` verde para el código
-   `42fef1c`). Ningún cambio elimina pruebas sin justificación y sustituto;
+   `42fef1c`); el estado vigente en `main` (`837e247`) es el indicado en
+   `docs/PROJECT_STATUS.md`. Ningún cambio elimina pruebas sin justificación y sustituto;
    cada fase F6 añade pruebas de migración, contrato y regresión.
 5. **CI:** `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug`,
    `assembleDebug`; sin compilaciones locales como evidencia.
@@ -1301,13 +1350,14 @@ F6.2–F6.9 ─────────> F6.10 (mediciones/BLE) ──> F6.11 (l
    disponible. Comprobado en F0 que no está en el classpath de compilación
    (solo `lifecycle-viewmodel` vía `activity-compose`), por lo que se usa
    `ViewModelProvider` + `collectAsState` sin dependencia nueva.
-2. **Persistencia (actualizada F6.0, 2026-12-19):** el esquema será
+2. **Persistencia (actualizada con la implementación F6.1/F6.2):** esquema
    versionado con migraciones explícitas y **DTOs/versionado propios
-   independientes de las clases internas del dominio**; el esquema v1 de F6.1
-   cubre solo lo existente y evoluciona con F6.2–F6.12 sin anticipar
-   entidades. El mecanismo de serialización (códec propio versionado frente a
-   `kotlinx.serialization` u otra opción) se evaluará en **F6.1** antes de
-   añadir cualquier dependencia. No se incorpora dependencia en F6.0.
+   independientes de las clases internas del dominio**; F6.1 implementó el
+   esquema v1 inicial con códec JSON estricto propio y sin dependencias nuevas,
+   y F6.2 lo migró al **esquema vigente v2** con `levels[]` y `levelId`. El
+   mecanismo de serialización quedó resuelto en F6.1 (códec propio); las fases
+   F6.3–F6.12 evolucionan sin anticipar entidades y sin dependencias no
+   justificadas.
 3. **Pruebas UI (actualizado con hechos F5.1):** se añadieron dependencias
    **solo de test** `ui-test-junit4` (vía Compose BOM), `robolectric:4.12`,
    `androidx.test:core:1.7.0` y `androidx.test.ext:junit:1.3.0`, con
@@ -1326,9 +1376,10 @@ F6.2–F6.9 ─────────> F6.10 (mediciones/BLE) ──> F6.11 (l
    JTS fuera del módulo. Licencia dual EPL-2.0/EDL-1.0; CI debug
    `49541895703` y CI R8/release `49548216101` superadas para `a89084c`/
    `74d1a01`; textos EDL/EPL/avisos empaquetados en assets y
-   `docs/THIRD_PARTY_NOTICES.md` actualizado, con revisión legal final y
-   validación física en dispositivo Android pendientes. No se han implementado
-   NOMINAL_SUM, ingletes constructivos, prioridades materiales ni 3D.
+   `docs/THIRD_PARTY_NOTICES.md` actualizado. F3 está cerrada; la revisión
+   legal final y la validación física con APK Release firmado siguen pendientes
+   para una futura Release. No se han implementado NOMINAL_SUM, ingletes
+   constructivos, prioridades materiales ni 3D.
 
 ## 8. Fuera de alcance (actualizado F6.0, 2026-12-19)
 
@@ -1781,7 +1832,13 @@ interface ToolHandler {
 | Verificación visual no automatizada | Medio | Pruebas JUnit de estado/acciones/visibilidad; verificación manual documentada en dispositivo; CI oficial de compilación/lint/tests |
 | Regresión funcional en gestos/undo/redo/fallback | Alto | No tocar `:geometry`/casos de uso; conservar pruebas existentes; ejecutar CI oficial antes de cerrar cada fase |
 
-### 10.9 Criterios de aceptación (para la futura implementación)
+### 10.9 Criterios de aceptación (histórico de la propuesta 2026-12-16; implementación posterior en §11–§12)
+
+> **Nota de reconciliación:** estos criterios conservan el registro de la
+> propuesta. Fueron satisfechos en §11–§12 o superados por decisiones
+> posteriores: Paredes → Lineal no usa botones Crear/Cancelar/Terminar (solo
+> «Salir»), y las pruebas Compose/Robolectric de test se añadieron en F5.1/F5.2
+> (no se mantiene la limitación de «no hay test Compose UI»).
 
 - [ ] La barra inferior muestra las cinco categorías exactas, en orden:
       Editar, Construir, Medir, Dibujar, Listados; al iniciar ninguna categoría seleccionada;
@@ -1827,11 +1884,11 @@ interface ToolHandler {
   verificación, integrar el menú dentro de la raíz con insets únicos y sin tapar
   diagnósticos, no convertir `InteractionState` sellado en big-bang, y separar
   N0/N1a/N1b/N2 con criterios de aceptación verificables.
-- **Estado de esta entrega:** solo documentación; diseño pendiente de aprobación
-  e implementación futura. No se ha validado en dispositivo ni en CI porque no
-  hay cambios de código; el formato documental se verificó con
-  `git diff --check`. La persistencia F6 y las fases F3/F4/F5 pendientes se
-  mantienen según el plan general.
+- **Estado de esta entrega (histórico de 2026-12-16):** solo documentación;
+  diseño pendiente de aprobación e implementación futura. Posteriormente la
+  navegación se implementó y corrigió (§11–§12), F3/F4/F5.0–F5.2.3 se cerraron
+  y F6.1/F6.2 se completaron; el estado vigente está en la cabecera de este
+  documento y en `docs/PROJECT_STATUS.md`.
 
 ## 11. Implementación de arquitectura de navegación y herramientas (2026-12-17, rama `raw-union-candidate`)
 
@@ -2459,20 +2516,22 @@ ni dispositivo).
   Atrás y mensaje de cota degenerada. Revisión final previa al commit sin
   bloqueantes. Riesgo para F6: unificar precisión del offset en la clave de
   duplicados al serializar.
-- **Pendientes:** verificación física en dispositivo Android (no declarada);
-  pruebas UI Compose instrumentadas; configuración de texto en mm de papel y
-  escala 1:50/1:100; resolución básica de colisiones de texto/líneas;
-  reparación guiada de ancla huérfana (se ofrece eliminar o regenerar);
-  modalidades Angular/Radial/Diametral; F3 (división e inversión de eje) sigue
-  pendiente y las anclas de pared/hueco desaparecidas quedan `ORPHANED`; F6
-  deberá persistir anclas, offset/tier/chainId/generated y nunca el valor.
+- **Pendientes/seguimientos en ese corte histórico:** verificación física en
+  dispositivo Android (no declarada en ese momento); pruebas UI Compose
+  instrumentadas; configuración de texto en mm de papel y escala 1:50/1:100;
+  resolución básica de colisiones de texto/líneas; reparación guiada de ancla
+  huérfana (se ofrece eliminar o regenerar); modalidades Angular/Radial/
+  Diametral. En ese corte F3 seguía pendiente (cerrada en §12.8) y las anclas
+  de pared/hueco desaparecidas quedan `ORPHANED`; F6.1/F6.2 persistieron anclas,
+  offset/tier/chainId/generated y niveles sin almacenar el valor de la cota.
 
 ### 12.8 Cierre técnico F3: splitWall, reverseWall y cotas F4 (2026-12-18)
 
-> **Estado:** publicado en la rama `raw-union-candidate` (commit
-> `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`); `main` intacto
-> en `820b082`; sin merge, tag ni release. F3 reconocida como completada
-> (validación física de F3.2 reconocida por dirección el 2026-12-18);
+> **Estado:** F3 cerrada; código publicado históricamente en la línea hoy
+> integrada en `main` (`837e247`) (commit
+> `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`); sin tags ni
+> releases. F3 cerrada; validación física de F3.2 reconocida por dirección el
+> 2026-12-18;
 > seguimiento no bloqueante: pruebas UI Compose instrumentadas (F5),
 > reparación guiada de ancla huérfana y offsets (F6). El commit documental
 > posterior que registra esta evidencia no fue probado por la ejecución CI de

@@ -1,36 +1,55 @@
 # LaserPlan — PROJECT STATUS
 
 ## Estado actual
-Reconstrucción desde cero. Estructura Android inicial configurada.
-F0 publicado en commit 5bc6721 y verificado en CI 49299871956. F1 publicado en commit 46d06ed y verificado en CI 49372566366 (`success`).
-Fase 6.1.1 verificada en CI 49185841332 (commit bf3c6f1): 110 pruebas de :geometry, lint y APK correctos.
-Fase 7 (editor 2D de viviendas) publicada en cf439b0 y verificada en CI 49196597109 (commit 502978e): 125 pruebas en :geometry, 40 en :app, lintDebug y assembleDebug correctos, APK "LaserPlan-debug" publicado. Tras la publicación inicial se corrigieron, con verificación CI en cada iteración, errores de compilación y de tests documentados en Evidencia CI.
+- **Rama oficial y sincronización:** `main` = `837e2470487fb304c014456cd284545fa37cedf6`,
+  sincronizada con `origin/main` el 2026-12-20 mediante fast-forward. Sin tags
+  ni releases. Las referencias a `raw-union-candidate`, `f1-f2-candidate`,
+  `f6.1-integration` y estados anteriores en secciones fechadas son registro
+  histórico de la línea ya integrada en `main`.
+- **Estado de fases:** F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la
+  aplicación; F6.0 completada y cerrada (documentación integrada en `8f4d7f5`);
+  F6.1 y F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
+  validadas físicamente en dispositivo Android por el usuario; F6.3–F6.12
+  pendientes según dependencias, con **F6.3 como siguiente fase**.
+- **Evidencia CI oficial vigente:** commit
+  `837e2470487fb304c014456cd284545fa37cedf6`, GitHub Actions run
+  **`50556242401`**, conclusión **`success`**, job **`155996178757`**
+  ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug` y `:app:assembleDebug`. Artefacto `LaserPlan-debug` ID
+  **`17337168252`**, ZIP de **13.954.446 bytes**, SHA-256
+  `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`,
+  expiración **2027-01-03**. Esta verificación de CI no sustituye la validación
+  física.
+- **Validación física:** F6.1 y F6.2 confirmadas en dispositivo Android por el
+  usuario; las validaciones físicas de F3.2, F5.0, F5.1, F5.2.1 y F5.2.2/F5.2.3
+  se conservan en sus secciones fechadas. TalkBack no es requisito de aceptación.
+- **Pendientes reales:** F6.3–F6.12, F5.4 aplazada y requisitos de una futura
+  Release (firma definitiva, revalidación R8/JTS, revisión legal y APK Release
+  firmado con validación física). No hay pendientes funcionales de F3, F4,
+  F6.0, F6.1 ni F6.2.
+- **Métricas de código relevantes (`837e247`):** `EditorViewModel.kt` ~3.463
+  líneas y `EditorScreen.kt` ~4.007 líneas; 733 pruebas estáticas (`362` en
+  `:geometry` y `371` en `:app`).
+- **Antecedentes:** los detalles técnicos, auditorías, evidencias CI/APK y
+  decisiones históricas de F5.0–F5.2.3, F3, F4, RAW_UNION, navegación y fases
+  previas se conservan en las secciones fechadas siguientes y en `## Evidencia CI`.
 
-Última actualización de código: F5.0/F5.1 publicados en la rama `raw-union-candidate` (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`, base `e1ada10`); `main` intacto en `820b082`; sin merge, tag ni release. Corrección de regresión visual F5.1 publicada en `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`): CI oficial run `50395239934` `success` (job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `2012e64`. CI oficial previa de F5.0/F5.1: run `50373253101` `success` (job `155405406160`, 5m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 30s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17261436413`, APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`. F3/F4 permanecen publicados en `raw-union-candidate` (commits `540c182`/`db7d9e8`; CI `50331995242`/`50266693219` `success`) y se reconocen completadas por dirección, incluida la validación física de F3.2 (2026-12-18); F5.0/F5.1 tienen validación funcional física en dispositivo confirmada por el usuario, sin confundirla con mediciones de rendimiento (FPS/frame time/jank) ni pruebas específicas pendientes. Optimización de rendimiento F5.0 publicada en `raw-union-candidate` (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`): CI oficial run `50417964297` `success` (job `155560778924` "Build, tests and APK", 5m12s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 49s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17279199590` (API 13.705.590 bytes, digest zip `sha256:1112a0f248acbef23f027332280176addb76564b55c75e6718e674dd07381da8`), APK `app-debug.apk` 14.368.232 bytes, SHA-256 `351ef4fbf4cf933a86a731edd3476b4fd42bcbc4168bb886cec90da32945bace`, `unzip -t` y v2 Android Debug (certificado SHA-256 `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `8a31fed`. Pruebas locales diagnósticas: `:geometry:test` 330/0 y `:app:testDebugUnitTest` 231/0. Validación funcional física en dispositivo confirmada por el usuario; siguen pendientes la medición Android real de FPS/frame time/jank y no se declara F5.0 completada en rendimiento.
-F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad del panel de propiedades) publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`): CI oficial run `50472455910` `success` (job `155736402627` "Build, tests and APK", 5m2s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 4m 35s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17303289722` (API 13.708.439 bytes, digest zip `sha256:7125b23db1c41358cb069ea476a32de10a43d71369a8711865f6f4b8b8fa10`), APK `app-debug.apk` 14.369.072 bytes, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`, `unzip -t` correcto y v2 Android Debug (certificado SHA-256 `29864bfa1ec56813cfd1bb2088d917d74f67fb5c379a1f9b0174c143240b5a2f`). El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `4162595`. Validación física en dispositivo de F5.2.1/F5.2.2 confirmada por el usuario (2026-12-19).
-F5.2.3 (panel de propiedades en dos estados y SNAP) publicado en `raw-union-candidate` (commit `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`): CI oficial run `50480854489` `success` (job `155762396361` "Build, tests and APK", 5m31s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 6s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17307570611` (API 13.724.153 bytes, digest zip `sha256:9eafbce72acf48140c5d1d5fabca21f45a7b5e170cc176ab4eccd4b39556366d`), APK `app-debug.apk` 14.390.128 bytes, SHA-256 `02b436fb17600e864f58f4e2c078a92e88a54996f40399a859dbc95dc10ae4ba`, `unzip -t` correcto, `aapt2` paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, firma V2 Android Debug (único firmante `CN=Android Debug`, certificado SHA-256 `23ce345455b9213341dd03caebb2e29ad8cf12a44c9e3ec48a9f9c31758fd288`), 4 assets `assets/third_party/` presentes. Validación física en dispositivo de F5.2.3 confirmada por el usuario (2026-12-19; funcionamiento completo, incluidos SNAP `🧲`, gesto/scroll del sheet, teclado/IME y escalado de fuente; TalkBack no es requisito); F5.2.3 cerrada y validada. Verificación local diagnóstica no oficial previa: `:app:testDebugUnitTest` 283/283 y `:app:lintDebug` sin errores (4 avisos preexistentes); auditoría independiente Nemotron 3.5 Super VL 120B **APTO con observaciones no bloqueantes**. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `42fef1c`. Detalle en la sección «F5.2.3 — Panel de propiedades en dos estados y SNAP».
-Auditoría, diseño y correcciones de arquitectura/navegación y de herramientas documentados en `docs/PLAN_EDITOR_2D.md` §10–§12 (2026-12-16/18, rama `raw-union-candidate`).
+### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, integrada en `main`, cerrada y validada físicamente)
 
-F6.0 (auditoría y planificación arquitectónica, 2026-12-19, rama `raw-union-candidate`, solo documentación) completada sobre `0f1cb95`: F6 pasa a ser el programa general F6.0–F6.12 y la persistencia local pasa a F6.1; se actualizaron `AGENTS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/PROJECT_STATUS.md` con contratos, fases, dependencias, riesgos y criterios de aceptación. Sin cambios de código de producción, dependencias, Gradle, builds, commit ni push; F6.1–F6.12 no están implementadas. La evaluación preliminar de mecanismos/bibliotecas de exportación (DXF prioritario, SVG complementario, PDF vectorial, siempre desde el modelo) queda documentada sin seleccionar dependencia. F5.2.3 está cerrada y validada físicamente por el usuario (2026-12-19); F5.4 permanece aplazada. Detalle en la sección «F6.0 — Auditoría y planificación arquitectónica» y en `docs/PLAN_EDITOR_2D.md` §F6.
-
-F6.1 ampliación de gestión multiproyecto publicada en `raw-union-candidate` (commit de código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`): CI oficial run `50538117988` `success` (job `155939544059` "Build, tests and APK", 6m58s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17329819329` (13.878.956 bytes, digest ZIP `sha256:f107f23708ba6af3a6141cd4669f58ee210843c1c8725aeeb2f7a13f9c1e2bc4`); APK `app-debug.apk` 14.556.938 bytes, SHA-256 `38fa42f64d862b563deb1a0ca88234978d399263dddde20769f0f134b8ca82c4`, firma V2 Android Debug (certificado SHA-256 `07cd1daada493bc36c9bcb1d2462fd2a3013a6679666570a4800de6882de1156`), paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, 4 assets `assets/third_party/`. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `b39791e`; el código verificado permanece en `b39791e`. Detalle en «F6.1 ampliación — Gestión multiproyecto». Validación física Android pendiente.
-
-F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código `e646b260897b58208d2f049172cb80f41b2a3d02`, base `93d3bca`): CI oficial run `50552154843` `success` (job `155983443152` "Build, tests and APK", `BUILD SUCCESSFUL in 7m 58s`; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `Upload debug APK`); artefacto `LaserPlan-debug` ID `17335134847` (13.954.447 bytes, digest ZIP `sha256:6031d6f99750d6294ef6c1a89e39026051f824702756e4f8168567ba3deb3cb9`); APK `app-debug.apk` 14.651.354 bytes, SHA-256 `75613fabc46de95016ab0efc5a8b415927655ab8e95988da84f0c0693458dd91`, firma V2 Android Debug (certificado SHA-256 `35fcc15a4ac4f09c475c4c58a20ba2677ebb331b5d68784387f5f53a7d777c32`), paquete `com.personal.laserplan` v0.1.0 compileSdk 37/minSdk 26/targetSdk 36, 4 assets `assets/third_party/`, `unzip -t` correcto. El commit documental posterior que registra esta evidencia no fue probado por la ejecución CI de `e646b26`; el código verificado permanece en `e646b26`. Validación física Android pendiente.
-
-### F6.1 — Persistencia local versionada y ciclo de proyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
-
-- **Estado:** integrada y publicada en `raw-union-candidate` (commit
-  `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`, F2–F5.2.3)
-  desde el worktree limpio `/tmp/opencode/LaserPlan-f61-integration` (rama
-  `f6.1-integration`); `main` intacto en `820b082`; sin merge, tag ni release.
-  CI oficial run **`50525653810`** (`success`, job `155900594343` "Build, tests
-  and APK", 5m42s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
-  `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 18s`, `Upload debug APK`).
+- **Estado:** completada y cerrada; integrada en `main` (`837e247`) tras su
+  publicación histórica en la línea de desarrollo (código
+  `8f4d7f5a258ea40c099a60f98b96244efce13175`, base `0f1cb95`, F2–F5.2.3,
+  worktree histórico `f6.1-integration`); sin tags ni releases.
+  CI oficial histórica run **`50525653810`** (`success`, job `155900594343`
+  "Build, tests and APK", 5m42s; `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 18s`,
+  `Upload debug APK`); evidencia vigente de `main` en `Estado actual`.
   Verificación local no oficial previa: `:geometry` **349/349** pruebas (336
   previas + 13 persistencia), `:app` no-UI **272/272** (224 previas + 48 F6.1:
   26 repositorio + 22 ciclo) y compilación completa de UI Compose exit 0.
-  **Validación física Android pendiente; no se declara F6.1 cerrada.**
-- **Esquema v1 y DTOs (`:geometry/persistence`):** JSON estricto propio sin
+  **Validación física Android confirmada por el usuario.**
+- **Esquema v1 histórico y DTOs (`:geometry/persistence`; migrado a esquema
+  vigente v2 con niveles en F6.2):** JSON estricto propio sin
   dependencias nuevas, determinista, con `project{name, savedAtEpochMs,
   projectId, generation}` y arrays actuales `vertices`, `walls`, `openings`,
   `rooms` (incluye `number`), `circles`/`rectangles` (con `fill` opcional),
@@ -95,20 +114,21 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - **Riesgos/limitaciones:** fallback sin `ATOMIC_MOVE` sin atomicidad adicional;
   `fsync` de directorio best-effort; espera de cierre acotada (2 s) con tareas
   que continúan si se supera; ajustes de vista/zoom no persistidos; sin niveles/
-  materiales/mediciones BLE; validación física Android pendiente (CI oficial
-  base verificada en run `50525653810`, commit `8f4d7f5`).
+  materiales/mediciones BLE. Validación física Android confirmada por el
+  usuario; CI oficial base verificada en run `50525653810`, commit `8f4d7f5`;
+  evidencia vigente en `Estado actual`.
 
-### F6.1 ampliación — Gestión multiproyecto (2026-12-19, rama `f6.1-integration` hacia `raw-union-candidate`)
+### F6.1 ampliación — Gestión multiproyecto (2026-12-19, integrada en `main`, cerrada y validada físicamente)
 
-- **Estado:** implementada y publicada en `raw-union-candidate` (commit
-  `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`, base `8aeab1c`, F6.1) desde el
-  worktree limpio `/tmp/opencode/LaserPlan-f61-integration` (rama
-  `f6.1-integration`); `main` intacto en `820b082`; sin merge/tag/release.
-  CI oficial run **`50538117988`** (`success`, job `155939544059`, 6m58s;
-  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
-  `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`, `Upload debug APK`).
-  **Validación física Android pendiente; no se declara la ampliación
-  cerrada.** Verificación local no oficial previa: `:geometry` 349/349,
+- **Estado:** completada y cerrada; integrada en `main` (`837e247`) tras su
+  publicación histórica (código `b39791e4a5047b7ce69a0325ceb4f7013ee567f8`,
+  base `8aeab1c`, F6.1, worktree histórico `f6.1-integration`); sin tags ni
+  releases. CI oficial histórica run **`50538117988`** (`success`, job
+  `155939544059`, 6m58s; `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 6m 26s`,
+  `Upload debug APK`); evidencia vigente de `main` en `Estado actual`.
+  **Validación física Android confirmada por el usuario.** Verificación local
+  no oficial previa: `:geometry` 349/349,
   `:app` no-UI 297/297 (11 `ProjectLibraryTest`,
   33 `EditorProjectCycleTest`, 27 `ProjectRepositoryTest`, 2
   `ProjectWriteGuardTest`) y UI/Robolectric `editor.ui` 63/63 (incluidos
@@ -185,18 +205,20 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   el proyecto legado permanece en la raíz sin migración automática; límites F6.1
   heredados (fallback `REPLACE_EXISTING` sin atomicidad extra, `fsync` de
   directorio best-effort, espera de cierre acotada a 2 s, ajustes de vista/zoom
-  no persistidos); validación física Android pendiente.
+  no persistidos). Validación física Android confirmada por el usuario.
 
-### F6.2 — Gestión de niveles (2026-12-19, publicada y verificada en `raw-union-candidate`)
+### F6.2 — Gestión de niveles (2026-12-19, integrada en `main`, cerrada y validada físicamente)
 
-- **Estado:** implementada, auditada y publicada en `raw-union-candidate`
-  (commit de código `e646b260897b58208d2f049172cb80f41b2a3d02`, base `93d3bca`,
-  F6.1); `main` intacto en `820b082`; sin merge/tag/release. **CI oficial run
+- **Estado:** completada y cerrada; integrada en `main` (`837e247`) tras su
+  publicación histórica (código `e646b260897b58208d2f049172cb80f41b2a3d02`,
+  base `93d3bca`, F6.1); sin tags ni releases. **CI oficial histórica run
   `50552154843` `success`** (job `155983443152` "Build, tests and APK",
   `2026-12-19T23:11:18Z`–`23:19:54Z`; `:geometry:test`,
   `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`,
-  `BUILD SUCCESSFUL in 7m 58s`, `Upload debug APK`). **Validación física
-  Android pendiente; no se declara F6.2 cerrada físicamente.** Verificación
+  `BUILD SUCCESSFUL in 7m 58s`, `Upload debug APK`). **Evidencia CI oficial
+  vigente en `main`: run `50556242401` `success`, job `155996178757`,
+  artefacto `LaserPlan-debug` ID `17337168252` (detalle en `Estado actual`).
+  Validación física Android confirmada por el usuario; F6.2 cerrada.** Verificación
   local no oficial con Gradle offline: `:geometry:test` **362/362** pruebas
   (349 previas + 13 nuevas de niveles/aislamiento/persistencia),
   `:app:testDebugUnitTest` **371/371** (297 no-UI previas + 10 nuevas no-UI +
@@ -260,14 +282,14 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   registra esta evidencia no fue probado por la ejecución CI de `e646b26`; el
   código verificado permanece en `e646b26`.
 
-### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, `raw-union-candidate`, solo documentación, sin commit)
+### F6.0 — Auditoría y planificación arquitectónica (2026-12-19, completada y cerrada, documentación integrada en `main`)
 
-- **Estado:** completada como cambio documental en el árbol de trabajo de
-  `raw-union-candidate` sobre `0f1cb95`; `main` intacto en `820b082`; **sin
-  cambios de código de producción, dependencias, Gradle, compilaciones,
-  commit, push, merge, tag ni release**. Los cambios documentales quedan sin
-  commit; no se declara F6.0 verificada en CI (no hay cambios de código) ni
-  ninguna fase F6.1–F6.12 implementada.
+- **Estado:** completada y cerrada como cambio documental sobre `0f1cb95`,
+  posteriormente integrado en `main` (`837e247`) en el commit `8f4d7f5`
+  (comprobado por Git); no hubo cambios de código de producción,
+  dependencias, Gradle, compilaciones, tag ni release. En el cierre de F6.0
+  ninguna fase F6.1–F6.12 estaba implementada; posteriormente F6.1 y F6.2
+  quedaron completadas, publicadas, verificadas por CI y validadas físicamente.
 - **Auditoría de solo lectura:** revisados `AGENTS.md`,
   `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`, código de `:geometry` y
   `:app`, Gradle y Git. Base contrastada: rama `raw-union-candidate`, commit
@@ -286,8 +308,9 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   revisión existen; no hay persistencia, niveles, capas como catálogo,
   materiales, pilares, suelos, cubiertas, escaleras, mediciones persistentes
   ni exportación. El catálogo de navegación declara esas herramientas como
-  `PLANNED`. `EditorScreen.kt` (~3847 líneas) y `EditorViewModel.kt` (~2305)
-  concentran acoplamiento a vigilar en F6.3/F6.4.
+  `PLANNED`. En `837e247`, `EditorScreen.kt` (~4007 líneas) y
+  `EditorViewModel.kt` (~3463 líneas) concentran acoplamiento a vigilar en
+  F6.3/F6.4.
 - **Decisiones aprobadas e incorporadas al plan:**
   - F6 es el programa general F6.0–F6.12; la persistencia local y el ciclo de
     proyecto pasan a **F6.1**.
@@ -315,23 +338,24 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   exportación y §F6.12.2 de evaluación preliminar de mecanismos) y
   `docs/PROJECT_STATUS.md` (este registro). Sin cambios en código, tests,
   Gradle, assets, workflows ni `docs/THIRD_PARTY_NOTICES.md`.
-- **Riesgos abiertos:** elección de mecanismo de serialización y de
-  exportadores sin dependencia/justificada; migraciones de esquema;
+- **Riesgos abiertos en F6.0 (registro histórico):** elección de mecanismo de
+  serialización (resuelta en F6.1 con códec JSON estricto propio sin
+  dependencias) y de exportadores (pendiente en F6.12); migraciones de esquema;
   aislamiento por niveles; control del crecimiento de `when`/UI al añadir
   entidades; interoperabilidad real DXF/SVG/PDF; anclas huérfanas y precisión
   de `canonicalAnchorKey`; rendimiento en proyectos grandes (F5.4 sigue
   aplazada); revisión legal/R8 de JTS antes de Release. F5.2.3 está cerrada y
   validada físicamente por el usuario (2026-12-19). Detalle en
   `docs/PLAN_EDITOR_2D.md` §F6 y §5.
-- **Pendiente:** aprobación de inicio de F6.1; no hay implementación F6 en
-  esta tarea. Las referencias históricas a «F6» como persistencia local se
-  conservan como registro y equivalen a F6.1.
+- **Nota histórica:** al cierre de F6.0 quedaba pendiente la aprobación de
+  F6.1; posteriormente F6.1 y F6.2 se completaron y cerraron. Las referencias
+  históricas a «F6» como persistencia local equivalen a F6.1.
 
 ### F3 — Cierre técnico: splitWall, reverseWall, cotas F4 y Undo/Redo (2026-12-18, rama `raw-union-candidate`)
 
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (commit `540c1821c813fedd00590724bae4321262c70faf`, base `add1ae9`);
-  `main` intacto en `820b082`; sin merge, tag ni release. F0–F4 reconocidas
+  integrado en `main` (`837e247`); sin tags ni releases. F3 y F4 cerradas
   como completadas, incluida la validación física de F3.2 (división e
   inversión de eje de pared) reconocida por dirección el 2026-12-18; verificado
   en CI oficial run `50331995242` (`success`, `:geometry:test`,
@@ -438,7 +462,7 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - **Estado:** implementada, publicada en la rama `raw-union-candidate` (commit
   `db7d9e8e3450d82b262c7f6b42dbff746bd3d8fc`) y verificada en CI oficial run
   `50266693219` (`success`, `workflow_dispatch`, job `155038443835`, 7m41s).
-  `main` intacto en `820b082`; sin merge, tags ni releases. El commit
+  integrado en `main` (`837e247`); sin tags ni releases. El commit
   documental posterior que registra esta evidencia no fue probado por esa
   ejecución. F3 y F4 reconocidas como completadas por dirección (2026-12-18), incluida la validación física de F3.2.
 - **Modelo `:geometry`:**
@@ -562,7 +586,7 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 
 #### Corrección de regresión visual F5.1 (2026-12-18, rama `raw-union-candidate`, publicado)
 
-- **Estado:** implementado y publicado en la rama `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`); sin merge, tag ni release. Detectada en el APK oficial F5.0+F5.1 (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial run `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`; APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`). Validación funcional física en dispositivo confirmada por el usuario; no se confunde con mediciones de rendimiento ni pruebas específicas pendientes. `main` intacto en `820b082`; evidencia histórica CI/APK intacta.
+- **Estado:** implementado y publicado en la rama `raw-union-candidate` (commit `2012e64f0452323d87451f40bb16bb06a65d31cd`); sin merge, tag ni release. Detectada en el APK oficial F5.0+F5.1 (commit `263cd9acdb6220496fde0af3b103d9fa682be1da`; CI oficial run `50373253101` `success`; artefacto `LaserPlan-debug` ID `17261436413`; APK `app-debug.apk` 14.351.848 bytes, SHA-256 `63b3b68fff512a2a24796da75f17d197e8bfb3ecb413da93514eabf2417eac2f`). Validación funcional física en dispositivo confirmada por el usuario; no se confunde con la medición de rendimiento de F5.4 (aplazada) ni con seguimientos históricos no bloqueantes. Estado histórico de la rama candidata, hoy integrado en `main` (`837e247`); evidencia histórica CI/APK intacta.
 - **Defecto (síntomas, reproducidos por usuario y confirmados por captura):** barra inferior de categorías desplazada/centrada a media altura inferior con hueco hasta navegación del sistema; botón de rejilla resaltado en violeta pero sin cuadrícula apreciable; al seleccionar categorías no aparece menú contextual; lienzo vacío.
 - **Causa raíz comprobada:** en F5.1 `EditorScreen` cambió la ranura inferior de `.height(52.dp)` a `.heightIn(min = 52.dp)` pero mantuvo `Modifier.fillMaxSize()` en `EditorBottomBar` y `ActiveToolHud`. En `Column(fillMaxSize)` raíz, el hijo no ponderado se mide contra la altura máxima de la columna; `fillMaxSize()` ocupa toda esa altura, dejando el `Box` del Canvas `.weight(1f)` con altura 0, centrando los chips de 48 dp (`barTop=446.5` sobre `rootHeight=891.0` en prueba Robolectric w411dp-h891dp) y dejando el menú contextual con altura 0 (hijo del Box del Canvas); `drawGrid` se ejecuta sobre un Canvas de altura 0. Los estados `selectedCategory`/`openMenuCategory`/`contextMenuCategory`/`isNavigationChromeVisible` eran correctos y no se modificaron; `combinedClickable`/`selectable` sí ejecutan callbacks (barra superior de rejilla cambia estado), por lo que el fallo no estaba en la lógica de navegación.
 - **Corrección mínima (implementado):** en `EditorScreen.kt`, `EditorBottomBar` y `ActiveToolHud` reciben `Modifier.fillMaxWidth()` (altura wrap-content) dentro de la ranura `.heightIn(min = 52.dp)`, conservando el crecimiento por escalado de fuente. Nueva `app/.../editor/ui/EditorGridRenderPolicy.kt` con `EditorGridRenderPolicy.lines(viewport, gridMm, gridEnabled)` extraída de `drawGrid` para conservar exactamente la semántica original (histéresis de paso mínimo 24 px, paso en mm, rango) y permitir prueba JVM de que rejilla desactivada no genera líneas y activa sí. El motor RAW_UNION, Undo/Redo y la arquitectura no se modifican.
@@ -570,10 +594,10 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - **Verificación local (NO oficial):** antes de la corrección, revirtiendo temporalmente a `fillMaxSize`, `EditorF51RegressionTest` 5/5 falló con: `El Canvas debe conservar altura útil; altura=0.0` (2 casos), `Barra inferior debe estar en la zona inferior (barTop=446.5, rootHeight=891.0)`, `Failed to inject touch input` (herramienta/HUD), y barra no anclada con fontScale 1.5. Después de la corrección: `EditorF51RegressionTest` 5/5 correcto. Suite `:app:testDebugUnitTest` ejecutó 229 pruebas: 228 correctas y 1 fallo inicial en una aserción nueva de `EditorGridRenderPolicyTest` (exigía que todas las líneas estuvieran dentro de bounds; el algoritmo original también dibuja líneas fuera de bounds que el Canvas recorta); corregida la aserción, `EditorGridRenderPolicyTest` 3/3 correcto en ejecución dirigida. No se cambió código de producción tras la suite completa. Build local diagnóstico `:app:assembleDebug` correcto (`BUILD SUCCESSFUL in 5m 5s`): `app/build/outputs/apk/debug/app-debug.apk`, 14.368.232 bytes, SHA-256 `f8140310238e9e13c382d456b0545cc34bbe2f5008c86a167c3fcda8c50e05ce`; no es evidencia oficial ni se ha publicado.
 - **Verificación oficial CI y APK (2026-12-18):** CI run `50395239934` `success` (`workflow_dispatch` sobre `raw-union-candidate`, 2026-12-18T21:47:48Z–21:54:04Z; job `155483406238` "Build, tests and APK", 6m8s; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`, `BUILD SUCCESSFUL in 5m 39s`, `Upload debug APK`). URL: https://github.com/oeljulio/LaserPlan/actions/runs/50395239934 · Artefacto `LaserPlan-debug` ID `17270802885` (API 13.704.308 bytes, digest zip `sha256:47f2ca5351b9b60c897f44e131677f5142eeeb88333b238fa22c963d4bba3fac`, creado 2026-12-18T21:54:00Z, expira 2027-01-01T21:53:59Z, URL https://github.com/oeljulio/LaserPlan/actions/runs/50395239934/artifacts/17270802885). APK descargado `app-debug.apk` 14.368.232 bytes, SHA-256 `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`; `unzip -t` sin errores y 4 assets `assets/third_party/` presentes; `aapt2`: paquete `com.personal.laserplan`, versionCode 1, versionName 0.1.0, compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36; `apksigner verify`: APK Signature Scheme v2 correcto, firmante único `CN=Android Debug` (certificado SHA-256 `9680d8a5783a0fc91048f0ce9c97a13e44b1688b157382e40d717aab4d263b51`, RSA 2048).
 - **Auditoría independiente final previa al commit (Nemotron 3.5 Super VL 120B):** dictamen **APTO** sin bloqueantes; confirmó la causa raíz compartida, la preservación de navegación/accesibilidad/i18n/RAW_UNION-JTS/Undo-Redo/offline y la equivalencia semántica de `EditorGridRenderPolicy` con `drawGrid`. Observaciones no bloqueantes: vigilar la combinación Robolectric 4.12/API 37 y la dependencia del texto de descripción del Canvas en la prueba (la CI oficial Linux x86_64 pasó correctamente).
-- **Pendientes:** verificación física en dispositivo Android de la corrección por el usuario con el nuevo APK (barra anclada con 5 categorías, menú de cada categoría, rejilla con icono/estado y líneas en lienzo, semántica Role.Tab/selected, fontScale grande, rotación); TalkBack no es requisito. No se declara F5 completada hasta esa prueba física.
+- **Estado en ese corte histórico:** la verificación física en dispositivo Android quedaba pendiente en ese momento; posteriormente fue confirmada por el usuario con el APK oficial y F5.1 quedó cerrada. TalkBack no es requisito de aceptación.
 
-#### F5.0 — Medición y rendimiento (definido, sin dependencias nuevas; medición Android pendiente)
-- **Estado:** definido, no implementado como medición Android real. Escenario
+#### F5.0 — Medición y rendimiento (cerrada; sin dependencias nuevas; medición Android real de rendimiento en F5.4 aplazada)
+- **Estado:** cerrada (implementación, CI oficial y validación física confirmadas); la medición Android real de rendimiento (FPS/frame time/jank) corresponde a **F5.4, aplazada**, y no se declara cubierta. Escenario
   reproducible 200 paredes + 50 huecos basado en
   `geometry/src/test/kotlin/com/personal/laserplan/geometry/WallJoinModelIntegrationTest.kt`
   `buildLargeElements` (rejilla 10×9 de celdas 3000 mm, 111 vértices, 200
@@ -626,17 +650,18 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   compileSdkVersion 37, minSdkVersion 26, targetSdkVersion 36; firma Android
   Debug V2 (`CN=Android Debug`, certificado SHA-256
   `6c25abd9174928c1c529b0384555650b3a0080fda5e419a77d6f29045d009d87`).
-  No se declara F5.0 completada: la medición 60 FPS/Android real sigue
-  pendiente.
+  F5.0 cerrada; la medición Android real de 60 FPS/rendimiento corresponde a
+  **F5.4, aplazada**, y no se declara cubierta.
 
 ##### Optimización de rendimiento F5.0 (2026-12-19, rama `raw-union-candidate`, publicado)
 
 - **Estado:** implementada y publicada en la rama `raw-union-candidate`
   (commit `8a31feda04c343ac1bd2afc4c2fc5cd23714d7ce`, base `9cee7ff`); sin
-  merge, tag ni release. `main` intacto en `820b082`. CI oficial y APK Debug
-  verificados; validación funcional física en dispositivo confirmada por el
-  usuario. La medición Android real de rendimiento (FPS/frame time/jank) sigue
-  pendiente y no se declara F5.0 completada en rendimiento.
+  merge, tag ni release (estado histórico; hoy integrado en `main` `837e247`).
+  CI oficial y APK Debug verificados; validación funcional física en
+  dispositivo confirmada por el usuario. F5.0 cerrada; la medición Android real
+  de rendimiento (FPS/frame time/jank) corresponde a **F5.4, aplazada**, y no se
+  declara cubierta.
 - **Auditoría inicial y problemas demostrables:** en `EditorScreen` se
   recalculaban por frame filtros/ordenaciones/mapas de elementos, resoluciones
   de todas las cotas (incluida la previsualización exterior), estilos y estilos
@@ -720,9 +745,10 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   `44ace335bb6f6a64782666fa2ff2a27f7722874cf3146565e18b025d33f8d0af` (RSA
   2048). El commit documental posterior que registra esta evidencia no fue
   probado por la ejecución CI de `8a31fed`.
-- **Limitaciones y pendientes no bloqueantes:** no hay medición Android real de
-  frame time/FPS/jank ni build Release/R8; no se declara 60 FPS. Siguen sin
-  optimizar las asignaciones de `Path` por frame en paredes/habitaciones/
+- **Limitaciones y seguimientos históricos no bloqueantes de F5.0:** no hay
+  medición Android real de frame time/FPS/jank ni build Release/R8 (la medición
+  de rendimiento corresponde a **F5.4, aplazada**); no se declara 60 FPS.
+  Siguen sin optimizar las asignaciones de `Path` por frame en paredes/habitaciones/
   primitivas, el formateo de etiquetas de pared/cotas más allá de la caché de
   `TextMeasurer`, la recomposición de paneles de selección y del `EditorScreen`
   ante cada cambio de estado, el coste del bucle de intersecciones sobre el
@@ -732,17 +758,16 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   sin bloqueantes (observación no bloqueante: limpiar `vertexDragExcludedIds`
   también en `setMode`; inofensivo porque el siguiente `beginVertexDrag` lo
   reemplaza y no se usa con `dragVertexId` nulo). Validación funcional física
-  en dispositivo confirmada por el usuario; la medición Android real de
-  FPS/frame time/jank sigue pendiente y no se declara F5.0 cerrada en
-  rendimiento.
+  en dispositivo confirmada por el usuario; F5.0 cerrada. La medición Android
+  real de FPS/frame time/jank corresponde a **F5.4, aplazada**.
 
 #### F5.1 — Accesibilidad e internacionalización (publicado, verificado en CI y validado funcionalmente en dispositivo)
 - **Estado:** alcance F5.1 implementado en `:app`, publicado en
   `raw-union-candidate` (commit `263cd9a`, CI oficial `50373253101` `success`);
-  validación funcional física en dispositivo confirmada por el usuario. Las
-  pruebas específicas/mediciones pendientes se documentan aparte y no se
-  confunden con esa validación; `:geometry` no modificado; RAW_UNION, Undo/Redo
-  y arquitectura intactos.
+  validación funcional física en dispositivo confirmada por el usuario. Los
+  seguimientos históricos no bloqueantes (incluida la medición de rendimiento
+  de F5.4 aplazada) se documentan aparte y no se confunden con esa validación;
+  `:geometry` no modificado; RAW_UNION, Undo/Redo y arquitectura intactos.
 - **Archivos nuevos:** `EditorMessage.kt`, `ui/EditorAccessibility.kt`,
   `ui/EditorKeyboard.kt`, `ui/EditorText.kt`; tests nuevos
   `EditorMessageTest.kt`, `ui/EditorAccessibilityTest.kt`,
@@ -812,12 +837,13 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   inconsistencia documental conocida. Se corrigió antes de publicar el uso de
   `EditorAccessibility.MIN_TOUCH_TARGET_DP` y se aclaró la base 208->221.
 
-#### Pendientes reales de F5 (no bloqueantes, no declarados como completados)
-- Validación funcional física de F5.0/F5.1 confirmada por el usuario. Quedan
-  pendientes las pruebas específicas y mediciones que no equivalen a esa
-  validación: teclado físico (incluido foco del Canvas), contraste, escalado
-  de fuente y 60 FPS/medición Android real de FPS/frame time/jank;
-  dependencias de medición no añadidas. TalkBack no es requisito.
+#### Seguimientos históricos de F5 y F5.4 (fases cerradas; F5.4 aplazada)
+- F5.0, F5.1, F5.2.1, F5.2.2 y F5.2.3 están cerradas y con validación física
+  confirmada por el usuario. Las mediciones específicas de rendimiento Android
+  (60 FPS/frame time/jank) permanecen dentro de **F5.4 aplazada**; no se
+  declaran cubiertas ni se añadieron dependencias de medición. Las tareas
+  descartadas (háptica, RTL, idiomas adicionales y tareas de orientación) no
+  son pendientes; TalkBack no es requisito de aceptación.
 - F5.2.1 (GRID/SNAP/ORTO) y F5.2.2 (visibilidad de panel de propiedades)
   publicados en `raw-union-candidate` (commit `41625959de61c43467ae2e5d53fe0726548b7edc`, CI oficial `50472455910`
   `success`, artefacto APK ID `17303289722`, SHA-256 `317ac398deda30c156fc6d3a24a70582d61c0b7c7342528f23dac630688991ec`); validación
@@ -830,11 +856,12 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   SNAP independiente junto a ORTO; validación física en dispositivo confirmada
   por el usuario (2026-12-19; funcionamiento completo, TalkBack no es
   requisito). F5.2.3 cerrada y validada.
-- F5.2+ restante (gestión avanzada del bottom sheet fuera de los dos estados de
-  F5.2.3, háptica, teclado numérico propio/IME, orientación/estado transitorio,
-  RTL, corrección de contraste canvas) y F5.4 no implementados.
-- F5.4 render (caché por revisión, culling general, sin allocaciones, lupa)
-  pendiente.
+- F5.2+ descartado por decisión de producto (no pendiente): gestión
+  avanzada del bottom sheet fuera de los dos estados de F5.2.3, háptica,
+  teclado numérico propio/IME, orientación/estado transitorio, RTL y corrección
+  de contraste canvas.
+- F5.4 (caché por revisión, culling general, sin allocaciones, lupa) aplazada
+  hasta completar la aplicación; no implementada y no reabre F0–F5.2.3.
 - Riesgo documentado: `EditorErrorMessages.fromThrowable` mapea patrones de
   texto de excepciones en español; es frágil si cambian esos mensajes en
   `:geometry`.
@@ -846,11 +873,11 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   `success`; APK oficial `LaserPlan-debug` ID `17270802885`, SHA-256
   `6be9c1c44b7074dc5417d9bf71153ef810befc33326ada54602d7c4e5b4fd33c`):
   validación funcional física en dispositivo confirmada por el usuario; no se
-  confunde con pruebas específicas ni mediciones pendientes. `main` intacto en
-  `820b082`; sin merge, tag ni release.
-- F5.0/F5.1 publicados en `raw-union-candidate` (commit `263cd9a`; commit
-  documental posterior no probado por la ejecución CI de `263cd9a`); `main`
-  intacto en `820b082`; sin merge, tag ni release.
+  confunde con pruebas específicas ni mediciones pendientes. Estado histórico
+  de la rama candidata, hoy integrado en `main` (`837e247`); sin tags ni releases.
+- F5.0/F5.1 publicados históricamente en la línea hoy integrada en `main`
+  (commit `263cd9a`; commit documental posterior no probado por la ejecución CI
+  de `263cd9a`); sin tags ni releases.
 - Optimización de rendimiento F5.0 publicada en `raw-union-candidate`
   (commit `8a31fed`; CI oficial `50417964297` `success`; APK oficial
   `LaserPlan-debug` ID `17279199590`, SHA-256
@@ -862,8 +889,7 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 #### F5.2.1 — GRID, SNAP y ORTO (2026-12-19, `raw-union-candidate`, publicado)
 
 - **Estado:** implementado y publicado en `raw-union-candidate` (commit
-  `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`); `main` intacto en `820b082`; sin merge, tag ni
-  release. CI oficial run `50472455910` `success`; validación física en dispositivo
+  `41625959de61c43467ae2e5d53fe0726548b7edc`, base `b00bf89`); estado histórico de la rama candidata, hoy integrado en `main` (`837e247`); sin tags ni releases. CI oficial run `50472455910` `success`; validación física en dispositivo
   confirmada por el usuario (2026-12-19).
 - **Decisiones y cambios:**
   - `:geometry` incorpora `AngularConstraint` puro (sin Android ni tipos de
@@ -965,8 +991,7 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 
 - **Estado:** implementado y publicado en `raw-union-candidate` (commit
   `42fef1c2cd3cf44247b361a3e854a51de9a9c563`, base `ee8b8a3`; F5.2.1/F5.2.2
-  publicados en CI `50472455910`); `main` intacto en `820b082`; sin merge, tag
-  ni release. CI oficial run `50480854489` `success` y APK verificado;
+  publicados en CI `50472455910`); estado histórico de la rama candidata, hoy integrado en `main` (`837e247`); sin tags ni releases. CI oficial run `50480854489` `success` y APK verificado;
   validación física en dispositivo confirmada por el usuario (2026-12-19;
   funcionamiento completo). F5.2.3 cerrada y validada. Sin dependencias nuevas
   y sin cambios en `:geometry`/`SnapEngine`.
@@ -1158,9 +1183,9 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - **Estado:** implementado, publicado en la rama `raw-union-candidate`
   (commit `4d5c7b7f7ed3500390124b69db8b089d3032de96`) y verificado en CI oficial
   run `50143567761` (`success`, `workflow_dispatch`, job `154622074800`,
-  7m37s). Sin merge a `main`, tags ni releases. El commit documental posterior
-  que registra esta evidencia no fue probado por esa ejecución. `main`
-  permanece en `820b082`.
+  7m37s). En esa fecha sin merge a `main`, tags ni releases; posteriormente
+  integrado en `main` (`837e247`). El commit documental posterior que registra
+  esta evidencia no fue probado por esa ejecución.
 - **Alcance y decisiones:**
   1. Paredes → Lineal: primer toque fija el punto inicial; segundo toque crea
      inmediatamente la pared mediante `CreateWallBetweenUseCase` (transacción,
@@ -1551,9 +1576,9 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - **Estado:** implementado y verificado en CI oficial para el commit
   `1b6671520e6c207fb9a3771ba1e5a148ee847230` en la rama remota
   `f1-f2-candidate` (worktree `/tmp/opencode/LaserPlan-f1f2-candidate`),
-  basado en `820b082ed853d81a490bf42da162773f1af0a591`. **No fusionado a
-  `main`; sin tag ni release.** El WIP original y su copia de seguridad
-  permanecen intactos.
+  basado en el commit histórico de `main` previo a la integración en `837e247`.
+  **Integrado posteriormente en `main`; sin tags ni releases.** El WIP original
+  y su copia de seguridad permanecen intactos como registro histórico.
 - **Incluido (solo F1/F2):** KDoc de `FloorPlan.createWallBetween()` y
   `createWallBetweenDetailed()`, `FloorPlanF1ObservationsTest`,
   `WallElement.heightMm` y validación, `RoomElement.perimeterMm()`/
@@ -1589,12 +1614,12 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   `49548216101`; creada desde `f1-f2-candidate` HEAD documental
   `571b29981bf6c47ff40469c207de0d187f0aae45` (código F1/F2 verificado
   `1b6671520e6c207fb9a3771ba1e5a148ee847230`, CI F1/F2 `49507709796`
-  `success`). **CI oficial del workflow superada para `a89084c` y
-  `74d1a01`; no fusionado a `main`; sin tag ni release; no se declara
-  RAW_UNION verificada ni F3 cerrada porque quedan la validación física en
-  dispositivo Android real (el APK release de CI es unsigned) y la revisión
-  legal final de licencia/avisos.** El WIP original y la copia congelada
-  permanecen intactos.
+  `success`). **En esa fecha aún no integrado en `main` (hoy integrado en
+  `837e247`); sin tags ni releases.** Los requisitos de una futura Release
+  (validación física con APK Release firmado y revisión legal final de
+  licencia/avisos) siguen pendientes y se separan del cierre funcional de F3,
+  ya cerrada. El WIP original y la copia congelada permanecen intactos como
+  registro histórico.
 - **Dependencia y aislamiento:** JTS 1.20.0 en `gradle/libs.versions.toml` y
   `geometry/build.gradle.kts` (solo `:geometry`); tipos JTS encapsulados en
   `geometry/jts/JtsOverlayAdapter.kt` (`internal`), sin exposición a `:app`.
@@ -1824,9 +1849,10 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - **Nota de alcance:** el run `49598362757` verificó el commit `91bc4f6`; el
   commit documental posterior que registra esta evidencia no fue probado por
   esa ejecución.
-- **Estado real:** RAW_UNION candidato no fusionado a `main`; revisión legal
-  final y validación física en dispositivo Android real con APK Release firmado
-  pendientes; no se declara RAW_UNION verificada ni F3 cerrada.
+- **Estado histórico en ese corte:** RAW_UNION todavía no formaba parte de
+  `main` (hoy integrado en `837e247`); revisión legal final y validación física
+  en dispositivo Android real con APK Release firmado pendientes para una
+  futura Release. F3 está cerrada y este requisito de Release no la reabre.
 
 ## Corrección de insets Android 15 (2026-12-15, rama `raw-union-candidate`)
 - **Estado:** implementado y publicado en la rama `raw-union-candidate` en el
@@ -1856,8 +1882,8 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   `EditorViewModelTest` (2 casos: `SetCanvasSize` en cambio de orientación y
   reducción por insets con mapeo de toques y creación de pared). No se añadieron
   dependencias; las pruebas JVM existentes no cubren `WindowInsets` de Android,
-  por lo que la comprobación física en dispositivo Android 15 (HONOR) queda
-  pendiente para el usuario.
+  por lo que en el corte histórico del 15/12/2026 la comprobación física en
+  dispositivo Android 15 (HONOR) quedaba pendiente para el usuario.
 - **Auditoría:** Nemotron 3.5 Super VL 120B investigó la causa raíz, revisó el
   diff final y auditó el commit/CI sin bloqueantes: confirmó compatibilidad de
   imports/APIs con activity-compose 1.13.0 y Compose BOM 2026.12.00, ausencia
@@ -1884,8 +1910,9 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   `versionCode 1`, `versionName 0.1.0`, minSdk 26, targetSdk 36; firmado como
   Android Debug (certificado SHA-256
   `3d5faf5d87556d0ca7819c5e1598c88ed6adefe3091d24e99ad0aac16ff9f5ab`).
-  Pendiente la prueba física del usuario en HONOR Android 15; no se realizaron
-  pruebas físicas ni instalación en esta sesión.
+  En el corte histórico del 15/12/2026 quedaba pendiente la prueba física del
+  usuario en HONOR Android 15; no se realizaron pruebas físicas ni instalación
+  en esa sesión. No es un pendiente actual.
 - **Documentación:** `AGENTS.md` actualizado con la regla de integración
   edge-to-edge/insets.
 
@@ -1963,17 +1990,18 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   bloqueantes anotados: tolerancia estricta `JOIN_BOUNDARY_MATCH_MM` (1e-4 mm)
   en selección, inicio fuera de pantalla en zoom/pan extremo, y extensión L
   documentada en AGENTS (hecho).
-- **Pendiente:** prueba física del usuario en HONOR Android 15; no se declara
-  superada la validación en dispositivo. No fusionado a `main`, sin tags ni
-  releases.
+- **Pendiente histórico en el corte del 15/12/2026:** prueba física del
+  usuario en HONOR Android 15. En esa fecha aún no integrado en `main` (hoy
+  integrado en `837e247`), sin tags ni releases.
 
 ## Corrección de cuadro informativo y vértices huérfanos (2026-12-15, rama `raw-union-candidate`)
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (worktree `/tmp/opencode/LaserPlan-raw-union-candidate`) en el commit
   `cc562ccecd4526af736d980fa98eddfaeabca8e5`, verificado en CI oficial run
   `49657771609` (`success`). El commit documental posterior que registra esta
-  evidencia no fue probado por esa ejecución. **No fusionado a `main`; sin tag
-  ni release.** No se tocaron `main`, backups ni otros worktrees; no se
+  evidencia no fue probado por esa ejecución. **En esa fecha aún no integrado
+  en `main` (hoy integrado en `837e247`); sin tags ni releases.** No se tocó
+  `main`, backups ni otros worktrees; no se
   modificó geometría RAW_UNION, medidas ni identidades válidas.
 - **A. Borde superior del cuadro informativo inestable al dibujar rápido:**
   - **Causa raíz:** el `Text(draftLabel)` del panel inferior (`DraftPanel` en
@@ -2057,15 +2085,17 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   revisados sin tocar RAW_UNION/medidas/identidades; que el run `49657771609`
   corresponde al commit/rama/evento declarados y ejecutó las 4 tareas críticas
   sin fallos; y que el artefacto `LaserPlan-debug` ID `16935456563`, su digest,
-  el APK y las dos vías de descarga son coherentes. Pendiente la prueba física
-  en dispositivo Android; no fusionado a `main`, sin tags ni releases.
+  el APK y las dos vías de descarga son coherentes. En el corte histórico del
+  15/12/2026 quedaba pendiente la prueba física en dispositivo Android; en esa
+  fecha aún no integrado en `main` (hoy integrado en `837e247`), sin tags ni
+  releases.
 
 ## Corrección de uniones oblicuas RAW_UNION (2026-12-15, rama `raw-union-candidate`)
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (commit `e9368f9af56b61c171c5658c71b8f085b894cd7b`, push
-  `bc687a5..e9368f9`), **sin fusionar a `main`, sin tag ni release**; no se
-  tocaron `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni
-  otros worktrees. Solo cambia geometría derivada, pruebas y documentación; no
+  `bc687a5..e9368f9`), **en esa fecha sin fusionar a `main`, sin tags ni
+  releases** (hoy integrado en `837e247`); no se tocó `main` (commit histórico
+  previo a `837e247`), backups ni otros worktrees. Solo cambia geometría derivada, pruebas y documentación; no
   se modifican ejes, longitudes, espesores, alturas, IDs, habitaciones, huecos
   ni historial.
 - **Causa raíz:** `WallJoinGeometry.lCornerEndpointExtensions` solo extendía
@@ -2137,15 +2167,15 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   (ancho 150 < espesor 200 devolvía fallback) y se corrigió con la guardia
   iterativa y el test correspondiente. Revisión final de solo lectura del
   commit `e9368f9`, CI, artefacto y APK: **APTO**, sin defectos demostrados y
-  con evidencia coherente. Queda pendiente la validación física en dispositivo
-  Android.
+  con evidencia coherente. En el corte histórico del 15/12/2026 quedaba
+  pendiente la validación física en dispositivo Android.
 
 ## Corrección de unión de tres paredes en Y invertida (2026-12-16, rama `raw-union-candidate`)
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (commit `4b6181473d2d134d602f98f07b2bbedff1bf2c04`, push
-  `f986bad..4b61814`), **sin merge a `main`, tag ni release**; no se tocaron
-  `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros
-  worktrees. Solo cambia geometría derivada, adaptador JTS interno, pruebas y
+  `f986bad..4b61814`), **en esa fecha sin merge a `main`, tag ni release**
+  (hoy integrado en `837e247`); no se tocó `main` (commit histórico previo a
+  `837e247`), backups ni otros worktrees. Solo cambia geometría derivada, adaptador JTS interno, pruebas y
   documentación; no se modifican ejes, longitudes, espesores, alturas, IDs,
   habitaciones, huecos ni historial.
 - **Causa raíz:** `WallJoinResolver.cornerEndpointMiters` solo aplicaba ingletes
@@ -2251,16 +2281,16 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   estrictas; la limitación residual de rejilla gruesa fija es aceptable como
   modo opcional con fallback explícito. Se añadió la prueba de fallback
   determinista para ese caso residual.
-- **Pendiente:** prueba física en dispositivo Android; no fusionar a `main`, ni
-  tags/releases.
+- **Estado histórico de ese corte:** quedaba pendiente la prueba física en
+  dispositivo Android; en esa fecha no fusionar a `main`, ni tags/releases.
 
 ## Correcciones geométricas y topológicas A/B/C (2026-12-16, rama `raw-union-candidate`)
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (commit `fb81d32c1e3de02eb6129b71d0e8e7b6a76f171e`, push
   `5f17d70..fb81d32`), con auditoría Nemotron final **APTO** y CI oficial
-  `49815317194` `success`; **sin merge a `main`, tag ni release**; no se tocaron
-  `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni otros
-  worktrees.
+  `49815317194` `success`; **en esa fecha sin merge a `main`, tag ni release**
+  (hoy integrado en `837e247`); no se tocó `main` (commit histórico previo a
+  `837e247`), backups ni otros worktrees.
 - **A. Uniones de tres o más paredes sin mordiscos (solución general):**
   - **Causa raíz:** `WallJoinResolver.cornerEndpointMiters` solo resolvía
     vértices de dos paredes; en vértices de tres o más se unían perfiles con
@@ -2396,17 +2426,17 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   compileSdkVersion 37, targetSdk 36, minSdk 26; firmado como Android Debug
   (esquema v2); incluye los 4 assets `assets/third_party/` de licencias/avisos
   JTS 1.20.0.
-- **Pendiente:** prueba física en dispositivo Android; no fusionar a `main`, ni
-  tags/releases.
+- **Estado histórico de ese corte:** quedaba pendiente la prueba física en
+  dispositivo Android; en esa fecha no fusionar a `main`, ni tags/releases.
 
 ## Habitaciones por toque interior y Listados (2026-12-16, rama `raw-union-candidate`)
 - **Estado:** implementado y publicado en la rama `raw-union-candidate`
   (commit `04f21550a1d2ece0ac3ecbad6728061171c82c04`, push
   `6091e9c..04f2155`), con auditoría Nemotron **APTO** y CI oficial
   `49838108278` `success`; autorización expresa recibida únicamente para
-  commit/push en `raw-union-candidate`. **Sin merge a `main`, tag ni release**;
-  no se tocaron `main` (`820b082ed853d81a490bf42da162773f1af0a591`), backups ni
-  otros worktrees.
+  commit/push en la rama candidata. **En esa fecha sin merge a `main`, tag ni
+  release** (hoy integrado en `837e247`); no se tocó `main` (commit histórico
+  previo a `837e247`), backups ni otros worktrees.
 - **1. Creación por toque interior sobre cara topológica exacta:**
   - **Causa raíz:** `EditorViewModel.handleRoomTap` seleccionaba una pared por
     hit-test y `CreateRoomFromWallUseCase` usaba `LoopFinder` para inferir un
@@ -2506,10 +2536,12 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   borde en un vértice existente (caso extremo); (ii) `expandRoomAcrossDeletedWall`
   conserva `interiorPointOf` con respaldo para polígonos muy cóncavos (afecta
   solo a la ampliación al borrar pared, no a la creación por toque); (iii)
-  `RoomNaming.nextAvailableNumber` usa un bucle sin cota teórica; (iv) la
-  persistencia local F6 sigue pendiente; (v) validación física en dispositivo
-  y revisión legal de licencias JTS pendientes. No se consideró necesario
-  modificar código adicional tras el dictamen.
+  `RoomNaming.nextAvailableNumber` usa un bucle sin cota teórica; (iv) en ese
+  corte histórico la persistencia local F6 seguía pendiente (posteriormente
+  implementada como F6.1 y completada con niveles en F6.2); (v) la validación
+  física en dispositivo y la revisión legal de licencias JTS quedaban
+  pendientes para ese corte/Release. No se consideró necesario modificar código
+  adicional tras el dictamen.
 - **Verificación oficial CI (run `49838108278`):** `workflow_dispatch` sobre
   `raw-union-candidate` (2026-12-16T15:51:07Z–15:56:10Z), commit verificado
   `04f21550a1d2ece0ac3ecbad6728061171c82c04`, conclusión `success`, job
@@ -2529,9 +2561,11 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
   compileSdkVersion 37, targetSdk 36, minSdk 26; firmado como Android Debug
   (esquema v2); incluye los 4 assets `assets/third_party/` de licencias/avisos
   JTS 1.20.0.
-- **Pendiente:** persistencia local F6; prueba física en dispositivo Android;
-  validación futura de Release firmado según `docs/RELEASE_STRATEGY.md` y
-  autorización expresa. No fusionar a `main`, ni crear tags/releases.
+- **Estado histórico de ese corte:** persistencia local F6 y prueba física en
+  dispositivo Android pendientes en ese momento (F6.1/F6.2 se implementaron
+  después); validación futura de Release firmado según
+  `docs/RELEASE_STRATEGY.md` y autorización expresa. En esa fecha no fusionar a
+  `main`; posteriormente integrado en `837e247`; no crear tags/releases.
 
 ## Auditoría de arquitectura y navegación extensible (2026-12-16, rama `raw-union-candidate`, solo lectura)
 - **Estado:** auditoría de solo lectura y diseño; **sin implementar ni cambios
@@ -2799,7 +2833,7 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 
 ## Versiones configuradas
 - AGP 9.4.1.
-- compileSdk API 37.2 (Android 17), pendiente de validación CI.
+- compileSdk API 37.2 (Android 17), verificado en CI oficial.
 - Gradle Wrapper 9.6.0.
 - Kotlin 2.5.0.
 - Compose Compiler Plugin 2.5.0.
@@ -2808,7 +2842,8 @@ F6.2 (gestión de niveles) publicada en `raw-union-candidate` (commit de código
 - JDK 17.
 
 Compatibilidad de AGP, Gradle y Kotlin contrastada con
-documentación oficial. La compilación del proyecto aún está pendiente.
+documentación oficial. La compilación se verifica en CI oficial (ver
+`Estado actual` y `Evidencia CI`).
 
 ## Implementado
 - Directorio local nuevo.
@@ -2870,13 +2905,13 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - AGP 9.4.1 requiere Gradle 9.6.0 como mínimo.
 - Kotlin 2.5.0 es compatible con AGP 9.4.1 y Gradle 9.6.0.
 - Primer commit local verificado: 1283c95.
-- Los cambios actuales de API 37.2 todavía no se han publicado en el repositorio remoto.
+- API 37.2, dependencias y código actual están publicados y sincronizados en `origin/main` (`837e247`).
 - La ejecución CI 49108064149 fue satisfactoria.
 - El APK "LaserPlan-debug" se publicó como artefacto de CI.
 - El usuario confirmó la instalación y apertura del APK.
-- CI 49196597109 (Fase 7) generó y publicó el APK "LaserPlan-debug" (ID 16710138530) tras incluir :geometry:test. Los cambios de F0 aún no tienen ejecución CI.
+- CI 49196597109 (Fase 7) generó y publicó el APK "LaserPlan-debug" (ID 16710138530) tras incluir :geometry:test. F0 y las fases posteriores tienen ejecución CI oficial registrada en este documento.
 
-## Incidencias y correcciones en curso
+## Historial de incidencias y correcciones
 - Primera ejecución CI del proyecto nuevo: fallo en :app:checkDebugAarMetadata (run 49105244216).
 - Evidencia: seis dependencias Compose 1.13.1 requieren compileSdk API 37.1 o superior; CI compilaba con API 37.0.
 - Corrección aplicada: compileSdk API 37.2 y workflow actualizado.
@@ -2897,27 +2932,28 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Verificado en CI 49185841332 (commit bf3c6f1): la corrección de atomicidad y el test determinista de obsolescencia superan la suite completa. Fase 6.1.1 verificada.
 
 ## Pendiente
-- [RAW_UNION candidato] Código `a89084c` + verificación release `74d1a01` en rama `raw-union-candidate` sobre F1/F2 verificada (`571b299`/`1b66715`); CI `49541895703` y `49548216101` `success` (evidencia histórica: tests, lint debug/release, APK debug y release unsigned con R8, artefactos `LaserPlan-debug`/`LaserPlan-release`, avisos empaquetados). Desde 2026-12-15 el CI habitual solo ejecuta y publica Debug (cambios locales pendientes de CI oficial). **No fusionado a `main`; pendientes validación física en dispositivo Android real con APK release firmado y revisión legal final de licencia/avisos; no declarar RAW_UNION verificada/F3 cerrada.**
-- [Defectos físicos: L, selección y cuadro de borrador] Corregido y publicado en rama `raw-union-candidate` (commit `101b0a2`: extensión L hasta cara concurrente `lCornerEndpointExtensions`, resaltado de selección solo sobre frontera visible `boundarySegmentsForWall` sin fallback crudo, y cuadro de borrador anclado al inicio con recorte a canvas `DraftInfoLabelPlacement`) y verificado en CI oficial `49622373406` `success`; artefacto `LaserPlan-debug` ID `16918558503`, `app-debug.apk` SHA-256 `67d3fa7772329fe96550d128a83b96394f882d77ddc4e8d91d87ce1f0044273a`. Revisión Nemotron sin bloqueantes; pendiente prueba física del usuario en HONOR Android 15. No fusionado a `main`, sin tags ni releases.
-- [Insets Android 15] Corregido y publicado en rama `raw-union-candidate` (commit `8b2a86a`: `enableEdgeToEdge` con barras claras transparentes en `MainActivity`, `Modifier.safeDrawingPadding()` único en la raíz de `EditorScreen`, 4 pruebas de orientación/redimensionado y área útil) y verificado en CI oficial `49604602165` `success`; artefacto `LaserPlan-debug` ID `16909214891`, `app-debug.apk` SHA-256 `13c39eca085cb82d0b3fba47cd91fa1498a02309ff092420647db8ad2686c117`. Revisión Nemotron sin bloqueantes; pendiente prueba física del usuario en HONOR Android 15. No fusionado a `main`, sin tags ni releases.
-- [Estrategia APK Debug y primera Release] Implementado en rama `raw-union-candidate` (commit `91bc4f6`) y verificado en CI oficial `49598362757` `success`: workflow habitual solo Debug, firma Release condicional sin keystore/secretos, `.gitignore` de almacenes y `docs/RELEASE_STRATEGY.md`; artefacto `LaserPlan-debug` ID `16907798214`. Pendientes de primera Release: generar keystore fuera de CI, revalidar R8/JTS, verificar licencias/avisos, APK Release firmado en dispositivo real y autorización expresa. No fusionado a `main` ni creados tags/releases.
-- [F1/F2 candidato aislado] Verificado en CI 49507709796 (`success`, commit `1b66715`, rama `f1-f2-candidate`): `:geometry:test`, `:app:testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto `LaserPlan-debug` ID 16863656630. No fusionado a `main`; pendiente decisión de merge/publicación.
-- [F1] Verificado en CI 49372566366 (commit 46d06ed): 183 pruebas :geometry, 71 :app, lintDebug y assembleDebug correctos; artefacto LaserPlan-debug publicado (ID 16800223280).
-1. Corregir cualquier incompatibilidad detectada en la siguiente ejecución CI.
-   - [Fase 7] Verificado en CI 49196597109: 125 pruebas de :geometry y 40 de :app correctas, lint y APK publicados. Iteraciones fallidas previas: 49193228264, 49193664409, 49194214618, 49195768416 y 49196208882 (compilación y expectativas de test), todas corregidas.
-   - [Fase 7] Pendientes funcionales históricos (posteriormente cubiertos en F1–F5 o planificados en F6): arrastre directo de vértices en el lienzo (hoy edición numérica), simbología de puertas/ventanas (F6.5), cotas editables (F4), deshacer/rehacer (F0/F3), persistencia local (F6.1) y ajuste de uniones entre espesores distintos (RAW_UNION/F3).
-   - Verificado en CI 49185841332: corrección de atomicidad commit/publicación y test determinista de obsolescencia correctos.
-2. [VERIFICADO EN CI 49185841332] Primitivas geométricas y pruebas en :geometry (Point2D, Segment, Point2DTest, SegmentTest) correctas.
-3. [CORREGIDO DEFINITIVAMENTE LOCAL TRAS AUDITORÍA COMPLETA] Fase 6.1: Transacciones con optimistic locking atómico, updateMetadata() restringido, validación técnica integrada, rollback automático en fallo (markFailed cierra transacción), protección topológica por interfaz, reutilización de ID rechazada (49 pruebas GeometryModelTest + 8 ConcurrencyTest + 12 EncapsulationTest + 17 ValidationTest + 10 Point2DTest + 8 SegmentTest + 6 BoundingBoxTest = 110 total). Verificado en CI 49185841332.
-4. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.2: Vértices y paredes con identidad, espesor, caras LEFT/RIGHT.
-5. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.3: Habitaciones y topología (RoomElement y ciclo cerrado); createRectangle() implementado en F1 (árbol de trabajo).
-6. [PENDIENTE] Fase 6.4: Caras y encuentros (esquinas, T, cruz, divisiones, mergeVertices) — planificado en F3.
-7. [CUBIERTO PARCIALMENTE POR FASE 7] Fase 6.5: Aberturas (puertas, ventanas, pasos, huecos personalizados); simbología pendiente.
-8. [PENDIENTE] Fase 6.6: Cotas vinculadas y BLE — cotas planificadas en F4.
-9. [EN CURSO] Editor 2D: Fase 7 implementada y reestructurada en F0; F0–F5.2.3 publicadas; continúa con el programa F6.0–F6.12 según `docs/PLAN_EDITOR_2D.md` (F6.0 planificación completada sin commit; F6.1–F6.12 pendientes).
-10. Incorporar persistencia local versionada y ciclo de proyecto (F6.1), con DTOs/versionado propios independientes del dominio y evolutivos con F6.2–F6.12 sin anticipar entidades inexistentes.
-11. Integrar medición BLE desacoplada en F6.10, cuando niveles y mediciones estén preparados.
-12. Desarrollar exportación técnica desde el modelo DXF (prioritario), SVG y PDF vectorial en F6.12; preparar datos para futuro 3D sin implementarlo.
+- **F6.3–F6.12:** pendientes de implementación según dependencias y contratos
+  de `docs/PLAN_EDITOR_2D.md` §F6; **siguiente fase: F6.3** (extensión de
+  entidades, capas y materiales). F6.0, F6.1 y F6.2 están completadas y
+  cerradas; F3, F4 y F5.2.3 no están pendientes y no se reabren.
+- **F5.4:** aplazada hasta completar la aplicación (caché por revisión,
+  culling general, sin allocaciones y lupa). No se reabren fases cerradas
+  F0–F5.2.3. Las tareas descartadas (háptica, RTL, idiomas adicionales y
+  tareas de orientación) no son pendientes ni se reintroducen; TalkBack no es
+  requisito de aceptación.
+- **Primera Release:** firma definitiva (keystore fuera de CI), revalidación
+  R8/JTS, revisión legal final de licencias/avisos EDL-1.0/EPL-2.0,
+  actualización de versión, APK Release firmado y validación física en
+  dispositivo real; requiere autorización expresa. Esta actualización no
+  autoriza preparar ni publicar una Release.
+- **Seguimientos no bloqueantes:** los registrados históricamente en las
+  secciones F3/F4/F5/F6 (p. ej. pruebas UI Compose instrumentadas y precisión
+  de offsets en `canonicalAnchorKey`) permanecen como notas de seguimiento sin
+  reabrir fases cerradas.
+- **Evidencia histórica resuelta:** RAW_UNION, F1/F2, F3, F4, F5.0–F5.2.3,
+  F6.0, F6.1 y F6.2 están integrados/publicados/verificados según corresponda;
+  sus evidencias CI/APK se conservan en las secciones fechadas y en
+  `## Evidencia CI`.
 
 ## Evidencia CI
 - Ejecución inicial: 49105244216.
@@ -2936,3 +2972,4 @@ documentación oficial. La compilación del proyecto aún está pendiente.
 - Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
 - CI 49299871956 (commit `5bc6721`, F0): satisfactoria; `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16760021565, 12.686.020 bytes) y descargado para comprobación.
 - CI 49372566366 (commit `46d06ed`, F1): satisfactoria; `:geometry:test` (183), `testDebugUnitTest` (71), `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16800223280, 12.770.121 bytes) y descargado para comprobación.
+- **CI oficial vigente (2026-12-20, `main`):** commit `837e2470487fb304c014456cd284545fa37cedf6`, run `50556242401`, `success`, job `155996178757` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`; artefacto `LaserPlan-debug` ID `17337168252`, ZIP 13.954.446 bytes, SHA-256 `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`, expiración 2027-01-03. F6.1 y F6.2 tienen validación física confirmada por el usuario; esta evidencia CI no es validación física.
