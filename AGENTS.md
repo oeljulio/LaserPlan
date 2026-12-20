@@ -670,19 +670,19 @@ compatible con AGP y Compose Compiler.
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
 ## Estado de fases reconocido (actualizado 2026-12-20)
-- **Estado vigente:** `main` = `837e2470487fb304c014456cd284545fa37cedf6`
+- **Estado vigente:** `main` = `28f644220f6006528fc98fdeab3a96778cded4f2`
   (sincronizada con `origin/main`; evidencia CI oficial y validaciones
   físicas en `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada
   hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y F6.2
   completadas, publicadas en `main`, verificadas por CI oficial y validadas
-  físicamente por el usuario; **F6.3 implementada en el árbol de trabajo de
-  `main` (sin commit/push por restricción de autorización), con verificación
-  local diagnóstica y pendiente de CI oficial y validación física**;
-  F6.4–F6.12 pendientes según dependencias. No se reabren fases cerradas. Evidencia CI oficial
-  vigente: run `50556242401` (`success`, job `155996178757`, commit
-  `837e2470487fb304c014456cd284545fa37cedf6`; `:geometry:test`,
-  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`; artefacto
-  `LaserPlan-debug` ID `17337168252`); detalle de ZIP, SHA-256 y expiración en
+  físicamente por el usuario; **F6.3 publicada en `main` y verificada por CI
+  oficial (run `50651701726`, job `156294505469`, APK `LaserPlan-debug`
+  ID `17376643415`), pendiente únicamente de validación física del usuario;
+  no se declara cerrada hasta esa validación**; F6.4–F6.12 pendientes según
+  dependencias. No se reabren fases cerradas. Evidencia CI oficial vigente:
+  run `50651701726` (`success`, commit `28f644220f6006528fc98fdeab3a96778cded4f2`;
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`,
+  `:app:assembleDebug`); detalle de ZIP, SHA-256 y expiración en
   `docs/PROJECT_STATUS.md`. Las secciones fechadas y las referencias a
   `raw-union-candidate`, `f1-f2-candidate` o `f6.1-integration` son registro
   histórico de la línea ya integrada en `main`.
@@ -860,9 +860,10 @@ compatible con AGP y Compose Compiler.
   proyecto y gestión multiproyecto) completada, publicada en `main`,
   verificada por CI oficial y validada físicamente por el usuario**; **F6.2
   (gestión de niveles) completada, publicada en `main`, verificada por CI
-  oficial y validada físicamente por el usuario**; **F6.3–F6.12 pendientes de
-  implementación según dependencias, siendo F6.3 la siguiente fase**. Las
-  referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
+  oficial y validada físicamente por el usuario**; **F6.3 publicada en `main`
+  y verificada por CI oficial, pendiente de validación física del usuario
+  (no cerrada); F6.4–F6.12 pendientes de implementación según dependencias**.
+  Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
   en `docs/PLAN_EDITOR_2D.md` §F6.
 
@@ -1167,10 +1168,18 @@ compatible con AGP y Compose Compiler.
   Evidencia vigente de `main` y validación física del usuario en
   `docs/PROJECT_STATUS.md`.
 
-## Capas y materiales (F6.3, implementado en el árbol de trabajo de `main`)
-- **Estado:** implementado en código y pruebas sobre `main` sin commit/push ni
-  publicación (pendiente de autorización expresa y CI oficial); F6.3 no se
-  declara cerrada hasta CI verde, APK verificado y validación física.
+## Capas y materiales (F6.3, publicada en `main`, pendiente de validación física)
+- **Estado:** publicada en `main` en el commit
+  `28f644220f6006528fc98fdeab3a96778cded4f2`, verificada por CI oficial
+  (run `50651701726`, `success`, job `156294505469` "Build, tests and APK",
+  `BUILD SUCCESSFUL in 5m 52s`; `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`;
+  artefacto `LaserPlan-debug` ID `17376643415`, ZIP 14.077.753 bytes SHA-256
+  `411e6f07aaa59bb57fddaf1d5c3674b5930eef48cfea4c9efb52b4931ed861d1`;
+  APK `app-debug.apk` 14.797.090 bytes SHA-256
+  `82e7564a3de515a163f886ff5667dcd7c03e57c909b6d474a27739888b3ac398`).
+  F6.3 **no se declara cerrada** hasta la validación física del usuario con el
+  APK oficial. Sin tags ni releases; detalle en `docs/PROJECT_STATUS.md`.
 - **Capas:** catálogo propio en `GeometryModel` (`LayerId`, `LayerElement`,
   `LayerPlan`) con identidad estable, nombre, `visible`, `locked`, `colorArgb`
   de 32 bits, `lineWidthMm` positivo y `printEnabled`. La capa predeterminada
