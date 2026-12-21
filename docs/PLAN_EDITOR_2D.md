@@ -16,9 +16,10 @@
 > (cerrada); F6.5.1.1 completada y cerrada**: publicada en `main`
 > (`bc46f4d`), verificada por CI oficial (run `50859480057`, artefacto
 > `LaserPlan-debug` ID `17463114597`) y validada físicamente por el usuario;
-> **F6.5.1.2 implementada localmente** sobre `main` (`cec2521`), pendiente de
-> publicación, CI oficial/APK y validación física; F6.5–F6.12 pendientes según
-> dependencias.
+> **F6.5.1.2 comprometida localmente** sobre `main` (`cec2521`) en `b7d7526`
+> y auditada como APTO para publicar con observaciones menores no bloqueantes,
+> pendiente de push, CI oficial/APK y validación física; F6.5–F6.12 pendientes
+> según dependencias.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el desarrollo de F6.5.1.2 en §9.
@@ -830,9 +831,10 @@ una mano.
 > Debug verificado y validada físicamente por el usuario (cerrada); F6.5.1.1
 > completada y cerrada**: publicada en `main` (`bc46f4d`), verificada por CI
 > oficial (run `50859480057`, APK `LaserPlan-debug` ID `17463114597`) y
-> validada físicamente por el usuario; **F6.5.1.2 implementada localmente**
-> (puertas batientes configurables, esquema v5), pendiente de publicación,
-> CI oficial/APK y validación física; F6.5–F6.12 pendientes según
+> validada físicamente por el usuario; **F6.5.1.2 comprometida localmente**
+> (`b7d7526`, puertas batientes configurables, esquema v5) y auditada APTO con
+> observaciones menores no bloqueantes, pendiente de push, CI oficial/APK y
+> validación física; F6.5–F6.12 pendientes según
 > dependencias. **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en
 > §8 (T1–T7) y F6.5.1.2 en §9. `main` actual =
@@ -1028,11 +1030,13 @@ una mano.
 > usuario confirmada; F6.5.1.1 cerrada.** El commit documental `cec2521` no está
 > probado por la ejecución CI de `bc46f4d`.
 
-#### F6.5.1.2 — Puertas batientes configurables (2026-12-21; implementación local pendiente de publicación y validación física)
+#### F6.5.1.2 — Puertas batientes configurables (2026-12-21; auditoría APTO, pendiente de CI y validación física)
 
-> **Estado (2026-12-21):** implementación local sobre `main` (`cec2521`), sin
-> commit, push, merge, tag, release, ramas ni worktrees nuevos. **Pendiente de
-> publicación, CI oficial/APK y validación física del usuario; no cerrada.**
+> **Estado (2026-12-21):** comprometida localmente sobre `main` (`cec2521`) en
+> el commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sin push, merge, tag,
+> release, ramas ni worktrees nuevos. **Auditada como APTO para publicar con
+> observaciones menores no bloqueantes; pendiente de push, CI oficial/APK y
+> validación física del usuario; no cerrada.**
 >
 > **Contrato aprobado e implementado:**
 > - `DoorConfig(hinge: DoorHinge {START, END}, swing: DoorSwing {LEFT, RIGHT})`
@@ -1062,6 +1066,17 @@ una mano.
 > `:app:assembleDebug` correcto (APK Debug local 15.569.813 bytes). Nuevas:
 > `DoorConfigTest` (9), `PlanPersistenceV5Test` (6), `EditorF6512Test` (6),
 > `EditorF6512UiTest` (1), `F6512ProjectPersistenceTest` (2).
+>
+> **Auditoría independiente (Nemotron 3.5 Super VL 120B, solo lectura):**
+> dictamen final **APTO para publicar**, sin bloqueantes ni importantes;
+> IMP-1/IMP-2/IMP-3/IMP-4 (capa bloqueada en casos de uso,
+> `splitWall`/`extendWall` y `DoorConfig`, `SetOpeningFrameDepthUseCase`) se
+> contrastaron con el código como falsos positivos. Observaciones menores no
+> bloqueantes conservadas como deuda: mensaje de estado al pulsar la opción ya
+> seleccionada; KDoc «esquema v3» obsoleto en `PlanPersistence.encode`
+> (preexistente); cobertura vertical en `reverseWall`, `splitWall`/`extendWall`
+> con `hinge=START`, autosave con puerta no-default y oráculo parcialmente
+> correlacionado en `DoorConfigTest`.
 >
 > **Limitaciones/deuda:** solo puerta batiente de una hoja; doble hoja,
 > corredera, plegable, vaivén, marco de puerta, etiquetas, alféizar,
@@ -1384,7 +1399,7 @@ fuente de verdad.
 | **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Completada, publicada en `main` (`28f6442`), CI oficial `50651701726` `success`, APK `17376643415` verificado y validada físicamente por el usuario (cerrada).** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; contrato de extensión; JTS encapsulado; pruebas 374+380 y lint/assemble en CI. |
 | **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría y recortar/alargar/desfase; primitivas de dibujo avanzadas permanecen `PLANNED`. | F6.3 | **Completada, publicada en `main` (`16dbec5`), CI oficial `50679102587` `success`, APK `17387054014` verificado y validación física del usuario confirmada (cerrada).** Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; `RectangleElement` solo transformaciones representables; snap/hit/selección integrados; accesibilidad y pruebas de regresión (389+387 locales y CI oficial). |
-| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 implementada localmente** (puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), pendiente de publicación/CI/APK/validación física. **Resto de F6.5 sin iniciar.** Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
+| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 comprometida localmente** (`b7d7526`; puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), auditada **APTO** con observaciones menores no bloqueantes, pendiente de push/CI/APK/validación física. **Resto de F6.5 sin iniciar.** Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
 | **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | Pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
 | **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | Suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
 | **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | Cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |

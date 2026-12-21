@@ -5,8 +5,10 @@
   (`docs: registrar evidencias CI y APK de F6.5.1.1`), publicada en
   `origin/main` el 2026-12-21; la implementación de F6.5.1.1 es el commit
   `bc46f4ddca1ccc664cbf8cffe0941d816b510899`. Sin tags ni releases.
-  **F6.5.1.2 está implementada localmente sobre `main` (`cec2521`) sin commit,
-  push ni publicación.** Las referencias a `raw-union-candidate`,
+  **F6.5.1.2 está comprometida localmente sobre `main` (`cec2521`) en el
+  commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, auditada como APTO para
+  publicar con observaciones menores no bloqueantes, y pendiente de push, CI
+  oficial/APK y validación física.** Las referencias a `raw-union-candidate`,
   `f1-f2-candidate`, `f6.1-integration` y estados anteriores en secciones
   fechadas son registro histórico de la línea ya integrada en `main`.
 - **Estado de fases:** F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la
@@ -20,9 +22,10 @@
   (cerrada)**; **F6.5.1.1 completada y cerrada**: publicada en `main`
   (`bc46f4d`), verificada por CI oficial (run `50859480057`, APK
   `LaserPlan-debug` ID `17463114597`) y validada físicamente por el usuario;
-  **F6.5.1.2 implementada localmente** (puertas batientes de una hoja con
-  bisagra y giro configurables, `DoorConfig`, esquema v5), pendiente de
-  publicación, CI oficial/APK y validación física; F6.5–F6.12 pendientes según
+  **F6.5.1.2 comprometida localmente y auditada como APTO para publicar con
+  observaciones menores no bloqueantes** (puertas batientes de una hoja con
+  bisagra y giro configurables, `DoorConfig`, esquema v5), pendiente de push,
+  CI oficial/APK y validación física; F6.5–F6.12 pendientes según
   dependencias. La **especificación gráfica arquitectónica 2D** está
   actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones
   D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0), el diseño F6.5.1.1 T1–T7 (§8) y el
@@ -50,7 +53,10 @@
   transaccionales con Undo/Redo, controles accesibles en propiedades Completo
   solo para puertas y pruebas JVM/Compose/Robolectric. Sin modificar
   RAW_UNION/WallCutGeometry/cotas; sin dependencias ni módulos nuevos.
-  Detalle en la sección «F6.5.1.2 — Puertas batientes configurables».
+  Commit local `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`; auditoría
+  independiente Nemotron **APTO para publicar** con observaciones menores no
+  bloqueantes. Detalle en la sección «F6.5.1.2 — Puertas batientes
+  configurables».
 - **Evidencia CI oficial vigente (F6.5.1.1):** commit de implementación
   `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (documental `cec2521`), GitHub
   Actions run **`50859480057`**, conclusión **`success`** (`createdAt`
@@ -112,8 +118,9 @@
   Android por el usuario; las validaciones físicas de F3.2, F5.0, F5.1,
   F5.2.1 y F5.2.2/F5.2.3 se conservan en sus secciones fechadas. TalkBack no
   es requisito de aceptación.
-- **Pendientes reales:** **F6.5.1.2 implementada localmente, pendiente de
-  publicación, CI oficial/APK y validación física**; resto de F6.5–F6.12
+- **Pendientes reales:** **F6.5.1.2 comprometida localmente (`b7d7526`) y
+  auditada APTO con observaciones menores no bloqueantes, pendiente de push,
+  CI oficial/APK y validación física**; resto de F6.5–F6.12
   pendiente; F5.4 aplazada y requisitos de una futura Release (firma
   definitiva, revalidación R8/JTS, revisión legal y APK Release firmado con
   validación física). No hay pendientes funcionales de F3, F4, F6.0, F6.1,
@@ -357,12 +364,14 @@
   verificado; **F6.5.1.1 cerrada**. Resto de F6.5 pendiente; F6.5.1.2 abordada
   como subfase siguiente en implementación local.
 
-### F6.5.1.2 — Puertas batientes configurables (2026-12-21; implementación local pendiente de publicación y validación física)
+### F6.5.1.2 — Puertas batientes configurables (2026-12-21; auditoría APTO, pendiente de CI y validación física)
 
-- **Estado:** implementación local sobre `main` (`cec2521`) sin commit, push,
-  merge, tag, release, ramas ni worktrees nuevos; **pendiente de publicación,
-  CI oficial/APK y validación física del usuario; F6.5.1.2 no se declara
-  cerrada**. Sin dependencias ni módulos nuevos.
+- **Estado:** comprometida localmente sobre `main` (`cec2521`) en el commit
+  `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sin push, merge, tag, release,
+  ramas ni worktrees nuevos; **auditada como APTO para publicar con
+  observaciones menores no bloqueantes; pendiente de push, CI oficial/APK y
+  validación física del usuario; F6.5.1.2 no se declara cerrada**. Sin
+  dependencias ni módulos nuevos.
 - **Contrato implementado:**
   - `DoorConfig(hinge: DoorHinge {START, END}, swing: DoorSwing {LEFT, RIGHT})`
     en `WallOpeningElement`; obligatorio en `DOOR` y prohibido (`null`) en
@@ -414,12 +423,24 @@
   `OpeningSymbolGeometryTest`, persistencia v3/v4/niveles/capas y pruebas de
   proyecto al esquema v5. No sustituyen CI oficial, APK `LaserPlan-debug` ni
   validación física.
+- **Auditoría independiente (Nemotron 3.5 Super VL 120B, solo lectura):**
+  dictamen final **APTO para publicar**, sin bloqueantes ni importantes; los
+  hallazgos importantes propuestos (capa bloqueada en casos de uso,
+  `splitWall`/`extendWall` y `DoorConfig`, capa bloqueada en
+  `SetOpeningFrameDepthUseCase`) se contrastaron con el código como falsos
+  positivos. Observaciones menores no bloqueantes conservadas como deuda:
+  mensaje de estado impreciso al pulsar la opción de bisagra/giro ya
+  seleccionada; KDoc obsoleto «esquema v3» en `PlanPersistence.encode`
+  (preexistente); huecos de cobertura (pared vertical en `reverseWall`,
+  `splitWall`/`extendWall` con `hinge=START`, recuperación de autosave con
+  puerta no-default y riesgo parcial de oráculo correlacionado en
+  `DoorConfigTest`); registro documental del dictamen en el commit documental.
 - **Limitaciones y deuda técnica:** solo puerta batiente de una hoja; quedan
   fuera doble hoja, corredera, plegable, vaivén, marco de puerta, etiquetas,
   alféizar, divisiones/correderas de ventana, listado de puertas/ventanas,
   creación de `PASSAGE` en UI y ampliación de hit a hoja/arco. El esquema v5
-  no es legible por builds anteriores; sin auditoría independiente ni CI
-  oficial de esta subfase todavía.
+  no es legible por builds anteriores; CI oficial y validación física
+  pendientes.
 
 ### F6.3 — Capas y materiales arquitectónicos (2026-12-20, cerrada y validada físicamente)
 
@@ -3416,8 +3437,9 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   de `docs/PLAN_EDITOR_2D.md` §F6; **F6.5.1.1 completada y cerrada**
   (`main` documental `cec2521`, implementación `bc46f4d`, CI oficial
   `50859480057`, APK `LaserPlan-debug` ID `17463114597`, validación física
-  confirmada); **F6.5.1.2 implementada localmente, pendiente de publicación,
-  CI oficial/APK y validación física; F6.5 no cerrada**. F6.0, F6.1, F6.2,
+  confirmada); **F6.5.1.2 comprometida localmente (`b7d7526`) y auditada APTO
+  con observaciones menores no bloqueantes, pendiente de push, CI oficial/APK
+  y validación física; F6.5 no cerrada**. F6.0, F6.1, F6.2,
   F6.3, F6.4 y F6.5.1.1 están completadas y cerradas; F3, F4 y F5.2.3 no están
   pendientes y no se reabren.
 - **Especificación gráfica arquitectónica 2D:**
@@ -3447,8 +3469,9 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   D-B1/D-L1/D-H1/D-H2/D-E1/D-V1, el diseño técnico F6.5.1.1 T1–T7 en §8
   (Etapa A) y F6.5.1.2 en §9. **F6.5.1.1 está cerrada** (`main` documental
   `cec2521`, implementación `bc46f4d`, CI oficial `50859480057`, validación
-  física confirmada). **F6.5.1.2 está implementada localmente y pendiente de
-  publicación/CI/validación física.** Las evidencias CI/APK se conservan en
+  física confirmada). **F6.5.1.2 está comprometida localmente (`b7d7526`) y
+  auditada APTO con observaciones menores no bloqueantes, pendiente de
+  push/CI/validación física.** Las evidencias CI/APK se conservan en
   las secciones fechadas y en `## Evidencia CI`.
 
 ## Evidencia CI

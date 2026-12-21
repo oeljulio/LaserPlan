@@ -685,9 +685,10 @@ compatible con AGP y Compose Compiler.
   **F6.5.1.1 completada y cerrada**: implementación publicada en `main`
   (`bc46f4d`), verificada por CI oficial (run `50859480057`, job
   `156977188611`, APK `LaserPlan-debug` ID `17463114597`) y validada
-  físicamente por el usuario; **F6.5.1.2 implementada localmente**
+  físicamente por el usuario; **F6.5.1.2 comprometida localmente en `b7d7526`
+  y auditada como APTO para publicar con observaciones menores no bloqueantes**
   (puertas batientes de una hoja con bisagra y giro configurables, esquema
-  v5), pendiente de publicación, CI oficial/APK y validación física; F6.5–F6.12
+  v5), pendiente de push, CI oficial/APK y validación física; F6.5–F6.12
   pendientes según dependencias, con **especificación gráfica arquitectónica 2D
   actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`** (F6.5.1.1 §8 con
   T1–T7 y F6.5.1.2 en §9); F6.5 no cerrada. No se reabren fases cerradas.
@@ -881,8 +882,9 @@ compatible con AGP y Compose Compiler.
   en §8 (T1–T7) y el desarrollo de F6.5.1.2 en §9; **F6.5.1.1 completada y
   cerrada** (publicada en `main` `bc46f4d`, CI oficial run `50859480057`, APK
   `LaserPlan-debug` ID `17463114597` y validación física del usuario);
-  **F6.5.1.2 implementada localmente** sobre `main` (`cec2521`), pendiente de
-  publicación, CI oficial/APK y validación física; resto de F6.5 sin iniciar**.
+  **F6.5.1.2 comprometida localmente** (`b7d7526`, sobre `cec2521`) y auditada
+  como APTO para publicar con observaciones menores no bloqueantes, pendiente
+  de push, CI oficial/APK y validación física; resto de F6.5 sin iniciar**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
   en `docs/PLAN_EDITOR_2D.md` §F6.
@@ -1442,11 +1444,12 @@ compatible con AGP y Compose Compiler.
   documental posterior `cec2521` no está probado por la ejecución CI de
   `bc46f4d`.
 
-## Implementación local de F6.5.1.2 — Puertas batientes configurables (2026-12-21; pendiente de publicación y validación física)
-- **Estado:** implementación local sobre `main` (`cec2521`) sin commit, push,
-  merge, tag, release, ramas ni worktrees nuevos. **Pendiente de publicación,
-  CI oficial/APK y validación física del usuario; F6.5.1.2 no se declara
-  cerrada.**
+## Implementación local de F6.5.1.2 — Puertas batientes configurables (2026-12-21; auditoría APTO, pendiente de CI y validación física)
+- **Estado:** comprometida localmente sobre `main` (`cec2521`) en el commit
+  `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sin push, merge, tag, release,
+  ramas ni worktrees nuevos. **Auditada como APTO para publicar con
+  observaciones menores no bloqueantes; pendiente de push, CI oficial/APK y
+  validación física del usuario; F6.5.1.2 no se declara cerrada.**
 - **Modelo y contrato:** `DoorConfig(hinge: DoorHinge {START, END}, swing:
   DoorSwing {LEFT, RIGHT})` en `WallOpeningElement`; obligatorio en `DOOR` y
   prohibido (`null`) en `WINDOW`/`PASSAGE`. `DoorConfig.DEFAULT = START/LEFT`
@@ -1481,6 +1484,18 @@ compatible con AGP y Compose Compiler.
   horizontal/vertical/diagonal, invariancia física en `reverseWall` y simetría,
   transformaciones, validación/rechazo atómico, capas bloqueadas, round-trip
   v5, migraciones v1→v5, Undo/Redo, persistencia y UI Compose/Robolectric.
+- **Auditoría independiente (Nemotron 3.5 Super VL 120B, solo lectura):**
+  dictamen final **APTO para publicar**, sin bloqueantes ni importantes; los
+  hallazgos importantes propuestos (capa bloqueada en casos de uso,
+  `splitWall`/`extendWall` y `DoorConfig`, capa bloqueada en
+  `SetOpeningFrameDepthUseCase`) se contrastaron con el código como falsos
+  positivos. Se conservan como deuda no bloqueante las observaciones menores:
+  mensaje de estado impreciso al pulsar la opción de bisagra/giro ya
+  seleccionada; KDoc obsoleto «esquema v3» en `PlanPersistence.encode`
+  (preexistente); huecos de cobertura (pared vertical en `reverseWall`,
+  `splitWall`/`extendWall` con `hinge=START`, recuperación de autosave con
+  puerta no-default y riesgo parcial de oráculo correlacionado en
+  `DoorConfigTest`); y registro documental del dictamen.
 - **Limitaciones y deuda técnica:** solo puerta batiente de una hoja;
   doble hoja, corredera, plegable, vaivén, marco de puerta, etiquetas,
   alféizar, divisiones/correderas de ventana, listado de puertas/ventanas,
