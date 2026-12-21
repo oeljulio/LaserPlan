@@ -310,7 +310,7 @@ class ProjectRepositoryTest {
         repo.save("Proyecto", snapshot)
         val original = storage.read(ProjectRepository.MAIN_FILE_NAME)!!
         val text = String(original, Charsets.UTF_8)
-            .replace("\"schemaVersion\":4", "\"schemaVersion\":99")
+            .replace("\"schemaVersion\":5", "\"schemaVersion\":99")
         val futureBytes = text.toByteArray(Charsets.UTF_8)
         storage.writeAtomic(ProjectRepository.MAIN_FILE_NAME, futureBytes)
 
@@ -331,7 +331,7 @@ class ProjectRepositoryTest {
         now = 2000L
         repo.save("B", snapshotB)
         val mainText = String(storage.read(ProjectRepository.MAIN_FILE_NAME)!!, Charsets.UTF_8)
-            .replace("\"schemaVersion\":4", "\"schemaVersion\":99")
+            .replace("\"schemaVersion\":5", "\"schemaVersion\":99")
         storage.writeAtomic(ProjectRepository.MAIN_FILE_NAME, mainText.toByteArray(Charsets.UTF_8))
 
         val loaded = repo.load() as ProjectLoadResult.Success

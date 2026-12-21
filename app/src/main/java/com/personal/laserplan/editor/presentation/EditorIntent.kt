@@ -9,6 +9,8 @@ import com.personal.laserplan.editor.navigation.ContextActionId
 import com.personal.laserplan.editor.navigation.EditorToolId
 import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionOrientation
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.LayerId
@@ -71,6 +73,10 @@ sealed interface EditorIntent {
     data object CancelWindowCreation : EditorIntent
     /** F6.5.1.1: edita la profundidad de marco de una ventana existente. */
     data class SetOpeningFrameDepth(val mm: Double) : EditorIntent
+    /** F6.5.1.2: edita la jamba de bisagra de una puerta batiente. */
+    data class SetOpeningDoorHinge(val hinge: DoorHinge) : EditorIntent
+    /** F6.5.1.2: edita el sentido de giro de una puerta batiente. */
+    data class SetOpeningDoorSwing(val swing: DoorSwing) : EditorIntent
     data object FlipOpeningFace : EditorIntent
     data class SetCircleRadius(val mm: Double) : EditorIntent
     data class SetCircleCenter(val xMm: Double, val yMm: Double) : EditorIntent

@@ -18,9 +18,9 @@ import com.personal.laserplan.geometry.MaterialId
  *
  * ### Formato
  *
- * JSON estricto con versión de esquema 4:
+ * JSON estricto con versión de esquema 5:
  * - format: "laserplan-plan" (identificador fijo)
- * - schemaVersion: 4
+ * - schemaVersion: 5
  * - project: metadatos del proyecto
  * - levels: catálogo de niveles (identidad, nombre, elevación, altura, orden)
  * - layers: catálogo de capas (identidad, nombre, visibilidad, bloqueo, color, grosor, impresión)
@@ -31,14 +31,16 @@ import com.personal.laserplan.geometry.MaterialId
  * defecto; los documentos v2 se migran a v3 creando la capa predeterminada y
  * sintetizando capas para los `layerId` existentes sin reasignar `null`; los
  * documentos v3 se migran a v4 añadiendo `frameDepthMm: null` a los huecos
- * existentes (las ventanas existentes conservan el símbolo simplificado).
+ * existentes (las ventanas existentes conservan el símbolo simplificado); los
+ * documentos v4 se migran a v5 añadiendo `doorHinge`/`doorSwing` con
+ * `START`/`LEFT` a las puertas existentes y `null` a ventanas y pasos.
  */
 object PlanPersistence {
 
     /**
      * Versión actual del esquema de persistencia.
      */
-    const val CURRENT_SCHEMA_VERSION: Int = 4
+    const val CURRENT_SCHEMA_VERSION: Int = 5
 
     /**
      * Identificador del formato.

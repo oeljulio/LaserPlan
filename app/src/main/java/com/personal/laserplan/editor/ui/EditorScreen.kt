@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -132,6 +133,8 @@ import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionResolution
 import com.personal.laserplan.geometry.DimensionResolutionStatus
 import com.personal.laserplan.geometry.DimensionResolver
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.ElementStylePolicy
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
@@ -3181,6 +3184,55 @@ private fun OpeningPanel(
                 }
             }
         }
+        val doorConfig = opening.doorConfig
+        if (opening.type == OpeningType.DOOR && doorConfig != null) {
+            if (PropertyField.OPENING_DOOR_HINGE in fields) {
+                OpeningChoiceGroup(
+                    label = stringResource(R.string.field_door_hinge),
+                    options = listOf(
+                        OpeningChoiceOption(
+                            label = stringResource(R.string.door_hinge_start),
+                            description = stringResource(R.string.door_hinge_start_description),
+                            selected = doorConfig.hinge == DoorHinge.START,
+                            onClick = {
+                                onIntent(EditorIntent.SetOpeningDoorHinge(DoorHinge.START))
+                            }
+                        ),
+                        OpeningChoiceOption(
+                            label = stringResource(R.string.door_hinge_end),
+                            description = stringResource(R.string.door_hinge_end_description),
+                            selected = doorConfig.hinge == DoorHinge.END,
+                            onClick = {
+                                onIntent(EditorIntent.SetOpeningDoorHinge(DoorHinge.END))
+                            }
+                        )
+                    )
+                )
+            }
+            if (PropertyField.OPENING_DOOR_SWING in fields) {
+                OpeningChoiceGroup(
+                    label = stringResource(R.string.field_door_swing),
+                    options = listOf(
+                        OpeningChoiceOption(
+                            label = stringResource(R.string.door_swing_left),
+                            description = stringResource(R.string.door_swing_left_description),
+                            selected = doorConfig.swing == DoorSwing.LEFT,
+                            onClick = {
+                                onIntent(EditorIntent.SetOpeningDoorSwing(DoorSwing.LEFT))
+                            }
+                        ),
+                        OpeningChoiceOption(
+                            label = stringResource(R.string.door_swing_right),
+                            description = stringResource(R.string.door_swing_right_description),
+                            selected = doorConfig.swing == DoorSwing.RIGHT,
+                            onClick = {
+                                onIntent(EditorIntent.SetOpeningDoorSwing(DoorSwing.RIGHT))
+                            }
+                        )
+                    )
+                )
+            }
+        }
         if (PropertyField.OPENING_FRAME_DEPTH in fields &&
             opening.type == OpeningType.WINDOW
         ) {
@@ -3209,6 +3261,80 @@ private fun OpeningPanel(
                 )
             ) {
                 Text(stringResource(R.string.opening_flip_face))
+            }
+        }
+    }
+}
+
+private data class OpeningChoiceOption(
+    val label: String,
+    val description: String,
+    val selected: Boolean,
+    val onClick: () -> Unit
+)
+
+/**
+ * F6.5.1.2: grupo exclusivo accesible de opciones para parámetros de puerta
+ * (bisagra/giro). Cada opción es un objetivo táctil de 48 dp con rol
+ * RadioButton y estado seleccionado.
+ */
+@Composable
+private fun OpeningChoiceGroup(
+    label: String,
+    options: List<OpeningChoiceOption>
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            for (option in options) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                        .widthIn(min = EditorAccessibility.MIN_TOUCH_TARGET_DP.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(
+                            if (option.selected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                Color.Transparent
+                            },
+                            RoundedCornerShape(8.dp)
+                        )
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = option.description
+                            selected = option.selected
+                        }
+                        .selectable(
+                            selected = option.selected,
+                            role = Role.RadioButton,
+                            onClick = option.onClick
+                        )
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = option.label,
+                        fontSize = 11.sp,
+                        fontWeight = if (option.selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (option.selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        }
+                    )
+                }
             }
         }
     }

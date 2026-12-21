@@ -436,7 +436,8 @@ class LayerMaterialDomainTest {
                 100.0,
                 200.0,
                 WallFace.LEFT,
-                Segment(Point2D(0.0, 0.0), Point2D(100.0, 0.0))
+                Segment(Point2D(0.0, 0.0), Point2D(100.0, 0.0)),
+                doorConfig = DoorConfig.DEFAULT
             ),
             RoomElement(
                 GeometryId.generate(),

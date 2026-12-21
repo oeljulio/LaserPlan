@@ -103,17 +103,36 @@ object OpeningSymbolResolver {
         val n = PlanGeometry.leftNormal(wall)
         return when (opening.type) {
             OpeningType.DOOR -> {
-                val start = opening.placement.start
+                val config = requireNotNull(opening.doorConfig) {
+                    "La puerta ${opening.id} no tiene DoorConfig"
+                }
                 val width = opening.widthMm
-                val pivot = PlanGeometry.facePoint(wall, start, WallFace.LEFT)
+                val hingeAtStart = config.hinge == DoorHinge.START
+                val swingSign = if (config.swing == DoorSwing.LEFT) 1.0 else -1.0
+                val hingePoint = if (hingeAtStart) {
+                    opening.placement.start
+                } else {
+                    opening.placement.end
+                }
+                // Pivote en la cara de la pared del lado de giro, sobre la
+                // jamba de la bisagra (marco local u inicio→fin, n izquierda).
+                val pivot = Point2D(
+                    hingePoint.x + n.x * (wall.thicknessMm / 2.0) * swingSign,
+                    hingePoint.y + n.y * (wall.thicknessMm / 2.0) * swingSign
+                )
+                // La hoja cerrada recorre la cara hacia la jamba opuesta; la
+                // hoja abierta es perpendicular hacia el lado de giro.
+                val closedDir = if (hingeAtStart) u else Point2D(-u.x, -u.y)
+                val sideDir = Point2D(n.x * swingSign, n.y * swingSign)
                 val closedEnd = Point2D(
-                    pivot.x + u.x * width,
-                    pivot.y + u.y * width
+                    pivot.x + closedDir.x * width,
+                    pivot.y + closedDir.y * width
                 )
                 val openEnd = Point2D(
-                    pivot.x + n.x * width,
-                    pivot.y + n.y * width
+                    pivot.x + sideDir.x * width,
+                    pivot.y + sideDir.y * width
                 )
+                val cross = closedDir.x * sideDir.y - closedDir.y * sideDir.x
                 DoorSymbolGeometry(
                     openingId = opening.id,
                     wallId = wall.id,
@@ -125,7 +144,7 @@ object OpeningSymbolResolver {
                         radiusMm = width,
                         startPoint = closedEnd,
                         endPoint = openEnd,
-                        counterClockwise = true
+                        counterClockwise = cross > 0.0
                     )
                 )
             }

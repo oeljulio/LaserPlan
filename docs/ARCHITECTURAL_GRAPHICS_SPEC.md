@@ -5,31 +5,36 @@
 > las **decisiones arquitectónicas aprobadas D-B1/D-L1/D-H1/D-H2/D-E1/D-V1**
 > (§6.0) y las **decisiones técnicas aprobadas T1–T7** (§8.10). **Etapa A
 > cerrada en diseño** el 2026-12-20; posteriormente el usuario autorizó su
-> implementación y **F6.5.1.1 está implementada y publicada en `main`
-> (`bc46f4ddca1ccc664cbf8cffe0941d816b510899`) el 2026-12-21**, tras corregir
-> la auditoría NO APTO (B-1 frontera visible recortada, I-1 relleno fallback,
-> I-2 diálogo real de ventana y seguimientos) y cerrar la reauditoría con
-> observaciones menores no bloqueantes; **CI oficial run `50859480057`
-> `success`, job `156977188611`, APK `LaserPlan-debug` ID `17463114597`
-> verificado**, **pendiente de validación física del usuario**; no se declara
-> cerrada ni inicia el resto de F6.5. Los contratos de §8 permanecen vigentes
-> sin cambios de alcance; el commit documental posterior que registra esta
-> evidencia no está probado por dicha ejecución CI.
+> implementación y **F6.5.1.1 está completada y cerrada**: publicada en `main`
+> (`bc46f4ddca1ccc664cbf8cffe0941d816b510899`, commit documental de evidencias
+> `cec2521`) el 2026-12-21, tras corregir la auditoría NO APTO (B-1 frontera
+> visible recortada, I-1 relleno fallback, I-2 diálogo real de ventana y
+> seguimientos) y cerrar la reauditoría con observaciones menores no
+> bloqueantes; **CI oficial run `50859480057` `success`, job `156977188611`,
+> APK `LaserPlan-debug` ID `17463114597` verificado y validación física del
+> usuario confirmada**. Los contratos de §8 permanecen vigentes sin cambios de
+> alcance; el commit documental `cec2521` no está probado por dicha ejecución
+> CI. **F6.5.1.2 está implementada localmente** sobre `main` (`cec2521`) el
+> 2026-12-21 (puertas batientes configurables con `DoorConfig`, esquema v5;
+> ver §9), pendiente de publicación, CI oficial/APK y validación física; F6.5
+> no se declara cerrada. Los cambios documentales previos se conservan.
 > **Nomenclatura definitiva:** `F6.5.1.1` (primer corte de `F6.5.1`;
-> `F6.5 → F6.5.1 → F6.5.1.1`). Las menciones históricas a «F6.5.1» en otros
-> documentos se refieren a esta misma línea; no se usa `F6.5.1.1.1`.
-> **Base de partida:** `main` en `91f179f9d02f73356d93b0ac45a10e5b587c2ecd`
-> (F6.4 cerrada y validada físicamente por el usuario); los cambios
-> documentales previos se conservan y la implementación local no está
-> publicada.
+> `F6.5 → F6.5.1 → F6.5.1.1`) y `F6.5.1.2` (segundo corte de `F6.5.1`). Las
+> menciones históricas a «F6.5.1» en otros documentos se refieren a esta misma
+> línea; no se usa `F6.5.1.1.1`.
+> **Base de partida histórica:** `main` en
+> `91f179f9d02f73356d93b0ac45a10e5b587c2ecd` (F6.4 cerrada y validada
+> físicamente por el usuario); el estado vigente es `main` documental `cec2521`
+> con implementación F6.5.1.1 en `bc46f4d` y F6.5.1.2 local sin publicar.
 > **Leyenda de estado:** `[HECHO]` comportamiento actual verificado en código;
 > `[FUTURO]` contrato derivado/diseño para F6.5 o fases posteriores, no
 > implementado; `[C]` convención arquitectónica consolidada (referencias en
 > §7); `[LP]` propuesta propia de LaserPlan sujeta a revisión; `[DECISIÓN
 > APROBADA D-xx]` acuerdo arquitectónico vigente de §6.0; `[DECISIÓN
-> APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado localmente
-> en este corte y verificados en CI oficial (run `50859480057`); validación
-> física del usuario pendiente.
+> APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado, verificado
+> en CI oficial (run `50859480057`) y validado físicamente por el usuario;
+> `[HECHO LOCALMENTE F6.5.1.2]` implementación local pendiente de publicación y
+> validación física.
 > LaserPlan no declara conformidad certificada con ninguna norma.
 
 ## 1. Objetivo y alcance
@@ -193,7 +198,8 @@ revisión; `[HECHO]` implementado hoy; `[FUTURO]` contrato no implementado;
 `[DECISIÓN APROBADA D-xx]` acuerdo arquitectónico vigente (§6.0);
 `[DECISIÓN APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado y
 publicado en `main` (`bc46f4d`, 2026-12-21), verificado en CI oficial (run
-`50859480057`) y pendiente de validación física del usuario.
+`50859480057`) y validado físicamente por el usuario; `[HECHO LOCALMENTE
+F6.5.1.2]` implementación local pendiente de publicación y validación física.
 
 ### 3.1 Jerarquía de grosores, tipos de línea y orden de dibujo
 
@@ -230,7 +236,7 @@ esos tokens están definidos y aprobados en §8.2 (T1):
 | `PREVIEW` | 0,25 mm | Discontinua | Borradores y previsualizaciones (estado de interacción) |
 
 `[HECHO]` En la implementación publicada de F6.5.1.1 (2026-12-21, CI oficial
-verde; validación física pendiente) el render de `:app` aplica `GraphicStyleResolver` y esta
+verde y validación física confirmada; F6.5.1.1 cerrada) el render de `:app` aplica `GraphicStyleResolver` y esta
 tabla de tokens para los roles arquitectónicos: poché/trama y contorno recortado
 de pared, símbolos de huecos, habitaciones, rejilla, etiquetas, grips,
 selección/previsualización y fallback. `GraphicStyleResolver` y `ScreenMetrics`
@@ -343,16 +349,16 @@ posterior). Los colores de capa/material del usuario prevalecen según §2.1:
   dibuja por defecto. La **línea de ubicación de paredes** (centro/cara
   izquierda/cara derecha) es una decisión de diseño posterior y no se
   implementa ni queda fijada en esta especificación.
-- **Huecos en pared `[HECHO]`:** actualmente se dibuja solo el trazo del
-  `placement` sobre la pared (`drawOpenings`); el relleno y la silueta **no se
-  interrumpen**. La selección de pared y `HitTester.hitWall` usan la geometría
-  RAW_UNION existente.
+- **Huecos en pared `[HECHO]`:** desde F6.5.1.1 el hueco interrumpe relleno y
+  silueta mediante la vista derivada de recorte (§3.3.1); la máscara de vacío y
+  la rejilla se componen en el orden contractual. La selección de pared y
+  `HitTester.hitWall` consumen la frontera recortada atribuida.
 
 #### 3.3.1 Recorte derivado de huecos `[HECHO LOCALMENTE F6.5.1.1]` (contrato F6.5)
 
-Implementado en F6.5.1.1 (2026-12-21, CI oficial verde; validación física
-pendiente) como **vista derivada** en `:geometry` puro, con caché por
-revisión+ámbito. El contrato se mantiene y debe cumplir:
+Implementado en F6.5.1.1 (2026-12-21, CI oficial verde y validación física
+confirmada; F6.5.1.1 cerrada) como **vista derivada** en `:geometry` puro, con
+caché por revisión+ámbito. El contrato se mantiene y debe cumplir:
 
 - **Entrada y huella:** consume `WallJoinGeometry` y los huecos efectivamente
   visibles según la decisión aprobada **D-H2** (§6.4); los huecos solapados o
@@ -447,8 +453,9 @@ conservando la posición física); `CadTransformPlan` invierte `referenceFace` a
 reflejar la pared en simetría.
 
 `[HECHO LOCALMENTE F6.5.1.1]` Contrato de símbolo con la decisión aprobada
-**D-B1** (§6.1) implementado localmente en el primer corte (la configuración
-editable de puertas y tipologías adicionales permanece fuera de alcance):
+**D-B1** (§6.1) del primer corte (cerrado y validado físicamente; la
+configuración editable de bisagra/giro se incorporó en F6.5.1.2 según el
+siguiente bloque, y las tipologías adicionales permanecen fuera de alcance):
 
 - **Marco geométrico canónico:** para una pared, `u = PlanGeometry.direction(wall)`
   (start→end) y `n = PlanGeometry.leftNormal(wall)` (normal izquierda, cara
@@ -500,6 +507,32 @@ editable de puertas y tipologías adicionales permanece fuera de alcance):
   arco y legible; requiere parámetros futuros no incluidos en el primer corte;
   si no hay etiqueta no se dibuja texto; el ancho se consulta en
   propiedades/listado, no como texto permanente sobre el símbolo.
+
+`[HECHO LOCALMENTE F6.5.1.2]` Configuración editable de puerta batiente de una
+hoja (implementación local 2026-12-21, pendiente de publicación y validación
+física; contrato detallado en §9):
+
+- **Modelo:** `WallOpeningElement.doorConfig: DoorConfig?` con
+  `DoorHinge {START, END}` y `DoorSwing {LEFT, RIGHT}`; obligatoria en `DOOR` y
+  prohibida (`null`) en `WINDOW`/`PASSAGE`. Puertas nuevas usan
+  `DoorConfig.DEFAULT = START/LEFT`, que reproduce exactamente el símbolo D-B1.
+- **Geometría:** bisagra en la jamba `START` o `END`; giro hacia `LEFT` o
+  `RIGHT` en el marco local (`u` inicio→fin, `LEFT` = normal izquierda). El
+  pivote se sitúa en la cara de pared del lado de giro sobre la jamba de
+  bisagra; la hoja cerrada recorre esa cara hacia la jamba opuesta, la hoja
+  abierta es perpendicular hacia el lado de giro y el arco es un cuarto de
+  círculo de radio `widthMm` con sentido derivado del cruce de vectores. Roles,
+  estilo y `referenceFace` independiente se conservan.
+- **Transformaciones:** `reverseWall` intercambia bisagra y giro conservando
+  físicamente pivote, hoja y arco; la simetría de pared conserva la bisagra e
+  invierte el giro; mover, girar, copiar, dividir, recortar y alargar conservan
+  configuración y posición física. `FlipOpeningFace` solo invierte
+  `referenceFace` y no altera el símbolo.
+- **UI y persistencia:** controles accesibles de bisagra y giro en propiedades
+  Completo solo para puertas; esquema v5 con `doorHinge`/`doorSwing` y
+  migración v4→v5 (`START`/`LEFT` en puertas existentes, `null` en ventanas y
+  pasos). Doble hoja, corredera, plegable, vaivén, marco de puerta, etiquetas,
+  alféizar, divisiones de ventana y listado siguen pendientes.
 
 ### 3.5 Ventanas
 
@@ -831,14 +864,16 @@ modelo con formato F4.
   fallback, capa oculta/bloqueada, selección múltiple); validación física en
   dispositivo cuando aplique. Sin evidencia de capturas como única prueba.
 
-### 5.1 Primer corte F6.5.1.1: diseño técnico aprobado e implementación local
+### 5.1 Primer corte F6.5.1.1: cerrado y validado físicamente; F6.5.1.2 local
 
 > **Estado (2026-12-21):** las decisiones arquitectónicas de §6.0 y las
-> decisiones técnicas T1–T7 de §8.10 están **aprobadas** e **implementadas
-> localmente en el árbol de trabajo** sobre `main` (`91f179f`), sin
-> commit/push. **Sin CI oficial ni validación física; F6.5.1.1 no se declara
-> cerrada y el resto de F6.5 no se inicia.** Este documento no autoriza por sí
-> solo publicación, tags ni releases.
+> decisiones técnicas T1–T7 de §8.10 están **aprobadas, implementadas y
+> publicadas en `main` (`bc46f4d`)**, verificadas en CI oficial (run
+> `50859480057`, APK `LaserPlan-debug` ID `17463114597`) y **validadas
+> físicamente por el usuario; F6.5.1.1 cerrada**. **F6.5.1.2 está implementada
+> localmente** sobre `main` (`cec2521`), pendiente de publicación, CI
+> oficial/APK y validación física (§9). El resto de F6.5 no se inicia. Este
+> documento no autoriza por sí solo publicación, tags ni releases.
 
 Alcance delimitado en §8.1: tokens/estilos dp/sp con D-E1 y D-L1 (T1/T5);
 recorte derivado de huecos con D-H1 (rechazo atómico de solapes/contigüidad
@@ -1024,13 +1059,12 @@ ejecución requiere autorización posterior expresa del usuario.
 > **Estado:** contrato técnico de diseño **aprobado** (T1–T7) e
 > **implementado y publicado en `main` (`bc46f4d`) el 2026-12-21**, con CI
 > oficial verde (run `50859480057`, APK `LaserPlan-debug` ID `17463114597`
-> verificado) y validación física del usuario pendiente. Los contratos
-> marcados `[DECISIÓN APROBADA]` en este capítulo están aprobados por el
-> usuario y se conservan sin cambios de alcance; las decisiones de §6.0
-> (D-B1/D-L1/D-H1/D-H2/D-E1/D-V1) permanecen intactas.
-> **F6.5.1.1 no se declara cerrada y el resto de F6.5 no se inicia**; la
-> publicación y el cierre requieren CI oficial, APK Debug verificado y
-> validación física.
+> verificado) y **validación física del usuario confirmada; F6.5.1.1 cerrada**.
+> Los contratos marcados `[DECISIÓN APROBADA]` en este capítulo están
+> aprobados por el usuario y se conservan sin cambios de alcance; las
+> decisiones de §6.0 (D-B1/D-L1/D-H1/D-H2/D-E1/D-V1) permanecen intactas. La
+> subfase siguiente, **F6.5.1.2**, se documenta en §9 como implementación local
+> pendiente de publicación y validación física.
 
 ### 8.1 Alcance de F6.5.1.1, exclusiones y relación con el resto de F6.5
 
@@ -1461,6 +1495,11 @@ diagnósticos RAW_UNION ni se oculta el fallback.
 
 ### 8.7 Persistencia, compatibilidad y esquema v4 mínimo (T3 aprobada) `[DECISIÓN APROBADA]`
 
+> **Nota de vigencia:** el esquema v4 descrito en esta sección fue el mínimo
+> aprobado para F6.5.1.1; F6.5.1.2 (§9) evoluciona a **esquema v5** añadiendo
+> `doorHinge`/`doorSwing` y migración v4→v5. Este contrato histórico se
+> conserva sin cambios.
+
 - **Necesidad de v4:** la regla D-V1 exige marco válido para ventanas nuevas,
   pero `WallOpeningElement` y `OpeningDto` v3 no tienen campo de marco y el
   códec v3 es estricto. Sin persistir `frameDepthMm` no puede mantenerse
@@ -1511,11 +1550,10 @@ oficial verde) respeta estos límites de módulo:
 
 ### 8.9 Criterios de aceptación de F6.5.1.1
 
-Los criterios se contrastaron en la implementación local y en CI oficial
+Los criterios se contrastaron en la implementación local, en CI oficial
 (2026-12-21, run `50859480057` y APK `LaserPlan-debug` ID `17463114597`
-verificado); la fase sigue pendiente de validación física del usuario para
-declararse cerrada. F6.5.1.1 solo podrá considerarse implementada y cerrada
-(tras la validación física del usuario) si se cumplen simultáneamente:
+verificado) y en la validación física del usuario; **F6.5.1.1 se declara
+implementada y cerrada** al cumplirse simultáneamente:
 1. **Huecos y recorte:** vista derivada determinista en `:geometry` puro;
    recorte solo con cobertura completa; sin recorte parcial ante uniones,
    límites, fallback o conflictos; jambas/extremos/slivers correctos; RAW_UNION
@@ -1553,8 +1591,8 @@ declararse cerrada. F6.5.1.1 solo podrá considerarse implementada y cerrada
 
 Las siete decisiones siguientes están **aprobadas por el usuario** (2026-12-20)
 como contrato técnico de F6.5.1.1 y **se implementaron y publicaron en `main`
-(`bc46f4d`) el 2026-12-21, con CI oficial verde y validación física pendiente,
-sin declarar cerrada la fase**. No reabren las decisiones de §6.0.
+(`bc46f4d`) el 2026-12-21, con CI oficial verde y validación física del usuario
+confirmada; F6.5.1.1 cerrada**. No reabren las decisiones de §6.0.
 
 | ID | Acuerdo aprobado | Restricciones y alcance |
 |---|---|---|
@@ -1604,9 +1642,95 @@ sin declarar cerrada la fase**. No reabren las decisiones de §6.0.
   densos; es una limitación conocida hasta F6.12/resto de F6.5, no un fallo de
   aceptación de este corte.
 - Los contratos T1–T7 están implementados, corregidos (B-1/I-1/I-2 y
-  seguimientos de auditoría) y publicados en `main` (`bc46f4d`) el 2026-12-21,
-  con CI oficial verde (run `50859480057`, APK `LaserPlan-debug` ID
-  `17463114597` verificado); queda pendiente la validación física del usuario
-  antes de cerrar F6.5.1.1. El commit documental posterior que registra esta
-  evidencia no está probado por la ejecución CI de `bc46f4d`. El diseño por sí
-  solo no autoriza publicación adicional, tags ni releases.
+  seguimientos de auditoría), publicados en `main` (`bc46f4d`) el 2026-12-21,
+  verificados en CI oficial (run `50859480057`, APK `LaserPlan-debug` ID
+  `17463114597`) y validados físicamente por el usuario; **F6.5.1.1 cerrada**.
+  El commit documental posterior `cec2521` no está probado por la ejecución CI
+  de `bc46f4d`. El diseño por sí solo no autoriza publicación adicional, tags
+  ni releases.
+
+## 9. F6.5.1.2 — Puertas batientes configurables (implementación local, 2026-12-21)
+
+> **Estado:** implementación local sobre `main` (`cec2521`), sin commit, push,
+> merge, tag, release, ramas ni worktrees nuevos. **Pendiente de publicación,
+> CI oficial/APK y validación física del usuario; F6.5.1.2 no se declara
+> cerrada.** No modifica RAW_UNION, `WallCutGeometry`, recortes, cotas ni
+> contratos de F6.5.1.1; sin dependencias ni módulos nuevos.
+
+### 9.1 Contrato de modelo y símbolo
+
+- `DoorConfig(hinge: DoorHinge, swing: DoorSwing)` con `DoorHinge {START, END}`
+  y `DoorSwing {LEFT, RIGHT}` en `WallOpeningElement.doorConfig: DoorConfig?`;
+  obligatorio en `DOOR` y prohibido (`null`) en `WINDOW`/`PASSAGE` (invariante
+  de construcción, `OpeningValidation`, `addOpening` y mapeador).
+- `DoorConfig.DEFAULT = START/LEFT` para puertas nuevas; reproduce exactamente
+  la geometría D-B1 previa.
+- Semántica local: `u = direction(wall)` (inicio→fin), `n = leftNormal(wall)`
+  (`LEFT` = +normal izquierda). Jamba de bisagra según `hinge`; lado de giro
+  según `swing`. Pivote en la cara de pared del lado de giro sobre la jamba de
+  bisagra; hoja cerrada hacia la jamba opuesta; hoja abierta perpendicular de
+  longitud `widthMm`; arco de cuarto de círculo de radio `widthMm` con sentido
+  antihorario u horario derivado del cruce `closedDir × sideDir`.
+  `referenceFace`/`FlipOpeningFace` no alteran el símbolo.
+- `OpeningSymbolResolver` resuelve las cuatro combinaciones; el render, la
+  selección y el resaltado consumen el mismo símbolo derivado sin cambios en
+  roles (`OBJECT_MEDIUM` hoja, `ANNOTATION_FINE` arco) ni en `WallCutGeometry`.
+
+### 9.2 Transformaciones
+
+- `reverseWall`: intercambia `hinge` (`START↔END`) y `swing` (`LEFT↔RIGHT`)
+  conservando físicamente pivote, hoja y arco (demostrado con pruebas para las
+  cuatro combinaciones en pared horizontal y diagonal).
+- Simetría (`CadTransformPlan.mirror`): en paredes realmente reflejadas
+  conserva la bisagra (los vértices inicio/fin mantienen identidad) e invierte
+  el giro; la copia reflejada sigue la misma regla.
+- Mover, girar, copiar, dividir, recortar y alargar conservan `DoorConfig` y la
+  posición física del símbolo. `FlipOpeningFace` solo invierte `referenceFace`.
+
+### 9.3 Persistencia v5
+
+- `OpeningDto.doorHinge`/`doorSwing: String?`; `CURRENT_SCHEMA_VERSION = 5`.
+- Migración explícita v4→v5: rechaza `doorHinge`/`doorSwing` ya presentes en
+  v4; asigna `START`/`LEFT` a puertas existentes y `null` a ventanas y pasos.
+  Cadena estricta v1→v2→v3→v4→v5; round-trip exacto; rechazo de campos
+  desconocidos/faltantes, corrupción, truncado y versión futura.
+- Validación: ambos campos nulos o ambos no nulos; enums válidos; obligatoria
+  en `DOOR` y prohibida en `WINDOW`/`PASSAGE`. El esquema v5 no es legible por
+  builds anteriores (avance de esquema documentado).
+
+### 9.4 Edición y UI
+
+- `SetOpeningDoorHingeUseCase` y `SetOpeningDoorSwingUseCase` transaccionales
+  con `EditRecorder`/Undo-Redo; intents `SetOpeningDoorHinge` y
+  `SetOpeningDoorSwing`; ViewModel con estado/errores localizados; rechazo
+  atómico en no-puertas y capas bloqueadas.
+- Propiedades Completo: controles accesibles de bisagra (`Inicio`/`Fin`) y giro
+  (`Izquierda`/`Derecha`), 48 dp, `Role.RadioButton`, descripción y estado
+  seleccionado, solo para puertas; textos en `strings.xml`.
+- Sin cambios en hit-test (sigue sobre `placement`) ni en RAW_UNION/recorte.
+
+### 9.5 Pruebas locales diagnósticas (no oficiales)
+
+- `./gradlew :geometry:test :app:testDebugUnitTest :app:lintDebug
+  :app:assembleDebug --offline`: `:geometry:test` **447/447**,
+  `:app:testDebugUnitTest` **424/424**, 0 fallos/errores/omisiones;
+  `:app:lintDebug` sin errores (11 advertencias preexistentes) y
+  `:app:assembleDebug` correcto (APK Debug local 15.569.813 bytes).
+- Nuevas pruebas: `DoorConfigTest` (9: cuatro combinaciones en paredes
+  horizontal/vertical/diagonal, invariancia física en `reverseWall` y simetría,
+  mover/girar/copiar, dividir/recortar/alargar, defaults/rechazo,
+  `FlipOpeningFace`, lado de giro), `PlanPersistenceV5Test` (6), `EditorF6512Test`
+  (6), `EditorF6512UiTest` (1 Compose/Robolectric) y
+  `F6512ProjectPersistenceTest` (2). Regresión completa de las suites existentes
+  en verde local.
+- No sustituyen CI oficial, APK `LaserPlan-debug` ni validación física.
+
+### 9.6 Limitaciones y deuda técnica
+
+- Solo puerta batiente de una hoja. Quedan pendientes: doble hoja, corredera,
+  plegable, vaivén, marco de puerta, etiquetas/designaciones, alféizar,
+  divisiones/correderas de ventana, listado de puertas y ventanas, creación de
+  `PASSAGE` en UI y ampliación del área de golpe a hoja/arco.
+- Esquema v5 no legible por builds anteriores.
+- Pendiente de auditoría independiente y de publicación/CI oficial/APK/
+  validación física para declarar cerrada la subfase.

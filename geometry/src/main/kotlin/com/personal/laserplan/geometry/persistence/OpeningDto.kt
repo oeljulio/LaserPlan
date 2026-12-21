@@ -19,5 +19,9 @@ data class OpeningDto(
     val levelId: String = "default",
     val materialId: String? = null,
     /** v4: profundidad de marco de ventana en mm; null para ventanas legacy. */
-    val frameDepthMm: Double? = null
+    val frameDepthMm: Double? = null,
+    /** v5: bisagra de puerta (START/END); ambos campos nulos si no es DOOR. */
+    val doorHinge: String? = null,
+    /** v5: sentido de giro de puerta (LEFT/RIGHT); ambos campos nulos si no es DOOR. */
+    val doorSwing: String? = null
 )

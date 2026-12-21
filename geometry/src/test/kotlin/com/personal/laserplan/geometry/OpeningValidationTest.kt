@@ -120,7 +120,8 @@ class OpeningValidationTest {
             referenceFace = WallFace.LEFT,
             placement = PlanGeometry.openingSpan(wall, 100.0, 300.0),
             layerId = layer,
-            visible = false
+            visible = false,
+            doorConfig = DoorConfig.DEFAULT
         )
         val o2 = WallOpeningElement(
             id = GeometryId("ol2"),
@@ -132,7 +133,8 @@ class OpeningValidationTest {
             referenceFace = WallFace.LEFT,
             placement = PlanGeometry.openingSpan(wall, 300.0, 300.0),
             layerId = layer,
-            visible = false
+            visible = false,
+            doorConfig = DoorConfig.DEFAULT
         )
         val elements = LinkedHashMap<GeometryId, GeometryElement>()
         elements.putAll(model.snapshot())
@@ -236,7 +238,8 @@ class OpeningValidationTest {
             heightMm = 2100.0,
             referenceFace = WallFace.LEFT,
             placement = PlanGeometry.openingSpan(wall, 1100.0, 200.0),
-            frameDepthMm = 10.0
+            frameDepthMm = 10.0,
+            doorConfig = DoorConfig.DEFAULT
         )
         val windowTooDeep = WallOpeningElement(
             id = GeometryId("bad-window-frame"),

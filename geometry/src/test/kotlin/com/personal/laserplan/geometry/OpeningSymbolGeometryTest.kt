@@ -7,7 +7,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 /**
@@ -112,7 +111,7 @@ class OpeningSymbolGeometryTest {
     }
 
     @Test
-    fun referenceFaceYFlipNoAlteranElSimboloNiRequierenCamposDePuerta() {
+    fun referenceFaceYFlipNoAlteranElSimbolo() {
         val (model, wall, wallId) = horizontalWallModel()
         val leftId = FloorPlan.addOpening(
             model, wallId, OpeningType.DOOR, 200.0, 300.0, 2100.0, WallFace.LEFT
@@ -124,6 +123,8 @@ class OpeningSymbolGeometryTest {
         val right = model.get(rightId) as WallOpeningElement
         assertEquals(WallFace.LEFT, left.referenceFace)
         assertEquals(WallFace.RIGHT, right.referenceFace)
+        assertEquals(DoorConfig.DEFAULT, left.doorConfig)
+        assertEquals(DoorConfig.DEFAULT, right.doorConfig)
         // Mismo símbolo con referenceFace LEFT o RIGHT sobre el mismo hueco.
         val leftSymbol = OpeningSymbolResolver.resolve(wall, left)
         val rightFaceCopy = left.copy(referenceFace = WallFace.RIGHT)
@@ -133,9 +134,6 @@ class OpeningSymbolGeometryTest {
             OpeningSymbolResolver.resolve(wall, right),
             OpeningSymbolResolver.resolve(wall, flipped)
         )
-        // El modelo no incorpora parámetros de bisagra/giro.
-        val fields = WallOpeningElement::class.java.declaredFields.map { it.name }
-        assertFalse(fields.any { it.contains("hinge") || it.contains("swing") || it.contains("leaf") })
     }
 
     @Test
@@ -206,7 +204,7 @@ class OpeningSymbolGeometryTest {
     }
 
     @Test
-    fun simboloSeRegeneraTrasReverseWallSegunMarcoLocalActual() {
+    fun reverseWallConservaSimboloFisicoEInvierteBisagraYGiro() {
         val (model, wallBefore, wallId) = horizontalWallModel(thicknessMm = 200.0)
         val openingId = FloorPlan.addOpening(
             model, wallId, OpeningType.DOOR, 200.0, 300.0, 2100.0, WallFace.LEFT
@@ -225,10 +223,18 @@ class OpeningSymbolGeometryTest {
         )
         val afterSymbol = OpeningSymbolResolver.resolve(wallAfter, openingAfter)
             as DoorSymbolGeometry
-        assertNotEquals(beforeSymbol.pivot, afterSymbol.pivot)
-        val expectedPivot = PlanGeometry.facePoint(
-            wallAfter, openingAfter.placement.start, WallFace.LEFT
+        assertEquals(
+            DoorConfig(DoorHinge.END, DoorSwing.RIGHT),
+            openingAfter.doorConfig
         )
-        assertEquals(expectedPivot, afterSymbol.pivot)
+        assertEquals(beforeSymbol.pivot.x, afterSymbol.pivot.x, 1e-6)
+        assertEquals(beforeSymbol.pivot.y, afterSymbol.pivot.y, 1e-6)
+        assertEquals(beforeSymbol.openLeaf.end.x, afterSymbol.openLeaf.end.x, 1e-6)
+        assertEquals(beforeSymbol.openLeaf.end.y, afterSymbol.openLeaf.end.y, 1e-6)
+        val expectedPivot = PlanGeometry.facePoint(
+            wallAfter, openingAfter.placement.end, WallFace.RIGHT
+        )
+        assertEquals(expectedPivot.x, afterSymbol.pivot.x, 1e-9)
+        assertEquals(expectedPivot.y, afterSymbol.pivot.y, 1e-9)
     }
 }

@@ -341,7 +341,8 @@ class WallCutGeometryTest {
             widthMm = 300.0,
             heightMm = 2100.0,
             referenceFace = WallFace.LEFT,
-            placement = PlanGeometry.openingSpan(wall, 100.0, 300.0)
+            placement = PlanGeometry.openingSpan(wall, 100.0, 300.0),
+            doorConfig = DoorConfig.DEFAULT
         )
         val o2 = WallOpeningElement(
             id = GeometryId("o2"),
@@ -351,7 +352,8 @@ class WallCutGeometryTest {
             widthMm = 300.0,
             heightMm = 2100.0,
             referenceFace = WallFace.LEFT,
-            placement = PlanGeometry.openingSpan(wall, 200.0, 300.0)
+            placement = PlanGeometry.openingSpan(wall, 200.0, 300.0),
+            doorConfig = DoorConfig.DEFAULT
         )
         model.add(o1)
         model.add(o2)
@@ -1013,7 +1015,8 @@ class WallCutGeometryTest {
                 heightMm = height,
                 referenceFace = face,
                 placement = PlanGeometry.openingSpan(wall, offset, width),
-                frameDepthMm = frame
+                frameDepthMm = frame,
+                doorConfig = if (type == OpeningType.DOOR) DoorConfig.DEFAULT else null
             )
             openingCount++
         }

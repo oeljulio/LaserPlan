@@ -1003,10 +1003,19 @@ internal class WorkingPlan(
                 else -> rawNewOffset
             }
             val newPlacement = PlanGeometry.openingSpan(reversedWall, newOffset, opening.widthMm)
+            // F6.5.1.2: al invertir el eje, la jamba y el lado local se
+            // invierten ambos para conservar físicamente el símbolo de puerta.
+            val newDoorConfig = opening.doorConfig?.let { config ->
+                DoorConfig(
+                    hinge = config.hinge.opposite(),
+                    swing = config.swing.opposite()
+                )
+            }
             opening.copy(
                 offsetFromStartMm = newOffset,
                 referenceFace = opening.referenceFace.opposite(),
-                placement = newPlacement
+                placement = newPlacement,
+                doorConfig = newDoorConfig
             )
         }
 

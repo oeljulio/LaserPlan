@@ -1,6 +1,9 @@
 package com.personal.laserplan.geometry.persistence
 
 import com.personal.laserplan.geometry.CircleElement
+import com.personal.laserplan.geometry.DoorConfig
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.DimensionAnchor
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionOpeningEdge
@@ -216,7 +219,9 @@ object PlanDtoMapper {
                             visible = element.visible,
                             levelId = element.levelId.value,
                             materialId = element.materialId?.value,
-                            frameDepthMm = element.frameDepthMm
+                            frameDepthMm = element.frameDepthMm,
+                            doorHinge = element.doorConfig?.hinge?.name,
+                            doorSwing = element.doorConfig?.swing?.name
                         )
                     )
                     is RoomElement -> rooms.add(
@@ -574,6 +579,45 @@ object PlanDtoMapper {
                         )
                     }
                 }
+                val doorConfig = when {
+                    d.doorHinge == null && d.doorSwing == null -> null
+                    d.doorHinge != null && d.doorSwing != null -> {
+                        val hinge = try {
+                            DoorHinge.valueOf(d.doorHinge)
+                        } catch (e: IllegalArgumentException) {
+                            throw PlanValidationException(
+                                "Hueco ${d.id}: bisagra inválida '${d.doorHinge}'",
+                                e
+                            )
+                        }
+                        val swing = try {
+                            DoorSwing.valueOf(d.doorSwing)
+                        } catch (e: IllegalArgumentException) {
+                            throw PlanValidationException(
+                                "Hueco ${d.id}: sentido de giro inválido '${d.doorSwing}'",
+                                e
+                            )
+                        }
+                        DoorConfig(hinge, swing)
+                    }
+                    else -> throw PlanValidationException(
+                        "Hueco ${d.id}: DoorConfig incompleto (doorHinge=${d.doorHinge}, " +
+                            "doorSwing=${d.doorSwing})"
+                    )
+                }
+                if (type == OpeningType.DOOR) {
+                    if (doorConfig == null) {
+                        throw PlanValidationException(
+                            "Hueco ${d.id}: las puertas requieren configuración " +
+                                "de bisagra y giro (DoorConfig)"
+                        )
+                    }
+                } else if (doorConfig != null) {
+                    throw PlanValidationException(
+                        "Hueco ${d.id}: solo las puertas pueden tener configuración " +
+                            "de bisagra y giro (DoorConfig=$doorConfig)"
+                    )
+                }
                 val placement = PlanGeometry.openingSpan(wall, d.offsetFromStartMm, d.widthMm)
                 elements[id] = WallOpeningElement(
                     id = id,
@@ -588,7 +632,8 @@ object PlanDtoMapper {
                     visible = d.visible,
                     levelId = level(d.levelId),
                     materialId = material(d.materialId),
-                    frameDepthMm = frameDepth
+                    frameDepthMm = frameDepth,
+                    doorConfig = doorConfig
                 )
             }
             for (d in dto.elements.rooms) {

@@ -7,6 +7,8 @@ import com.personal.laserplan.geometry.CadTransformPlan
 import com.personal.laserplan.geometry.CircleElement
 import com.personal.laserplan.geometry.DimensionElement
 import com.personal.laserplan.geometry.DimensionPlan
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.ElementNotFoundException
 import com.personal.laserplan.geometry.ElementStylePlan
 import com.personal.laserplan.geometry.FillStyle
@@ -537,6 +539,84 @@ class SetOpeningFrameDepthUseCase(
             tx.applyChange(opening.copy(frameDepthMm = frameDepthMm))
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
+        }
+    }
+}
+
+/**
+ * F6.5.1.2: cambia la jamba de bisagra de una puerta batiente mediante
+ * transacción validada y Undo/Redo. Solo admite puertas con DoorConfig.
+ */
+class SetOpeningDoorHingeUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(openingId: GeometryId, hinge: DoorHinge) {
+        recorder.execute(EditorMessage(R.string.undo_change_door_hinge)) {
+            val opening = model.getOrNull(openingId) as? WallOpeningElement
+                ?: throw ElementNotFoundException(openingId)
+            if (opening.type != OpeningType.DOOR) {
+                throw InvalidGeometryException(
+                    "Solo las puertas pueden cambiar la bisagra (hueco $openingId)"
+                )
+            }
+            val config = opening.doorConfig
+                ?: throw InvalidGeometryException(
+                    "La puerta $openingId no tiene configuración de bisagra y giro"
+                )
+            if (config.hinge == hinge) return@execute
+            val tx = model.beginTransaction()
+            try {
+                tx.applyChange(opening.copy(doorConfig = config.copy(hinge = hinge)))
+                tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                tx.commit(model)
+            } catch (e: Exception) {
+                try {
+                    tx.rollback()
+                } catch (_: Exception) {
+                    // La transacción ya pudo quedar cerrada por el fallo de validación.
+                }
+                throw e
+            }
+        }
+    }
+}
+
+/**
+ * F6.5.1.2: cambia el sentido de giro de una puerta batiente mediante
+ * transacción validada y Undo/Redo. Solo admite puertas con DoorConfig.
+ */
+class SetOpeningDoorSwingUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(openingId: GeometryId, swing: DoorSwing) {
+        recorder.execute(EditorMessage(R.string.undo_change_door_swing)) {
+            val opening = model.getOrNull(openingId) as? WallOpeningElement
+                ?: throw ElementNotFoundException(openingId)
+            if (opening.type != OpeningType.DOOR) {
+                throw InvalidGeometryException(
+                    "Solo las puertas pueden cambiar el sentido de giro (hueco $openingId)"
+                )
+            }
+            val config = opening.doorConfig
+                ?: throw InvalidGeometryException(
+                    "La puerta $openingId no tiene configuración de bisagra y giro"
+                )
+            if (config.swing == swing) return@execute
+            val tx = model.beginTransaction()
+            try {
+                tx.applyChange(opening.copy(doorConfig = config.copy(swing = swing)))
+                tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+                tx.commit(model)
+            } catch (e: Exception) {
+                try {
+                    tx.rollback()
+                } catch (_: Exception) {
+                    // La transacción ya pudo quedar cerrada por el fallo de validación.
+                }
+                throw e
+            }
         }
     }
 }

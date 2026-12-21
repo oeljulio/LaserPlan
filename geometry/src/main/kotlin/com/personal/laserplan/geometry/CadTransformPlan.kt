@@ -290,6 +290,17 @@ object CadTransformPlan {
             } else {
                 opening.referenceFace
             }
+            // F6.5.1.2: una simetría refleja la pared conservando la identidad
+            // de sus vértices (misma jamba) pero invierte la orientación del
+            // eje, por lo que el giro local debe invertirse para conservar el
+            // símbolo físico.
+            val newDoorConfig = opening.doorConfig?.let { config ->
+                if (transform.isReflection) {
+                    config.copy(swing = config.swing.opposite())
+                } else {
+                    config
+                }
+            }
             val newPlacement = PlanGeometry.openingSpan(
                 newWall,
                 opening.offsetFromStartMm,
@@ -299,7 +310,8 @@ object CadTransformPlan {
                 id = newId,
                 wallId = newWallId,
                 referenceFace = newFace,
-                placement = newPlacement
+                placement = newPlacement,
+                doorConfig = newDoorConfig
             )
             if (!PlanGeometry.isWithinWall(newWall, newOpening)) {
                 throw InvalidGeometryException(
@@ -548,6 +560,15 @@ object CadTransformPlan {
             } else {
                 element.referenceFace
             }
+            // F6.5.1.2: en paredes realmente reflejadas se conserva la bisagra
+            // (los vértices mantienen su identidad) y se invierte el giro local.
+            val newDoorConfig = element.doorConfig?.let { config ->
+                if (element.wallId in reflectedWallIds) {
+                    config.copy(swing = config.swing.opposite())
+                } else {
+                    config
+                }
+            }
             val newPlacement = PlanGeometry.openingSpan(
                 updatedWall,
                 element.offsetFromStartMm,
@@ -555,7 +576,8 @@ object CadTransformPlan {
             )
             val updated = element.copy(
                 referenceFace = newFace,
-                placement = newPlacement
+                placement = newPlacement,
+                doorConfig = newDoorConfig
             )
             if (!PlanGeometry.isWithinWall(updatedWall, updated)) {
                 throw InvalidGeometryException(

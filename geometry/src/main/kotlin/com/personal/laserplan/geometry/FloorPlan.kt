@@ -644,6 +644,9 @@ object FloorPlan {
      * @param heightMm Altura del hueco (mm).
      * @param referenceFace Cara de referencia para el anclaje.
      * @param layerId Capa opcional.
+     * @param frameDepthMm Marco de ventana opcional (obligatorio en ventanas nuevas).
+     * @param doorConfig Configuración de puerta opcional; las puertas nuevas usan
+     *   `DoorConfig.DEFAULT` (START/LEFT) si se omite. Prohibida en ventanas/pasos.
      * @return El ID del hueco creado.
      * @throws InvalidGeometryException Si los parámetros son inválidos o el hueco excede la pared.
      */
@@ -656,7 +659,8 @@ object FloorPlan {
         heightMm: Double,
         referenceFace: WallFace,
         layerId: LayerId? = null,
-        frameDepthMm: Double? = null
+        frameDepthMm: Double? = null,
+        doorConfig: DoorConfig? = null
     ): GeometryId {
         val wall = model.get(wallId) as? WallElement
             ?: throw ElementNotFoundException(wallId)
@@ -702,6 +706,19 @@ object FloorPlan {
             }
         }
 
+        if (type != OpeningType.DOOR && doorConfig != null) {
+            throw InvalidGeometryException(
+                "Solo las puertas pueden tener configuración de bisagra y giro " +
+                    "(DoorConfig=$doorConfig)"
+            )
+        }
+        // D-B1/F6.5.1.2: puerta nueva por defecto START/LEFT.
+        val effectiveDoorConfig = if (type == OpeningType.DOOR) {
+            doorConfig ?: DoorConfig.DEFAULT
+        } else {
+            null
+        }
+
         val endOffset = offsetFromStartMm + widthMm
         val epsilon = GeometryTolerances.GEOMETRIC_EPSILON
         if (endOffset > wall.lengthMm + epsilon) {
@@ -725,7 +742,8 @@ object FloorPlan {
             placement = placement,
             layerId = layerId,
             levelId = wall.levelId,
-            frameDepthMm = frameDepthMm
+            frameDepthMm = frameDepthMm,
+            doorConfig = effectiveDoorConfig
         )
 
         // Comprobación temprana de integridad (marco y D-H1) con mensaje claro;

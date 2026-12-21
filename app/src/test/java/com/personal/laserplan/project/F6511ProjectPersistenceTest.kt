@@ -123,9 +123,12 @@ class F6511ProjectPersistenceTest {
         val mainText = storageFor(created.key)
             .read(ProjectRepository.MAIN_FILE_NAME)!!
             .toString(Charsets.UTF_8)
-        assertTrue(mainText.contains("\"schemaVersion\":4"))
+        assertTrue(mainText.contains("\"schemaVersion\":5"))
         assertTrue(mainText.contains("\"frameDepthMm\":50.0"))
         assertTrue(mainText.contains("\"frameDepthMm\":null"))
+        // v5: este plano solo contiene ventanas, ambas con DoorConfig null.
+        assertTrue(mainText.contains("\"doorHinge\":null"))
+        assertTrue(mainText.contains("\"doorSwing\":null"))
 
         // Guardado manual tras una edición de marco y recarga desde otra instancia.
         val restored = lib.repositoryFor(created.key)!!

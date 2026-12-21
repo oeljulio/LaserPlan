@@ -102,7 +102,7 @@ class PlanPersistenceLevelsTest {
         val text = PlanPersistence.encode(metadata(), elements, levels)
         val decoded = PlanPersistence.decode(text)
 
-        assertEquals(4, decoded.sourceSchemaVersion)
+        assertEquals(5, decoded.sourceSchemaVersion)
         assertEquals(metadata(), PlanMetadata(
             decoded.projectName,
             decoded.savedAtEpochMs,
@@ -291,7 +291,7 @@ class PlanPersistenceLevelsTest {
             decoded.elements,
             decoded.levels
         )
-        assertTrue(v2.contains("\"schemaVersion\":4"))
+        assertTrue(v2.contains("\"schemaVersion\":5"))
         assertTrue(v2.contains("\"levelId\":\"default\""))
         assertTrue(v2.contains("\"levels\":["))
     }

@@ -21,6 +21,7 @@ internal object OpeningValidation {
         for ((wallId, openings) in openingsByWall.entries.sortedBy { it.key.value }) {
             val wall = elements[wallId] as? WallElement ?: continue
             for (opening in openings.sortedBy { it.id.value }) {
+                validateDoorConfig(opening) { message -> throw TransactionException(message) }
                 validateFrame(wall, opening) { message -> throw TransactionException(message) }
             }
             val conflict = findFirstConflict(openings)
@@ -40,6 +41,7 @@ internal object OpeningValidation {
         existingOnWall: List<WallOpeningElement>,
         newOpening: WallOpeningElement
     ) {
+        validateDoorConfig(newOpening) { message -> throw InvalidGeometryException(message) }
         validateFrame(wall, newOpening) { message -> throw InvalidGeometryException(message) }
         val all = existingOnWall
             .filter { it.wallId == newOpening.wallId && it.levelId == newOpening.levelId } +
@@ -48,6 +50,28 @@ internal object OpeningValidation {
         if (conflict != null) {
             val (first, second) = conflict
             throw InvalidGeometryException(conflictMessage(wall.id, first, second))
+        }
+    }
+
+    /**
+     * F6.5.1.2: DoorConfig es obligatoria en DOOR y prohibida en WINDOW/PASSAGE.
+     */
+    fun validateDoorConfig(
+        opening: WallOpeningElement,
+        onError: (String) -> Nothing
+    ) {
+        if (opening.type == OpeningType.DOOR) {
+            if (opening.doorConfig == null) {
+                onError(
+                    "Hueco ${opening.id.value}: la puerta requiere configuración " +
+                        "de bisagra y giro (DoorConfig)"
+                )
+            }
+        } else if (opening.doorConfig != null) {
+            onError(
+                "Hueco ${opening.id.value}: solo las puertas pueden tener " +
+                    "configuración de bisagra y giro (DoorConfig=${opening.doorConfig})"
+            )
         }
     }
 

@@ -103,7 +103,7 @@ class LevelProjectPersistenceTest {
         val mainText = AtomicFileStorage(File(directory, summary.key))
             .read(ProjectRepository.MAIN_FILE_NAME)!!
             .toString(Charsets.UTF_8)
-        assertTrue(mainText.contains("\"schemaVersion\":4"))
+        assertTrue(mainText.contains("\"schemaVersion\":5"))
         assertTrue(mainText.contains("\"levels\":"))
         assertTrue(mainText.contains(secondId.value))
         assertTrue(mainText.contains("\"levelId\":\"${secondId.value}\""))
@@ -293,7 +293,7 @@ class LevelProjectPersistenceTest {
         assertNull(state(vm).errorMessage)
         val saved = AtomicFileStorage(directory).read(ProjectRepository.MAIN_FILE_NAME)!!
             .toString(Charsets.UTF_8)
-        assertTrue(saved.contains("\"schemaVersion\":4"))
+        assertTrue(saved.contains("\"schemaVersion\":5"))
         assertTrue(saved.contains("\"levels\""))
     }
 }

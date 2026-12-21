@@ -291,6 +291,8 @@
     <string name="status_width_updated">Ancho actualizado</string>
     <string name="status_face_flipped">Cara invertida</string>
     <string name="status_frame_updated">Marco actualizado</string>
+    <string name="status_door_hinge_updated">Bisagra actualizada</string>
+    <string name="status_door_swing_updated">Giro actualizado</string>
     <string name="status_radius_updated">Radio actualizado</string>
     <string name="status_center_updated">Centro actualizado</string>
     <string name="status_fill_disabled">Relleno desactivado</string>
@@ -338,6 +340,8 @@
     <string name="undo_change_opening_height">Cambiar alto de hueco</string>
     <string name="undo_change_opening_offset">Cambiar posición de hueco</string>
     <string name="undo_change_opening_frame">Cambiar marco de ventana</string>
+    <string name="undo_change_door_hinge">Cambiar bisagra de puerta</string>
+    <string name="undo_change_door_swing">Cambiar sentido de giro de puerta</string>
     <string name="undo_flip_opening_face">Invertir cara de hueco</string>
     <string name="undo_rename_room">Renombrar habitación</string>
     <string name="undo_change_circle_radius">Cambiar radio de círculo</string>
@@ -675,4 +679,15 @@
     <string name="field_frame_depth_mm">Profundidad de marco (mm)</string>
     <string name="window_frame_dialog_title">Marco de ventana nueva</string>
     <string name="window_frame_dialog_hint">Introduce una profundidad de marco mayor que 0 y menor que %1$s mm (mitad del espesor).</string>
+    <string name="field_door_hinge">Bisagra</string>
+    <string name="field_door_swing">Giro</string>
+    <string name="door_hinge_start">Inicio</string>
+    <string name="door_hinge_end">Fin</string>
+    <string name="door_hinge_start_description">Bisagra en el inicio de la pared</string>
+    <string name="door_hinge_end_description">Bisagra en el fin de la pared</string>
+    <string name="door_swing_left">Izquierda</string>
+    <string name="door_swing_right">Derecha</string>
+    <string name="door_swing_left_description">Giro hacia la izquierda del eje de la pared</string>
+    <string name="door_swing_right_description">Giro hacia la derecha del eje de la pared</string>
+    <string name="error_invalid_door_config">La configuración de bisagra y giro solo es válida en puertas.</string>
 </resources>

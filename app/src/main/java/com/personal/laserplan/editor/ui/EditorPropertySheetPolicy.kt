@@ -30,6 +30,8 @@ internal enum class PropertyField {
     OPENING_WIDTH,
     OPENING_HEIGHT,
     OPENING_OFFSET,
+    OPENING_DOOR_HINGE,
+    OPENING_DOOR_SWING,
     OPENING_FRAME_DEPTH,
     OPENING_FLIP_FACE,
     ROOM_NUMBER,
@@ -83,6 +85,8 @@ internal object EditorPropertySheetPolicy {
 
     private val OPENING_COMPLETE = OPENING_PRINCIPAL + setOf(
         PropertyField.OPENING_OFFSET,
+        PropertyField.OPENING_DOOR_HINGE,
+        PropertyField.OPENING_DOOR_SWING,
         PropertyField.OPENING_FRAME_DEPTH,
         PropertyField.OPENING_FLIP_FACE
     )

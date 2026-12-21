@@ -67,6 +67,8 @@ import com.personal.laserplan.editor.application.SetCircleCenterUseCase
 import com.personal.laserplan.editor.application.SetCircleFillUseCase
 import com.personal.laserplan.editor.application.SetCircleRadiusUseCase
 import com.personal.laserplan.editor.application.SetRectangleFillUseCase
+import com.personal.laserplan.editor.application.SetOpeningDoorHingeUseCase
+import com.personal.laserplan.editor.application.SetOpeningDoorSwingUseCase
 import com.personal.laserplan.editor.application.SetOpeningFrameDepthUseCase
 import com.personal.laserplan.editor.application.SetOpeningHeightUseCase
 import com.personal.laserplan.editor.application.SetOpeningOffsetUseCase
@@ -91,6 +93,8 @@ import com.personal.laserplan.geometry.DimensionPlanner
 import com.personal.laserplan.geometry.DimensionResolutionStatus
 import com.personal.laserplan.geometry.DimensionResolver
 import com.personal.laserplan.geometry.DimensionValidation
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.ElementStylePolicy
 import com.personal.laserplan.geometry.FillStyle
 import com.personal.laserplan.geometry.GeometryElement
@@ -221,6 +225,8 @@ class EditorViewModel(
     private val setOpeningHeightUseCase = SetOpeningHeightUseCase(model, recorder)
     private val setOpeningOffsetUseCase = SetOpeningOffsetUseCase(model, recorder)
     private val setOpeningFrameDepthUseCase = SetOpeningFrameDepthUseCase(model, recorder)
+    private val setOpeningDoorHingeUseCase = SetOpeningDoorHingeUseCase(model, recorder)
+    private val setOpeningDoorSwingUseCase = SetOpeningDoorSwingUseCase(model, recorder)
     private val flipOpeningFaceUseCase = FlipOpeningFaceUseCase(model, recorder)
     private val setCircleRadiusUseCase = SetCircleRadiusUseCase(model, recorder)
     private val setCircleCenterUseCase = SetCircleCenterUseCase(model, recorder)
@@ -384,6 +390,10 @@ class EditorViewModel(
                 EditorIntent.CancelWindowCreation -> cancelWindowCreation()
                 is EditorIntent.SetOpeningFrameDepth ->
                     applyOpeningFrameDepth(intent.mm)
+                is EditorIntent.SetOpeningDoorHinge ->
+                    applyOpeningDoorHinge(intent.hinge)
+                is EditorIntent.SetOpeningDoorSwing ->
+                    applyOpeningDoorSwing(intent.swing)
                 EditorIntent.FlipOpeningFace -> flipOpeningFace()
                 is EditorIntent.SetCircleRadius -> applyCircleRadius(intent.mm)
                 is EditorIntent.SetCircleCenter ->
@@ -3364,6 +3374,28 @@ class EditorViewModel(
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningFrameDepthUseCase(openingId, mm)
         refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_frame_updated)) }
+    }
+
+    private fun applyOpeningDoorHinge(hinge: DoorHinge) {
+        val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
+        setOpeningDoorHingeUseCase(openingId, hinge)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = EditorMessage(R.string.status_door_hinge_updated)
+            )
+        }
+    }
+
+    private fun applyOpeningDoorSwing(swing: DoorSwing) {
+        val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
+        setOpeningDoorSwingUseCase(openingId, swing)
+        refresh {
+            it.copy(
+                errorMessage = null,
+                statusMessage = EditorMessage(R.string.status_door_swing_updated)
+            )
+        }
     }
 
     private fun flipOpeningFace() {

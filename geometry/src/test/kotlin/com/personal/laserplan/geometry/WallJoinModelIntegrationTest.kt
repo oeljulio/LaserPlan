@@ -744,7 +744,8 @@ class WallJoinModelIntegrationTest {
             widthMm = 300.0,
             heightMm = 2100.0,
             referenceFace = WallFace.LEFT,
-            placement = PlanGeometry.openingSpan(wall, 900.0, 300.0)
+            placement = PlanGeometry.openingSpan(wall, 900.0, 300.0),
+            doorConfig = DoorConfig.DEFAULT
         )
         val snapshot = mapOf(
             v0 to VertexElement(v0, Point2D(0.0, 0.0)),
@@ -1059,7 +1060,8 @@ class WallJoinModelIntegrationTest {
                 widthMm = width,
                 heightMm = height,
                 referenceFace = face,
-                placement = PlanGeometry.openingSpan(wall, offset, width)
+                placement = PlanGeometry.openingSpan(wall, offset, width),
+                doorConfig = if (type == OpeningType.DOOR) DoorConfig.DEFAULT else null
             )
             openingCount++
         }

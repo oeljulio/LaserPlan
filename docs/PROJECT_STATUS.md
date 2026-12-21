@@ -1,13 +1,14 @@
 # LaserPlan — PROJECT STATUS
 
 ## Estado actual
-- **Rama oficial y sincronización:** `main` = `bc46f4ddca1ccc664cbf8cffe0941d816b510899`
-  (`feat(huecos): implementar F6.5.1.1 recorte derivado, marcos y estilos
-  gráficos`), publicada en `origin/main` el 2026-12-21; el commit documental
-  posterior registra la evidencia CI/APK. Sin tags ni releases. Las referencias
-  a `raw-union-candidate`, `f1-f2-candidate`, `f6.1-integration` y estados
-  anteriores en secciones fechadas son registro histórico de la línea ya
-  integrada en `main`.
+- **Rama oficial y sincronización:** `main` = `cec2521079df9207cc5fa0635b5a5b6bf85b07f5`
+  (`docs: registrar evidencias CI y APK de F6.5.1.1`), publicada en
+  `origin/main` el 2026-12-21; la implementación de F6.5.1.1 es el commit
+  `bc46f4ddca1ccc664cbf8cffe0941d816b510899`. Sin tags ni releases.
+  **F6.5.1.2 está implementada localmente sobre `main` (`cec2521`) sin commit,
+  push ni publicación.** Las referencias a `raw-union-candidate`,
+  `f1-f2-candidate`, `f6.1-integration` y estados anteriores en secciones
+  fechadas son registro histórico de la línea ya integrada en `main`.
 - **Estado de fases:** F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la
   aplicación; F6.0 completada y cerrada (documentación integrada en `8f4d7f5`);
   F6.1 y F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
@@ -16,17 +17,17 @@
   validada físicamente en dispositivo Android por el usuario (cerrada)**;
   **F6.4 completada, publicada en `main` (`16dbec5`), verificada por CI
   oficial, APK oficial verificado y validada físicamente por el usuario
-  (cerrada)**; F6.5–F6.12 pendientes según dependencias. La **especificación
-  gráfica arquitectónica 2D** previa a F6.5.1.1 está actualizada en
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones arquitectónicas
-  aprobadas D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0) y el **diseño técnico de
-  Etapa A para F6.5.1.1 aprobado con T1–T7 en §8** (tokens/estilos, recorte
-  derivado `WallCutGeometry`, validación D-H1, símbolos D-B1/D-V1, v4 mínimo
-  para `frameDepthMm`, criterios y matriz de pruebas). **F6.5.1.1 está
-  implementada, publicada en `main` (`bc46f4d`), verificada por CI oficial
-  (run `50859480057`, APK `LaserPlan-debug` ID `17463114597`) y pendiente de
-  validación física del usuario; no se declara cerrada y F6.5 no se declara
-  iniciada ni cerrada.** Los cambios documentales previos se conservan.
+  (cerrada)**; **F6.5.1.1 completada y cerrada**: publicada en `main`
+  (`bc46f4d`), verificada por CI oficial (run `50859480057`, APK
+  `LaserPlan-debug` ID `17463114597`) y validada físicamente por el usuario;
+  **F6.5.1.2 implementada localmente** (puertas batientes de una hoja con
+  bisagra y giro configurables, `DoorConfig`, esquema v5), pendiente de
+  publicación, CI oficial/APK y validación física; F6.5–F6.12 pendientes según
+  dependencias. La **especificación gráfica arquitectónica 2D** está
+  actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones
+  D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0), el diseño F6.5.1.1 T1–T7 (§8) y el
+  desarrollo de F6.5.1.2 (§9). **F6.5 no se declara cerrada.** Los cambios
+  documentales previos se conservan.
 - **Trabajo y publicación F6.5.1.1 (2026-12-21):** implementación completa
   de T1–T7 en `:geometry`/`:app` (tokens dp/sp/papel y `GraphicStyleResolver`
   puros, validación atómica D-H1 con tolerancia 1e-4 mm y rechazo en carga,
@@ -36,12 +37,23 @@
   marco explícito válido y diálogo real probado, render/orden de dibujo/vacío/
   rejilla y fallback `NON_ZERO`), corregida tras auditoría NO APTO (B-1/I-1/I-2
   y seguimientos) y publicada en el commit
-  `bc46f4ddca1ccc664cbf8cffe0941d816b510899`. Sin ramas, worktrees, tags,
-  releases, dependencias ni módulos nuevos. Detalle y pruebas en la sección
-  fechada «F6.5.1.1 — Implementación y publicación T1–T7».
+  `bc46f4ddca1ccc664cbf8cffe0941d816b510899`; commit documental `cec2521`.
+  Sin ramas, worktrees, tags, releases, dependencias ni módulos nuevos.
+  Detalle y pruebas en la sección fechada «F6.5.1.1 — Implementación y
+  publicación T1–T7».
+- **Trabajo local F6.5.1.2 (2026-12-21):** puertas batientes de una hoja con
+  bisagra (`START`/`END`) y giro (`LEFT`/`RIGHT`) configurables, `DoorConfig`
+  obligatorio en `DOOR` y `null` en `WINDOW`/`PASSAGE`, persistencia v5
+  (`doorHinge`/`doorSwing`, migración v4→v5 con `START`/`LEFT` en puertas
+  existentes y `null` en ventanas/pasos), invariancia física en `reverseWall`
+  y simetría, conservación en el resto de transformaciones, casos de uso
+  transaccionales con Undo/Redo, controles accesibles en propiedades Completo
+  solo para puertas y pruebas JVM/Compose/Robolectric. Sin modificar
+  RAW_UNION/WallCutGeometry/cotas; sin dependencias ni módulos nuevos.
+  Detalle en la sección «F6.5.1.2 — Puertas batientes configurables».
 - **Evidencia CI oficial vigente (F6.5.1.1):** commit de implementación
-  `bc46f4ddca1ccc664cbf8cffe0941d816b510899`, GitHub Actions run
-  **`50859480057`**, conclusión **`success`** (`createdAt`
+  `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (documental `cec2521`), GitHub
+  Actions run **`50859480057`**, conclusión **`success`** (`createdAt`
   2026-12-21T17:35:28Z, `updatedAt` 2026-12-21T17:41:58Z), job
   **`156977188611`** ("Build, tests and APK", 6m22s, 17:35:36Z–17:41:58Z):
   `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
@@ -59,9 +71,9 @@
   Debug APK Signature Scheme v2 (firmante único `C=US, O=Android, CN=Android
   Debug`, certificado SHA-256
   `85eef5d031f5a269bcc8a6f3ff8d8d5196bed4c710ef19201d67d9e125035b50`),
-  4 assets `assets/third_party/` presentes. **Validación física pendiente
-  (2026-12-21); F6.5.1.1 no cerrada.** El commit documental posterior que
-  registra esta evidencia no está probado por esta ejecución.
+  4 assets `assets/third_party/` presentes. **Validación física del usuario
+  confirmada (2026-12-21); F6.5.1.1 cerrada.** El commit documental `cec2521`
+  no está probado por esta ejecución CI.
 - **Evidencia CI oficial (F6.4):** commit de implementación
   `16dbec5479400982aacf12418a12bd31c036b410`, GitHub Actions run
   **`50679102587`**, conclusión **`success`** (`createdAt`
@@ -100,15 +112,17 @@
   Android por el usuario; las validaciones físicas de F3.2, F5.0, F5.1,
   F5.2.1 y F5.2.2/F5.2.3 se conservan en sus secciones fechadas. TalkBack no
   es requisito de aceptación.
-- **Pendientes reales:** F6.5–F6.12; **F6.5.1.1 publicada en `main`
-  (`bc46f4d`), verificada por CI oficial con APK `LaserPlan-debug` verificado y
-  pendiente de validación física del usuario antes de cerrar; no cerrada**;
-  resto de F6.5 pendiente; F5.4 aplazada y requisitos de una futura Release
-  (firma definitiva, revalidación R8/JTS, revisión legal y APK Release firmado
-  con validación física). No hay pendientes funcionales de F3, F4, F6.0, F6.1,
-  F6.2, F6.3 ni F6.4.
-- **Métricas de código relevantes (`16dbec5`, verificadas en CI oficial):**
-  **776 pruebas estáticas** (`389` en `:geometry` y `387` en `:app`).
+- **Pendientes reales:** **F6.5.1.2 implementada localmente, pendiente de
+  publicación, CI oficial/APK y validación física**; resto de F6.5–F6.12
+  pendiente; F5.4 aplazada y requisitos de una futura Release (firma
+  definitiva, revalidación R8/JTS, revisión legal y APK Release firmado con
+  validación física). No hay pendientes funcionales de F3, F4, F6.0, F6.1,
+  F6.2, F6.3, F6.4 ni F6.5.1.1.
+- **Métricas de código relevantes (ejecución local diagnóstica F6.5.1.2, no
+  oficial):** **871 pruebas estáticas** (`447` en `:geometry` y `424` en
+  `:app`), 0 fallos; `:app:lintDebug` sin errores (11 advertencias
+  preexistentes) y `:app:assembleDebug` correcto. La evidencia oficial vigente
+  sigue siendo la CI de F6.5.1.1.
 - **Antecedentes:** los detalles técnicos, auditorías, evidencias CI/APK y
   decisiones históricas de F5.0–F5.2.3, F3, F4, RAW_UNION, navegación y fases
   previas se conservan en las secciones fechadas siguientes y en `## Evidencia CI`.
@@ -211,24 +225,26 @@
   listados, exportación DXF/SVG/PDF, suelos/cubiertas/pilares/escaleras,
   preferencias, SNAP configurable, línea de ubicación de paredes, tema oscuro,
   3D y resto de F6.5 (no existe F6.5.4 definida).
-- **Estado de habilitación (registro de la fase documental):** el diseño quedó
-  aprobado el 2026-12-20 y su implementación se autorizó posteriormente; el
-  resultado local se registra en la sección siguiente sin declarar F6.5.1.1
-  cerrada ni iniciar el resto de F6.5.
+- **Estado de habilitación (registro histórico):** el diseño quedó aprobado el
+  2026-12-20 y su implementación se autorizó posteriormente; el resultado se
+  registra en la sección siguiente, verificada en CI oficial y posteriormente
+  cerrada tras validación física del usuario. F6.5.1.2 es la subfase siguiente,
+  implementada localmente.
 
-### F6.5.1.1 — Implementación y publicación T1–T7 (2026-12-21; CI oficial verde, APK verificado; pendiente validación física)
+### F6.5.1.1 — Implementación y publicación T1–T7 (2026-12-21; cerrada y validada físicamente)
 
-- **Estado:** implementación publicada en `main` en el commit
-  `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (`feat(huecos): implementar
+- **Estado:** completada y cerrada. Implementación publicada en `main` en el
+  commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (`feat(huecos): implementar
   F6.5.1.1 recorte derivado, marcos y estilos gráficos`), sincronizada con
-  `origin/main`; **sin merge, tag, release, ramas ni worktrees nuevos**. Tras
-  las auditorías se corrigieron **B-1** (frontera recortada incluía interfaces
-  internas entre propietarios), **I-1** (relleno fallback `EvenOdd` producía
-  huecos en solapes L/T) e **I-2** (diálogo real de ventana sin prueba), además
-  de los seguimientos de `CUTOUT_FAILED`, adaptador, precondicionado de capa,
-  contención de caché, rendimiento 200+50, colapso de aristas cortas y
-  documentación/limpieza. Verificada en CI oficial; **validación física del
-  usuario pendiente**; por tanto **no se declara cerrada**.
+  `origin/main`; commit documental de evidencias `cec2521`. **Sin merge, tag,
+  release, ramas ni worktrees nuevos**. Tras las auditorías se corrigieron
+  **B-1** (frontera recortada incluía interfaces internas entre propietarios),
+  **I-1** (relleno fallback `EvenOdd` producía huecos en solapes L/T) e
+  **I-2** (diálogo real de ventana sin prueba), además de los seguimientos de
+  `CUTOUT_FAILED`, adaptador, precondicionado de capa, contención de caché,
+  rendimiento 200+50, colapso de aristas cortas y documentación/limpieza.
+  Verificada en CI oficial y **validada físicamente por el usuario**; F6.5.1.1
+  cerrada.
 - **Evidencia CI oficial (2026-12-21):** run **`50859480057`** (`success`,
   workflow `LaserPlan Android CI`, evento `push` a `main`, 2026-12-21T17:35:28Z
   – 17:41:58Z), job **`156977188611`** "Build, tests and APK" (6m22s,
@@ -337,9 +353,73 @@
   jambas como frontera de pared; ahora `cutBoundarySegmentsForWall` devuelve
   lista vacía y las jambas siguen en `OpeningCut.jambSegments` con prueba
   nueva).
-- **Cierre pendiente:** validación física del usuario en dispositivo Android
-  con el APK oficial verificado. **F6.5.1.1 no cerrada; resto de F6.5 no
-  iniciado.**
+- **Cierre:** validación física del usuario confirmada con el APK oficial
+  verificado; **F6.5.1.1 cerrada**. Resto de F6.5 pendiente; F6.5.1.2 abordada
+  como subfase siguiente en implementación local.
+
+### F6.5.1.2 — Puertas batientes configurables (2026-12-21; implementación local pendiente de publicación y validación física)
+
+- **Estado:** implementación local sobre `main` (`cec2521`) sin commit, push,
+  merge, tag, release, ramas ni worktrees nuevos; **pendiente de publicación,
+  CI oficial/APK y validación física del usuario; F6.5.1.2 no se declara
+  cerrada**. Sin dependencias ni módulos nuevos.
+- **Contrato implementado:**
+  - `DoorConfig(hinge: DoorHinge {START, END}, swing: DoorSwing {LEFT, RIGHT})`
+    en `WallOpeningElement`; obligatorio en `DOOR` y prohibido (`null`) en
+    `WINDOW`/`PASSAGE` (invariante de construcción, `OpeningValidation`,
+    `addOpening` y mapeador de persistencia). `DoorConfig.DEFAULT = START/LEFT`
+    para puertas nuevas, reproduciendo el símbolo D-B1 previo.
+  - Semántica local: eje inicio→fin; `LEFT` = normal izquierda; pivote en la
+    cara de pared del lado de giro sobre la jamba de bisagra; hoja cerrada
+    hacia la jamba opuesta; hoja abierta perpendicular de longitud `widthMm`;
+    arco de cuarto de círculo radio `widthMm` con sentido derivado del cruce
+    de vectores. `referenceFace`/`FlipOpeningFace` no alteran el símbolo.
+  - `reverseWall` intercambia bisagra y giro conservando físicamente pivote,
+    hoja y arco; la simetría de pared conserva bisagra e invierte giro; mover,
+    girar, copiar, dividir, recortar y alargar conservan configuración y
+    posición física. RAW_UNION, `WallCutGeometry`, recortes, cotas y demás
+    contratos permanecen intactos.
+  - Persistencia v5: `OpeningDto.doorHinge`/`doorSwing` nullable;
+    `PlanPersistence.CURRENT_SCHEMA_VERSION = 5`; migración explícita v4→v5
+    asigna `START`/`LEFT` a puertas existentes y `null` a ventanas/pasos,
+    rechaza `doorHinge`/`doorSwing` ya presentes en v4 y mantiene la cadena
+    estricta v1→v5; round-trip exacto y validación de ambos campos juntos,
+    enum válido, obligatorio en `DOOR` y prohibido en no-puertas.
+  - App/UI: `SetOpeningDoorHingeUseCase`/`SetOpeningDoorSwingUseCase`
+    transaccionales con `EditRecorder`/Undo-Redo; intents
+    `SetOpeningDoorHinge`/`SetOpeningDoorSwing`; ViewModel con estados y
+    errores localizados; propiedades Completo con controles accesibles
+    (`Role.RadioButton`, 48 dp, descripción y estado seleccionado) solo para
+    puertas; capas bloqueadas rechazan atómicamente.
+- **Archivos principales:** `:geometry` `WallOpeningElement.kt`,
+  `OpeningSymbols.kt`, `OpeningValidation.kt`, `FloorPlan.kt`,
+  `TopologyEditor.kt`, `CadTransformPlan.kt`, `OpeningDto.kt`, `PlanCodec.kt`,
+  `PlanDtoMapper.kt`, `PlanPersistence.kt`; `:app` `EditorUseCases.kt`,
+  `EditorIntent.kt`, `EditorViewModel.kt`, `EditorPropertySheetPolicy.kt`,
+  `EditorScreen.kt`, `EditorErrorMessages.kt`, `strings.xml`.
+- **Pruebas locales diagnósticas (NO evidencia oficial de CI):**
+  `./gradlew :geometry:test :app:testDebugUnitTest :app:lintDebug
+  :app:assembleDebug --offline`: `:geometry:test` **447/447**, `:app:testDebugUnitTest`
+  **424/424**, 0 fallos/errores/omisiones; `:app:lintDebug` sin errores (11
+  advertencias preexistentes: `OldTargetApi`, `DataExtractionRules`,
+  `MissingApplicationIcon` y 8 `UnusedResources`); `:app:assembleDebug`
+  correcto con APK Debug local de 15.569.813 bytes. Nuevas pruebas:
+  `DoorConfigTest` (9: cuatro combinaciones en paredes horizontal/vertical/
+  diagonal, invariancia física de `reverseWall` y simetría, mover/girar/copiar,
+  dividir/recortar/alargar, defaults y rechazo, `FlipOpeningFace`, lado de
+  giro), `PlanPersistenceV5Test` (6: round-trip v5, migración v4→v5, rechazo
+  de campos door* en v4, validación estricta v5, campos desconocidos/versión
+  futura/corrupción, cadena v1→v5), `EditorF6512Test` (6), `EditorF6512UiTest`
+  (1 Compose/Robolectric) y `F6512ProjectPersistenceTest` (2). Adaptadas
+  `OpeningSymbolGeometryTest`, persistencia v3/v4/niveles/capas y pruebas de
+  proyecto al esquema v5. No sustituyen CI oficial, APK `LaserPlan-debug` ni
+  validación física.
+- **Limitaciones y deuda técnica:** solo puerta batiente de una hoja; quedan
+  fuera doble hoja, corredera, plegable, vaivén, marco de puerta, etiquetas,
+  alféizar, divisiones/correderas de ventana, listado de puertas/ventanas,
+  creación de `PASSAGE` en UI y ampliación de hit a hoja/arco. El esquema v5
+  no es legible por builds anteriores; sin auditoría independiente ni CI
+  oficial de esta subfase todavía.
 
 ### F6.3 — Capas y materiales arquitectónicos (2026-12-20, cerrada y validada físicamente)
 
@@ -3333,16 +3413,17 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 
 ## Pendiente
 - **F6.5–F6.12:** pendientes de implementación según dependencias y contratos
-  de `docs/PLAN_EDITOR_2D.md` §F6; **F6.5.1.1 publicada en `main` (`bc46f4d`),
-  verificada por CI oficial con APK `LaserPlan-debug` verificado y pendiente de
-  validación física del usuario; F6.5 no cerrada ni resto de F6.5 iniciado**.
-  F6.0, F6.1, F6.2, F6.3 y F6.4 están completadas y cerradas; F3, F4 y F5.2.3
-  no están pendientes y no se reabren.
+  de `docs/PLAN_EDITOR_2D.md` §F6; **F6.5.1.1 completada y cerrada**
+  (`main` documental `cec2521`, implementación `bc46f4d`, CI oficial
+  `50859480057`, APK `LaserPlan-debug` ID `17463114597`, validación física
+  confirmada); **F6.5.1.2 implementada localmente, pendiente de publicación,
+  CI oficial/APK y validación física; F6.5 no cerrada**. F6.0, F6.1, F6.2,
+  F6.3, F6.4 y F6.5.1.1 están completadas y cerradas; F3, F4 y F5.2.3 no están
+  pendientes y no se reabren.
 - **Especificación gráfica arquitectónica 2D:**
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` contiene el diseño técnico de
-  F6.5.1.1 (Etapa A, §8, T1–T7), su estado de implementación publicada y las
-  correcciones de auditoría B-1/I-1; la validación física del usuario queda
-  pendiente antes de cerrar F6.5.1.1. Preferencias de usuario, SNAP
+  F6.5.1.1 (Etapa A, §8, T1–T7) ya cerrado y validado físicamente, y el
+  desarrollo local de F6.5.1.2 (§9). Preferencias de usuario, SNAP
   configurable, línea de ubicación de paredes y resto de fases quedan fuera de
   F6.5.1.1.
 - **F5.4:** aplazada hasta completar la aplicación (caché por revisión,
@@ -3360,14 +3441,15 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   de offsets en `canonicalAnchorKey`) permanecen como notas de seguimiento sin
   reabrir fases cerradas.
 - **Evidencia histórica resuelta:** RAW_UNION, F1/F2, F3, F4, F5.0–F5.2.3,
-  F6.0, F6.1, F6.2, F6.3 y F6.4 están integrados/publicados/verificados y
-  validados físicamente según corresponda; la especificación gráfica
-  arquitectónica 2D conserva las decisiones arquitectónicas aprobadas
-  D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 y el diseño técnico F6.5.1.1 T1–T7 en §8
-  (Etapa A). **F6.5.1.1 está publicada en `main` (`bc46f4d`), verificada por
-  CI oficial y pendiente de validación física del usuario; no cerrada.**
-  Las evidencias CI/APK se conservan en las secciones fechadas y en
-  `## Evidencia CI`.
+  F6.0, F6.1, F6.2, F6.3, F6.4 y F6.5.1.1 están integrados/publicados/
+  verificados y validados físicamente según corresponda; la especificación
+  gráfica arquitectónica 2D conserva las decisiones arquitectónicas aprobadas
+  D-B1/D-L1/D-H1/D-H2/D-E1/D-V1, el diseño técnico F6.5.1.1 T1–T7 en §8
+  (Etapa A) y F6.5.1.2 en §9. **F6.5.1.1 está cerrada** (`main` documental
+  `cec2521`, implementación `bc46f4d`, CI oficial `50859480057`, validación
+  física confirmada). **F6.5.1.2 está implementada localmente y pendiente de
+  publicación/CI/validación física.** Las evidencias CI/APK se conservan en
+  las secciones fechadas y en `## Evidencia CI`.
 
 ## Evidencia CI
 - Ejecución inicial: 49105244216.
@@ -3386,5 +3468,5 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
 - CI 49299871956 (commit `5bc6721`, F0): satisfactoria; `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16760021565, 12.686.020 bytes) y descargado para comprobación.
 - CI 49372566366 (commit `46d06ed`, F1): satisfactoria; `:geometry:test` (183), `testDebugUnitTest` (71), `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16800223280, 12.770.121 bytes) y descargado para comprobación.
-- **CI oficial vigente (2026-12-21, `main`, F6.5.1.1):** commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899`, run `50859480057`, `success`, job `156977188611` ("Build, tests and APK", 6m22s): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` (`BUILD SUCCESSFUL in 5m 29s`); artefacto `LaserPlan-debug` ID `17463114597`, ZIP 14.235.736 bytes, SHA-256 `0480a00a177e9a211050e87f11206d3ed76d3314f2216d22016e34c18aaf652e`, expiración 2027-01-04T17:41:53Z; APK descargado 14.978.893 bytes, SHA-256 `2b144e281fc4e8d286b9ccbf29f6ebc4beb6e4e8ef956d77d6edf8b7f67a56b3`, firma Android Debug v2 (certificado SHA-256 `85eef5d031f5a269bcc8a6f3ff8d8d5196bed4c710ef19201d67d9e125035b50`), 4 assets `assets/third_party/`. **Validación física del usuario pendiente; esta evidencia CI no es validación física.**
+- **CI oficial vigente (2026-12-21, `main`, F6.5.1.1):** commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (documental `cec2521`), run `50859480057`, `success`, job `156977188611` ("Build, tests and APK", 6m22s): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` (`BUILD SUCCESSFUL in 5m 29s`); artefacto `LaserPlan-debug` ID `17463114597`, ZIP 14.235.736 bytes, SHA-256 `0480a00a177e9a211050e87f11206d3ed76d3314f2216d22016e34c18aaf652e`, expiración 2027-01-04T17:41:53Z; APK descargado 14.978.893 bytes, SHA-256 `2b144e281fc4e8d286b9ccbf29f6ebc4beb6e4e8ef956d77d6edf8b7f67a56b3`, firma Android Debug v2 (certificado SHA-256 `85eef5d031f5a269bcc8a6f3ff8d8d5196bed4c710ef19201d67d9e125035b50`), 4 assets `assets/third_party/`. **Validación física del usuario confirmada; F6.5.1.1 cerrada.** La ejecución local diagnóstica de F6.5.1.2 (447 + 424 pruebas, lint y assemble local) no es evidencia oficial de CI.
 - **CI oficial histórica (2026-12-20, `main`):** commit `837e2470487fb304c014456cd284545fa37cedf6`, run `50556242401`, `success`, job `155996178757` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`; artefacto `LaserPlan-debug` ID `17337168252`, ZIP 13.954.446 bytes, SHA-256 `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`, expiración 2027-01-03. F6.1 y F6.2 tienen validación física confirmada por el usuario; esta evidencia CI no es validación física.

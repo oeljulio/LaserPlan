@@ -235,7 +235,8 @@ class LevelIsolationTest {
             heightMm = 2100.0,
             referenceFace = WallFace.LEFT,
             placement = PlanGeometry.openingSpan(firstWall, 0.0, 800.0),
-            levelId = second
+            levelId = second,
+            doorConfig = DoorConfig.DEFAULT
         )
         assertFailsWith<TransactionException> {
             val tx = model.beginTransaction()

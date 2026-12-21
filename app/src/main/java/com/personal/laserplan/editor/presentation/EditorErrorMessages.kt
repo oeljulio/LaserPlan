@@ -68,6 +68,7 @@ object EditorErrorMessages {
     val ELEMENT_STYLE_GENERIC = EditorMessage(R.string.error_element_style_generic)
     val OVERLAPPING_OPENINGS = EditorMessage(R.string.error_overlapping_openings)
     val INVALID_FRAME_DEPTH = EditorMessage(R.string.error_invalid_frame_depth)
+    val INVALID_DOOR_CONFIG = EditorMessage(R.string.error_invalid_door_config)
 
     fun fromThrowable(
         error: Throwable,
@@ -81,6 +82,10 @@ object EditorErrorMessages {
             lower.contains("hueco") &&
                 (lower.contains("solapa") || lower.contains("contigu")) ->
                 OVERLAPPING_OPENINGS
+            lower.contains("bisagra") ||
+                lower.contains("configuración de puerta") ||
+                lower.contains("sentido de giro") ->
+                INVALID_DOOR_CONFIG
             lower.contains("profundidad de marco") ||
                 lower.contains("marco válido") ||
                 lower.contains("marco (framedepthmm") ||

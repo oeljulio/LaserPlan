@@ -49,7 +49,7 @@ class EditorPropertySheetPolicyTest {
     }
 
     @Test
-    fun huecoPrincipalMuestraDimensionesYCompletoAnadePosicionYCara() {
+    fun huecoPrincipalMuestraDimensionesYCompletoAnadePosicionCaraPuertaYMarco() {
         val selection = Selection.Opening(id)
         assertEquals(
             setOf(PropertyField.OPENING_WIDTH, PropertyField.OPENING_HEIGHT),
@@ -60,6 +60,8 @@ class EditorPropertySheetPolicyTest {
                 PropertyField.OPENING_WIDTH,
                 PropertyField.OPENING_HEIGHT,
                 PropertyField.OPENING_OFFSET,
+                PropertyField.OPENING_DOOR_HINGE,
+                PropertyField.OPENING_DOOR_SWING,
                 PropertyField.OPENING_FRAME_DEPTH,
                 PropertyField.OPENING_FLIP_FACE,
                 PropertyField.LAYER,
@@ -68,6 +70,8 @@ class EditorPropertySheetPolicyTest {
             ),
             complete(selection)
         )
+        assertFalse(PropertyField.OPENING_DOOR_HINGE in principal(selection))
+        assertFalse(PropertyField.OPENING_DOOR_SWING in principal(selection))
     }
 
     @Test

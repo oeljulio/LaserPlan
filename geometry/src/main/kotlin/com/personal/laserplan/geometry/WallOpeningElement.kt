@@ -6,6 +6,45 @@ package com.personal.laserplan.geometry
 enum class OpeningType { DOOR, WINDOW, PASSAGE }
 
 /**
+ * Jamba de la pared en la que se sitúa la bisagra de una puerta.
+ *
+ * [START] corresponde al vértice inicial del eje de la pared y [END] al final.
+ */
+enum class DoorHinge {
+    START,
+    END;
+
+    fun opposite(): DoorHinge = if (this == START) END else START
+}
+
+/**
+ * Lado de la pared hacia el que gira una puerta.
+ *
+ * Se interpreta en el marco local del eje inicio→fin: [LEFT] es la normal
+ * izquierda del eje y [RIGHT] la normal derecha.
+ */
+enum class DoorSwing {
+    LEFT,
+    RIGHT;
+
+    fun opposite(): DoorSwing = if (this == LEFT) RIGHT else LEFT
+}
+
+/**
+ * Configuración explícita de una puerta batiente: jamba de bisagra y lado de
+ * giro en el marco local del eje de la pared.
+ */
+data class DoorConfig(
+    val hinge: DoorHinge,
+    val swing: DoorSwing
+) {
+    companion object {
+        /** Configuración por defecto de puertas nuevas (D-B1): START/LEFT. */
+        val DEFAULT = DoorConfig(DoorHinge.START, DoorSwing.LEFT)
+    }
+}
+
+/**
  * Elemento hueco: apertura en una pared (puerta, ventana, paso), en milímetros.
  *
  * Un hueco está anclado a una pared y atraviesa su espesor completo.
@@ -42,7 +81,12 @@ data class WallOpeningElement(
      * rango válido `0 < frameDepthMm < espesor/2` se valida contra la pared
      * en `FloorPlan.validatePlan`.
      */
-    val frameDepthMm: Double? = null
+    val frameDepthMm: Double? = null,
+    /**
+     * F6.5.1.2: configuración de puerta batiente (bisagra y giro). Obligatoria
+     * en [OpeningType.DOOR] y prohibida (`null`) en ventanas y pasos.
+     */
+    val doorConfig: DoorConfig? = null
 ) : GeometryElement(id, layerId, visible, levelId) {
 
     init {
@@ -60,6 +104,12 @@ data class WallOpeningElement(
         }
         require(frameDepthMm == null || (frameDepthMm.isFinite() && frameDepthMm > 0.0)) {
             "La profundidad de marco debe ser positiva y finita: $frameDepthMm mm"
+        }
+        require(type == OpeningType.DOOR && doorConfig != null ||
+            type != OpeningType.DOOR && doorConfig == null
+        ) {
+            "La configuración de puerta (DoorConfig) es obligatoria en DOOR y " +
+                "prohibida en WINDOW/PASSAGE (tipo=$type, doorConfig=$doorConfig)"
         }
     }
 

@@ -1,5 +1,7 @@
 package com.personal.laserplan.geometry.persistence
 
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.GeometryElement
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.LayerElement
@@ -9,6 +11,7 @@ import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.MaterialId
+import com.personal.laserplan.geometry.OpeningType
 
 /**
  * Codec JSON estricto de planes con esquema versionado y migraciones explícitas.
@@ -278,7 +281,9 @@ internal class PlanCodec(
                 visible = requireBoolean(o, "visible", path),
                 levelId = requireString(o, "levelId", path),
                 materialId = requireNullableString(o, "materialId", path),
-                frameDepthMm = requireNullableDouble(o, "frameDepthMm", path)
+                frameDepthMm = requireNullableDouble(o, "frameDepthMm", path),
+                doorHinge = requireNullableString(o, "doorHinge", path),
+                doorSwing = requireNullableString(o, "doorSwing", path)
             )
         },
         rooms = parseArrayOfObjects(obj, "rooms", "$.elements").mapIndexed { i, o ->
@@ -652,7 +657,9 @@ internal class PlanCodec(
                 "visible" to o.visible,
                 "levelId" to o.levelId,
                 "materialId" to o.materialId,
-                "frameDepthMm" to o.frameDepthMm
+                "frameDepthMm" to o.frameDepthMm,
+                "doorHinge" to o.doorHinge,
+                "doorSwing" to o.doorSwing
             )
         }
         val rooms = dto.elements.rooms.sortedBy { it.id }.map { r ->
@@ -778,6 +785,7 @@ internal class PlanCodec(
         private val V1_ROOT_KEYS = setOf("format", "schemaVersion", "project", "elements")
         private val V2_ROOT_KEYS = setOf("format", "schemaVersion", "project", "levels", "elements")
         private val V3_ROOT_KEYS = ROOT_KEYS
+        private val V4_ROOT_KEYS = ROOT_KEYS
         private val PROJECT_KEYS = setOf("name", "savedAtEpochMs", "projectId", "generation")
         private val LEVEL_KEYS = setOf("id", "name", "elevationMm", "heightMm", "order")
         private val LAYER_KEYS = setOf(
@@ -799,7 +807,7 @@ internal class PlanCodec(
         private val OPENING_KEYS = setOf(
             "id", "wallId", "type", "offsetFromStartMm", "widthMm", "heightMm",
             "referenceFace", "layerId", "visible", "levelId", "materialId",
-            "frameDepthMm"
+            "frameDepthMm", "doorHinge", "doorSwing"
         )
         private val ROOM_KEYS = setOf(
             "id", "name", "wallIds", "outline", "number", "layerId", "visible", "levelId"
@@ -831,8 +839,48 @@ internal class PlanCodec(
         fun defaultMigrations(): List<PlanSchemaMigration> = listOf(
             PlanSchemaMigration(1, 2, ::migrateV1ToV2),
             PlanSchemaMigration(2, 3, ::migrateV2ToV3),
-            PlanSchemaMigration(3, 4, ::migrateV3ToV4)
+            PlanSchemaMigration(3, 4, ::migrateV3ToV4),
+            PlanSchemaMigration(4, 5, ::migrateV4ToV5)
         )
+
+        /**
+         * Migración explícita v4 → v5 (F6.5.1.2):
+         * - rechaza campos desconocidos del esquema v4 (en particular
+         *   `doorHinge`/`doorSwing` ya presentes en un documento v4);
+         * - añade `doorHinge`/`doorSwing` a todos los huecos: `START`/`LEFT`
+         *   para puertas existentes (reproduce el símbolo D-B1 vigente) y
+         *   `null` para ventanas y pasos.
+         */
+        internal fun migrateV4ToV5(root: JsonObject): JsonObject {
+            val unknownRoot = root.keys - V4_ROOT_KEYS
+            if (unknownRoot.isNotEmpty()) {
+                throw PlanFormatException(
+                    "v4: campos desconocidos ${unknownRoot.sorted()}"
+                )
+            }
+            val elements = root["elements"]
+            if (elements is MutableMap<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                val elementsMap = elements as MutableMap<String, Any?>
+                val openings = elementsMap["openings"]
+                if (openings is List<*>) {
+                    for (item in openings) {
+                        if (item !is MutableMap<*, *>) continue
+                        @Suppress("UNCHECKED_CAST")
+                        val itemMap = item as MutableMap<String, Any?>
+                        if (itemMap.containsKey("doorHinge") || itemMap.containsKey("doorSwing")) {
+                            throw PlanFormatException(
+                                "v4: campos desconocidos 'doorHinge'/'doorSwing' en $.elements.openings"
+                            )
+                        }
+                        val isDoor = itemMap["type"] == OpeningType.DOOR.name
+                        itemMap["doorHinge"] = if (isDoor) DoorHinge.START.name else null
+                        itemMap["doorSwing"] = if (isDoor) DoorSwing.LEFT.name else null
+                    }
+                }
+            }
+            return root
+        }
 
         /**
          * Migración explícita v3 → v4:

@@ -1,5 +1,8 @@
 package com.personal.laserplan.geometry.persistence
 
+import com.personal.laserplan.geometry.DoorConfig
+import com.personal.laserplan.geometry.DoorHinge
+import com.personal.laserplan.geometry.DoorSwing
 import com.personal.laserplan.geometry.FloorPlan
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryModel
@@ -17,12 +20,12 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * F6.5.1.1 T3/D-V1: esquema v4 mínimo con `frameDepthMm`, migración
- * v3→v4 (null para ventanas existentes), cadena v1→v4 y validación.
+ * F6.5.1.1 T3/D-V1 y F6.5.1.2: compatibilidad del esquema v4 con
+ * `frameDepthMm`, migración v3→v4→v5, cadena v1→v5 y validación estricta.
  */
 class PlanPersistenceV4Test {
 
-    private fun metadata() = PlanMetadata("Obra v4", 7_000L, "proyecto-v4", 9L)
+    private fun metadata() = PlanMetadata("Obra v5", 7_000L, "proyecto-v5", 9L)
 
     private fun v4Json(
         openingsJson: String,
@@ -57,7 +60,7 @@ class PlanPersistenceV4Test {
     """.trimIndent()
 
     @Test
-    fun roundTripV4ConservaMarcoDeVentanaYPuertasConNull() {
+    fun roundTripV5ConservaMarcoDeVentanaYDoorConfigPorDefecto() {
         val model = GeometryModel()
         val wallId = FloorPlan.createWallAt(
             model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0
@@ -76,15 +79,21 @@ class PlanPersistenceV4Test {
             model.snapshotLayers(),
             model.snapshotMaterials()
         )
-        assertTrue(text.contains("\"schemaVersion\":4"))
+        assertTrue(text.contains("\"schemaVersion\":5"))
         assertTrue(text.contains("\"frameDepthMm\":50.0"))
         assertTrue(text.contains("\"frameDepthMm\":null"))
+        assertTrue(text.contains("\"doorHinge\":\"START\""))
+        assertTrue(text.contains("\"doorSwing\":\"LEFT\""))
 
         val decoded = PlanPersistence.decode(text)
-        assertEquals(4, decoded.sourceSchemaVersion)
+        assertEquals(5, decoded.sourceSchemaVersion)
         assertEquals(model.snapshot(), decoded.elements)
-        assertEquals(50.0, (decoded.elements[windowId] as WallOpeningElement).frameDepthMm)
-        assertNull((decoded.elements[doorId] as WallOpeningElement).frameDepthMm)
+        val decodedWindow = decoded.elements[windowId] as WallOpeningElement
+        assertEquals(50.0, decodedWindow.frameDepthMm)
+        assertNull(decodedWindow.doorConfig)
+        val decodedDoor = decoded.elements[doorId] as WallOpeningElement
+        assertNull(decodedDoor.frameDepthMm)
+        assertEquals(DoorConfig(DoorHinge.START, DoorSwing.LEFT), decodedDoor.doorConfig)
     }
 
     @Test
@@ -136,6 +145,12 @@ class PlanPersistenceV4Test {
         val openings = decoded.elements.values.filterIsInstance<WallOpeningElement>()
         assertEquals(3, openings.size)
         assertTrue(openings.all { it.frameDepthMm == null })
+        assertEquals(
+            DoorConfig(DoorHinge.START, DoorSwing.LEFT),
+            openings.first { it.type == OpeningType.DOOR }.doorConfig
+        )
+        assertNull(openings.first { it.type == OpeningType.WINDOW }.doorConfig)
+        assertNull(openings.first { it.type == OpeningType.PASSAGE }.doorConfig)
         val reencoded = PlanPersistence.encode(
             PlanMetadata(
                 decoded.projectName,
@@ -148,12 +163,14 @@ class PlanPersistenceV4Test {
             decoded.layers,
             decoded.materials
         )
-        assertTrue(reencoded.contains("\"schemaVersion\":4"))
+        assertTrue(reencoded.contains("\"schemaVersion\":5"))
         assertTrue(reencoded.contains("\"frameDepthMm\":null"))
+        assertTrue(reencoded.contains("\"doorHinge\":\"START\""))
+        assertTrue(reencoded.contains("\"doorSwing\":\"LEFT\""))
     }
 
     @Test
-    fun cadenaV1aV4ConservaVentanaLegacyConMarcoNull() {
+    fun cadenaV1aV5ConservaVentanaLegacyConMarcoNullYDoorConfigNull() {
         val v1 = """
         {
           "format": "laserplan-plan",
@@ -178,6 +195,7 @@ class PlanPersistenceV4Test {
         assertEquals(1, decoded.sourceSchemaVersion)
         val window = decoded.elements[GeometryId("win")] as WallOpeningElement
         assertNull(window.frameDepthMm)
+        assertNull(window.doorConfig)
         assertEquals(OpeningType.WINDOW, window.type)
     }
 
@@ -203,10 +221,10 @@ class PlanPersistenceV4Test {
 
         // Versión futura.
         val future = assertFailsWith<PlanUnsupportedVersionException> {
-            PlanPersistence.decode(valid.replace("\"schemaVersion\": 4", "\"schemaVersion\": 5"))
+            PlanPersistence.decode(valid.replace("\"schemaVersion\": 4", "\"schemaVersion\": 6"))
         }
-        assertEquals(5, future.foundVersion)
-        assertEquals(4, future.supportedVersion)
+        assertEquals(6, future.foundVersion)
+        assertEquals(5, future.supportedVersion)
 
         // Truncado.
         for (length in listOf(0, 10, valid.length / 2, valid.length - 1)) {
