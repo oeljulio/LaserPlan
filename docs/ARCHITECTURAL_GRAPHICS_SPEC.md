@@ -5,14 +5,16 @@
 > las **decisiones arquitectónicas aprobadas D-B1/D-L1/D-H1/D-H2/D-E1/D-V1**
 > (§6.0) y las **decisiones técnicas aprobadas T1–T7** (§8.10). **Etapa A
 > cerrada en diseño** el 2026-12-20; posteriormente el usuario autorizó su
-> implementación y **F6.5.1.1 está implementada localmente en el árbol de
-> trabajo sobre `main` (`91f179f`) el 2026-12-21 (actualizado tras auditoría
-> NO APTO: B-1 frontera visible recortada, I-1 relleno fallback, I-2 diálogo
-> real de ventana y pruebas/documentación asociadas; reauditoría independiente
-> posterior sin bloqueantes ni importantes de código y M-1 menor corregido con
-> prueba de pared vacía)**, sin commit/push, **sin CI oficial ni validación
-> física**; no se declara cerrada ni inicia el resto de F6.5. Los contratos de
-> §8 permanecen vigentes sin cambios de alcance.
+> implementación y **F6.5.1.1 está implementada y publicada en `main`
+> (`bc46f4ddca1ccc664cbf8cffe0941d816b510899`) el 2026-12-21**, tras corregir
+> la auditoría NO APTO (B-1 frontera visible recortada, I-1 relleno fallback,
+> I-2 diálogo real de ventana y seguimientos) y cerrar la reauditoría con
+> observaciones menores no bloqueantes; **CI oficial run `50859480057`
+> `success`, job `156977188611`, APK `LaserPlan-debug` ID `17463114597`
+> verificado**, **pendiente de validación física del usuario**; no se declara
+> cerrada ni inicia el resto de F6.5. Los contratos de §8 permanecen vigentes
+> sin cambios de alcance; el commit documental posterior que registra esta
+> evidencia no está probado por dicha ejecución CI.
 > **Nomenclatura definitiva:** `F6.5.1.1` (primer corte de `F6.5.1`;
 > `F6.5 → F6.5.1 → F6.5.1.1`). Las menciones históricas a «F6.5.1» en otros
 > documentos se refieren a esta misma línea; no se usa `F6.5.1.1.1`.
@@ -26,7 +28,8 @@
 > §7); `[LP]` propuesta propia de LaserPlan sujeta a revisión; `[DECISIÓN
 > APROBADA D-xx]` acuerdo arquitectónico vigente de §6.0; `[DECISIÓN
 > APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado localmente
-> en este corte sin CI oficial ni validación física.
+> en este corte y verificados en CI oficial (run `50859480057`); validación
+> física del usuario pendiente.
 > LaserPlan no declara conformidad certificada con ninguna norma.
 
 ## 1. Objetivo y alcance
@@ -188,9 +191,9 @@ relleno/trama, opacidad, política de impresión
 Leyenda: `[C]` convención consolidada; `[LP]` propuesta LaserPlan sujeta a
 revisión; `[HECHO]` implementado hoy; `[FUTURO]` contrato no implementado;
 `[DECISIÓN APROBADA D-xx]` acuerdo arquitectónico vigente (§6.0);
-`[DECISIÓN APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado
-localmente en el árbol de trabajo (2026-12-21) sin CI oficial ni validación
-física.
+`[DECISIÓN APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado y
+publicado en `main` (`bc46f4d`, 2026-12-21), verificado en CI oficial (run
+`50859480057`) y pendiente de validación física del usuario.
 
 ### 3.1 Jerarquía de grosores, tipos de línea y orden de dibujo
 
@@ -226,8 +229,8 @@ esos tokens están definidos y aprobados en §8.2 (T1):
 | `FALLBACK_DIAG` | 0,25–0,35 mm | Discontinua roja | Fallback RAW_UNION/diagnóstico (estado actual conservado) |
 | `PREVIEW` | 0,25 mm | Discontinua | Borradores y previsualizaciones (estado de interacción) |
 
-`[HECHO]` En la implementación local de F6.5.1.1 (2026-12-21, sin CI oficial
-ni validación física) el render de `:app` aplica `GraphicStyleResolver` y esta
+`[HECHO]` En la implementación publicada de F6.5.1.1 (2026-12-21, CI oficial
+verde; validación física pendiente) el render de `:app` aplica `GraphicStyleResolver` y esta
 tabla de tokens para los roles arquitectónicos: poché/trama y contorno recortado
 de pared, símbolos de huecos, habitaciones, rejilla, etiquetas, grips,
 selección/previsualización y fallback. `GraphicStyleResolver` y `ScreenMetrics`
@@ -347,8 +350,8 @@ posterior). Los colores de capa/material del usuario prevalecen según §2.1:
 
 #### 3.3.1 Recorte derivado de huecos `[HECHO LOCALMENTE F6.5.1.1]` (contrato F6.5)
 
-Implementado localmente en F6.5.1.1 (2026-12-21, sin CI oficial ni validación
-física) como **vista derivada** en `:geometry` puro, con caché por
+Implementado en F6.5.1.1 (2026-12-21, CI oficial verde; validación física
+pendiente) como **vista derivada** en `:geometry` puro, con caché por
 revisión+ámbito. El contrato se mantiene y debe cumplir:
 
 - **Entrada y huella:** consume `WallJoinGeometry` y los huecos efectivamente
@@ -1019,11 +1022,12 @@ ejecución requiere autorización posterior expresa del usuario.
 ## 8. Diseño técnico cerrado de F6.5.1.1 (Etapa A)
 
 > **Estado:** contrato técnico de diseño **aprobado** (T1–T7) e
-> **implementado localmente en el árbol de trabajo el 2026-12-21** sobre
-> `main` (`91f179f`), sin commit/push, sin CI oficial y sin validación
-> física. Los contratos marcados `[DECISIÓN APROBADA]` en este capítulo están
-> aprobados por el usuario y se conservan sin cambios de alcance; las
-> decisiones de §6.0 (D-B1/D-L1/D-H1/D-H2/D-E1/D-V1) permanecen intactas.
+> **implementado y publicado en `main` (`bc46f4d`) el 2026-12-21**, con CI
+> oficial verde (run `50859480057`, APK `LaserPlan-debug` ID `17463114597`
+> verificado) y validación física del usuario pendiente. Los contratos
+> marcados `[DECISIÓN APROBADA]` en este capítulo están aprobados por el
+> usuario y se conservan sin cambios de alcance; las decisiones de §6.0
+> (D-B1/D-L1/D-H1/D-H2/D-E1/D-V1) permanecen intactas.
 > **F6.5.1.1 no se declara cerrada y el resto de F6.5 no se inicia**; la
 > publicación y el cierre requieren CI oficial, APK Debug verificado y
 > validación física.
@@ -1486,8 +1490,8 @@ diagnósticos RAW_UNION ni se oculta el fallback.
 
 ### 8.8 Estructura de implementación (implementada localmente)
 
-La implementación local de F6.5.1.1 (2026-12-21, sin publicar) respeta estos
-límites de módulo:
+La implementación de F6.5.1.1 (2026-12-21, publicada en `main` `bc46f4d`, CI
+oficial verde) respeta estos límites de módulo:
 - `:geometry` puro: tolerancias aprobadas (`CUTOUT_SLIVER_AREA_MM2`),
   validación D-H1/T2 en `FloorPlan`/`TopologyValidation`, vista derivada de
   recorte con `boundaryLoops` visibles atribuidos (sin interfaces internas),
@@ -1507,11 +1511,11 @@ límites de módulo:
 
 ### 8.9 Criterios de aceptación de F6.5.1.1
 
-Los criterios se contrastaron en la implementación local (2026-12-21); la
-fase sigue pendiente de CI oficial, APK Debug y validación física para
+Los criterios se contrastaron en la implementación local y en CI oficial
+(2026-12-21, run `50859480057` y APK `LaserPlan-debug` ID `17463114597`
+verificado); la fase sigue pendiente de validación física del usuario para
 declararse cerrada. F6.5.1.1 solo podrá considerarse implementada y cerrada
-(tras autorización y validación física cuando aplique) si se cumplen
-simultáneamente:
+(tras la validación física del usuario) si se cumplen simultáneamente:
 1. **Huecos y recorte:** vista derivada determinista en `:geometry` puro;
    recorte solo con cobertura completa; sin recorte parcial ante uniones,
    límites, fallback o conflictos; jambas/extremos/slivers correctos; RAW_UNION
@@ -1548,9 +1552,9 @@ simultáneamente:
 ### 8.10 Decisiones técnicas aprobadas (T1–T7) `[DECISIÓN APROBADA]`
 
 Las siete decisiones siguientes están **aprobadas por el usuario** (2026-12-20)
-como contrato técnico de F6.5.1.1 y **se implementaron localmente el
-2026-12-21 en el árbol de trabajo, sin publicar ni declarar cerrada la fase**.
-No reabren las decisiones de §6.0.
+como contrato técnico de F6.5.1.1 y **se implementaron y publicaron en `main`
+(`bc46f4d`) el 2026-12-21, con CI oficial verde y validación física pendiente,
+sin declarar cerrada la fase**. No reabren las decisiones de §6.0.
 
 | ID | Acuerdo aprobado | Restricciones y alcance |
 |---|---|---|
@@ -1599,8 +1603,10 @@ No reabren las decisiones de §6.0.
 - Sin LOD en F6.5.1.1 (T1), zooms muy alejados pueden mostrar textos/tramas
   densos; es una limitación conocida hasta F6.12/resto de F6.5, no un fallo de
   aceptación de este corte.
-- Los contratos T1–T7 están implementados localmente (2026-12-21, con
-  correcciones B-1/I-1/I-2 y seguimientos de auditoría) en el árbol de trabajo
-  sin commit/push; quedan pendientes CI oficial, APK Debug, reauditoría final y
-  validación física antes de cerrar F6.5.1.1. El diseño por sí solo no autoriza
-  publicación, tags ni releases.
+- Los contratos T1–T7 están implementados, corregidos (B-1/I-1/I-2 y
+  seguimientos de auditoría) y publicados en `main` (`bc46f4d`) el 2026-12-21,
+  con CI oficial verde (run `50859480057`, APK `LaserPlan-debug` ID
+  `17463114597` verificado); queda pendiente la validación física del usuario
+  antes de cerrar F6.5.1.1. El commit documental posterior que registra esta
+  evidencia no está probado por la ejecución CI de `bc46f4d`. El diseño por sí
+  solo no autoriza publicación adicional, tags ni releases.
