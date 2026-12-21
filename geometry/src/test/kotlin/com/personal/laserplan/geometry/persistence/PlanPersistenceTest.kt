@@ -152,7 +152,8 @@ class PlanPersistenceTest {
             layerId = LayerId("Huecos")
         )
         val windowId = FloorPlan.addOpening(
-            model, horizontal.id, OpeningType.WINDOW, 1300.0, 400.0, 1200.0, WallFace.RIGHT
+            model, horizontal.id, OpeningType.WINDOW, 1300.0, 400.0, 1200.0, WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
         FloorPlan.addOpening(
             model, vertical.id, OpeningType.PASSAGE, 300.0, 500.0, 2200.0, WallFace.LEFT
@@ -515,19 +516,19 @@ class PlanPersistenceTest {
             migrated.levels
         )
         val future = assertFailsWith<PlanUnsupportedVersionException> {
-            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":3", "\"schemaVersion\":4"))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":4", "\"schemaVersion\":5"))
         }
-        assertEquals(4, future.foundVersion)
+        assertEquals(5, future.foundVersion)
         assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, future.supportedVersion)
 
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":3", "\"schemaVersion\":0"))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":4", "\"schemaVersion\":0"))
         }
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":3", "\"schemaVersion\":\"3\""))
+            PlanPersistence.decode(currentJson.replace("\"schemaVersion\":4", "\"schemaVersion\":\"4\""))
         }
         assertFailsWith<PlanFormatException> {
-            PlanPersistence.decode(currentJson.replace(",\"schemaVersion\":3", ""))
+            PlanPersistence.decode(currentJson.replace(",\"schemaVersion\":4", ""))
         }
     }
 
@@ -538,7 +539,7 @@ class PlanPersistenceTest {
         val legacyV1 = simpleJson()
         val migrated = PlanPersistence.decode(legacyV1)
         assertEquals(1, migrated.sourceSchemaVersion)
-        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, 3)
+        assertEquals(PlanPersistence.CURRENT_SCHEMA_VERSION, 4)
         assertEquals(mapOf(com.personal.laserplan.geometry.LevelId.DEFAULT to com.personal.laserplan.geometry.LevelElement.DEFAULT), migrated.levels)
         assertEquals(mapOf(com.personal.laserplan.geometry.LayerId.DEFAULT to com.personal.laserplan.geometry.LayerElement.DEFAULT), migrated.layers)
         assertTrue(migrated.elements.values.all {
@@ -579,11 +580,11 @@ class PlanPersistenceTest {
             root["format"] = PlanPersistence.FORMAT_ID
             root
         }
-        val v3Codec = PlanCodec(
-            currentSchemaVersion = 3,
+        val v4Codec = PlanCodec(
+            currentSchemaVersion = 4,
             migrations = PlanCodec.defaultMigrations() + step2
         )
-        assertEquals(1, v3Codec.decode(legacyV1).sourceSchemaVersion)
+        assertEquals(1, v4Codec.decode(legacyV1).sourceSchemaVersion)
     }
 
     @Test

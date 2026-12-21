@@ -70,6 +70,34 @@ class EditorErrorMessagesTest {
     }
 
     @Test
+    fun mensajesF6511DeHuecosSolapadosYMarcoInvalidoSeLocalizan() {
+        val overlap = EditorErrorMessages.fromThrowable(
+            TransactionException(
+                "Huecos solapados o contiguos en la pared w1: o1 [100.0, 400.0] y " +
+                    "o2 [300.0, 600.0], separación=-100.0 mm <= 1.0E-4 mm"
+            )
+        )
+        assertEquals(EditorErrorMessages.OVERLAPPING_OPENINGS, overlap.message)
+        assertTrue(overlap.detail!!.contains("separación"))
+
+        val frame = EditorErrorMessages.fromThrowable(
+            InvalidGeometryException(
+                "Hueco en pared w1: profundidad de marco inválida (100.0 mm); " +
+                    "debe cumplir 0 < frameDepthMm < espesor/2 (100.0 mm)"
+            )
+        )
+        assertEquals(EditorErrorMessages.INVALID_FRAME_DEPTH, frame.message)
+        assertNotNull(frame.detail)
+
+        val doorFrame = EditorErrorMessages.fromThrowable(
+            InvalidGeometryException(
+                "Solo las ventanas pueden tener marco (frameDepthMm=50.0 mm)"
+            )
+        )
+        assertEquals(EditorErrorMessages.INVALID_FRAME_DEPTH, doorFrame.message)
+    }
+
+    @Test
     fun validacionesNumericasYFallbackMantienenMensajeBreveYDetalle() {
         assertEquals(
             EditorErrorMessages.INVALID_THICKNESS,

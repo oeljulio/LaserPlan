@@ -1,17 +1,28 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
-> **ESTADO ACTUAL (actualizado 2026-12-20):** documento de planificación,
+> **ESTADO ACTUAL (actualizado 2026-12-21):** documento de planificación,
 > contratos y registro histórico. `main` =
-> `16dbec5479400982aacf12418a12bd31c036b410` (sincronizada con `origin/main`).
+> `91f179f9d02f73356d93b0ac45a10e5b587c2ecd` (sincronizada con `origin/main`).
 > F0–F5.2.3 cerradas; F5.4 aplazada hasta completar la aplicación; F6.0
 > completada y cerrada; F6.1 y F6.2 completadas, publicadas en `main`,
 > verificadas por CI oficial y validadas físicamente por el usuario;
 > **F6.3 completada, publicada en `main`, verificada por CI oficial (run
 > `50651701726`, artefacto `LaserPlan-debug` ID `17376643415`) y validada
-> físicamente por el usuario (cerrada); F6.4 publicada en `main` (`16dbec5`),
-> verificada por CI oficial (run `50679102587`, artefacto `LaserPlan-debug`
-> ID `17387054014`) y pendiente únicamente de validación física del usuario;
-> F6.5–F6.12 pendientes según dependencias**. Detalle y estado en
+> físicamente por el usuario (cerrada); F6.4 completada, publicada en `main`
+> (`16dbec5`), verificada por CI oficial (run `50679102587`, artefacto
+> `LaserPlan-debug` ID `17387054014`) y validada físicamente por el usuario
+> (cerrada); F6.5–F6.12 pendientes según dependencias (F6.5.1.1 implementada
+> localmente en el árbol de trabajo sin publicar, corregida tras auditoría NO
+> APTO —B-1, I-1, I-2 y seguimientos—; resto de F6.5 no iniciado).**
+> **Especificación gráfica arquitectónica 2D** actualizada en
+> `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
+> aprobado con T1–T7 en §8 (Etapa A)**: tokens/estilos, recorte
+> `WallCutGeometry`, validación D-H1, símbolos D-B1/D-V1, v4 mínimo para
+> `frameDepthMm`, criterios y matriz de pruebas. **F6.5.1.1 está implementada
+> localmente en el árbol de trabajo sobre `main` (`91f179f`), con correcciones
+> de auditoría aplicadas localmente, sin commit/push, pendiente de CI oficial,
+> reauditoría y validación física; no se declara cerrada y F6.5 no se declara
+> iniciada ni cerrada.** Detalle y resultados locales en
 > `docs/PROJECT_STATUS.md`.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
 > commits, push, tags ni releases.
@@ -811,16 +822,22 @@ una mano.
 > secciones anteriores o en el historial de `PROJECT_STATUS.md` se conservan
 > como registro y equivalen a F6.1.
 >
-> **Estado (actualizado 2026-12-20):** F6.0 completada y cerrada
+> **Estado (actualizado 2026-12-21):** F6.0 completada y cerrada
 > (documentación integrada en `8f4d7f5`); **F6.1 y F6.2 completadas,
 > publicadas en `main`, verificadas por CI oficial y validadas físicamente por
 > el usuario**; **F6.3 completada, publicada en `main` (`28f6442`), verificada
 > por CI oficial y validada físicamente por el usuario (cerrada); F6.4
-> publicada en `main` (`16dbec5`), verificada por CI oficial y APK Debug
-> verificado, pendiente de validación física del usuario; F6.5–F6.12
-> pendientes según dependencias** (extensión de entidades, capas y
-> materiales). `main` actual = `16dbec5479400982aacf12418a12bd31c036b410`;
-> evidencia vigente
+> completada, publicada en `main` (`16dbec5`), verificada por CI oficial, APK
+> Debug verificado y validada físicamente por el usuario (cerrada); F6.5–F6.12
+> pendientes según dependencias (F6.5.1.1 implementada localmente en el árbol
+> de trabajo, sin publicar, con correcciones B-1/I-1/I-2 y seguimientos de
+> auditoría; resto de F6.5 no iniciado)** (extensión de entidades, capas y
+> materiales). **Especificación gráfica arquitectónica 2D** actualizada en
+> `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en
+> §8 (T1–T7), implementación local y correcciones de auditoría registradas en
+> esta actualización; pendiente de CI oficial, reauditoría y validación física.
+> `main` actual =
+> `91f179f9d02f73356d93b0ac45a10e5b587c2ecd`; evidencia vigente
 > en `docs/PROJECT_STATUS.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
@@ -866,20 +883,20 @@ una mano.
 > que registra esta evidencia no fue probado por la ejecución CI de `e646b26`;
 > el código verificado permanece en `e646b26`.
 
-#### F6.4 — Edición CAD: selección múltiple, transformar y modificar (publicada en `main`, CI y APK verificados; validación física pendiente)
+#### F6.4 — Edición CAD: selección múltiple, transformar y modificar (cerrada y validada físicamente)
 
-> **Estado (2026-12-20):** publicada en `main` en el commit
-> `16dbec5479400982aacf12418a12bd31c036b410`, sin tags ni releases. CI oficial
-> run **`50679102587`** `success` (job `156380406603` "Build, tests and APK",
-> 5m23s, `BUILD SUCCESSFUL in 4m 37s`; `:geometry:test`,
+> **Estado (2026-12-20):** completada y cerrada; publicada en `main` en el
+> commit `16dbec5479400982aacf12418a12bd31c036b410`, sin tags ni releases. CI
+> oficial run **`50679102587`** `success` (job `156380406603` "Build, tests
+> and APK", 5m23s, `BUILD SUCCESSFUL in 4m 37s`; `:geometry:test`,
 > `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`); artefacto
 > `LaserPlan-debug` ID **`17387054014`** (14.156.395 bytes, digest
 > `sha256:d88be5b1fe594b8171af485305b3afbf57ff3fac38cc6e431488ef7786298e02`,
 > expira 2027-01-03T21:04:15Z); APK `app-debug.apk` 14.893.230 bytes SHA-256
 > `c5357da66f8f8e1d94511fb64771e3a1df3fe93e8eed8668f82dea5061ea1a2e`, firma
 > V2 Android Debug, `unzip -t` correcto. Auditoría final DeepSeek + Nemotron:
-> **APTO** sin bloqueantes. **F6.4 no se declara cerrada hasta la validación
-> física del usuario con el APK oficial.** **Contrato:** `Selection.Multiple(ids)` y
+> **APTO** sin bloqueantes. **Validación física del usuario confirmada
+> (2026-12-20); F6.4 cerrada.** **Contrato:** `Selection.Multiple(ids)` y
 > submodo `SELECT_MULTIPLE`; `CadTransformPlan` con mover/copiar/girar/simetría
 > y cierre determinista de dependencias; `CadModifyPlan` con
 > recortar/alargar/desfase de paredes y segmentos; transacción validada y un
@@ -888,9 +905,115 @@ una mano.
 > primitivas avanzadas, sin persistencia v4, sin borrado múltiple, sin lazo y
 > sin auto-resolución de intersecciones. Pruebas locales diagnósticas previas
 > (no oficiales): `:geometry:test` 389/389 y
-> `:app:testDebugUnitTest` 387/387. El commit documental posterior que registra
-> esta evidencia no fue probado por la ejecución CI de `16dbec5`. Detalle en
-> `docs/PROJECT_STATUS.md`.
+> `:app:testDebugUnitTest` 387/387. El commit documental posterior `91f179f`
+> no fue probado por la ejecución CI de `16dbec5` (sí por la suya propia,
+> run `50680064002` `success`). Detalle en `docs/PROJECT_STATUS.md`.
+
+#### Diseño técnico F6.5.1.1 — Etapa A aprobada (implementación local posterior 2026-12-21)
+
+> **Estado (2026-12-20; actualizado 2026-12-21):** `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`
+> contiene el diseño técnico de F6.5.1.1 en §8 (Etapa A), **aprobado con
+> T1–T7** sobre las decisiones D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 y las
+> observaciones P0/P1. En aquel trabajo documental no se modificó código,
+> pruebas, Gradle ni contratos geométricos; posteriormente el usuario autorizó
+> y se realizó la **implementación local T1–T7** descrita en la subsección
+> anterior, sin publicar y pendiente de CI oficial y validación física.
+>
+> **Contrato técnico aprobado (§8):**
+> - **T1 — Tokens/estilos:** valores dp/sp/paper concretos, `ScreenMetrics`
+>   (densidad/fontScale), zoom independiente de tokens, geometría ligada a
+>   `Viewport`, precedencia D-L1, materiales/tramas y estados, sin LOD.
+> - **T2 — D-H1 y compatibilidad:** conflicto de huecos de misma pared/nivel
+>   cuando la separación entre intervalos `<= JOIN_BOUNDARY_MATCH_MM` (1e-4 mm);
+>   rechazo atómico sin unión booleana; rechazo en carga de proyectos
+>   conflictivos con `PlanValidationException`.
+> - **T3 — Persistencia v4:** esquema v4 mínimo con `frameDepthMm: Double?` y
+>   migración v3→v4 con `null` para ventanas existentes; sin campos de puerta.
+> - **T4 — Recorte derivado:** `WallCutGeometry` en `:geometry` puro con
+>   huella compartida, cobertura completa `JOIN_OPENING_COVERAGE_EPSILON`, sin
+>   recorte parcial, diferencia pared–huella, slivers
+>   (`JOIN_BOUNDARY_MATCH_MM`, `CUTOUT_SLIVER_AREA_MM2=1e-4`), jambas/extremos,
+>   diagnósticos, fallback determinista, frontera atribuida, selección/hit-test
+>   y vacío con máscara + rejilla coherente.
+> - **T5 — Estilo:** `GraphicStyleResolver` puro en `:app`, clamp 0,75–4 dp;
+>   **sin migrar cotas F4 ni primitivas genéricas** en F6.5.1.1.
+> - **T6 — Ventanas:** nuevas con marco válido explícito y UI de
+>   creación/edición; existentes sin marco conservan símbolo simplificado.
+> - **T7 — Alcance/nomenclatura:** mantener alcance y `F6.5.1.1` de §8.1.
+> - **D-B1/D-V1:** puerta `DOOR`/`PASSAGE` determinista `START`/`LEFT` sin
+>   parámetros/migración de puerta; ventana legacy simplificada.
+>
+> **Criterios y pruebas:** aceptación en §8.9; matriz JVM/Compose/Robolectric
+> y CI/APK en §8.11; riesgos residuales en §8.12. Implementación local y
+> pendientes de cierre en la subsección anterior.
+
+#### F6.5.1.1 — Implementación local T1–T7 (2026-12-21, sin publicar; pendiente CI oficial y validación física)
+
+> **Estado (2026-12-21):** el usuario autorizó implementar F6.5.1.1 y el árbol
+> de trabajo sobre `main` (`91f179f`) contiene T1–T7 implementados y probados
+> localmente de forma diagnóstica; tras la auditoría final NO APTO se
+> corrigieron localmente B-1 (frontera visible recortada sin interfaces
+> internas entre propietarios), I-1 (relleno fallback `NON_ZERO`), I-2 (prueba
+> del diálogo Compose real de ventana) y los seguimientos de pruebas y
+> documentación. **Sin commit, push, merge, tag, release, ramas ni worktrees
+> nuevos; sin dependencias ni módulos nuevos.** Los cambios documentales
+> previos se conservan. **No verificado en CI oficial ni en dispositivo
+> físico; F6.5.1.1 no se declara cerrada y el resto de F6.5 no se inicia.**
+>
+> **Implementación comprobada en código local:**
+> - **T1/T5:** `:app/editor/graphics` puro (`ScreenMetrics`, roles/tokens/
+>   paleta, `GraphicStyleResolver`, `ArchitecturalDrawOrder`), dp/sp/papel sin
+>   LOD, saneado de métricas, precedencia D-L1/clamp genérico, materiales/
+>   tramas/alpha, estados overlay no imprimibles; Canvas integrado para
+>   rejilla, habitaciones, pared/recorte, símbolos, etiquetas, grips,
+>   selección/preview/fallback; **cotas F4 y primitivas genéricas sin migrar**;
+>   `EditorUiState.fontScale` no persistido.
+> - **T2/D-H1:** `OpeningValidation` en `:geometry` con tolerancia
+>   `<= 1e-4 mm`, sin unión booleana, rechazo atómico en `addOpening` y
+>   `validatePlan` y rechazo de proyectos v1–v4 conflictivos en carga; error
+>   localizado `error_overlapping_openings`.
+> - **T3:** esquema v4 con `frameDepthMm: Double?` en dominio/DTO, migración
+>   v3→v4 con `null` para huecos existentes, cadena v1→v4, validación estricta
+>   y round-trip; sin campos de puerta.
+> - **T4:** `WallCutGeometry`/`WallCutResolver`/`WallCutCache`, huella
+>   compartida, cobertura completa, diferencia secuencial pared–huella en JTS
+>   encapsulado, slivers, jambas deduplicadas, diagnósticos CUTOUT_*, fallback
+>   determinista, **frontera visible de la unión recortada en
+>   `boundaryLoops` con `wallIds` (exteriores y agujeros, sin interfaces
+>   internas entre regiones propietarias)** usada de forma única por render,
+>   selección, resaltado y referencias; fallback con relleno `NON_ZERO`;
+>   precondicionado de visibilidad efectiva por capa del resolver puro
+>   documentado y probado; caché por revisión/ámbito y contención sostenida;
+>   hit/selección sobre frontera recortada, orden de dibujo, máscara de vacío y
+>   rejilla dentro del vacío, D-H2 coherente.
+> - **T6/D-B1/D-V1:** símbolos puros (`OpeningSymbolResolver`), puerta
+>   START/LEFT independiente de `referenceFace`, `PASSAGE` limpio, ventana
+>   legacy simplificada, ventana nueva con diálogo y validación de marco
+>   explícito, edición de marco en propiedades, rechazo de espesor incompatible
+>   y conservación en transformaciones.
+> - **T7:** sin ampliar alcance a otras fases de F6.5 ni a exportación,
+>   listados, puertas editables, suelos/cubiertas/pilares/escaleras, tema
+>   oscuro, 3D o preferencias.
+>
+> **Pruebas locales diagnósticas:** nuevos tests JVM en `:geometry`
+> (`OpeningValidationTest`, `OpeningSymbolGeometryTest`,
+> `WallCutGeometryTest`, `PlanPersistenceV4Test`) y en `:app`
+> (`GraphicsStyleResolverTest`, `WallFillPolicyTest`, `EditorF6511Test`,
+> `F6511ProjectPersistenceTest`, `EditorF6511UiTest`), además de adaptar
+> pruebas previas al contrato D-H1/v4/T6 y añadir regresiones B-1/I-1/I-2
+> (frontera visible en L/T/cruz/oblicuas con y sin huecos y anillo con
+> agujero, `CUTOUT_FAILED`, precondicionado de capa, contención de caché,
+> rendimiento 200+50, relleno fallback L/T y diálogo real de ventana).
+> Resultados locales diagnósticos: `:geometry:test` 432/432,
+> `:app:testDebugUnitTest` 415/415, `:app:lintDebug` sin errores (11
+> advertencias preexistentes) y `:app:assembleDebug` correcto con APK Debug
+> local; **no son evidencia oficial de CI**. Detalle en
+> `docs/PROJECT_STATUS.md`. Auditoría independiente Nemotron: hallazgo HB-1
+> corregido; auditoría final posterior **NO APTO** por B-1/I-1/I-2, corregidos
+> localmente con pruebas. La reauditoría posterior confirmó estáticamente las
+> correcciones sin bloqueantes ni importantes de código y mantuvo NO APTO para
+> publicar por falta de CI oficial/APK/validación física; M-1 menor (pared
+> vacía) corregido con prueba.
 
 #### F6.3 — Capas y materiales (cerrada y validada físicamente)
 
@@ -1206,8 +1329,8 @@ fuente de verdad.
 | **F6.1** | Persistencia local versionada y ciclo de proyecto (metadatos, elementos actuales, anclas, capa/visibilidad/fill, ajustes; DTOs propios versionados). | F6.0 | **Completada y cerrada.** Esquema v1 inicial (migrado a v2 vigente con niveles en F6.2), DTOs/versionado independientes del dominio, mapeadores y migraciones explícitas, round-trip exacto de IDs/valores/relaciones, rechazo seguro de archivo inválido/truncado/versión futura, autosave/recuperación, offline sin permisos externos, códec JSON estricto propio sin dependencias nuevas; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Completada, publicada en `main` (`28f6442`), CI oficial `50651701726` `success`, APK `17376643415` verificado y validada físicamente por el usuario (cerrada).** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; contrato de extensión; JTS encapsulado; pruebas 374+380 y lint/assemble en CI. |
-| **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría y recortar/alargar/desfase; primitivas de dibujo avanzadas permanecen `PLANNED`. | F6.3 | **Publicada en `main` (`16dbec5`), CI oficial `50679102587` `success`, APK `17387054014` verificado; pendiente de validación física del usuario (no cerrada).** Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; `RectangleElement` solo transformaciones representables; snap/hit/selección integrados; accesibilidad y pruebas de regresión (389+387 locales y CI oficial). |
-| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **Trabajo de diseño previo obligatorio:** especificación gráfica arquitectónica (paredes, puertas, ventanas, pilares, cotas, grosores de línea y jerarquía visual), aún no implementada. Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
+| **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría y recortar/alargar/desfase; primitivas de dibujo avanzadas permanecen `PLANNED`. | F6.3 | **Completada, publicada en `main` (`16dbec5`), CI oficial `50679102587` `success`, APK `17387054014` verificado y validación física del usuario confirmada (cerrada).** Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; `RectangleElement` solo transformaciones representables; snap/hit/selección integrados; accesibilidad y pruebas de regresión (389+387 locales y CI oficial). |
+| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 implementada localmente en el árbol de trabajo (2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), sin commit/push; pendiente de CI oficial, reauditoría y validación física; no cerrada.** Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **Resto de F6.5 sin iniciar.** Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
 | **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | Pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
 | **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | Suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
 | **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | Cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |

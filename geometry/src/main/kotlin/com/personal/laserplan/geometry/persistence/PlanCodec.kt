@@ -277,7 +277,8 @@ internal class PlanCodec(
                 layerId = requireNullableString(o, "layerId", path),
                 visible = requireBoolean(o, "visible", path),
                 levelId = requireString(o, "levelId", path),
-                materialId = requireNullableString(o, "materialId", path)
+                materialId = requireNullableString(o, "materialId", path),
+                frameDepthMm = requireNullableDouble(o, "frameDepthMm", path)
             )
         },
         rooms = parseArrayOfObjects(obj, "rooms", "$.elements").mapIndexed { i, o ->
@@ -650,7 +651,8 @@ internal class PlanCodec(
                 "layerId" to o.layerId,
                 "visible" to o.visible,
                 "levelId" to o.levelId,
-                "materialId" to o.materialId
+                "materialId" to o.materialId,
+                "frameDepthMm" to o.frameDepthMm
             )
         }
         val rooms = dto.elements.rooms.sortedBy { it.id }.map { r ->
@@ -775,6 +777,7 @@ internal class PlanCodec(
         )
         private val V1_ROOT_KEYS = setOf("format", "schemaVersion", "project", "elements")
         private val V2_ROOT_KEYS = setOf("format", "schemaVersion", "project", "levels", "elements")
+        private val V3_ROOT_KEYS = ROOT_KEYS
         private val PROJECT_KEYS = setOf("name", "savedAtEpochMs", "projectId", "generation")
         private val LEVEL_KEYS = setOf("id", "name", "elevationMm", "heightMm", "order")
         private val LAYER_KEYS = setOf(
@@ -795,7 +798,8 @@ internal class PlanCodec(
         )
         private val OPENING_KEYS = setOf(
             "id", "wallId", "type", "offsetFromStartMm", "widthMm", "heightMm",
-            "referenceFace", "layerId", "visible", "levelId", "materialId"
+            "referenceFace", "layerId", "visible", "levelId", "materialId",
+            "frameDepthMm"
         )
         private val ROOM_KEYS = setOf(
             "id", "name", "wallIds", "outline", "number", "layerId", "visible", "levelId"
@@ -826,8 +830,46 @@ internal class PlanCodec(
 
         fun defaultMigrations(): List<PlanSchemaMigration> = listOf(
             PlanSchemaMigration(1, 2, ::migrateV1ToV2),
-            PlanSchemaMigration(2, 3, ::migrateV2ToV3)
+            PlanSchemaMigration(2, 3, ::migrateV2ToV3),
+            PlanSchemaMigration(3, 4, ::migrateV3ToV4)
         )
+
+        /**
+         * Migración explícita v3 → v4:
+         * - rechaza campos desconocidos del esquema v3 (en particular
+         *   `frameDepthMm` ya presente en un documento v3);
+         * - añade `frameDepthMm: null` a todos los huecos existentes para que
+         *   las ventanas legacy conserven su símbolo simplificado y las
+         *   puertas/pasos queden con marco nulo.
+         */
+        internal fun migrateV3ToV4(root: JsonObject): JsonObject {
+            val unknownRoot = root.keys - V3_ROOT_KEYS
+            if (unknownRoot.isNotEmpty()) {
+                throw PlanFormatException(
+                    "v3: campos desconocidos ${unknownRoot.sorted()}"
+                )
+            }
+            val elements = root["elements"]
+            if (elements is MutableMap<*, *>) {
+                @Suppress("UNCHECKED_CAST")
+                val elementsMap = elements as MutableMap<String, Any?>
+                val openings = elementsMap["openings"]
+                if (openings is List<*>) {
+                    for (item in openings) {
+                        if (item !is MutableMap<*, *>) continue
+                        @Suppress("UNCHECKED_CAST")
+                        val itemMap = item as MutableMap<String, Any?>
+                        if (itemMap.containsKey("frameDepthMm")) {
+                            throw PlanFormatException(
+                                "v3: campo desconocido 'frameDepthMm' en $.elements.openings"
+                            )
+                        }
+                        itemMap["frameDepthMm"] = null
+                    }
+                }
+            }
+            return root
+        }
 
         /**
          * Migración explícita v2 → v3:

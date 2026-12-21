@@ -618,7 +618,7 @@ class EditorToolFunctionalAuditTest {
     }
 
     @Test
-    fun ventana_sobreParedExistenteCreaWallOpeningElement() {
+    fun ventana_sobreParedExistenteExigeMarcoValidoAntesDeCrearYConservaUndoRedo() {
         canvas()
 
         // Crear una pared
@@ -633,13 +633,28 @@ class EditorToolFunctionalAuditTest {
         // Activar ventana
         activate("build.openings.window")
 
-        // Tap sobre la pared
+        // Tap sobre la pared: no crea todavía; exige marco explícito válido.
         send(EditorIntent.Tap(screen(1000.0, 0.0)))
+        assertEquals(0, model.snapshot().values.count { it is WallOpeningElement })
+        val pending = state().pendingWindowCreation
+        assertNotNull(pending)
+        assertEquals(wallId, pending!!.wallId)
+
+        // Marco inválido: rechazo atómico sin crear geometría.
+        send(EditorIntent.ConfirmWindowCreation(0.0))
+        assertEquals(0, model.snapshot().values.count { it is WallOpeningElement })
+        assertEquals(R.string.error_invalid_frame_depth, state().errorMessage?.resId)
+
+        // Nuevo tap y confirmación con marco válido (0 < 50 < 200/2).
+        send(EditorIntent.Tap(screen(1000.0, 0.0)))
+        send(EditorIntent.ConfirmWindowCreation(50.0))
 
         val openings = model.snapshot().values.filterIsInstance<WallOpeningElement>()
         assertEquals(1, openings.size)
         assertEquals(OpeningType.WINDOW, openings.single().type)
         assertEquals(wallId, openings.single().wallId)
+        assertEquals(50.0, openings.single().frameDepthMm)
+        assertEquals(null, state().pendingWindowCreation)
 
         // Undo/Redo
         send(EditorIntent.Undo)

@@ -258,9 +258,19 @@ class AddOpeningUseCase(
         offsetMm: Double,
         widthMm: Double,
         heightMm: Double,
-        referenceFace: WallFace
+        referenceFace: WallFace,
+        frameDepthMm: Double? = null
     ): GeometryId = recorder.execute(EditorMessage(R.string.undo_add_opening)) {
-        FloorPlan.addOpening(model, wallId, type, offsetMm, widthMm, heightMm, referenceFace)
+        FloorPlan.addOpening(
+            model,
+            wallId,
+            type,
+            offsetMm,
+            widthMm,
+            heightMm,
+            referenceFace,
+            frameDepthMm = frameDepthMm
+        )
     }
 }
 
@@ -499,6 +509,32 @@ class SetOpeningOffsetUseCase(
                     placement = newPlacement
                 )
             )
+            tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
+            tx.commit(model)
+        }
+    }
+}
+
+class SetOpeningFrameDepthUseCase(
+    private val model: GeometryModel,
+    private val recorder: EditRecorder
+) {
+    operator fun invoke(openingId: GeometryId, frameDepthMm: Double) {
+        if (!frameDepthMm.isFinite() || frameDepthMm <= 0.0) {
+            throw InvalidGeometryException(
+                "La profundidad de marco debe ser positiva y finita: $frameDepthMm mm"
+            )
+        }
+        recorder.execute(EditorMessage(R.string.undo_change_opening_frame)) {
+            val opening = model.getOrNull(openingId) as? WallOpeningElement
+                ?: throw ElementNotFoundException(openingId)
+            if (opening.type != OpeningType.WINDOW) {
+                throw InvalidGeometryException(
+                    "Solo las ventanas pueden tener marco (hueco $openingId)"
+                )
+            }
+            val tx = model.beginTransaction()
+            tx.applyChange(opening.copy(frameDepthMm = frameDepthMm))
             tx.validateAll(emptyList(), listOf(FloorPlan::validatePlan))
             tx.commit(model)
         }

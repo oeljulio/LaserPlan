@@ -21,6 +21,8 @@ import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RoomFaceCandidate
 import com.personal.laserplan.geometry.RoomListing
+import com.personal.laserplan.geometry.WallCutGeometry
+import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallJoinResult
 import com.personal.laserplan.geometry.edit.PlanIntersection
 import com.personal.laserplan.geometry.edit.SnapCandidate
@@ -34,6 +36,20 @@ sealed interface PendingProjectAction {
     data class Open(val projectKey: String) : PendingProjectAction
     data class Create(val projectName: String) : PendingProjectAction
 }
+
+/**
+ * Datos de una ventana nueva pendiente de confirmación con marco explícito
+ * válido (T6). No crea geometría hasta que el usuario introduce y confirma
+ * una profundidad de marco válida.
+ */
+data class PendingWindowCreation(
+    val wallId: GeometryId,
+    val offsetMm: Double,
+    val widthMm: Double,
+    val heightMm: Double,
+    val wallThicknessMm: Double,
+    val referenceFace: WallFace = WallFace.LEFT
+)
 
 /**
  * Estado de UI del editor (inmutable).
@@ -69,6 +85,10 @@ data class EditorUiState(
     /** SNAP geométrico (vértices, ejes, huecos, intersecciones, etc.). */
     val snapEnabled: Boolean = true,
     val densityPxPerDp: Double = 1.0,
+    /** Escala de fuente de presentación (no se persiste ni es estado de modelo). */
+    val fontScale: Double = 1.0,
+    /** Ventana nueva pendiente de introducir marco válido antes de crearla. */
+    val pendingWindowCreation: PendingWindowCreation? = null,
     val wallChainStart: Point2D? = null,
     val draftStartVertexId: GeometryId? = null,
     val wallChainOriginVertexId: GeometryId? = null,
@@ -127,6 +147,8 @@ data class EditorUiState(
     val planSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
     val planRevision: Long = 0L,
     val wallJoinResult: WallJoinResult? = null,
+    /** Vista derivada del recorte de huecos sobre RAW_UNION (T4/D-H2). */
+    val wallCutGeometry: WallCutGeometry? = null,
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
     val undoLabel: EditorMessage? = null,

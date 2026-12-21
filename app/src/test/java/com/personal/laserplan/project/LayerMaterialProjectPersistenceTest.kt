@@ -120,7 +120,7 @@ class LayerMaterialProjectPersistenceTest {
         val mainText = AtomicFileStorage(File(directory, summary.key))
             .read(ProjectRepository.MAIN_FILE_NAME)!!
             .toString(Charsets.UTF_8)
-        assertTrue(mainText.contains("\"schemaVersion\":3"))
+        assertTrue(mainText.contains("\"schemaVersion\":4"))
         assertTrue(mainText.contains("\"layers\":["))
         assertTrue(mainText.contains("\"materials\":["))
         assertTrue(mainText.contains("\"materialId\":\"${materialId.value}\""))

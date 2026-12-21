@@ -142,7 +142,8 @@ class DimensionPlannerTest {
             offsetFromStartMm = 500.0,
             widthMm = 900.0,
             heightMm = 1200.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
 
         val dims = DimensionPlanner.exterior(model.snapshot(), tiers = 3)
@@ -247,7 +248,8 @@ class DimensionPlannerTest {
             offsetFromStartMm = 1000.0,
             widthMm = 1200.0,
             heightMm = 1200.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val added = DimensionPlan.addExteriorDimensions(
             model,

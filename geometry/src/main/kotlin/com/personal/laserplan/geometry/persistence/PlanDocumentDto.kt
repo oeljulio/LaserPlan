@@ -3,7 +3,7 @@ package com.personal.laserplan.geometry.persistence
 /**
  * Documento raíz del plano serializado.
  *
- * Formato fijo: "laserplan-plan" y versión de esquema 3.
+ * Formato fijo: "laserplan-plan" y versión de esquema 4.
  */
 data class PlanDocumentDto(
     val format: String,

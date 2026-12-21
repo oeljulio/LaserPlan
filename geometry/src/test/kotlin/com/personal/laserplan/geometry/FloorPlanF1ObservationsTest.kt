@@ -100,7 +100,8 @@ class FloorPlanF1ObservationsTest {
             1500.0,
             300.0,
             1200.0,
-            WallFace.RIGHT
+            WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
         val openingThird = FloorPlan.addOpening(
             model,

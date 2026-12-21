@@ -41,6 +41,7 @@ sealed interface EditorIntent {
     data class Zoom(val factor: Double, val focus: ScreenPoint) : EditorIntent
     data class SetGrid(val enabled: Boolean, val gridMm: Double) : EditorIntent
     data class SetDensity(val densityPxPerDp: Double) : EditorIntent
+    data class SetFontScale(val fontScale: Double) : EditorIntent
     data object ClearMessages : EditorIntent
     data object CancelDraft : EditorIntent
     data object ConfirmDraft : EditorIntent
@@ -65,6 +66,11 @@ sealed interface EditorIntent {
     data class ApplyOpeningWidth(val mm: Double) : EditorIntent
     data class ApplyOpeningHeight(val mm: Double) : EditorIntent
     data class SetOpeningOffset(val mm: Double) : EditorIntent
+    /** F6.5.1.1: confirma la creación de una ventana nueva con marco válido. */
+    data class ConfirmWindowCreation(val frameDepthMm: Double) : EditorIntent
+    data object CancelWindowCreation : EditorIntent
+    /** F6.5.1.1: edita la profundidad de marco de una ventana existente. */
+    data class SetOpeningFrameDepth(val mm: Double) : EditorIntent
     data object FlipOpeningFace : EditorIntent
     data class SetCircleRadius(val mm: Double) : EditorIntent
     data class SetCircleCenter(val xMm: Double, val yMm: Double) : EditorIntent

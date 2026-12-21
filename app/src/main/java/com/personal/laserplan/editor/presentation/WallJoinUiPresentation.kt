@@ -1,5 +1,6 @@
 package com.personal.laserplan.editor.presentation
 
+import com.personal.laserplan.geometry.WallCutGeometry
 import com.personal.laserplan.geometry.WallJoinDiagnostic
 import com.personal.laserplan.geometry.WallJoinGeometry
 import com.personal.laserplan.geometry.WallJoinResult
@@ -17,22 +18,39 @@ data class WallJoinDisplayInfo(
     val diagnostics: List<WallJoinDiagnostic>
 )
 
-fun wallJoinDisplayInfo(result: WallJoinResult?): WallJoinDisplayInfo {
-    if (result == null) {
+fun wallJoinDisplayInfo(
+    result: WallJoinResult?,
+    cutGeometry: WallCutGeometry? = null
+): WallJoinDisplayInfo {
+    if (result == null && cutGeometry == null) {
         return WallJoinDisplayInfo(
             isFallback = false,
             diagnostics = emptyList()
         )
     }
-    val geometry: WallJoinGeometry = when (result) {
+    val joinGeometry: WallJoinGeometry? = when (result) {
+        null -> null
         is WallJoinResult.Success -> result.geometry
         is WallJoinResult.Failure -> result.fallback
     }
-    val diagnostics: List<WallJoinDiagnostic> = when (result) {
+    val joinDiagnostics: List<WallJoinDiagnostic> = when (result) {
+        null -> emptyList()
         is WallJoinResult.Success -> result.geometry.diagnostics
         is WallJoinResult.Failure -> result.diagnostics
     }
-    val isFallback = result is WallJoinResult.Failure || geometry.isFallback
+    val cutDiagnostics = cutGeometry?.diagnostics ?: emptyList()
+    val diagnostics = (joinDiagnostics + cutDiagnostics).distinctBy { diagnostic ->
+        listOf(
+            diagnostic.code.name,
+            diagnostic.wallId?.value ?: "",
+            diagnostic.openingId?.value ?: "",
+            diagnostic.elementIds.joinToString(",") { it.value },
+            diagnostic.message
+        ).joinToString("|")
+    }
+    val isFallback = result is WallJoinResult.Failure ||
+        joinGeometry?.isFallback == true ||
+        cutGeometry?.isFallback == true
     return WallJoinDisplayInfo(
         isFallback = isFallback,
         diagnostics = diagnostics

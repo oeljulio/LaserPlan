@@ -17,5 +17,7 @@ data class OpeningDto(
     val layerId: String? = null,
     val visible: Boolean = true,
     val levelId: String = "default",
-    val materialId: String? = null
+    val materialId: String? = null,
+    /** v4: profundidad de marco de ventana en mm; null para ventanas legacy. */
+    val frameDepthMm: Double? = null
 )

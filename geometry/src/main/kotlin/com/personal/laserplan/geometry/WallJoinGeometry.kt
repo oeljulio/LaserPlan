@@ -108,7 +108,11 @@ enum class WallJoinDiagnosticCode {
     INVALID_INPUT,
     OVERLAY_FAILED,
     INVALID_OUTPUT_GEOMETRY,
-    UNATTRIBUTED_BOUNDARY
+    UNATTRIBUTED_BOUNDARY,
+    CUTOUT_OPENING_NOT_CONTAINED,
+    CUTOUT_CONFLICT,
+    CUTOUT_FAILED,
+    CUTOUT_EMPTY_REGION
 }
 
 /**
@@ -510,7 +514,7 @@ object WallJoinResolver {
                 )
             }
             val ownerPolygons = overlay.owners[wall.id] ?: emptyList()
-            val footprint = openingFootprint(wall, opening)
+            val footprint = PlanGeometry.openingFootprint(wall, opening)
             val footprintArea = PlanGeometry.polygonAreaMm2(footprint)
             val intersectionArea = JtsOverlayAdapter.intersectionArea(
                 ownerPolygons,
@@ -1084,24 +1088,6 @@ object WallJoinResolver {
         val normalized = normalizeRing(corners, wantCounterClockwise = true)
         require(normalized != null) { "Perfil degenerado para pared ${wall.id.value}" }
         return normalized
-    }
-
-    private fun openingFootprint(
-        wall: WallElement,
-        opening: WallOpeningElement
-    ): List<Point2D> {
-        val dir = PlanGeometry.direction(wall)
-        val normal = Point2D(-dir.y, dir.x)
-        val half = wall.thicknessMm / 2.0
-        val start = opening.placement.start
-        val end = opening.placement.end
-        val points = listOf(
-            Point2D(start.x - normal.x * half, start.y - normal.y * half),
-            Point2D(end.x - normal.x * half, end.y - normal.y * half),
-            Point2D(end.x + normal.x * half, end.y + normal.y * half),
-            Point2D(start.x + normal.x * half, start.y + normal.y * half)
-        )
-        return normalizeRing(points, wantCounterClockwise = true) ?: points
     }
 
     private fun boundarySegments(polygons: List<WallPolygon>): List<Pair<Point2D, Point2D>> {

@@ -69,7 +69,8 @@ class PlanPersistenceLayersMaterialsTest {
             500.0,
             1000.0,
             1200.0,
-            WallFace.RIGHT
+            WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
         ElementStylePlan.setLayer(model, openingId, wallsLayer)
         ElementStylePlan.setMaterial(model, openingId, openingMaterial)
@@ -97,7 +98,7 @@ class PlanPersistenceLayersMaterialsTest {
         val text = PlanPersistence.encode(metadata(), elements, levels, layers, materials)
         val decoded = PlanPersistence.decode(text)
 
-        assertEquals(3, decoded.sourceSchemaVersion)
+        assertEquals(4, decoded.sourceSchemaVersion)
         assertEquals(metadata(), PlanMetadata(
             decoded.projectName,
             decoded.savedAtEpochMs,
@@ -119,7 +120,7 @@ class PlanPersistenceLayersMaterialsTest {
         assertEquals(materials.values.first { it.name == "Madera" }.id, opening.materialId)
         assertFalse(layers.values.first { it.name == "Muros exteriores" }.visible)
         assertTrue(layers.values.first { it.name == "Muros exteriores" }.locked)
-        assertTrue(text.contains("\"schemaVersion\":3"))
+        assertTrue(text.contains("\"schemaVersion\":4"))
         assertTrue(text.contains("\"materials\":["))
         assertTrue(text.contains("\"layers\":["))
     }
@@ -213,7 +214,7 @@ class PlanPersistenceLayersMaterialsTest {
             decoded.layers,
             decoded.materials
         )
-        assertTrue(reencoded.contains("\"schemaVersion\":3"))
+        assertTrue(reencoded.contains("\"schemaVersion\":4"))
         assertTrue(reencoded.contains("\"id\":\"Muros\""))
         assertTrue(reencoded.contains("\"layers\":["))
         assertTrue(reencoded.contains("\"materials\":[]"))
@@ -295,12 +296,12 @@ class PlanPersistenceLayersMaterialsTest {
             model.snapshotMaterials()
         )
         assertFailsWith<PlanUnsupportedVersionException> {
-            PlanPersistence.decode(text.replace("\"schemaVersion\":3", "\"schemaVersion\":4"))
+            PlanPersistence.decode(text.replace("\"schemaVersion\":4", "\"schemaVersion\":5"))
         }
         assertFailsWith<PlanFormatException> {
             PlanPersistence.decode(
                 text.replace("\"enabled\":", "\"unknown\":") // no debe existir; provoca rechazo si no hay cambio
-                    .replace("\"schemaVersion\":3", "\"schemaVersion\":3,\"extra\":1")
+                    .replace("\"schemaVersion\":4", "\"schemaVersion\":4,\"extra\":1")
             )
         }
         val v2WithMaterial = """

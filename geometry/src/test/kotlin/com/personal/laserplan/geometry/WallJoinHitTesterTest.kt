@@ -93,10 +93,12 @@ class WallJoinHitTesterTest {
         val model = GeometryModel()
         val wallId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0)
         val first = FloorPlan.addOpening(
-            model, wallId, OpeningType.WINDOW, 200.0, 300.0, 1200.0, WallFace.LEFT
+            model, wallId, OpeningType.WINDOW, 200.0, 300.0, 1200.0, WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val second = FloorPlan.addOpening(
-            model, wallId, OpeningType.WINDOW, 900.0, 300.0, 1200.0, WallFace.LEFT
+            model, wallId, OpeningType.WINDOW, 900.0, 300.0, 1200.0, WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val result = WallJoinResolver.resolve(model.snapshot())
         assertTrue(result is WallJoinResult.Success)

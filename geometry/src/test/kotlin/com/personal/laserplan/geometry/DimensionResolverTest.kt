@@ -303,7 +303,8 @@ class DimensionResolverTest {
             offsetFromStartMm = 1000.0,
             widthMm = 900.0,
             heightMm = 1200.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val widthDim = DimensionPlan.create(
             model,
@@ -361,7 +362,8 @@ class DimensionResolverTest {
             offsetFromStartMm = 800.0,
             widthMm = 1000.0,
             heightMm = 1200.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val openingDimId = DimensionPlan.create(
             model,

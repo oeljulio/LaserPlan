@@ -669,26 +669,32 @@ compatible con AGP y Compose Compiler.
   60 FPS/p50/p90/p99 de frame time y % jank requiere dispositivo/emulador API 36
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
-## Estado de fases reconocido (actualizado 2026-12-20)
-- **Estado vigente:** `main` = `16dbec5479400982aacf12418a12bd31c036b410`
-  (`feat(edicion): implementar F6.4 selección múltiple, transformar y
-  modificar`; sincronizada con `origin/main`; evidencia CI oficial y
-  validaciones físicas en `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4
-  aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
-  F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
-  validadas físicamente por el usuario; **F6.3 completada, publicada en `main`,
-  verificada por CI oficial (run `50651701726`, job `156294505469`, APK
-  `LaserPlan-debug` ID `17376643415`) y validada físicamente por el usuario
-  (cerrada)**; **F6.4 publicada en `main` (`16dbec5`), verificada por CI
-  oficial (run `50679102587`, job `156380406603`, APK `LaserPlan-debug`
-  ID `17387054014`) y pendiente únicamente de validación física del usuario;
-  no se declara cerrada**; F6.5–F6.12 pendientes según dependencias. No se
-  reabren fases cerradas. Evidencia CI oficial de F6.3: run `50651701726`
-  (`success`, commit `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de
-  ZIP, SHA-256 y expiración en
-  `docs/PROJECT_STATUS.md`. Las secciones fechadas y las referencias a
-  `raw-union-candidate`, `f1-f2-candidate` o `f6.1-integration` son registro
-  histórico de la línea ya integrada en `main`.
+## Estado de fases reconocido (actualizado 2026-12-21)
+- **Estado vigente:** `main` = `91f179f9d02f73356d93b0ac45a10e5b587c2ecd`
+  (`docs: registrar evidencias CI y APK de F6.4`; sincronizada con
+  `origin/main`; evidencia CI oficial y validaciones físicas en
+  `docs/PROJECT_STATUS.md`). F0–F5.2.3 cerradas; F5.4 aplazada hasta completar
+  la aplicación; F6.0 completada y cerrada; F6.1 y F6.2 completadas, publicadas
+  en `main`, verificadas por CI oficial y validadas físicamente por el usuario;
+  **F6.3 completada, publicada en `main`, verificada por CI oficial (run
+  `50651701726`, job `156294505469`, APK `LaserPlan-debug` ID `17376643415`) y
+  validada físicamente por el usuario (cerrada)**; **F6.4 completada,
+  publicada en `main` (`16dbec5`), verificada por CI oficial (run
+  `50679102587`, job `156380406603`, APK `LaserPlan-debug` ID `17387054014`) y
+  validada físicamente por el usuario (cerrada)**; F6.5–F6.12 pendientes según
+  dependencias, con **especificación gráfica arquitectónica 2D actualizada en
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` (diseño técnico de F6.5.1.1 en §8 con
+  T1–T7) y F6.5.1.1 implementada localmente en el árbol de trabajo sobre
+  `main` (`91f179f`), corregida tras auditoría NO APTO (B-1 frontera visible
+  recortada, I-1 relleno fallback, I-2 diálogo real de ventana y seguimientos),
+  sin commit/push, pendiente de CI oficial, reauditoría y validación física;
+  F6.5 no cerrada ni resto de F6.5 iniciado**. No se reabren fases cerradas.
+  Evidencia CI oficial de F6.3:
+  run `50651701726` (`success`, commit
+  `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de ZIP, SHA-256 y
+  expiración en `docs/PROJECT_STATUS.md`. Las secciones fechadas y las
+  referencias a `raw-union-candidate`, `f1-f2-candidate` o
+  `f6.1-integration` son registro histórico de la línea ya integrada en `main`.
 - **F0–F4 (cerradas):** incluida la validación física de F3.2 (división e
   inversión de eje de pared) reconocida por dirección el 2026-12-18 (CI
   oficial `50331995242` y `50266693219` verdes). Seguimientos no bloqueantes:
@@ -865,9 +871,16 @@ compatible con AGP y Compose Compiler.
   (gestión de niveles) completada, publicada en `main`, verificada por CI
   oficial y validada físicamente por el usuario**; **F6.3 completada,
   publicada en `main`, verificada por CI oficial y validada físicamente por el
-  usuario (cerrada); F6.4 publicada en `main` (`16dbec5`), verificada por CI
-  oficial y APK Debug verificado, pendiente de validación física del usuario;
-  F6.5–F6.12 pendientes de implementación según dependencias**.
+  usuario (cerrada); F6.4 completada, publicada en `main` (`16dbec5`),
+  verificada por CI oficial, APK Debug verificado y validada físicamente por
+  el usuario (cerrada); F6.5–F6.12 pendientes de implementación según
+  dependencias; especificación gráfica arquitectónica 2D actualizada
+  (`docs/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el diseño técnico de F6.5.1.1
+  en §8 (T1–T7); **F6.5.1.1 implementada localmente en el árbol de trabajo
+  sobre `main` (`91f179f`), con correcciones de auditoría B-1/I-1/I-2 y
+  seguimientos aplicadas localmente, sin commit/push, pendiente de CI oficial,
+  reauditoría y validación física; F6.5 no cerrada y resto de F6.5 sin
+  iniciar**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
   en `docs/PLAN_EDITOR_2D.md` §F6.
@@ -1244,18 +1257,18 @@ compatible con AGP y Compose Compiler.
   exportación DXF/SVG/PDF (F6.12). Sin dependencias nuevas, sin módulos nuevos,
   `:geometry` independiente de Android y JTS encapsulado.
 
-## Edición CAD F6.4 (publicada en `main`, CI y APK verificados; validación física pendiente)
-- **Estado:** publicada en `main` en el commit
+## Edición CAD F6.4 (cerrada y validada físicamente)
+- **Estado:** completada y cerrada; publicada en `main` en el commit
   `16dbec5479400982aacf12418a12bd31c036b410` (`feat(edicion): implementar F6.4
   selección múltiple, transformar y modificar`), sin tags ni releases.
   **Verificada por CI oficial (run `50679102587`, `success`, job
   `156380406603`, `BUILD SUCCESSFUL in 4m 37s`; `:geometry:test`,
-  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`) y APK
-  `LaserPlan-debug` ID `17387054014` verificado; pendiente únicamente de
-  validación física del usuario, por lo que no se declara cerrada.** Auditorías
-  de cierre DeepSeek + Nemotron 3.5 Super VL: **APTO** sin bloqueantes. El
-  commit documental posterior que registra esta evidencia no fue probado por
-  la ejecución CI de `16dbec5`.
+  `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`), APK
+  `LaserPlan-debug` ID `17387054014` verificado y validación física del
+  usuario confirmada (2026-12-20).** Auditorías de cierre DeepSeek + Nemotron
+  3.5 Super VL: **APTO** sin bloqueantes. El commit documental posterior que
+  registra esta evidencia (`91f179f`) no fue probado por la ejecución CI de
+  `16dbec5`.
 - **Alcance aprobado:** F6.4.1 selección múltiple (`Selection.Multiple` por
   IDs únicos, normalización con snapshot interactivo, submodo Múltiple,
   resaltado de selección, panel de recuento y accesibilidad plural);
@@ -1287,13 +1300,124 @@ compatible con AGP y Compose Compiler.
   `9e9f7e714fea3bc22fa8a27ec5eda0293aecabd30127f59899931b7a8aa3be81`), 4
   assets `assets/third_party/` presentes. Pruebas locales diagnósticas
   previas no oficiales: `:geometry:test` 389/389 y
-  `:app:testDebugUnitTest` 387/387. Validación física pendiente.
+  `:app:testDebugUnitTest` 387/387. Validación física del usuario confirmada
+  (2026-12-20); F6.4 cerrada.
 
-## Siguiente trabajo de diseño (no implementado): especificación gráfica arquitectónica previa a F6.5
-- Antes de F6.5 debe definirse la representación gráfica arquitectónica de
-  paredes, puertas, ventanas, pilares, cotas, grosores de línea y jerarquía
-  visual (símbolos de planta, estilos por capa/material, legibilidad y
-  prioridades de dibujo) sin anticipar su implementación en F6.4.
+## Especificación gráfica arquitectónica y diseño técnico de F6.5.1.1 (Etapa A aprobada)
+- Redactada/actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` (2026-12-20;
+  solo documentación; sin cambios de código, pruebas, persistencia ni Gradle;
+  sin commit/push en aquel trabajo).
+- **Decisiones arquitectónicas aprobadas (§6.0):** D-B1, D-L1, D-H1, D-H2,
+  D-E1 y D-V1, con observaciones P0/P1 aplicadas (paredes, huecos, puertas,
+  ventanas, pilares, suelos/cubiertas, cotas, líneas, colores/tramas,
+  selección, textos, escala y exportación).
+- **Etapa A — diseño técnico aprobado T1–T7 (§8):** T1 tokens dp/sp/paper,
+  `ScreenMetrics` y sin LOD; T2 tolerancia 1e-4 mm, rechazo atómico y rechazo
+  en carga de proyectos conflictivos; T3 esquema v4 mínimo con
+  `frameDepthMm: Double?` y migración v3→v4 null para ventanas existentes;
+  T4 recorte pared–huella con cobertura completa, sin recortes parciales y
+  fallback determinista; T5 `GraphicStyleResolver` puro en `:app`, clamp
+  0,75–4 dp y sin migrar cotas F4 ni primitivas; T6 ventanas nuevas con marco
+  válido explícito y legacy sin marco simplificada; T7 alcance y nomenclatura
+  F6.5.1.1. Incluye contratos §8.1–§8.8, criterios §8.9, matriz de pruebas
+  §8.11, decisiones aprobadas §8.10 y riesgos §8.12.
+
+## Implementación local de F6.5.1.1 (2026-12-21, T1–T7, sin publicar; corregida tras auditoría NO APTO)
+- **Estado:** cambios implementados en el árbol de trabajo sobre `main`
+  (`91f179f`), conservando los cambios documentales previos; sin commit, push,
+  merge, tag, release, ramas ni worktrees nuevos. Tras la auditoría final
+  NO APTO se corrigieron localmente B-1 (frontera visible recortada sin
+  interfaces internas), I-1 (relleno fallback `NON_ZERO`), I-2 (prueba del
+  diálogo real de ventana) y los seguimientos de pruebas/documentación.
+  **No verificado en CI oficial ni en dispositivo físico; F6.5.1.1 no se
+  declara cerrada.**
+- **T1/T5 — tokens y estilos:** paquete puro `:app/editor/graphics`
+  (`ScreenMetrics` con saneado de densidad/fontScale a 1.0, `GraphicsRole`,
+  `GraphicsPalette`, `GraphicsTokens`, `GraphicStyleResolver`,
+  `ArchitecturalDrawOrder`), valores dp/sp/papel aprobados, sin LOD, clamp
+  genérico 0.75–4.0 dp, precedencia D-L1, materiales/tramas y estados
+  selección/preview/fallback/locked como overlay no imprimible. El Canvas
+  consume el resolutor para rejilla, habitaciones, poché/tramas de pared,
+  contornos/recorte, símbolos, etiquetas, grips, selección, preview y fallback;
+  **cotas F4 y primitivas genéricas conservan su render actual sin migrar**.
+  `EditorUiState` añade `fontScale` no persistido y `ScreenMetrics` se obtiene
+  de `LocalDensity`.
+- **T2/D-H1:** `OpeningValidation` valida todos los huecos (misma pared/nivel,
+  independiente de visibilidad/capa bloqueada) con conflicto si la separación
+  `<= JOIN_BOUNDARY_MATCH_MM` (1e-4 mm); rechazo atómico en `addOpening`, en
+  `FloorPlan.validatePlan` (todas las rutas transaccionales y carga) y error
+  localizado `error_overlapping_openings`; sin unión booleana de huellas ni
+  reparación automática. La carga de proyectos v1–v4 conflictivos lanza
+  `PlanValidationException` sin modificar archivos ni proyecto activo.
+- **T3/D-V1 — persistencia v4:** `WallOpeningElement.frameDepthMm: Double?` y
+  `OpeningDto.frameDepthMm`; `CURRENT_SCHEMA_VERSION = 4`; migración explícita
+  v3→v4 con `frameDepthMm: null` para huecos existentes (ventanas legacy),
+  cadena v1→v2→v3→v4; validación estricta (solo `WINDOW` admite marco no nulo;
+  `0 < frameDepthMm < thickness/2`), rechazo de campos desconocidos/faltantes,
+  corrupción, truncado y versión futura; sin campos de puerta.
+- **T4 — recorte derivado:** `WallCutGeometry`/`WallCutOutline`/`OpeningCut`,
+  `WallCutResolver` y `WallCutCache` en `:geometry` puro;
+  `GeometryTolerances.CUTOUT_SLIVER_AREA_MM2 = 1e-4`; huella compartida con
+  RAW_UNION mediante `PlanGeometry.openingFootprint`; cobertura completa
+  `>= 1 - JOIN_OPENING_COVERAGE_EPSILON` sin recorte parcial; comprobación de
+  regiones de otras paredes; diferencia booleana secuencial pared–huella en el
+  adaptador JTS encapsulado (sin unión booleana de huellas); limpieza de
+  aristas/áreas sliver y validación JTS; jambas deduplicadas; diagnósticos
+  `CUTOUT_OPENING_NOT_CONTAINED`, `CUTOUT_CONFLICT`, `CUTOUT_FAILED`,
+  `CUTOUT_EMPTY_REGION`; fallback determinista sin mutar modelo ni RAW_UNION;
+  **frontera visible de la unión recortada en `boundaryLoops` con `wallIds`
+  atribuidos (exteriores y agujeros, sin interfaces internas entre
+  propietarios)** derivada en el adaptador JTS encapsulado solo cuando hay
+  recortes y reutilizando `baseGeometry.boundaryLoops` sin recortes;
+  `cutBoundarySegmentsForWall` usa esa única frontera en render (normal y
+  fallback), selección/resaltado y referencias, con jambas deduplicadas;
+  fallback con relleno `NON_ZERO` (`WallFillPolicy` puro en `:app`) para que
+  perfiles crudos solapados L/T no dejen huecos; precondicionado de snapshot
+  efectivamente visible por capa documentado y probado; caché por
+  revisión+ámbito y contención sostenida sin cachear revisión inestable;
+  `HitTester.hitWall`/`hit` con vista recortada; render con máscara de vacío,
+  rejilla dentro del vacío, orden contractual, selección sobre frontera
+  recortada y D-H2 coherente (oculto/bloqueado).
+- **T6 — ventanas y D-B1 — puertas:** `OpeningSymbolResolver` puro en
+  `:geometry` (`OpeningArc`, `DoorSymbolGeometry`, `WindowSymbolGeometry`,
+  `PassageSymbolGeometry`); puerta `DOOR` determinista START/LEFT independiente
+  de `referenceFace`, `PASSAGE` sin hoja; ventana legacy `frameDepthMm=null`
+  con vidrio central y sin marco inventado; ventana nueva exige marco explícito
+  válido mediante diálogo modal sin valor por defecto, caso de uso
+  `SetOpeningFrameDepthUseCase`, campo en propiedades Completo y validación
+  atómica; cambiar espesor que invalide el marco se rechaza; transformaciones
+  conservan el marco.
+- **T7:** alcance limitado a F6.5.1.1; sin puertas editables, etiquetas,
+  listados, exportación, suelos/cubiertas/pilares/escaleras, preferencias,
+  SNAP configurable, tema oscuro ni 3D; sin dependencias, módulos ni
+  migraciones adicionales; `F6.5.4` futura no definida.
+- **Pruebas locales diagnósticas (no son evidencia oficial de CI):**
+  `:geometry:test` **432/432** y `:app:testDebugUnitTest` **415/415** tras
+  añadir regresiones de frontera visible recortada en L/T/cruz/oblicuas con y
+  sin huecos y anillo con agujero, `CUTOUT_FAILED` explícito, fallo del
+  adaptador, precondicionado de capa visible, caché bajo contención,
+  rendimiento 200 paredes + 50 huecos, relleno fallback L/T `NON_ZERO` y
+  diálogo Compose real de ventana; `:app:lintDebug` sin errores y
+  `:app:assembleDebug` con APK Debug local generado. Detalle y resultados
+  exactos en `docs/PROJECT_STATUS.md`; no sustituyen CI oficial, APK
+  `LaserPlan-debug` ni validación física.
+- **Auditoría independiente:** Nemotron 3.5 Super VL detectó un hallazgo
+  bloqueante HB-1 (D-H2 no autónomo en `WallCutResolver` al no filtrar
+  `opening.visible`), corregido con filtro en `:geometry` y prueba pura nueva;
+  la auditoría final posterior emitió **NO APTO** por B-1 (frontera recortada
+  incluía interfaces internas entre propietarios), I-1 (relleno fallback
+  `EvenOdd` dejaba huecos en solapes L/T) e I-2 (diálogo real de ventana sin
+  prueba), todos corregidos localmente con pruebas. La reauditoría
+  independiente posterior confirmó estáticamente las correcciones sin
+  bloqueantes ni importantes de código; su veredicto NO APTO para publicar
+  responde a la ausencia de CI oficial/APK/validación física; la observación
+  menor M-1 (pared vacía devolvía jambas como frontera de pared) se corrigió
+  con `cutBoundarySegmentsForWall` vacío para `polygons=[]` y prueba nueva.
+- **Pendiente:** commit/push autorizados, CI oficial (tests, lint, APK Debug
+  `LaserPlan-debug`) y validación física en dispositivo antes de cerrar
+  F6.5.1.1; resto de F6.5 pendiente. **F6.5 no se declara iniciada/cerrada por
+  este corte.** Preferencias de usuario, SNAP configurable, línea de ubicación
+  de paredes y resto de fases quedan fuera de F6.5.1.1.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.

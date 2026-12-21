@@ -15,6 +15,7 @@ import com.personal.laserplan.geometry.Segment
 import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallElement
+import com.personal.laserplan.geometry.WallCutGeometry
 import com.personal.laserplan.geometry.WallJoinGeometry
 import com.personal.laserplan.geometry.WallJoinResolver
 import com.personal.laserplan.geometry.WallJoinResult
@@ -134,6 +135,68 @@ object HitTester {
                     element.thicknessMm / 2.0
             } else {
                 Double.POSITIVE_INFINITY
+            }
+            if (distance <= toleranceMm &&
+                (distance < bestDistance ||
+                    (distance == bestDistance && bestWallId != null &&
+                        element.id.value < bestWallId.value))
+            ) {
+                bestDistance = distance
+                bestWallId = element.id
+            }
+        }
+        return bestWallId?.let { GeometryHit.Wall(it) }
+    }
+
+    /**
+     * Variante sobre un snapshot que consume la vista derivada de recorte
+     * (`WallCutGeometry`) para la región visible de pared. Misma prioridad y
+     * desempate (exacto y por ID; proximidad mínima y por ID) que [hitWall].
+     * Una pared sin región visible (`polygons=[]`) no es golpeable.
+     */
+    fun hitWall(
+        model: GeometryModel,
+        point: Point2D,
+        toleranceMm: Double,
+        cutGeometry: WallCutGeometry
+    ): GeometryHit.Wall? = hitWall(model.snapshot(), point, toleranceMm, cutGeometry)
+
+    fun hitWall(
+        elements: Map<GeometryId, GeometryElement>,
+        point: Point2D,
+        toleranceMm: Double,
+        cutGeometry: WallCutGeometry
+    ): GeometryHit.Wall? {
+        var exactId: GeometryId? = null
+        for (element in elements.values) {
+            if (!element.visible) continue
+            if (element !is WallElement) continue
+            val outline = cutGeometry.cutOutlineFor(element.id)
+            val matches = when {
+                outline == null ->
+                    PlanGeometry.distancePointToSegment(point, element.axis) <=
+                        element.thicknessMm / 2.0
+                outline.polygons.isEmpty() -> false
+                else -> outline.contains(point)
+            }
+            if (matches && (exactId == null || element.id.value < exactId.value)) {
+                exactId = element.id
+            }
+        }
+        exactId?.let { return GeometryHit.Wall(it) }
+
+        var bestWallId: GeometryId? = null
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (element in elements.values) {
+            if (!element.visible) continue
+            if (element !is WallElement) continue
+            val outline = cutGeometry.cutOutlineFor(element.id)
+            val distance = when {
+                outline == null ->
+                    PlanGeometry.distancePointToSegment(point, element.axis) -
+                        element.thicknessMm / 2.0
+                outline.polygons.isEmpty() -> Double.POSITIVE_INFINITY
+                else -> outline.distanceToBoundary(point)
             }
             if (distance <= toleranceMm &&
                 (distance < bestDistance ||
@@ -398,8 +461,9 @@ object HitTester {
         model: GeometryModel,
         world: Point2D,
         toleranceMm: Double,
-        joinResult: WallJoinResult? = null
-    ): GeometryHit = hit(model.snapshot(), world, toleranceMm, joinResult)
+        joinResult: WallJoinResult? = null,
+        cutGeometry: WallCutGeometry? = null
+    ): GeometryHit = hit(model.snapshot(), world, toleranceMm, joinResult, cutGeometry)
 
     /**
      * Variante sobre un snapshot ya capturado: una sola captura coherente por
@@ -409,7 +473,8 @@ object HitTester {
         elements: Map<GeometryId, GeometryElement>,
         world: Point2D,
         toleranceMm: Double,
-        joinResult: WallJoinResult? = null
+        joinResult: WallJoinResult? = null,
+        cutGeometry: WallCutGeometry? = null
     ): GeometryHit {
         // Prioridad vértice
         hitVertex(elements, world, toleranceMm)?.let { return it }
@@ -420,8 +485,13 @@ object HitTester {
         // Prioridad dimensión
         hitDimension(elements, world, toleranceMm)?.let { return it }
 
-        // Prioridad pared
-        hitWall(elements, world, toleranceMm, joinResult)?.let { return it }
+        // Prioridad pared (vista recortada si está disponible)
+        val wallHit = if (cutGeometry != null) {
+            hitWall(elements, world, toleranceMm, cutGeometry)
+        } else {
+            hitWall(elements, world, toleranceMm, joinResult)
+        }
+        wallHit?.let { return it }
 
         // Prioridad círculo (elemento no topológico visible)
         hitCircle(elements, world, toleranceMm)?.let { return it }

@@ -80,6 +80,7 @@
         <item quantity="other">⚠ %1$d cotas con ancla perdida</item>
     </plurals>
     <string name="wall_join_fallback_banner">FALLBACK: unión RAW_UNION no disponible; se muestran perfiles crudos independientes sin unir.</string>
+    <string name="wall_cut_fallback_banner">AVISO: recorte de huecos no disponible; se conserva la geometría RAW_UNION sin recortar.</string>
 
     <!-- Acotación -->
     <string name="dimension_tool_title">Acotación</string>
@@ -202,6 +203,8 @@
     <string name="error_invalid_thickness_positive">El espesor debe ser mayor que cero.</string>
     <string name="error_invalid_opening_fit">El hueco no cabe en la pared.</string>
     <string name="error_invalid_width_value">El ancho indicado no es válido.</string>
+    <string name="error_overlapping_openings">Los huecos se solapan o son contiguos en la misma pared. Sepárelos; no se unen automáticamente.</string>
+    <string name="error_invalid_frame_depth">La profundidad del marco no es válida: debe ser mayor que 0 y menor que la mitad del espesor de la pared.</string>
     <string name="error_invalid_height_value">La altura indicada no es válida.</string>
     <string name="error_invalid_radius_value">El radio indicado no es válido.</string>
     <string name="error_invalid_length_value">La longitud indicada no es válida.</string>
@@ -287,6 +290,7 @@
     <string name="status_position_updated">Posición actualizada</string>
     <string name="status_width_updated">Ancho actualizado</string>
     <string name="status_face_flipped">Cara invertida</string>
+    <string name="status_frame_updated">Marco actualizado</string>
     <string name="status_radius_updated">Radio actualizado</string>
     <string name="status_center_updated">Centro actualizado</string>
     <string name="status_fill_disabled">Relleno desactivado</string>
@@ -333,6 +337,7 @@
     <string name="undo_change_opening_width">Cambiar ancho de hueco</string>
     <string name="undo_change_opening_height">Cambiar alto de hueco</string>
     <string name="undo_change_opening_offset">Cambiar posición de hueco</string>
+    <string name="undo_change_opening_frame">Cambiar marco de ventana</string>
     <string name="undo_flip_opening_face">Invertir cara de hueco</string>
     <string name="undo_rename_room">Renombrar habitación</string>
     <string name="undo_change_circle_radius">Cambiar radio de círculo</string>
@@ -667,4 +672,7 @@
     <string name="error_material_generic">No se pudo completar la operación con el material</string>
     <string name="error_layer_locked">El elemento pertenece a una capa bloqueada</string>
     <string name="error_element_style_generic">No se pudo actualizar el estilo del elemento</string>
+    <string name="field_frame_depth_mm">Profundidad de marco (mm)</string>
+    <string name="window_frame_dialog_title">Marco de ventana nueva</string>
+    <string name="window_frame_dialog_hint">Introduce una profundidad de marco mayor que 0 y menor que %1$s mm (mitad del espesor).</string>
 </resources>

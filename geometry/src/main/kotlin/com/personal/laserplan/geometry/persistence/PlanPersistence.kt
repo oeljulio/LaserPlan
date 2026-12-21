@@ -18,9 +18,9 @@ import com.personal.laserplan.geometry.MaterialId
  *
  * ### Formato
  *
- * JSON estricto con versión de esquema 3:
+ * JSON estricto con versión de esquema 4:
  * - format: "laserplan-plan" (identificador fijo)
- * - schemaVersion: 3
+ * - schemaVersion: 4
  * - project: metadatos del proyecto
  * - levels: catálogo de niveles (identidad, nombre, elevación, altura, orden)
  * - layers: catálogo de capas (identidad, nombre, visibilidad, bloqueo, color, grosor, impresión)
@@ -29,14 +29,16 @@ import com.personal.laserplan.geometry.MaterialId
  *
  * Los documentos v1 se migran explícitamente a v2 creando el nivel por
  * defecto; los documentos v2 se migran a v3 creando la capa predeterminada y
- * sintetizando capas para los `layerId` existentes sin reasignar `null`.
+ * sintetizando capas para los `layerId` existentes sin reasignar `null`; los
+ * documentos v3 se migran a v4 añadiendo `frameDepthMm: null` a los huecos
+ * existentes (las ventanas existentes conservan el símbolo simplificado).
  */
 object PlanPersistence {
 
     /**
      * Versión actual del esquema de persistencia.
      */
-    const val CURRENT_SCHEMA_VERSION: Int = 3
+    const val CURRENT_SCHEMA_VERSION: Int = 4
 
     /**
      * Identificador del formato.

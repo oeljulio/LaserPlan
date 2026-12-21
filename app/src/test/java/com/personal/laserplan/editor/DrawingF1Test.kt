@@ -249,7 +249,8 @@ class DrawingF1Test {
             300.0,
             400.0,
             1200.0,
-            com.personal.laserplan.geometry.WallFace.LEFT
+            com.personal.laserplan.geometry.WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         model = localModel
         viewModel = EditorViewModel(localModel)

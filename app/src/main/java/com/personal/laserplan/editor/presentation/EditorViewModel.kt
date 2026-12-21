@@ -67,6 +67,7 @@ import com.personal.laserplan.editor.application.SetCircleCenterUseCase
 import com.personal.laserplan.editor.application.SetCircleFillUseCase
 import com.personal.laserplan.editor.application.SetCircleRadiusUseCase
 import com.personal.laserplan.editor.application.SetRectangleFillUseCase
+import com.personal.laserplan.editor.application.SetOpeningFrameDepthUseCase
 import com.personal.laserplan.editor.application.SetOpeningHeightUseCase
 import com.personal.laserplan.editor.application.SetOpeningOffsetUseCase
 import com.personal.laserplan.editor.application.SetOpeningWidthUseCase
@@ -116,6 +117,8 @@ import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.VertexElement
 import com.personal.laserplan.geometry.WallAnchor
 import com.personal.laserplan.geometry.WallElement
+import com.personal.laserplan.geometry.WallCutCache
+import com.personal.laserplan.geometry.WallCutGeometry
 import com.personal.laserplan.geometry.WallFace
 import com.personal.laserplan.geometry.WallJoinCache
 import com.personal.laserplan.geometry.WallJoinSnapshot
@@ -160,7 +163,8 @@ class EditorViewModel(
     private val resolveJoined: (GeometryModel) -> WallJoinSnapshot? =
         { wallJoinCache.resolveConsistent(it) },
     private val projectLibrary: ProjectLibrary? = null,
-    private val projectTaskScheduler: ProjectTaskScheduler? = null
+    private val projectTaskScheduler: ProjectTaskScheduler? = null,
+    private val wallCutCache: WallCutCache = WallCutCache()
 ) : ViewModel() {
 
     private val history = EditHistory()
@@ -216,6 +220,7 @@ class EditorViewModel(
     private val setOpeningWidthUseCase = SetOpeningWidthUseCase(model, recorder)
     private val setOpeningHeightUseCase = SetOpeningHeightUseCase(model, recorder)
     private val setOpeningOffsetUseCase = SetOpeningOffsetUseCase(model, recorder)
+    private val setOpeningFrameDepthUseCase = SetOpeningFrameDepthUseCase(model, recorder)
     private val flipOpeningFaceUseCase = FlipOpeningFaceUseCase(model, recorder)
     private val setCircleRadiusUseCase = SetCircleRadiusUseCase(model, recorder)
     private val setCircleCenterUseCase = SetCircleCenterUseCase(model, recorder)
@@ -278,6 +283,12 @@ class EditorViewModel(
                 initialActiveLevelId.value
             )
         }
+    private val initialCutGeometry: WallCutGeometry = wallCutCache.resolve(
+        initialActiveSnapshot,
+        initialWallJoin.revision,
+        initialActiveLevelId.value,
+        initialActiveJoinResult
+    )
 
     private val _uiState = MutableStateFlow(
         EditorUiState(
@@ -290,6 +301,7 @@ class EditorViewModel(
             planSnapshot = initialActiveSnapshot,
             planRevision = initialWallJoin.revision,
             wallJoinResult = initialActiveJoinResult,
+            wallCutGeometry = initialCutGeometry,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -341,6 +353,7 @@ class EditorViewModel(
                 is EditorIntent.Zoom -> zoom(intent.factor, intent.focus)
                 is EditorIntent.SetGrid -> setGrid(intent.enabled, intent.gridMm)
                 is EditorIntent.SetDensity -> setDensity(intent.densityPxPerDp)
+                is EditorIntent.SetFontScale -> setFontScale(intent.fontScale)
                 EditorIntent.ClearMessages -> clearMessages()
                 EditorIntent.CancelDraft -> cancelDraft()
                 EditorIntent.ConfirmDraft -> confirmDraft()
@@ -366,6 +379,11 @@ class EditorViewModel(
                 is EditorIntent.ApplyOpeningWidth -> applyOpeningWidth(intent.mm)
                 is EditorIntent.ApplyOpeningHeight -> applyOpeningHeight(intent.mm)
                 is EditorIntent.SetOpeningOffset -> applyOpeningOffset(intent.mm)
+                is EditorIntent.ConfirmWindowCreation ->
+                    confirmWindowCreation(intent.frameDepthMm)
+                EditorIntent.CancelWindowCreation -> cancelWindowCreation()
+                is EditorIntent.SetOpeningFrameDepth ->
+                    applyOpeningFrameDepth(intent.mm)
                 EditorIntent.FlipOpeningFace -> flipOpeningFace()
                 is EditorIntent.SetCircleRadius -> applyCircleRadius(intent.mm)
                 is EditorIntent.SetCircleCenter ->
@@ -538,6 +556,12 @@ class EditorViewModel(
         } else {
             wallJoinCache.resolve(activeSnapshot, joined.revision, activeLevel.id.value)
         }
+        val activeCutGeometry = wallCutCache.resolve(
+            activeSnapshot,
+            joined.revision,
+            activeLevel.id.value,
+            activeJoinResult
+        )
         val interactiveSnapshot = ElementStylePolicy.interactiveElements(
             activeSnapshot,
             layerMap
@@ -564,6 +588,7 @@ class EditorViewModel(
             planSnapshot = activeSnapshot,
             planRevision = joined.revision,
             wallJoinResult = activeJoinResult,
+            wallCutGeometry = activeCutGeometry,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -1068,6 +1093,12 @@ class EditorViewModel(
         } else {
             wallJoinCache.resolve(activeSnapshot, joined.revision, activeLevel.id.value)
         }
+        val activeCutGeometry = wallCutCache.resolve(
+            activeSnapshot,
+            joined.revision,
+            activeLevel.id.value,
+            activeJoinResult
+        )
         activeRepository = repository
         activeProjectId = projectId
         persistedRevision = joined.revision
@@ -1087,6 +1118,7 @@ class EditorViewModel(
             planSnapshot = activeSnapshot,
             planRevision = joined.revision,
             wallJoinResult = activeJoinResult,
+            wallCutGeometry = activeCutGeometry,
             canUndo = history.canUndo,
             canRedo = history.canRedo,
             undoLabel = history.undoLabel,
@@ -1384,6 +1416,7 @@ class EditorViewModel(
         is EditorIntent.Zoom,
         is EditorIntent.SetGrid,
         is EditorIntent.SetDensity,
+        is EditorIntent.SetFontScale,
         EditorIntent.ClearMessages -> true
         else -> false
     }
@@ -1394,6 +1427,7 @@ class EditorViewModel(
         is EditorIntent.RequestCreateProject,
         is EditorIntent.ReportError,
         is EditorIntent.SetDensity,
+        is EditorIntent.SetFontScale,
         EditorIntent.ClearMessages -> true
         else -> false
     }
@@ -1404,6 +1438,7 @@ class EditorViewModel(
         EditorIntent.CancelPendingProjectAction,
         is EditorIntent.ReportError,
         is EditorIntent.SetDensity,
+        is EditorIntent.SetFontScale,
         EditorIntent.ClearMessages -> true
         else -> false
     }
@@ -1979,6 +2014,12 @@ class EditorViewModel(
         update { it.copy(densityPxPerDp = densityPxPerDp) }
     }
 
+    private fun setFontScale(fontScale: Double) {
+        val safe = if (fontScale.isFinite() && fontScale > 0.0) fontScale else 1.0
+        if (_uiState.value.fontScale == safe) return
+        update { it.copy(fontScale = safe) }
+    }
+
     private fun clearMessages() {
         val current = _uiState.value
         if (current.statusMessage == null && current.errorMessage == null) return
@@ -1995,6 +2036,14 @@ class EditorViewModel(
      * una captura fresca. Evita copiar el mapa en cada evento de puntero sin
      * perder actualización ante mutaciones externas.
      */
+    private fun currentCutGeometry(
+        state: EditorUiState
+    ): WallCutGeometry? = if (model.currentRevision() == state.planRevision) {
+        state.wallCutGeometry
+    } else {
+        null
+    }
+
     private fun currentElements(
         state: EditorUiState
     ): Map<GeometryId, GeometryElement> {
@@ -2290,7 +2339,8 @@ class EditorViewModel(
                     currentElements(current),
                     world,
                     InteractionTolerances.HIT_TOLERANCE_MM,
-                    current.wallJoinResult
+                    current.wallJoinResult,
+                    currentCutGeometry(current)
                 ).toSelection()
                 update { it.copy(selection = hit) }
             }
@@ -2299,7 +2349,8 @@ class EditorViewModel(
                     currentElements(current),
                     world,
                     InteractionTolerances.HIT_TOLERANCE_MM,
-                    current.wallJoinResult
+                    current.wallJoinResult,
+                    currentCutGeometry(current)
                 ).toSelection().selectedIds()
                 if (hitIds.isEmpty()) {
                     update { it.copy(selection = Selection.None) }
@@ -2341,7 +2392,8 @@ class EditorViewModel(
             currentElements(current),
             world,
             InteractionTolerances.HIT_TOLERANCE_MM,
-            current.wallJoinResult
+            current.wallJoinResult,
+            currentCutGeometry(current)
         ).toSelection()
         val hitId = when (hit) {
             is Selection.Wall -> hit.id
@@ -3000,7 +3052,8 @@ class EditorViewModel(
             currentElements(current),
             world,
             InteractionTolerances.HIT_TOLERANCE_MM,
-            current.wallJoinResult
+            current.wallJoinResult,
+            currentCutGeometry(current)
         ).toSelection()
 
         if (selection !is Selection.Wall) {
@@ -3028,6 +3081,27 @@ class EditorViewModel(
         val offset = (proj - current.openingWidthMm / 2.0)
             .coerceIn(0.0, wall.lengthMm - current.openingWidthMm)
 
+        if (type == OpeningType.WINDOW) {
+            // T6: una ventana nueva exige marco explícito válido antes de
+            // confirmar la creación; no se crea con marco nulo ni por defecto.
+            update {
+                it.copy(
+                    pendingWindowCreation = PendingWindowCreation(
+                        wallId = selection.id,
+                        offsetMm = offset,
+                        widthMm = current.openingWidthMm,
+                        heightMm = current.openingHeightMm,
+                        wallThicknessMm = wall.thicknessMm,
+                        referenceFace = WallFace.LEFT
+                    ),
+                    statusMessage = null,
+                    errorMessage = null,
+                    errorDetail = null
+                )
+            }
+            return
+        }
+
         val openingId = addOpeningUseCase(
             selection.id,
             type,
@@ -3041,6 +3115,49 @@ class EditorViewModel(
                 selection = Selection.Opening(openingId),
                 statusMessage = null,
                 errorMessage = null
+            )
+        }
+    }
+
+    private fun confirmWindowCreation(frameDepthMm: Double) {
+        val pending = _uiState.value.pendingWindowCreation ?: return
+        try {
+            val openingId = addOpeningUseCase(
+                pending.wallId,
+                OpeningType.WINDOW,
+                pending.offsetMm,
+                pending.widthMm,
+                pending.heightMm,
+                pending.referenceFace,
+                frameDepthMm = frameDepthMm
+            )
+            refresh {
+                it.copy(
+                    pendingWindowCreation = null,
+                    selection = Selection.Opening(openingId),
+                    statusMessage = null,
+                    errorMessage = null
+                )
+            }
+        } catch (e: Exception) {
+            val error = EditorErrorMessages.fromThrowable(e)
+            update {
+                it.copy(
+                    pendingWindowCreation = null,
+                    errorMessage = error.message,
+                    errorDetail = error.detail
+                )
+            }
+        }
+    }
+
+    private fun cancelWindowCreation() {
+        if (_uiState.value.pendingWindowCreation == null) return
+        update {
+            it.copy(
+                pendingWindowCreation = null,
+                errorMessage = null,
+                errorDetail = null
             )
         }
     }
@@ -3241,6 +3358,12 @@ class EditorViewModel(
         val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
         setOpeningOffsetUseCase(openingId, mm)
         refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_position_updated)) }
+    }
+
+    private fun applyOpeningFrameDepth(mm: Double) {
+        val openingId = (_uiState.value.selection as? Selection.Opening)?.id ?: return
+        setOpeningFrameDepthUseCase(openingId, mm)
+        refresh { it.copy(errorMessage = null, statusMessage = EditorMessage(R.string.status_frame_updated)) }
     }
 
     private fun flipOpeningFace() {
@@ -4223,6 +4346,7 @@ private fun EditorUiState.interactiveSnapshot(): Map<GeometryId, GeometryElement
     )
 
 private fun EditorUiState.clearedDraft(): EditorUiState = copy(
+    pendingWindowCreation = null,
     wallChainStart = null,
     draftStartVertexId = null,
     wallChainOriginVertexId = null,

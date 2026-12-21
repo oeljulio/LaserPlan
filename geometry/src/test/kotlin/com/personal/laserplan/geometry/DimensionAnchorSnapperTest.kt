@@ -27,7 +27,8 @@ class DimensionAnchorSnapperTest {
             offsetFromStartMm = 1000.0,
             widthMm = 900.0,
             heightMm = 1200.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         return Triple(model, wall, openingId)
     }

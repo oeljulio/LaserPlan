@@ -66,6 +66,8 @@ object EditorErrorMessages {
     val MATERIAL_GENERIC = EditorMessage(R.string.error_material_generic)
     val LAYER_LOCKED = EditorMessage(R.string.error_layer_locked)
     val ELEMENT_STYLE_GENERIC = EditorMessage(R.string.error_element_style_generic)
+    val OVERLAPPING_OPENINGS = EditorMessage(R.string.error_overlapping_openings)
+    val INVALID_FRAME_DEPTH = EditorMessage(R.string.error_invalid_frame_depth)
 
     fun fromThrowable(
         error: Throwable,
@@ -76,6 +78,14 @@ object EditorErrorMessages {
             ?: error::class.simpleName
         val lower = raw.lowercase()
         val message = when {
+            lower.contains("hueco") &&
+                (lower.contains("solapa") || lower.contains("contigu")) ->
+                OVERLAPPING_OPENINGS
+            lower.contains("profundidad de marco") ||
+                lower.contains("marco válido") ||
+                lower.contains("marco (framedepthmm") ||
+                (lower.contains("marco") && (lower.contains("ventana") || lower.contains("inválid"))) ->
+                INVALID_FRAME_DEPTH
             lower.contains("capa") -> when {
                 lower.contains("nombre de la capa") && lower.contains("vac") -> LAYER_NAME_REQUIRED
                 lower.contains("color de la capa") -> LAYER_COLOR_INVALID

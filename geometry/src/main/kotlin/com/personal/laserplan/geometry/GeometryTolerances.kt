@@ -39,4 +39,10 @@ object GeometryTolerances {
      * contenida en la región propietaria de su pared.
      */
     const val JOIN_OPENING_COVERAGE_EPSILON: Double = 1e-6
+
+    /**
+     * Área mínima (mm²) de un polígono/anillo derivado del recorte de huecos.
+     * Los polígonos con área menor o igual se descartan como slivers.
+     */
+    const val CUTOUT_SLIVER_AREA_MM2: Double = 1e-4
 }

@@ -136,7 +136,8 @@ class RectangleWallReuseTest {
             200.0,
             400.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val before = model.snapshot()
 
@@ -344,7 +345,8 @@ class RectangleWallReuseTest {
             1200.0,
             400.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
 
         val result = FloorPlan.createRectangle(

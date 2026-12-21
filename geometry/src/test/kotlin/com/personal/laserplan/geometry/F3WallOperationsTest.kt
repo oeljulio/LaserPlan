@@ -119,7 +119,8 @@ class F3WallOperationsTest {
             100.0,
             50.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val pointDimId = DimensionPlan.create(
             model,
@@ -192,7 +193,8 @@ class F3WallOperationsTest {
             900.0,
             100.0,
             1200.0,
-            WallFace.RIGHT
+            WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
         val startBefore = (model.get(startOpeningId) as WallOpeningElement).placement
         val endBefore = (model.get(endOpeningId) as WallOpeningElement).placement
@@ -256,7 +258,8 @@ class F3WallOperationsTest {
             100.0,
             300.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
 
         val pointDimId = DimensionPlan.create(

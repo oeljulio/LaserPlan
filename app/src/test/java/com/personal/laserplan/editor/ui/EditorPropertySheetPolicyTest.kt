@@ -60,6 +60,7 @@ class EditorPropertySheetPolicyTest {
                 PropertyField.OPENING_WIDTH,
                 PropertyField.OPENING_HEIGHT,
                 PropertyField.OPENING_OFFSET,
+                PropertyField.OPENING_FRAME_DEPTH,
                 PropertyField.OPENING_FLIP_FACE,
                 PropertyField.LAYER,
                 PropertyField.ELEMENT_VISIBILITY,

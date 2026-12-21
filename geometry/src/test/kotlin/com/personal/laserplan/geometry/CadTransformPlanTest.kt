@@ -70,7 +70,8 @@ class CadTransformPlanTest {
         val wallId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1000.0, 0.0), 200.0)
         val wall = model.get(wallId) as WallElement
         val openingId = FloorPlan.addOpening(
-            model, wallId, OpeningType.WINDOW, 100.0, 300.0, 1200.0, WallFace.LEFT
+            model, wallId, OpeningType.WINDOW, 100.0, 300.0, 1200.0, WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val dimId = DimensionPlan.create(
             model,
@@ -219,7 +220,8 @@ class CadTransformPlanTest {
         val model = GeometryModel()
         val wallId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1000.0, 0.0), 200.0)
         FloorPlan.addOpening(
-            model, wallId, OpeningType.WINDOW, 100.0, 200.0, 1200.0, WallFace.LEFT
+            model, wallId, OpeningType.WINDOW, 100.0, 200.0, 1200.0, WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val result = CadTransformPlan.copy(model, setOf(wallId), 0.0, 2000.0)
         assertEquals(1, result.selectedIds.size)

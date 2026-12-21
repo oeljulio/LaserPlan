@@ -137,6 +137,69 @@ object PlanGeometry {
     }
 
     /**
+     * Huella rectangular de un hueco en la pared: `placement` a lo largo del
+     * eje por todo el espesor (`±thickness/2`), orientada CCW.
+     *
+     * Función compartida por RAW_UNION (cobertura de huecos) y la vista
+     * derivada de recorte (`WallCutGeometry`) para no duplicar fórmulas.
+     */
+    fun openingFootprint(
+        wall: WallElement,
+        opening: WallOpeningElement
+    ): List<Point2D> {
+        val dir = direction(wall)
+        val normal = Point2D(-dir.y, dir.x)
+        val half = wall.thicknessMm / 2.0
+        val start = opening.placement.start
+        val end = opening.placement.end
+        val points = listOf(
+            Point2D(start.x - normal.x * half, start.y - normal.y * half),
+            Point2D(end.x - normal.x * half, end.y - normal.y * half),
+            Point2D(end.x + normal.x * half, end.y + normal.y * half),
+            Point2D(start.x + normal.x * half, start.y + normal.y * half)
+        )
+        return normalizeFootprintRing(points, wantCounterClockwise = true) ?: points
+    }
+
+    private fun normalizeFootprintRing(
+        rawPoints: List<Point2D>,
+        wantCounterClockwise: Boolean
+    ): List<Point2D>? {
+        if (rawPoints.size < 3) return null
+        val points = ArrayList<Point2D>(rawPoints.size)
+        for (p in rawPoints) {
+            if (points.isEmpty() ||
+                points.last().distanceTo(p) > GeometryTolerances.OUTLINE_EPSILON
+            ) {
+                points.add(p)
+            }
+        }
+        if (points.size >= 2 &&
+            points.first().distanceTo(points.last()) <= GeometryTolerances.OUTLINE_EPSILON
+        ) {
+            points.removeAt(points.lastIndex)
+        }
+        if (points.size < 3) return null
+        val signed = footprintSignedDoubleArea(points)
+        if (kotlin.math.abs(signed) <= GeometryTolerances.OUTLINE_EPSILON) return null
+        val isCounterClockwise = signed > 0.0
+        return if (isCounterClockwise == wantCounterClockwise) {
+            points.toList()
+        } else {
+            points.reversed()
+        }
+    }
+
+    private fun footprintSignedDoubleArea(points: List<Point2D>): Double {
+        var sum = 0.0
+        for (i in points.indices) {
+            val j = (i + 1) % points.size
+            sum += points[i].x * points[j].y - points[j].x * points[i].y
+        }
+        return sum
+    }
+
+    /**
      * Área de un polígono simple (sin autointersecciones), en mm².
      *
      * Usa la fórmula del "shoelace" (fórmula de la vara).

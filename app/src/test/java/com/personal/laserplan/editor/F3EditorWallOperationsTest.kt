@@ -211,7 +211,8 @@ class F3EditorWallOperationsTest {
             100.0,
             300.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val pointDimId = DimensionPlan.create(
             model,

@@ -288,7 +288,8 @@ class FloorPlanTest {
             offsetFromStartMm = 500.0,
             widthMm = 400.0,
             heightMm = 1500.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
 
         val wall = model.get(wallId) as WallElement

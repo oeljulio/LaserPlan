@@ -31,7 +31,8 @@ class CadModifyPlanTest {
         val model = GeometryModel()
         val wallId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(1000.0, 0.0), 200.0)
         val openingId = FloorPlan.addOpening(
-            model, wallId, OpeningType.WINDOW, 700.0, 200.0, 1200.0, WallFace.LEFT
+            model, wallId, OpeningType.WINDOW, 700.0, 200.0, 1200.0, WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val dimId = DimensionPlan.create(
             model, WallPointRef(wallId, 800.0), VertexRef((model.get(wallId) as WallElement).endVertexId),
@@ -89,7 +90,8 @@ class CadModifyPlanTest {
         val model = GeometryModel()
         val wallId = FloorPlan.createWallAt(model, Point2D(0.0, 0.0), Point2D(500.0, 0.0), 200.0)
         val openingId = FloorPlan.addOpening(
-            model, wallId, OpeningType.WINDOW, 100.0, 200.0, 1200.0, WallFace.LEFT
+            model, wallId, OpeningType.WINDOW, 100.0, 200.0, 1200.0, WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val endVertex = (model.get(wallId) as WallElement).endVertexId
         val dimId = DimensionPlan.create(

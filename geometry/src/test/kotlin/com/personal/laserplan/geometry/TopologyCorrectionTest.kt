@@ -129,7 +129,8 @@ class TopologyCorrectionTest {
             1200.0,
             400.0,
             1200.0,
-            WallFace.RIGHT
+            WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
 
         FloorPlan.createWallBetween(
@@ -206,7 +207,8 @@ class TopologyCorrectionTest {
             1200.0,
             400.0,
             1200.0,
-            WallFace.RIGHT
+            WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
 
         val result = FloorPlan.splitWall(model, wallId, Point2D(500.0, 0.0))

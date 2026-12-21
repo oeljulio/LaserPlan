@@ -366,7 +366,8 @@ class EditorDimensionTest {
             offsetFromStartMm = 500.0,
             widthMm = 900.0,
             heightMm = 1200.0,
-            referenceFace = WallFace.LEFT
+            referenceFace = WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val vertices = model.snapshot().values.filterIsInstance<VertexElement>()
         val bottomLeft = vertices.minByOrNull { it.position.x + it.position.y }!!

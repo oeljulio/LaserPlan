@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.jts
 
+import com.personal.laserplan.geometry.CutGeometryCleanup
 import com.personal.laserplan.geometry.GeometryId
 import com.personal.laserplan.geometry.GeometryTolerances
 import com.personal.laserplan.geometry.Point2D
@@ -46,6 +47,24 @@ internal sealed interface OverlayOutcome {
         val code: WallJoinDiagnosticCode,
         val message: String
     ) : OverlayOutcome
+}
+
+/**
+ * Resultado de la resta secuencial pared–huella del recorte derivado.
+ * Nunca expone tipos JTS fuera del paquete del adaptador.
+ */
+internal sealed interface CutSubtractOutcome {
+    data class Success(val polygons: List<WallPolygon>) : CutSubtractOutcome
+    data class Failure(val message: String) : CutSubtractOutcome
+}
+
+/**
+ * Resultado del cálculo de la frontera visible de la unión recortada
+ * (anillos exteriores y agujeros, sin interfaces internas entre propietarios).
+ */
+internal sealed interface CutBoundaryOutcome {
+    data class Success(val rings: List<OverlayBoundaryRing>) : CutBoundaryOutcome
+    data class Failure(val message: String) : CutBoundaryOutcome
 }
 
 internal object JtsOverlayAdapter {
@@ -252,6 +271,111 @@ internal object JtsOverlayAdapter {
             intersection.area
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Resta secuencial de cada huella de hueco sobre la región propietaria de
+     * una pared. Se aplica una diferencia pared–huella por hueco, sin unir
+     * booleánicamente huellas entre sí (D-H1 prohíbe la unión de huellas).
+     * Limpia slivers y valida la salida antes de convertirla a `WallPolygon`.
+     */
+    fun subtractFootprints(
+        region: List<WallPolygon>,
+        footprints: List<List<Point2D>>,
+        precisionGridMm: Double?
+    ): CutSubtractOutcome {
+        if (footprints.isEmpty()) return CutSubtractOutcome.Success(region)
+        return try {
+            val precisionModel = precisionModelOrNull(precisionGridMm)
+            var current = toJtsGeometry(region)
+                ?: return CutSubtractOutcome.Failure(
+                    "La región de pared no se pudo convertir a geometría interna"
+                )
+            if (!current.isEmpty && !isValid(current)) {
+                return CutSubtractOutcome.Failure("La región de pared de entrada no es válida")
+            }
+            for (footprint in footprints) {
+                val footprintGeometry = toJtsPolygon(footprint)
+                    ?: return CutSubtractOutcome.Failure(
+                        "Una huella de hueco no se pudo convertir a geometría interna"
+                    )
+                val difference = overlay(
+                    current,
+                    footprintGeometry,
+                    OverlayNG.DIFFERENCE,
+                    precisionModel
+                ) ?: return CutSubtractOutcome.Failure(
+                    "Fallo de overlay en la diferencia pared–huella"
+                )
+                val polygonal = polygonalOnly(difference)
+                if (!polygonal.isEmpty && !isValid(polygonal)) {
+                    return CutSubtractOutcome.Failure(
+                        "La diferencia pared–huella produjo geometría inválida"
+                    )
+                }
+                current = polygonal
+                if (current.isEmpty) break
+            }
+            val rawPolygons = fromJtsGeometry(current)
+            val cleaned = CutGeometryCleanup.cleanPolygons(rawPolygons)
+            val cleanedGeometry = toJtsGeometry(cleaned)
+                ?: return CutSubtractOutcome.Failure(
+                    "La geometría recortada limpia no se pudo validar"
+                )
+            if (!cleanedGeometry.isEmpty && !isValid(cleanedGeometry)) {
+                return CutSubtractOutcome.Failure(
+                    "La geometría recortada limpia no es válida"
+                )
+            }
+            CutSubtractOutcome.Success(cleaned)
+        } catch (e: Exception) {
+            CutSubtractOutcome.Failure(
+                "Fallo inesperado en la diferencia pared–huella: " +
+                    (e.message ?: e::class.simpleName)
+            )
+        }
+    }
+
+    /**
+     * Frontera visible de la unión de las regiones recortadas: exteriores y
+     * agujeros de la unión booleana, sin interfaces internas entre regiones
+     * propietarias adyacentes. No modifica las regiones de entrada ni las
+     * expone como tipos JTS fuera del adaptador.
+     */
+    fun cutUnionBoundaryRings(
+        regions: List<List<WallPolygon>>,
+        precisionGridMm: Double?
+    ): CutBoundaryOutcome {
+        return try {
+            val precisionModel = precisionModelOrNull(precisionGridMm)
+            val geometries = ArrayList<Geometry>()
+            for (polygons in regions) {
+                if (polygons.isEmpty()) continue
+                val geometry = toJtsGeometry(polygons)
+                    ?: return CutBoundaryOutcome.Failure(
+                        "Una región recortada no se pudo convertir a geometría interna"
+                    )
+                if (!geometry.isEmpty && !isValid(geometry)) {
+                    return CutBoundaryOutcome.Failure(
+                        "Una región recortada no es válida"
+                    )
+                }
+                geometries.add(geometry)
+            }
+            if (geometries.isEmpty()) return CutBoundaryOutcome.Success(emptyList())
+            val union = unionGeometry(geometries, precisionModel)
+            if (!union.isEmpty && !isValid(union)) {
+                return CutBoundaryOutcome.Failure(
+                    "La unión recortada producida no es válida"
+                )
+            }
+            CutBoundaryOutcome.Success(boundaryRings(union))
+        } catch (e: Exception) {
+            CutBoundaryOutcome.Failure(
+                "Fallo inesperado al calcular la frontera recortada: " +
+                    (e.message ?: e::class.simpleName)
+            )
         }
     }
 

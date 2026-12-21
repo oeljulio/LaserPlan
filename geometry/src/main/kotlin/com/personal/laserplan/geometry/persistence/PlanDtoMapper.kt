@@ -215,7 +215,8 @@ object PlanDtoMapper {
                             layerId = element.layerId?.value,
                             visible = element.visible,
                             levelId = element.levelId.value,
-                            materialId = element.materialId?.value
+                            materialId = element.materialId?.value,
+                            frameDepthMm = element.frameDepthMm
                         )
                     )
                     is RoomElement -> rooms.add(
@@ -557,6 +558,22 @@ object PlanDtoMapper {
                 if (d.heightMm <= 0 || !d.heightMm.isFinite()) {
                     throw PlanValidationException("Hueco ${d.id}: altura inválida (${d.heightMm})")
                 }
+                val frameDepth = d.frameDepthMm
+                if (frameDepth != null) {
+                    if (type != OpeningType.WINDOW) {
+                        throw PlanValidationException(
+                            "Hueco ${d.id}: solo las ventanas pueden tener marco " +
+                                "(frameDepthMm=$frameDepth)"
+                        )
+                    }
+                    val maxFrame = wall.thicknessMm / 2.0
+                    if (!frameDepth.isFinite() || frameDepth <= 0.0 || frameDepth >= maxFrame) {
+                        throw PlanValidationException(
+                            "Hueco ${d.id}: profundidad de marco inválida (${frameDepth}); " +
+                                "debe cumplir 0 < frameDepthMm < espesor/2 (${maxFrame})"
+                        )
+                    }
+                }
                 val placement = PlanGeometry.openingSpan(wall, d.offsetFromStartMm, d.widthMm)
                 elements[id] = WallOpeningElement(
                     id = id,
@@ -570,7 +587,8 @@ object PlanDtoMapper {
                     layerId = layer(d.layerId),
                     visible = d.visible,
                     levelId = level(d.levelId),
-                    materialId = material(d.materialId)
+                    materialId = material(d.materialId),
+                    frameDepthMm = frameDepth
                 )
             }
             for (d in dto.elements.rooms) {

@@ -34,7 +34,15 @@ data class WallOpeningElement(
     override val visible: Boolean = true,
     override val levelId: LevelId = LevelId.DEFAULT,
     /** Material arquitectónico opcional; null significa sin material. */
-    val materialId: MaterialId? = null
+    val materialId: MaterialId? = null,
+    /**
+     * Profundidad del marco de ventana en mm, medida desde cada cara de la
+     * pared hacia el eje. Solo se admite en [OpeningType.WINDOW]; `null`
+     * representa una ventana legacy sin marco (símbolo simplificado). Su
+     * rango válido `0 < frameDepthMm < espesor/2` se valida contra la pared
+     * en `FloorPlan.validatePlan`.
+     */
+    val frameDepthMm: Double? = null
 ) : GeometryElement(id, layerId, visible, levelId) {
 
     init {
@@ -49,6 +57,9 @@ data class WallOpeningElement(
         }
         require(placement.length == widthMm || kotlin.math.abs(placement.length - widthMm) < 1e-9) {
             "La longitud del placement (${placement.length}) debe coincidir con el ancho ($widthMm)"
+        }
+        require(frameDepthMm == null || (frameDepthMm.isFinite() && frameDepthMm > 0.0)) {
+            "La profundidad de marco debe ser positiva y finita: $frameDepthMm mm"
         }
     }
 

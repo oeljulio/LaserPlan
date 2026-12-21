@@ -62,7 +62,8 @@ class PlanPersistenceLevelsTest {
             500.0,
             1200.0,
             1200.0,
-            WallFace.RIGHT
+            WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
         FloorPlan.addOpening(
             model,
@@ -101,7 +102,7 @@ class PlanPersistenceLevelsTest {
         val text = PlanPersistence.encode(metadata(), elements, levels)
         val decoded = PlanPersistence.decode(text)
 
-        assertEquals(3, decoded.sourceSchemaVersion)
+        assertEquals(4, decoded.sourceSchemaVersion)
         assertEquals(metadata(), PlanMetadata(
             decoded.projectName,
             decoded.savedAtEpochMs,
@@ -290,7 +291,7 @@ class PlanPersistenceLevelsTest {
             decoded.elements,
             decoded.levels
         )
-        assertTrue(v2.contains("\"schemaVersion\":3"))
+        assertTrue(v2.contains("\"schemaVersion\":4"))
         assertTrue(v2.contains("\"levelId\":\"default\""))
         assertTrue(v2.contains("\"levels\":["))
     }

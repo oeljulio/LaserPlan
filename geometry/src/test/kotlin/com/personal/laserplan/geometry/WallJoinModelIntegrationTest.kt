@@ -93,8 +93,8 @@ class WallJoinModelIntegrationTest {
         val roomLeft = FloorPlan.createRoom(m, listOf(bottomLeft, partition, topLeft, left), "Sala izquierda")
         val roomRight = FloorPlan.createRoom(m, listOf(bottomRight, right, topRight, partition), "Sala derecha")
         val normalDoor = FloorPlan.addOpening(m, partition, OpeningType.DOOR, 1000.0, 900.0, 2100.0, WallFace.RIGHT)
-        val nearWindow = FloorPlan.addOpening(m, partition, OpeningType.WINDOW, 20.0, 300.0, 1200.0, WallFace.LEFT)
-        val wallWindow = FloorPlan.addOpening(m, bottomLeft, OpeningType.WINDOW, 200.0, 800.0, 1200.0, WallFace.LEFT)
+        val nearWindow = FloorPlan.addOpening(m, partition, OpeningType.WINDOW, 20.0, 300.0, 1200.0, WallFace.LEFT, frameDepthMm = 1.0)
+        val wallWindow = FloorPlan.addOpening(m, bottomLeft, OpeningType.WINDOW, 200.0, 800.0, 1200.0, WallFace.LEFT, frameDepthMm = 1.0)
         setHeights(m, mapOf(
             bottomLeft to 2800.0, bottomRight to 2800.0, right to 2800.0,
             topRight to 2800.0, topLeft to 2800.0, left to 2800.0, partition to 2400.0
@@ -176,7 +176,7 @@ class WallJoinModelIntegrationTest {
         val r1 = FloorPlan.createRoom(m, listOf(b[0], part1, t[0], left), "Izquierda")
         val r2 = FloorPlan.createRoom(m, listOf(b[1], part2, t[1], part1), "Central")
         val r3 = FloorPlan.createRoom(m, listOf(b[2], right, t[2], part2), "Derecha")
-        val near = FloorPlan.addOpening(m, part1, OpeningType.WINDOW, 50.0, 500.0, 1200.0, WallFace.LEFT)
+        val near = FloorPlan.addOpening(m, part1, OpeningType.WINDOW, 50.0, 500.0, 1200.0, WallFace.LEFT, frameDepthMm = 1.0)
         val door = FloorPlan.addOpening(m, part1, OpeningType.DOOR, 1000.0, 900.0, 2100.0, WallFace.LEFT)
         setHeights(m, mapOf(
             b[0] to 2800.0, b[1] to 2800.0, b[2] to 2800.0,
@@ -244,7 +244,7 @@ class WallJoinModelIntegrationTest {
             FloorPlan.createRoom(m, listOf(h[1][0], v[1][1], h[2][0], v[1][0]), "NO"),
             FloorPlan.createRoom(m, listOf(h[1][1], v[1][2], h[2][1], v[1][1]), "NE")
         )
-        val near = FloorPlan.addOpening(m, v[1][1], OpeningType.WINDOW, 20.0, 500.0, 1200.0, WallFace.RIGHT)
+        val near = FloorPlan.addOpening(m, v[1][1], OpeningType.WINDOW, 20.0, 500.0, 1200.0, WallFace.RIGHT, frameDepthMm = 1.0)
         val normalDoor = FloorPlan.addOpening(m, h[1][0], OpeningType.DOOR, 1000.0, 900.0, 2100.0, WallFace.LEFT)
         val heights = HashMap<GeometryId, Double>()
         for (r in 0 until 3) for (c in 0 until 2) heights[h[r][c]] = if (r == 1) 2600.0 else 3000.0
@@ -291,7 +291,7 @@ class WallJoinModelIntegrationTest {
         val wEF = FloorPlan.createWallAt(m, E, F, 200.0)
         val wFA = FloorPlan.createWallAt(m, F, A, 200.0)
         val roomId = FloorPlan.createRoom(m, listOf(wAB, wBC, wCD, wDE, wEF, wFA), "Salón en L")
-        val near = FloorPlan.addOpening(m, wDE, OpeningType.WINDOW, 20.0, 300.0, 1200.0, WallFace.RIGHT)
+        val near = FloorPlan.addOpening(m, wDE, OpeningType.WINDOW, 20.0, 300.0, 1200.0, WallFace.RIGHT, frameDepthMm = 1.0)
         val normal = FloorPlan.addOpening(m, wAB, OpeningType.DOOR, 500.0, 900.0, 2100.0, WallFace.LEFT)
         setHeights(m, mapOf(
             wAB to 2800.0, wBC to 2800.0, wCD to 2600.0,
@@ -343,9 +343,10 @@ class WallJoinModelIntegrationTest {
         // su huella sea recortada de forma determinista por las otras dos.
         val lastPriorityWall = m.snapshot().values
             .filterIsInstance<WallElement>()
+            .filter { it.id != w0 }
             .sortedWith(compareBy({ -it.thicknessMm }, { -it.lengthMm }, { it.id.value }))
             .last()
-        val near = FloorPlan.addOpening(m, lastPriorityWall.id, OpeningType.WINDOW, 20.0, 500.0, 1200.0, WallFace.LEFT)
+        val near = FloorPlan.addOpening(m, lastPriorityWall.id, OpeningType.WINDOW, 20.0, 500.0, 1200.0, WallFace.LEFT, frameDepthMm = 1.0)
         setHeights(m, mapOf(w0 to 2800.0, w1 to 3200.0, w2 to 2400.0))
         FloorPlan.validatePlan(m.snapshot())
         val before = m.snapshot()
@@ -378,7 +379,8 @@ class WallJoinModelIntegrationTest {
         val w1 = FloorPlan.createWallAt(m, c, polar(1500.0, 120.0), 150.0)
         val w2 = FloorPlan.createWallAt(m, c, polar(1500.0, 240.0), 100.0)
         val openingId = FloorPlan.addOpening(
-            m, w2, OpeningType.WINDOW, 20.0, 500.0, 1200.0, WallFace.RIGHT
+            m, w2, OpeningType.WINDOW, 20.0, 500.0, 1200.0, WallFace.RIGHT,
+            frameDepthMm = 1.0
         )
         FloorPlan.validatePlan(m.snapshot())
         val before = m.snapshot()
@@ -402,7 +404,7 @@ class WallJoinModelIntegrationTest {
         val m = GeometryModel()
         val horizontal = FloorPlan.createWallAt(m, Point2D(0.0, 0.0), Point2D(4000.0, 0.0), 200.0)
         val o1 = FloorPlan.addOpening(m, horizontal, OpeningType.DOOR, 300.0, 600.0, 2100.0, WallFace.LEFT)
-        val o2 = FloorPlan.addOpening(m, horizontal, OpeningType.WINDOW, 1700.0, 600.0, 1200.0, WallFace.RIGHT)
+        val o2 = FloorPlan.addOpening(m, horizontal, OpeningType.WINDOW, 1700.0, 600.0, 1200.0, WallFace.RIGHT, frameDepthMm = 1.0)
         val o3 = FloorPlan.addOpening(m, horizontal, OpeningType.DOOR, 3100.0, 600.0, 2100.0, WallFace.LEFT)
         val vertical1 = FloorPlan.createWallBetweenDetailed(
             m,
@@ -457,7 +459,7 @@ class WallJoinModelIntegrationTest {
             thicknessMm = 150.0, createRoom = true, roomName = "Edificio B"
         )
         val o1 = FloorPlan.addOpening(m, r1.wallIds[0], OpeningType.DOOR, 600.0, 900.0, 2100.0, WallFace.LEFT)
-        val o2 = FloorPlan.addOpening(m, r2.wallIds[1], OpeningType.WINDOW, 500.0, 800.0, 1200.0, WallFace.RIGHT)
+        val o2 = FloorPlan.addOpening(m, r2.wallIds[1], OpeningType.WINDOW, 500.0, 800.0, 1200.0, WallFace.RIGHT, frameDepthMm = 1.0)
         FloorPlan.validatePlan(m.snapshot())
         val before = m.snapshot()
         val geometry = success(before)
@@ -525,7 +527,7 @@ class WallJoinModelIntegrationTest {
     fun distanciaMinimaDeHuecoEsConfigurable() {
         val m = GeometryModel()
         val wallId = FloorPlan.createWallAt(m, Point2D(0.0, 0.0), Point2D(2000.0, 0.0), 200.0)
-        val opening = FloorPlan.addOpening(m, wallId, OpeningType.WINDOW, 20.0, 300.0, 1200.0, WallFace.LEFT)
+        val opening = FloorPlan.addOpening(m, wallId, OpeningType.WINDOW, 20.0, 300.0, 1200.0, WallFace.LEFT, frameDepthMm = 1.0)
         val snapshot = m.snapshot()
 
         val noClearance = success(snapshot)
@@ -555,7 +557,7 @@ class WallJoinModelIntegrationTest {
         val wDE = FloorPlan.createWallAt(m, D, E, 200.0)
         val wEA = FloorPlan.createWallAt(m, E, A, 200.0)
         val roomId = FloorPlan.createRoom(m, listOf(wAB, wBC, wCD, wDE, wEA), "L")
-        val openingId = FloorPlan.addOpening(m, wAB, OpeningType.WINDOW, 800.0, 700.0, 1200.0, WallFace.LEFT)
+        val openingId = FloorPlan.addOpening(m, wAB, OpeningType.WINDOW, 800.0, 700.0, 1200.0, WallFace.LEFT, frameDepthMm = 1.0)
         FloorPlan.validatePlan(m.snapshot())
         val cVertexId = (m.snapshot()[wBC] as WallElement).endVertexId
 

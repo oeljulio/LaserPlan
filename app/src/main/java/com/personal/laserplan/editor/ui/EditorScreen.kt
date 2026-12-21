@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -97,6 +98,14 @@ import com.personal.laserplan.R
 import com.personal.laserplan.editor.DecimalInput
 import com.personal.laserplan.editor.EditorMessage
 import com.personal.laserplan.editor.EditorMode
+import com.personal.laserplan.editor.graphics.GraphicState
+import com.personal.laserplan.editor.graphics.GraphicStyle
+import com.personal.laserplan.editor.graphics.GraphicStyleResolver
+import com.personal.laserplan.editor.graphics.GraphicsPalette
+import com.personal.laserplan.editor.graphics.GraphicsRole
+import com.personal.laserplan.editor.graphics.ScreenMetrics
+import com.personal.laserplan.editor.graphics.WallFillPolicy
+import com.personal.laserplan.editor.graphics.WallFillRule
 import com.personal.laserplan.editor.ScreenPoint
 import com.personal.laserplan.editor.isDimensionMode
 import com.personal.laserplan.editor.isModifyMode
@@ -112,6 +121,7 @@ import com.personal.laserplan.editor.navigation.EditorToolSpec
 import com.personal.laserplan.editor.navigation.NavigationViewState
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorUiState
+import com.personal.laserplan.editor.presentation.PendingWindowCreation
 import com.personal.laserplan.editor.presentation.EditorViewModel
 import com.personal.laserplan.editor.presentation.wallJoinBannerText
 import com.personal.laserplan.editor.presentation.wallJoinDisplayInfo
@@ -132,7 +142,11 @@ import com.personal.laserplan.geometry.LevelElement
 import com.personal.laserplan.geometry.LevelId
 import com.personal.laserplan.geometry.MaterialElement
 import com.personal.laserplan.geometry.MaterialId
+import com.personal.laserplan.geometry.MaterialPattern
+import com.personal.laserplan.geometry.OpeningSymbolResolver
 import com.personal.laserplan.geometry.OpeningType
+import com.personal.laserplan.geometry.DoorSymbolGeometry
+import com.personal.laserplan.geometry.WindowSymbolGeometry
 import com.personal.laserplan.geometry.PlanGeometry
 import com.personal.laserplan.geometry.Point2D
 import com.personal.laserplan.geometry.RectangleElement
@@ -142,6 +156,8 @@ import com.personal.laserplan.geometry.SegmentElement
 import com.personal.laserplan.geometry.RoomFaceCandidate
 import com.personal.laserplan.geometry.RoomListing
 import com.personal.laserplan.geometry.VertexElement
+import com.personal.laserplan.geometry.WallCutGeometry
+import com.personal.laserplan.geometry.WallCutOutline
 import com.personal.laserplan.geometry.WallElement
 import com.personal.laserplan.geometry.WallJoinGeometry
 import com.personal.laserplan.geometry.WallJoinResult
@@ -154,15 +170,22 @@ import com.personal.laserplan.geometry.edit.SnapCandidate
 import com.personal.laserplan.geometry.edit.SnapKind
 import java.util.Locale
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun EditorRoute(viewModel: EditorViewModel) {
     val state by viewModel.state.collectAsState()
-    val density = LocalDensity.current.density
+    val localDensity = LocalDensity.current
+    val density = localDensity.density
+    val fontScale = localDensity.fontScale
     val onIntent = remember(viewModel) { viewModel::onIntent }
     LaunchedEffect(density) {
         onIntent(EditorIntent.SetDensity(density.toDouble()))
+    }
+    LaunchedEffect(fontScale) {
+        onIntent(EditorIntent.SetFontScale(fontScale.toDouble()))
     }
     if (state.isHomeVisible) {
         ProjectHomeScreen(state = state, onIntent = onIntent)
@@ -195,6 +218,7 @@ fun EditorScreen(
     val dimensionOrphanLabel = stringResource(R.string.dimension_orphan)
     val dimensionDegenerateLabel = stringResource(R.string.dimension_degenerate)
     val wallJoinFallbackBanner = stringResource(R.string.wall_join_fallback_banner)
+    val wallCutFallbackBanner = stringResource(R.string.wall_cut_fallback_banner)
     var pointerScreen by remember { mutableStateOf<Offset?>(null) }
     var deleteCandidate by remember { mutableStateOf<Selection?>(null) }
     var showProjectPicker by remember { mutableStateOf(false) }
@@ -206,7 +230,11 @@ fun EditorScreen(
     var listingOverlayBounds by remember { mutableStateOf<Rect?>(null) }
     val latestState = rememberUpdatedState(state)
     val latestOnIntent = rememberUpdatedState(onIntent)
-    val gripRadiusPx = with(LocalDensity.current) { 24.dp.toPx() }
+    val localDensity = LocalDensity.current
+    val screenMetrics = remember(localDensity.density, localDensity.fontScale) {
+        ScreenMetrics(localDensity.density.toDouble(), localDensity.fontScale.toDouble())
+    }
+    val gripRadiusPx = with(localDensity) { 24.dp.toPx() }
     val planSnapshot = state.planSnapshot
     val layerMap = remember(state.layers) { state.layers.associateBy { it.id } }
     val materialMap = remember(state.materials) { state.materials.associateBy { it.id } }
@@ -226,12 +254,33 @@ fun EditorScreen(
         state.roomListings.associateBy { it.roomId }
     }
     val joinGeometry = state.wallJoinResult.geometryOrFallback()
-    val joinDisplay = remember(state.wallJoinResult) {
-        wallJoinDisplayInfo(state.wallJoinResult)
+    val cutGeometry = state.wallCutGeometry ?: WallCutGeometry(
+        isFallback = joinGeometry.isFallback,
+        outlines = joinGeometry.outlines.map { WallCutOutline(it.wallId, it.polygons) },
+        openings = emptyList(),
+        diagnostics = joinGeometry.diagnostics,
+        boundaryLoops = joinGeometry.boundaryLoops
+    )
+    val joinDisplay = remember(state.wallJoinResult, state.wallCutGeometry) {
+        wallJoinDisplayInfo(state.wallJoinResult, state.wallCutGeometry)
     }
     val joinFailure = joinDisplay.isFallback
-    val joinBanner = remember(joinDisplay, wallJoinFallbackBanner) {
-        wallJoinBannerText(joinDisplay, wallJoinFallbackBanner)
+    val joinGeometryIsFallback = state.wallJoinResult.let { result ->
+        result is WallJoinResult.Failure ||
+            (result as? WallJoinResult.Success)?.geometry?.isFallback == true
+    }
+    val cutFallbackOnly = !joinGeometryIsFallback &&
+        state.wallCutGeometry?.isFallback == true
+    val joinBanner = remember(
+        joinDisplay,
+        wallJoinFallbackBanner,
+        wallCutFallbackBanner,
+        cutFallbackOnly
+    ) {
+        wallJoinBannerText(
+            joinDisplay,
+            if (cutFallbackOnly) wallCutFallbackBanner else wallJoinFallbackBanner
+        )
     }
     val activeToolTitleMessage: EditorMessage? = remember(state.mode) {
         state.activeCanvasTool?.let { tool ->
@@ -401,7 +450,7 @@ fun EditorScreen(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(Color(GraphicsPalette.PAPER))
                     .onSizeChanged { size ->
                         onIntent(
                             EditorIntent.SetCanvasSize(
@@ -700,11 +749,32 @@ fun EditorScreen(
                 val viewport = state.viewport
                 val modelSnapshot = state.planSnapshot
 
-                drawGrid(this, viewport, state.gridMm, state.gridEnabled)
-                drawRooms(this, viewport, modelSnapshot, layerMap)
-                drawRoomCreationPreview(this, viewport, state.roomCreationPreview)
-                drawWalls(this, viewport, joinGeometry, modelSnapshot, layerMap, materialMap)
-                drawOpenings(this, viewport, modelSnapshot, layerMap, materialMap)
+                // Orden visual contractual (ArchitecturalDrawOrder): fondo de
+                // papel (GraphicsPalette.PAPER en Surface), rellenos de
+                // habitaciones, máscara de vacío de huecos, rejilla, pared
+                // rellena/recortada, símbolos, primitivas, cotas/textos y
+                // overlays de interacción.
+                drawRooms(this, viewport, modelSnapshot, layerMap, screenMetrics)
+                drawOpeningVoidMasks(this, viewport, modelSnapshot, cutGeometry)
+                drawGrid(this, viewport, state.gridMm, state.gridEnabled, screenMetrics)
+                drawWalls(
+                    this,
+                    viewport,
+                    cutGeometry,
+                    joinGeometry,
+                    modelSnapshot,
+                    layerMap,
+                    materialMap,
+                    screenMetrics
+                )
+                drawOpeningSymbols(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    layerMap,
+                    materialMap,
+                    screenMetrics
+                )
                 drawCircles(this, viewport, modelSnapshot, layerMap)
                 drawGeometricPrimitives(this, viewport, modelSnapshot, layerMap)
                 drawDimensions(
@@ -720,6 +790,15 @@ fun EditorScreen(
                     dimensionDegenerateLabel,
                     locale
                 )
+                drawLabels(
+                    this,
+                    viewport,
+                    modelSnapshot,
+                    textMeasurer,
+                    resolveText,
+                    roomListingsById,
+                    screenMetrics
+                )
                 drawVertices(
                     this,
                     viewport,
@@ -728,8 +807,9 @@ fun EditorScreen(
                     state.dragVertexId,
                     layerMap
                 )
-                drawReferences(this, viewport, modelSnapshot, state, joinGeometry)
-                drawDraftPreview(this, viewport, state, textMeasurer, resolveText)
+                drawRoomCreationPreview(this, viewport, state.roomCreationPreview)
+                drawReferences(this, viewport, modelSnapshot, state, cutGeometry, screenMetrics)
+                drawDraftPreview(this, viewport, state, textMeasurer, resolveText, screenMetrics)
                 drawMeasurePreview(this, viewport, state, textMeasurer, resolveText)
                 drawIntersectionMarkers(
                     this,
@@ -751,18 +831,13 @@ fun EditorScreen(
                     viewport,
                     modelSnapshot,
                     state.selection,
-                    joinGeometry,
+                    cutGeometry,
+                    layerMap,
+                    materialMap,
+                    screenMetrics,
                     dimensionResolutions
                 )
-                drawGrips(this, viewport, modelSnapshot, state)
-                drawLabels(
-                    this,
-                    viewport,
-                    modelSnapshot,
-                    textMeasurer,
-                    resolveText,
-                    roomListingsById
-                )
+                drawGrips(this, viewport, modelSnapshot, state, screenMetrics)
             }
 
             // Lupa táctil durante dibujo o arrastre de vértice.
@@ -794,8 +869,27 @@ fun EditorScreen(
                         .background(MaterialTheme.colorScheme.surface)
                         .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                 ) {
-                    drawGrid(this, loupeViewport, state.gridMm, state.gridEnabled)
-                    drawRooms(this, loupeViewport, state.planSnapshot, layerMap)
+                    drawRect(color = Color(GraphicsPalette.PAPER))
+                    drawRooms(
+                        this,
+                        loupeViewport,
+                        state.planSnapshot,
+                        layerMap,
+                        screenMetrics
+                    )
+                    drawOpeningVoidMasks(
+                        this,
+                        loupeViewport,
+                        state.planSnapshot,
+                        cutGeometry
+                    )
+                    drawGrid(
+                        this,
+                        loupeViewport,
+                        state.gridMm,
+                        state.gridEnabled,
+                        screenMetrics
+                    )
                     drawRoomCreationPreview(
                         this,
                         loupeViewport,
@@ -804,17 +898,20 @@ fun EditorScreen(
                     drawWalls(
                         this,
                         loupeViewport,
+                        cutGeometry,
                         joinGeometry,
                         state.planSnapshot,
                         layerMap,
-                        materialMap
+                        materialMap,
+                        screenMetrics
                     )
-                    drawOpenings(
+                    drawOpeningSymbols(
                         this,
                         loupeViewport,
                         state.planSnapshot,
                         layerMap,
-                        materialMap
+                        materialMap,
+                        screenMetrics
                     )
                     drawCircles(this, loupeViewport, state.planSnapshot, layerMap)
                     drawGeometricPrimitives(
@@ -849,9 +946,17 @@ fun EditorScreen(
                         loupeViewport,
                         state.planSnapshot,
                         state,
-                        joinGeometry
+                        cutGeometry,
+                        screenMetrics
                     )
-                    drawDraftPreview(this, loupeViewport, state, textMeasurer, resolveText)
+                    drawDraftPreview(
+                        this,
+                        loupeViewport,
+                        state,
+                        textMeasurer,
+                        resolveText,
+                        screenMetrics
+                    )
                     drawIntersectionMarkers(
                         this,
                         loupeViewport,
@@ -1066,6 +1171,12 @@ fun EditorScreen(
                     Text(stringResource(R.string.action_cancel))
                 }
             }
+        )
+    }
+    state.pendingWindowCreation?.let { pending ->
+        WindowFrameCreationDialog(
+            pending = pending,
+            onIntent = onIntent
         )
     }
     if (showNewProjectDialog) {
@@ -1660,6 +1771,75 @@ private fun EditorPanel(
             EditorPanelKind.PROPERTIES, EditorPanelKind.NONE -> Unit
         }
     }
+}
+
+/**
+ * Diálogo modal de creación de ventana nueva: exige introducir una
+ * profundidad de marco válida (`0 < frameDepthMm < espesor/2`) antes de
+ * confirmar. No propone ningún valor por defecto.
+ */
+@Composable
+internal fun WindowFrameCreationDialog(
+    pending: PendingWindowCreation,
+    onIntent: (EditorIntent) -> Unit
+) {
+    var text by remember(pending) { mutableStateOf("") }
+    val halfThickness = pending.wallThicknessMm / 2.0
+    val parsed = DecimalInput.parse(text)
+    val valid = parsed != null && parsed.isFinite() &&
+        parsed > 0.0 && parsed < halfThickness
+    AlertDialog(
+        onDismissRequest = { onIntent(EditorIntent.CancelWindowCreation) },
+        title = { Text(stringResource(R.string.window_frame_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(
+                        R.string.window_frame_dialog_hint,
+                        formatNumberInput(halfThickness)
+                    )
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.field_frame_depth_mm)) },
+                    singleLine = true,
+                    isError = text.isNotEmpty() && !valid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (text.isNotEmpty() && !valid) {
+                    Text(
+                        text = stringResource(R.string.error_invalid_frame_depth),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                        }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (parsed != null) {
+                        onIntent(EditorIntent.ConfirmWindowCreation(parsed))
+                    }
+                },
+                enabled = valid
+            ) {
+                Text(stringResource(R.string.action_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { onIntent(EditorIntent.CancelWindowCreation) }
+            ) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
 }
 
 @Composable
@@ -2950,6 +3130,9 @@ private fun OpeningPanel(
     var offset by remember(openingId, opening.offsetFromStartMm) {
         mutableStateOf(formatNumberInput(opening.offsetFromStartMm))
     }
+    var frameDepth by remember(openingId, opening.frameDepthMm) {
+        mutableStateOf(opening.frameDepthMm?.let { formatNumberInput(it) } ?: "")
+    }
     val fields = EditorPropertySheetPolicy.fieldsFor(
         Selection.Opening(openingId),
         sheetState
@@ -2995,6 +3178,26 @@ private fun OpeningPanel(
                     onIntent(EditorIntent.ReportError(EditorMessage(R.string.error_invalid_position)))
                 } else {
                     onIntent(EditorIntent.SetOpeningOffset(value))
+                }
+            }
+        }
+        if (PropertyField.OPENING_FRAME_DEPTH in fields &&
+            opening.type == OpeningType.WINDOW
+        ) {
+            NumericPropertyField(
+                stringResource(R.string.field_frame_depth_mm),
+                frameDepth,
+                { frameDepth = it }
+            ) {
+                val value = DecimalInput.parse(frameDepth)
+                if (value == null || value <= 0.0) {
+                    onIntent(
+                        EditorIntent.ReportError(
+                            EditorMessage(R.string.error_invalid_frame_depth)
+                        )
+                    )
+                } else {
+                    onIntent(EditorIntent.SetOpeningFrameDepth(value))
                 }
             }
         }
@@ -3519,13 +3722,31 @@ private fun drawLabels(
     modelSnapshot: Map<GeometryId, GeometryElement>,
     measurer: TextMeasurer,
     resolveText: (EditorMessage) -> String,
-    roomListingsById: Map<GeometryId, RoomListing> = emptyMap()
+    roomListingsById: Map<GeometryId, RoomListing> = emptyMap(),
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
-    val style = TextStyle(fontSize = 11.sp, color = Color(0xFF37474F))
+    val labelStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.TEXT_LABEL,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val roomLabelStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.TEXT_ROOM_LABEL,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val style = TextStyle(
+        fontSize = (labelStyle.textSp ?: 11.0).sp,
+        color = Color(labelStyle.colorArgb)
+    )
     val roomStyle = TextStyle(
-        fontSize = 14.sp,
-        color = Color(0xFF1A237E),
-        fontWeight = FontWeight.Bold
+        fontSize = (roomLabelStyle.textSp ?: 14.0).sp,
+        color = Color(roomLabelStyle.colorArgb),
+        fontWeight = if (roomLabelStyle.textBold) FontWeight.Bold else FontWeight.Normal
     )
     val bounds = viewport.visibleWorldBounds()
 
@@ -3578,13 +3799,22 @@ private fun drawGrid(
     canvas: DrawScope,
     viewport: Viewport,
     gridMm: Double,
-    gridEnabled: Boolean
+    gridEnabled: Boolean,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
     val lines = EditorGridRenderPolicy.lines(viewport, gridMm, gridEnabled)
     if (lines.verticalX.isEmpty() && lines.horizontalY.isEmpty()) return
 
     val bounds = viewport.visibleWorldBounds()
-    val color = Color(0xFFE0E0E0)
+    val gridStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.GRID,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val color = Color(gridStyle.colorArgb)
+    val strokeWidth = gridStyle.strokePx.toFloat()
 
     for (px in lines.verticalX) {
         val p1 = viewport.worldToScreen(Point2D(px, bounds.min.y))
@@ -3593,7 +3823,7 @@ private fun drawGrid(
             start = Offset(p1.x.toFloat(), p1.y.toFloat()),
             end = Offset(p2.x.toFloat(), p2.y.toFloat()),
             color = color,
-            strokeWidth = 1f
+            strokeWidth = strokeWidth
         )
     }
 
@@ -3604,7 +3834,7 @@ private fun drawGrid(
             start = Offset(p1.x.toFloat(), p1.y.toFloat()),
             end = Offset(p2.x.toFloat(), p2.y.toFloat()),
             color = color,
-            strokeWidth = 1f
+            strokeWidth = strokeWidth
         )
     }
 }
@@ -3633,8 +3863,17 @@ private fun drawRooms(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    layers: Map<LayerId, LayerElement>
+    layers: Map<LayerId, LayerElement>,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
+    val roomStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.ROOM_FILL,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val fillArgb = roomStyle.fillArgb ?: GraphicsPalette.ROOM_FILL
     for (element in modelSnapshot.values) {
         val room = element as? RoomElement ?: continue
         val outline = room.outline
@@ -3650,11 +3889,9 @@ private fun drawRooms(
             }
             close()
         }
-        val style = ElementStylePolicy.resolve(room, layers, emptyMap())
-        val fillArgb = style.colorArgb?.let { (it and 0x00FFFFFFL) or 0x40000000L } ?: 0x408AB4F5L
         canvas.drawPath(
             path = path,
-            color = Color(fillArgb),
+            color = Color(fillArgb)
         )
     }
 }
@@ -3687,37 +3924,170 @@ private fun drawCircles(
     }
 }
 
-private fun drawOpenings(
+/**
+ * Máscara de vacío de huecos recortados con color de papel: tapa rellenos
+ * inferiores de habitaciones/suelos. Se dibuja antes de la rejilla para que
+ * esta siga siendo visible dentro del vacío.
+ */
+private fun drawOpeningVoidMasks(
+    canvas: DrawScope,
+    viewport: Viewport,
+    modelSnapshot: Map<GeometryId, GeometryElement>,
+    cutGeometry: WallCutGeometry
+) {
+    for (element in modelSnapshot.values) {
+        val opening = element as? WallOpeningElement ?: continue
+        val wall = modelSnapshot[opening.wallId] as? WallElement ?: continue
+        val cut = cutGeometry.openingCutFor(opening.id) ?: continue
+        if (!cut.applied) continue
+        val footprint = PlanGeometry.openingFootprint(wall, opening)
+        if (footprint.size < 3) continue
+        val path = Path().apply {
+            addPolygonToPath(this, footprint, viewport)
+        }
+        canvas.drawPath(path = path, color = Color(GraphicsPalette.PAPER))
+    }
+}
+
+private fun drawOpeningSymbols(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     layers: Map<LayerId, LayerElement>,
-    materials: Map<MaterialId, MaterialElement>
+    materials: Map<MaterialId, MaterialElement>,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
     val bounds = viewport.visibleWorldBounds()
     for (element in modelSnapshot.values) {
         val opening = element as? WallOpeningElement ?: continue
         val wall = modelSnapshot[opening.wallId] as? WallElement ?: continue
-
         if (!isPointInBounds(opening.placement.start, bounds) &&
             !isPointInBounds(opening.placement.end, bounds)
         ) {
             continue
         }
-
-        val p1 = viewport.worldToScreen(opening.placement.start)
-        val p2 = viewport.worldToScreen(opening.placement.end)
-        val thicknessPx = (wall.thicknessMm * viewport.scalePxPerMm).toFloat()
-        val style = ElementStylePolicy.resolve(opening, layers, materials)
-        val color = style.materialColorArgb ?: style.colorArgb ?: 0xFFFF9800
-
-        canvas.drawLine(
-            start = Offset(p1.x.toFloat(), p1.y.toFloat()),
-            end = Offset(p2.x.toFloat(), p2.y.toFloat()),
-            color = Color(color),
-            strokeWidth = thicknessPx * 0.8f
+        drawOpeningSymbolGeometry(
+            canvas = canvas,
+            viewport = viewport,
+            opening = opening,
+            wall = wall,
+            layers = layers,
+            materials = materials,
+            screenMetrics = screenMetrics
         )
     }
+}
+
+private fun drawOpeningSymbolGeometry(
+    canvas: DrawScope,
+    viewport: Viewport,
+    opening: WallOpeningElement,
+    wall: WallElement,
+    layers: Map<LayerId, LayerElement>,
+    materials: Map<MaterialId, MaterialElement>,
+    screenMetrics: ScreenMetrics,
+    overrideStyle: GraphicStyle? = null
+) {
+    val symbol = OpeningSymbolResolver.resolve(wall, opening)
+    val layer = opening.layerId?.let { layers[it] }
+    val material = opening.materialId?.let { materials[it] }
+    when (symbol) {
+        is DoorSymbolGeometry -> {
+            val leafStyle = overrideStyle ?: GraphicStyleResolver.resolve(
+                GraphicsRole.OBJECT_MEDIUM,
+                layer,
+                material,
+                GraphicState.NORMAL,
+                screenMetrics
+            )
+            val arcStyle = overrideStyle ?: GraphicStyleResolver.resolve(
+                GraphicsRole.ANNOTATION_FINE,
+                null,
+                null,
+                GraphicState.NORMAL,
+                screenMetrics
+            )
+            drawWorldSegment(
+                canvas,
+                viewport,
+                symbol.openLeaf,
+                Color(leafStyle.colorArgb),
+                leafStyle.strokePx.toFloat()
+            )
+            val arcPoints = symbol.arc.samplePoints(32)
+            if (arcPoints.size >= 2) {
+                val arcPath = Path().apply {
+                    val first = viewport.worldToScreen(arcPoints.first())
+                    moveTo(first.x.toFloat(), first.y.toFloat())
+                    for (i in 1 until arcPoints.size) {
+                        val point = viewport.worldToScreen(arcPoints[i])
+                        lineTo(point.x.toFloat(), point.y.toFloat())
+                    }
+                }
+                canvas.drawPath(
+                    path = arcPath,
+                    color = Color(arcStyle.colorArgb),
+                    style = Stroke(width = arcStyle.strokePx.toFloat())
+                )
+            }
+        }
+
+        is WindowSymbolGeometry -> {
+            val glassStyle = overrideStyle ?: GraphicStyleResolver.resolve(
+                GraphicsRole.ANNOTATION_FINE,
+                null,
+                null,
+                GraphicState.NORMAL,
+                screenMetrics
+            )
+            drawWorldSegment(
+                canvas,
+                viewport,
+                symbol.glassLine,
+                Color(glassStyle.colorArgb),
+                glassStyle.strokePx.toFloat()
+            )
+            if (symbol.hasFrame) {
+                val frameStyle = overrideStyle ?: GraphicStyleResolver.resolve(
+                    GraphicsRole.OBJECT_MEDIUM,
+                    layer,
+                    material,
+                    GraphicState.NORMAL,
+                    screenMetrics
+                )
+                for (line in symbol.frameLines) {
+                    drawWorldSegment(
+                        canvas,
+                        viewport,
+                        line,
+                        Color(frameStyle.colorArgb),
+                        frameStyle.strokePx.toFloat()
+                    )
+                }
+            }
+        }
+
+        else -> Unit
+    }
+}
+
+private fun drawWorldSegment(
+    canvas: DrawScope,
+    viewport: Viewport,
+    segment: Segment,
+    color: Color,
+    strokePx: Float,
+    pathEffect: PathEffect? = null
+) {
+    val start = viewport.worldToScreen(segment.start)
+    val end = viewport.worldToScreen(segment.end)
+    canvas.drawLine(
+        start = Offset(start.x.toFloat(), start.y.toFloat()),
+        end = Offset(end.x.toFloat(), end.y.toFloat()),
+        color = color,
+        strokeWidth = strokePx,
+        pathEffect = pathEffect
+    )
 }
 
 private fun isPointInBounds(
@@ -3760,80 +4130,232 @@ private fun addWallPolygonToPath(
     }
 }
 
-private fun addWallOutlineToPath(
-    path: Path,
-    outline: WallOutline?,
-    viewport: Viewport
-) {
-    if (outline == null || outline.polygons.isEmpty()) return
-    for (polygon in outline.polygons) {
-        addWallPolygonToPath(path, polygon, viewport)
-    }
-}
-
 private fun drawWalls(
     canvas: DrawScope,
     viewport: Viewport,
+    cutGeometry: WallCutGeometry,
     joinGeometry: WallJoinGeometry,
     modelSnapshot: Map<GeometryId, GeometryElement> = emptyMap(),
     layers: Map<LayerId, LayerElement> = emptyMap(),
-    materials: Map<MaterialId, MaterialElement> = emptyMap()
+    materials: Map<MaterialId, MaterialElement> = emptyMap(),
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
-    if (joinGeometry.outlines.isEmpty()) return
-    val fallback = joinGeometry.isFallback
+    if (cutGeometry.outlines.isEmpty()) return
+    val fallback = cutGeometry.isFallback || joinGeometry.isFallback
 
     if (fallback) {
-        // Perfiles crudos en fallback: un único relleno de diagnóstico.
+        // Perfiles crudos en fallback: relleno de diagnóstico (NON_ZERO para
+        // que los solapes L/T no generen huecos) y contorno rojo discontinuo
+        // explícito; nunca se presenta como unión/recorte correcto.
         val fillPath = Path().apply {
-            fillType = PathFillType.NonZero
-            for (outline in joinGeometry.outlines) {
+            fillType = wallFillType(cutGeometry, fallback)
+            for (outline in cutGeometry.outlines) {
                 for (polygon in outline.polygons) {
                     addWallPolygonToPath(this, polygon, viewport)
                 }
             }
         }
         canvas.drawPath(path = fillPath, color = Color(0x66FF5252))
-    } else {
-        // Un relleno por región propietaria no solapada: material si existe,
-        // si no color de capa, si no gris neutro. No cambia la geometría
-        // RAW_UNION ni sus propietarios.
-        for (outline in joinGeometry.outlines) {
-            val wall = modelSnapshot[outline.wallId]
-            val style = wall?.let {
-                ElementStylePolicy.resolve(it, layers, materials)
+        val fallbackStyle = GraphicStyleResolver.resolve(
+            GraphicsRole.FALLBACK_DIAG,
+            null,
+            null,
+            GraphicState.NORMAL,
+            screenMetrics
+        )
+        val dash = fallbackStyle.dashPx
+            .takeIf { it.isNotEmpty() }
+            ?.let { values ->
+                PathEffect.dashPathEffect(values.map { it.toFloat() }.toFloatArray(), 0f)
             }
-            val color = style?.materialColorArgb
-                ?: style?.colorArgb
-                ?: 0xFFBDBDBD
-            val path = Path().apply {
-                fillType = PathFillType.NonZero
-                for (polygon in outline.polygons) {
-                    addWallPolygonToPath(this, polygon, viewport)
-                }
+        val color = Color(fallbackStyle.colorArgb)
+        val strokePx = fallbackStyle.strokePx.toFloat()
+        for (outline in cutGeometry.outlines) {
+            for (segment in cutGeometry.cutBoundarySegmentsForWall(outline.wallId)) {
+                drawWorldSegment(canvas, viewport, segment, color, strokePx, dash)
             }
-            canvas.drawPath(path = path, color = Color(color))
         }
+        return
     }
 
-    // Perfilar el contorno real; en fallback se muestra en rojo discontinuo
-    // para distinguir claramente los perfiles crudos sin unir.
-    val strokePath = Path().apply {
-        for (loop in joinGeometry.boundaryLoops) {
-            addPolygonToPath(this, loop.points, viewport)
+    for (outline in cutGeometry.outlines) {
+        if (outline.polygons.isEmpty()) continue
+        val wall = modelSnapshot[outline.wallId] as? WallElement
+        val layer = wall?.layerId?.let { layers[it] }
+        val material = wall?.materialId?.let { materials[it] }
+        val wallStyle = GraphicStyleResolver.resolve(
+            GraphicsRole.WALL_POCHE,
+            layer,
+            material,
+            GraphicState.NORMAL,
+            screenMetrics
+        )
+        val path = Path().apply {
+            fillType = wallFillType(cutGeometry, fallback)
+            for (polygon in outline.polygons) {
+                addWallPolygonToPath(this, polygon, viewport)
+            }
+        }
+        val fillArgb = wallStyle.fillArgb ?: GraphicsPalette.CUT_FILL_NEUTRAL
+        canvas.drawPath(path = path, color = Color(fillArgb))
+        wallStyle.fillTintArgb?.let { tint ->
+            canvas.drawPath(path = path, color = Color(tint))
+        }
+        drawWallMaterialPattern(
+            canvas = canvas,
+            viewport = viewport,
+            path = path,
+            outline = outline,
+            style = wallStyle,
+            screenMetrics = screenMetrics
+        )
+
+        // Contorno de la pared recortada y jambas atribuidas: CUT_HEAVY.
+        val contourStyle = GraphicStyleResolver.resolve(
+            GraphicsRole.CUT_HEAVY,
+            layer,
+            null,
+            GraphicState.NORMAL,
+            screenMetrics
+        )
+        val contourColor = Color(contourStyle.colorArgb)
+        val contourStrokePx = contourStyle.strokePx.toFloat()
+        for (segment in cutGeometry.cutBoundarySegmentsForWall(outline.wallId)) {
+            drawWorldSegment(
+                canvas,
+                viewport,
+                segment,
+                contourColor,
+                contourStrokePx
+            )
         }
     }
-    canvas.drawPath(
-        path = strokePath,
-        color = if (fallback) Color(0xFFD32F2F) else Color(0xFF757575),
-        style = if (fallback) {
-            Stroke(
-                width = 2f,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 6f), 0f)
-            )
-        } else {
-            Stroke(width = 1f)
+}
+
+private fun wallFillType(cutGeometry: WallCutGeometry, fallback: Boolean): PathFillType {
+    val rule = if (fallback) {
+        WallFillPolicy.ruleFor(true)
+    } else {
+        WallFillPolicy.ruleFor(cutGeometry)
+    }
+    return when (rule) {
+        WallFillRule.EVEN_ODD -> PathFillType.EvenOdd
+        WallFillRule.NON_ZERO -> PathFillType.NonZero
+    }
+}
+
+private fun drawWallMaterialPattern(
+    canvas: DrawScope,
+    viewport: Viewport,
+    path: Path,
+    outline: WallCutOutline,
+    style: GraphicStyle,
+    screenMetrics: ScreenMetrics
+) {
+    val pattern = style.materialPattern ?: return
+    if (pattern == MaterialPattern.NONE || pattern == MaterialPattern.SOLID) return
+    val materialColor = style.materialColorArgb ?: return
+    var minX = Float.POSITIVE_INFINITY
+    var minY = Float.POSITIVE_INFINITY
+    var maxX = Float.NEGATIVE_INFINITY
+    var maxY = Float.NEGATIVE_INFINITY
+    for (polygon in outline.polygons) {
+        for (point in polygon.exterior) {
+            val screen = viewport.worldToScreen(point)
+            minX = minOf(minX, screen.x.toFloat())
+            minY = minOf(minY, screen.y.toFloat())
+            maxX = maxOf(maxX, screen.x.toFloat())
+            maxY = maxOf(maxY, screen.y.toFloat())
         }
-    )
+    }
+    if (!minX.isFinite() || !minY.isFinite() || !maxX.isFinite() || !maxY.isFinite()) return
+    // Limitar la generación de trama al viewport visible para evitar bucles
+    // enormes con geometrías lejanas; el clip al polígono sigue aplicándose.
+    minX = maxOf(minX, 0f)
+    minY = maxOf(minY, 0f)
+    maxX = minOf(maxX, viewport.widthPx.toFloat())
+    maxY = minOf(maxY, viewport.heightPx.toFloat())
+    if (minX >= maxX || minY >= maxY) return
+    val stepPx = (style.hatchStepPx ?: screenMetrics.dpToPx(8.0))
+        .toFloat()
+        .coerceAtLeast(1f)
+    val strokePx = (style.hatchStrokePx ?: screenMetrics.dpToPx(0.75))
+        .toFloat()
+        .coerceAtLeast(0.1f)
+    val color = Color(materialColor)
+    canvas.clipPath(path = path) {
+        when (pattern) {
+            MaterialPattern.DIAGONAL_HATCH -> drawDiagonalHatch(
+                minX, minY, maxX, maxY, stepPx, strokePx, color,
+                slopeForward = true
+            )
+            MaterialPattern.CROSS_HATCH -> {
+                drawDiagonalHatch(
+                    minX, minY, maxX, maxY, stepPx, strokePx, color,
+                    slopeForward = true
+                )
+                drawDiagonalHatch(
+                    minX, minY, maxX, maxY, stepPx, strokePx, color,
+                    slopeForward = false
+                )
+            }
+            MaterialPattern.DOTS -> {
+                val radius = strokePx.coerceAtLeast(0.6f)
+                var x = minX
+                while (x <= maxX) {
+                    var y = minY
+                    while (y <= maxY) {
+                        drawCircle(
+                            color = color,
+                            radius = radius,
+                            center = Offset(x, y)
+                        )
+                        y += stepPx
+                    }
+                    x += stepPx
+                }
+            }
+            MaterialPattern.NONE, MaterialPattern.SOLID -> Unit
+        }
+    }
+}
+
+private fun DrawScope.drawDiagonalHatch(
+    minX: Float,
+    minY: Float,
+    maxX: Float,
+    maxY: Float,
+    stepPx: Float,
+    strokePx: Float,
+    color: Color,
+    slopeForward: Boolean
+) {
+    val offsetStep = stepPx * kotlin.math.sqrt(2.0).toFloat()
+    if (slopeForward) {
+        // Rectas y = x + c (45° en pantalla).
+        var c = (minY - maxX) - offsetStep
+        while (c <= maxY - minX + offsetStep) {
+            drawLine(
+                color = color,
+                start = Offset(minX, minX + c),
+                end = Offset(maxX, maxX + c),
+                strokeWidth = strokePx
+            )
+            c += offsetStep
+        }
+    } else {
+        // Rectas y = -x + c (-45° en pantalla).
+        var c = (minX + minY) - offsetStep
+        while (c <= maxX + maxY + offsetStep) {
+            drawLine(
+                color = color,
+                start = Offset(minX, -minX + c),
+                end = Offset(maxX, -maxX + c),
+                strokeWidth = strokePx
+            )
+            c += offsetStep
+        }
+    }
 }
 
 private fun drawVertices(
@@ -3868,25 +4390,35 @@ private fun drawReferences(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     state: EditorUiState,
-    joinGeometry: WallJoinGeometry
+    cutGeometry: WallCutGeometry,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
     val ids = LinkedHashSet<GeometryId>()
     state.snapCandidate?.sourceIds?.let { ids.addAll(it) }
     state.previewIntersections.forEach { ids.addAll(it.sourceIds) }
     if (ids.isEmpty()) return
 
-    val highlight = Color(0xCC00ACC1)
+    val referenceStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.SELECTION,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val highlight = Color(referenceStyle.colorArgb).copy(alpha = 0.8f)
+    val highlightStroke = referenceStyle.strokePx.toFloat()
     for (id in ids) {
         when (val element = modelSnapshot[id]) {
             is WallElement -> {
-                val path = Path().apply {
-                    addWallOutlineToPath(
-                        this,
-                        joinGeometry.outlineFor(id),
-                        viewport
+                for (segment in cutGeometry.cutBoundarySegmentsForWall(id)) {
+                    drawWorldSegment(
+                        canvas,
+                        viewport,
+                        segment,
+                        highlight,
+                        highlightStroke
                     )
                 }
-                canvas.drawPath(path = path, color = highlight, style = Stroke(width = 2.5f))
             }
             is VertexElement -> {
                 val pos = viewport.worldToScreen(element.position)
@@ -3917,24 +4449,36 @@ private fun drawDraftPreview(
     viewport: Viewport,
     state: EditorUiState,
     measurer: TextMeasurer,
-    resolveText: (EditorMessage) -> String
+    resolveText: (EditorMessage) -> String,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
     val start = state.wallChainStart ?: return
     val current = state.draftCurrent
-    val dashed = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
+    val previewStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.PREVIEW,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val draftStrokeColor = Color(previewStyle.colorArgb)
+    val draftStrokePx = previewStyle.strokePx.toFloat()
+    val dashed = previewStyle.dashPx
+        .takeIf { it.isNotEmpty() }
+        ?.let { values ->
+            PathEffect.dashPathEffect(values.map { it.toFloat() }.toFloatArray(), 0f)
+        }
     val startScreen = viewport.worldToScreen(start)
 
     canvas.drawCircle(
         center = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
         radius = 6f,
-        color = Color(0xFFFF6F00),
-        style = Stroke(width = 2f)
+        color = draftStrokeColor,
+        style = Stroke(width = draftStrokePx)
     )
     if (current == null) return
 
     val endScreen = viewport.worldToScreen(current)
-    val draftStyle = draftPrimitiveRenderStyle()
-    val draftStrokeColor = Color(draftStyle.strokeColorArgb)
     val style = TextStyle(fontSize = 11.sp, color = draftStrokeColor)
 
     when (state.mode) {
@@ -3943,7 +4487,7 @@ private fun drawDraftPreview(
                 start = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
                 end = Offset(endScreen.x.toFloat(), endScreen.y.toFloat()),
                 color = draftStrokeColor,
-                strokeWidth = draftStyle.strokeWidthPx,
+                strokeWidth = draftStrokePx,
                 pathEffect = dashed
             )
             canvas.drawCircle(
@@ -4002,7 +4546,7 @@ private fun drawDraftPreview(
             canvas.drawPath(
                 path = path,
                 color = draftStrokeColor,
-                style = Stroke(draftStyle.strokeWidthPx, pathEffect = dashed)
+                style = Stroke(draftStrokePx, pathEffect = dashed)
             )
         }
         EditorMode.CIRCLE -> {
@@ -4011,7 +4555,7 @@ private fun drawDraftPreview(
                 center = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
                 radius = radiusPx,
                 color = draftStrokeColor,
-                style = Stroke(draftStyle.strokeWidthPx, pathEffect = dashed)
+                style = Stroke(draftStrokePx, pathEffect = dashed)
             )
             canvas.drawLine(
                 start = Offset(startScreen.x.toFloat(), startScreen.y.toFloat()),
@@ -4380,42 +4924,83 @@ private fun drawSelectionHighlight(
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
     selection: Selection,
-    joinGeometry: WallJoinGeometry,
+    cutGeometry: WallCutGeometry,
+    layers: Map<LayerId, LayerElement>,
+    materials: Map<MaterialId, MaterialElement>,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT,
     dimensionResolutions: Map<GeometryId, DimensionResolution> = emptyMap()
 ) {
+    val selectionStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.SELECTION,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val highlightColor = Color(selectionStyle.colorArgb)
+    val highlightStroke = selectionStyle.strokePx.toFloat()
     for (elementId in selection.selectedIds()) {
         val element = modelSnapshot[elementId] ?: continue
         when (element) {
             is WallElement -> {
-                val segments = joinGeometry.boundarySegmentsForWall(element.id)
+                // Frontera derivada atribuida (caras recortadas y jambas); una
+                // pared sin región visible no dibuja perfil crudo.
+                val segments = cutGeometry.cutBoundarySegmentsForWall(element.id)
                 for (segment in segments) {
-                    val start = viewport.worldToScreen(segment.start)
-                    val end = viewport.worldToScreen(segment.end)
-                    canvas.drawLine(
-                        start = Offset(start.x.toFloat(), start.y.toFloat()),
-                        end = Offset(end.x.toFloat(), end.y.toFloat()),
-                        color = Color(0xFFFFEB3B),
-                        strokeWidth = 3f
+                    drawWorldSegment(
+                        canvas,
+                        viewport,
+                        segment,
+                        highlightColor,
+                        highlightStroke
                     )
                 }
             }
             is WallOpeningElement -> {
-                val p1 = viewport.worldToScreen(element.placement.start)
-                val p2 = viewport.worldToScreen(element.placement.end)
-                canvas.drawLine(
-                    start = Offset(p1.x.toFloat(), p1.y.toFloat()),
-                    end = Offset(p2.x.toFloat(), p2.y.toFloat()),
-                    color = Color(0xFFFFEB3B),
-                    strokeWidth = 3f
-                )
+                val cut = cutGeometry.openingCutFor(element.id)
+                if (cut != null && cut.applied) {
+                    for (jamb in cut.jambSegments) {
+                        drawWorldSegment(
+                            canvas,
+                            viewport,
+                            jamb,
+                            highlightColor,
+                            highlightStroke
+                        )
+                    }
+                }
+                val wall = modelSnapshot[element.wallId] as? WallElement
+                if (wall != null) {
+                    drawOpeningSymbolGeometry(
+                        canvas = canvas,
+                        viewport = viewport,
+                        opening = element,
+                        wall = wall,
+                        layers = layers,
+                        materials = materials,
+                        screenMetrics = screenMetrics,
+                        overrideStyle = selectionStyle
+                    )
+                }
+                val hasAppliedJamb = cut != null && cut.applied
+                if (element.type == OpeningType.PASSAGE && !hasAppliedJamb) {
+                    val p1 = viewport.worldToScreen(element.placement.start)
+                    val p2 = viewport.worldToScreen(element.placement.end)
+                    canvas.drawLine(
+                        start = Offset(p1.x.toFloat(), p1.y.toFloat()),
+                        end = Offset(p2.x.toFloat(), p2.y.toFloat()),
+                        color = highlightColor,
+                        strokeWidth = highlightStroke
+                    )
+                }
             }
             is VertexElement -> {
                 val pos = viewport.worldToScreen(element.position)
                 canvas.drawCircle(
                     center = Offset(pos.x.toFloat(), pos.y.toFloat()),
                     radius = 6f,
-                    color = Color(0xFFFFEB3B),
-                    style = Stroke(width = 2f)
+                    color = highlightColor,
+                    style = Stroke(width = highlightStroke)
                 )
             }
             is RoomElement -> {
@@ -4425,8 +5010,8 @@ private fun drawSelectionHighlight(
                 }
                 canvas.drawPath(
                     path = path,
-                    color = Color(0xFFFFEB3B),
-                    style = Stroke(width = 3f)
+                    color = highlightColor,
+                    style = Stroke(width = highlightStroke)
                 )
             }
             is CircleElement -> {
@@ -4435,18 +5020,17 @@ private fun drawSelectionHighlight(
                 canvas.drawCircle(
                     center = Offset(center.x.toFloat(), center.y.toFloat()),
                     radius = radiusPx,
-                    color = Color(0xFFFFEB3B),
-                    style = Stroke(width = 3f)
+                    color = highlightColor,
+                    style = Stroke(width = highlightStroke)
                 )
             }
             is SegmentElement -> {
-                val start = viewport.worldToScreen(element.segment.start)
-                val end = viewport.worldToScreen(element.segment.end)
-                canvas.drawLine(
-                    start = Offset(start.x.toFloat(), start.y.toFloat()),
-                    end = Offset(end.x.toFloat(), end.y.toFloat()),
-                    color = Color(0xFFFFEB3B),
-                    strokeWidth = 3f
+                drawWorldSegment(
+                    canvas,
+                    viewport,
+                    element.segment,
+                    highlightColor,
+                    highlightStroke
                 )
             }
             is RectangleElement -> {
@@ -4460,8 +5044,8 @@ private fun drawSelectionHighlight(
                 }
                 canvas.drawPath(
                     path = path,
-                    color = Color(0xFFFFEB3B),
-                    style = Stroke(width = 3f)
+                    color = highlightColor,
+                    style = Stroke(width = highlightStroke)
                 )
             }
             is DimensionElement -> {
@@ -4475,8 +5059,8 @@ private fun drawSelectionHighlight(
                 canvas.drawLine(
                     start = Offset(start.x.toFloat(), start.y.toFloat()),
                     end = Offset(end.x.toFloat(), end.y.toFloat()),
-                    color = Color(0xFFFFEB3B),
-                    strokeWidth = 3f
+                    color = highlightColor,
+                    strokeWidth = highlightStroke
                 )
             }
             else -> Unit
@@ -4488,13 +5072,22 @@ private fun drawGrips(
     canvas: DrawScope,
     viewport: Viewport,
     modelSnapshot: Map<GeometryId, GeometryElement>,
-    state: EditorUiState
+    state: EditorUiState,
+    screenMetrics: ScreenMetrics = ScreenMetrics.DEFAULT
 ) {
     if (state.mode != EditorMode.SELECT) return
     val selection = state.selection
-    val gripFill = Color.White
-    val gripStroke = Color(0xFF1565C0)
-    val fillRadius = 6f
+    val gripStyle = GraphicStyleResolver.resolve(
+        GraphicsRole.GRIP,
+        null,
+        null,
+        GraphicState.NORMAL,
+        screenMetrics
+    )
+    val gripFill = Color(GraphicsPalette.PAPER)
+    val gripStroke = Color(gripStyle.colorArgb)
+    val fillRadius = (gripStyle.gripRadiusPx ?: screenMetrics.dpToPx(6.0)).toFloat()
+    val gripStrokePx = gripStyle.strokePx.toFloat()
 
     fun drawGrip(position: Point2D) {
         val screen = viewport.worldToScreen(position)
@@ -4509,7 +5102,7 @@ private fun drawGrips(
             center = Offset(cx, cy),
             radius = fillRadius,
             color = gripStroke,
-            style = Stroke(width = 2f)
+            style = Stroke(width = gripStrokePx)
         )
     }
 

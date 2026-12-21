@@ -655,7 +655,8 @@ object FloorPlan {
         widthMm: Double,
         heightMm: Double,
         referenceFace: WallFace,
-        layerId: LayerId? = null
+        layerId: LayerId? = null,
+        frameDepthMm: Double? = null
     ): GeometryId {
         val wall = model.get(wallId) as? WallElement
             ?: throw ElementNotFoundException(wallId)
@@ -675,6 +676,30 @@ object FloorPlan {
 
         if (heightMm <= 0 || !heightMm.isFinite()) {
             throw InvalidGeometryException("La altura debe ser positiva y finita: $heightMm mm")
+        }
+
+        if (type == OpeningType.WINDOW && frameDepthMm == null) {
+            throw InvalidGeometryException(
+                "Las ventanas nuevas requieren un marco válido (frameDepthMm): " +
+                    "no se asigna un valor por defecto ni se deriva proporcionalmente"
+            )
+        }
+        if (type != OpeningType.WINDOW && frameDepthMm != null) {
+            throw InvalidGeometryException(
+                "Solo las ventanas pueden tener marco (frameDepthMm=$frameDepthMm mm)"
+            )
+        }
+        if (frameDepthMm != null) {
+            val maxFrame = wall.thicknessMm / 2.0
+            if (!frameDepthMm.isFinite() || frameDepthMm <= 0.0 ||
+                frameDepthMm >= maxFrame
+            ) {
+                throw InvalidGeometryException(
+                    "Hueco en pared $wallId: profundidad de marco inválida " +
+                        "($frameDepthMm mm); debe cumplir 0 < frameDepthMm < " +
+                        "espesor/2 ($maxFrame mm)"
+                )
+            }
         }
 
         val endOffset = offsetFromStartMm + widthMm
@@ -699,8 +724,16 @@ object FloorPlan {
             referenceFace = referenceFace,
             placement = placement,
             layerId = layerId,
-            levelId = wall.levelId
+            levelId = wall.levelId,
+            frameDepthMm = frameDepthMm
         )
+
+        // Comprobación temprana de integridad (marco y D-H1) con mensaje claro;
+        // la transacción vuelve a validar de forma autoritativa.
+        val existingOnWall = model.snapshot().values
+            .filterIsInstance<WallOpeningElement>()
+            .filter { it.wallId == wallId }
+        OpeningValidation.validateNewOpening(wall, existingOnWall, opening)
 
         val tx = model.beginTransaction()
         tx.applyChange(opening)
@@ -1489,6 +1522,9 @@ object FloorPlan {
 
         // Validar cotas (detectar duplicados, anclas inválidas)
         DimensionValidation.validate(elements)
+
+        // Validar huecos (D-H1 solapes/contigüidad y D-V1/T3 marco de ventana).
+        OpeningValidation.validate(elements)
 
         TopologyValidation.validate(elements)
     }

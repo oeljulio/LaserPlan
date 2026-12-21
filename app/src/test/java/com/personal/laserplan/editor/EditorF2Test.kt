@@ -343,7 +343,8 @@ class EditorF2Test {
             200.0,
             400.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val vertexId = rectangle.vertexIds.first()
         viewModel = EditorViewModel(model)
@@ -401,7 +402,8 @@ class EditorF2Test {
             200.0,
             400.0,
             1200.0,
-            WallFace.LEFT
+            WallFace.LEFT,
+            frameDepthMm = 1.0
         )
         val beforeDelete = model.snapshot()
         viewModel = EditorViewModel(model)
