@@ -2593,7 +2593,7 @@ aprobada establece:
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
 | **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada el 22/12/2026 con contratos y detalles técnicos pendientes; D12 resuelta documentalmente y no reabierta como decisión arquitectónica; detalles técnicos de D3/D4/D5/D6/D10/D11 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia y proyección 2D del formato nativo; **contratos técnicos y matriz de aceptación de BIM-0** (G0.1–G0.6; docs/BIM_0_GEOMETRY_CONTRACTS.md): contrato numérico, encuentros por bandas Z, procedencia compartida, validez/fallback, corpus reproducible y separación de geometría, persistencia y Filament. (encuentros L/T/cruzados/oblicuos, bases y alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos; sin solapes silenciosos, con diagnósticos/fallback y tolerancias propuestas); validación de los límites geométricos/validez de espacios, losas, pilares, cubiertas y escaleras y del subconjunto de operaciones constructivas; validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
-| **BIM-1** | Núcleo espacial + formato BIM nativo + corpus de referencia | BIM-0 | `:geometry` con modelo espacial (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; **formato BIM nativo desde cero conforme a D3** (identificación de formato/versión, integridad, validación *fail-closed*, sin migración ni compatibilidad legacy ni importador legacy embebido; nombre/identificador interno, esquema, algoritmo de integridad y estrategia de escritura/backups se decidirán y aprobarán antes de implementar, §4.8.2); proyección 2D validada con corpus BIM-0 y oráculos geométricos independientes; el legado solo podrá servir como comparación auxiliar, nunca como requisito de paridad; pruebas JVM; sin UI nueva aún; CI oficial verde |
+| **BIM-1** | Núcleo espacial + formato BIM nativo + corpus de referencia | BIM-0 | `:geometry` con modelo espacial (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; **formato BIM nativo desde cero conforme a D3** (identificación de formato/versión, integridad, validación *fail-closed*, sin migración ni compatibilidad legacy ni importador legacy embebido; nombre/identificador interno, esquema, algoritmo de integridad y estrategia de escritura/backups se decidirán y aprobarán antes de implementar, §4.8.2); proyección 2D validada con corpus BIM-0 y oráculos geométricos independientes; el legado solo podrá servir como comparación auxiliar, nunca como requisito de aceptación; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | **Sesión documental y edición 2D (D10 aprobada)** con escritor serializado, snapshots inmutables, `ChangeSet`, Undo/Redo, previsualizaciones temporales y derivación con cachés por revisión/descarte de obsoletos; estados de vista desacoplados; `PlanSceneBuilder` + `PlanCanvas` 2D; aceptación basada en contratos BIM, corpus G0.1/G0.5, invariantes topológicos, comandos/transacciones, edición 2D real sobre el modelo espacial, persistencia nativa D3, pruebas JVM/UI/Robolectric, validación física y CI+APK. No exige paridad funcional con F0–F6.5.1.2, migración de proyectos legacy, feature flag del editor antiguo ni mantenerlo integrado; la retirada/sustitución del legado se decide por necesidad técnica demostrable, sin conservar dos modelos editables |
 | **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | **Alcance D11 aprobado en su alcance arquitectónico (contratos y detalles pendientes): muros verticales, huecos y espacios.** Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` explícito y diagnosticado cuando falte dato), extrusión/partición de muros con huecos y encuentros 3D (bandas Z y perfiles 2D activos validados en BIM-0), sólidos de espacios, representación/proyección, BVH, picking/snapping 3D deterministas, validación de sólidos cerrados/válidos con volumen finito positivo, diagnósticos/fallback (no válidos para mediciones/cálculos), identidad por IDs BIM; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
 | **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + verificación BIM-0 | **Edición 3D directa en el espacio tridimensional sobre el mismo modelo central y comandos comunes (D10 aprobada)**, con estados de vista desacoplados y coherencia bidireccional; Render 3D con **Filament** tras `SpatialRenderer` (SceneView no aprobado); cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes anfitriones, niveles) con los mismos comandos; coherencia bidireccional probada (incluidas ediciones de componente/anfitrión con validación atómica); rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
@@ -2919,7 +2919,7 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   1. **Núcleo espacial nuevo como fuente única** de verdad (`ProjectModel`
      inmutable por revisión, mm/`Vec3`, relaciones tipadas, comandos y
      `ChangeSet`) con adaptadores de proyección 2D que reutilicen los algoritmos
-     actuales y oráculo de paridad.
+     actuales y corpus de comparación geométrica independiente.
   2. **Evolución incremental de `GeometryModel`**: añadir Z/relaciones a las
      clases y mapas actuales. Menor coste inicial y conserva tests, pero arrastra
      `sealed GeometryElement`, despachos exhaustivos, copias totales por
@@ -2929,11 +2929,11 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
      3D, pero rompe la edición bidireccional y la regla de fuente única
      (rechazado).
 - **Decisión aprobada y alcance.** Alternativa 1: modelo BIM espacial 3D
-  paramétrico único, con transición escalonada y puerta de paridad; construir el
-  núcleo nuevo en paralelo con el formato BIM nativo desde cero (D3 aprobada),
-  portar/validar los algoritmos 2D contra el legado mediante corpus de paridad,
-  no exigir feature flag ni puerta de paridad BIM-2 para retirar el legado;
-  retirarlo solo después. La proyección 2D/3D y los sólidos son derivados de
+  paramétrico único, con transición escalonada; construir el núcleo nuevo y el formato BIM nativo
+  desde cero (D3 aprobada), validar los algoritmos 2D con el corpus BIM-0 y
+  oráculos independientes, usar comparaciones con el legado solo como evidencia
+  auxiliar y retirar o sustituir el editor antiguo cuando deje de ser necesario,
+  sin exigir paridad funcional ni feature flag de retorno. La proyección 2D/3D y los sólidos son derivados de
   solo lectura. **La implementación y el calendario requieren autorización de
   fase y de los contratos y detalles técnicos pendientes de D3/D4/D5/D6/D10/D11;
   D1–D11 están aprobadas en su alcance arquitectónico (D11 aprobada el
@@ -3818,12 +3818,13 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
 - **Justificación.** El objetivo de edición 2D/3D con comandos comunes exige una
   única sesión y estado compartido; las cifras actuales muestran que el
   monolito no es un punto de partida sostenible para 3D, vistas dobles,
-  derivación de sólidos y autosave BIM. La migración gradual conserva la paridad
-  2D y los contratos existentes de atomicidad/backups.
+  derivación de sólidos y autosave BIM. La migración gradual permite reutilizar políticas geométricas útiles y
+  conservar los contratos BIM propios de atomicidad/backups, sin exigir paridad
+  funcional con el editor heredado.
 - **Riesgos y mitigaciones.** Regresión funcional en decenas de herramientas,
   pérdida de accesibilidad/i18n, coste de snapshots/derivación y concurrencia
-  entre edición/render/autosave; mitigación (a concretar): puerta de paridad
-  BIM-2 con corpus y contratos BIM propios, sin feature flag de retorno al legado, tests JVM/Robolectric/UI,
+  entre edición/render/autosave; mitigación (a concretar): aceptación BIM-2 según contratos BIM propios y corpus
+  G0.1/G0.5, sin feature flag de retorno al legado, tests JVM/Robolectric/UI,
   pruebas de estrés de publicación atómica/descarte de revisión obsoleta,
   preservación de `ProjectTaskScheduler`/`ProjectWriteGuard` y de los contratos
   cerrados F5.2.3/F6.4.
@@ -4034,7 +4035,7 @@ implementación, código, dependencias ni cambios de Gradle.**
 | D7 (**aprobada**) | D1, D4, D10, D11 | Componentes inteligentes acotados y auditables; composición jerárquica en DAG de definiciones, anfitrión solo nativo/raíz, piezas derivadas y puerta/ventana asociativa | Sin composición limitan ensamblajes; instancias hijas en v1 complican ciclo de vida; scripts/topología libre o componentes anfitriones rompen seguridad/determinismo |
 | D8 (**aprobada**) | D1, D10, D11 | **APROBADA:** Filament tras `SpatialRenderer`; SceneView no aprobado; sin dependencia/Gradle añadidos aún | GLES propio no elegido; SceneView excluido; Filament añade nativas/toolchain/tamaño pendientes de verificación antes de Gradle |
 | D9 (**aprobada**) | D1, D8, D11 (si hay nativas) | Dos módulos + paquetes; sin Gradle nuevo en v1 | Módulos tempranos añaden coste CI; nativas sin módulo aislado acoplan `:app`/`:geometry` |
-| D10 (**aprobada**) | D1 | **Aprobada (alternativa 1):** sesión única y vistas desacopladas; modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados; coherencia transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por revisión y descarte de obsoletos); migración gradual BIM-2 (2D)/BIM-4 (3D) sin reescritura completa; detalles técnicos pendientes | Ampliar monolitos bloquea 3D y pruebas; reescritura big-bang pierde paridad; no elegidas |
+| D10 (**aprobada**) | D1 | **Aprobada (alternativa 1):** sesión única y vistas desacopladas; modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados; coherencia transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por revisión y descarte de obsoletos); migración gradual BIM-2 (2D)/BIM-4 (3D) sin reescritura completa; detalles técnicos pendientes | Ampliar monolitos bloquea 3D y pruebas; reescritura big-bang pierde experiencia acumulada y aumenta el riesgo de regresión; no elegidas |
 | D11 (**aprobada** en su alcance arquitectónico el 22/12/2026; contratos y detalles técnicos pendientes) | D1 | Constructiva propia determinista en Kotlin/JVM (`Double`, mm, tolerancias centralizadas) + JTS 2D encapsulado; muros verticales, huecos, espacios, losas, pilares, cubiertas y escaleras paramétricas; componentes D7 en DAG con piezas derivadas; gradual BIM-3/BIM-5/BIM-6; encuentros con bandas Z y perfiles 2D activos validados en BIM-0; sólidos cerrados/válidos con volumen finito positivo, IDs BIM y fallback no válido para mediciones/cálculos; sin `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni IFC (fuera de D11) | OCCT/Manifold como base añaden NDK/licencias/tamaño y riesgo; IFC/glTF amplían alcance |
 
 > **Terminología de dependencias:** la columna «Depende de» recoge
