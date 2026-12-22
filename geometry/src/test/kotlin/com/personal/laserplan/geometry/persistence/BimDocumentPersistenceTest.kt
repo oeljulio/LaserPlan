@@ -2,9 +2,9 @@ package com.personal.laserplan.geometry.persistence
 
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimPoint2
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class BimDocumentPersistenceTest {
     @Test
@@ -31,14 +31,14 @@ class BimDocumentPersistenceTest {
     fun rejectsTamperedPayload() {
         val encoded = BimDocumentPersistence.encode(BimDocument.empty())
         val tampered = encoded.replace("\"Nivel 0\"", "\"Nivel alterado\"")
-        assertThrows(PlanFormatException::class.java) {
+        assertFailsWith<PlanFormatException> {
             BimDocumentPersistence.decode(tampered)
         }
     }
 
     @Test
     fun rejectsLegacyPlanFormat() {
-        assertThrows(PlanFormatException::class.java) {
+        assertFailsWith<PlanFormatException> {
             BimDocumentPersistence.decode("""{"format":"laserplan-plan","schemaVersion":5}""")
         }
     }
@@ -47,7 +47,7 @@ class BimDocumentPersistenceTest {
     fun rejectsUnknownSchemaVersion() {
         val encoded = BimDocumentPersistence.encode(BimDocument.empty())
             .replace("\"schemaVersion\":1", "\"schemaVersion\":2")
-        assertThrows(PlanUnsupportedVersionException::class.java) {
+        assertFailsWith<PlanUnsupportedVersionException> {
             BimDocumentPersistence.decode(encoded)
         }
     }
