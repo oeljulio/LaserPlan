@@ -4101,6 +4101,15 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   rasgos próximos, ángulos, bandas Z, métricas, comparación de precisión JTS y
   criterio de selección de tolerancias. Audita los valores heredados y prohíbe
   transferirlos automáticamente. Es diseño, no ejecución ni resultados.
+- **Dominio numérico de producto v1 — alcance aprobado (2026-12-22):**
+  edificación residencial y comercial, incluidos edificios de varias plantas;
+  infraestructura territorial y GIS excluidos de v1. El alcance está aprobado,
+  pero no las cifras: límites XYZ, extensión total, dimensiones por elemento,
+  rasgo geométrico mínimo garantizado, dominio vertical y resolución de entrada
+  siguen pendientes de propuesta cuantitativa y validación experimental. Se
+  separan límites de producto, precisión numérica, tolerancias geométricas y
+  resolución de entrada. Detalle en
+  docs/BIM_0_GEOMETRY_CONTRACTS.md §2.5.
 - **Pendiente:** validación de los contratos restantes, corpus de referencia,
   valores numéricos experimentales, modelo de precisión JTS, estrategia de
   coordenadas locales, semántica de diagnósticos, presupuestos de rendimiento
