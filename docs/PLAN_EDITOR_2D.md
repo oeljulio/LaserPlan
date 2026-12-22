@@ -1,11 +1,13 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
-> contratos y registro histórico. Base verificada antes del commit documental de
-> v1.7: `main` = `d2da3d9daf1e4f7d138796ef955fb1b44e131e14` (`docs: registrar
-> decisión BIM D2 y principio paramétrico v1.6 [skip ci]`; sincronizada con
-> `origin/main`; F6.5.1.2 `b7d7526` con documental `69ee2bf` e implementación
-> F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
+> contratos y registro histórico. Base verificada antes de esta corrección
+> documental de v1.7: `main` = `1354674d6022433766cc853eb1008935007bdd67`
+> (`docs: registrar decisión BIM D3 y formato nativo v1.7 [skip ci]`;
+> sincronizada con `origin/main`; **BIM v1.7 publicada** con `[skip ci]`,
+> `total_count = 0` de workflows y sin APK; F6.5.1.2 `b7d7526` con documental
+> `69ee2bf` e implementación F6.5.1.1
+> `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
 > F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
@@ -29,12 +31,14 @@
 > heredado; F6.6–F6.9 se absorben en BIM-5 y F6.10–F6.12 en BIM-7 con
 > dependencias granulares; el editor actual se mantiene hasta superar la puerta
 > de paridad BIM-2.
-> **D3 aprobada (formato BIM nativo, 2026-12-22):** formato propio
-> `laserplan-bim` v1 desde cero, sin migración ni compatibilidad legacy;
-> identificación de formato/versión; persistencia offline con guardado atómico,
-> recuperación, backups e integridad; objetos paramétricos, parámetros,
-> relaciones y versiones persistentes; geometría derivada reconstruible; futura
-> importación legacy independiente. Sin implementación.
+> **D3 aprobada (formato BIM nativo, 2026-12-22):** formato BIM nativo propio
+> desde cero, sin migración ni compatibilidad legacy; identificación de
+> formato/versión; persistencia offline con guardado atómico, recuperación,
+> backups e integridad; objetos paramétricos, parámetros, relaciones y versiones
+> persistentes; geometría derivada reconstruible; futura importación legacy
+> independiente. Sin implementación. **Detalles técnicos propuestos (no
+> aprobados):** nombre/identificador interno del formato, esquema, serialización,
+> algoritmo de integridad y estrategia concreta de escritura/backups.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
@@ -861,15 +865,16 @@ una mano.
 > funcionalidades del modelo heredado; F6.6–F6.9 se absorben en BIM-5 y
 > F6.10–F6.12 en BIM-7 con dependencias granulares; el editor actual se mantiene
 > hasta superar la puerta de paridad BIM-2. **D3 aprobada (formato BIM nativo
-> desde cero `laserplan-bim` v1, sin migración ni compatibilidad legacy,
-> persistencia offline atómica con recuperación/backups/integridad, objetos
-> paramétricos/parámetros/relaciones/versiones persistentes y geometría derivada
-> reconstruible; futura importación legacy independiente).** **Especificación
-> gráfica arquitectónica 2D** actualizada en
+> propio desde cero, sin migración ni compatibilidad legacy, persistencia offline
+> atómica con recuperación/backups/integridad, objetos paramétricos/parámetros/
+> relaciones/versiones persistentes y geometría derivada reconstruible; futura
+> importación legacy independiente; detalles técnicos internos propuestos y no
+> aprobados).** **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
-> (T1–T7) y F6.5.1.2 en §9. Base verificada antes del commit documental v1.7:
-> `main` = `d2da3d9daf1e4f7d138796ef955fb1b44e131e14` (BIM v1.6 publicada;
-> implementación F6.5.1.2 `b7d7526`; implementación F6.5.1.1
+> (T1–T7) y F6.5.1.2 en §9. Base verificada antes de esta corrección documental
+> de v1.7: `main` = `1354674d6022433766cc853eb1008935007bdd67` (BIM v1.7
+> publicada sin workflows ni APK; implementación F6.5.1.2 `b7d7526`;
+> implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
 > `docs/PROJECT_STATUS.md`; arquitectura BIM v1.7 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
