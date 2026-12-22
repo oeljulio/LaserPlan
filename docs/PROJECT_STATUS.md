@@ -48,8 +48,9 @@
   2026-12-22):** se detienen nuevas funcionalidades del modelo heredado; F6.5
   queda **parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas y no
   reabiertas; resto no implementado/congelado); F6.6–F6.9 se absorben en BIM-5 y
-  F6.10–F6.12 en BIM-7 con dependencias granulares; el editor actual se mantiene
-  hasta superar la puerta de paridad BIM-2. La **especificación gráfica
+  F6.10–F6.12 en BIM-7 con dependencias granulares; el editor heredado es opcional
+  y solo se conserva temporalmente por una necesidad técnica u operativa
+  demostrable, sin puerta de paridad BIM-2. La **especificación gráfica
   arquitectónica 2D** está actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones
   D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0), el diseño F6.5.1.1 T1–T7 (§8) y el
@@ -60,7 +61,7 @@
   editan el mismo modelo mediante comandos comunes; geometría independiente de
   Android, mm internos, topología compartida), **D2** (congelar y absorber;
   F6.5 parcialmente completada; F6.6–F6.9→BIM-5, F6.10–F6.12→BIM-7 con
-  dependencias granulares; mantener editor hasta paridad BIM-2), **D3**
+  dependencias granulares; editor heredado opcional, sin puerta de paridad BIM-2), **D3**
   (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy;
   identificación de formato/versión; persistencia offline con guardado atómico,
   recuperación, backups e integridad; objetos paramétricos, parámetros,
@@ -301,12 +302,15 @@
      previsualizaciones temporales y derivaciones identificadas por revisión,
      descartando resultados obsoletos.
   7. **Migración gradual:** BIM-2 incorpora sesión documental y edición 2D;
-     BIM-4 incorpora edición 3D; se conserva el editor actual hasta superar la
-     puerta de paridad BIM-2; sin reescritura completa.
+     BIM-4 incorpora edición 3D. El editor heredado no es requisito ni puerta
+     de paridad; solo se conserva temporalmente por necesidad demostrable. No
+     se exige paridad funcional ni convivencia de dos modelos; sin reescritura
+     completa.
 - **Condición de alcance:** D10 es una decisión arquitectónica; no declara
   funcionalidades implementadas ni autoriza código, dependencias o Gradle.
   D1–D10 aprobadas en aquel momento; D11 pendiente entonces (aprobada después
-  el 22/12/2026). Se conservan D1–D9 sin cambios.
+  el 22/12/2026). La precisión de transición v1.12 sustituye cualquier
+  requisito previo de conservar el editor hasta paridad BIM-2.
 - **Detalles técnicos propuestos (NO aprobados):** nombres/APIs/clases de
   sesión, `CommandDispatcher`, comandos, `ChangeSet`/historial y deltas,
   estados de vista y su persistencia/aislamiento, escenas/render,
@@ -3912,8 +3916,8 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   **F6.5 parcialmente completada** (resto no implementado/congelado en el
   legado, sin reabrir fases cerradas). **F6.6–F6.9 se absorben en BIM-5** y
   **F6.10–F6.12 en BIM-7** con dependencias granulares, sin implementación ni
-  cambios de código/Gradle por esta aprobación; el editor actual se mantiene
-  hasta superar la puerta de paridad BIM-2. F6.0, F6.1, F6.2, F6.3, F6.4,
+  cambios de código/Gradle por esta aprobación; el editor heredado no debe mantenerse hasta paridad BIM-2 y solo se conserva
+  por necesidad técnica u operativa demostrable. F6.0, F6.1, F6.2, F6.3, F6.4,
   F6.5.1.1 y F6.5.1.2 están completadas y cerradas; F3, F4 y F5.2.3 no están
   pendientes y no se reabren.
 - **Arquitectura BIM v1.11:** `docs/BIM_ARCHITECTURE_V1.md` registra decisiones
