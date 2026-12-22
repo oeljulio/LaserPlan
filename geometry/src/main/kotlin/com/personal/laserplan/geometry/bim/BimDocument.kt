@@ -366,6 +366,42 @@ class BimDocument private constructor(
         const val DEFAULT_WALL_THICKNESS_MM = 150.0
         const val DEFAULT_WALL_HEIGHT_MM = 2_700.0
 
+        /**
+         * Reconstruye un documento desde sus datos persistidos.
+         *
+         * Valida todas las referencias e invariantes mediante el mismo constructor
+         * que utilizan los comandos; nunca acepta geometría derivada persistida.
+         */
+        fun restore(
+            revision: Long,
+            levels: List<BimLevel>,
+            vertices: List<BimVertex>,
+            walls: List<BimWall>
+        ): BimDocument {
+            fun <K, V> uniqueMap(items: List<V>, key: (V) -> K, label: String): Map<K, V> {
+                val result = LinkedHashMap<K, V>()
+                items.forEach { item ->
+                    val id = key(item)
+                    if (result.put(id, item) != null) {
+                        throw BimModelException("Identificador duplicado en $label: $id.")
+                    }
+                }
+                return result
+            }
+            return try {
+                BimDocument(
+                    revision = revision,
+                    levels = uniqueMap(levels, BimLevel::id, "niveles"),
+                    vertices = uniqueMap(vertices, BimVertex::id, "vértices"),
+                    walls = uniqueMap(walls, BimWall::id, "muros")
+                )
+            } catch (error: BimModelException) {
+                throw error
+            } catch (error: IllegalArgumentException) {
+                throw BimModelException(error.message ?: "Documento BIM inválido.")
+            }
+        }
+
         /** Documento nuevo con un nivel base vacío. */
         fun empty(): BimDocument {
             val level = BimLevel(BimLevelId.DEFAULT, "Nivel 0", 0.0)
