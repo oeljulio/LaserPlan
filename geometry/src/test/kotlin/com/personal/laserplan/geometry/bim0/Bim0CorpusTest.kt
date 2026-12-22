@@ -173,6 +173,55 @@ class Bim0CorpusTest {
         assertEquals("2000000.1", fixture("DOM-19").expectedSpanYmm)
     }
 
+    /**
+     * Applies the approved coordinate and project-extent envelope to every DOMAIN fixture.
+     * This is an independent corpus oracle; it does not invoke production geometry.
+     */
+    @Test
+    fun everyDomainFixtureWithPointsRespectsTheDeclaredEnvelopeOrRequiresRejection() {
+        val domainFixtures = Bim0Corpus.fixtures.filter {
+            it.family == FixtureFamily.DOMAIN && it.points.isNotEmpty()
+        }
+        assertTrue(domainFixtures.isNotEmpty())
+
+        domainFixtures.forEach { fixture ->
+            val violations = domainEnvelopeViolations(fixture.points)
+            if (violations.isNotEmpty()) {
+                assertEquals(
+                    ExpectedDisposition.REJECT,
+                    fixture.expectedDisposition,
+                    "${fixture.id}: ${violations.joinToString("; ")}"
+                )
+            }
+        }
+    }
+
+    /** Reports exact-decimal violations of local coordinates and total project extents. */
+    private fun domainEnvelopeViolations(points: List<FixturePoint3Mm>): List<String> {
+        val violations = mutableListOf<String>()
+        val minLocal = decimal(MIN_LOCAL_COORDINATE_MM)
+        val maxLocal = decimal(MAX_LOCAL_COORDINATE_MM)
+        val minZ = decimal(MIN_ELEVATION_MM)
+        val maxZ = decimal(MAX_ELEVATION_MM)
+        val maxHorizontalSpan = decimal(MAX_HORIZONTAL_EXTENT_MM)
+        val maxVerticalSpan = decimal(MAX_VERTICAL_EXTENT_MM)
+
+        points.forEachIndexed { index, point ->
+            val x = decimal(point.xMm)
+            val y = decimal(point.yMm)
+            val z = decimal(point.zMm)
+            if (x < minLocal || x > maxLocal) violations += "point[$index].x outside local envelope"
+            if (y < minLocal || y > maxLocal) violations += "point[$index].y outside local envelope"
+            if (z < minZ || z > maxZ) violations += "point[$index].z outside elevation envelope"
+        }
+
+        val spans = axisSpans(points)
+        if (spans[0] > maxHorizontalSpan) violations += "project X extent exceeds limit"
+        if (spans[1] > maxHorizontalSpan) violations += "project Y extent exceeds limit"
+        if (spans[2] > maxVerticalSpan) violations += "project Z extent exceeds limit"
+        return violations
+    }
+
     /** Prevents a 1 mm target from being treated as universally supported without evidence. */
     @Test
     fun oneMillimetreFeatureCasesDeclareTheirSupportDependency() {
@@ -250,6 +299,13 @@ class Bim0CorpusTest {
     }
 
     private companion object {
+        const val MIN_LOCAL_COORDINATE_MM = "-2000000"
+        const val MAX_LOCAL_COORDINATE_MM = "2000000"
+        const val MIN_ELEVATION_MM = "-100000"
+        const val MAX_ELEVATION_MM = "500000"
+        const val MAX_HORIZONTAL_EXTENT_MM = "2000000"
+        const val MAX_VERTICAL_EXTENT_MM = "600000"
+
         val FIXTURE_ID = Regex("(NUM|META)-[0-9]{2}|DOM-[0-9]{2}[A-Z]?")
     }
 }
