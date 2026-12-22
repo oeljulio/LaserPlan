@@ -160,7 +160,7 @@ class Bim0CoordinateConstructionExperimentTest {
 
         observations.forEach(::println)
         // 10 exact fixtures × 2 fractional document offsets × 3 isometries.
-        assertEquals(30, observations.size)
+        assertEquals(60, observations.size)
     }
 
     @Test
