@@ -277,6 +277,78 @@ ejecución y los resultados siguen pendientes. Hasta aprobar el dominio
 cuantitativo no se pueden cerrar las tolerancias G0.1 ni declarar cerrado
 BIM-0.
 
+
+### 2.6 Propuesta cuantitativa inicial del dominio v1 — pendiente de aprobación
+
+Esta propuesta traduce el alcance de §2.5 a un sobre numérico inicial para
+evaluación. **Ninguna cifra de esta sección está aprobada ni constituye todavía
+un límite contractual.** Son hipótesis de producto para construir fixtures,
+evaluar el condicionamiento numérico y recibir una decisión expresa. No son
+normas de edificación ni límites impuestos por el medidor láser.
+
+| Magnitud | Propuesta candidata v1 | Motivo y cautela |
+|---|---:|---|
+| Extensión horizontal total del proyecto, por eje X/Y | hasta 2.000.000 mm (2 km) | Sobre amplio para un edificio o conjunto edificado; no pretende cubrir planificación territorial. |
+| Coordenadas X/Y en el marco local del proyecto | entre -2.000.000 y +2.000.000 mm | Permite colocar el origen en una zona conveniente sin confundir desplazamiento con extensión. Debe probarse junto con detalles pequeños. |
+| Elevación Z respecto al datum del proyecto | de -100.000 a +500.000 mm | Reserva para sótanos profundos y edificios altos; no implica que todos los niveles o elementos deban alcanzar esos extremos. |
+| Extensión vertical total del proyecto | hasta 600.000 mm (600 m) | Consecuencia del intervalo vertical propuesto; requiere casos de acumulación de niveles. |
+| Dimensión lineal positiva explícita de un elemento | desde 1 mm; máximo limitado por el sobre del proyecto y la categoría | El mínimo es una hipótesis de resolución de modelado, no una tolerancia. Cada categoría BIM deberá imponer rangos más específicos antes de su implementación. |
+| Rasgo geométrico mínimo que se pretende preservar | 1 mm, en operaciones y categorías que declaren soporte | Objetivo exigente que debe demostrarse con el corpus. No se garantiza hasta validar todas las operaciones relevantes; no autoriza a descartar rasgos menores silenciosamente. |
+| Entrada manual | incremento habitual de 1 mm, admitiendo valor explícito con décimas de mm (0,1 mm) | Separar comodidad de entrada de la precisión interna. El valor almacenado no se redondeará por el paso visual. |
+| Entrada importada o BLE | conservar el valor y la resolución realmente suministrados por la fuente | No inventar precisión ni interpretar resolución como exactitud. La medición láser no limita el dominio geométrico del proyecto. |
+
+#### 2.6.1 Interpretación y límites de la propuesta
+
+- Las coordenadas del marco local son distintas de la extensión del proyecto:
+  un proyecto de 2 km no obliga a situar su origen en una esquina ni permite
+  confundir una traslación grande con una geometría extensa.
+- Los límites XYZ se entienden respecto al datum local del documento. La
+  georreferenciación, coordenadas UTM y GIS no forman parte del alcance BIM v1
+  aprobado; una futura interoperabilidad geográfica necesitaría contrato
+  separado y transformación explícita.
+- El intervalo Z propuesto es inclusivo para cotas de modelo, no una regla que
+  fuerce a muros, espacios o niveles a compartir altura. Se mantiene la
+  independencia vertical aprobada en D5.
+- El mínimo de 1 mm es una hipótesis de rasgo a preservar, no un epsilon,
+  tolerancia de coincidencia, precisión de JTS ni garantía de exactitud física.
+  Las tolerancias deben ser sensiblemente menores cuando el corpus demuestre
+  que la operación puede resolver ese rasgo; si no, habrá que revisar el
+  objetivo o el algoritmo antes de prometerlo.
+- El máximo de un elemento no debe superar el sobre espacial admitido. Los
+  rangos por categoría (muros, huecos, losas, pilares, cubiertas y escaleras)
+  quedan por definir en sus contratos de fase, sin extrapolar un rango genérico
+  como validación semántica.
+- La entrada manual con décimas no significa que el instrumento BLE mida con
+  décimas. Se conserva el dato que cada dispositivo reporte y su metadato de
+  resolución cuando esté disponible.
+
+#### 2.6.2 Validación requerida antes de aprobar
+
+El corpus G0.1 debe incluir, como mínimo:
+
+1. Geometrías próximas a cada límite horizontal y vertical, dentro y fuera del
+   dominio, con rechazo/diagnóstico determinista fuera de rango.
+2. El mismo detalle de 1 mm en distintas posiciones del marco local, incluidos
+   valores próximos a los extremos X/Y y Z.
+3. Traslaciones y escalas metamórficas sin pérdida de rasgos ni cambios de
+   conectividad.
+4. Muros, huecos y encuentros con espesores/dimensiones cercanos al mínimo
+   propuesto, y elementos que se aproximen al máximo de extensión.
+5. Acumulación de niveles y offsets, elevaciones negativas y resultados
+   derivados de longitud, área y volumen.
+6. Entrada manual con 1 mm y 0,1 mm, importación decimal y valores BLE con
+   resolución de origen distinta, comprobando que no se redondea ni se atribuye
+   exactitud no declarada.
+7. Comparación de JTS flotante y rejillas candidatas, registrando error,
+   validez, estabilidad y pérdida de rasgos en todo el sobre.
+
+La evaluación debe producir una matriz de cobertura por magnitud y operación,
+con errores máximos observados, falsos positivos/negativos y fallos. Si una
+operación no preserva el rasgo de 1 mm en todo el sobre, se marca como no
+compatible con esa garantía; no se oculta elevando tolerancias o eliminando
+geometría. Solo tras revisar esos resultados se podrá aprobar, ajustar o
+rechazar cada cifra por separado.
+
 ## 3. G0.2 — Encuentros 3D por bandas Z
 
 ### 3.1 Secuencia algorítmica propuesta
