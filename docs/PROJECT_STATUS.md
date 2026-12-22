@@ -4126,3 +4126,38 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - **No realizado:** no se modificó código, Gradle, dependencias, módulos,
   configuración ni workflows; no se ejecutaron pruebas ni compilaciones. La
   matriz documental no equivale a resultados de pruebas.
+
+
+## BIM-0 — ratificación de decisiones G0.1–G0.6 (2026-12-22)
+
+- **Confirmación expresa del usuario:** se registra la matriz de aprobación
+  revisada en `docs/BIM_0_GEOMETRY_CONTRACTS.md`.
+- **G0.6 aprobado:** separación transversal entre modelo BIM, motor geométrico
+  Kotlin/JVM, persistencia offline y adaptador Filament tras `SpatialRenderer`.
+  No autoriza integrar dependencias ni implementar el adaptador.
+- **G0.3 ratificado:** cada región conserva exactamente sus `wallId`
+  contribuyentes y la partición física se representa una sola vez. Se aprueba
+  la distinción conceptual entre contribución interior, delimitación y frontera
+  compartida; la representación e identidad de regiones siguen pendientes.
+- **G0.1 aprobado parcialmente:** principios de unidades, cálculo `Double`,
+  valores finitos, ausencia de redondeo geométrico silencioso, conectividad
+  explícita y tolerancias separadas. Precisión JTS, rejillas, marcos locales y
+  persistencia del valor de origen siguen pendientes.
+- **G0.4 aprobado parcialmente:** validez por derivación/revisión, requisitos
+  dependientes del comando, fallback solo diagnóstico y ausencia de
+  modificaciones silenciosas. Taxonomía, transiciones, diagnósticos y matriz
+  comando × derivaciones siguen pendientes.
+- **G0.5 aprobado parcialmente:** niveles de madurez y trazabilidad de la
+  evidencia del corpus. Umbrales, tolerancias, oráculos y aceptación final
+  requieren validación experimental.
+- **G0.2 aprobado solo como dirección arquitectónica:** conectividad explícita,
+  bandas Z y perfiles 2D JTS para muros/huecos. La secuencia algorítmica
+  completa, reglas de límites, continuidad e interfaces siguen pendientes.
+- **Invariantes transversales aprobados:** determinismo geométrico-semántico,
+  revisión/atomicidad sin exigir regeneración global en cada comando,
+  separación entre semántica BIM y geometría física, e identificación de
+  derivaciones por revisión/configuración.
+- **Alcance autorizado:** registrar estas decisiones y continuar el diseño
+  técnico/documental de BIM-0. No se autoriza código de producción, cambios de
+  Gradle/dependencias/workflows, ni operaciones Git de código. No se declara
+  BIM-0 cerrada ni se inicia implementación geométrica.
