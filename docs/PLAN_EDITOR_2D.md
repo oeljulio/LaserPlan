@@ -40,16 +40,19 @@
 > independiente. Sin implementación. **Detalles técnicos propuestos (no
 > aprobados):** nombre/identificador interno del formato, esquema, serialización,
 > algoritmo de integridad y estrategia concreta de escritura/backups.
-> **D4 aprobada (posición vertical de huecos nativos, 2026-12-22):**
+> **D4 aprobada y publicada (posición vertical de huecos nativos, 2026-12-22):**
 > `sillHeightMm` relativo a la base real del muro anfitrión `zBase =
 > level.elevationMm + wall.baseOffsetMm` (incluye `baseOffsetMm`), no al datum
 > del nivel; puertas y pasos con `Defined(0)`; ventanas con alféizar explícito;
-> datos antiguos sin valor como `UNSET`; validación de límites y compatibilidad
-> con rechazo atómico; conservación de la posición relativa y revalidación
-> atómica al cambiar el muro; sin modificaciones geométricas silenciosas. Sin
+> datos antiguos sin valor como `UNSET`; el núcleo BIM valida límites y
+> compatibilidad y, según el tipo de modificación, rechaza la operación o emite
+> un diagnóstico; conservación de la posición relativa y revalidación al
+> cambiar el muro; sin modificaciones geométricas silenciosas. Sin
 > implementación. **Detalles de implementación propuestos (no aprobados):**
 > representación/DTO/serialización, identificadores y mensajes exactos de
-> diagnóstico, UI guiada, tolerancia literal y pruebas.
+> diagnóstico, UI guiada, tolerancia literal, criterio concreto de rechazo o
+> diagnóstico según la modificación, tratamiento/representación 3D de huecos
+> antiguos `UNSET` (propuesta pendiente) y pruebas.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
@@ -881,13 +884,16 @@ una mano.
 > atómica con recuperación/backups/integridad, objetos paramétricos/parámetros/
 > relaciones/versiones persistentes y geometría derivada reconstruible; futura
 > importación legacy independiente; detalles técnicos internos propuestos y no
-> aprobados).** **D4 aprobada (posición vertical de huecos nativos):**
-> `sillHeightMm` relativo a la base real del muro `zBase` incluyendo
-> `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito;
-> datos antiguos `UNSET`; validación de límites y compatibilidad; conservación
-> de posición relativa y revalidación atómica al cambiar el muro; sin
-> modificaciones geométricas silenciosas; detalles de implementación propuestos
-> y no aprobados. **Especificación gráfica arquitectónica 2D** actualizada en
+> aprobados).** **D4 aprobada y publicada (posición vertical de huecos
+> nativos):** `sillHeightMm` relativo a la base real del muro `zBase`
+> incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con
+> alféizar explícito; datos antiguos `UNSET`; el núcleo BIM valida límites y
+> compatibilidad y, según el tipo de modificación, rechaza la operación o emite
+> un diagnóstico; conservación de posición relativa y revalidación al cambiar el
+> muro; sin modificaciones geométricas silenciosas; detalles de implementación
+> propuestos y no aprobados (incluido el criterio concreto de rechazo o
+> diagnóstico y el tratamiento/representación 3D de huecos antiguos `UNSET`).
+> **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
 > (T1–T7) y F6.5.1.2 en §9. Base verificada antes de esta corrección documental
 > de v1.8: `main` = `22978569eec97964d433162f08d5a69239b0cb58` (corrección
