@@ -3971,6 +3971,9 @@ expresamente el 22/12/2026 según docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6; y
 determinación experimental de tolerancias mediante corpus reproducible. La
 aprobación del dominio no aprueba umbrales de tolerancia, modelo de precisión
 JTS, estructuras de datos, presupuestos de rendimiento ni APIs no demostrados.
+El protocolo de fixtures, cobertura de fronteras y campañas G0.1/G0.5 se
+especifica en §2.4 y §6 del contrato BIM-0; su documentación no afirma que el
+corpus se haya construido ni ejecutado.
 
 **Dominio numérico de producto v1 (alcance y cifras aprobados el 22/12/2026):**
 edificación residencial y comercial, incluidos edificios de varias plantas;
