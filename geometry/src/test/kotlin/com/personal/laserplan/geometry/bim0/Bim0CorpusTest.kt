@@ -71,6 +71,38 @@ class Bim0CorpusTest {
         }
     }
 
+    /** Recomputes scale variants with exact decimal arithmetic, independently of production geometry. */
+    @Test
+    fun scaleSweepPreservesAnalyticalSpanRatios() {
+        val fixture = fixture("NUM-04")
+        val originalSpans = axisSpans(fixture.points)
+        assertEquals(listOf("0.1", "1", "1000"), fixture.scaleFactors)
+
+        fixture.scaleFactors.forEach { factorText ->
+            val factor = decimal(factorText)
+            assertTrue(factor > BigDecimal.ZERO)
+            val scaled = fixture.points.map { point ->
+                FixturePoint3Mm(
+                    xMm = decimal(point.xMm).multiply(factor).toPlainString(),
+                    yMm = decimal(point.yMm).multiply(factor).toPlainString(),
+                    zMm = decimal(point.zMm).multiply(factor).toPlainString()
+                )
+            }
+            assertEquals(originalSpans.map { it.multiply(factor) }, axisSpans(scaled))
+        }
+    }
+
+    /** Keeps near-threshold values unresolved until an operation/category contract exists. */
+    @Test
+    fun minimumFeatureThresholdSweepDoesNotAssumeUniversalSupport() {
+        val fixture = fixture("NUM-05")
+        assertEquals(listOf("0.999999", "1", "1.000001"), fixture.scalarInputs)
+        assertEquals(
+            ExpectedDisposition.REQUIRES_CATEGORY_CONTRACT,
+            fixture.expectedDisposition
+        )
+    }
+
     /** Ensures finite fixture coordinates retain their exact decimal declarations. */
     @Test
     fun finiteCoordinateDeclarationsAreExactDecimals() {
@@ -103,6 +135,20 @@ class Bim0CorpusTest {
         assertEquals("-100000", fixture("DOM-03").points.first().zMm)
         assertEquals("500000", fixture("DOM-03").points.last().zMm)
         assertEquals("600000", fixture("DOM-04").expectedSpanZmm)
+    }
+
+    /** Checks rejection fixtures just outside each independently approved domain boundary. */
+    @Test
+    fun immediatelyOutOfDomainFixturesDeclareRejectionWithoutClipping() {
+        val rejectedIds = listOf("DOM-11", "DOM-14", "DOM-15", "DOM-16A", "DOM-16B")
+        rejectedIds.forEach { id ->
+            val fixture = fixture(id)
+            assertEquals(ExpectedDisposition.REJECT, fixture.expectedDisposition, id)
+        }
+        assertEquals("-2000000.1", fixture("DOM-14").points.single().xMm)
+        assertEquals("2000000.1", fixture("DOM-15").expectedSpanXmm)
+        assertEquals("-100000.1", fixture("DOM-16A").points.single().zMm)
+        assertEquals("500000.1", fixture("DOM-16B").points.single().zMm)
     }
 
     /** Prevents a 1 mm target from being treated as universally supported without evidence. */
