@@ -140,8 +140,8 @@ class Bim0PrecisionStressExperimentTest {
         }
 
         observations.forEach(::println)
-        // 5 scenarios × 5 location/frame combinations × 13 configurations.
-        assertEquals(325, observations.size)
+        // 5 scenarios × 9 location/frame combinations × 13 configurations.
+        assertEquals(585, observations.size)
     }
 
     private fun report(
@@ -296,7 +296,7 @@ class Bim0PrecisionStressExperimentTest {
         val LOCATIONS = listOf(
             Location("ORIGIN", ZERO, ZERO),
             Location("NEAR_POSITIVE_LIMIT", d("1999990"), d("-999990")),
-            Location("NEAR_NEGATIVE_LIMIT", d("-1999990"), d("999990"))
+            Location("NEAR_NEGATIVE_LIMIT", d("-1999990"), d("999990")),\n            Location("FRACTIONAL_POSITIVE_OFFSET", d("1999990.37"), d("-999990.29")),\n            Location("FRACTIONAL_NEGATIVE_OFFSET", d("-1999990.37"), d("999990.29"))
         )
         val FRAMES = Frame.entries.toList()
         val GRID_MM = listOf(1.0, 0.1, 0.01, 0.001)
