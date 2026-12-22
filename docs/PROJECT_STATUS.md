@@ -4103,8 +4103,9 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   §2.4 y §6 definen estructura de fixtures, cobertura de fronteras para todas
   las cifras aprobadas (DOM-01–DOM-13), métricas, oráculos independientes,
   campañas C0–C5, clasificación de fallos y matriz de aceptación. Es diseño:
-  el corpus aún no se ha construido ni ejecutado y no hay resultados
-  experimentales ni tolerancias calibradas.
+  el corpus completo aún no se ha materializado ni ejecutado y no hay resultados
+  experimentales ni tolerancias calibradas. La rama aislada
+  bim-0/corpus-harness contiene fixtures y pruebas parciales, sin motor BIM.
 - **Dominio numérico de producto v1 — alcance y cifras aprobados
   (2026-12-22):** edificación residencial y comercial, incluidos edificios de
   varias plantas; infraestructura territorial y GIS excluidos de v1. Se
@@ -4161,3 +4162,25 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   técnico/documental de BIM-0. No se autoriza código de producción, cambios de
   Gradle/dependencias/workflows, ni operaciones Git de código. No se declara
   BIM-0 cerrada ni se inicia implementación geométrica.
+
+
+## BIM-0 — diseño técnico integrado (2026-12-22)
+
+- **Documento:** `docs/BIM_0_TECHNICAL_DESIGN.md`, propuesta técnica integrada
+  vinculada desde `docs/BIM_ARCHITECTURE_V1.md` §8.11.1.
+- **Contenido:** modelo conceptual de derivación por revisión; auditoría de
+  reutilización del código legado; estrategia experimental G0.1; pipeline
+  conceptual G0.2; regiones y procedencia G0.3; validez y ciclo transaccional
+  G0.4; corpus/oráculos G0.5; fronteras G0.6; secuencia y puertas de salida.
+- **Hallazgos de diseño:** el código actual ofrece snapshots, transacciones
+  candidatas, control optimista y JTS encapsulado, pero sus clases y tolerancias
+  pertenecen al editor legado y no se trasladan automáticamente al núcleo BIM.
+  En particular, la tolerancia heredada de identidad de vértice de 1 mm no es
+  una tolerancia BIM universal.
+- **Pendiente de aprobación:** precisión/rejillas y conservación del valor de
+  origen; reglas exactas de bandas, caras y huecos en encuentros; identidad de
+  regiones/fronteras; taxonomía de diagnósticos y matriz comando × derivaciones;
+  oráculos y umbrales experimentales.
+- **Estado:** diseño documental; no hay implementación BIM geométrica ni
+  conformidad demostrada. No se modificaron código, Gradle, dependencias,
+  módulos ni workflows. No se inicia BIM-1/BIM-3 ni se integra Filament.
