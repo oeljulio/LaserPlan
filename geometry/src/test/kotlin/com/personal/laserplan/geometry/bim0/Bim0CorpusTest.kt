@@ -160,7 +160,7 @@ class Bim0CorpusTest {
         assertEquals("2000000", translatedBoundary.expectedSpanYmm)
 
         val individuallyInside = fixture("DOM-17")
-        assertEquals(ExpectedDisposition.REQUIRES_CATEGORY_CONTRACT, individuallyInside.expectedDisposition)
+        assertEquals(ExpectedDisposition.REJECT, individuallyInside.expectedDisposition)
         assertEquals("3999999.8", individuallyInside.expectedSpanXmm)
         individuallyInside.points.forEach { point ->
             assertTrue(decimal(point.xMm).abs() <= decimal("2000000"))
