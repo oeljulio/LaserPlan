@@ -56,6 +56,144 @@ Tampoco se fijan cifras. Se evaluará el cálculo en marco local relativo cuando
 coordenadas globales puedan degradar operaciones pequeñas; no cambia las
 coordenadas globales persistidas ni crea otra fuente de verdad.
 
+### 2.4 Protocolo experimental G0.1 — diseño del corpus numérico
+
+Esta sección concreta cómo obtener evidencia sin anticipar tolerancias ni
+confundir los valores heredados del editor 2D con requisitos BIM.
+
+#### 2.4.1 Principios del corpus
+
+- Los fixtures describen dimensiones y relaciones geométricas en milímetros,
+  pero sus familias se generan también mediante factores de escala y
+  traslaciones. Cada caso registra dimensiones características, coordenada
+  global máxima, menor rasgo que debe conservarse y revisión de reglas.
+- Separar error de representación numérica, error del algoritmo, efecto de
+  precisión/rejilla y decisión semántica/topológica. No atribuir todo fallo a
+  una sola tolerancia.
+- Usar resultados analíticos conocidos para casos simples (segmentos,
+  rectángulos, polígonos ortogonales y áreas/volúmenes calculables). Para casos
+  sin solución analítica simple, contrastar invariantes independientes y
+  transformaciones metamórficas; JTS no puede ser simultáneamente el algoritmo
+  evaluado y la única referencia que lo valida.
+- Mantener fixtures de entrada, resultado de referencia, métricas y
+  clasificación separados. No guardar solo un booleano pasa/falla.
+- Cada ejecución registra versión de JDK, Kotlin, JTS, plataforma, algoritmo,
+  configuración de precisión y semilla si hay generación pseudoaleatoria.
+  Las pruebas aleatorias deben poder reproducirse con semilla fija.
+- Los casos de regresión se conservan al ajustar un umbral. Un cambio de
+  tolerancia no puede convertir un fallo conocido en éxito sin explicar qué
+  error se acepta y qué geometría se pierde o altera.
+
+#### 2.4.2 Ejes de exploración
+
+1. **Escala geométrica:** familias geométricamente equivalentes escaladas
+   hacia arriba y abajo. El rango de escalas se determinará a partir de las
+   dimensiones admitidas por el producto y de los límites representables del
+   formato; no se inventa aquí un mínimo/máximo de proyecto.
+2. **Traslación global:** repetir la misma geometría local en distintos
+   desplazamientos XYZ, aumentando la relación entre magnitud de coordenadas
+   globales y tamaño del detalle local. Medir desviación de distancias, áreas,
+   volúmenes, orientación y topología.
+3. **Separación entre rasgos:** aproximar y alejar bordes, vértices y planos
+   mediante barridos alrededor de la separación crítica. Registrar cuándo se
+   conserva, colapsa o altera un rasgo; la proximidad no debe crear conectividad
+   BIM.
+4. **Ángulos:** barrer desde configuraciones bien condicionadas hasta casi
+   colineales y casi paralelas, incluyendo cambios de orientación y orden.
+   Medir estabilidad de intersecciones y clasificación, sin convertir un
+   umbral angular en regla de conectividad.
+5. **Bandas Z:** probar bases/coronaciones coincidentes, separadas por valores
+   pequeños, alturas muy distintas y acumulación de muchas cotas. Verificar
+   que el orden de cotas y la activación de perfiles sean reproducibles.
+6. **Magnitudes derivadas:** evaluar por separado longitud, área y volumen.
+   Un mismo epsilon numérico no se puede reutilizar entre magnitudes con
+   distintas unidades.
+7. **Valores no válidos:** NaN, infinitos, desbordamientos, subnormales,
+   dimensiones nulas/negativas y operaciones cuyo resultado no sea finito.
+   El resultado debe ser rechazo/diagnóstico, nunca normalización silenciosa.
+
+#### 2.4.3 Métricas que debe guardar cada fixture
+
+- Desviación absoluta y relativa de coordenadas, longitudes, áreas y volúmenes
+  cuando exista referencia independiente.
+- Distancia máxima de Hausdorff o métrica de contorno equivalente, junto con
+  la métrica elegida y su definición; no sustituir una métrica por otra entre
+  ejecuciones.
+- Diferencia de número de componentes, anillos, vértices significativos,
+  relaciones topológicas y bandas activas.
+- Conservación/pérdida de rasgos mínimos definidos por el propio fixture.
+- Validez del resultado, diagnósticos, fallback y estabilidad de procedencia.
+- Variación entre permutaciones de entrada, regeneraciones y plataformas.
+- Tiempo y memoria como observaciones, sin fijar todavía presupuestos de
+  rendimiento.
+
+Las métricas relativas no sustituyen las absolutas: cerca de cero pueden
+ocultar errores relevantes o volverse inestables. Registrar ambas cuando
+tengan sentido y declarar cuándo una no aplica.
+
+#### 2.4.4 Comparación de estrategias de precisión JTS
+
+El corpus comparará al menos el modo flotante robusto heredado y varias
+rejillas candidatas tratadas como configuraciones experimentales, no como
+opciones aprobadas. Para cada rejilla se registrarán desplazamiento inducido,
+cambios topológicos, slivers, validez, estabilidad y coste. Se probará
+explícitamente la reducción de precisión en entrada y salida y su efecto
+acumulado en operaciones sucesivas.
+
+La rejilla no se elegirá solo porque elimine excepciones: una configuración
+que estabilice el overlay pero colapse un rasgo admitido es inaceptable. Tampoco
+se asumirá que una rejilla fija es necesaria en todas las operaciones. El
+informe deberá justificar si la precisión se aplica globalmente, por operación
+o solo en una etapa, y cómo se evita mezclar geometrías calculadas con
+configuraciones incompatibles.
+
+#### 2.4.5 Regla para seleccionar tolerancias
+
+Para cada familia se publicará una ficha con: propósito semántico; magnitud y
+unidad; entradas consumidoras; rango probado; error observado; peor caso;
+falsos positivos y negativos; impacto topológico; dependencias de escala;
+configuración JTS; y regresiones. El valor aceptable será el menor margen que
+absorba el error numérico medido en todo el dominio admitido sin borrar rasgos
+válidos ni cambiar conectividad. Si no existe un intervalo que cumpla ambas
+condiciones, no se aumenta la tolerancia: se revisa el algoritmo, el marco de
+coordenadas o el dominio admitido y se documenta el bloqueo.
+
+La selección final debe incluir margen explícito respecto al peor caso medido
+y validación en fixtures no usados para ajustar el valor. No se fija ahora
+factor de seguridad, número de repeticiones ni umbral de error: se justificará
+con los resultados y la criticidad de cada operación.
+
+#### 2.4.6 Auditoría de valores heredados — no transferibles automáticamente
+
+La implementación actual contiene, entre otros, estos valores:
+`VERTEX_IDENTITY_MM = 1.0`, `GEOMETRIC_EPSILON = 1e-6`,
+`OUTLINE_EPSILON = 1e-9`, `JOIN_BOUNDARY_MATCH_MM = 1e-4`,
+`JOIN_OPENING_COVERAGE_EPSILON = 1e-6` y
+`CUTOUT_SLIVER_AREA_MM2 = 1e-4`. El adaptador JTS también usa tolerancias de
+partición de área absoluta `1e-3` y relativa `1e-9`.
+
+Son constantes del editor/RAW_UNION heredado, con consumidores y semánticas
+propias. No constituyen calibración BIM, no se copian al nuevo contrato y no
+deben confundirse entre sí: por ejemplo, identidad de vértice, coincidencia de
+borde y área residual no son el mismo problema. Su eventual reutilización
+requiere que el corpus BIM la justifique de forma independiente.
+
+#### 2.4.7 Entregables de la campaña
+
+1. Catálogo versionado de fixtures y generadores deterministas.
+2. Informe de precisión y escala, incluyendo el límite de coordenadas globales
+   respecto al detalle local.
+3. Comparativa de modos de precisión JTS y rejillas candidatas.
+4. Fichas justificativas por familia de tolerancia.
+5. Lista de fallos no solucionables mediante tolerancias y propuesta de cambio
+   algorítmico o de dominio.
+6. Propuesta de valores y configuración, claramente marcada para aprobación;
+   no modificar constantes de producción durante la campaña.
+
+La campaña no se considera ejecutada por haber definido este protocolo. Sus
+resultados deben obtenerse en la fase técnica autorizada y revisarse antes de
+aprobar valores.
+
 ## 3. G0.2 — Encuentros 3D por bandas Z
 
 ### 3.1 Secuencia algorítmica propuesta
