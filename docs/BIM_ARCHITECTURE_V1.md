@@ -3984,6 +3984,15 @@ tolerancias geométricas por operación y resolución de entrada. No se
 transfieren automáticamente defaults ni tolerancias heredados; véase
 docs/BIM_0_GEOMETRY_CONTRACTS.md §2.5.
 
+**Propuesta cuantitativa inicial del dominio (no aprobada):** para evaluación
+se estudia un sobre local X/Y de ±2.000.000 mm, extensión horizontal de hasta
+2.000.000 mm por eje, cotas Z entre -100.000 y +500.000 mm, rasgo mínimo
+objetivo de 1 mm y entrada manual habitual de 1 mm con décimas explícitas de
+0,1 mm. Son hipótesis sujetas a corpus y aprobación; no límites contractuales,
+tolerancias ni requisitos de exactitud. Los rangos específicos por categoría,
+la precisión numérica y las tolerancias permanecen abiertos. Detalle y
+condiciones de validación en docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6.
+
 La matriz define pruebas y resultados esperados, pero no afirma que estén
 implementados o ejecutados. BIM-0 solo podrá cerrarse tras validar los contratos,
 construir y ejecutar el corpus, revisar los resultados y resolver los riesgos
