@@ -2,8 +2,8 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes del commit documental de
-> v1.2: `main` = `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (`docs: actualizar
-> arquitectura BIM v1.1 y cierre de F6.5.1.2 [skip ci]`; sincronizada con
+> v1.3: `main` = `c64a9a6605b2e9bdfa92a4c001cac221b2d10aa3` (`docs: corregir
+> contrato de componentes paramétricos BIM v1.2 [skip ci]`; sincronizada con
 > `origin/main`; F6.5.1.2 `b7d7526` con documental `69ee2bf` e implementación
 > F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental
 > `cec2521`). F0–F5.2.3 cerradas; F5.4
@@ -27,9 +27,9 @@
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Propuesta BIM v1.2** (solo documentación, sin implementación) en
-> `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
-> `docs/PROJECT_STATUS.md`.
+> **Propuesta BIM v1.3** (solo documentación, sin implementación; auditoría
+> D1–D11 con decisiones pendientes) en `docs/BIM_ARCHITECTURE_V1.md`. Detalle y
+> evidencias en `docs/PROJECT_STATUS.md`.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
 > commits, push, tags ni releases.
 >
@@ -846,11 +846,11 @@ una mano.
 > F6.6–F6.12 pendientes según dependencias. **Especificación gráfica
 > arquitectónica 2D** actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con
 > el diseño técnico de F6.5.1.1 en §8 (T1–T7) y F6.5.1.2 en §9. Base verificada
-> antes del commit documental v1.2: `main` =
-> `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (BIM v1.1 publicada; implementación
+> antes del commit documental v1.3: `main` =
+> `c64a9a6605b2e9bdfa92a4c001cac221b2d10aa3` (BIM v1.2 publicada; implementación
 > F6.5.1.2 `b7d7526`; implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
-> `docs/PROJECT_STATUS.md`; propuesta BIM v1.2 en
+> `docs/PROJECT_STATUS.md`; propuesta BIM v1.3 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial

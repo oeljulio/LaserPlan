@@ -670,11 +670,11 @@ compatible con AGP y Compose Compiler.
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
 ## Estado de fases reconocido (actualizado 2026-12-22)
-- **Estado vigente:** base verificada antes del commit documental de v1.2:
-  `main` = `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (`docs: actualizar
-  arquitectura BIM v1.1 y cierre de F6.5.1.2 [skip ci]`), sincronizada con
+- **Estado vigente:** base verificada antes del commit documental de v1.3:
+  `main` = `c64a9a6605b2e9bdfa92a4c001cac221b2d10aa3` (`docs: corregir contrato
+  de componentes paramétricos BIM v1.2 [skip ci]`), sincronizada con
   `origin/main`; este documento se actualiza en el commit documental posterior
-  de v1.2, también con `[skip ci]` (no probado por CI). La implementación de
+  de v1.3, también con `[skip ci]` (no probado por CI). La implementación de
   F6.5.1.2 es `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental
   de auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. F0–F5.2.3 cerradas; F5.4
   aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
@@ -697,9 +697,10 @@ compatible con AGP y Compose Compiler.
   2026-12-22). F6.5 no cerrada; resto de F6.5 y F6.6–F6.12 pendientes según
   dependencias, con **especificación gráfica arquitectónica 2D actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`** (F6.5.1.1 §8 con T1–T7 y F6.5.1.2 en
-  §9) y **propuesta de arquitectura BIM v1.2 en
+  §9) y **propuesta de arquitectura BIM v1.3 en
   `docs/BIM_ARCHITECTURE_V1.md`** (solo documentación, sin implementación ni
-  aprobación de fases; D1–D11 siguen pendientes). No se reabren fases cerradas.
+  aprobación de fases; auditoría D1–D11 con recomendaciones pendientes de
+  autorización expresa). No se reabren fases cerradas.
   Evidencia CI oficial de F6.3: run `50651701726` (`success`, commit
   `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de ZIP, SHA-256 y
   expiración en `docs/PROJECT_STATUS.md`. Las secciones fechadas y las
@@ -895,7 +896,7 @@ compatible con AGP y Compose Compiler.
   confirmada por el usuario); resto de F6.5 y F6.6–F6.12 sin iniciar**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
-  en `docs/PLAN_EDITOR_2D.md` §F6; propuesta BIM v1.2 (sin implementar) en
+  en `docs/PLAN_EDITOR_2D.md` §F6; propuesta BIM v1.3 (sin implementar) en
   `docs/BIM_ARCHITECTURE_V1.md`.
 
 ## Programa F6 — evolución CAD arquitectónica (decisión permanente, 2026-12-19)
@@ -1525,29 +1526,32 @@ compatible con AGP y Compose Compiler.
   2026-12-22), CI oficial y artefacto APK Debug verificados por metadatos;
   **F6.5.1.2 cerrada**. Resto de F6.5 y F6.6–F6.12 pendientes.
 
-## Arquitectura BIM v1.2 — propuesta documental (2026-12-22)
-- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.2) es una **propuesta de auditoría
-  y arquitectura**, no una implementación ni una autorización de fase. Define
-  modelo espacial único, vistas 2D/3D como derivaciones geométricas editables
-  mediante comandos comunes sobre el modelo central, relaciones BIM,
-  transacciones, geometría constructiva, persistencia v6/migraciones,
-  tecnologías candidatas, riesgos, fases BIM-0…8 y decisiones pendientes D1–D11
-  (D12 resuelta solo en documentación en v1.1).
-- **Componentes paramétricos inteligentes (contrato corregido en v1.2):** se
-  definen con datos declarativos y reglas de anfitrión (detección determinista,
-  compatibilidad, parámetros derivados de solo lectura) y capacidades cerradas
-  de operaciones BIM tipadas (p. ej. solicitar un hueco real en un muro) que
-  valida y ejecuta el núcleo BIM mediante transacción atómica, determinismo y
-  relaciones asociativas; prohibidos los scripts arbitrarios y la manipulación
-  directa de topología/geometría/modelo. No se aprueban tecnologías ni se cambia
-  el roadmap.
+## Arquitectura BIM v1.3 — auditoría y propuesta documental (2026-12-22)
+- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.3) es una **propuesta de auditoría
+  y arquitectura**, no una implementación ni una autorización de fase. Mantiene
+  el modelo espacial único, vistas 2D/3D como derivaciones geométricas editables
+  mediante comandos comunes, relaciones BIM, transacciones, geometría
+  constructiva, persistencia v6/migraciones, tecnologías candidatas, riesgos y
+  fases BIM-0…8.
+- **Auditoría D1–D11 (v1.3):** cada decisión incluye problema, alternativas,
+  recomendación, justificación, riesgos, dependencias y consecuencias sobre el
+  roadmap (§8.1–§8.11), con matriz de compatibilidad/orden crítico (§8.12) y
+  contraste externo preliminar (OpenGL ES, Filament/SceneView, Manifold, OCCT,
+  Room; §5.4/§10.3). **D1–D11 siguen pendientes de aprobación expresa; D12
+  resuelta solo en documentación en v1.1.** No se aprueban tecnologías, módulos,
+  dependencias ni cambios de roadmap; no se cambia el código.
+- **Componentes paramétricos inteligentes (contrato v1.2 mantenido):** datos
+  declarativos, reglas de anfitrión (detección determinista, compatibilidad,
+  derivados de solo lectura) y capacidades cerradas de operaciones BIM tipadas
+  (p. ej. solicitar un hueco real) validadas/ejecutadas por el núcleo BIM con
+  transacción atómica, determinismo y relaciones asociativas; prohibidos
+  scripts y manipulación directa de topología/geometría/modelo.
 - Sin cambios de código, dependencias, módulos, configuración ni workflows.
-  Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento. La
-  decisión D2 (relación con F6.6–F6.12) y el resto de decisiones de la tabla §8
-  siguen pendientes de aprobación expresa.
+  Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento. Las
+  decisiones de la tabla §8 siguen pendientes de aprobación expresa.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
-- docs/BIM_ARCHITECTURE_V1.md: propuesta de arquitectura BIM v1.2 (sin implementar).
+- docs/BIM_ARCHITECTURE_V1.md: propuesta de arquitectura BIM v1.3 (sin implementar).
 Actualizar ambos cuando corresponda.
