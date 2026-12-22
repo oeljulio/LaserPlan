@@ -173,7 +173,111 @@ y validación en fixtures no usados para ajustar el valor. No se fija ahora
 factor de seguridad, número de repeticiones ni umbral de error: se justificará
 con los resultados y la criticidad de cada operación.
 
-#### 2.4.6 Auditoría de valores heredados — no transferibles automáticamente
+#### 2.4.6 Estructura mínima de cada fixture
+
+Cada fixture versionado tendrá un registro legible y estable con, al menos:
+
+- Identificador único e inmutable; familia, escenario y versión del fixture.
+- Dominio/categoría BIM y operación evaluada; versión de reglas y configuración
+  del algoritmo/precisión.
+- Geometría de entrada en mm, IDs y relaciones topológicas explícitas; datum y
+  transformación aplicada (escala/traslación), sin inferir conectividad por
+  proximidad.
+- Límites de producto ejercitados (X/Y/Z, extensión, dimensión o resolución),
+  menor rasgo que debe preservarse y si está dentro/fuera del dominio.
+- Oráculo independiente: valor analítico, invariantes esperados o relación
+  metamórfica; indicar su método y precisión conocida.
+- Resultado esperado semántico/topológico, diagnósticos permitidos y
+  prohibidos, y condición de rechazo cuando corresponda.
+- Métricas observadas, clasificación del fallo y evidencia reproducible
+  (semilla, versiones, configuración y salida mínima necesaria).
+
+Los fixtures de frontera tendrán pares explícitos: valor exactamente en el
+límite, inmediatamente representable dentro y fuera del límite según el tipo
+numérico de entrada. No se codificará «inmediatamente» como epsilon geométrico:
+se registrará el valor decimal/Double concreto usado. Las entradas inválidas o
+fuera de rango deben probar rechazo sin mutación; no se recortan ni corrigen
+automáticamente.
+
+#### 2.4.7 Matriz de cobertura del dominio cuantitativo aprobado
+
+La campaña cubrirá cada magnitud por separado y combinaciones representativas.
+No se generará el producto cartesiano completo de todos los extremos: se
+usarán casos unitarios de frontera, pares de extremos y escenarios combinados
+seleccionados para detectar interacciones sin hacer el corpus inmanejable.
+
+1. **Extensión horizontal:** proyectos con extensión X e Y por separado y en
+   combinación, con span de hasta 2.000.000 mm por eje; comprobar igualdad en el
+   límite y rechazo determinista al excederlo.
+2. **Coordenadas locales X/Y:** puntos y geometrías próximos a -2.000.000 mm,
+   0 y +2.000.000 mm. Combinar coordenadas extremas con detalles locales de
+   1 mm y traslaciones equivalentes. No confundir la extensión (span) con la
+   posición del origen ni asumir que todo rectángulo de extensión máxima cabe
+   en cualquier traslación.
+3. **Dominio vertical:** cotas Z en -100.000 mm, datum y +500.000 mm; extensión
+   vertical de hasta 600.000 mm; probar extremos inclusivos, acumulación de
+   niveles y offsets, y rechazo fuera del intervalo. Distinguir cota absoluta
+   local y altura/extensión de un elemento.
+4. **Dimensión positiva mínima:** probar 1 mm en cada categoría/operación que
+   declare soporte; probar valores inferiores como entrada no conforme y
+   verificar rechazo/diagnóstico, nunca colapso silencioso. Los máximos siguen
+   limitados por sobre y rango semántico de cada categoría, que deberá
+   especificarse antes de implementar esa categoría.
+5. **Rasgo geométrico de 1 mm:** incluir separación, espesor, segmento,
+   abertura y detalle topológico de 1 mm solo donde la operación declare
+   soportarlo. Repetir en origen, coordenadas locales grandes y distintas
+   orientaciones. Un rasgo no soportado por una operación debe producir
+   incompatibilidad/diagnóstico explícito, no una garantía implícita.
+6. **Entrada manual:** verificar incremento habitual de 1 mm sin forzar
+   redondeo del valor almacenado; introducir y recuperar explícitamente
+   décimas (p. ej. 0,1 mm), incluidas secuencias de edición y presentación.
+7. **Importación/BLE:** usar fuentes sintéticas con resoluciones declaradas
+   distintas, valores decimales y metadatos presentes/ausentes. Comprobar
+   conservación exacta del valor recibido y de la resolución reportada; no
+   inferir exactitud, precisión instrumental ni resolución cuando la fuente no
+   las declara.
+8. **Magnitudes derivadas:** en geometrías analíticas simples, calcular
+   longitudes, áreas y volúmenes próximos a los extremos y con rasgos de 1 mm;
+   comparar error absoluto/relativo y finitud sin reutilizar tolerancias entre
+   unidades distintas.
+9. **Interacciones:** combinar de forma selectiva coordenadas grandes + rasgo
+   1 mm, Z extrema + acumulación de niveles, encuentros + baseOffset, huecos
+   cercanos a límites y permutación de entrada. Cada combinación tendrá un
+   propósito de diagnóstico declarado.
+
+La cobertura se reportará como matriz magnitud × operación × frontera ×
+transformación, con estados NO_CUBIERTO, EJECUTADO, APROBADO, FALLIDO o
+BLOQUEADO, acompañados de evidencia. APROBADO exige oráculo y criterios
+cuantitativos satisfechos; una prueba ausente, sin oráculo o solo visual no
+cuenta como aprobada.
+
+#### 2.4.8 Diseño de campaña y clasificación de fallos
+
+La ejecución se dividirá en campañas reproducibles:
+
+- **C0 — integridad del corpus:** IDs únicos, fixtures válidos, oráculos
+  independientes, metadatos completos y semillas reproducibles.
+- **C1 — fronteras de producto:** X/Y, span horizontal, Z, extensión vertical,
+  dimensión mínima y entradas dentro/en/fuera de límites.
+- **C2 — precisión y transformaciones:** escalas, traslaciones, marcos locales,
+  detalles de 1 mm y comparación de estrategias JTS.
+- **C3 — semántica geométrica:** conectividad explícita, bandas Z, encuentros,
+  huecos, procedencia, validez y fallback.
+- **C4 — estabilidad:** permutaciones, regeneración repetida, subdivisión de
+  bandas y plataformas/configuraciones soportadas.
+- **C5 — regresión y confirmación:** repetir todos los fallos históricos y
+  validar tolerancias candidatas en fixtures reservados que no participaron en
+  su ajuste.
+
+Cada fallo se clasificará antes de proponer una tolerancia: representación
+numérica; condicionamiento/coordenadas; algoritmo; precisión JTS; semántica o
+topología; fixture/oráculo defectuoso; o incumplimiento del dominio. Se
+registrarán entrada mínima reproducible, primera divergencia, impacto
+geométrico/topológico y si el fallo cambia al variar una sola dimensión. Una
+tolerancia no se utilizará para ocultar defectos algorítmicos, relaciones
+topológicas incorrectas o un oráculo inválido.
+
+#### 2.4.9 Auditoría de valores heredados — no transferibles automáticamente
 
 La implementación actual contiene, entre otros, estos valores:
 `VERTEX_IDENTITY_MM = 1.0`, `GEOMETRIC_EPSILON = 1e-6`,
@@ -472,6 +576,19 @@ y justificación. Los casos de regresión se conservarán.
 | NUM-05 | Valores a ambos lados de umbrales | Clasificación coherente |
 | NUM-06 | Permutar entrada | Geometría equivalente |
 | NUM-07 | Redondear presentación | Geometría interna inalterada |
+| DOM-01 | Extensión X/Y exactamente en 2.000.000 mm por eje | Aceptada; exceder el límite se rechaza sin recorte |
+| DOM-02 | Coordenadas locales en -2.000.000, 0 y +2.000.000 mm | Aceptadas en el dominio; fuera de rango se rechaza |
+| DOM-03 | Cotas Z en -100.000 y +500.000 mm | Límites inclusivos; fuera de rango se rechaza |
+| DOM-04 | Extensión vertical exactamente 600.000 mm | Aceptada; exceder el máximo se rechaza |
+| DOM-05 | Dimensión positiva de 1 mm | Aceptada solo por categorías/operaciones que la admitan |
+| DOM-06 | Dimensión positiva menor que 1 mm | Rechazo/diagnóstico explícito; sin colapso silencioso |
+| DOM-07 | Rasgo de 1 mm en origen y coordenadas locales extremas | Preservado donde se declare soporte; incompatibilidad explícita en otro caso |
+| DOM-08 | Entrada manual con paso habitual de 1 mm y valor 0,1 mm | Valor explícito conservado sin redondeo interno |
+| DOM-09 | Entrada importada/BLE con resolución declarada | Valor y metadato de resolución conservados; sin inferir exactitud |
+| DOM-10 | Entrada importada/BLE sin metadato de resolución | Valor conservado; resolución/exactitud permanecen desconocidas |
+| DOM-11 | Proyecto/elemento fuera del sobre XYZ o extensión | Rechazo determinista y sin mutación |
+| DOM-12 | Combinación de coordenada extrema y rasgo 1 mm | Error y topología dentro de criterios experimentales; sin pérdida del rasgo |
+| DOM-13 | Límites de proyecto y dimensiones de categoría | Validación independiente; no inferir máximos semánticos por categoría |
 | JOIN-01 | L/T/cruz/oblicuo | Unión válida, sin solapes no admitidos |
 | JOIN-02 | Tres o más muros concurrentes | Procedencia exacta por región |
 | JOIN-03 | Bases/coronaciones distintas | Bandas y perfiles activos correctos |
@@ -515,6 +632,14 @@ y se centralizarán; no se copiarán automáticamente tolerancias heredadas ni s
 fijarán cifras sin datos. Una tolerancia no se acepta sin unidad, finalidad,
 rango de validez, evidencia y regresiones.
 
+La matriz DOM-01–DOM-13 verifica los límites de producto aprobados; no los
+redefine ni autoriza a ampliarlos. La matriz NUM-01–NUM-07 y las familias
+JOIN/SRC/OPN/VAL/META verifican comportamiento numérico y geométrico. Un
+resultado DOM aprobado no implica que todas las operaciones BIM soporten un
+rasgo de 1 mm: esa garantía se registra por operación/categoría. Los casos
+DOM-05–DOM-07 deben identificar expresamente qué operaciones declaran soporte
+antes de poder marcarse APROBADO para esa garantía.
+
 ## 7. G0.6 — Separación de geometría, persistencia y Filament
 
 | Responsabilidad | Propietario |
@@ -543,11 +668,11 @@ incorporación requiere justificación y autorización separadas conforme D9.
 ## 8. Puerta de cierre BIM-0
 
 BIM-0 no se cierra por redactar este documento. Requiere revisar y aprobar los
-contratos G0.1–G0.6 aún propuestos; versionar el corpus; respaldar tolerancias
-con resultados experimentales; validar encuentros/procedencia; obtener
-resultados reproducibles de validez/fallback/transacciones; documentar
-Filament/persistencia; registrar riesgos y aportar evidencia de pruebas
-ejecutadas en la fase autorizada.
+contratos G0.1–G0.6 aún propuestos; versionar y ejecutar el corpus, incluida
+cobertura DOM-01–DOM-13; respaldar tolerancias con resultados experimentales;
+validar encuentros/procedencia; obtener resultados reproducibles de
+validez/fallback/transacciones; documentar Filament/persistencia; registrar
+riesgos y aportar evidencia de pruebas ejecutadas en la fase autorizada.
 
 ### 8.1 Pendientes explícitos
 
@@ -559,8 +684,12 @@ licencia y mediciones de Filament en Android.
 
 ## 9. Estado y límites
 
-- Solo están aprobadas aquí las dos decisiones de §1.1, además de D1–D11.
-- Los demás contratos son propuestas, no decisiones aprobadas por inferencia.
+- Están aprobadas las decisiones de §1.1 y el dominio cuantitativo de §2.6,
+  además de D1–D11.
+- El diseño del corpus y sus criterios son especificación documental; no
+  constituyen ejecución, resultados experimentales ni conformidad demostrada.
+- Los demás contratos técnicos siguen siendo propuestas, no decisiones
+  aprobadas por inferencia.
 - No se ha modificado código, Gradle, dependencias, módulos ni workflows.
 - No se han ejecutado pruebas, compilaciones, benchmarks ni validaciones físicas.
 - Esta especificación no autoriza implementación ni cierre de BIM-0.
