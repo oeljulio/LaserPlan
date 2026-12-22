@@ -3,6 +3,7 @@ package com.personal.laserplan.geometry.bim0
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
 import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryFactory
@@ -73,7 +74,7 @@ class Bim0PrecisionExperimentTest {
             val result = OverlayNGRobust.union(ordered)
             assertTrue(result.isValid, "permutation=$index")
             assertEquals(expected.area, result.area, AREA_TOLERANCE, "permutation=$index")
-            assertEquals(0.0, result.hausdorffDistance(expected), DISTANCE_TOLERANCE, "permutation=$index")
+            assertEquals(0.0, DiscreteHausdorffDistance.distance(result, expected), DISTANCE_TOLERANCE, "permutation=$index")
         }
     }
 
@@ -82,8 +83,8 @@ class Bim0PrecisionExperimentTest {
         val inputs = features()
         val oneMm = rectangle(0.2, 0.2, 1.2, 2.2)
         val subMm = rectangle(3.2, 0.2, 3.3, 2.2)
-        assertEquals(1.0, oneMm.envelope.width, DISTANCE_TOLERANCE)
-        assertEquals(0.1, subMm.envelope.width, DISTANCE_TOLERANCE)
+        assertEquals(1.0, oneMm.envelopeInternal.width, DISTANCE_TOLERANCE)
+        assertEquals(0.1, subMm.envelopeInternal.width, DISTANCE_TOLERANCE)
         assertEquals(2.2, OverlayNGRobust.union(inputs).area, AREA_TOLERANCE)
 
         GRID_MM.forEach { grid ->
@@ -94,7 +95,7 @@ class Bim0PrecisionExperimentTest {
             println(
                 "g0.1-feature gridMm=$grid areaMm2=${result.area} " +
                     "components=${result.numGeometries} valid=${result.isValid} " +
-                    "oneMmDistanceMm=$distanceToOneMmFeature subMmWidthMm=${subMm.envelope.width}"
+                    "oneMmDistanceMm=$distanceToOneMmFeature subMmWidthMm=${subMm.envelopeInternal.width}"
             )
             if (grid <= 0.1) {
                 assertTrue(distanceToOneMmFeature <= DISTANCE_TOLERANCE,
@@ -130,7 +131,7 @@ class Bim0PrecisionExperimentTest {
             Observation(
                 s.id, grid, strategy, frame, result.isValid, result.area,
                 kotlin.math.abs(result.area - s.reference.area),
-                result.hausdorffDistance(s.reference), result.numGeometries,
+                DiscreteHausdorffDistance.distance(result, s.reference), result.numGeometries,
                 holes(result), result.numPoints, (System.nanoTime() - start) / 1_000, null
             )
         } catch (failure: RuntimeException) {
