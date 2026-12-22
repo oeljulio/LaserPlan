@@ -52,7 +52,7 @@
 > **Decisiones aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D
 > editables sobre el mismo modelo; geometría independiente de Android, mm
 > internos y topología compartida), **D2 (congelar y absorber; F6.5 parcialmente
-> completada; mantener editor hasta paridad BIM-2)**, **D3 (formato BIM nativo
+> completada; editor heredado opcional y sin puerta de paridad BIM-2)**, **D3 (formato BIM nativo
 > desde cero, sin migración ni compatibilidad legacy; identificación de formato
 > y versión; persistencia offline con guardado atómico, recuperación, backups e
 > integridad; objetos paramétricos, parámetros, relaciones y versiones como
@@ -2398,8 +2398,9 @@ Gesto 2D o 3D / propiedades / edición de componente
 > confirmados se registran como `ChangeSet` con Undo/Redo, las previsualizaciones
 > son temporales y las derivaciones se identifican por revisión, descartando
 > resultados obsoletos. La migración es gradual: BIM-2 incorpora sesión
-> documental y edición 2D, BIM-4 incorpora edición 3D y el editor actual se
-> conserva hasta superar la puerta de paridad BIM-2, sin reescritura completa.
+> documental y edición 2D y BIM-4 incorpora edición 3D. El editor heredado no
+> es requisito de esas fases y puede retirarse o sustituirse cuando deje de ser
+> necesario; no se exige paridad funcional ni convivencia de dos modelos.
 > Los nombres/estructura concretos de sesión, `CommandDispatcher`, `ChangeSet`,
 > estados de vista, derivación/caché y migración son detalles técnicos
 > pendientes (propuestas no aprobadas).
@@ -2640,8 +2641,8 @@ retrasar los anteriores.
 > autoriza implementación/código/dependencias/Gradle). **D2 aprobada** congela
 > nuevas funcionalidades del modelo heredado y absorbe F6.6–F6.9 en BIM-5 y
 > F6.10–F6.12 en BIM-7 con las dependencias granulares de §6.2.1; F6.5 queda
-> parcialmente completada sin reabrir fases cerradas y el editor actual se
-> mantiene hasta superar la puerta de paridad BIM-2. **D3 aprobada** fija el
+> parcialmente completada sin reabrir fases cerradas; el editor heredado es
+> opcional y no existe puerta de paridad funcional BIM-2. **D3 aprobada** fija el
 > formato BIM nativo desde cero sin migración ni compatibilidad legacy; los
 > detalles técnicos concretos son propuestas no aprobadas (§4.8.2, §8.3).
 > **D4 aprobada** fija la posición vertical de huecos relativa a `zBase`
@@ -2782,16 +2783,17 @@ retrasar los anteriores.
    algoritmo de integridad, escritura y backups; §4.8.2). **No** se implementa
    cadena de migración legacy ni importador legacy en la carga nativa; el
    formato legacy `laserplan-plan` v5 permanece intacto en el editor legado.
-3. **Oráculo de paridad 2D:** `PlanProjectionParity` compara unión, recorte,
-   habitaciones, símbolos, cotas y áreas del motor actual frente al nuevo núcleo
-   sobre corpus/fixtures nativos representativos y casos sintéticos; los
-   desacuerdos se revisan como defectos de portado/paridad y no se toleran
-   silenciosamente. Una futura importación legacy independiente podrá aportar
-   corpus adicional cuando se diseñe y apruebe, sin acoplarse al formato nativo.
-4. **Capa de sesión con feature flag temporal:** el editor 2D puede consumir el
-   nuevo núcleo manteniendo acceso controlado al legado hasta completar paridad;
-   no se persiste el flag en el modelo ni se mezclan datos. Los proyectos
-   nativos y los legacy se almacenan/identifican por separado.
+3. **Comparación geométrica 2D de referencia:** el corpus BIM-0 y oráculos
+   independientes validan unión, recorte, habitaciones, símbolos, cotas y áreas
+   del nuevo núcleo; los datos del motor legado pueden utilizarse como evidencia
+   auxiliar para investigar diferencias, pero no constituyen una puerta de
+   paridad funcional ni condicionan la aceptación o retirada del editor antiguo.
+   Una futura importación legacy independiente podrá aportar corpus adicional
+   cuando se diseñe y apruebe, sin acoplarse al formato nativo.
+4. **Conexión de la sesión:** la vista 2D nueva consume directamente el núcleo
+   BIM mediante comandos comunes. No mantiene acceso editable al modelo legado,
+   no necesita un feature flag de retorno y no mezcla documentos legacy con el
+   formato nativo; los proyectos se identifican y almacenan por separado.
 5. **Persistencia nativa segura:** documento nativo inválido, corrupto,
    truncado, con integridad incorrecta, formato ajeno o versión no soportada →
    error sin tocar archivos ni proyecto activo; guardado nativo atómico con
@@ -2943,9 +2945,10 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   disciplina actual (mm, tolerancias explícitas, validación antes de publicar,
   JTS encapsulado) dentro de un núcleo escalable.
 - **Riesgos y mitigaciones.** Riesgo alto de fallo *big-bang*, regresiones de
-  paridad 2D y pérdida de datos. Mitigación: spikes BIM-0, oráculo de paridad 2D
-  con corpus/fixtures nativos, puerta medible BIM-2, feature flag, rollback y
-  archivos legacy intactos; formato BIM nativo con guardado atómico, integridad,
+  regresiones geométricas y pérdida de datos. Mitigación: spikes BIM-0, corpus
+  BIM-0 y oráculos geométricos independientes, aceptación BIM-2 por contratos
+  propios, pruebas por fase, rollback operativo y archivos legacy intactos;
+  formato BIM nativo con guardado atómico, integridad,
   recuperación y backups (D3); pruebas JVM de invariantes y concurrencia.
 - **Dependencias.** Ninguna como prerrequisito técnico: D1 es la decisión raíz
   aprobada. Su implementación se coordina con D2/D3/D7/D10/D11 (aprobadas en su
@@ -3820,7 +3823,7 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
 - **Riesgos y mitigaciones.** Regresión funcional en decenas de herramientas,
   pérdida de accesibilidad/i18n, coste de snapshots/derivación y concurrencia
   entre edición/render/autosave; mitigación (a concretar): puerta de paridad
-  BIM-2 con corpus y flujos críticos, feature flag, tests JVM/Robolectric/UI,
+  BIM-2 con corpus y contratos BIM propios, sin feature flag de retorno al legado, tests JVM/Robolectric/UI,
   pruebas de estrés de publicación atómica/descarte de revisión obsoleta,
   preservación de `ProjectTaskScheduler`/`ProjectWriteGuard` y de los contratos
   cerrados F5.2.3/F6.4.
@@ -4023,7 +4026,7 @@ implementación, código, dependencias ni cambios de Gradle.**
 | Decisión (estado) | Depende de | Compatibilidad con el conjunto recomendado | Conflicto/efecto si se elige otra alternativa |
 |---|---|---|---|
 | D1 (**aprobada**) | — (decisión raíz) | Núcleo espacial único; base de 2D/3D editables y offline | Evolución incremental acopla 3D al modelo 2D; 2D+3D separados rompe fuente única |
-| D2 (**aprobada**) | D1 | **Congelar y absorber:** detiene nuevas funcionalidades del legado; F6.6–F6.9→BIM-5 y F6.10–F6.12→BIM-7 con dependencias granulares; F6.5 parcialmente completada; editor actual hasta paridad BIM-2 | Completar F6 antes duplica entidades/migración; híbrido crea dos modelos/flujos (no aprobados) |
+| D2 (**aprobada**) | D1 | **Congelar y absorber:** detiene nuevas funcionalidades del legado; F6.6–F6.9→BIM-5 y F6.10–F6.12→BIM-7 con dependencias granulares; F6.5 parcialmente completada; editor heredado opcional, sin puerta de paridad BIM-2 | Completar F6 antes duplica entidades/migración; híbrido crea dos modelos/flujos (no aprobados) |
 | D3 (**aprobada**) | D1, D7, D11 (campos/relaciones a persistir) | **Formato BIM nativo propio desde cero**, sin migración ni compatibilidad legacy; identificación de formato/versión; guardado atómico offline, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones persistentes; geometría derivada reconstruible; importación legacy futura independiente. **Detalles técnicos concretos (nombre interno, esquema, serialización, integridad, escritura/backups) pendientes de aprobación** | Migrar `laserplan-plan` a v6: descartado por D3. SQLite añade dependencia/KSP sin benchmark/aprobación |
 | D4 (**aprobada**) | D1 | **Aprobada:** `sillHeightMm` relativo a `zBase` (incluye `baseOffsetMm`), puertas/pasos `Defined(0)`, ventanas con alféizar explícito, datos antiguos `UNSET`, validación de límites/compatibilidad por el núcleo BIM (rechazo de la operación o diagnóstico según el tipo de modificación), conservación relativa y revalidación al cambiar el muro, sin modificaciones geométricas silenciosas; detalles de implementación pendientes (incluido el tratamiento 3D de `UNSET`) | Valor por defecto inventa medidas; datum del nivel desacopla del `baseOffsetMm`; bloquear carga/importación rompe apertura de proyectos |
 | D5 (**aprobada**) | D1 | **Aprobada:** extensión vertical de espacios con `LevelHeight` derivada y `Unconnected(heightMm)` opcional; independencia vertical entre muros y espacios; diagnósticos no bloqueantes; ausencia de ajustes geométricos automáticos; detalles técnicos pendientes (plano base/fórmulas, diagnósticos, volumen) | Altura artificial duplica/diverge; recortar/estirar muros o espacios automáticamente es mutación silenciosa rechazada; sin volumen degrada 3D/listados |
