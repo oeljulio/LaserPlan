@@ -2,7 +2,6 @@ package com.personal.laserplan.bim.data
 
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.persistence.BimDocumentPersistence
-import com.personal.laserplan.geometry.persistence.PlanPersistenceException
 import com.personal.laserplan.project.ProjectStorage
 
 enum class BimDocumentSource { MAIN, BACKUP, EMPTY }

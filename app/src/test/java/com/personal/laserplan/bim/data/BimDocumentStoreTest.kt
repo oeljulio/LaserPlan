@@ -61,8 +61,8 @@ class BimDocumentStoreTest {
             assertThrows(BimDocumentStoreException::class.java) {
                 BimDocumentStore(storage).save(BimDocument.empty())
             }
-            assertArrayEquals(main, storage.read(BimDocumentStore.MAIN_FILE))
-            assertArrayEquals(backup, storage.read(BimDocumentStore.BACKUP_FILE))
+            assertArrayEquals(main, requireNotNull(storage.read(BimDocumentStore.MAIN_FILE)))
+            assertArrayEquals(backup, requireNotNull(storage.read(BimDocumentStore.BACKUP_FILE)))
         } finally { dir.deleteRecursively() }
     }
 }
