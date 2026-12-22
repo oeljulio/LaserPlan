@@ -1,14 +1,14 @@
 # LaserPlan — PROJECT STATUS
 
 ## Estado actual
-- **Rama oficial y sincronización:** estado vigente verificado antes de esta
-  corrección documental del estado de D11 (2026-12-22): `main` =
-  `f22b283d6d99cd0d6df3fa5c64fb85e42eb7dc8a` (`docs: formalizar KDoc BIM y
-  aclarar D12 [skip ci]`), sincronizada con `origin/main`; ese SHA corresponde a
-  la última publicación (**KDoc/D12**; antes precisión D11 en `745d4d1`, D10 en
-  `657b34a` y aclaración D10 en `524dee7`), con `[skip ci]` (`total_count = 0`
-  de workflows y sin APK); esta corrección documental (estado de aprobación de
-  D11) se publica en el commit posterior con `[skip ci]` (no probado por CI).
+- **Rama oficial y sincronización:** base main verificada antes de la
+  actualización documental BIM-0:
+  1922ee89429c0c760cb17c18de520d32ada6a90f
+  (docs: registrar aprobación de D11 y corregir su estado [skip ci]).
+  El commit base está publicado y su consulta de ejecuciones devuelve cero
+  workflows; no contiene compilación ni APK. La actualización BIM-0 se publica
+  exclusivamente como documentación en main con [skip ci]; no se presenta
+  como verificada por CI.
   **D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada expresamente
   por el usuario el 22/12/2026 y no pendiente de aprobación; los contratos y
   detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen pendientes de
@@ -4084,3 +4084,22 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - **CI oficial vigente (2026-12-21, `main`, F6.5.1.2):** commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, run `50915316938`, `success`, job `157170151331` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` y subida de artefacto en `success`; artefacto `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`, creado 2026-12-21T22:37:49Z, expiración 2027-01-04T22:37:48Z (metadatos verificados por API; APK no descargado/descomprimido en la actualización documental v1.1). Commit documental `69ee2bf`: run `50916402529` `success`, job `157173823130`, artefacto ID `17488316178`. Commits documentales BIM v1 `6d7014c`, v1.1 `7d8efdf`, v1.2 `c64a9a6`, v1.3 `96e81f4`, v1.4 `9a54034`, v1.5 `b341dcf`, v1.6 `d2da3d9`, v1.7 `1354674`, corrección documental v1.7 `2297856`, corrección documental v1.8 (D4) `f4a5063`, corrección documental v1.8 `338e92e`, BIM v1.9 (D5) `4ce3aae`, BIM v1.10 (D6) `dfe0d28`, ejemplos D6 `d14bb42` y precisión D7 `508bc3c` publicados con `[skip ci]`: `total_count = 0` de workflows y sin APK verificado para sus SHA. Las revisiones v1.6/v1.7 mantienen la arquitectura BIM como documentación sin implementación; las correcciones documentales de v1.7, v1.8 (D4, `f4a5063`/`338e92e`), v1.9 (D5 `4ce3aae`), v1.10 (D6 `dfe0d28`), ejemplos D6 `d14bb42`, precisión D7 `508bc3c` y esta corrección documental de v1.11 (D10) también usan `[skip ci]`, sin workflow ni APK para sus commits. **Validación física del usuario confirmada (constancia 2026-12-22); F6.5.1.2 cerrada.**
 - **CI oficial histórica (2026-12-21, `main`, F6.5.1.1):** commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (documental `cec2521`), run `50859480057`, `success`, job `156977188611` ("Build, tests and APK", 6m22s): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` (`BUILD SUCCESSFUL in 5m 29s`); artefacto `LaserPlan-debug` ID `17463114597`, ZIP 14.235.736 bytes, SHA-256 `0480a00a177e9a211050e87f11206d3ed76d3314f2216d22016e34c18aaf652e`, expiración 2027-01-04T17:41:53Z; APK descargado 14.978.893 bytes, SHA-256 `2b144e281fc4e8d286b9ccbf29f6ebc4beb6e4e8ef956d77d6edf8b7f67a56b3`, firma Android Debug v2 (certificado SHA-256 `85eef5d031f5a269bcc8a6f3ff8d8d5196bed4c710ef19201d67d9e125035b50`), 4 assets `assets/third_party/`. **Validación física del usuario confirmada; F6.5.1.1 cerrada.**
 - **CI oficial histórica (2026-12-20, `main`):** commit `837e2470487fb304c014456cd284545fa37cedf6`, run `50556242401`, `success`, job `155996178757` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`; artefacto `LaserPlan-debug` ID `17337168252`, ZIP 13.954.446 bytes, SHA-256 `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`, expiración 2027-01-03. F6.1 y F6.2 tienen validación física confirmada por el usuario; esta evidencia CI no es validación física.
+
+
+## BIM-0 — contratos geométricos y aceptación (2026-12-22)
+
+- **Estado:** definición documental en curso; BIM-0 no está cerrada y no hay
+  implementación de estos contratos.
+- **Decisiones aprobadas:** procedencia compartida por conjunto exacto de
+  wallId contribuyentes; tolerancias determinadas experimentalmente mediante
+  corpus reproducible, separadas por finalidad y magnitud.
+- **Especificación:** docs/BIM_0_GEOMETRY_CONTRACTS.md contiene G0.1–G0.6,
+  matriz de aceptación, pruebas metamórficas, estados de validez y puerta de
+  cierre. docs/BIM_ARCHITECTURE_V1.md §4.4, §6.2 y §8.11.1 enlaza el contrato.
+- **Pendiente:** validación de los contratos restantes, corpus de referencia,
+  valores numéricos experimentales, modelo de precisión JTS, estrategia de
+  coordenadas locales, semántica de diagnósticos, presupuestos de rendimiento
+  y viabilidad de integración Filament/persistencia.
+- **No realizado:** no se modificó código, Gradle, dependencias, módulos,
+  configuración ni workflows; no se ejecutaron pruebas ni compilaciones. La
+  matriz documental no equivale a resultados de pruebas.
