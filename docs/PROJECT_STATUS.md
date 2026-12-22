@@ -4101,26 +4101,23 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   rasgos próximos, ángulos, bandas Z, métricas, comparación de precisión JTS y
   criterio de selección de tolerancias. Audita los valores heredados y prohíbe
   transferirlos automáticamente. Es diseño, no ejecución ni resultados.
-- **Dominio numérico de producto v1 — alcance aprobado (2026-12-22):**
-  edificación residencial y comercial, incluidos edificios de varias plantas;
-  infraestructura territorial y GIS excluidos de v1. El alcance está aprobado,
-  pero no las cifras: límites XYZ, extensión total, dimensiones por elemento,
-  rasgo geométrico mínimo garantizado, dominio vertical y resolución de entrada
-  siguen pendientes de propuesta cuantitativa y validación experimental. Se
-  separan límites de producto, precisión numérica, tolerancias geométricas y
-  resolución de entrada. Detalle en
-  docs/BIM_0_GEOMETRY_CONTRACTS.md §2.5.
-- **Propuesta cuantitativa inicial (no aprobada):** se documentó en
-  docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6 un sobre candidato X/Y de ±2.000.000
-  mm, extensión horizontal de hasta 2.000.000 mm por eje, cotas Z de
-  -100.000 a +500.000 mm, rasgo mínimo objetivo de 1 mm y entrada manual
-  habitual de 1 mm con décimas explícitas. Son hipótesis de evaluación, no
-  límites contractuales ni tolerancias; requieren corpus, revisión y aprobación
-  expresa. Los rangos por categoría siguen pendientes.
-- **Pendiente:** validación de los contratos restantes, corpus de referencia,
-  valores numéricos experimentales, modelo de precisión JTS, estrategia de
-  coordenadas locales, semántica de diagnósticos, presupuestos de rendimiento
-  y viabilidad de integración Filament/persistencia.
+- **Dominio numérico de producto v1 — alcance y cifras aprobados
+  (2026-12-22):** edificación residencial y comercial, incluidos edificios de
+  varias plantas; infraestructura territorial y GIS excluidos de v1. Se
+  aprueban los límites de docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6: extensión
+  horizontal de hasta 2.000.000 mm por eje; coordenadas X/Y del marco local
+  entre -2.000.000 y +2.000.000 mm; elevación Z entre -100.000 y +500.000 mm;
+  extensión vertical total de hasta 600.000 mm; dimensión lineal positiva desde
+  1 mm; rasgo geométrico objetivo de 1 mm en operaciones/categorías que
+  declaren soporte; entrada manual habitual de 1 mm con valor explícito de
+  0,1 mm; e importación/BLE conservando valor y resolución de origen. La
+  aprobación no demuestra conformidad geométrica ni fija tolerancias; estas
+  siguen pendientes de calibración experimental. Detalle en §2.6.
+- **Pendiente:** ejecutar el corpus de referencia y validar conformidad con
+  los límites aprobados; calibrar tolerancias por finalidad; decidir el modelo
+  de precisión JTS y la estrategia de coordenadas locales; cerrar semántica de
+  diagnósticos, presupuestos de rendimiento y viabilidad de integración
+  Filament/persistencia.
 - **No realizado:** no se modificó código, Gradle, dependencias, módulos,
   configuración ni workflows; no se ejecutaron pruebas ni compilaciones. La
   matriz documental no equivale a resultados de pruebas.
