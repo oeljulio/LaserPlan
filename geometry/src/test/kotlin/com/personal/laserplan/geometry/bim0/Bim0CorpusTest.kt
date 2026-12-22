@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
  */
 class Bim0CorpusTest {
 
+    /** Validates stable identifiers, schema versions and required fixture metadata. */
     @Test
     fun fixtureIdsAreStableUniqueAndVersioned() {
         val fixtures = Bim0Corpus.fixtures
@@ -30,6 +31,7 @@ class Bim0CorpusTest {
         }
     }
 
+    /** Recomputes axis-aligned spans with exact decimal arithmetic as an independent oracle. */
     @Test
     fun everyDeclaredAnalyticalSpanMatchesItsFixtureCoordinates() {
         Bim0Corpus.fixtures.forEach { fixture ->
@@ -79,6 +81,7 @@ class Bim0CorpusTest {
         }
     }
 
+    /** Keeps non-finite numeric inputs explicit and separate from finite coordinates. */
     @Test
     fun nonFiniteInputsAreExplicitCorpusTokensNotCoordinates() {
         val fixture = fixture("NUM-01")
@@ -88,6 +91,7 @@ class Bim0CorpusTest {
         assertEquals(ExpectedDisposition.REJECT, fixture.expectedDisposition)
     }
 
+    /** Guards the approved inclusive project and coordinate boundaries in the fixture data. */
     @Test
     fun approvedDomainBoundariesAreDeclaredExactly() {
         assertEquals("2000000", fixture("DOM-01").expectedSpanXmm)
@@ -101,6 +105,7 @@ class Bim0CorpusTest {
         assertEquals("600000", fixture("DOM-04").expectedSpanZmm)
     }
 
+    /** Prevents a 1 mm target from being treated as universally supported without evidence. */
     @Test
     fun oneMillimetreFeatureCasesDeclareTheirSupportDependency() {
         listOf("DOM-05", "DOM-07", "DOM-12").forEach { id ->
@@ -110,6 +115,7 @@ class Bim0CorpusTest {
         }
     }
 
+    /** Distinguishes known source resolution from deliberately unknown resolution. */
     @Test
     fun sourceResolutionIsNotInventedWhenUnknown() {
         val known = fixture("DOM-09")
@@ -120,6 +126,7 @@ class Bim0CorpusTest {
         assertTrue(unknown.rationale.contains("without inventing"))
     }
 
+    /** Verifies translation invariance using exact decimal fixture coordinates. */
     @Test
     fun translationMetamorphicFixturePreservesExactAxisSpans() {
         val fixture = fixture("META-01")
@@ -139,6 +146,7 @@ class Bim0CorpusTest {
         ))
     }
 
+    /** Ensures every fixture declares an expected classification and rationale. */
     @Test
     fun everyFixtureHasAnExplicitDisposition() {
         Bim0Corpus.fixtures.forEach { fixture ->
@@ -147,14 +155,17 @@ class Bim0CorpusTest {
         }
     }
 
+    /** Returns the unique fixture identified by its stable corpus ID. */
     private fun fixture(id: String): Bim0Fixture =
         Bim0Corpus.fixtures.single { it.id == id }
 
+    /** Computes an exact one-dimensional extent from decimal coordinate strings. */
     private fun span(values: List<String>): BigDecimal {
         val decimals = values.map(::decimal)
         return decimals.maxOrNull()!!.subtract(decimals.minOrNull()!!)
     }
 
+    /** Computes exact X/Y/Z extents for an independent fixture oracle. */
     private fun axisSpans(points: List<FixturePoint3Mm>): List<BigDecimal> =
         listOf(
             span(points.map { it.xMm }),
@@ -162,8 +173,10 @@ class Bim0CorpusTest {
             span(points.map { it.zMm })
         )
 
+    /** Parses a fixture decimal without binary floating-point conversion. */
     private fun decimal(value: String): BigDecimal = BigDecimal(value)
 
+    /** Compares decimal values numerically, ignoring irrelevant scale differences. */
     private fun assertDecimalEquals(expected: String, actual: BigDecimal, fixtureId: String) {
         assertEquals(0, decimal(expected).compareTo(actual), fixtureId)
     }
