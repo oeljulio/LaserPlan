@@ -90,7 +90,10 @@ configuración, pruebas ni workflows:
    espacial 3D es la fuente de verdad, sin modelos geométricos editables
    independientes para 2D y 3D; (2) ambas vistas editables: la planta crea y
    modifica elementos BIM y la 3D crea y modifica esos mismos elementos
-   directamente en el espacio tridimensional; (3) edición bidireccional sobre
+   directamente en el espacio tridimensional, con escenas y representaciones
+   geométricas derivadas de solo lectura y cambios reflejados al regenerar las
+   vistas desde la nueva revisión (sin edición directa de escenas ni
+   sincronización directa entre vistas); (3) edición bidireccional sobre
    los mismos identificadores, parámetros, relaciones y geometría, reflejándose
    los cambios de una vista en la otra; (4) comandos comunes: ambas vistas usan
    operaciones y validaciones del núcleo BIM y ninguna modifica directamente la
@@ -358,9 +361,10 @@ implementar código ni aprobar decisiones o tecnologías:
    la comprobación de GitHub Actions con `total_count = 0` y sin APK para ese
    SHA.
 2. **Modelo espacial único en `AGENTS.md`:** se establece inequívocamente el
-   modelo BIM espacial 3D como única fuente de verdad, con vistas 2D y 3D como
-   derivaciones geométricas editables mediante comandos comunes sobre el mismo
-   modelo; no se aprueba por ello ninguna fase ni se inicia implementación.
+   modelo BIM espacial 3D como única fuente de verdad, con escenas/representaciones
+  geométricas derivadas de solo lectura y vistas 2D/3D editables mediante
+  comandos comunes sobre el mismo modelo BIM central; no se aprueba por ello
+  ninguna fase ni se inicia implementación.
 3. **D7 — composición jerárquica vs anfitrión (§4.1, §4.3, §4.5, §4.8, §8.7,
    BIM-6 y Anexo A/B):** se distingue la **composición jerárquica** de
    componentes (definición ensamblada con piezas/subdefiniciones) de la
@@ -440,10 +444,13 @@ asociada, sin implementar código ni aprobar decisiones o tecnologías:
    solicitud la resuelve y aplica siempre el núcleo BIM mediante validación,
    transacción atómica y determinismo. Quedan prohibidos los scripts arbitrarios
    y la manipulación directa de topología, geometría o modelo por componentes.
-2. **Vistas 2D/3D (§4.1 y §4.6):** se explicita que las vistas son derivaciones
-   geométricas de solo lectura del modelo central, pero que **permiten edición**
-   mediante gestos/handles que emiten comandos comunes sobre el propio modelo;
-   la vista no muta su geometría derivada ni sirve de fuente de verdad.
+2. **Vistas 2D/3D (§4.1 y §4.6):** se explicita que las escenas y
+   representaciones geométricas derivadas son de solo lectura, mientras que las
+   vistas 2D/3D **permiten edición** mediante gestos/handles que emiten comandos
+   comunes sobre el modelo BIM central; los cambios se reflejan al regenerar
+   las vistas desde la nueva revisión y no existe edición directa de las
+   escenas ni sincronización directa entre vistas; la vista no muta su geometría
+   derivada ni sirve de fuente de verdad.
 3. **Coherencia, dependencias, ciclos, conflictos y actualización de componentes
    (§4.3, §4.5, §4.8 y §7.1):** se define el flujo puerta inteligente (detección
    de muro, compatibilidad, solicitud de hueco real, adaptación y relación
@@ -1018,14 +1025,17 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 1. **Un único modelo BIM espacial 3D (paramétrico, en milímetros) es la única
    fuente de verdad.** Su geometría reside en un núcleo independiente de Android
    (`:geometry` Kotlin/JVM puro, JTS encapsulado) con topología planar
-   compartida; las vistas 2D y 3D, los sólidos, las listas, las mediciones y la
+   compartida; las **escenas y representaciones geométricas derivadas** que
+   consumen las vistas 2D y 3D, los sólidos, las listas, las mediciones y la
    exportación son **derivaciones geométricas de solo lectura** de una revisión
-   inmutable: no son fuente de verdad y no se persisten. Las
-   vistas 2D y 3D **sí permiten editar** sobre el mismo modelo, pero solo
-   mediante gestos/handles que emiten comandos comunes sobre el modelo BIM
-   central; nunca mutan directamente su geometría derivada ni se sincronizan
-   entre sí. El modelo 2D legado no es ni puede ser una segunda fuente de verdad
-   del BIM.
+   inmutable: no son fuente de verdad y no se persisten. Las **vistas 2D y 3D
+   son editables** sobre el mismo modelo, pero solo mediante gestos/handles que
+   emiten comandos comunes que se validan y aplican sobre el modelo BIM central;
+   los cambios realizados en una vista se reflejan al **regenerar las vistas
+   desde la nueva revisión**. No existe edición directa de las escenas ni
+   sincronización directa entre vistas; las vistas nunca mutan su geometría
+   derivada ni el modelo. El modelo 2D legado no es ni puede ser una segunda
+   fuente de verdad del BIM.
 2. **Se edita mediante comandos de modelo**, no escribiendo en la vista ni
    sincronizando vistas entre sí. Toda edición es atómica, validada y reversible;
    el mismo comando produce el mismo cambio semántico venga de la vista 2D, de
@@ -1801,10 +1811,12 @@ duplicidad de entidades o geometría es una invariante de D7.
   **ambas son editables**: la planta crea y modifica elementos BIM y la vista
   3D crea y modifica esos mismos elementos directamente en el espacio
   tridimensional. Cada vista mantiene cámara, selección, herramientas y
-  configuración visual propios, sin duplicar el modelo. No existe
-  sincronización directa vista→vista; los cambios de una se reflejan en la otra
-  al recomputarse desde la misma revisión del modelo central y los mismos
-  identificadores, parámetros, relaciones y geometría.
+  configuración visual propios, sin duplicar el modelo. Las **escenas y
+  representaciones geométricas derivadas** son de solo lectura. Los cambios de
+  una vista se reflejan en la otra al **regenerar las vistas desde la nueva
+  revisión** del modelo central y los mismos identificadores, parámetros,
+  relaciones y geometría; **no existe edición directa de las escenas ni
+  sincronización directa entre vistas**.
 - **Comandos comunes y coherencia transaccional:** las dos vistas utilizan las
   operaciones y validaciones del núcleo BIM; ninguna modifica directamente la
   topología constructiva. La sesión es única con escritor serializado; las
@@ -1813,12 +1825,14 @@ duplicidad de entidades o geometría es una invariante de D7.
   ambas vistas vuelven a derivar, descartando resultados obsoletos.
 - **Aclaración de edición:** la escena geométrica de cada vista (planos,
   polígonos, líneas, triángulos, etiquetas, recortes) es una derivación de solo
-  lectura calculada por `:geometry`; ninguna vista muta esa escena ni el modelo.
-  Sin embargo, 2D y 3D **son editables**: gestos, snapping, handles, propiedades
-  y paneles traducen la intención a comandos comunes que se validan y aplican
-  sobre el modelo BIM central. La previsualización durante un gesto es local y
-  efímera; solo el commit del comando cambia el modelo y produce una nueva
-  revisión que ambas vistas vuelven a derivar.
+  lectura calculada por `:geometry`; ninguna vista muta directamente esa escena
+  ni el modelo. Sin embargo, las **vistas 2D y 3D son editables**: gestos,
+  snapping, handles, propiedades y paneles traducen la intención a comandos
+  comunes que se validan y aplican sobre el modelo BIM central. La
+  previsualización durante un gesto es local y efímera; solo el commit del
+  comando cambia el modelo y produce una nueva revisión desde la que ambas
+  vistas se regeneran. **No existe edición directa de las escenas ni
+  sincronización directa entre vistas.**
 
 **Flujo de edición (un único camino):**
 
@@ -2100,10 +2114,14 @@ Gesto 2D o 3D / propiedades / edición de componente
 ### 4.10 Concurrencia y ciclo de edición
 
 > **D10 aprobada (sesión única y vistas desacopladas):** un único documento BIM
-> espacial 3D es la fuente de verdad; ambas vistas editan los mismos
-> identificadores, parámetros, relaciones y geometría mediante comandos comunes
-> y validaciones del núcleo BIM. Cada vista mantiene cámara, selección,
-> herramientas y configuración visual propios sin duplicar el modelo. La sesión
+> espacial 3D es la fuente de verdad; las vistas 2D y 3D son editables mediante
+> comandos comunes y validaciones del núcleo BIM sobre los mismos
+> identificadores, parámetros, relaciones y geometría. Las escenas y
+> representaciones geométricas derivadas son de solo lectura; los cambios se
+> reflejan al regenerar las vistas desde la nueva revisión, sin edición directa
+> de las escenas ni sincronización directa entre vistas. Cada vista mantiene
+> cámara, selección, herramientas y configuración visual propios sin duplicar
+> el modelo. La sesión
 > es única con escritor serializado y comandos/transacciones; los cambios
 > confirmados se registran como `ChangeSet` con Undo/Redo, las previsualizaciones
 > son temporales y las derivaciones se identifican por revisión, descartando
@@ -2509,7 +2527,7 @@ justificación y verificación):**
 
 | Decisión | Estado y alcance aprobado |
 |---|---|
-| **D1** | **APROBADA.** El **modelo BIM espacial 3D** es la única fuente de verdad; todas las vistas (2D y 3D) editan el mismo modelo mediante comandos comunes y son derivaciones geométricas de solo lectura. La geometría es independiente de Android (`:geometry` puro), con unidades internas en milímetros y topología compartida. El modelo 2D legado es transitorio; su transición se rige por D2 aprobada. |
+| **D1** | **APROBADA.** El **modelo BIM espacial 3D** es la única fuente de verdad; las escenas y representaciones geométricas derivadas son de solo lectura, y las vistas 2D y 3D editan el mismo modelo mediante comandos comunes (los cambios se reflejan al regenerar las vistas desde la nueva revisión; sin edición directa de escenas ni sincronización directa entre vistas). La geometría es independiente de Android (`:geometry` puro), con unidades internas en milímetros y topología compartida. El modelo 2D legado es transitorio; su transición se rige por D2 aprobada. |
 | **D2** | **APROBADA (congelar y absorber).** Detener nuevas funcionalidades del modelo heredado según su alcance; absorber **F6.6–F6.9 en BIM-5** y **F6.10–F6.12 en BIM-7** con dependencias granulares (§6.2.1); **F6.5 queda parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas y no reabiertas; resto no implementado/congelado); mantener el editor/modelo actual hasta superar la puerta de paridad de **BIM-2**. La aprobación no inicia implementación ni modifica Gradle/código. |
 | **D3** | **APROBADA (formato BIM nativo desde cero).** Formato BIM nativo propio, sin migración ni compatibilidad legacy (`laserplan-plan` v1–v5 no se lee ni migra en la carga nativa); identificación de formato/versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; importación legacy futura independiente. **Los detalles técnicos concretos** (nombre/identificador interno, esquema de campos, serialización, algoritmo de integridad, estrategia de escritura/backups/recuperación) **son propuestas no aprobadas** (§4.8.2, §8.3). No inicia implementación ni modifica Gradle/código. |
 | **D4** | **APROBADA (posición vertical de huecos nativos).** `sillHeightMm` relativo a la base real del muro (`zBase = level.elevationMm + wall.baseOffsetMm`, incluyendo `baseOffsetMm`), no al datum del nivel; puertas y pasos con `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor como `UNSET` (sin inventar medidas, conservando apertura y símbolo 2D); validación de límites (`sillHeightMm` finito y `>= 0`, `heightMm > 0`, `sillHeightMm + heightMm <= zTop - zBase` con tolerancia geométrica explícita) y de compatibilidad por el núcleo BIM, que según el tipo de modificación rechaza la operación o emite un diagnóstico; conservación de la posición relativa y revalidación al cambiar el muro; sin modificaciones geométricas silenciosas. **Detalles de implementación pendientes** (representación/DTO/serialización, identificadores exactos de diagnóstico, UI guiada, tolerancia literal, criterio concreto de rechazo o diagnóstico, tratamiento/representación 3D de huecos `UNSET` y pruebas; §8.4). No inicia implementación ni modifica Gradle/código. |
@@ -2568,8 +2586,11 @@ particular:
 
 - **Estado:** **APROBADA (decisión arquitectónica).** Se aprueba el modelo BIM
   espacial 3D como única fuente de verdad, con geometría independiente de
-  Android, unidades internas en mm, topología compartida y vistas 2D/3D
-  derivadas y editables mediante comandos comunes sobre el mismo modelo. La
+  Android, unidades internas en mm, topología compartida, escenas/representaciones
+  geométricas derivadas de solo lectura y vistas 2D/3D editables mediante
+  comandos comunes sobre el mismo modelo BIM central (cambios reflejados al
+  regenerar las vistas desde la nueva revisión; sin edición directa de escenas
+  ni sincronización directa entre vistas). La
   aprobación no inicia implementación ni modifica Gradle; la transición del
   legado se rige por **D2 aprobada** (congelar y absorber; mantener editor
   actual hasta superar la puerta de paridad BIM-2).
@@ -3446,6 +3467,12 @@ particular:
   7. **Migración gradual:** BIM-2 incorpora sesión documental y edición 2D;
      BIM-4 incorpora edición 3D. Se conserva el editor actual hasta superar la
      puerta de paridad BIM-2. Sin reescritura completa.
+  - **Precisión de derivación y edición (sin cambiar el alcance aprobado):** las
+    escenas y representaciones geométricas derivadas son de solo lectura; las
+    vistas 2D/3D son editables mediante comandos comunes sobre el modelo BIM
+    central; los cambios se reflejan al regenerar las vistas desde la nueva
+    revisión; no existe edición directa de las escenas ni sincronización
+    directa entre vistas.
 - **Condición de alcance:** D10 no declara implementación de funcionalidades ni
   autorización de código, dependencias o Gradle; D1–D10 quedan aprobadas y D11
   continúa pendiente. Se conservan D1–D9 sin cambios.
@@ -3686,8 +3713,11 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
   ampliar los monolitos o reescribir el editor; un único documento BIM espacial
   3D es la fuente de verdad (sin modelos geométricos editables independientes
   2D/3D); ambas vistas son editables (planta y 3D crean/modifican los mismos
-  elementos BIM, incluida la edición 3D directa); edición bidireccional sobre
-  los mismos identificadores/parámetros/relaciones/geometría; comandos comunes
+  elementos BIM, incluida la edición 3D directa); las escenas y representaciones
+  geométricas derivadas son de solo lectura, los cambios se reflejan al
+  regenerar las vistas desde la nueva revisión y no existe edición directa de
+  las escenas ni sincronización directa entre vistas; edición bidireccional
+  sobre los mismos identificadores/parámetros/relaciones/geometría; comandos comunes
   y validaciones del núcleo BIM sin modificar directamente la topología
   constructiva; estados de vista desacoplados (cámara, selección, herramientas y
   configuración visual propios sin duplicar el modelo); coherencia transaccional
@@ -4247,8 +4277,9 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   real, adaptación y relación asociativa); coherencia de fuente única,
   conflictos, ciclos, persistencia/versionado, definición embebida
   ausente/corrupta *fail-closed*, actualización ante cambios de anfitrión,
-  capas ocultas/bloqueadas, Undo/Redo, vistas derivadas/editables y seguridad/
-  determinismo; D1–D11 pendientes sin aprobar tecnologías ni fases; ausencia de
+  capas ocultas/bloqueadas, Undo/Redo, escenas derivadas de solo lectura y
+  vistas editables por comandos comunes y seguridad/determinismo; D1–D11
+  pendientes sin aprobar tecnologías ni fases; ausencia de
   contradicciones con el contrato v1.1 y de declaración de implementación de
   código.
 - **Observaciones menores y tratamiento:**
@@ -4651,7 +4682,7 @@ sealed interface CommandResult {
 | Modelo/validación | Invariantes por entidad, referencias rotas, verticalidad, capas bloqueadas/ocultas, determinismo por orden de IDs |
 | Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
 | Geometría 3D | Volúmenes/superficies de muros con huecos, losas, pilares, cubiertas, escaleras; uniones con alturas distintas; fallback diagnosticado; límites de tolerancia |
-| Sesión, vistas y concurrencia (D10 aprobada; detalles técnicos pendientes) | Modelo central único y ausencia de modelos editables independientes 2D/3D; ambas vistas editables y edición bidireccional sobre mismos IDs/parámetros/relaciones/geometría; comandos comunes sin mutar topología; estados de vista desacoplados sin duplicar modelo; sesión única/escritor serializado/`ChangeSet`/Undo-Redo/previsualizaciones temporales/derivaciones por revisión y descarte de obsoletos; migración gradual BIM-2 (2D)/BIM-4 (3D) y puerta de paridad BIM-2 sin reescritura completa |
+| Sesión, vistas y concurrencia (D10 aprobada; detalles técnicos pendientes) | Modelo central único y ausencia de modelos editables independientes 2D/3D; escenas/representaciones geométricas derivadas de solo lectura; vistas 2D/3D editables mediante comandos comunes sobre el modelo BIM central y edición bidireccional sobre mismos IDs/parámetros/relaciones/geometría (cambios reflejados al regenerar las vistas desde la nueva revisión; sin edición directa de escenas ni sincronización directa entre vistas); comandos comunes sin mutar topología; estados de vista desacoplados sin duplicar modelo; sesión única/escritor serializado/`ChangeSet`/Undo-Redo/previsualizaciones temporales/derivaciones por revisión y descarte de obsoletos; migración gradual BIM-2 (2D)/BIM-4 (3D) y puerta de paridad BIM-2 sin reescritura completa |
 | Componentes (D7 aprobada; precisiones documentales) | Expresiones, unidades, ciclos, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión/cierre; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto; **separación nativos/componentes/piezas**: sin duplicidad de `Wall`/`Opening` ni geometría persistida duplicada; **capacidades cerradas v1**: solo `HOST_ATTACH` y `HOST_OPENING`; **evaluador acotado**: complejidad, profundidad DAG, operaciones, valores numéricos finitos/rango/unidades y recursos con rechazo *fail-closed*; **composición jerárquica**: DAG de `partSlots`, ciclos directos/indirectos, límites de profundidad/ancho/piezas (4/32/128 como propuestas pendientes de validación, no definitivas), pieza pura sin capacidades de anfitrión, hashes/cierre transitivo, pieza cambiada exige nueva versión del ensamblaje, actualización atómica/fallo, copia/borrado de ensamblaje; ausencia de scripts y de mutación directa de topología |
 | Verticalidad de huecos (D4 aprobada; detalles de implementación pendientes) | Origen de `sillHeightMm` desde `zBase = elevación del nivel + baseOffsetMm`; `Defined(0)` en puertas/pasos; alféizar explícito en ventanas; datos antiguos `UNSET` con 2D operativo y sin alféizar inventado (tratamiento 3D propuesto y pendiente); validación de límites/compatibilidad por el núcleo BIM con rechazo de la operación o diagnóstico según el tipo de modificación; cambio de `baseOffsetMm` desplaza muro y huecos juntos conservando posición relativa; cambio de altura/extensión/nivel conectado revalida sin modificaciones silenciosas; diagnóstico/rechazo concreto pendiente |
 | Primitivas gráficas 2D (D6 aprobada; detalles técnicos pendientes) | Separación de elementos BIM mediante persistencia diferenciada; edición 2D; sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; tipo/campos/DTO/serialización, estilos/capas, UI/leyenda/listados/exportación, mapeo legacy futuro y pruebas pendientes |
