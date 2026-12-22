@@ -151,6 +151,28 @@ class Bim0CorpusTest {
         assertEquals("500000.1", fixture("DOM-16B").points.single().zMm)
     }
 
+    /** Separates local coordinate validity from project extent on both horizontal axes. */
+    @Test
+    fun horizontalCoordinateAndExtentBoundariesAreIndependent() {
+        val translatedBoundary = fixture("DOM-20")
+        assertEquals(ExpectedDisposition.ACCEPT, translatedBoundary.expectedDisposition)
+        assertEquals("2000000", translatedBoundary.expectedSpanXmm)
+        assertEquals("2000000", translatedBoundary.expectedSpanYmm)
+
+        val individuallyInside = fixture("DOM-17")
+        assertEquals(ExpectedDisposition.REQUIRES_CATEGORY_CONTRACT, individuallyInside.expectedDisposition)
+        assertEquals("3999999.8", individuallyInside.expectedSpanXmm)
+        individuallyInside.points.forEach { point ->
+            assertTrue(decimal(point.xMm).abs() <= decimal("2000000"))
+        }
+
+        listOf("DOM-18", "DOM-19").forEach { id ->
+            assertEquals(ExpectedDisposition.REJECT, fixture(id).expectedDisposition, id)
+        }
+        assertEquals("-2000000.1", fixture("DOM-18").points.single().yMm)
+        assertEquals("2000000.1", fixture("DOM-19").expectedSpanYmm)
+    }
+
     /** Prevents a 1 mm target from being treated as universally supported without evidence. */
     @Test
     fun oneMillimetreFeatureCasesDeclareTheirSupportDependency() {
