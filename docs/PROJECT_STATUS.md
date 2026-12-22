@@ -4110,6 +4110,13 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   separan límites de producto, precisión numérica, tolerancias geométricas y
   resolución de entrada. Detalle en
   docs/BIM_0_GEOMETRY_CONTRACTS.md §2.5.
+- **Propuesta cuantitativa inicial (no aprobada):** se documentó en
+  docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6 un sobre candidato X/Y de ±2.000.000
+  mm, extensión horizontal de hasta 2.000.000 mm por eje, cotas Z de
+  -100.000 a +500.000 mm, rasgo mínimo objetivo de 1 mm y entrada manual
+  habitual de 1 mm con décimas explícitas. Son hipótesis de evaluación, no
+  límites contractuales ni tolerancias; requieren corpus, revisión y aprobación
+  expresa. Los rangos por categoría siguen pendientes.
 - **Pendiente:** validación de los contratos restantes, corpus de referencia,
   valores numéricos experimentales, modelo de precisión JTS, estrategia de
   coordenadas locales, semántica de diagnósticos, presupuestos de rendimiento
