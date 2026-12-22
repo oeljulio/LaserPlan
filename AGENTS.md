@@ -1829,3 +1829,15 @@ compatible con AGP y Compose Compiler.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
 - docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.11 (D1–D11 aprobadas en su alcance arquitectónico, D11 el 22/12/2026; contratos y detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 pendientes de validación y desarrollo por fases; la aprobación no autoriza implementación/código/dependencias/Gradle; KDoc obligatorio en código Kotlin BIM nuevo; D12 resuelta documentalmente; deuda KDoc heredada como tarea técnica independiente no bloqueante; sin implementar).
 Actualizar ambos cuando corresponda.
+
+
+## BIM — implementación inicial verificada (2026-12-22)
+
+- La rama `bim/first-wall-editor`, PR #2, contiene el primer vertical slice ejecutable del nuevo modelo BIM. Código verificado en SHA `013a712b1031d521a3d9571b0a6590f3a5c74557`; PR abierto, no fusionado; `main` intacta.
+- `:geometry` contiene un documento BIM inmutable en mm, revisiones, niveles, vértices identificados y muros verticales. La planta se deriva del eje y espesor del muro. `:app` ofrece creación, selección y edición de longitud/espesor/altura.
+- La creación desde un extremo existente permite al usuario tocar su marcador (radio de interacción de 24 dp) y reutilizar el ID topológico exacto. El radio es solo de selección en pantalla: no fusiona coordenadas ni introduce tolerancias/rejillas geométricas. No equivale todavía a un resolvedor general de encuentros L/T/cruz/oblicuos.
+- Se añade prueba del flujo ViewModel para conectividad explícita y protección contra overflow al recalcular el extremo de un muro.
+- **CI oficial:** run `51180575780` SUCCESS para el SHA anterior; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` correctos; `BUILD SUCCESSFUL in 3m 27s`. Artefacto `LaserPlan-debug` ID `17599311931`, 14.304.520 bytes, SHA-256 `d6624814ff2abacc01d1392acf308c7754f1e87fc99ade7d1e2ccf1aeb45c948`, expira 2027-01-05.
+- **Pendiente:** persistencia nativa D3, recuperación/backup del documento BIM, operaciones topológicas generales, huecos/espacios, derivación 3D y pruebas físicas de esta nueva versión.
+- **Inventario legacy:** `MainActivity` abre el editor BIM; los paquetes `editor` y `project` antiguos siguen en `app/src/main` y son usados por el harness de regresión `LegacyEditorTestActivity` y pruebas heredadas. No se ha eliminado ni aislado todavía ese código. Antes de retirarlo hay que migrar/retener deliberadamente el soporte de pruebas; tampoco se ha verificado todavía un APK Release minificado. No presentar el legado como eliminado o excluido del APK Debug.
+- Próxima prioridad: persistencia BIM nativa local, robusta y offline, y continuación de conectividad/topología desde comandos del núcleo. No añadir Room ni otra dependencia mientras el almacenamiento atómico existente pueda cubrir la necesidad sin acoplar `:geometry` a Android.

@@ -5306,3 +5306,12 @@ sealed interface CommandResult {
 | Vistas | Gestos 2D/3D → mismo comando, selección compartida, cancelación, accesibilidad/i18n, políticas de paneles/teclado |
 | Render Android | Pruebas de humo/instrumentadas y capturas/golden en dispositivo/emulador; medición de frame time/memoria en API 36 gama media Release; no sustituible por benchmark JVM |
 | Exportación | Determinismo y no mutación del modelo, estructura DXF/SVG/PDF, interoperabilidad manual documentada |
+
+
+## 12. Estado de implementación del núcleo BIM (2026-12-22)
+
+La rama `bim/first-wall-editor` (PR #2, abierto y sin fusionar) contiene un primer vertical slice, verificado por GitHub Actions en SHA `013a712b1031d521a3d9571b0a6590f3a5c74557`. Incluye documento inmutable con niveles, vértices topológicos y muros; proyección planimétrica derivada; editor Compose para crear, seleccionar y editar longitud, espesor y altura; y reutilización explícita de un vértice existente al tocar su marcador. El radio de 24 dp pertenece exclusivamente a la interacción de pantalla, no es una tolerancia geométrica ni fusiona coordenadas próximas.
+
+La implementación no declara cerradas BIM-1/BIM-2/BIM-3 ni resueltos los encuentros constructivos generales. Persistencia nativa D3, recuperación, backup, huecos, espacios, encuentros L/T/cruz/oblicuos completos y representación 3D continúan pendientes. El editor heredado sigue presente en el source set principal por el harness de regresión; la ruta inicial de `MainActivity` ya es BIM. La retirada/aislamiento del legado se abordará tras migrar deliberadamente su soporte de pruebas, sin conservarlo por inercia ni exigir paridad funcional.
+
+**Evidencia CI:** run `51180575780` SUCCESS para el SHA de código anterior; tareas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` correctas; artefacto `LaserPlan-debug` ID `17599311931`, digest `sha256:d6624814ff2abacc01d1392acf308c7754f1e87fc99ade7d1e2ccf1aeb45c948`. Esta evidencia no es validación física del APK.

@@ -4184,3 +4184,12 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - **Estado:** diseño documental; no hay implementación BIM geométrica ni
   conformidad demostrada. No se modificaron código, Gradle, dependencias,
   módulos ni workflows. No se inicia BIM-1/BIM-3 ni se integra Filament.
+
+
+## Nuevo núcleo BIM — estado de la rama de trabajo (2026-12-22)
+
+La primera rebanada funcional del editor BIM está publicada en la rama `bim/first-wall-editor`, PR #2 (abierto, sin fusionar), SHA de código `013a712b1031d521a3d9571b0a6590f3a5c74557`. Incluye documento inmutable con niveles/vértices/muros, planta derivada, creación/selección/edición de muros y conexión explícita al tocar un vértice existente. El radio de 24 dp es una tolerancia de interacción de pantalla y solo resuelve el ID exacto tocado; no fusiona geometría por proximidad ni aprueba una tolerancia geométrica.
+
+**CI oficial:** run `51180575780` SUCCESS para el SHA de código; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` correctos; `BUILD SUCCESSFUL in 3m 27s`. Artefacto `LaserPlan-debug` ID `17599311931`, 14.304.520 bytes, digest `sha256:d6624814ff2abacc01d1392acf308c7754f1e87fc99ade7d1e2ccf1aeb45c948`, expira 2027-01-05. Esta evidencia corresponde al SHA de código indicado, no al commit documental posterior.
+
+La persistencia BIM nativa, recuperación/backups, encuentros generales, huecos, espacios y 3D siguen pendientes. El editor BIM es la entrada activa de `MainActivity`; los paquetes legacy `editor`/`project` permanecen en `app/src/main` porque el harness `LegacyEditorTestActivity` y pruebas heredadas los necesitan. No se afirma que el código antiguo esté eliminado ni excluido del APK Debug; la retirada requiere desacoplar deliberadamente el soporte de pruebas. No se ha validado todavía la variante Release minificada.
