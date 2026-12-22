@@ -12,7 +12,7 @@
 >
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes de esta corrección
-> documental de v1.11: `main` =
+> documental de v1.12: `main` =
 > `508bc3c1b9d566cfaed34f4d2557d642423c3e09` (`docs: precisar alcance D7 en
 > nativos, capacidades y evaluador acotado [skip ci]`; sincronizada con
 > `origin/main`; **precisión D7 publicada** con `[skip ci]`, `total_count = 0`
