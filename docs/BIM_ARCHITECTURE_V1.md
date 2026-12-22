@@ -137,8 +137,8 @@ configuración, pruebas ni workflows:
    previsualizaciones temporales y derivaciones identificadas por revisión con
    descarte de resultados obsoletos; (7) migración gradual: BIM-2 incorpora
    sesión documental y edición 2D, BIM-4 incorpora edición 3D, se conserva el
-   editor actual hasta superar la puerta de paridad BIM-2, sin reescritura
-   completa.
+   editor heredado opcional y temporal, sin puerta de paridad BIM-2, sin
+   reescritura completa.
 3. **Condición de alcance:** D10 es una decisión arquitectónica; no declara
    funcionalidades implementadas ni autoriza código, dependencias o Gradle.
    D1–D10 quedan aprobadas; D11 continúa pendiente en ese momento (estado
@@ -713,9 +713,9 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
    código, dependencias ni cambios de Gradle). D2 aprueba detener nuevas
    funcionalidades del modelo heredado y absorber F6.6–F6.9 en BIM-5 y
    F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 queda parcialmente
-   completada sin reabrir fases cerradas y el editor actual se mantiene hasta la
-   puerta de paridad BIM-2. La aprobación no inicia implementación ni modifica
-   Gradle/roadmap.
+   completada sin reabrir fases cerradas; el editor heredado no tiene obligación
+   de permanencia ni puerta de paridad BIM-2. La aprobación no inicia
+   implementación ni modifica Gradle/roadmap.
 8. **Principio de BIM de objetos paramétricos.** LaserPlan será principalmente
    un BIM de objetos paramétricos: las futuras entidades constructivas se
    diseñarán prioritariamente mediante parámetros, restricciones y reglas
@@ -826,8 +826,8 @@ vigentes y no reabre fases cerradas:
   suficientes para el futuro 3D. Con **D2 aprobada**, se detienen nuevas
   funcionalidades del modelo heredado; F6.6–F6.9 se absorben en BIM-5 y
   F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 queda parcialmente
-  completada (F6.5.1.1/F6.5.1.2 cerradas y no reabiertas) y el editor actual se
-  mantiene hasta superar la puerta de paridad BIM-2.
+  completada (F6.5.1.1/F6.5.1.2 cerradas y no reabiertas); el editor heredado
+  es opcional y solo se conserva por necesidad técnica u operativa demostrable.
 - El patrón de persistencia F6.1 (DTOs propios, versionado, validación
   fail-closed, escritura atómica, backups y biblioteca local, offline) y los
   contratos de RAW_UNION, acotación F4, niveles F6.2, capas/materiales F6.3,
@@ -2970,8 +2970,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   funcionalidades del modelo heredado según el alcance de D2; absorber
   **F6.6–F6.9 en BIM-5** y **F6.10–F6.12 en BIM-7** con dependencias granulares
   (§6.2.1); **F6.5 queda parcialmente completada**, sin reabrir fases cerradas;
-  y mantener el editor/modelo actual hasta superar la puerta de paridad de
-  **BIM-2**. No inicia implementación ni modifica código/Gradle.
+  y no exigir permanencia del editor/modelo heredado ni puerta de paridad
+  funcional en **BIM-2**. No inicia implementación ni modifica código/Gradle.
 - **Problema y hechos comprobados.** F6.5.1.1 y F6.5.1.2 están cerradas y
   validadas físicamente; el resto de F6.5 (alféizar, divisiones/correderas de
   ventana, etiquetas, listado de puertas/ventanas, `PASSAGE` en UI, etc.) y
@@ -3009,8 +3009,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   espaciales/paramétricas y con relaciones verticales; concentra el esfuerzo en
   el modelo único y, con D3 aprobada, evita arrastrar compatibilidad/migración
   legacy al formato BIM nativo. Conserva F6.5.1.1/F6.5.1.2 cerradas y los
-  contratos heredados, y mantiene el editor actual hasta que la paridad BIM-2
-  esté demostrada.
+  contratos heredados; no exige mantener el editor actual ni demostrar paridad
+  funcional BIM-2.
 - **Riesgos y mitigaciones.** Riesgo de expectativas incumplidas sobre F6.6–
   F6.12 y de documentación desincronizada. Mitigación: tabla de trazabilidad
   explícita F6.6–F6.12 → BIM-5/BIM-7 (§8.13 y §6.2.1); documentos de
@@ -3786,8 +3786,9 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
      previsualizaciones temporales y derivaciones identificadas por revisión,
      descartando resultados obsoletos.
   7. **Migración gradual:** BIM-2 incorpora sesión documental y edición 2D;
-     BIM-4 incorpora edición 3D. Se conserva el editor actual hasta superar la
-     puerta de paridad BIM-2. Sin reescritura completa.
+     BIM-4 incorpora edición 3D. El editor heredado puede retirarse o sustituirse
+     sin esperar paridad funcional; solo se conserva temporalmente por necesidad
+     técnica u operativa demostrable. Sin reescritura completa.
   - **Precisión de derivación y edición (sin cambiar el alcance aprobado):** las
     escenas y representaciones geométricas derivadas son de solo lectura; las
     vistas 2D/3D son editables mediante comandos comunes sobre el modelo BIM
@@ -3829,8 +3830,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   detalles técnicos pendientes. Los contratos cerrados F5.2.3/F6.4 de
   navegación, accesibilidad y edición se conservan como regresión obligatoria.
 - **Consecuencias sobre el roadmap.** BIM-2 incorpora sesión documental y
-  edición 2D con puerta de paridad; BIM-4 incorpora edición 3D; se conserva el
-  editor actual hasta superar la puerta de paridad BIM-2, sin reescritura
+  edición 2D aceptada por contratos BIM propios; BIM-4 incorpora edición 3D; el
+  editor heredado es opcional y temporal, sin puerta de paridad funcional, sin reescritura
   completa; no añade fases ni cambia la numeración BIM. No inicia implementación
   ni modifica Gradle/código/dependencias.
 
