@@ -370,6 +370,46 @@ internal object Bim0Corpus {
             rationale = "Translation preserves local dimensions and relative geometry."
         )
     )
+
+    /**
+     * Coverage inventory for scenarios whose production oracle is not yet approved.
+     * These entries describe required future acceptance cases; they are not executable
+     * geometry expectations and must not be interpreted as engine conformance.
+     */
+    val pendingCoverage: List<PendingCoverageCase> = listOf(
+        PendingCoverageCase("JOIN-01", PendingCoverageFamily.JOIN, "L-shaped wall intersection", "Resolve the shared physical junction without duplicate coincident wall volume.", "G0.2 banded encounter construction and validation sequence.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-02", PendingCoverageFamily.JOIN, "T-shaped wall intersection", "Preserve the actual junction connectivity and participating wall identities.", "G0.2 encounter semantics and junction ownership.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-03", PendingCoverageFamily.JOIN, "Cross-shaped wall intersection", "Represent one physical junction while retaining exact contributor attribution.", "G0.2 region construction and G0.3 boundary attribution representation.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-04", PendingCoverageFamily.JOIN, "Oblique wall intersection", "Resolve non-orthogonal connected walls without silently changing their input geometry.", "G0.2 oblique profile and intersection rules.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-05", PendingCoverageFamily.JOIN, "Three or more walls at one junction", "Retain the exact set of walls contributing to each resulting region.", "G0.2 multiway junction semantics; G0.3 representation of contributor sets.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-06", PendingCoverageFamily.JOIN, "Different wall heights and thicknesses", "Resolve only the geometrically active portions in each vertical band.", "G0.2 band partitioning and active-profile rules.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-07", PendingCoverageFamily.JOIN, "Different wall base elevations and offsets", "Use actual wall bases and crowns, including elevation and baseOffsetMm.", "G0.2 vertical-band inputs and boundary semantics.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("JOIN-08", PendingCoverageFamily.JOIN, "Nearby walls without a shared topological vertex", "Do not infer a connected junction from proximity alone.", "G0.2 connectivity preconditions and diagnostic policy.", CoverageReadiness.PENDING_CONTRACT),
+
+        PendingCoverageCase("SRC-01", PendingCoverageFamily.SOURCE, "Single-wall contribution to a derived region", "Record the exact wallId contributor set for the region.", "G0.3 approved attribution invariant; representation remains pending.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+        PendingCoverageCase("SRC-02", PendingCoverageFamily.SOURCE, "Region contributed by multiple walls", "Record all and only the wallIds that physically contribute.", "G0.3 approved attribution invariant; representation remains pending.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+        PendingCoverageCase("SRC-03", PendingCoverageFamily.SOURCE, "One wall contributing to multiple derived regions", "Preserve the wall identity across its derived regions without duplicating the BIM element.", "G0.3 approved attribution invariant; representation remains pending.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+        PendingCoverageCase("SRC-04", PendingCoverageFamily.SOURCE, "Shared region boundary between contributors", "Keep physical partitioning single while defining boundary attribution explicitly.", "G0.3 shared-boundary attribution policy is pending.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("SRC-05", PendingCoverageFamily.SOURCE, "Contributor attribution after input reordering", "Contributor identity and membership must not depend on input iteration order.", "G0.3 representation and determinism contract.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+
+        PendingCoverageCase("OPN-01", PendingCoverageFamily.OPENING, "Door and passage vertical placement", "Measure sill height from the actual host base zBase; door and passage sill is Defined(0).", "D4 vertical anchor is approved; encounter clipping and partition rules remain pending.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+        PendingCoverageCase("OPN-02", PendingCoverageFamily.OPENING, "Window with explicit sill height", "Measure the explicit sill height from the actual host base zBase.", "D4 vertical anchor is approved; encounter clipping and partition rules remain pending.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+        PendingCoverageCase("OPN-03", PendingCoverageFamily.OPENING, "Opening hosted by an elevated or offset wall", "Include host elevation and baseOffsetMm when deriving the real host base.", "D4 vertical anchor is approved; boundary and band interaction rules remain pending.", CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION),
+        PendingCoverageCase("OPN-04", PendingCoverageFamily.OPENING, "Opening near or coincident with a wall junction", "Preserve explicit opening dimensions and report unresolved conflicts without silent geometry changes.", "G0.2 encounter semantics and G0.4 diagnostic/transaction contracts.", CoverageReadiness.PENDING_CONTRACT),
+
+        PendingCoverageCase("VAL-01", PendingCoverageFamily.VALIDATION, "Closed and connected derived boundary", "Validate closure and connectivity where required by the derived geometry type.", "G0.4 validation scope and type-specific preconditions.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("VAL-02", PendingCoverageFamily.VALIDATION, "Degenerate edge or face", "Detect and classify non-degenerate geometry violations.", "G0.4 geometric validity predicates and diagnostics.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("VAL-03", PendingCoverageFamily.VALIDATION, "Self-intersection and boundary orientation", "Detect invalid intersections and inconsistent boundary orientation where applicable.", "G0.4 validation predicates and diagnostic taxonomy.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("VAL-04", PendingCoverageFamily.VALIDATION, "Finite positive solid volume", "Reject non-finite or non-positive volume when a solid is required.", "G0.4 solid validity scope and numerical policy.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("VAL-05", PendingCoverageFamily.VALIDATION, "Invalid interface or contributor provenance", "Detect inconsistent interfaces and provenance without rewriting source BIM elements.", "G0.3 attribution representation and G0.4 validation rules.", CoverageReadiness.PENDING_CONTRACT),
+        PendingCoverageCase("VAL-06", PendingCoverageFamily.VALIDATION, "Failure during derived-geometry publication", "A failed operation must not publish partial derived state or mutate source geometry.", "G0.4 transaction boundary and command precondition policy.", CoverageReadiness.PENDING_CONTRACT),
+
+        PendingCoverageCase("META-02", PendingCoverageFamily.METAMORPHIC, "Input point permutation", "Equivalent point orderings should preserve the same geometric result and diagnostics.", "Specification only; production equivalence oracle awaits G0.2/G0.4 contracts.", CoverageReadiness.SPECIFICATION_ONLY),
+        PendingCoverageCase("META-03", PendingCoverageFamily.METAMORPHIC, "Equivalent wall input ordering", "Permuting independent wall inputs should not alter derived geometry or contributor sets.", "Specification only; G0.2/G0.3 determinism contracts remain incomplete.", CoverageReadiness.SPECIFICATION_ONLY),
+        PendingCoverageCase("META-04", PendingCoverageFamily.METAMORPHIC, "Rigid translation within the approved envelope", "Translation should preserve relative geometry and contributor identity while remaining in-domain.", "Specification only; requires geometric and provenance oracles beyond META-01 span checks.", CoverageReadiness.SPECIFICATION_ONLY),
+        PendingCoverageCase("META-05", PendingCoverageFamily.METAMORPHIC, "Vertical translation of host and hosted opening", "Translating host and opening together should preserve their relative vertical placement.", "Specification only; D4 anchor is approved but full derived-geometry oracle is pending.", CoverageReadiness.SPECIFICATION_ONLY),
+        PendingCoverageCase("META-06", PendingCoverageFamily.METAMORPHIC, "Uniform scale where category support is declared", "Supported scaling should preserve the declared geometric relationships without assuming universal 1 mm support.", "Specification only; requires category-specific support and tolerance contracts.", CoverageReadiness.SPECIFICATION_ONLY)
+    )
 }
 
 /** A stable, versioned test case from the BIM-0 acceptance corpus. */
@@ -420,4 +460,30 @@ internal enum class ExpectedDisposition {
     DIAGNOSTIC_REQUIRED,
     REQUIRES_OPERATION_SUPPORT,
     REQUIRES_CATEGORY_CONTRACT
+}
+
+/** Declarative coverage entry awaiting its production oracle or representation contract. */
+internal data class PendingCoverageCase(
+    val id: String,
+    val family: PendingCoverageFamily,
+    val scenario: String,
+    val requiredInvariant: String,
+    val blockingContract: String,
+    val readiness: CoverageReadiness
+)
+
+/** Pending BIM-0 coverage families, kept separate from executable fixture families. */
+internal enum class PendingCoverageFamily {
+    JOIN,
+    SOURCE,
+    OPENING,
+    VALIDATION,
+    METAMORPHIC
+}
+
+/** Explicitly distinguishes approved requirements from unresolved specifications. */
+internal enum class CoverageReadiness {
+    PENDING_CONTRACT,
+    APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
+    SPECIFICATION_ONLY
 }
