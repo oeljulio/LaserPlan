@@ -24,7 +24,6 @@ import org.locationtech.jts.precision.GeometryPrecisionReducer
  * it is not a product geometry tolerance.
  */
 class Bim0PrecisionStressExperimentTest {
-    private val factory = GeometryFactory()
 
     @Test
     fun floatingRobustUnionMatchesIndependentRectangleSweepOracle() {
@@ -80,9 +79,9 @@ class Bim0PrecisionStressExperimentTest {
                 val documentInputs = scenario.rectangles.map { it.toGeometry(location.dx, location.dy) }
                 val documentReference = OverlayNGRobust.union(documentInputs)
 
-                FRAMES.forEach { frame ->
+                FRAMES.forEach frameLoop@{ frame ->
                     if (location.id == "ORIGIN" && frame == Frame.LOCAL_TEMPORARY) {
-                        return@forEach
+                        return@frameLoop
                     }
 
                     val toLocal = if (frame == Frame.LOCAL_TEMPORARY) {
@@ -97,13 +96,13 @@ class Bim0PrecisionStressExperimentTest {
                     }
                     val localInputs = documentInputs.map(toLocal::transform)
 
-                    Strategy.entries.forEach { strategy ->
+                    Strategy.entries.forEach strategyLoop@{ strategy ->
                         if (strategy == Strategy.FLOATING_ROBUST) {
                             val result = toDocument.transform(OverlayNGRobust.union(localInputs))
                             observations += report(
                                 location, scenario, frame, null, strategy, result, documentReference, 0L, null
                             )
-                            return@forEach
+                            return@strategyLoop
                         }
 
                         GRID_MM.forEach { grid ->
@@ -141,8 +140,8 @@ class Bim0PrecisionStressExperimentTest {
         }
 
         observations.forEach(::println)
-        // 5 scenarios × (origin/document + 2 translations × 2 frames) × 13 configurations.
-        assertEquals(195, observations.size)
+        // 5 scenarios × 5 location/frame combinations × 13 configurations.
+        assertEquals(325, observations.size)
     }
 
     private fun report(
@@ -183,13 +182,13 @@ class Bim0PrecisionStressExperimentTest {
             val y1 = minY.add(dy).toDouble()
             val x2 = maxX.add(dx).toDouble()
             val y2 = maxY.add(dy).toDouble()
-            val ring = factory.createLinearRing(
+            val ring = FACTORY.createLinearRing(
                 arrayOf(
                     Coordinate(x1, y1), Coordinate(x2, y1), Coordinate(x2, y2),
                     Coordinate(x1, y2), Coordinate(x1, y1)
                 )
             )
-            return factory.createPolygon(ring)
+            return FACTORY.createPolygon(ring)
         }
     }
 
@@ -241,6 +240,7 @@ class Bim0PrecisionStressExperimentTest {
 
     private companion object {
         val ZERO = BigDecimal.ZERO
+        val FACTORY = GeometryFactory()
         fun d(value: String) = BigDecimal(value)
 
         val SCENARIOS = listOf(
