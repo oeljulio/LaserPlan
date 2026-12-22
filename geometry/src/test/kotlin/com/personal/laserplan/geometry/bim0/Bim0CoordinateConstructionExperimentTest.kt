@@ -174,8 +174,10 @@ class Bim0CoordinateConstructionExperimentTest {
         assertEquals(1, lineResult.dimension, "edge tangency must preserve a line result")
         assertEquals(0.0, lineResult.area, AREA_ARITHMETIC_EPSILON)
         assertEquals(1.0, lineResult.length, AREA_ARITHMETIC_EPSILON)
-        assertEquals(1.0, lineResult.getCoordinate().x, AREA_ARITHMETIC_EPSILON)
-        assertEquals(1.0, lineResult.getCoordinate().y, AREA_ARITHMETIC_EPSILON)
+        assertEquals(1.0, lineResult.envelopeInternal.minX, AREA_ARITHMETIC_EPSILON)
+        assertEquals(2.0, lineResult.envelopeInternal.maxX, AREA_ARITHMETIC_EPSILON)
+        assertEquals(1.0, lineResult.envelopeInternal.minY, AREA_ARITHMETIC_EPSILON)
+        assertEquals(1.0, lineResult.envelopeInternal.maxY, AREA_ARITHMETIC_EPSILON)
 
         val pointResult = OverlayNGRobust.overlay(base, pointTangent, OverlayNG.INTERSECTION)
         assertTrue(pointResult.isValid, "point-tangent intersection must be valid")
