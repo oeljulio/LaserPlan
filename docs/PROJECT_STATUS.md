@@ -1,5 +1,42 @@
 # LaserPlan — PROJECT STATUS
 
+## BIM — primer editor funcional (PR #2; 2026-12-22)
+
+- **Estado:** primera rebanada de software en la rama `bim/first-wall-editor`,
+  PR #2 abierto y no fusionado. HEAD verificado:
+  `52e33c0ff5cfba61033a8d6ed41078717d663834`.
+- **Modelo:** `BimDocument` inmutable en Kotlin/JVM, con revisión, niveles,
+  vértices topológicos y muros. Las huellas 2D se derivan de eje y espesor; no
+  se persiste una segunda geometría de planta.
+- **Editor Android:** Compose permite crear muros, reutilizar la identidad de
+  un vértice existente cuando se toca, seleccionar muros y editar longitud,
+  espesor y altura. La altura es un parámetro del modelo aunque aún no exista
+  vista de sección/3D.
+- **Persistencia local:** formato nativo `laserplan-bim` schema 1; payload con
+  revisión, niveles, vértices y muros; hash SHA-256 sobre JSON canonicalizado.
+  Guardado automático serializado en segundo plano a
+  `filesDir/bim/model.bim`, con `model.bim.bak`, escritura atómica,
+  recuperación desde backup y rechazo de sobrescritura si todas las copias
+  existentes están dañadas. No lee ni migra `laserplan-plan` v1–v5.
+- **CI oficial:** GitHub Actions run `51184177164` (run #125), SHA
+  `52e33c0ff5cfba61033a8d6ed41078717d663834`, conclusión `success`.
+  Pasaron `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug`; build `BUILD SUCCESSFUL in 4m 34s`. Artefacto
+  `LaserPlan-debug` ID `17601227254`, 14.319.649 bytes,
+  `sha256:9161a9182d0dd8806856023ddf960ddfacbd84187aa9b52f2ae0f1d7082db4ec`,
+  expira 2027-01-05T22:21:53Z. No se ha confirmado todavía la instalación y
+  validación física de esta versión por el usuario.
+- **Límites actuales:** es una rebanada vertical funcional, no una plataforma
+  BIM profesional completa. Solo están modelados niveles, vértices y muros;
+  faltan huecos, espacios, losas, pilares, cubiertas, escaleras, componentes
+  paramétricos, primitivas 2D, cotas, vistas de sección/alzado/3D, Filament,
+  cámara con pan/zoom, biblioteca de proyectos, Undo/Redo, exportación y BLE.
+  No se debe declarar BIM-2 ni D3 cerradas por este trabajo.
+- **Siguiente trabajo:** robustecer interacción/cámara y pruebas de flujo real;
+  ampliar gradualmente entidades BIM conforme a BIM-0 y D11; añadir gestión de
+  documentos sin duplicar la fuente de verdad; integrar vistas y renderer solo
+  tras cumplir sus contratos y verificaciones.
+
 ## Estado actual
 - **Rama oficial y sincronización:** `main` contiene la especificación
   revisada G0.1–G0.6 (`9eeb3b8`, `56e5857`) y la actualización de este estado;

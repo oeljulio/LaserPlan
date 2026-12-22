@@ -1,8 +1,9 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.12, D1–D11 aprobadas en su alcance arquitectónico)
+# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.13, D1–D11 aprobadas en su alcance arquitectónico)
 
 > **Estado:** documento de auditoría, diseño y decisiones arquitectónicas;
-> **sin implementación**.
-> **Revisión v1.12:** 2026-12-22. Se mantiene D1–D11 y se precisa que construir
+> primera implementación incremental registrada en PR #2, sin representar una
+> entrega BIM completa ni cerrar fases.
+> **Revisión v1.13:** 2026-12-22. Se mantiene D1–D11 y se precisa que construir
 > el nuevo núcleo BIM no depende de conservar el editor heredado ni de alcanzar
 > paridad funcional con él. El editor legado puede retirarse o sustituirse cuando
 > deje de ser necesario; solo se conserva temporalmente una parte concreta si
@@ -107,6 +108,37 @@
 > etiquetan como tales. Las referencias a tecnologías externas son consultas
 > preliminares y **no** constituyen verificación de compatibilidad con este
 > proyecto.
+
+---
+
+## 0.1.4 Estado de la primera implementación incremental (2026-12-22)
+
+La rama de trabajo `bim/first-wall-editor` (PR #2, aún no fusionado) contiene
+la primera rebanada ejecutable del editor BIM. No modifica las decisiones D1–D11
+ni declara cerradas BIM-0, BIM-1, BIM-2 o D3.
+
+- `BimDocument` es un documento inmutable Kotlin/JVM con revisión, niveles,
+  vértices topológicos y muros. La planta se deriva del eje y espesor del muro.
+- La interfaz Compose crea, selecciona y modifica muros; las propiedades
+  longitud, espesor y altura se aplican al mismo documento.
+- La persistencia nativa incremental usa `laserplan-bim`, schema 1, JSON
+  canonicalizado y SHA-256; persiste los datos fuente (revisión, niveles,
+  vértices, muros e identidades), no las huellas derivadas. Se almacena offline
+  con escritura atómica, backup, recuperación y protección ante corrupción.
+- CI oficial run `51184177164`, SHA
+  `52e33c0ff5cfba61033a8d6ed41078717d663834`, `success`; pruebas de
+  geometría y aplicación, lint y APK Debug completados. Artefacto
+  `LaserPlan-debug` ID `17601227254`, SHA-256 del ZIP
+  `9161a9182d0dd8806856023ddf960ddfacbd84187aa9b52f2ae0f1d7082db4ec`.
+- No incluye aún huecos, espacios, otros elementos BIM, componentes
+  paramétricos, vistas 3D/Filament, sección/alzado, Undo/Redo, biblioteca de
+  proyectos, exportación ni BLE. La validación física de esta APK sigue
+  pendiente.
+
+Esta implementación es una entrega incremental de ingeniería, no una
+redefinición del alcance arquitectónico ni evidencia de conformidad geométrica
+completa. La aceptación de las siguientes fases debe seguir los contratos,
+corpus y puertas de validación BIM-0.
 
 ---
 
