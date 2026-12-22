@@ -1604,9 +1604,10 @@ constructiva con límites acotados:
     Z del conjunto de muros que comparten un vértice se divide en bandas por los
     valores ordenados de bases y extremos superiores, incluyendo `baseOffsetMm`.
     En cada banda se aplican los claims 2D de RAW_UNION **solo de los perfiles
-    2D activos** (muros activos en esa banda) y se extruye cada región
-    propietaria solo dentro de la banda; fuera de una banda un muro usa su
-    perfil propio completo. La política contempla encuentros **L, T, cruzados y
+    2D activos** (muros activos en esa banda) y se extruyen las celdas disjuntas
+    de la partición dentro de la banda; cada celda conserva su conjunto exacto
+    de wallId contribuyentes, sin propietario semántico exclusivo. Fuera de una
+    banda un muro usa su perfil propio completo. La política contempla encuentros **L, T, cruzados y
     oblicuos**, muros con **bases y alturas distintas**, `baseOffsetMm`,
     **terminaciones** (extremos libres) y **huecos próximos** a encuentros. El resultado es una partición de volumen sin solapes silenciosos y determinista. La procedencia de cada región derivada es **compartida**: conserva el conjunto exacto de todos los wallId que contribuyen a esa región, sin asignarle propietario exclusivo ni duplicar la geometría física. La atribución geométrica no determina el reparto administrativo de cantidades, que requiere una política de mediciones independiente. Contrato y aceptación: docs/BIM_0_GEOMETRY_CONTRACTS.md (G0.3). **BIM-0 debe validar
     estos casos** (numéricos y de estabilidad) antes de BIM-3: si una banda
@@ -3880,16 +3881,17 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   - **Encuentros 3D:** el rango Z de muros que comparten vértice se divide en
     **bandas Z** por bases y extremos superiores ordenados (incluyendo
     `baseOffsetMm`); en cada banda se aplican los claims de RAW_UNION de los
-    **perfiles 2D activos** de esa banda y se extruye cada región propietaria
-    dentro de la banda; fuera de una banda el muro conserva su perfil propio
-    completo. Contempla encuentros **L, T, cruzados y oblicuos**, distintas
-    **bases y alturas**, `baseOffsetMm`, **terminaciones** (extremos libres) y
-    **huecos próximos** a encuentros. La partición es sin solapes silenciosos,
-    atribuida por `wallId` y determinista por ID; ambigüedad/sliver/vacío no
-    resoluble o conflicto de hueco próximo produce diagnóstico y fallback
-    marcado, nunca una unión presentada como correcta. **BIM-0 debe validar
-    estos casos** (pruebas numéricas/de estabilidad) y fijar tolerancias y
-    política concreta de huecos próximos.
+    **perfiles 2D activos** y se extruyen las celdas disjuntas de la partición.
+    Cada celda conserva el conjunto exacto de `wallId` contribuyentes, sin
+    propietario semántico exclusivo; la unión física se contabiliza una sola
+    vez y el reparto de cantidades queda separado. Fuera de una banda el muro
+    conserva su perfil propio completo. Contempla encuentros **L, T, cruzados
+    y oblicuos**, distintas **bases y alturas**, `baseOffsetMm`,
+    **terminaciones** (extremos libres) y **huecos próximos** a encuentros.
+    Ambigüedad/sliver/vacío no resoluble o conflicto de hueco próximo produce
+    diagnóstico y fallback marcado, nunca una unión presentada como correcta.
+    **BIM-0 debe validar estos casos** y determinar tolerancias mediante el
+    corpus reproducible, además de concretar la política de huecos próximos.
   - **Límites geométricos precisos (sin «básico» ambiguo; detalle en §4.3/§4.4):**
     - **Espacio:** sólido cerrado por extrusión vertical de contorno planar
       simple (sin islas interiores ni puentes) entre `zBaseSpace` y `zTopSpace`
