@@ -2,17 +2,21 @@
 
 ## Estado actual
 - **Rama oficial y sincronización:** estado vigente verificado antes de esta
-  actualización documental KDoc/D12 (2026-12-22): `main` =
-  `745d4d12322a3a89198c25b64d946904bbe739e7` (`docs: precisar propuesta D11 de
-  geometría constructiva 3D [skip ci]`), sincronizada con `origin/main`; ese SHA
-  corresponde a la última publicación (**precisión D11**; antes D10 en `657b34a`
-  y aclaración D10 en `524dee7`), con `[skip ci]` (`total_count = 0` de
-  workflows y sin APK); esta actualización documental (KDoc/D12, sin nueva
-  decisión arquitectónica) se publica en el commit posterior con `[skip ci]`
-  (no probado por CI). **D1–D10 aprobadas; D11 pendiente con propuesta
-  precisada; D12 resuelta documentalmente (no es decisión arquitectónica ni se
-  reabre; deuda KDoc heredada como tarea técnica independiente no bloqueante
-  para BIM).**
+  corrección documental del estado de D11 (2026-12-22): `main` =
+  `f22b283d6d99cd0d6df3fa5c64fb85e42eb7dc8a` (`docs: formalizar KDoc BIM y
+  aclarar D12 [skip ci]`), sincronizada con `origin/main`; ese SHA corresponde a
+  la última publicación (**KDoc/D12**; antes precisión D11 en `745d4d1`, D10 en
+  `657b34a` y aclaración D10 en `524dee7`), con `[skip ci]` (`total_count = 0`
+  de workflows y sin APK); esta corrección documental (estado de aprobación de
+  D11) se publica en el commit posterior con `[skip ci]` (no probado por CI).
+  **D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada expresamente
+  por el usuario el 22/12/2026 y no pendiente de aprobación; los contratos y
+  detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen pendientes de
+  validación y desarrollo por fases; la aprobación no autoriza por sí misma
+  implementación, código, dependencias ni cambios de Gradle; D12 resuelta
+  documentalmente (no es decisión arquitectónica ni se reabre; deuda KDoc
+  heredada como tarea técnica independiente no bloqueante para BIM); KDoc
+  obligatorio para el nuevo código Kotlin BIM.**
   La implementación de F6.5.1.2 es el commit
   `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de
   auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. Sin tags ni releases.
@@ -89,9 +93,17 @@
   edición bidireccional; comandos comunes; estados desacoplados sin duplicar el
   modelo; coherencia transaccional con `ChangeSet`, Undo/Redo, previsualizaciones
   y derivaciones por revisión/descarte de obsoletos; migración gradual BIM-2
-  2D/BIM-4 3D sin reescritura completa; detalles técnicos pendientes). **Decisiones
-  pendientes (recomendaciones no aprobadas):** D11 (propuesta precisada el
-  2026-12-22, sin aprobación expresa). **D12:** resuelta documentalmente en v1.1;
+  2D/BIM-4 3D sin reescritura completa; detalles técnicos pendientes) y **D11**
+  (aprobada expresamente por el usuario el 22/12/2026 en su alcance
+  arquitectónico: alternativa 1 de geometría constructiva propia en Kotlin/JVM y
+  JTS 2D encapsulado, alcance BIM v1 con límites precisos, gradual
+  BIM-3/BIM-5/BIM-6 y encuentros 3D validados en BIM-0; contratos y detalles
+  técnicos no definidos pendientes de validación y desarrollo por fases).
+  **Decisiones pendientes:** no hay decisiones D1–D11 pendientes de aprobación;
+  los contratos y detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen
+  pendientes de validación y desarrollo por fases; la aprobación de D11 no
+  autoriza por sí misma implementación, código, dependencias ni cambios de
+  Gradle. **D12:** resuelta documentalmente en v1.1;
   no es decisión arquitectónica ni se reabre; la deuda KDoc heredada del código
   legado es una tarea técnica independiente no bloqueante para BIM. **Norma de
   ingeniería KDoc (no decisión):** obligatoria en el nuevo código Kotlin BIM
@@ -238,10 +250,12 @@
   cerradas; resto congelado por D2); F6.6–F6.9 absorbidas en BIM-5 y
   F6.10–F6.12 en BIM-7 con dependencias granulares (D2 aprobada, sin
   implementación); arquitectura `docs/BIM_ARCHITECTURE_V1.md` v1.11 con
-  D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas y D11 pendiente de aprobación
-  expresa con propuesta precisada (sin implementación ni cambios de
-  Gradle/código; detalles técnicos de D3/D4/D5/D6/D10 pendientes); F5.4
-  aplazada y
+  D1–D11 aprobadas en su alcance arquitectónico (D11 aprobada el 22/12/2026; no
+  pendiente de aprobación; contratos y detalles técnicos no definidos de
+  D3/D4/D5/D6/D10/D11 pendientes de validación y desarrollo por fases; sin
+  implementación ni cambios de Gradle/código; la aprobación de D11 no autoriza
+  por sí misma implementación, código, dependencias ni cambios de Gradle);
+  F5.4 aplazada y
   requisitos de una futura Release (firma definitiva, revalidación R8/JTS,
   revisión legal y APK Release firmado con validación física). No hay pendientes
   funcionales de F3, F4, F6.0, F6.1, F6.2, F6.3, F6.4, F6.5.1.1 ni F6.5.1.2.
@@ -291,7 +305,8 @@
      puerta de paridad BIM-2; sin reescritura completa.
 - **Condición de alcance:** D10 es una decisión arquitectónica; no declara
   funcionalidades implementadas ni autoriza código, dependencias o Gradle.
-  D1–D10 aprobadas; D11 pendiente. Se conservan D1–D9 sin cambios.
+  D1–D10 aprobadas en aquel momento; D11 pendiente entonces (aprobada después
+  el 22/12/2026). Se conservan D1–D9 sin cambios.
 - **Detalles técnicos propuestos (NO aprobados):** nombres/APIs/clases de
   sesión, `CommandDispatcher`, comandos, `ChangeSet`/historial y deltas,
   estados de vista y su persistencia/aislamiento, escenas/render,
@@ -300,15 +315,19 @@
   derivación asíncrona y descarte de obsoletos, extracción incremental del
   legado y feature flag, UI/comandos 2D/3D concretos, pruebas y rendimiento.
   Ninguno forma parte de la decisión aprobada ni debe presentarse como aprobado.
-- **Alcance preservado:** D11 sigue pendiente; D1/D2/D3/D4/D5/D6/D7/D8/D9/D10
+- **Alcance preservado (en aquel momento):** D11 seguía pendiente (registro
+  histórico; aprobada después el 22/12/2026); D1/D2/D3/D4/D5/D6/D7/D8/D9/D10
   aprobadas en su alcance arquitectónico; F6.5 parcialmente completada y
   F6.6–F6.12 absorbidas por D2 sin implementación; sin cambios de código,
   dependencias, módulos, workflows, tags ni releases. Publicación exclusivamente
   documental en `main` con `[skip ci]` y verificación posterior de ausencia de
   workflows/APK.
 
-### Precisión documental D11 — Propuesta de geometría constructiva 3D v1 (2026-12-22, solo documentación; sin implementación)
-- **Estado:** **D11 sigue pendiente de aprobación expresa.** Se precisa su
+### Precisión documental D11 — Propuesta de geometría constructiva 3D v1 (2026-12-22, registro histórico previo a la aprobación; solo documentación; sin implementación)
+- **Registro histórico:** esta sección conserva la precisión de D11 cuando aún
+  estaba pendiente de aprobación. **D11 fue aprobada después el 22/12/2026 (ver
+  «Registro de aprobación de D11»); su alcance aprobado es el aquí precisado.**
+- **Estado en el momento de esta precisión:** **D11 pendiente de aprobación expresa.** Se precisa su
   propuesta en `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.11, §0.1.1, §4.1,
   §4.3, §4.4, §6.2, §8.11, §8.12, §8.13) y se sincroniza en `AGENTS.md`,
   `docs/PLAN_EDITOR_2D.md` y este documento; **sin implementación, pruebas,
@@ -350,21 +369,24 @@
   pendiente/alero/espesor constantes; escalera = composición de peldaños y
   descanso prismáticos rectos, sin compensados/curvos ni caracol; sin booleanas
   3D generales; variantes y validaciones exactas pendientes de BIM-0/BIM-5.
-- **Alcance preservado:** D1–D10 aprobadas sin cambios; se respetan D2, D7, D8
-  y D9; D11 continúa pendiente de aprobación expresa; los detalles concretos no
-  definidos se mantienen identificados como pendientes; sin cambios de código,
+- **Alcance preservado (en aquel momento):** D1–D10 aprobadas sin cambios; se
+  respetan D2, D7, D8 y D9; D11 seguía pendiente de aprobación expresa
+  (aprobada después el 22/12/2026, ver «Registro de aprobación de D11»); los
+  detalles concretos no definidos se mantienen identificados como pendientes;
+  sin cambios de código,
   dependencias, módulos, workflows, tags ni releases y sin cambiar el roadmap
   más allá de aclarar el reparto gradual y la validación de casos en BIM-0.
 
 ### Norma de ingeniería KDoc y estado D12 (2026-12-22, solo documentación; sin implementación)
 - **Estado:** **norma de ingeniería/documentación de código, no una decisión
-  arquitectónica**. No modifica D1–D10 (aprobadas), D11 (pendiente con propuesta
-  precisada), D12 (resuelta documentalmente) ni el roadmap; sin cambios de
-  código, dependencias, Gradle, módulos, workflows ni APK. Estado vigente
-  verificado: `main` =
+  arquitectónica**. No modifica D1–D11 (aprobadas en su alcance arquitectónico;
+  D11 aprobada el 22/12/2026 con contratos y detalles técnicos pendientes), D12
+  (resuelta documentalmente) ni el roadmap; sin cambios de
+  código, dependencias, Gradle, módulos, workflows ni APK. Registro de la
+  actualización realizada con base `main` =
   `745d4d12322a3a89198c25b64d946904bbe739e7` (`docs: precisar propuesta D11 de
-  geometría constructiva 3D [skip ci]`), sincronizado con `origin/main`; esta
-  actualización documental se publica en el commit posterior con `[skip ci]`.
+  geometría constructiva 3D [skip ci]`), sincronizado con `origin/main`; estado
+  vigente posterior en «Registro de aprobación de D11».
 - **D12:** queda registrada como resuelta documentalmente (cierre documental de
   F6.5.1.2 y correcciones de estado, v1.1); no es una decisión arquitectónica
   ni se reabre. La deuda KDoc heredada del código legado (p. ej.
@@ -387,6 +409,31 @@
   código legado no se reescribe retroactivamente por esta norma. Detalle en
   `docs/BIM_ARCHITECTURE_V1.md` §0.1.2/§1.2 y `AGENTS.md` sección «Estándar de
   documentación de código (KDoc) — trayectoria BIM».
+
+### Registro de aprobación de D11 (2026-12-22, estado documental; sin implementación)
+- **Estado:** **D11 fue aprobada expresamente por el usuario el 22/12/2026 en su
+  alcance arquitectónico** (alternativa 1 precisada: geometría constructiva
+  propia en Kotlin/JVM y JTS 1.20.0 encapsulado solo para 2D; `Double`, mm
+  internos y tolerancias centralizadas; muros verticales, huecos, espacios,
+  losas, pilares, cubiertas y escaleras paramétricas; componentes declarativos
+  conforme a D7; gradual BIM-3/BIM-5/BIM-6; encuentros 3D con bandas Z y
+  perfiles 2D activos validados en BIM-0; sólidos cerrados/válidos con volumen
+  finito positivo, identidad por IDs BIM y fallback no válido para mediciones o
+  cálculos; límites geométricos precisos; sin `SolidKernel` abstracto,
+  OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni
+  interoperabilidad IFC, fuera de D11). **D1–D11 quedan aprobadas en su alcance
+  arquitectónico; no hay decisiones D pendientes de aprobación.** Los contratos
+  y detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen pendientes de
+  validación y desarrollo por fases; la aprobación no autoriza por sí misma
+  implementación, código, dependencias ni cambios de Gradle. D12 permanece
+  resuelta documentalmente y KDoc obligatorio para el nuevo código Kotlin BIM.
+- **Alcance material:** solo actualización documental del estado de D11; no
+  modifica su alcance ni D1–D10, ni código, Gradle, dependencias, módulos,
+  workflows ni APK. Base verificada: `main` =
+  `f22b283d6d99cd0d6df3fa5c64fb85e42eb7dc8a` (`docs: formalizar KDoc BIM y
+  aclarar D12 [skip ci]`), sincronizado con `origin/main`; publicación posterior
+  con `[skip ci]`. Los registros históricos previos a la aprobación se
+  conservan.
 
 ### Documentación D6 — Separación de primitivas gráficas 2D (2026-12-22, solo documentación; sin implementación)
 - **Estado:** **decisión arquitectónica D6 aprobada y documentada** en
@@ -3904,11 +3951,22 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   modelo; coherencia transaccional con `ChangeSet`, Undo/Redo, previsualizaciones
   y derivaciones por revisión; migración gradual BIM-2 2D/BIM-4 3D sin
   reescritura completa; detalles técnicos propuestos y no aprobados)**, D8
-  (Filament tras `SpatialRenderer`; SceneView no aprobado) y D9
-  (`:app`/`:geometry`; justificar módulos/dependencias nuevas). **Pendientes:**
-  D11 (propuesta precisada el 2026-12-22, sin aprobación expresa; ver sección
-  «Precisión documental D11»). Ninguna aprobación autoriza por sí sola cambios
-  de código,
+  (Filament tras `SpatialRenderer`; SceneView no aprobado), D9
+  (`:app`/`:geometry`; justificar módulos/dependencias nuevas) y **D11
+  (aprobada expresamente por el usuario el 22/12/2026 en su alcance
+  arquitectónico: alternativa 1 de geometría constructiva propia en Kotlin/JVM y
+  JTS 2D encapsulado; muros verticales, huecos, espacios, losas, pilares,
+  cubiertas y escaleras paramétricas; componentes declarativos D7; gradual
+  BIM-3/BIM-5/BIM-6; encuentros 3D con bandas Z y perfiles 2D activos validados
+  en BIM-0; sólidos cerrados/válidos con volumen finito positivo, identidad por
+  IDs BIM y fallback no válido para mediciones/cálculos; límites geométricos
+  precisos; sin `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general,
+  booleanas 3D generales, malla libre ni IFC; contratos y detalles técnicos no
+  definidos pendientes de validación y desarrollo por fases)**. **Decisiones
+  pendientes:** no hay decisiones D1–D11 pendientes de aprobación; los contratos
+  y detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen pendientes de
+  validación y desarrollo por fases. La aprobación de D11 no autoriza por sí
+  misma cambios de código,
   dependencias, Gradle, módulos, workflows, tags ni releases; la integración de
   Filament y cualquier dependencia/módulo nuevo requiere justificación y
   verificación previas.
@@ -3930,24 +3988,29 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   mapeo de la futura importación legacy independiente y pruebas. **Detalles
   técnicos propuestos no aprobados en D10:** APIs/clases, `ChangeSet`/historial,
   cola/concurrencia, caché/derivación, estados de vista, migración incremental
-  del legado y pruebas. **D11 (pendiente; propuesta precisada no aprobada):**
-  alternativa 1 (geometría constructiva propia Kotlin/JVM + JTS 2D encapsulado;
-  `Double`, mm y tolerancias centralizadas; sin `SolidKernel` abstracto,
+  del legado y pruebas. **D11 (aprobada en su alcance arquitectónico el
+  22/12/2026; no pendiente de aprobación):** alternativa 1 (geometría
+  constructiva propia Kotlin/JVM + JTS 2D encapsulado; `Double`, mm y
+  tolerancias centralizadas; sin `SolidKernel` abstracto,
   OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni
   IFC), alcance arquitectónico y gradual BIM-3/BIM-5/BIM-6, encuentros 3D con
   bandas Z/perfiles 2D activos validados en BIM-0, validez geométrica/IDs
   BIM/fallback no válido para mediciones o cálculos, y límites precisos de
-  espacios/losas/cubiertas/escaleras (detalle en la sección «Precisión
-  documental D11» y en `docs/BIM_ARCHITECTURE_V1.md` §8.11); sus contratos
-  concretos no definidos permanecen pendientes. **D12 (no es decisión
+  espacios/losas/cubiertas/escaleras (detalle en las secciones «Precisión
+  documental D11» —registro histórico— y «Registro de aprobación de D11», y en
+  `docs/BIM_ARCHITECTURE_V1.md` §8.11); sus contratos y detalles técnicos no
+  definidos siguen pendientes de validación y desarrollo por fases, y la
+  aprobación no autoriza por sí misma implementación, código, dependencias ni
+  cambios de Gradle. **D12 (no es decisión
   arquitectónica; resuelta documentalmente en v1.1, no se reabre):** cierre
   documental de F6.5.1.2 y correcciones de estado; la deuda KDoc heredada
   (`PlanDocumentDto` «esquema 4»/`PlanCodec.encode` «esquema v3») es una tarea
   técnica independiente no bloqueante para BIM; KDoc obligatorio en el nuevo
   código Kotlin BIM (ver §1.2 de BIM y sección «Norma de ingeniería KDoc y
-  estado D12»). D4, D5, D6 y D10 no están
+  estado D12»). D4, D5, D6, D10 y D11 no están
   pendientes de aprobación: están publicadas/aprobadas; solo quedan pendientes
-  sus detalles de implementación y la decisión D11.
+  sus contratos y detalles técnicos de implementación y validación/desarrollo
+  por fases.
   **Principio de BIM de objetos paramétricos:** futuras entidades constructivas
   mediante parámetros, restricciones y reglas declarativas; núcleo BIM
   controla/valida; los objetos no modifican directamente la topología.
