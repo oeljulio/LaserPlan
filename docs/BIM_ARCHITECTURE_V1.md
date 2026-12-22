@@ -130,11 +130,13 @@ ni declara cerradas BIM-0, BIM-1, BIM-2 o D3.
   canonicalizado y SHA-256; persiste los datos fuente (revisión, niveles,
   vértices, muros e identidades), no las huellas derivadas. Se almacena offline
   con escritura atómica, backup, recuperación y protección ante corrupción.
-- CI oficial run `51191681222`, SHA
-  `f26ac0d1f2354ac22fc438fc8637852e0a060ff5`, `success`; pruebas de
-  geometría y aplicación, lint y APK Debug completados. Artefacto
-  `LaserPlan-debug` ID `17602738409`, SHA-256 del ZIP
-  `8f5d5f6411ce88ef702bba3baff636e814868e22d649b17134c2f39a06fd6d42`.
+- CI oficial más reciente al cierre de esta sección: run #133
+  `51193037330`, SUCCESS para el código
+  `03694820e551ee1deb61b1e4db5fff44c5390066`; tareas `:geometry:test`,
+  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`
+  completadas. Artefacto `LaserPlan-debug` ID `17604822536`, SHA-256
+  `d961812254f5f29a8789824398a4c3419dc0d736ffa748920c3ee29951a6e05a`.
+  La CI no acredita validación física del APK ni build Release minificado.
 - No incluye aún huecos, espacios, otros elementos BIM, componentes
   paramétricos, vistas 3D/Filament, sección/alzado, Undo/Redo, biblioteca de
   proyectos, exportación ni BLE. La validación física de esta APK sigue
