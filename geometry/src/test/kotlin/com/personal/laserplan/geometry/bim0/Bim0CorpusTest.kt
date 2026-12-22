@@ -1,0 +1,157 @@
+package com.personal.laserplan.geometry.bim0
+
+import java.math.BigDecimal
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/**
+ * Structural and independent-oracle checks for the BIM-0 test corpus.
+ *
+ * These tests validate fixture integrity and exact decimal expectations only.
+ * They deliberately do not call or certify production geometry behaviour.
+ */
+class Bim0CorpusTest {
+
+    @Test
+    fun fixtureIdsAreStableUniqueAndVersioned() {
+        val fixtures = Bim0Corpus.fixtures
+
+        assertTrue(fixtures.isNotEmpty())
+        assertEquals(fixtures.size, fixtures.map { it.id }.toSet().size)
+
+        fixtures.forEach { fixture ->
+            assertTrue(FIXTURE_ID.matches(fixture.id), fixture.id)
+            assertEquals(Bim0Corpus.SCHEMA_VERSION, fixture.schemaVersion, fixture.id)
+            assertTrue(fixture.operation.isNotBlank(), fixture.id)
+            assertTrue(fixture.rationale.isNotBlank(), fixture.id)
+        }
+    }
+
+    @Test
+    fun everyDeclaredAnalyticalSpanMatchesItsFixtureCoordinates() {
+        Bim0Corpus.fixtures.forEach { fixture ->
+            if (fixture.points.isEmpty()) {
+                assertTrue(
+                    fixture.expectedSpanXmm == null &&
+                        fixture.expectedSpanYmm == null &&
+                        fixture.expectedSpanZmm == null,
+                    "Unexpected span oracle without points in ${fixture.id}"
+                )
+                return@forEach
+            }
+
+            fixture.expectedSpanXmm?.let {
+                assertDecimalEquals(it, span(fixture.points.map { point -> point.xMm }), fixture.id)
+            }
+            fixture.expectedSpanYmm?.let {
+                assertDecimalEquals(it, span(fixture.points.map { point -> point.yMm }), fixture.id)
+            }
+            fixture.expectedSpanZmm?.let {
+                assertDecimalEquals(it, span(fixture.points.map { point -> point.zMm }), fixture.id)
+            }
+        }
+    }
+
+    @Test
+    fun finiteCoordinateDeclarationsAreExactDecimals() {
+        Bim0Corpus.fixtures.flatMap { it.points }.forEach { point ->
+            listOf(point.xMm, point.yMm, point.zMm).forEach { value ->
+                BigDecimal(value)
+            }
+        }
+    }
+
+    @Test
+    fun nonFiniteInputsAreExplicitCorpusTokensNotCoordinates() {
+        val fixture = fixture("NUM-01")
+
+        assertEquals(listOf("NaN", "+Infinity", "-Infinity"), fixture.scalarInputs)
+        assertTrue(fixture.points.isEmpty())
+        assertEquals(ExpectedDisposition.REJECT, fixture.expectedDisposition)
+    }
+
+    @Test
+    fun approvedDomainBoundariesAreDeclaredExactly() {
+        assertEquals("2000000", fixture("DOM-01").expectedSpanXmm)
+        assertEquals("2000000", fixture("DOM-01").expectedSpanYmm)
+        assertEquals("-2000000", fixture("DOM-02").points.first().xMm)
+        assertEquals("2000000", fixture("DOM-02").points.last().xMm)
+        assertEquals("-100000", fixture("DOM-03").points.first().zMm)
+        assertEquals("500000", fixture("DOM-03").points.last().zMm)
+        assertEquals("600000", fixture("DOM-04").expectedSpanZmm)
+    }
+
+    @Test
+    fun oneMillimetreFeatureCasesDeclareTheirSupportDependency() {
+        listOf("DOM-05", "DOM-07", "DOM-12").forEach { id ->
+            val fixture = fixture(id)
+            assertEquals("1", fixture.minimumFeatureMm, id)
+            assertEquals(ExpectedDisposition.REQUIRES_OPERATION_SUPPORT, fixture.expectedDisposition, id)
+        }
+    }
+
+    @Test
+    fun sourceResolutionIsNotInventedWhenUnknown() {
+        val known = fixture("DOM-09")
+        val unknown = fixture("DOM-10")
+
+        assertEquals("0.1", known.sourceResolutionMm)
+        assertEquals(null, unknown.sourceResolutionMm)
+        assertTrue(unknown.rationale.contains("without inventing"))
+    }
+
+    @Test
+    fun translationMetamorphicFixturePreservesExactAxisSpans() {
+        val fixture = fixture("META-01")
+        val translation = assertNotNull(fixture.translationMm)
+        val originalSpans = axisSpans(fixture.points)
+        val translated = fixture.points.map { point ->
+            FixturePoint3Mm(
+                xMm = decimal(point.xMm).add(decimal(translation.xMm)).toPlainString(),
+                yMm = decimal(point.yMm).add(decimal(translation.yMm)).toPlainString(),
+                zMm = decimal(point.zMm).add(decimal(translation.zMm)).toPlainString()
+            )
+        }
+
+        assertEquals(originalSpans, axisSpans(translated))
+        assertEquals(listOf("1000000", "-1000000", "100000"), listOf(
+            translation.xMm, translation.yMm, translation.zMm
+        ))
+    }
+
+    @Test
+    fun everyFixtureHasAnExplicitDisposition() {
+        Bim0Corpus.fixtures.forEach { fixture ->
+            assertNotNull(fixture.expectedDisposition, fixture.id)
+            assertFalse(fixture.rationale.isBlank(), fixture.id)
+        }
+    }
+
+    private fun fixture(id: String): Bim0Fixture =
+        Bim0Corpus.fixtures.single { it.id == id }
+
+    private fun span(values: List<String>): BigDecimal {
+        val decimals = values.map(::decimal)
+        return decimals.maxOrNull()!!.subtract(decimals.minOrNull()!!)
+    }
+
+    private fun axisSpans(points: List<FixturePoint3Mm>): List<BigDecimal> =
+        listOf(
+            span(points.map { it.xMm }),
+            span(points.map { it.yMm }),
+            span(points.map { it.zMm })
+        )
+
+    private fun decimal(value: String): BigDecimal = BigDecimal(value)
+
+    private fun assertDecimalEquals(expected: String, actual: BigDecimal, fixtureId: String) {
+        assertEquals(0, decimal(expected).compareTo(actual), fixtureId)
+    }
+
+    private companion object {
+        val FIXTURE_ID = Regex("(NUM|DOM|META)-[0-9]{2}")
+    }
+}
