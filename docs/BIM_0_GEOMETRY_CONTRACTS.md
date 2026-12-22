@@ -12,15 +12,25 @@ arquitectónico. Este documento define G0.1–G0.6 antes de BIM-1/BIM-3.
    exacto de todos los wallId que contribuyen a esa región. La unión física se
    calcula una sola vez. La procedencia no asigna propiedad exclusiva ni
    determina el reparto de cantidades.
-2. **Tolerancias experimentales (G0.1/G0.5):** los valores se determinarán a
+2. **Dominio numérico de producto v1 (G0.1):** se aprueban expresamente los
+   límites y resoluciones de §2.6: extensión horizontal de hasta 2.000.000 mm
+   por eje; coordenadas X/Y del marco local entre -2.000.000 y +2.000.000 mm;
+   elevación Z entre -100.000 y +500.000 mm; extensión vertical total de hasta
+   600.000 mm; dimensión lineal positiva desde 1 mm; rasgo geométrico objetivo
+   de 1 mm en operaciones/categorías que declaren soporte; entrada manual con
+   incremento habitual de 1 mm y valor explícito de 0,1 mm; y conservación del
+   valor/resolución realmente suministrados por importación o BLE.
+3. **Tolerancias experimentales (G0.1/G0.5):** sus valores se determinarán a
    partir de un corpus reproducible que cubra escalas, magnitudes, casos límite
-   y estabilidad. No se adoptan valores numéricos provisionales arbitrarios.
+   y estabilidad. La aprobación del dominio no aprueba cifras de tolerancia,
+   rejillas JTS ni garantías geométricas aún no demostradas.
 
 ### 1.2 Propuestas para validación
 
-Los demás contratos son propuestas técnicas, no decisiones arquitectónicas
-aprobadas por inferencia. Nombres de diagnósticos, estructuras de datos, APIs,
-fórmulas internas y presupuestos concretos permanecen abiertos.
+Los contratos técnicos no aprobados siguen siendo propuestas. La aprobación
+del dominio cuantitativo de §2.6 no cierra BIM-0 ni aprueba tolerancias,
+precisión/rejilla JTS, rangos semánticos por categoría, estructuras de datos,
+APIs, fórmulas internas o presupuestos de rendimiento.
 
 ## 2. G0.1 — Contrato numérico
 
@@ -87,9 +97,9 @@ confundir los valores heredados del editor 2D con requisitos BIM.
 #### 2.4.2 Ejes de exploración
 
 1. **Escala geométrica:** familias geométricamente equivalentes escaladas
-   hacia arriba y abajo. El rango de escalas se determinará a partir de las
-   dimensiones admitidas por el producto y de los límites representables del
-   formato; no se inventa aquí un mínimo/máximo de proyecto.
+   hacia arriba y abajo, incluyendo los extremos aprobados de §2.6 y detalles
+   de 1 mm en posiciones representativas. El rango de pruebas debe cubrir el
+   dominio del producto y sus fronteras, no extrapolar límites no aprobados.
 2. **Traslación global:** repetir la misma geometría local en distintos
    desplazamientos XYZ, aumentando la relación entre magnitud de coordenadas
    globales y tamaño del detalle local. Medir desviación de distancias, áreas,
@@ -187,25 +197,26 @@ requiere que el corpus BIM la justifique de forma independiente.
 4. Fichas justificativas por familia de tolerancia.
 5. Lista de fallos no solucionables mediante tolerancias y propuesta de cambio
    algorítmico o de dominio.
-6. Propuesta de valores y configuración, claramente marcada para aprobación;
-   no modificar constantes de producción durante la campaña.
+6. Informe de resultados y propuesta de tolerancias/configuración para revisión
+   y aprobación; los límites de producto de §2.6 ya están aprobados y no se
+   reabren por los resultados, salvo una decisión expresa posterior. No
+   modificar constantes de producción durante la campaña.
 
 La campaña no se considera ejecutada por haber definido este protocolo. Sus
 resultados deben obtenerse en la fase técnica autorizada y revisarse antes de
 aprobar valores.
 
 
-### 2.5 Dominio numérico de producto v1 — alcance aprobado
+### 2.5 Dominio numérico de producto v1 — alcance y marco aprobado
 
 **Decisión de alcance aprobada expresamente (2026-12-22):** el dominio de
 producto BIM v1 comprende edificación residencial y comercial, incluidos
 edificios de varias plantas. Infraestructura territorial y sistemas GIS quedan
-fuera del alcance v1. Esta decisión delimita el tipo de proyecto que debe
-cubrir el contrato numérico; no fija por sí sola dimensiones máximas/mínimas ni
-valores de tolerancia.
-
-El dominio se concretará mediante límites independientes, que siguen
-**pendientes de propuesta cuantitativa, evidencia y aprobación**:
+fuera del alcance v1. Esta decisión delimita el tipo de proyecto que debe cubrir el contrato
+numérico. Los límites cuantitativos de producto se aprobaron expresamente el
+22/12/2026 y se recogen en §2.6. Su validación experimental y las tolerancias
+geométricas siguen siendo trabajo pendiente; la aprobación de límites no
+equivale a demostrar que cada operación preserve todos los rasgos.
 
 1. **Coordenadas globales XYZ:** intervalo admitido por eje y relación máxima
    entre magnitud de coordenada global y detalle local. Se distinguirán las
@@ -254,7 +265,8 @@ crear una segunda fuente de verdad.
 
 #### 2.5.2 Método para concretar los valores
 
-No se asignan cifras en esta revisión. La propuesta cuantitativa deberá:
+Los límites de producto ya están aprobados en §2.6. La validación experimental
+deberá:
 
 - contrastar requisitos reales de edificación residencial/comercial de varias
   plantas con las capacidades del formato nativo y las operaciones previstas;
@@ -273,18 +285,19 @@ No se asignan cifras en esta revisión. La propuesta cuantitativa deberá:
 Los valores existentes en el editor heredado (incluidos defaults de nivel y
 constantes geométricas) no son límites BIM aprobados ni deben trasladarse sin
 justificación. El protocolo §2.4 proporciona el método experimental; su
-ejecución y los resultados siguen pendientes. Hasta aprobar el dominio
-cuantitativo no se pueden cerrar las tolerancias G0.1 ni declarar cerrado
-BIM-0.
+ejecución y los resultados siguen pendientes. La aprobación del dominio cuantitativo no cierra las tolerancias G0.1 ni
+declara cerrado BIM-0.
 
 
-### 2.6 Propuesta cuantitativa inicial del dominio v1 — pendiente de aprobación
+### 2.6 Dominio cuantitativo de producto v1 — aprobado expresamente
 
-Esta propuesta traduce el alcance de §2.5 a un sobre numérico inicial para
-evaluación. **Ninguna cifra de esta sección está aprobada ni constituye todavía
-un límite contractual.** Son hipótesis de producto para construir fixtures,
-evaluar el condicionamiento numérico y recibir una decisión expresa. No son
-normas de edificación ni límites impuestos por el medidor láser.
+**Decisión aprobada expresamente por el usuario el 22/12/2026:** los valores de
+esta sección constituyen límites y objetivos contractuales del dominio de
+producto BIM v1. Se aplican al marco local del documento y al dominio de
+edificación residencial/comercial de §2.5. No son normas de edificación ni
+límites impuestos por el medidor láser. Su aprobación no afirma que las
+operaciones geométricas ya implementadas o futuras hayan demostrado cumplirlos;
+esa capacidad debe verificarse mediante el corpus G0.1/G0.5.
 
 | Magnitud | Propuesta candidata v1 | Motivo y cautela |
 |---|---:|---|
@@ -297,7 +310,7 @@ normas de edificación ni límites impuestos por el medidor láser.
 | Entrada manual | incremento habitual de 1 mm, admitiendo valor explícito con décimas de mm (0,1 mm) | Separar comodidad de entrada de la precisión interna. El valor almacenado no se redondeará por el paso visual. |
 | Entrada importada o BLE | conservar el valor y la resolución realmente suministrados por la fuente | No inventar precisión ni interpretar resolución como exactitud. La medición láser no limita el dominio geométrico del proyecto. |
 
-#### 2.6.1 Interpretación y límites de la propuesta
+#### 2.6.1 Interpretación y límites del dominio aprobado
 
 - Las coordenadas del marco local son distintas de la extensión del proyecto:
   un proyecto de 2 km no obliga a situar su origen en una esquina ni permite
@@ -309,11 +322,12 @@ normas de edificación ni límites impuestos por el medidor láser.
 - El intervalo Z propuesto es inclusivo para cotas de modelo, no una regla que
   fuerce a muros, espacios o niveles a compartir altura. Se mantiene la
   independencia vertical aprobada en D5.
-- El mínimo de 1 mm es una hipótesis de rasgo a preservar, no un epsilon,
-  tolerancia de coincidencia, precisión de JTS ni garantía de exactitud física.
-  Las tolerancias deben ser sensiblemente menores cuando el corpus demuestre
-  que la operación puede resolver ese rasgo; si no, habrá que revisar el
-  objetivo o el algoritmo antes de prometerlo.
+- El mínimo de 1 mm es el objetivo contractual de rasgo a preservar solo en
+  operaciones y categorías que declaren soporte. No es un epsilon, tolerancia
+  de coincidencia, precisión de JTS ni garantía de exactitud física. Las
+  tolerancias deben ser sensiblemente menores cuando el corpus demuestre que
+  la operación puede resolver ese rasgo; si no, esa operación/categoría se
+  declara incompatible con la garantía y no puede eliminarlo silenciosamente.
 - El máximo de un elemento no debe superar el sobre espacial admitido. Los
   rangos por categoría (muros, huecos, losas, pilares, cubiertas y escaleras)
   quedan por definir en sus contratos de fase, sin extrapolar un rango genérico
@@ -322,7 +336,7 @@ normas de edificación ni límites impuestos por el medidor láser.
   décimas. Se conserva el dato que cada dispositivo reporte y su metadato de
   resolución cuando esté disponible.
 
-#### 2.6.2 Validación requerida antes de aprobar
+#### 2.6.2 Verificación de conformidad posterior a la aprobación
 
 El corpus G0.1 debe incluir, como mínimo:
 
@@ -346,8 +360,10 @@ La evaluación debe producir una matriz de cobertura por magnitud y operación,
 con errores máximos observados, falsos positivos/negativos y fallos. Si una
 operación no preserva el rasgo de 1 mm en todo el sobre, se marca como no
 compatible con esa garantía; no se oculta elevando tolerancias o eliminando
-geometría. Solo tras revisar esos resultados se podrá aprobar, ajustar o
-rechazar cada cifra por separado.
+geometría. Los resultados pueden exigir ajustar algoritmos, restringir
+explícitamente las operaciones/categorías que declaran soporte o proponer una
+revisión formal del dominio; no modifican por sí solos las cifras aprobadas.
+Cualquier cambio del dominio requiere nueva aprobación expresa.
 
 ## 3. G0.2 — Encuentros 3D por bandas Z
 
