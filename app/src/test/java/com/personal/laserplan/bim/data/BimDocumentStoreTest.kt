@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.project.AtomicFileStorage
 import java.nio.file.Files
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -45,6 +46,23 @@ class BimDocumentStoreTest {
             storage.writeAtomic(BimDocumentStore.MAIN_FILE,"{bad".toByteArray())
             storage.writeAtomic(BimDocumentStore.BACKUP_FILE,"{also bad".toByteArray())
             assertThrows(BimDocumentStoreException::class.java) { BimDocumentStore(storage).load() }
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun refusesToOverwriteDamagedMainAndBackup() {
+        val dir=Files.createTempDirectory("laserplan-bim-preserve").toFile()
+        try {
+            val storage=AtomicFileStorage(dir)
+            val main = "{damaged-main".toByteArray()
+            val backup = "{damaged-backup".toByteArray()
+            storage.writeAtomic(BimDocumentStore.MAIN_FILE, main)
+            storage.writeAtomic(BimDocumentStore.BACKUP_FILE, backup)
+
+            assertThrows(BimDocumentStoreException::class.java) {
+                BimDocumentStore(storage).save(BimDocument.empty())
+            }
+            assertArrayEquals(main, storage.read(BimDocumentStore.MAIN_FILE))
+            assertArrayEquals(backup, storage.read(BimDocumentStore.BACKUP_FILE))
         } finally { dir.deleteRecursively() }
     }
 }

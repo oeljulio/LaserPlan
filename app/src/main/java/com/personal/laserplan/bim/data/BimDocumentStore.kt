@@ -43,14 +43,36 @@ class BimDocumentStore(private val storage: ProjectStorage) {
     @Synchronized fun save(document: BimDocument) {
         val encoded = BimDocumentPersistence.encode(document)
         BimDocumentPersistence.decode(encoded)
+
         val previous = storage.read(MAIN_FILE)
-        if (previous != null) {
-            val valid = try {
-                BimDocumentPersistence.decode(previous.toString(Charsets.UTF_8)); true
-            } catch (_: PlanPersistenceException) { false }
-            if (valid) storage.writeAtomic(BACKUP_FILE, previous)
+        val backup = storage.read(BACKUP_FILE)
+        val previousValid = previous?.let(::isValid)
+        val backupValid = backup?.let(::isValid)
+
+        // Nunca sustituir la única evidencia restante si todas las copias
+        // existentes están dañadas. La recuperación debe ser explícita.
+        if (previous != null && previousValid != true && backupValid != true) {
+            throw BimDocumentStoreException(
+                "No se puede guardar: el documento principal y su copia están dañados."
+            )
+        }
+        if (previous == null && backup != null && backupValid != true) {
+            throw BimDocumentStoreException(
+                "No se puede guardar: la única copia existente está dañada."
+            )
+        }
+
+        if (previous != null && previousValid == true) {
+            storage.writeAtomic(BACKUP_FILE, previous)
         }
         storage.writeAtomic(MAIN_FILE, encoded.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun isValid(bytes: ByteArray): Boolean = try {
+        BimDocumentPersistence.decode(bytes.toString(Charsets.UTF_8))
+        true
+    } catch (_: Exception) {
+        false
     }
 
     companion object {

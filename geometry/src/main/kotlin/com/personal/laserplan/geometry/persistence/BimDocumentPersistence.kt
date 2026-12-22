@@ -26,13 +26,13 @@ object BimDocumentPersistence {
     fun encode(document: BimDocument): String {
         val payload = linkedMapOf<String, Any?>(
             "revision" to document.revision,
-            "levels" to document.levels().sortedBy { it.id.value }.map {
+            "levels" to document.levels().map {
                 mapOf("id" to it.id.value, "name" to it.name, "elevationMm" to it.elevationMm)
             },
-            "vertices" to document.vertices().sortedBy { it.id.value }.map {
+            "vertices" to document.vertices().map {
                 mapOf("id" to it.id.value, "xMm" to it.position.xMm, "yMm" to it.position.yMm)
             },
-            "walls" to document.walls().sortedBy { it.id.value }.map {
+            "walls" to document.walls().map {
                 mapOf(
                     "id" to it.id.value,
                     "startVertexId" to it.startVertexId.value,
