@@ -2,12 +2,13 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes de esta corrección
-> documental de v1.10: `main` =
-> `4ce3aae181268e5def78ddfb472bd81620b561ca` (`docs: registrar decisión BIM D5
-> y actualizar estado v1.9 [skip ci]`; sincronizada con `origin/main`; **BIM
-> v1.9/D5 publicada** con `[skip ci]`, `total_count = 0` de workflows y sin
-> APK; BIM v1.8/D4 y su corrección en `f4a5063`/`338e92e`; F6.5.1.2 `b7d7526`
-> con documental `69ee2bf` e implementación F6.5.1.1
+> documental de v1.11: `main` =
+> `508bc3c1b9d566cfaed34f4d2557d642423c3e09` (`docs: precisar alcance D7 en
+> nativos, capacidades y evaluador acotado [skip ci]`; sincronizada con
+> `origin/main`; **precisión D7 publicada** con `[skip ci]`, `total_count = 0`
+> de workflows y sin APK; antes se publicaron BIM v1.10/D6 `dfe0d28`, ejemplos
+> D6 `d14bb42`, BIM v1.9/D5 `4ce3aae`; F6.5.1.2 `b7d7526` con documental
+> `69ee2bf` e implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
@@ -87,12 +88,31 @@
 > configurables pendientes de validación (BIM-0/BIM-6), no decisiones
 > definitivas. Se conservan la composición DAG, el control transaccional del
 > núcleo BIM, la seguridad offline y el versionado; sin implementación.
+> **D10 aprobada (sesión única y vistas desacopladas, 2026-12-22):** alternativa
+> 1 — arquitectura preparada para edición 2D/3D y crecimiento BIM frente a
+> ampliar los monolitos actuales o reescribir todo el editor: un único documento
+> BIM espacial 3D es la fuente de verdad (sin modelos geométricos editables
+> independientes 2D/3D); ambas vistas editables (planta y 3D crean/modifican los
+> mismos elementos BIM, con edición 3D directa); edición bidireccional sobre los
+> mismos identificadores, parámetros, relaciones y geometría; comandos comunes
+> y validaciones del núcleo BIM sin modificar directamente la topología
+> constructiva; estados de vista desacoplados (cámara, selección, herramientas y
+> configuración visual propios sin duplicar el modelo); coherencia transaccional
+> (sesión única, escritor serializado, comandos/transacciones, `ChangeSet`,
+> Undo/Redo, previsualizaciones temporales, derivaciones identificadas por
+> revisión y descarte de resultados obsoletos); y migración gradual (BIM-2
+> sesión documental + edición 2D; BIM-4 edición 3D; conservar el editor actual
+> hasta superar la puerta de paridad BIM-2; sin reescritura completa). Sin
+> implementación. **Detalles técnicos propuestos (no aprobados):** APIs/clases,
+> `ChangeSet`/historial, cola/concurrencia, caché/derivación, estados de vista,
+> migración incremental y pruebas. Decisión arquitectónica: no declara
+> funcionalidades implementadas ni autoriza código, dependencias o Gradle.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Arquitectura BIM v1.10** (solo documentación, sin implementación;
-> D1/D2/D3/D4/D5/D6/D7/D8/D9 aprobadas y D10/D11 pendientes; detalles técnicos
-> de D3/D4/D5/D6 pendientes) en
+> **Arquitectura BIM v1.11** (solo documentación, sin implementación;
+> D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas y D11 pendiente; detalles técnicos
+> de D3/D4/D5/D6/D10 pendientes) en
 > `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
 > `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
 > congelación y absorción del legado sin modificar código/Gradle.
@@ -939,13 +959,23 @@ una mano.
 > detalles técnicos propuestos y no aprobados (tipo/campos/DTO/serialización,
 > estilos/capas, UI/leyenda/listados/exportación, mapeo legacy futuro y
 > pruebas).
+> **D10 aprobada (sesión única y vistas desacopladas):** alternativa 1;
+> modelo central único sin modelos editables independientes 2D/3D; ambas vistas
+> editables y edición bidireccional; comandos comunes y validaciones del núcleo
+> BIM; estados de vista desacoplados sin duplicar el modelo; coherencia
+> transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por
+> revisión y descarte de obsoletos); migración gradual BIM-2 (2D)/BIM-4 (3D) y
+> puerta de paridad BIM-2 sin reescritura completa; detalles técnicos
+> propuestos y no aprobados (APIs/clases, `ChangeSet`/historial,
+> cola/concurrencia, caché/derivación, estados de vista, migración incremental
+> y pruebas).
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
 > (T1–T7) y F6.5.1.2 en §9. Base verificada antes de esta corrección documental
-> de v1.10: `main` = `4ce3aae181268e5def78ddfb472bd81620b561ca` (BIM v1.9/D5
+> de v1.11: `main` = `508bc3c1b9d566cfaed34f4d2557d642423c3e09` (precisión D7
 > publicada sin workflows ni APK; implementación F6.5.1.2 `b7d7526`;
 > implementación F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899`);
-> evidencia vigente en `docs/PROJECT_STATUS.md`; arquitectura BIM v1.10 en
+> evidencia vigente en `docs/PROJECT_STATUS.md`; arquitectura BIM v1.11 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
