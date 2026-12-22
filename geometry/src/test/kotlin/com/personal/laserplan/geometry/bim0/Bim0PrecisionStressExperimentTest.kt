@@ -85,12 +85,12 @@ class Bim0PrecisionStressExperimentTest {
                     }
 
                     val toLocal = if (frame == Frame.LOCAL_TEMPORARY) {
-                        AffineTransformation.translationInstance(-location.dx, -location.dy)
+                        AffineTransformation.translationInstance(-location.dx.toDouble(), -location.dy.toDouble())
                     } else {
                         AffineTransformation()
                     }
                     val toDocument = if (frame == Frame.LOCAL_TEMPORARY) {
-                        AffineTransformation.translationInstance(location.dx, location.dy)
+                        AffineTransformation.translationInstance(location.dx.toDouble(), location.dy.toDouble())
                     } else {
                         AffineTransformation()
                     }
