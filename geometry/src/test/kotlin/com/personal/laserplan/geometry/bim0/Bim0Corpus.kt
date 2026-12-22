@@ -285,8 +285,8 @@ internal object Bim0Corpus {
             expectedSpanXmm = "3999999.8",
             expectedSpanYmm = "0",
             expectedSpanZmm = "0",
-            expectedDisposition = ExpectedDisposition.REQUIRES_CATEGORY_CONTRACT,
-            rationale = "Coordinates are individually inside the local envelope; the combined span is deliberately evaluated separately from coordinate validity."
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "Both coordinates are individually inside the local envelope, but their combined project span exceeds the approved 2,000,000 mm extent and must be rejected."
         ),
         Bim0Fixture(
             id = "DOM-18",
