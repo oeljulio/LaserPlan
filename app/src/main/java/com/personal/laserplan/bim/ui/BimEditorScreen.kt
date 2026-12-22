@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.platform.LocalDensity
@@ -136,6 +137,7 @@ private fun BimEditorScreen(
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .onSizeChanged { canvasSize = it }
+                .testTag("bim-plan-canvas")
                 .pointerInput(state.activeTool, state.document.revision) {
                     detectTapGestures { tap ->
                         val point = viewport.screenToModel(
