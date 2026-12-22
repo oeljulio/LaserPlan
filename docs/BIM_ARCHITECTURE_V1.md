@@ -3995,6 +3995,13 @@ El protocolo de fixtures, cobertura de fronteras y campañas G0.1/G0.5 se
 especifica en §2.4 y §6 del contrato BIM-0; su documentación no afirma que el
 corpus se haya construido ni ejecutado.
 
+**Diseño técnico integrado:** `docs/BIM_0_TECHNICAL_DESIGN.md` concreta el
+modelo de derivación, el pipeline conceptual de bandas Z, la separación de
+regiones/procedencia, el ciclo transaccional, el plan experimental y las
+fronteras G0.6. Es una propuesta para revisión, no una aprobación de APIs,
+algoritmos completos ni implementación. G0.2 conserva pendientes las reglas de
+límites, caras entre bandas y recortes de huecos en encuentros.
+
 **Dominio numérico de producto v1 (alcance y cifras aprobados el 22/12/2026):**
 edificación residencial y comercial, incluidos edificios de varias plantas;
 infraestructura territorial y GIS quedan fuera de v1. Se aprueban los límites
