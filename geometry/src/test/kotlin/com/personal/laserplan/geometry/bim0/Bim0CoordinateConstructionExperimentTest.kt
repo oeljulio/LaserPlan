@@ -71,8 +71,8 @@ class Bim0CoordinateConstructionExperimentTest {
         }
 
         observations.forEach(::println)
-        // 5 operation chains × 2 document offsets × 3 construction paths.
-        assertEquals(30, observations.size)
+        // 10 operation chains × 2 document offsets × 3 construction paths.
+        assertEquals(60, observations.size)
         val failures = observations.filter { "error=null" !in it }
         assertTrue(failures.isEmpty(), failures.take(10).joinToString("\n"))
     }
@@ -116,8 +116,8 @@ class Bim0CoordinateConstructionExperimentTest {
         }
 
         observations.forEach(::println)
-        // 36 permutations across the five fixtures, repeated at two document offsets.
-        assertEquals(72, observations.size)
+        // 44 input permutations across ten fixtures, repeated at two document offsets.
+        assertEquals(88, observations.size)
     }
 
     @Test
@@ -159,8 +159,31 @@ class Bim0CoordinateConstructionExperimentTest {
         }
 
         observations.forEach(::println)
-        // 5 exact fixtures × 2 fractional document offsets × 3 isometries.
+        // 10 exact fixtures × 2 fractional document offsets × 3 isometries.
         assertEquals(30, observations.size)
+    }
+
+    @Test
+    fun preservesLineAndPointResultsForTangentPolygonIntersections() {
+        val base = Rectangle(d("0"), d("0"), d("2"), d("1")).polygon(BigDecimal.ZERO, BigDecimal.ZERO)
+        val edgeTangent = Rectangle(d("1"), d("1"), d("3"), d("2")).polygon(BigDecimal.ZERO, BigDecimal.ZERO)
+        val pointTangent = Rectangle(d("2"), d("1"), d("3"), d("2")).polygon(BigDecimal.ZERO, BigDecimal.ZERO)
+
+        val lineResult = OverlayNGRobust.overlay(base, edgeTangent, OverlayNG.INTERSECTION)
+        assertTrue(lineResult.isValid, "edge-tangent intersection must be valid")
+        assertEquals(1, lineResult.dimension, "edge tangency must preserve a line result")
+        assertEquals(0.0, lineResult.area, AREA_ARITHMETIC_EPSILON)
+        assertEquals(1.0, lineResult.length, AREA_ARITHMETRIC_EPSILON)
+        assertEquals(1.0, lineResult.getCoordinate().x, AREA_ARITHMETIC_EPSILON)
+        assertEquals(1.0, lineResult.getCoordinate().y, AREA_ARITHMETIC_EPSILON)
+
+        val pointResult = OverlayNGRobust.overlay(base, pointTangent, OverlayNG.INTERSECTION)
+        assertTrue(pointResult.isValid, "point-tangent intersection must be valid")
+        assertEquals(0, pointResult.dimension, "corner tangency must preserve a point result")
+        assertEquals(0.0, pointResult.area, AREA_ARITHMETIC_EPSILON)
+        assertEquals(0.0, pointResult.length, AREA_ARITHMETIC_EPSILON)
+        assertEquals(2.0, pointResult.getCoordinate().x, AREA_ARITHMETIC_EPSILON)
+        assertEquals(1.0, pointResult.getCoordinate().y, AREA_ARITHMETIC_EPSILON)
     }
 
     private fun permutations(rectangles: List<Rectangle>): List<List<Rectangle>> =
@@ -416,6 +439,45 @@ class Bim0CoordinateConstructionExperimentTest {
                 ),
                 Rectangle(d("1.00"), d("0.75"), d("1.60"), d("1.35")),
                 Rectangle(d("0.10"), d("0.10"), d("2.60"), d("2.10"))
+            ),
+            Scenario(
+                "EDGE_TOUCHING_INPUTS",
+                listOf(
+                    Rectangle(d("0.23"), d("0.17"), d("1.23"), d("2.17")),
+                    Rectangle(d("1.23"), d("0.17"), d("2.23"), d("2.17"))
+                ),
+                Rectangle(d("0.80"), d("0.75"), d("1.60"), d("1.55")),
+                Rectangle(d("0.10"), d("0.10"), d("2.40"), d("2.30"))
+            ),
+            Scenario(
+                "NEAR_GAP_001",
+                listOf(
+                    Rectangle(d("0.23"), d("0.17"), d("1.23"), d("2.17")),
+                    Rectangle(d("1.231"), d("0.17"), d("2.231"), d("2.17"))
+                ),
+                Rectangle(d("0.80"), d("0.75"), d("1.60"), d("1.55")),
+                Rectangle(d("0.10"), d("0.10"), d("2.40"), d("2.30"))
+            ),
+            Scenario(
+                "NEAR_OVERLAP_001",
+                listOf(
+                    Rectangle(d("0.23"), d("0.17"), d("1.23"), d("2.17")),
+                    Rectangle(d("1.229"), d("0.17"), d("2.229"), d("2.17"))
+                ),
+                Rectangle(d("0.80"), d("0.75"), d("1.60"), d("1.55")),
+                Rectangle(d("0.10"), d("0.10"), d("2.40"), d("2.30"))
+            ),
+            Scenario(
+                "CUTTER_TANGENT_BOUNDARY",
+                listOf(Rectangle(d("0.23"), d("0.17"), d("2.23"), d("2.17"))),
+                Rectangle(d("0.10"), d("0.50"), d("0.23"), d("1.50")),
+                Rectangle(d("0.10"), d("0.10"), d("2.40"), d("2.30"))
+            ),
+            Scenario(
+                "CUTTER_NEAR_BOUNDARY_001",
+                listOf(Rectangle(d("0.23"), d("0.17"), d("2.23"), d("2.17"))),
+                Rectangle(d("0.10"), d("0.50"), d("0.231"), d("1.50")),
+                Rectangle(d("0.10"), d("0.10"), d("2.40"), d("2.30"))
             ),
             Scenario(
                 "SUB_MM_SLOT_CHAIN",
