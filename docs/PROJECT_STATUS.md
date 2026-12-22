@@ -1,14 +1,12 @@
 # LaserPlan — PROJECT STATUS
 
 ## Estado actual
-- **Rama oficial y sincronización:** base main verificada antes de la
-  actualización documental BIM-0:
-  1922ee89429c0c760cb17c18de520d32ada6a90f
-  (docs: registrar aprobación de D11 y corregir su estado [skip ci]).
-  El commit base está publicado y su consulta de ejecuciones devuelve cero
-  workflows; no contiene compilación ni APK. La actualización BIM-0 se publica
-  exclusivamente como documentación en main con [skip ci]; no se presenta
-  como verificada por CI.
+- **Rama oficial y sincronización:** `main` actualizado mediante documentación
+  BIM-0 con commit `56e5857e0cda36c43b1534b462a378936a689a63` (precedido por
+  `9eeb3b8220217faf15ab71b6e2d6c5af6056f4bc`), ambos con `[skip ci]`.
+  Son cambios exclusivamente documentales: no generan CI ni APK y no se
+  presentan como verificados por compilación. El estado del harness de pruebas
+  se registra por separado en el siguiente apartado.
   **D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada expresamente
   por el usuario el 22/12/2026 y no pendiente de aprobación; los contratos y
   detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen pendientes de
@@ -142,6 +140,8 @@
   dependencias/módulos; la integración de Filament requiere
   verificación/justificación previa. Los cambios documentales previos se
   conservan.
+- **BIM-0 — estado de especificación y corpus (2026-12-22):** `docs/BIM_0_GEOMETRY_CONTRACTS.md` precisa G0.1–G0.6 sin convertir propuestas en decisiones aprobadas. Añade la separación entre valor de origen, representación `Double`, resolución y exactitud/incertidumbre; límites verticales de huecos en bandas Z; distinción entre contribución interior y frontera compartida; estados por derivación y precondiciones por comando; madurez de cobertura (declarada, materializada, ejecutada, oráculo verificado y aprobada); y G0.6 como frontera transversal. Se añaden invariantes transversales propuestos de determinismo, revisión/atomicidad y separación modelo/derivación. **No se aprueban automáticamente:** tolerancias, rejillas JTS, APIs, estructuras, fórmulas, diagnósticos ni contratos G0.1–G0.6.
+  **Corpus aislado:** rama `bim-0/corpus-harness`, PR draft #1 (abierto, no fusionado), HEAD `9438ea8dd2e9f9ccd34ac7b0380d09d16e9f7882`; solo dos archivos Kotlin de tests/fixtures, sin producción, Gradle ni documentación. Incluye oráculos de dominio y 28 escenarios declarativos pendientes JOIN/SRC/OPN/VAL/META; estos últimos no son fixtures geométricos ejecutables. GitHub Actions run `51097615498` concluyó `success` para tests, lint y build Debug; artefacto `LaserPlan-debug` ID `17563916782`, 14.250.281 bytes, digest `sha256:0a2530d63d554736c86a208baa4cdec98158ec0a1e56816988136859f47197fc`. La CI verifica el harness y la compilación de esa rama, no conformidad geométrica del motor BIM. No fusionar el PR sin autorización expresa.
 - **Trabajo y publicación F6.5.1.1 (2026-12-21):** implementación completa
   de T1–T7 en `:geometry`/`:app` (tokens dp/sp/papel y `GraphicStyleResolver`
   puros, validación atómica D-H1 con tolerancia 1e-4 mm y rechazo en carga,
