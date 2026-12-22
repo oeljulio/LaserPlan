@@ -1,0 +1,1399 @@
+# LaserPlan — Auditoría y arquitectura BIM v1 (propuesta)
+
+> **Estado:** documento de auditoría y diseño, **sin implementación**.
+> Fecha de trabajo: 2026-12-22.
+> Alcance: exclusivamente auditoría de solo lectura y diseño arquitectónico.
+> No modifica código, configuración, dependencias, esquema de datos ni documentos
+> existentes; no crea ramas, commits, tags ni releases; no compila ni ejecuta
+> pruebas.
+>
+> **Separación de niveles de evidencia:** los hechos de este documento se han
+> obtenido de `AGENTS.md`, `docs/*.md`, el árbol de trabajo, Git, GitHub Actions
+> (consulta de solo lectura) y lectura directa del código. Las propuestas se
+> etiquetan como tales. Las referencias a tecnologías externas son consultas
+> preliminares y **no** constituyen verificación de compatibilidad con este
+> proyecto.
+
+---
+
+## 0. Resumen ejecutivo
+
+1. **Hecho.** LaserPlan es hoy un editor CAD **2D de planta** maduro y bien
+   probado: modelo 2D con identidad estable, topología planar por nivel, capas,
+   materiales, huecos parametrizados, acotación asociativa, Undo/Redo por deltas,
+   persistencia JSON estricta v5 con migraciones, almacenamiento local atómico y
+   una UI Compose/Material 3 con accesibilidad e i18n. `:geometry` es Kotlin/JVM
+   puro y JTS 1.20.0 está encapsulado en un único adaptador interno.
+2. **Hecho.** Ese modelo **no es un modelo espacial 3D**: todas las coordenadas
+   son `Point2D`; los niveles aportan una elevación y una altura por defecto, pero
+   las paredes solo guardan `heightMm` y los huecos no tienen altura de alféizar;
+   no existen suelos, cubiertas, pilares, escaleras ni componentes; no hay
+   relaciones verticales entre niveles; `RoomElement` persiste un contorno
+   derivado; y la UI/renderizado están fuertemente acoplados al plano 2D
+   (`Viewport` ortográfico, `Canvas` de Compose, un `EditorViewModel` y un
+   `EditorScreen` monolíticos).
+3. **Propuesta principal.** Evolucionar hacia BIM v1 con un **modelo espacial
+   paramétrico único** (verdad declarativa en mm, con referencias espaciales,
+   niveles y relaciones explícitas), del que se derivan las vistas 2D y 3D, la
+   geometría de sólidos, las mediciones, los listados y la exportación. Las
+   vistas 2D y 3D **editan mediante los mismos comandos de modelo**, no mediante
+   sincronización de vistas. No se persiste malla, B-rep ni geometría derivada.
+4. **Reutilización.** Se conservan los patrones y gran parte del conocimiento
+   del código actual: tolerancias centralizadas, validación de dominio,
+   transacciones + Undo/Redo por identidad/ID, catálogos de capas/materiales,
+   almacenamiento atómico, biblioteca de proyectos, codec JSON estricto,
+   migraciones explícitas, cachés por revisión + ámbito, diagnósticos/fallback,
+   algoritmos 2D de topología/unión/recorte/acotación/snapping, políticas puras
+   de navegación/estilos/hoja de propiedades, i18n y accesibilidad.
+5. **Sustitución/rediseño.** `GeometryModel` como mapa plano 2D, el esquema de
+   DTOs v5, `FloorPlan` como objeto monolítico de operaciones 2D y los
+   monolitos `EditorViewModel` (4.404 líneas, 90 ramas de intent) y
+   `EditorScreen` (5.339 líneas) no deben ampliarse por inercia para soportar
+   3D/BIM: se propone sustituirlos por un núcleo espacial, operaciones por
+   dominio, una sesión de documento separada de las vistas y un renderizador
+   desacoplado.
+6. **Motor y dependencias.** Para BIM v1 se recomienda **no añadir un kernel
+   B-rep ni un motor de juego**: geometría constructiva/paramétrica propia
+   (prismas, extrusiones, huecos resolubles analíticamente) con JTS 2D
+   encapsulado para la proyección en planta y un puerto opcional de operaciones
+   sólidas si más adelante se justifica. Para 3D se propone una interfaz de
+   render y un spike comparativo obligatorio entre **OpenGL ES 3.x propio** y
+   **Filament/SceneView** antes de decidir dependencia. No se proponen módulos
+   Gradle nuevos para BIM v1.
+
+---
+
+## 1. Metodología aplicada (Karpathy) y alcance
+
+1. **Comprender:** se inspeccionó la documentación, el estado real de Git,
+   remoto, CI y el código de ambos módulos.
+2. **Investigar:** se contrastó lo documentado con lo implementado y se
+   consultaron alternativas tecnológicas externas de forma preliminar.
+3. **Planificar:** se definió qué reutilizar, qué evolucionar, qué sustituir y
+   una arquitectura objetivo con fases, dependencias, riesgos y criterios de
+   aceptación.
+4. **Documentar:** este documento. No se implementa ninguna fase.
+
+Inspección realizada (solo lectura):
+
+- `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`,
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
+  `docs/THIRD_PARTY_NOTICES.md`.
+- Código de `app` y `geometry`: modelo, validación, operaciones, persistencia,
+  JTS, presentación, UI, proyecto y pruebas.
+- Git: rama, `HEAD`, estado, remoto, worktrees, stash y commits.
+- GitHub Actions: estado de las ejecuciones recientes y artefactos asociados.
+
+**No se ha hecho:** compilar, ejecutar tests, repetir CI, validar en dispositivo,
+modificar archivos existentes, crear ramas/commits/push, ni verificar
+experimentalmente tecnologías externas.
+
+### 1.1 Encaje con la documentación existente
+
+La auditoría confirma que esta propuesta **encaja** con las decisiones
+vigentes y no reabre fases cerradas:
+
+- `AGENTS.md` y `docs/PLAN_EDITOR_2D.md` establecen que el futuro 3D se deriva
+  del mismo modelo geométrico, que el modelo de proyecto es único, que las
+  unidades internas son mm, que la edición es transaccional y que JTS queda
+  encapsulado. Este documento desarrolla esa línea para un programa BIM
+  posterior, sin implementar 3D dentro de F6.
+- `AGENTS.md` sección F6 y `PLAN_EDITOR_2D.md` §F6 fijan expresamente que el 3D
+  no se implementa en F6 y que los elementos constructivos deben guardar datos
+  suficientes para el futuro 3D. La propuesta conserva los límites de F6 y
+  explicita que cualquier cambio de la hoja de ruta F6.6–F6.12 requiere
+  aprobación (D2).
+- El patrón de persistencia F6.1 (DTOs propios, versionado, migraciones
+  explícitas, carga fail-closed, escritura atómica, offline) y los contratos de
+  RAW_UNION, acotación F4, niveles F6.2, capas/materiales F6.3, edición F6.4 y
+  huecos F6.5.1.x se mantienen como contratos heredados; esta propuesta indica
+  cómo evolucionarlos, no los sustituye de facto.
+- Las discrepancias documentales detectadas en §2.1 se registran como hallazgo;
+  no se corrigen aquí porque esta tarea prohíbe modificar documentos existentes
+  (se propone tarea separada D12).
+
+---
+
+## 2. Auditoría del estado real
+
+### 2.1 Git, CI y discrepancias documentales
+
+Hechos comprobados en la fecha de auditoría:
+
+| Aspecto | Estado real comprobado | Documentación existente |
+|---|---|---|
+| Rama actual | `main`, árbol de trabajo limpio | — |
+| `HEAD` local | `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` (`docs: registrar auditoría APTO de F6.5.1.2`) | `AGENTS.md` y `PROJECT_STATUS.md` indican `main = cec2521…` |
+| `origin/main` | También `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` | Se describe F6.5.1.2 como «pendiente de push» |
+| Seguimiento de rama | `main` local no tiene upstream configurado | — |
+| Commits recientes | `69ee2bf` (docs) → `b7d7526` (F6.5.1.2) → `cec2521` → `bc46f4d` (F6.5.1.1) | — |
+| CI oficial reciente | Run `50915316938` (commit `b7d7526`) `success`, 2026-12-21; run `50916402529` (commit `69ee2bf`) `success`; artifacts `LaserPlan-debug` IDs `17488655167` y `17488316178` | `PROJECT_STATUS.md` mantiene como «evidencia oficial vigente» F6.5.1.1 (run `50859480057`) y F6.5.1.2 como pendiente de CI |
+| Validación física F6.5.1.2 | No consta evidencia en el repositorio ni en la documentación consultada | Documentada como pendiente |
+| Worktrees | Existen tres worktrees históricos en `/tmp/opencode` (`f1-f2-candidate`, `f6.1-integration`, `raw-union-candidate`), además de `main` | — |
+| Stash | `stash@{0}`: WIP preservado desde `main` antes de F6.2 | — |
+
+**Consecuencias para esta auditoría:**
+
+- El estado real de código y remoto está **un commit por delante** de la
+  descripción de `AGENTS.md`/`PROJECT_STATUS.md`. La evidencia CI de F6.5.1.2
+  existe en GitHub Actions, pero **no está registrada** en `docs/PROJECT_STATUS.md`
+  ni consta validación física.
+- Este documento **no corrige** esos documentos por instrucción expresa; se
+  recomienda una tarea documental separada tras aprobar la hoja de ruta.
+- No se han tocado los worktrees ni el stash existentes.
+
+Otras discrepancias código/documentación detectadas (menores):
+
+- `PlanDocumentDto` documenta «versión de esquema 4» aunque
+  `PlanPersistence.CURRENT_SCHEMA_VERSION = 5`.
+- `PlanPersistence.encode` tiene KDoc obsoleto «esquema v3» (ya anotado en
+  `AGENTS.md` como deuda menor).
+- La documentación de F6.1 afirma que no se persisten derivados; sin embargo
+  `RoomDto` incluye `outline` (contorno derivado) y `PlanDtoMapper.fromDto` lo
+  carga desde el DTO y luego `FloorPlan.validatePlan` comprueba que coincide con
+  el trazado derivado. `WallElement.axis` y `WallOpeningElement.placement`
+  también viven en el dominio como representación derivada validada.
+- `AGENTS.md` mantiene referencias históricas coherentes con el estado de F6,
+  pero su bloque «Estado vigente» está desactualizado respecto a Git/CI.
+
+### 2.2 Arquitectura real del código
+
+#### Módulos, build y dependencias
+
+- Dos módulos: `:app` y `:geometry` (`settings.gradle.kts`).
+- `:geometry`: plugin Kotlin/JVM, toolchain JDK 17, dependencia `jts-core 1.20.0`
+  y `kotlin-test` solo en pruebas. **Sin imports Android** en `geometry/src/main`.
+- `:app`: AGP 9.4.1, Kotlin/Compose 2.5.0, Compose BOM 2026.12.00, Activity
+  Compose 1.13.0, Material 3; `implementation(project(":geometry"))`; sin otras
+  dependencias de producción. `minSdk 26`, `targetSdk 36`, `compileSdk 37.2`.
+- JTS aparece importado en producción **solo** en
+  `geometry/.../jts/JtsOverlayAdapter.kt`, encapsulado como `internal`.
+- Tamaño actual aproximado: **35.634 líneas** en `src/main`
+  (`:geometry` 17.916; `:app` 17.718) y **34.157 líneas** en `src/test`.
+- Pruebas: **871 anotaciones `@Test`** contadas estáticamente (447 en
+  `:geometry`, 424 en `:app`). No se han ejecutado en esta auditoría.
+
+#### Modelo geométrico actual
+
+- `GeometryModel` mantiene mapas mutables (`elements`, `levels`, `layers`,
+  `materials`) protegidos por `synchronized(this)` y una `AtomicLong revision`.
+- Los elementos son un `sealed class GeometryElement` con:
+  - `VertexElement(position: Point2D)`;
+  - `WallElement(startVertexId, endVertexId, thicknessMm, axis: Segment,
+    heightMm, materialId, layerId, visible, levelId)`;
+  - `WallOpeningElement(wallId, type DOOR/WINDOW/PASSAGE, offsetFromStartMm,
+    widthMm, heightMm, referenceFace, placement, frameDepthMm?, doorConfig?)`;
+  - `RoomElement(name, wallIds, outline, number)`;
+  - primitivas no topológicas `PointElement`, `SegmentElement`,
+    `RectangleElement`, `CircleElement` (con `FillStyle?`);
+  - `DimensionElement` con anclas tipadas `VertexRef`, `WallPointRef`,
+    `WallFaceRef`, `OpeningEdgeRef`, sin valor almacenado.
+- Catálogos: `LevelElement(id, name, elevationMm, heightMm, order)`,
+  `LayerElement(id, name, visible, locked, colorArgb, lineWidthMm,
+  printEnabled)`, `MaterialElement(id, name, category, colorArgb, pattern)`.
+- Topología planar por nivel: vértices compartidos entre paredes, validación de
+  intersecciones y división en `TopologyEditor`/`TopologyValidation`;
+  `PlanarFaceTraversal` y `RoomFaceFinder` para caras/habitaciones; la
+  validación autoritativa es `FloorPlan.validatePlan(...)`.
+- Todas las coordenadas son 2D (`Point2D(x, y)`). El modelo 3D futuro solo está
+  apuntado por `levelId`, `elevationMm`, `heightMm` de nivel, `WallElement.heightMm`
+  y `WallOpeningElement.heightMm`.
+
+#### Derivaciones 2D y JTS
+
+- `WallJoinGeometry`/`WallJoinResolver` implementan RAW_UNION en planta con
+  perfiles, ingletes L, núcleos multi-pared y overlays JTS internos.
+- `WallCutGeometry`/`WallCutResolver` recortan huecos sobre la unión en 2D y
+  producen frontera visible, diagnósticos y fallback; `WallCutCache` y
+  `WallJoinCache` cachean por revisión + ámbito.
+- `JtsOverlayAdapter` usa `OverlayNG`/`OverlayNGRobust`, reducción de precisión y
+  validación; no expone tipos JTS fuera del paquete.
+- `WallCutGeometry`/`WallJoinGeometry` operan exclusivamente con
+  `Point2D`/polígonos 2D.
+
+#### Transacciones, historial y concurrencia
+
+- `GeometryModel.beginTransaction()` copia los cuatro mapas completos
+  (`elements`, `levels`, `layers`, `materials`) y captura la revisión.
+- `TransactionCandidate` trabaja sobre snapshots propios, valida con
+  `FloorPlan.validatePlan` y publica bajo el bloqueo del modelo con
+  optimistic locking.
+- `EditRecorder.execute` (en `EditorUseCases.kt`) captura **snapshots completos
+  antes y después** de elementos, niveles, capas y materiales para calcular el
+  delta; `EditHistory` guarda deltas `before/after` y aplica Undo/Redo como
+  transacción validada. Es correcto, pero O(tamaño del modelo) por edición.
+- `EditorViewModel.refresh()` recalcula en la llamada de edición el snapshot
+  visible del nivel activo, la unión RAW_UNION, el recorte y el aviso de cotas;
+  después programa autosave con el snapshot completo y catálogos.
+
+#### Presentación y UI
+
+- `EditorViewModel` (4.404 líneas) contiene 90 ramas de `EditorIntent`, decenas
+  de casos de uso instanciados y mezcla sesión, proyecto, persistencia, gestos,
+  derivación y estado de UI.
+- `EditorUiState` tiene 74 propiedades, muchas de ellas específicas de 2D
+  (borradores, arrastres, previsualizaciones, paneles).
+- `EditorScreen` (5.339 líneas) dibuja directamente el plano en un `Canvas` de
+  Compose con funciones de dibujo (`drawWalls`, `drawDimensions`, etc.) que leen
+  `state.planSnapshot` y tipos 2D; `Viewport` es una transformación ortográfica
+  2D.
+- Hay piezas puras y reutilizables: catálogo de navegación
+  (`EditorNavigationModel.kt`), políticas de interacción/panel/hoja de
+  propiedades, `GraphicStyleResolver`, tokens de estilo, accesibilidad, teclado
+  y textos i18n en `strings.xml` (636 recursos `<string>`).
+- `Selection` es un `sealed interface` con variantes por tipo de elemento 2D
+  (`Vertex`, `Wall`, `Opening`, `Room`, `Circle`, `Segment`, `Rectangle`,
+  `Dimension`, `Multiple`).
+- 29 usos de `is WallElement` y 48 archivos que referencian `GeometryElement`
+  en producción: añadir nuevas entidades obliga a revisar múltiples despachos
+  exhaustivos (`HitTester`, `ElementStylePolicy`, `CadTransformPlan`,
+  `PlanDtoMapper`, UI…).
+
+#### Persistencia y ciclo de proyecto
+
+- `PlanPersistence`/`PlanCodec` implementan JSON estricto propio
+  (`format="laserplan-plan"`), `CURRENT_SCHEMA_VERSION = 5`, migraciones
+  encadenadas v1→v2→v3→v4→v5, rechazo de campos desconocidos, truncado,
+  corrupción y versión futura. Los DTOs son independientes del dominio.
+- Se persisten: metadatos, niveles, capas, materiales y elementos
+  (`vertices`, `walls`, `openings`, `rooms` con `outline`, `circles`,
+  `rectangles`, `points`, `segments`, `dimensions`).
+- En `:app/project`: `AtomicFileStorage` (temporal + `fsync` + `ATOMIC_MOVE`),
+  `ProjectRepository` (principal, copia, autosave; round-trip antes de escribir),
+  `ProjectLibrary` (subdirectorios `p-<sha256>` y `legacy`), planificador FIFO en
+  hilo de fondo + `Handler` principal y `ProjectWriteGuard`.
+- No hay bibliotecas de componentes, ni soporte 3D, ni índices espaciales.
+
+### 2.3 Deuda técnica y limitaciones que condicionan BIM
+
+1. **Verdad 2D, no espacial.** Todo es `Point2D` + nivel + alturas sueltas. No
+   existe posición Z, plano de trabajo 3D, orientación vertical, extrusión,
+   secciones ni volumen.
+2. **Huecos sin posición vertical.** `WallOpeningElement` tiene `heightMm` pero
+   no alféizar/base vertical. Un modelo 3D no puede representar ventanas sin
+   altura de antepecho; inventar un valor por defecto violaría la regla de no
+   modificar silenciosamente medidas.
+3. **Paredes sin restricciones verticales.** Solo `heightMm`; no hay base
+   desplazada, altura ligada a nivel superior, unión con forjado/cubierta ni
+   resolución de encuentros con alturas distintas.
+4. **Aislamiento estricto por nivel.** Cada elemento pertenece a un nivel y la
+   topología se valida por nivel. Es correcto para planta, pero pilares,
+   escaleras, cubiertas y componentes pueden cruzar niveles y necesitan
+   relaciones explícitas sin fusionar topología planar.
+5. **Derivados almacenados en el dominio y/o persistidos.** `axis`,
+   `placement` y `RoomElement.outline` (`RoomDto.outline`) duplican información
+   derivable y aumentan el riesgo de inconsistencia y el coste de migración.
+6. **Operaciones monolíticas y acoplamiento de tipos.** `FloorPlan` concentra
+   1.607 líneas de operaciones 2D; `EditorViewModel`/`EditorScreen` concentran
+   toda la edición/render 2D; `Selection` y los despachos exhaustivos obligan a
+   tocar muchas capas por cada entidad nueva.
+7. **Escalabilidad de transacciones y derivación.** Copia completa de mapas por
+   transacción, `EditRecorder` con 8 snapshots por edición, recálculo síncrono
+   de unión+recorte+listados en cada refresh y autosave de documento completo.
+   Con modelos BIM grandes y vistas 2D/3D simultáneas será insostenible.
+8. **Sin índice espacial.** `HitTester` recorre linealmente `elements.values` y
+   `SnapEngine` filtra candidatos por recorrido; no hay BVH/rejilla/indexación
+   para picking, snapping ni culling 3D.
+9. **Render 2D acoplado.** No existe una escena/lista de dibujo derivada
+   independiente del modelo ni una frontera de render 3D; `Viewport` es solo
+   ortográfico 2D.
+10. **Persistencia acoplada al esquema 2D.** Aunque los DTOs están separados del
+    dominio, el documento, sus migraciones y los mapeadores son específicos de
+    las entidades 2D actuales; no hay sitio para definiciones paramétricas,
+    relaciones espaciales ni catálogos de componentes.
+11. **Cobertura de formas 2D limitada.** Puntos, segmentos, rectángulos y
+    círculos; no hay arcos, polilíneas, elipses ni curvas generales (algunas
+    declaradas `PLANNED`). No es bloqueante para BIM v1, pero condiciona
+    componentes y perfiles.
+12. **Rendimiento Android sin evidencia real.** F5.4 está aplazada y no hay
+    medición de frame time/jank en dispositivo; cualquier vista 3D/interactiva
+    exigirá presupuestos y medición real (no bastan benchmarks JVM).
+13. **Acoplamiento a versiones muy recientes del toolchain** (AGP 9.4.1,
+    Kotlin 2.5.0, Compose BOM 2026.12.00, compileSdk 37.2) y ausencia de NDK:
+    añadir motores nativos (Filament/OCCT/Manifold) implicará verificar
+    compatibilidad, tamaño, R8 y CI.
+14. **Documentación desincronizada** respecto a `HEAD`, remoto y CI recientes.
+15. **No hay capas compuestas de material** (un único `materialId` por pared o
+    hueco), clasificación/IFC ni modelo de instalaciones; BIM v1 debe declarar
+    límites explícitos para no convertirse en un BIM completo prematuro.
+
+### 2.4 Qué sigue teniendo valor
+
+- La **disciplina de dominio**: identidades estables, mm, tolerancias
+  centralizadas, validación completa antes de publicar, transacciones atómicas,
+  Undo/Redo por deltas, rechazo de estados inválidos, errores con detalle y
+  fallback determinista con diagnóstico.
+- Los **algoritmos 2D** de topología de muros, recorrido de caras, habitaciones,
+  RAW_UNION/recorte en planta, snapping, hit-testing, transformaciones y
+  recorte/alargado/desfase: siguen siendo el núcleo de la vista/proyección 2D.
+- La **acotación asociativa sin valor almacenado** y sus estados
+  `OK`/`ORPHANED`/`INVALID`.
+- Los **catálogos** de niveles/capas/materiales y su política de
+  visibilidad/bloqueo.
+- La **persistencia robusta**: códec JSON estricto propio, DTOs separados,
+  migraciones explícitas, round-trip, escritura atómica, biblioteca de proyectos,
+  autosave y write guard.
+- Las **cachés por revisión + ámbito** con invalidación determinista y fallback
+  diagnóstico.
+- La **UI Compose/M3** con catálogo honesto `AVAILABLE`/`PLANNED`, i18n,
+  accesibilidad, tokens de estilo, hojas de propiedades y navegación en tres
+  niveles (categoría → herramienta → modalidad).
+
+---
+
+## 3. Matriz de reutilizar, evolucionar o sustituir
+
+> La decisión se toma por valor arquitectónico, no por inercia. «Sustituir» no
+> significa tirar el conocimiento: los algoritmos pueden portarse si superan las
+> pruebas de paridad.
+
+| Componente actual | Decisión | Justificación | Destino / riesgo |
+|---|---|---|---|
+| `:geometry` como módulo JVM puro sin Android | **Reutilizar** | Frontera correcta para motor geométrico, pruebas JVM y reutilización futura | Mantener; añadir paquetes BIM dentro del módulo |
+| Encapsulación JTS en `JtsOverlayAdapter` | **Reutilizar** | Evita filtrar dependencia y permite sustituir el adaptador; pruebas y fallback ya probados | Mantener como detalle interno del kernel de proyección 2D; **no** usarlo como kernel 3D |
+| `GeometryTolerances` y cultura de tolerancias | **Reutilizar/ampliar** | Precisión centralizada y explícita; imprescindible en 3D | Añadir tolerancias espaciales; separar de `InteractionTolerances` |
+| `GeometryId`/`LevelId`/`LayerId`/`MaterialId` | **Reutilizar** | Identidad estable (`value class`); base para referencias y migración | Mantener valores/IDs al migrar; nuevos IDs solo donde falten |
+| `FloorPlan.validatePlan` como idea de validación autoritativa | **Evolucionar** | La validación centralizada antes de commit es valiosa, pero el objeto `FloorPlan` es 2D | Sustituir por validadores por dominio + validación de proyecto espacial; portar reglas 2D y ampliar |
+| `TransactionCandidate`/`GeometryModel` como fuente de verdad | **Sustituir** | Mapa plano 2D, copia total por transacción y bloqueo global no escalan a BIM ni a snapshots inmutables para 3D | Nuevo `SpatialModel`/`ProjectModel` inmutable con revisiones y change-sets; conservar optimistic locking conceptual |
+| `EditHistory` (deltas before/after + Undo/Redo validado) | **Evolucionar** | Modelo de historial correcto; acoplado a `GeometryModel` y a deltas de 4 mapas | Generalizar delta a elementos espaciales, definiciones, anotaciones y borrador; capturar cambios desde transacción en vez de recorrer snapshots |
+| `EditRecorder` con snapshots completos | **Sustituir** | O(N) por edición; inviable en modelos BIM medianos/grandes | El comando/transacción devuelve un `ChangeSet`; historial registra solo cambios |
+| Operaciones de `FloorPlan` (createWall, split/reverse, moveVertex, createRoom, transform, trim/extend/offset) | **Evolucionar/portar** | Gran valor algorítmico y de reglas; acopladas a firmas 2D y al modelo antiguo | Extraer a operaciones puras sobre el nuevo modelo (nodos planares, niveles, anotaciones); pruebas de paridad |
+| `TopologyEditor`, `TopologyValidation`, `PlanarFaceTraversal`, `RoomFaceFinder`, `PlanGeometry.edit`, `SnapEngine`, `AngularConstraint`, `HitTester`, `DimensionAnchorSnapper` | **Evolucionar/portar** | Algoritmos deterministas ya probados; útiles para vista/proyección 2D y snapping | Adaptar entradas a la proyección 2D del modelo espacial; añadir índice espacial y variantes 3D |
+| `WallJoinGeometry`/`WallCutGeometry` y sus cachés | **Evolucionar** | Valiosos para la representación 2D de planta y para la frontera visible; no resuelven 3D | Mantener como kernel 2D de planta; derivar entrada desde el modelo espacial; ampliar a secciones/proyecciones |
+| `OpeningSymbolResolver` (puertas/ventanas/pasos 2D) | **Evolucionar** | Símbolos 2D profesionales ya especificados y probados | Reutilizar en la vista 2D; añadir representación 3D del mismo hueco sin duplicar parámetros |
+| `DimensionElement`, `DimensionResolver`, `DimensionPlanner` | **Evolucionar** | Contrato derivado sin valor almacenado y estados de orfandad son exactamente lo necesario | Sustituir anclas 2D por referencias semánticas espaciales; conservar `HORIZONTAL/VERTICAL/ALIGNED` como proyección 2D y añadir medidas 3D |
+| Persistencia: `JsonLexer/Parser/Writer`, `PlanCodec` envelope, migraciones encadenadas, `PlanPersistence` | **Evolucionar** | Códec estricto propio fiable, sin dependencias; integridad y rechazo de versiones ya probados | Conservar utilidades JSON y cadena de migraciones; nuevo esquema BIM (v6) con DTOs nuevos; **no** reutilizar DTOs 2D tal cual |
+| `AtomicFileStorage`, `ProjectRepository`, `ProjectLibrary`, `ProjectTaskScheduler`, `ProjectWriteGuard` | **Reutilizar/evolucionar** | Garantías de atomicidad, backup, autosave, multiproyecto y cierre ordenado ya validadas; solo cambia el payload | Mantener contratos; adaptar tipos de modelo, catálogos, componentes y métricas de serialización |
+| `EditorViewModel` (4.404 líneas) | **Sustituir/rediseñar** | Mezcla sesión, UI, gestos, derivación, persistencia y 90 intents; añadir 3D lo convertiría en inmanejable | Nueva sesión de documento + estado de vista 2D/3D + comandos compartidos; conservar reglas de proyecto/autosave |
+| `EditorUiState` (74 propiedades) | **Sustituir** | Estado god ligado a 2D; difícil de mantener y testear | Estado de documento compartido + `PlanViewState` + `SpatialViewState` + estado de interacción por vista |
+| `EditorScreen` (5.339 líneas) y funciones `draw*` | **Evolucionar con rediseño** | Los widgets/paneles/estilos y parte del dibujo 2D son valiosos; el acoplamiento al estado y al modelo 2D no | Extraer `PlanSceneBuilder` puro + `PlanCanvas`; nuevo `SpatialCanvas`/render 3D; paneles y props compartidos |
+| `Viewport` ortográfico 2D | **Evolucionar** | Matemática simple y correcta para planta | Mantener para la vista 2D; nueva `Camera3D` y transformaciones de picking/proyección |
+| `Selection` sealed por tipo 2D | **Sustituir** | Impide selección uniforme entre vistas y sub-elementos (caras/aristas) | `ElementSelection` por IDs + referencias semánticas opcionales; mapeo a resaltado en cada vista |
+| `EditorNavigationModel` y catálogo honesto `AVAILABLE`/`PLANNED` | **Reutilizar/evolucionar** | Base declarativa y testeada; añadir conmutador de vista 2D/3D y herramientas 3D sin romper taxonomía | Mantener estructura de categorías; nuevas modalidades con `ToolTarget` espacial |
+| Políticas puras de UI (`EditorPanelPolicy`, `EditorPropertySheetPolicy`, `GraphicStyleResolver`, `EditorDimensionRenderPolicy`, accesibilidad, teclado, i18n) | **Reutilizar/evolucionar** | Lógica pura y probada; muchas reglas aplican a 2D y propiedades compartidas | Ampliar con descriptores de propiedades de nuevas entidades y estilos 3D |
+| Primitivas de dibujo 2D (`RectangleElement`, `CircleElement`, `SegmentElement`, `PointElement`, `FillStyle`) | **Reutilizar como documentación 2D** | Siguen siendo útiles como elementos de dibujo/anotación en planta; no son elementos constructivos 3D | Clasificarlas como capa de documentación/borrador 2D, excluidas de sólidos y volúmenes salvo conversión explícita |
+| Huecos con campos nullables (`frameDepthMm`, `doorConfig`) | **Evolucionar** | Reglas ya implementadas y probadas, pero el diseño de campos opcionales crece con cada tipo | Configuración tipada por tipo de hueco (`OpeningConfig` sellada) + posición vertical explícita |
+| Esquema v5 y `PlanDtoMapper` | **Sustituir** | Mapea solo entidades 2D y persiste `outline`; sin sitio para relaciones espaciales/componentes | Esquema BIM v6, DTOs nuevos, migración explícita v5→v6, sin derivados |
+| `WallJoinCache`/`WallCutCache` como patrón | **Reutilizar** | Patrón de caché por revisión + ámbito con fallback | Extender a `DerivedCache` de escenas/sólidos/planos con clave de revisión + parámetros de vista |
+
+---
+
+## 4. Arquitectura BIM v1 propuesta
+
+### 4.1 Principios y alcance
+
+1. **Un único modelo espacial paramétrico** es la fuente de verdad. Las vistas
+   2D y 3D, los sólidos, las listas, las mediciones y la exportación son
+   **derivaciones de solo lectura** de una revisión inmutable.
+2. **Se edita mediante comandos de modelo**, no escribiendo en la vista ni
+   sincronizando vistas entre sí. Toda edición es atómica, validada y reversible.
+3. **Coordenadas mundiales en milímetros** (`x` este, `y` norte, `z` arriba),
+   sistema dextrógiro. Los niveles son planos de referencia Z con identidad
+   estable. La UI puede mostrar mm/m²/m³, pero el modelo no cambia de unidad.
+4. **No se persiste geometría derivada**: ni mallas, ni ejes, ni contornos, ni
+   valores de cota, ni volúmenes. Se persisten parámetros, referencias e
+   identidades.
+5. **Paramétrico antes que malla**: los elementos constructivos se definen por
+   parámetros y reglas constructivas; la malla/B-rep es una derivación para
+   visualización, picking, medición y exportación.
+6. **Los componentes de usuario no programan ni alteran topología**. Se definen
+   con un formato declarativo de datos, acotado y validado; sus instancias son
+   hojas que no crean/paredes/habitaciones ni modifican la geometría de sus
+   anfitriones.
+7. **Precisión explícita y fallback diagnosticado**: tolerancias centralizadas,
+   operaciones deterministas, diagnóstico ante ambigüedad; nunca se inventan
+   medidas ni se presenta un fallback como resultado correcto.
+8. **Offline por diseño**: sin cuentas, red ni servicios; bibliotecas locales
+   embebidas en el proyecto cuando se usan.
+9. **Anti-sobreingeniería**: sin BIM completo, sin cálculo estructural/térmico/
+   MEP, sin 3D libre tipo malla sculpting, sin B-rep general en v1, sin nuevos
+   módulos Gradle sin justificación.
+
+**Alcance BIM v1 propuesto (a aprobar):**
+
+- Incluye: modelo espacial de muros, huecos, espacios/habitaciones, suelos/losas,
+  pilares, cubiertas básicas, escaleras básicas; componentes paramétricos de
+  biblioteca local; vistas 2D y 3D del mismo modelo; edición bidireccional de
+  parámetros soportados; cotas/documentación asociativas; listados y exportación
+  desde el modelo; persistencia/migración.
+- Excluye: edición libre de malla/B-rep, muros inclinados o curvos (v1),
+  instalaciones MEP, cálculo de ingeniería, IFC/BIM interoperable completo,
+  colaboración/nube, 3D en tiempo real con medición de FPS antes de fase
+  específica, doble-hoja/corredera de puertas más allá de parámetros
+  explícitos, scripting de usuario.
+
+### 4.2 Subsistemas y responsabilidades
+
+Se mantienen **dos módulos Gradle** (`:geometry` y `:app`) durante BIM v1. La
+separación se hace por paquetes y contratos; no se crean módulos nuevos porque
+el coste de configuración/CI no está justificado todavía. Si más adelante se
+introduce un motor nativo (JNI/NDK) o un renderizador con ciclo de compilación
+propio, se justificará un módulo adicional solo con medición de necesidad.
+
+| Subsistema | Módulo/paquetes propuestos | Responsabilidad | No debe hacer |
+|---|---|---|---|
+| Modelo BIM | `:geometry/bim/model` | Entidades, IDs, catálogos, relaciones tipadas, invariantes, validación de dominio, comandos y change-sets | No dibujar, no persistir formatos concretos, no depender de Android |
+| Topología planar | `:geometry/bim/plan` | Grafo de nodos planares por nivel, intersecciones/división, caras, habitaciones/espacios, uniones y recortes en planta | No exponer JTS; no almacenar derivados |
+| Geometría espacial | `:geometry/bim/spatial` | Resolución de colocación/extensiones a mundo, generación de sólidos constructivos, secciones/proyecciones, mallas, BVH, picking/snapping 3D | No mutar el modelo; no usar render/Android |
+| Componentes paramétricos | `:geometry/bim/parametric` | Esquema declarativo, parser de expresiones y receta geométrica, evaluación, validación, versionado/hash, catálogo embebido | No ejecutar scripts arbitrarios; no modificar topología del proyecto |
+| Documentación y medición | `:geometry/bim/documentation` | Anclas semánticas, cotas, mediciones, etiquetas, estados `OK/ORPHANED/INVALID`, listados | No almacenar valores derivados |
+| Derivación y caché | `:geometry/bim/derive` | Orquestación de snapshots derivados, claves revisión+consulta, invalidación, diagnósticos/fallback | No publicar derivados de revisión obsoleta |
+| Persistencia | `:geometry/bim/persistence` + `:app/project` | DTOs, códec, migraciones v1→v6, validación, biblioteca local, atomicidad, backups | No serializar mallas/derivados; no depender de Android en `:geometry` |
+| Aplicación/sesión | `:app/bim/session` | Documento activo, comandos, selección, undo/redo, proyecto/autosave, estado de vistas, coordinación de concurrencia | No dibujar ni contener reglas geométricas |
+| Vista 2D | `:app/bim/planview` | Controlador de gestos 2D, snapping/hit 2D, escena 2D, Canvas Compose, overlays de edición | No editar el modelo directamente |
+| Vista 3D y render | `:app/bim/spatialview` + `:app/bim/render` | Cámara, selección/picking 3D, gestos, `SpatialScene`, implementación de render tras interfaz | No leer estado mutable del modelo; no duplicar lógica geométrica |
+| Exportación/medición/BLE | `:app/bim/export`, `:app/bim/ble` | DXF/SVG/PDF desde vistas derivadas; puerto BLE desacoplado | No usar capturas de Canvas; no acoplar BLE a `:geometry` |
+
+> **Nota de módulos:** si el kernel 3D se mantiene en Kotlin/JVM puro, todo el
+> dominio y la geometría siguen en `:geometry` con pruebas JVM. El render 3D
+> vive en `:app` porque depende de Android/GL. Solo si se incorpora un kernel
+> nativo o el render crece hasta justificar aislamiento de build se propondrá un
+> módulo nuevo con aprobación explícita.
+
+### 4.3 Modelo BIM central y referencias espaciales
+
+#### Representación del proyecto
+
+Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
+
+- **Metadatos** de proyecto (nombre, `projectId`, generación, timestamp).
+- **Catálogos**: `levels`, `layers`, `materials`, `componentDefinitions`
+  (definiciones embebidas usadas), más futuros catálogos justificados.
+- **Elementos del modelo espacial** (`ModelElement`): nodos planares, muros,
+  huecos, espacios, suelos, cubiertas, pilares, escaleras e instancias de
+  componente.
+- **Documentación** (`DocumentationItem`): cotas, mediciones, etiquetas.
+- **Borrador 2D** (`DraftingItem`): primitivas 2D de dibujo (punto, segmento,
+  rectángulo, círculo) separadas semánticamente del modelo constructivo.
+- **Relaciones** tipadas por campos/IDs: `Opening.hostWallId`,
+  `Space.boundaryWallIds`, `ComponentInstance.definitionId`, referencias de
+  anclas, extensiones verticales a niveles. No se construye un framework genérico
+  de grafos.
+
+#### Coordenadas, niveles y extensión vertical
+
+- Mundo: `Vec3(xMm, yMm, zMm)` con Z hacia arriba. Los niveles definen
+  `elevationMm` (datum Z) y `heightMm` por defecto, conservando su semántica
+  actual.
+- Los elementos planares referencian un **nodo planar** (`PlanNode`: `x`, `y`,
+  `levelId`), con `z = level.elevationMm` derivado. Esto conserva la topología
+  de vértices compartidos y el trazado de caras que ya funciona.
+- La **extensión vertical** es un parámetro explícito, no una coordenada
+  duplicada:
+  - Muro: `baseOffsetMm` (respecto a la elevación de su nivel) y `extent`
+    (`ConnectedToLevel(levelId)` o `Unconnected(heightMm)`); por defecto y
+    migración: `baseOffset = 0`, `Unconnected(heightMm actual)`. `baseOffsetMm`
+    + `extent` son el **único origen de verdad** del rango Z del muro en mundo
+    (`[zBase, zTop]`); la altura del nivel no se suma implícitamente si el muro
+    declara `Unconnected`. Se valida `zTop > zBase` (y frente al nivel
+    referenciado si está conectado); nunca se mantienen dos representaciones Z
+    contradictorias.
+  - Hueco: `offsetFromStartMm`, `widthMm`, `heightMm` y **posición vertical**
+    (`sillHeightMm`). El rango vertical de un hueco es
+    `[sillHeightMm, sillHeightMm + heightMm]`; si `sill = UNSET` (ventana
+    legacy migrada) no existe un sólido/recorte 3D válido y se emite el
+    diagnóstico `OPENING_VERTICAL_UNSET` sin inventar alféizar. Los huecos dejan
+    de depender de un `levelId` independiente si pertenecen a un muro; el nivel
+    se deriva del anfitrión para filtros 2D.
+  - Espacio: `baseLevelId` + extensión vertical editable
+    (`LevelHeight` derivada de la altura del nivel, o `Unconnected(heightMm)`, o
+    futura referencia a forjado/cubierta); si no se fija un valor explícito se
+    usa la referencia `LevelHeight` sin persistir una altura artificial; el
+    usuario puede cambiarla a `Unconnected`. Superficie/volumen derivados del
+    rango resultante.
+  - Suelo/losa, cubierta, pilar, escalera: nivel base + offset, espesor o
+    extensión, perfil/sección y parámetros propios; las que cruzan niveles
+    referencian `LevelId` por IDs, sin fusionar topología planar.
+- Regla: **la topología planar sigue aislada por nivel** (válida para muros,
+  huecos, habitaciones y caras), pero los elementos espaciales pueden
+  **relacionarse** con varios niveles mediante referencias explícitas
+  (`VerticalExtent`, `LevelSpan`). Esto satisface a la vez la invariante F6.2 y
+  la necesidad BIM vertical.
+
+#### Elementos propuestos (contrato de datos)
+
+| Entidad | Parámetros canónicos (fuente de verdad) | Relaciones | Derivados (no persistidos) | Edición 2D / 3D |
+|---|---|---|---|---|
+| `PlanNode` | `x, y, levelId` | Usado por muros | Posición mundo `(x,y,zNivel)` | Mover en 2D; mover XY en 3D (handle) |
+| `Wall` | `startNodeId, endNodeId, thicknessMm, baseOffsetMm, extent, materialId?, layerId, visible` | 2 `PlanNode`, nivel base, nivel superior opcional | Eje, caras, perfil unido/recortado, sólido, volumen, superficie | 2D: longitud/ángulo/grosor/mover; 3D: altura/extensión, base, mover XY; no muros inclinados v1 |
+| `Opening` | `hostWallId, type, offsetFromStart, widthMm, heightMm, sillHeightMm (UNSET legacy), openingConfig` tipada (`DoorConfig` de F6.5.1.2 incluida como configuración de puerta de una hoja), `materialId?` | 1 `Wall` | `placement` 2D, símbolo 2D, recorte 3D, marco/hoja | 2D: offset/ancho/alto/tipo/cara; 3D: alféizar/alto; configuración tipada |
+| `Space` | `name, number, boundaryWallIds (ciclo), baseLevelId, verticalExtent` | Muros del ciclo, nivel base | Contorno, área, perímetro, punto de etiqueta, volumen | 2D: nombre/número/contorno por paredes; 3D: altura/extracción; no borra paredes |
+| `Slab` | `levelId, offsetMm, thicknessMm, boundaryRef` (espacio o polígono propio), `materialId?` | Nivel, espacio opcional | Polígono/área, sólido, volumen | 2D: contorno; 3D: espesor/offset |
+| `Roof` | `levelId, offsetMm, footprintRef, type, slope/pendiente, overhang, thickness, materialId?` | Nivel, contorno/espacio | Proyección 2D, sólido, superficies | 2D: contorno/pendiente; 3D: parámetros |
+| `Column` | `positionRef` (nodo/punto), `section (rect/circle), rotation, baseLevelId, extent, materialId?` | Nivel(s) | Sección 2D, sólido, volumen | 2D/3D: posición, sección, rotación, extensión |
+| `Stair` | `baseLevelId, topLevelId, width, tread/riser/landing/giro, positionRef` | 2 niveles, forjado/hueco opcional | Peldaños derivados, símbolo 2D, sólido | 2D: parámetros/dirección; 3D: parámetros |
+| `ComponentInstance` | `definitionId + contentHash, placement (nivel + x,y,z + giro Z), parameterOverrides, layerId, visible` | Definición embebida; anfitrión opcional nivel/superficie vía puerto | Geometría 2D símbolo/proyección, malla/sólido, puertos | 2D/3D: mover, girar Z, editar parámetros |
+| `Dimension`/`Measurement` | `anchors (referencias semánticas), orientation/projection, offsetMm, tier, chainId, generated, visible, viewScope?` | Elementos/sub-elementos referenciados | Valor, líneas auxiliares, bounds | 2D: colocar/editar offset; 3D: mediciones asociativas (fase) |
+| Primitivas de dibujo 2D | `kind, geometry 2D, layerId, visible, fill?` | Nivel/capa | Dibujo 2D | 2D únicamente; no participan en sólidos |
+
+**Reglas de identidad y derivación:**
+
+- Los IDs se conservan al migrar. Ningún índice de lista, posición de malla o
+  referencia topológica de kernel se persiste como identidad.
+- `axis`, `placement`, `outline`, áreas, perímetros, volúmenes, mallas,
+  bounding boxes, resoluciones de cota y listados **no se persisten**.
+- La eliminación de un elemento deja referencias en estado diagnóstico
+  (`ORPHANED`/`INVALID`), nunca valores inventados; las operaciones masivas
+  (`split`, `reverse`, `move`, `delete`) migran anclas de forma determinista como
+  ya hace F3/F4, generalizada a referencias 3D.
+- El modelo conserva `layerId`/`visible`/`locked` con la misma política
+  efectiva de F6.3: capas ocultas fuera de render/hit/snap/sólidos; capas
+  bloqueadas no editables; carga/sustitución atómica respeta bloqueos.
+
+#### Transacciones, validación y comandos
+
+- El modelo se publica como **snapshot inmutable + revisión**. Un único escritor
+  (hilo de sesión) aplica comandos; los lectores/derivadores usan snapshots.
+- Un comando devuelve `Success(ChangeSet)` o `Failure(diagnóstico)`; el
+  `ChangeSet` contiene altas/bajas/modificaciones por ID y se valida contra el
+  snapshot base antes de publicar. La publicación es atómica y solo si la
+  revisión base sigue vigente (optimistic locking).
+- El **Undo/Redo** guarda `ChangeSet before/after` semántico (elementos,
+  catálogos, definiciones, documentación) y aplica la misma validación; ya no se
+  recorren mapas completos para calcular deltas.
+- Validadores: `validatePlanTopology(level)`, `validateVerticalRelations`,
+  `validateHosting`, `validateDocumentation`, `validateCatalogs`,
+  `validateProject` (compone todos). La carga aplica el validador completo; un
+  error no deja estado parcial.
+
+### 4.4 Motor geométrico, topología y operaciones volumétricas
+
+#### Capa 2D/planar (reutiliza conocimiento actual)
+
+- La proyección 2D de un nivel se construye desde el snapshot espacial:
+  nodos/muros del nivel, huecos sobre sus muros, espacios, primitivas 2D,
+  cotas. La planta puede ser «completa» (como hoy) o con plano de corte
+  configurable como ajuste de vista (no como verdad del modelo).
+- Sobre esa proyección se ejecutan los algoritmos ya probados de:
+  intersecciones/división, caras y habitaciones, RAW_UNION/inglete, recorte de
+  huecos, símbolos de hueco, snapping/hit-testing 2D, transformaciones y
+  recorte/alargado/desfase.
+- JTS sigue siendo un detalle encapsulado de este kernel 2D. Un fallo de overlay
+  devuelve diagnóstico + fallback determinista, igual que hoy; el fallback se
+  distingue visualmente.
+
+#### Capa 3D/espacial (nueva, constructiva y determinista)
+
+Para BIM v1 **no se necesita un kernel B-rep general**. Los elementos
+arquitectónicos de v1 tienen geometría derivable de forma constructiva:
+
+- **Muro:** perfil 2D de planta (según unión/claims de pared) extruido entre su
+  base y su extremo superior. Los huecos rectangulares se resuelven
+  **particionando** el prisma por bandas horizontales/verticales (izquierda,
+  derecha, dorso, jamba superior), sin booleanas 3D generales. El marco/hoja se
+  deriva de los parámetros del hueco.
+  - **Política v1 de encuentros con alturas/bases distintas:** el rango Z del
+    conjunto de muros que comparten un vértice se divide en bandas por los
+    valores ordenados de bases y extremos superiores. En cada banda se aplican
+    los claims 2D de RAW_UNION de los muros activos en esa banda y se extruye
+    cada región propietaria solo dentro de la banda; fuera de una banda un muro
+    usa su perfil propio completo. El resultado es una partición de volumen sin
+    solapes silenciosos, atribuida por `wallId` y determinista (orden por
+    identificador). Si una banda produce intersección ambigua, sliver o vacío no
+    resoluble, se devuelve diagnóstico y fallback marcado, nunca una unión
+    presentada como correcta. El spike BIM-0/BIM-3 valida esta política y sus
+    pruebas numéricas antes de BIM-3.
+  - Los huecos con `sill = UNSET` no se recortan en 3D por sí solos: el muro se
+    muestra con diagnóstico/fallback y la ventana conserva su símbolo 2D hasta
+    que el usuario defina el alféizar.
+- **Losa/suelo:** extrusión de perfil 2D (con agujeros si existen) entre su
+  nivel/offset y espesor.
+- **Pilar:** extrusión de sección (rectángulo/círculo) entre base y extremo.
+- **Cubierta:** sólido generado por perfil + pendientes/ridge/alero (v1 limitado
+  a tipos plana/inclinada parametrizados; sin B-rep general).
+- **Escalera:** composición paramétrica de peldaños/descanso derivada de
+  elevaciones y parámetros; sólidos por piezas.
+- **Componentes:** geometría generada por el evaluador paramétrico
+  (receta constructiva acotada); si una receta requiere booleanas complejas, se
+  admiten solo en el subconjunto validado o se delega a un puerto opcional de
+  kernel de sólidos con fallback diagnóstico.
+
+**Tolerancias, precisión y robustez:**
+
+- Todas las tolerancias geométricas en `GeometryTolerances` (mm), incluyendo
+  nuevas tolerancias espaciales (coplanariedad, espesor mínimo, ángulo mínimo,
+  área/volumen sliver, deflexión de teselado). Las de interacción siguen en
+  `:app` (`InteractionTolerances`).
+- Operaciones deterministas en orden por ID; sin depender del orden de mapas.
+- Diagnósticos explícitos y fallback: si una derivación 3D falla, se devuelve
+  geometría de referencia determinista (p. ej. prisma sin recorte) marcada como
+  fallback en UI, nunca como resultado correcto.
+- **Coordenadas grandes y float:** el cálculo geométrico se hace en `Double` en
+  mm; el render 3D usa precisión relativa a la escena (origen local) para evitar
+  jitter de float en coordenadas grandes. Debe probarse en dispositivo.
+
+**Índice espacial, picking y snapping:**
+
+- Se construye por revisión un índice (AABB/BVH o rejilla jerárquica) sobre
+  sólidos/proxies derivados, en `:geometry` puro. Se usa para culling, ray-cast
+  3D, snapping 3D y vistas 2D más allá de la rejilla.
+- El picking/snapping 3D es **determinista y testeable en JVM** (rayo contra
+  sólidos/proxies, prioridad por tipo y distancia); GPU color-picking puede ser
+  solo acelerador opcional, nunca la única fuente de verdad.
+- Las operaciones 3D de edición trabajan sobre **parámetros/handles** (altura,
+  alféizar, base, desplazamiento XY, rotación, parámetros de componente), no
+  sobre vértices de malla derivada.
+
+**Puerto de kernel sólido:**
+
+- Se define una interfaz interna `SolidKernel` para las pocas operaciones que
+  puedan necesitar booleanas generales (p. ej. componentes de usuario complejos
+  o uniones 3D futuras). La implementación base v1 es constructiva propia.
+- Solo si un spike demuestra que la implementación propia es insuficiente se
+  evaluará Manifold (Apache-2.0, C++ vía NDK/JNI) u otra alternativa, con
+  licencia/notices, CI NDK, ABI, tamaño/R8 y pruebas de robustez. OCCT
+  (LGPL-2.1 con excepción) se considera sobredimensionado para v1.
+
+### 4.5 Motor paramétrico y componentes creados sin programar
+
+**Separación clave:**
+
+1. **Elementos arquitectónicos nativos** (muros, huecos, suelos, cubiertas,
+   pilares, escaleras, espacios): contratos fijos y validados por el dominio. El
+   motor genérico no se usa para implementarlos ni para permitir que un usuario
+   redefina su comportamiento topológico.
+2. **Componentes de usuario** (mobiliario, equipamiento, símbolos, piezas
+   repetibles): definiciones declarativas de biblioteca local, instanciables
+   como elementos hoja.
+
+**Esquema declarativo propuesto (`laserplan-component` v1, solo datos):**
+
+- Metadatos: `id`, `version`, `contentHash`, nombre, categoría, descripción,
+  unidades.
+- **Parámetros**: tipo (`longitud`, `ángulo`, `número`, `booleano`, `opción`,
+  `material`), valor por defecto, mín/máx/paso, etiqueta i18n.
+- **Derivados**: expresiones con un lenguaje seguro y acotado (AST propio):
+  literales, parámetros, `+ - * /`, funciones whitelisted (`min`, `max`, `abs`,
+  `sqrt`, trigonometría) y comprobación de unidades. Sin variables globales,
+  bucles, recursión, E/S ni acceso al proyecto.
+- **Receta geométrica**: primitivas y operaciones constructivas whitelisted en
+  coordenadas locales: caja, prisma/extrusión de perfil 2D, cilindro, revolución,
+  transformaciones rígidas, repetición/array y restas locales declaradas. Cada
+  paso referencia parámetros derivados; sin código ejecutable.
+- **Representación 2D**: símbolo/contorno/proyección declarada (primitivas 2D o
+  regla de sección) para que la vista 2D sea coherente sin duplicar geometría.
+- **Puertos**: puntos/ejes locales para snapping/alineación; no son conectores
+  topológicos que modifiquen el modelo.
+- **Slots de material**: identificadores locales que mapean a materiales del
+  proyecto.
+
+**Reglas de seguridad y topología:**
+
+- Una instancia de componente **no puede crear ni eliminar** muros, nodos,
+  espacios, niveles, huecos ni relaciones topológicas, ni modificar la geometría
+  de un anfitrión. En v1, un componente puede colocarse libre o anclado a un
+  nivel/superficie mediante su puerto, sin abrir huecos en el anfitrión; los
+  huecos siguen siendo `Opening` de primera clase. Cualquier futura capacidad de
+  vaciado de anfitrión deberá pasar por un contrato explícito de apertura y una
+  aprobación de diseño.
+- Validación: rangos, ciclos de expresiones, complejidad máxima (nº de
+  parámetros/pasos/operaciones), volúmenes/mallas dentro de límites, ausencia de
+  valores no finitos. Una definición inválida no se guarda ni se instancia.
+- **Evaluación determinista**: `evaluate(definición, parámetros) → geometría
+  derivada + diagnóstico`. Caché por `(definitionId, version/hash, hash de
+  parámetros)`; no depende del modelo global. La reproducibilidad se exige
+  dentro de tolerancias geométricas explícitas y del mismo runtime/JVM; el
+  punto flotante IEEE 754 de `sqrt`/trigonometría puede variar en el último bit
+  entre dispositivos/ART, por lo que no se promete igualdad bit-a-bit entre
+  arquitecturas: las comparaciones usan tolerancia y, si una operación requiere
+  clave/cuantización exacta, se redondea de forma documentada al grid de
+  precisión antes de usarla como identidad.
+- **Versionado e integridad**: modificar una definición crea nueva versión/hash;
+  las instancias existentes fijan la versión usada. El proyecto **embebe las
+  definiciones usadas** para abrir offline aunque la biblioteca local cambie o
+  se pierda. Biblioteca local en ficheros separados versionados y validados.
+- **Creación sin programar**: en fases posteriores, una UI de autoría basada en
+  formularios/plantillas (parámetros, perfil 2D, primitivas, previsualización 2D
+  y 3D) genera el JSON declarativo; no se expone código ni scripts. En BIM v1
+  se puede empezar con biblioteca semilla/importación controlada y dejar la
+  autoría completa como fase explícita.
+
+### 4.6 Vistas 2D/3D y edición bidireccional
+
+**Modelo de vistas:**
+
+- **Vista 2D (principal por defecto):** proyección/planta del nivel activo
+  (filtro por nivel y plano de corte configurable de vista). Reutiliza
+  `PlanSceneBuilder` (derivado, puro) + `PlanCanvas` (Compose).
+- **Vista 3D:** cámara orbital/perspectiva/ortográfica sobre la escena espacial
+  derivada; selección/picking y handles para parámetros soportados. En teléfono
+  puede ser pantalla/panel alternativo; en tablet, vista dividida 2D+3D.
+- Ambas vistas consumen la **misma revisión** del documento y comparten
+  selección, herramientas de propiedad y comandos. No existe sincronización
+  directa vista→vista.
+
+**Flujo de edición (un único camino):**
+
+```
+Gesto 2D o 3D
+  → Controlador de vista (traduce a comando + parámetros + preview local)
+  → CommandDispatcher (sesión, una cola de escritura)
+  → Validación + commit atómico en ProjectModel → nueva revisión
+  → Derivación en segundo plano (escena 2D del nivel, sólidos/malla, escena 3D)
+  → Publicación al render cuando la revisión coincide (descarte de obsoletos)
+```
+
+**Ejemplos de coherencia bidireccional:**
+
+| Acción | Vista origen | Comando común | Efecto en la otra vista |
+|---|---|---|---|
+| Mover/arrastrar nodo planar | 2D o 3D (handle XY) | `MovePlanNode` | Actualiza muros/huecos/espacios/cotas derivados y ambos renders |
+| Editar altura/extensión de muro | 3D (handle superior) o propiedades 2D | `SetWallVerticalExtent` | Planta 2D conserva huella; 3D y listados/volúmenes se recalculan |
+| Editar alféizar de ventana | 3D (handle) o propiedades 2D | `SetOpeningVerticalPlacement` | Símbolo 2D conserva posición en planta; recorte 3D y superficies cambian |
+| Mover/rotar componente | 2D o 3D | `MoveComponent`/`RotateComponent` | 2D muestra símbolo/footprint; 3D muestra malla/tamaño actualizados |
+| Cambiar elevación de nivel | Propiedades de nivel (2D o 3D) | `UpdateLevel` | Todos los elementos del nivel y relaciones verticales se mueven en 3D; 2D no cambia XY |
+| Editar parámetro de componente | Propiedades (cualquier vista) | `SetComponentParameter` | Geometría 2D/3D regenerada; resto del modelo intacto |
+| Borrar muro | 2D o 3D | `DeleteWall` | Cascada validada de huecos/referencias/anclas con diagnósticos |
+
+**Selección, propiedades y snapping:**
+
+- `ElementSelection` independiente de la vista: IDs + sub-referencia semántica
+  opcional (p. ej. cara/cara lateral de muro, borde de hueco, puerto). Cada
+  vista mapea esa selección a su geometría derivada para resaltado/grips.
+- La hoja de propiedades se genera desde descriptores tipados por entidad
+  (campos reales, rangos, unidades, solo lectura para derivados), compartida por
+  ambas vistas; editar en 2D o 3D emite el mismo comando.
+- Snapping 2D conserva prioridades actuales sobre la proyección; snapping 3D
+  añade prioridades (vértice > borde/cara > eje > rejilla), con tolerancia de
+  pantalla convertida a mm en presentación. La lógica geométrica queda en
+  `:geometry`; la conversión px→mm en `:app`.
+- Cambiar de vista o de herramienta cancela previews/gestos sin crear
+  geometría; `BackHandler` y salida de herramienta mantienen la política de
+  cancelación segura existente.
+- Accesibilidad: la vista 3D no puede ser el único medio de seleccionar/editar;
+  se mantienen listados y propiedades accesibles, descripciones semánticas y
+  atajos; el render 3D añade etiquetas/manejadores con tamaño accesible.
+
+### 4.7 Cotas, mediciones y documentación asociativas
+
+- Las cotas y mediciones dejan de ser entidades 2D con anclas ligadas a clases
+  2D y pasan a **anotaciones asociativas** con:
+  - **Definición de medida**: tipo (lineal/al margen/angular/radial/diametral),
+    referencias semánticas a elementos/sub-elementos y proyección/eje de medida.
+  - **Presentación**: vista/plano de nivel, orientación 2D, offset, tier,
+    `chainId`, `generated`, capa, visibilidad. La presentación no altera el
+    valor.
+- **Anclas semánticas** propuestas (sin índices de malla):
+  - nodo/plan-node;
+  - punto sobre eje de muro (offset a lo largo + offset vertical);
+  - cara lateral de muro (lado + offset a lo largo + offset vertical);
+  - borde de hueco (inicio/fin/ancho + alféizar/cabeza);
+  - borde/arista/cara de losa/cubierta/pilar/componente (rol semántico);
+  - puerto de componente;
+  - intersección de retícula/nivel si se añade más adelante.
+- El **resolutor** devuelve `OK`, `ORPHANED` o `INVALID`; `valueMm` solo existe
+  en `OK`; nunca se almacena ni se inventa. Las cotas exteriores generadas se
+  planifican sobre la proyección 2D del modelo espacial con las mismas reglas
+  de niveles/offset documentadas (valores de producto configurables, no
+  normativos).
+- **Contrato determinista de migración de anclas F3/F4 → espacial** (a
+  implementar y probar antes de retirar `DimensionElement`):
+  - `VertexRef(vertexId)` → `PlanNodeRef(vertexId)` (mismo ID; punto en el
+    datum de su nivel).
+  - `WallPointRef(wallId, offsetFromStartMm)` →
+    `WallAxisPointRef(wallId, alongOffsetMm = offset, verticalOffsetMm = 0)`
+    (resuelve en el datum del nivel del muro; conserva el offset físico).
+  - `WallFaceRef(wallId, face, offsetFromStartMm)` →
+    `WallFacePointRef(wallId, side = face, alongOffsetMm = offset,
+    verticalOffsetMm = 0)` (misma cara LEFT/RIGHT y offset; los cambios de
+    espesor siguen afectando igual que en F4).
+  - `OpeningEdgeRef(openingId, edge START/END)` → `OpeningEdgeRef(openingId,
+    edge = START/END, verticalRole = datumReferencia)` conservando el borde
+    físico del hueco; si en el futuro se añaden anclas verticales de hueco,
+    usan roles `SILL`/`HEAD` explícitos.
+  - `DimensionElement` conserva `orientation` (`HORIZONTAL`/`VERTICAL`/`ALIGNED`),
+    `offsetMm`, `tier`, `chainId`, `generated`, capa y visibilidad como
+    anotación de vista 2D. Las anclas que no resuelvan tras migrar o tras una
+    edición quedan `ORPHANED` (o `INVALID` si son degeneradas), nunca se
+    reasignan a otro elemento ni se completan con valores inventados.
+  - `split`/`reverse`/`move`/`delete` aplican las mismas reglas de migración
+    física de F3/F4 antes de resolver; si el punto coincide exactamente con un
+    corte ambiguo, queda `ORPHANED`.
+- Pruebas obligatorias de paridad de cotas: mismos valores/estados que el
+  motor F4 en corpus de planos, casos de ancla huérfana, `split`/`reverse`,
+  cambio de espesor y `OpeningEdgeRef`; cualquier diferencia es defecto de
+  migración.
+- Los listados (`RoomListing`, superficies, volúmenes, materiales, recuentos)
+  son vistas derivadas de solo lectura desde el snapshot espacial; no almacenan
+  totales. Los listados de muros/huecos/suelos/etc. usan las mismas derivaciones
+  que 3D y exportación.
+
+### 4.8 Persistencia versionada, migraciones y bibliotecas locales
+
+**Recomendación (a aprobar): continuar el formato `laserplan-plan` con
+`schemaVersion = 6`**, manteniendo la cadena explícita v1→v2→v3→v4→v5→v6 y el
+códec JSON estricto propio. Ventaja: conserva biblioteca de proyectos,
+repositorio, backups y rechazo de versión futura; los builds anteriores ya
+rechazan versiones mayores. Alternativa descartada de momento: formato nuevo
+`laserplan-bim` (más limpio de nombre, pero duplica infraestructura y obliga a
+detectar dos formatos en todo el ciclo de proyecto).
+
+**Esquema v6 propuesto (DTOs independientes del dominio, sin derivados):**
+
+- Raíz: `format`, `schemaVersion=6`, `project`, `levels`, `layers`,
+  `materials`, `componentDefinitions` (snapshot embebido de definiciones usadas),
+  `elements` (nodos, muros, huecos, espacios, suelos, cubiertas, pilares,
+  escaleras, componentes), `documentation` (cotas/mediciones/etiquetas),
+  `drafting` (punto/segmento/rectángulo/círculo).
+- Se eliminan del JSON `axis`, `placement`, `room.outline`, valores de cota,
+  mallas y cachés. Al decodificar se reconstruyen los derivados y se validan las
+  invariantes en memoria (p. ej. el contorno del espacio debe coincidir con el
+  trazado de sus paredes; el eje/placement deben coincidir con sus anclas); una
+  incoherencia rechaza la carga sin estado parcial. Las KDoc obsoletas
+  detectadas (`PlanDocumentDto` dice esquema 4; `PlanCodec.encode` dice v3) son
+  deuda documental preexistente del código actual: el esquema vigente real es
+  v5 y v6 es la propuesta de este documento.
+- Las configuraciones de hueco se serializan tipadas (discriminante de tipo y
+  campos propios), no como campos opcionales sueltos crecientes.
+- Orden determinista por ID/campos; rechazo estricto de campos desconocidos,
+  faltantes, no finitos, referencias rotas y tipos inválidos; límites de tamaño
+  y profundidad del JSON.
+
+**Migración v1–v5 → v6:**
+
+| Origen | Destino v6 |
+|---|---|
+| Niveles/capas/materiales | Mismos IDs, nombres, elevaciones, alturas, orden, estilos |
+| `VertexElement` | `PlanNode(x, y, levelId)`; mismo ID |
+| `WallElement` | `Wall` con nodos, espesor, material, capa, nivel, `baseOffset=0`, `extent=Unconnected(heightMm)`; `axis` recalculado y validado, no persistido |
+| `WallOpeningElement` | `Opening` con host, tipo, offset, ancho, alto, `OpeningConfig` tipada que **conserva `DoorConfig(hinge, swing)`** de F6.5.1.2 para `DOOR` (y `WindowConfig.frameDepthMm` para `WINDOW`); rango vertical `[sill, sill+height]`; `sill`: puertas/pasos → `0` (semántica de suelo existente); ventanas legacy → **`UNSET`** (ver decisión D4) con diagnóstico en 3D hasta que el usuario lo defina; `placement` recalculado |
+| `RoomElement` | `Space` con `boundaryWallIds`, número, nombre; `outline` se valida contra el trazado y se descarta (se recalcula); extensión vertical `LevelHeight` por defecto y editable como `Unconnected` (ver D5) |
+| `DimensionElement` | `Dimension` con anclas semánticas según el contrato determinista de §4.7, orientación, offset, tier, `chainId`, `generated`, capa/visibilidad; valores siguen derivados |
+| `Circle/Rectangle/Point/Segment` + `FillStyle` | `DraftingItem` equivalente 2D; no se convierten automáticamente en elementos 3D |
+| Metadatos/proyecto | Se conservan `projectId`, generación, nombre, timestamp; `generation` sigue la política del repositorio |
+
+Reglas de migración:
+
+- Se ejecuta en memoria al cargar; **no** sobrescribe el fichero v5 hasta que el
+  usuario guarde explícitamente (y el guardado manual crea backup del principal
+  anterior según la política actual). El autoguardado tras abrir un proyecto
+  migrado debe ser objeto de decisión de producto (ver D3).
+- Un documento v5 inválido/conflictivo sigue rechazándose sin modificar archivos
+  ni proyecto activo (se conserva la garantía actual).
+- El historial Undo/Redo no se persiste; se limpia al cargar/migrar, como hoy.
+- Pruebas obligatorias: fixtures de todas las versiones v1–v5, round-trip v6,
+  equivalencia geométrica/reglas 2D antes/después, corrupción/truncado/versión
+  futura, referencias rotas, migración idempotente y determinista.
+
+**Biblioteca local de componentes:**
+
+- Almacenamiento separado en `filesDir/components/` (`laserplan-component` v1),
+  validado y atómico; no accesible desde red.
+- Al usar una definición en un proyecto se embebe una copia inmutable con
+  `id`/`version`/`contentHash`; el proyecto abre offline aunque la biblioteca
+  falte. Si falta una definición embebida o está corrupta, la instancia muestra
+  diagnóstico/placeholder y no bloquea el resto del proyecto.
+- Evaluar más adelante exportación/importación de bibliotecas como fichero; no
+  es requisito de v1.
+
+### 4.9 Renderizado desacoplado del modelo
+
+- **Escenas derivadas**: `PlanScene` (2D) y `SpatialScene` (3D) son estructuras
+  inmutables con geometría de dibujo ya resuelta (triángulos/líneas/polígonos,
+  owners/IDs para selección, etiquetas, diagnósticos/fallback). Se definen en
+  `:geometry` como **DTOs puros** (coordenadas mm, roles de estilo enumerados,
+  ARGB `Long`, sin tipos Android/Compose `Color`, `dp`, `sp` ni `TextMeasurer`);
+  la capa `:app` resuelve tokens dp/sp/papel, colores Compose y medición de
+  texto con `GraphicStyleResolver`/`GraphicsTokens` sin duplicar reglas.
+- **2D**: refactorizar el `Canvas` actual a `PlanCanvas`, consumiendo
+  `PlanScene`; conservar los `draw*` que aporten valor (símbolos, cotas,
+  rejillas, poché/tramas) pero sin leer el modelo ni el `EditorUiState`
+  completo.
+- **3D**: interfaz `SpatialRenderer` que recibe `SpatialScene` + `Camera3D` +
+  overlays de selección; no conoce el modelo ni transacciones.
+  - Candidato recomendado inicial: **OpenGL ES 3.x propio** con shaders simples
+    (sombreado plano/Lambert + aristas + selección), render por triángulos/líneas,
+    culling y origen local de escena. Sin dependencia nueva, control total de
+    precisión/apariencia CAD y testabilidad de la construcción de escena en JVM.
+    Coste principal: ciclo de vida GL/Compose, pérdida de contexto, precisión
+    float y dispositivos antiguos; debe aislarse en una capa pequeña y probarse
+    en spike/dispositivo. **Nivel mínimo y degradación:** se exige OpenGL ES 3.x
+    para la vista 3D; al abrir la vista se comprueba la capacidad real del
+    dispositivo/contexto y, si no está disponible, la vista 3D se desactiva con
+    un mensaje claro y el editor 2D sigue siendo plenamente funcional (no se
+    mantiene una segunda ruta ES 2.0 en BIM v1). La cobertura de dispositivos
+    API 26–36 debe verificarse en dispositivo/emulador.
+  - Alternativa a evaluar en el mismo spike: **Filament** (Apache-2.0) o
+    **SceneView** (Apache-2.0, capa Compose sobre Filament+ARCore). Aportan PBR y
+    madurez de render, pero añaden librerías nativas/tamaño APK, ARCore y riesgo
+    de compatibilidad con Kotlin 2.5.0/Compose BOM 2026.12/AGP 9.4.1; la
+    experiencia CAD (aristas, secciones, wireframe, picking determinista) sigue
+    siendo trabajo propio. **No se añade ninguna dependencia antes del spike.**
+  - Descartados como base: motor de juego (LibGDX/jMonkey) por arquitectura y
+    peso; WebView+three.js por puente JS y menor control offline/rendimiento;
+    Sceneform original (obsoleto).
+- **Concurrencia de render**: la derivación de escenas/mallas ocurre fuera del
+  hilo principal y del hilo GL; el renderer consume la escena inmutable
+  publicada; si llega una revisión nueva se sustituye atómicamente; nunca se
+  bloquea el hilo GL esperando al modelo.
+- **Texto/etiquetas**: en 2D se mantiene `TextMeasurer`/Compose; en 3D las
+  etiquetas y HUD pueden superponerse en Compose para conservar i18n,
+  accesibilidad y tamaño de fuente, dejando en GL solo geometría.
+- **Estilos**: tokens `GraphicsRole/GraphicsTokens` y `GraphicStyleResolver`
+  evolucionan para resolver estilos de ambos renderizadores sin duplicar reglas.
+
+### 4.10 Concurrencia y ciclo de edición
+
+- **Escritor único:** todos los comandos de edición (2D, 3D, propiedades,
+  niveles, componentes, Undo/Redo, carga de proyecto) pasan por una cola/canal
+  de sesión en un único hilo lógico; el modelo no se muta desde el render ni
+  desde workers.
+- **Snapshots inmutables y revisiones:** cada commit incrementa revisión y
+  publica un snapshot inmutable (con compartición estructural o copias mínimas;
+  decisión de implementación a medir). Los lectores nunca ven estados parciales.
+- **Derivación asíncrona:** un `DerivationScheduler` calcula `PlanScene`,
+  `SpatialScene`, listados, resoluciones de cotas y volúmenes por
+  `(revision, scope)`. Resultados de revisión obsoleta se descartan; las cachés
+  mantienen la invariante «nunca geometría vieja con revisión nueva».
+- **Cargas/autoguardado:** se conserva `ProjectTaskScheduler`/`ProjectWriteGuard`
+  y el orden FIFO de guardado/carga; el autosave serializa snapshots inmutables
+  fuera del hilo principal. El coste de serializar documentos BIM debe medirse;
+  si el JSON completo es demasiado lento, primero optimizar (copia mínima,
+  buffers, compresión opcional) antes de introducir una base de datos.
+- **Cierre:** `onCleared` deja terminar escrituras aceptadas y cierra el
+  render/derivación ordenadamente; sin tareas huérfanas ni acceso a modelo tras
+  cierre.
+- **GL/Compose:** pérdida/recuperación de contexto, rotación y segundo plano se
+  tratan como estados normales; los recursos se recrean desde la escena actual,
+  nunca desde estado obsoleto.
+
+---
+
+## 5. Alternativas tecnológicas contrastadas
+
+> Nota: las valoraciones de licencias/mantenimiento externas se basan en
+> consulta preliminar (2026-12-22) y **no** han sido verificadas en este
+> proyecto. Cualquier adopción requiere spike y comprobación de versión,
+> licencia, tamaño, R8 y CI.
+
+### 5.1 Criterios de evaluación
+
+1. Offline total y ejecución local en Android `minSdk 26` / `compileSdk 37.2`,
+   JDK 17, AGP 9.4.1, Kotlin 2.5.0, Compose BOM 2026.12.00.
+2. Licencia compatible con app privada/offline, obligaciones de avisos claras.
+3. Mantenimiento activo, versiones fijadas, posibilidad de pruebas JVM/Android.
+4. Impacto en tamaño de APK, R8/minificación, tiempo de CI y complejidad de build
+   (NDK/JNI).
+5. Precisión CAD/BIM en mm, control de aristas/secciones/picking/accesibilidad.
+6. Evitar dependencias que contaminen `:geometry` con Android o tipos no
+   portables.
+7. Que no introduzcan un framework innecesario ni dupliquen la fuente de verdad.
+
+### 5.2 Matriz comparativa
+
+#### Renderizado 3D
+
+| Opción | Licencia (fuente externa) | Ventajas | Riesgos/coste | Recomendación |
+|---|---|---|---|---|
+| **OpenGL ES 3.x propio** (plataforma Android) | API del sistema, sin dependencia | Sin APK extra ni licencias; control CAD de aristas/wireframe/secciones; offline; escena pura testeable en JVM | Más código propio (shaders, GL lifecycle, texto, pérdida contexto, precisión float); rendimiento a medir | **Recomendada inicial**, aislada tras `SpatialRenderer`, con spike obligatorio |
+| **Filament** (Google) | Apache-2.0 | Render PBR maduro, Android/iOS/desktop, mantenimiento activo (releases 2026) | Librerías nativas/tamaño; integración Compose/GL; orientado a PBR, no CAD; requiere validar AGP/Kotlin/R8; no resuelve picking/líneas CAD | Alternativa principal en spike; no añadir sin spike |
+| **SceneView** (Kotlin sobre Filament/ARCore) | Apache-2.0 | API Compose declarativa, ejemplos de cámara/órbita, sucesor mantenido de Sceneform | Arrastra Filament+ARCore, versiones de Compose/Kotlin propias a verificar, tamaño; notas de agotamiento de contexto GL en ciertos GPU; demasiado acoplado a glTF/AR para un editor CAD | Solo si el spike demuestra gran ahorro; **no** como base sin aislar |
+| **LibGDX** | Apache-2.0 | Java/Kotlin, escritorio+Android, API 3D simple, pruebas JVM | Framework de juego invasivo, integración Compose vía AndroidView, peso, no orientado a CAD | Descartado como base |
+| **WebView + three.js/WebGL** | MIT (three.js) | Prototipado rápido | Puente JS, memoria/batería, rendimiento/picking impredecible, recursos offline empaquetados, accesibilidad frágil | Descartado para el editor |
+| **Sceneform clásico** | Apache-2.0 (histórico) | Familiar | Sin mantenimiento efectivo; sustituido por SceneView | Descartado |
+
+#### Geometría/sólidos 3D
+
+| Opción | Licencia (fuente externa) | Ventajas | Riesgos/coste | Recomendación |
+|---|---|---|---|---|
+| **Kotlin propio constructivo/paramétrico + JTS 2D encapsulado** | Código propio; JTS EPL-2.0/EDL-1.0 (ya presente) | Sin dependencia nueva; determinista, mm, testeable JVM; no expone B-rep; suficiente para muros/huecos/losas/pilares/escaleras/cubiertas v1 | Hay que implementar y probar bien la geometría constructiva y encuentros con alturas distintas; límites para formas libres | **Recomendada v1**, con `SolidKernel` opcional |
+| **Manifold** | Apache-2.0 (consulta externa) | Booleanas de malla robustas y garantizadas; C++; existen empaquetados Android según fuentes | No es B-rep; requiere NDK/JNI, ABI, CI y verificación de versión; nombres topológicos inestables (no apto para anclas persistentes); añade tamaño | Evaluar solo si las necesidades de componentes/booleanas superan la receta propia |
+| **Open CASCADE (OCCT)** | LGPL-2.1 con excepción OCCT (fuente externa) | B-rep CAD completo, booleanas, STEP/IGES; certificado Android arm64 según documentación | Enorme tamaño/complejidad de build/NDK, rendimiento móvil, obligaciones LGPL/avisos, sobredimensionado para v1; API C++ pesada | No recomendado v1; reconsiderar solo con requisito CAD B-rep explícito |
+| **JCSG / CSG Java puro** | MIT (verificar) | Fácil de integrar en JVM | Mantenimiento/robustez numérica dudosos, orientado a mallas, sin Android verificado | Descartado como base |
+| **Apache Commons Geometry u otras librerías de vectores/planos** | Apache-2.0 (verificar) | Matemáticas 3D útiles | No aporta kernel sólido; añade dependencia por funciones sencillas | No necesaria v1; implementar `Vec3`/transformaciones propias mínimas |
+
+#### Motor paramétrico / restricciones
+
+| Opción | Ventajas | Riesgos | Recomendación |
+|---|---|---|---|
+| **Esquema declarativo propio + evaluador de expresiones y receta** | Determinista, offline, sin dependencias, seguro (sin código), versionable y restrictivo con la topología | Hay que diseñar bien el subconjunto y sus límites | **Recomendada v1** |
+| **Script Lua/JS embebido** | Máxima flexibilidad | Seguridad, no determinismo, difícil validación/migración, permite romper invariantes; usuario «programa» | Rechazado: contradice el requisito de crear sin programar y de no alterar topología |
+| **Solver geométrico genérico (p. ej. estilo SolveSpace)** | Resolución de restricciones complejas de croquis | Licencias GPL/complejidad C++/no necesario para el modelo arquitectónico paramétrico | No v1; si se añade croquis restringido, solver propio acotado para constraints simples |
+
+#### Persistencia y módulos
+
+| Opción | Ventajas | Riesgos | Recomendación |
+|---|---|---|---|
+| **JSON estricto propio v6, archivo atómico** | Ya probado en F6.1; offline, inspeccionable, migraciones lineales, sin dependencias | Tamaño/tiempo de serialización en modelos grandes | **Recomendada**; medir y optimizar antes de cambiar mecanismo |
+| **SQLite/Room** | Consultas/actualización incremental | Dependencia, esquema/migraciones más complejas, atomicidad y portabilidad de proyecto, no necesaria al inicio | Aplazada; solo si benchmark de JSON demuestra bloqueo real |
+| **Protobuf/FlatBuffers/zip JSON** | Tamaño/velocidad | Dependencia/generación/cambios de formato, menos legible; migraciones manuales igual | No v1 |
+| **Nuevo módulo `:bim` / `:render3d`** | Separación de compilación si crece mucho | Coste CI/configuración; todavía no hay necesidad medida | Mantener 2 módulos en v1; justificar módulo solo con JNI/NDK o medición de build |
+
+### 5.3 Recomendación razonada
+
+- **Núcleo:** `:geometry` puro con modelo espacial paramétrico, kernel 2D basado
+  en el conocimiento actual (JTS encapsulado) y kernel 3D constructivo propio;
+  sin kernel B-rep ni motor de juego en v1.
+- **Render:** primero **OpenGL ES 3.x propio** tras `SpatialRenderer`; hacer un
+  spike de 2–5 días persona (sin integrar en producción) con un plano real de
+  LaserPlan (p. ej. 200 muros + 50 huecos, escalado a varios miles de sólidos) y
+  comparar con Filament/SceneView en: fidelidad de aristas, selección, memoria,
+  tamaño APK, tiempo de build/CI, pérdida de contexto y compatibilidad con
+  Compose/Kotlin actuales. Solo se añade Filament/SceneView si el spike demuestra
+  una ventaja clara que justifique el coste.
+- **Componentes:** esquema declarativo propio con biblioteca local embebida en
+  proyecto; sin scripts ni topología libre.
+- **Persistencia:** continuar JSON estricto propio con esquema v6 y cadena de
+  migraciones; medir rendimiento antes de considerar SQLite.
+- **Concurrencia:** snapshots inmutables, escritor único, derivación y
+  serialización fuera del hilo principal, change-sets para historial.
+
+---
+
+## 6. Roadmap BIM v1 por fases
+
+> Las fases inferiores son **propuestas**; no se implementa ninguna en esta
+> tarea. Se recomienda que las fases se numeren como `BIM-0…BIM-8` para no
+> reescribir el historial F0–F6.
+
+### 6.1 Relación con el programa F6 (decisión previa)
+
+El programa F6 define F6.6–F6.9 (pilares, suelos, cubiertas, escaleras) como
+elementos 2D con «datos suficientes para futuro 3D», y F6.10–F6.12 dependen de
+ellos. Si se aprueba BIM v1 con modelo espacial, implementar antes F6.6–F6.9 en
+el modelo 2D supondría construir dos veces esos elementos y dos migraciones
+grandes. Opciones:
+
+- **Opción recomendada:** cerrar administrativamente F6.5.1.2 (registrar CI,
+  validación física y corregir estado documental en una tarea separada), **no
+  iniciar nuevas entidades 2D de F6.6–F6.9 en el modelo legado**, y absorber sus
+  capacidades en las fases BIM (suelos, pilares, cubiertas, escaleras). F6.10–
+  F6.12 se re-planifican sobre el modelo espacial. Esto exige aprobación
+  explícita para modificar la hoja de ruta F6 sin reabrir fases cerradas.
+- **Opción conservadora:** completar F6.6–F6.12 en el modelo actual y migrar
+  después. Menor cambio de hoja de ruta a corto plazo, pero mayor coste total,
+  doble implementación y esquema v5/v6 con más entidades a migrar.
+
+Sin decisión sobre esto, BIM-1 puede avanzar en investigación/spike, pero no
+conviene invertir en nuevas entidades constructivas del modelo legado.
+
+### 6.2 Fases propuestas, dependencias y aceptación
+
+| Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
+|---|---|---|---|
+| **BIM-0** | Decisiones y spikes | Aprobación de este documento | ADRs firmadas (D1–D12); spike de render 3D (GLES vs Filament/SceneView) con métricas, capacidades ES 3.x y recomendación; spike de migración/paridad 2D; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-1** | Núcleo espacial + migración + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial para todo lo existente (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; DTOs v6, migración v1–v5→v6 con contrato de anclas §4.7, round-trip, corrupción/versión futura; proyección 2D de paridad comparada con el motor actual en corpus de planos; pruebas JVM; sin UI nueva aún; CI oficial verde |
+| **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | Sesión de documento con escritor único, snapshots inmutables, historial por change-set, derivación con caches por revisión; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus de proyectos representativos sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; autosave/backups/multiproyecto con v6; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
+| **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` legacy diagnosticado), extrusión/partición de muros con huecos, sólidos de espacios/losas, representación/proyección, BVH, picking/snapping 3D deterministas, diagnósticos/fallback; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
+| **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + spike BIM-0 | Render 3D tras `SpatialRenderer`; cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes, niveles) con los mismos comandos; coherencia bidireccional probada; rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
+| **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9) | BIM-3/4 | Suelos/losas, pilares, cubiertas básicas y escaleras como entidades espaciales con parámetros, relaciones con niveles/espacios, representación 2D/3D, validaciones, listados derivados, Undo/Redo y persistencia v6 (migraciones incrementales si se añaden campos); pruebas y validación física |
+| **BIM-6** | Componentes paramétricos y biblioteca local | BIM-1/3 (y UI de propiedades) | Esquema `laserplan-component` v1, parser/evaluador seguro, validación/límites, versionado/hash, embebido en proyecto, biblioteca local atómica; instancias colocables/rotables/editables en 2D/3D, representación 2D y 3D, caché; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/migración; sin alteración de topología |
+| **BIM-7** | Documentación, mediciones, listados y exportación | BIM-1..6 (según alcance) | Cotas semánticas 2D/3D y medidas, planificador exterior sobre proyección, listados derivados (superficies/volúmenes/materiales), BLE desacoplado y mediciones persistentes (si se confirma alcance F6.10), DXF/SVG/PDF generados desde el modelo/vistas derivadas (nunca Canvas), pruebas de determinismo/interoperabilidad; actualizar contratos F6.10–F6.12 |
+| **BIM-8** | Endurecimiento final | BIM-1..7 | Benchmark de modelos grandes y memoria, culling/LOD de render si procede sin degradar precisión de modelo, revisión R8/Release/avisos/licencias, accesibilidad y i18n completas, documentación de estado; CI oficial verde, APK Debug verificado y criterios de release futura |
+
+**Criterios transversales de aceptación:**
+
+- Cada fase: `:geometry:test`, `:app:testDebugUnitTest`, lint y `assembleDebug`
+  verdes en CI oficial; APK Debug verificado; pruebas nuevas y de regresión;
+  `:geometry` puro y JTS encapsulado; mm internos; sin dependencias/módulos sin
+  aprobación; sin persistir derivados; comandos atómicos con validación y
+  Undo/Redo; migraciones probadas (round-trip, corrupción, versión futura,
+  paridad); UI honesta/accesible; validación física cuando aplique.
+- No se confunde benchmark JVM con FPS Android; la medición de frame time/jank
+  3D requiere dispositivo/emulador API 36 Release y se registra como evidencia
+  separada.
+
+---
+
+## 7. Riesgos técnicos, compatibilidad y estrategia de migración
+
+### 7.1 Riesgos
+
+| Riesgo | Probabilidad/impacto | Mitigación propuesta |
+|---|---|---|
+| Big-bang fallido del modelo/UI | Alta/Alto | Núcleo nuevo en paralelo + migrador + oráculo de paridad con corpus real; puerta de paridad 2D medible de BIM-2 (suite, corpus y flujos críticos); feature flag hasta superar la puerta; no borrar legado hasta BIM-2 validado en CI y dispositivo |
+| Pérdida de precisión/robustez en 3D | Media/Alto | Geometría constructiva acotada; sin booleanas generales en v1; tolerancias explícitas; fallback diagnóstico; pruebas de regresión/numéricas; spikes de joins con alturas distintas |
+| Cotas/anclas rotas por cambio de kernel | Media/Alto | Referencias semánticas por rol (nunca índices de malla); estados `ORPHANED/INVALID`; migración y pruebas F3/F4; nunca inventar valores |
+| Complejidad/explosión de componentes paramétricos | Media/Medio | Formato declarativo acotado, sin scripts, límites de complejidad, versionado por hash, validación estricta y pruebas de casos límite/abusivos |
+| Coste y rendimiento en móvil (memoria, 60fps, APK) | Alta/Medio | Snapshots inmutables y delta history; derivación/caché fuera del hilo principal; BVH; origen local float; presupuesto medido en dispositivo temprano; no optimizar a ciegas |
+| Concurrencia entre edición, derivación, render y autosave | Media/Alto | Escritor único + revisiones + descarte de derivados obsoletos + cola FIFO de proyecto; render solo consume escena inmutable; pruebas de estrés |
+| Migración destructiva o incompatible | Baja/Alto | Carga/validación fallida no toca archivos; migración en memoria con backup; fixtures de todas las versiones; rechazo de versión futura; sin sobrescritura hasta guardado explícito (D3/D4) |
+| Falta de datos para 3D fiel (alféizar, altura de espacio) | Alta/Medio | Modelar ausencia explícita (`UNSET`) con diagnóstico; no inventar valores; permitir completar al usuario; 2D sigue funcionando |
+| Acoplamiento/regresión de UI monolítica | Alta/Medio | Extracción gradual de políticas puras, escenas y sesión; pruebas de paridad; no reescribir toda la UI de golpe sin red de seguridad |
+| Dependencia nativa con problemas de licencia/tamaño/AGP/R8 | Media/Medio | Mantener núcleo sin dependencias; spike previo; actualizar `THIRD_PARTY_NOTICES`/assets; verificar ABI/R8/CI/tamaño de APK antes de adoptar |
+| Conflicto con el programa F6 y trabajo duplicado | Alta/Medio | Decisión explícita D2 antes de nuevas entidades; F6.5.1.2 solo cierre documental; re-planificar F6.6–F6.12 con aprobación |
+| Deriva documental (como la detectada) | Alta/Bajo-Medio | Tareas de cierre con evidencia Git/CI/validación; no declarar fases cerradas sin registro; este documento no modifica el estado oficial |
+| Coordenadas grandes/float y dispositivos GL diversos | Media/Medio | Cálculo en Double; origen local; mitigaciones shader; matriz de dispositivos; fallback si GL no cumple requisitos; medir en API 26+ representativos |
+
+### 7.2 Compatibilidad
+
+- **Proyectos existentes:** abrir v1–v5, migrar a v6 en memoria y preservar IDs.
+  Un proyecto migrado guardado en v6 **no** será legible por builds antiguas
+  (igual que el avance v4→v5 ya documentado). Debe comunicarse y mantener backup
+  del original.
+- **API Android:** `minSdk 26`, `compileSdk 37.2`, `targetSdk 36`; mantener
+  offline y sin permisos nuevos. OpenGL ES 3.x debe declararse/verificarse con
+  fallback documentado si algún dispositivo no lo soporta.
+- **Toolchain:** sin cambios de AGP/Kotlin/Compose/JDK en BIM v1; nuevas
+  dependencias solo tras spike y con justificación de licencia/R8/CI.
+- **Formato/exportación:** DXF/SVG/PDF siguen siendo 2D (por nivel/proyección)
+  y se generan desde el modelo; 3D/IFC/glTF no forman parte de v1 salvo
+  decisión posterior.
+
+### 7.3 Estrategia de migración
+
+1. **Congelar alcance:** decidir D2; no añadir entidades nuevas al modelo
+   legado mientras se construye el núcleo espacial.
+2. **Construir en paralelo:** `ProjectModel` espacial + `LegacyPlanImporter`
+   (v1–v5→v6) + `PlanProjectionParity` (compara unión, recorte, habitaciones,
+   símbolos, cotas y áreas del motor actual frente al nuevo en corpus de
+   proyectos y casos sintéticos). Los desacuerdos se revisan como defectos de
+   migración, no se toleran silenciosamente.
+3. **Capa de sesión con feature flag temporal:** el editor 2D puede consumir el
+   nuevo núcleo manteniendo acceso controlado al legado hasta completar paridad;
+   no se persiste el flag en el modelo ni se mezclan datos.
+4. **Migración fail-closed:** cargar v5 inválido → error sin tocar archivos ni
+   proyecto activo; cargar v5 válido → modelo v6 en memoria; guardar manual →
+   escribir v6 atómicamente y conservar backup v5; no hay migración destructiva.
+5. **Retirada del legado:** solo tras BIM-2 con pruebas de paridad, CI y
+   validación física; retirar DTOs/operaciones 2D obsoletos y actualizar docs.
+6. **Rollback:** mantener el editor/modelo legado hasta la puerta BIM-2; los
+   ficheros originales v5 quedan en backup; ante defectos graves puede volverse
+   a la versión anterior mientras no se haya sobrescrito el principal sin copia.
+
+---
+
+## 8. Decisiones que requieren aprobación antes de implementar
+
+| ID | Decisión | Recomendación | Alternativa / impacto |
+|---|---|---|---|
+| **D1** | Sustituir el núcleo 2D por un modelo espacial paramétrico como fuente de verdad, reutilizando algoritmos 2D | Aprobar BIM v1 tal como se describe | Evolución incremental de `GeometryModel`: menor cambio inicial, pero arrastra deuda y acoplamiento a 3D |
+| **D2** | Relación con F6.6–F6.12: pausar/absorber nuevas entidades 2D en BIM o completar F6 antes de migrar | Cerrar F6.5.1.2 administrativamente y absorber F6.6–F6.9 en BIM-5; re-planificar F6.10–F6.12 | Completar F6 primero: más coste total y doble implementación; requiere actualización de hoja de ruta en cualquier caso |
+| **D3** | Formato de persistencia y política de migración | Continuar `laserplan-plan` v6; migrar en memoria, backup del original y no sobrescribir hasta guardado explícito; decidir tratamiento de autosave | Formato nuevo `laserplan-bim` v1; más limpio pero duplica detección/formato. Autosave tras abrir migrado debe definirse |
+| **D4** | Posición vertical de huecos migrados | Rango 3D = `[sill, sill + heightMm]`. Puertas/pasos: `sill=0` (semántica actual de suelo). Ventanas legacy: `UNSET` explícito, sin sólido/recorte 3D válido y con diagnóstico `OPENING_VERTICAL_UNSET` hasta que el usuario defina el alféizar (2D sigue mostrando su símbolo) | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida no contenida en el modelo; exigir entrada al migrar bloquea la apertura |
+| **D5** | Altura/volumen de espacios migrados | `Space.verticalExtent` derivado por defecto de la altura del nivel (`LevelHeight`, sin persistir un número nuevo) y editable como `Unconnected(heightMm)` (o futura referencia a forjado/cubierta); el volumen se deriva del rango resultante | Fijar una altura constante en migración: valor artificial. Dejar sin volumen hasta definir: 2D funciona, 3D más pobre |
+| **D6** | Clasificación de primitivas de dibujo (punto/segmento/rectángulo/círculo) | Mantenerlas como borrador/documentación 2D, excluidas de sólidos y volúmenes; conversión explícita futura si se pide | Convertirlas a elementos 3D automáticamente: semántica incorrecta y ruido en 3D |
+| **D7** | Alcance de componentes paramétricos v1 | Formato declarativo seguro, biblioteca local con definiciones embebidas en proyecto, instancias hoja sin cortar anfitriones; autoría mínima por plantillas/formularios | Permitir scripts/booleanas libres o vaciado de anfitriones: riesgo de topología/seguridad; posponer hasta contrato explícito |
+| **D8** | Estrategia de render 3D | Interfaz `SpatialRenderer` + spike GLES propio vs Filament/SceneView; recomendación inicial GLES propio; no añadir dependencia sin spike | Adoptar Filament/SceneView de entrada: más rápido si encaja, pero añade tamaño/complejidad/versiones a verificar; requiere aprobación de dependencia |
+| **D9** | Módulos Gradle | Mantener `:geometry` + `:app` con paquetes por subsistema | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
+| **D10** | Refactor de sesión/UI y concurrencia | Aprobar sustituir `EditorViewModel`/`EditorScreen` por sesión + vistas + escenas, y pasar historial a change-sets/deltas y derivación asíncrona | Ampliar los monolitos actuales: menor trabajo inmediato, riesgo alto de deuda y bloqueo 3D |
+| **D11** | Alcance geométrico 3D v1 | Muros verticales, huecos, espacios, losas, pilares, cubiertas/escaleras básicas, componentes receta; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
+| **D12** | Cierre documental de F6.5.1.2 y correcciones de estado | Tarea separada y autorizada para registrar CI/APK reales, validación física si existe, actualizar `AGENTS.md`/`PROJECT_STATUS.md` y KDoc obsoletos | No hacerlo perpetúa discrepancias como la detectada |
+
+---
+
+## 9. Dudas abiertas (requieren investigación/spike, no decisión inmediata)
+
+1. **Encuentros 3D de muros con alturas/bases distintas:** validación numérica
+   y de estabilidad de la política de bandas Z/claims definida en §4.4, y
+   tolerancias concretas para slivers/ambigüedades.
+2. **Comportamiento real de los algoritmos 2D actuales** al alimentarlos con la
+   proyección del nuevo modelo: ¿se portan con adaptadores mínimos o exigen
+   reescritura? Medir en BIM-1.
+3. **Rendimiento de serialización JSON v6** en proyectos grandes y coste de
+   autosave; umbral para considerar optimización o almacenamiento incremental.
+4. **Requisitos de render 3D:** presupuesto de elementos, memoria, pérdida de
+   contexto, precisión float y compatibilidad real con dispositivos API 26–36;
+   resultado del spike GLES vs Filament/SceneView.
+5. **Expresividad real necesaria de componentes paramétricos:** ¿basta la receta
+   constructiva con restas locales o aparecen casos que exijan kernel de
+   booleanas (Manifold)? Definir con casos de uso reales antes de añadir
+   dependencia.
+6. **Anclas de cota existentes:** inventario de usos reales y tasa de orfandad al
+   migrar a referencias semánticas; diseñar pruebas con planos reales.
+7. **Convenciones de medición/volumen** entre categorías (solapes muro/losa,
+   huecos, marcos, cubiertas) y su documentación antes de listados/exportación.
+8. **Alcance exacto de F6.10–F6.12** tras BIM: qué exportaciones 3D/IFC quedan
+   fuera y cómo se documentan las limitaciones.
+9. **Validación física de F6.5.1.2** y estado real de su cierre; no consta en el
+   repositorio.
+10. **Objetivo de dispositivos y rendimiento** para considerar aceptable la vista
+    3D (gama media API 36, Release/R8) y si F5.4 se absorbe en BIM-8.
+
+---
+
+## 10. Trazabilidad de evidencia y archivos consultados
+
+### 10.1 Archivos del proyecto consultados (solo lectura)
+
+- `AGENTS.md`, `settings.gradle.kts`, `build.gradle.kts`,
+  `app/build.gradle.kts`, `geometry/build.gradle.kts`,
+  `gradle/libs.versions.toml`, `.gitignore`, `.github/workflows/android-ci.yml`.
+- `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`,
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
+  `docs/THIRD_PARTY_NOTICES.md`.
+- `geometry/src/main/kotlin/com/personal/laserplan/geometry/`:
+  `GeometryModel.kt`, `GeometryElement.kt`, `VertexElement.kt`,
+  `WallElement.kt`, `WallOpeningElement.kt`, `RoomElement.kt`,
+  `LevelElement.kt`, `LayerElement.kt`, `MaterialElement.kt`,
+  `DimensionElement.kt`, `Point2D.kt`, `GeometryTolerances.kt`,
+  `GeometryId.kt`, `LevelId.kt`, `Face.kt`, `FillStyle.kt`,
+  `TransactionCandidate.kt`, `FloorPlan.kt`, `PlanGeometry.kt`,
+  `TopologyValidation.kt`, `PlanarFaceTraversal.kt`, `WallJoinGeometry.kt`,
+  `WallCutGeometry.kt`, `OpeningSymbols.kt`, `jts/JtsOverlayAdapter.kt`,
+  `persistence/*` (DTOs, `PlanPersistence.kt`, `PlanCodec.kt`,
+  `PlanDtoMapper.kt`), `edit/*` (representativo: `SnapEngine`, `HitTester`,
+  `DimensionAnchorSnapper`).
+- `app/src/main/java/com/personal/laserplan/`:
+  `MainActivity.kt`, `editor/Viewport.kt`, `editor/Selection.kt`,
+  `editor/presentation/EditorUiState.kt`, `EditorIntent.kt`,
+  `EditorViewModel.kt`, `EditorErrorMessages.kt`,
+  `editor/ui/EditorScreen.kt`, `EditorPropertySheetPolicy.kt` (y políticas
+  asociadas), `editor/application/EditHistory.kt`, `EditorUseCases.kt`,
+  `EditorDimensionUseCases.kt`, `editor/navigation/EditorNavigationModel.kt`,
+  `project/ProjectRepository.kt`, `ProjectLibrary.kt`, `ProjectStorage.kt`,
+  `project/ProjectTaskScheduler.kt`, `ProjectWriteGuard.kt`.
+- Pruebas revisadas de forma representativa (nombres/estructura, sin ejecutar):
+  `ConcurrencyTest.kt`, `EncapsulationTest.kt`, `PlanPersistenceTest.kt`,
+  `PlanPersistenceV4Test.kt`, `PlanPersistenceV5Test.kt`,
+  `WallJoinGeometryTest.kt`, `WallCutGeometryTest.kt`, `DoorConfigTest.kt`,
+  `EditorViewModelTest.kt`, `ProjectRepositoryTest.kt`,
+  `EditorF6512Test.kt`, `EditorF6512UiTest.kt`, etc.
+
+### 10.2 Evidencia Git/CI comprobada
+
+- `git status`: `On branch main`, working tree limpio.
+- `git log`: `69ee2bf` → `b7d7526` → `cec2521` → `bc46f4d` → `91f179f` →
+  `16dbec5`.
+- `git rev-parse HEAD origin/main`: ambos
+  `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`.
+- `git ls-remote --heads origin`: `main` en `69ee2bf…`; también ramas remotas
+  históricas `f1-f2-candidate` y `raw-union-candidate`.
+- `git worktree list`: `main` + tres worktrees en `/tmp/opencode`.
+- `git stash list`: un stash WIP preservado.
+- GitHub Actions (consulta `gh run list` / `gh run view`):
+  - run `50915316938`: commit `b7d7526…`, conclusión `success`, job
+    `157170151331` `success`; artifact `LaserPlan-debug` ID `17488655167`,
+    14.250.281 bytes.
+  - run `50916402529`: commit `69ee2bf…`, conclusión `success`, job
+    `157173823130` `success`; artifact `LaserPlan-debug` ID `17488316178`,
+    14.250.281 bytes.
+- Conteo estático de pruebas: `grep -rn '@Test'` → 871 (447 `:geometry`, 424
+  `:app`); no ejecutadas en esta auditoría.
+
+### 10.3 Consulta externa preliminar (no verificada en este repositorio)
+
+- Google Filament: Apache-2.0, releases 2026 (p. ej. 1.81/1.82) según páginas
+  del proyecto/GitHub.
+- SceneView: Apache-2.0, sucesor mantenido de Sceneform sobre Filament/ARCore,
+  integración Compose; versiones declaradas en su README (Filament 1.77.3,
+  ARCore, Compose BOM 2026.09, Kotlin 2.4.21) a contrastar con las nuestras.
+- Manifold: Apache-2.0, librería C++ de booleanas de malla; empaquetado Android
+  listado en fuentes de terceros; no probado aquí.
+- Open CASCADE Technology: LGPL-2.1 con excepción OCCT; documentación declara
+  soporte Android arm64; no probado aquí.
+- JTS 1.20.0: ya presente en el proyecto con licencias EDL/EPL en assets y
+  `docs/THIRD_PARTY_NOTICES.md`.
+
+---
+
+## 11. Revisión independiente (Nemotron 3.5 Super VL 120B)
+
+- **Revisor:** subagente `programador` configurado con
+  `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b` (solo lectura, sin shell ni
+  delegación). El modelo figuraba disponible en la configuración actual de
+  OpenCode con coste 0; se realizó la revisión sobre este documento y el código
+  real. No se modificó modelo, configuración ni proveedor.
+- **Dictamen:** **APTO CON OBSERVACIONES**, sin bloqueantes.
+- **Hallazgos importantes incorporados:**
+  - I-1: política v1 explícita de encuentros 3D de muros con alturas/bases
+    distintas (bandas Z + claims 2D, diagnóstico/fallback, sin solapes
+    silenciosos) en §4.4, BIM-0/BIM-3 y riesgos.
+  - I-2: contrato determinista de migración de anclas F3/F4 → espacial en §4.7
+    y pruebas de paridad de cotas antes de retirar `DimensionElement`.
+  - I-3: semántica `[sill, sill+heightMm]`, `UNSET` sin sólido/recorte 3D y
+    diagnóstico, y `Space.verticalExtent` editable en §4.3 y D4/D5.
+  - I-4: puerta de paridad 2D medible de BIM-2 (suite, corpus de proyectos,
+    flujos críticos y no retirada del legado hasta superarla) en §6.2 y §7.1.
+- **Hallazgos menores/observaciones incorporados:** M-1 (KDoc obsoleto es deuda
+  preexistente; el esquema vigente es v5 y v6 es propuesta), M-2 (DTOs de escena
+  puros en `:geometry`, tokens/Compose en `:app`), M-3 (mínimo OpenGL ES 3.x y
+  degradación a 2D si no está disponible), M-4 (`DoorConfig` de F6.5.1.2 se
+  conserva dentro de `OpeningConfig` tipada), O-1 (rango Z único del muro
+  validado), O-2 (reconstrucción y validación de derivados en memoria al
+  decodificar) y O-3 (determinismo por tolerancia, no bit-a-bit entre
+  dispositivos).
+- **Comprobaciones que el revisor verificó en código:** 16 hechos listados en su
+  dictamen (esquema v5, `RoomDto.outline`, `WallElement`/`WallOpeningElement`,
+  `DimensionElement`, tamaños de `FloorPlan`/`EditorViewModel`/`EditorScreen`,
+  871 `@Test`, 29 usos de `is WallElement`, 636 strings, ausencia de entidades
+  F6.6–F6.9, copia de cuatro mapas en `beginTransaction`, estado documental).
+- **No verificable por el revisor (sin shell/Git/CI/dispositivo):** `HEAD` y
+  remoto, worktrees/stash, runs CI/artefactos, métricas de líneas/archivos,
+  ejecución de pruebas y rendimiento; estos puntos se comprobaron de forma
+  independiente en la auditoría principal (§2.1, §10.2) o quedan declarados
+  como no verificados.
+
+---
+
+## Anexo A — Boceto no vinculante de contratos (pseudocódigo)
+
+> Ilustrativo para discusión; no es código compilable ni una decisión de
+> implementación.
+
+```kotlin
+// Identidad y snapshot (conceptual)
+data class ProjectRevision(val value: Long)
+data class SpatialModelSnapshot(
+    val revision: ProjectRevision,
+    val levels: Map<LevelId, Level>,
+    val layers: Map<LayerId, Layer>,
+    val materials: Map<MaterialId, Material>,
+    val components: Map<ComponentDefinitionId, ComponentDefinition>,
+    val elements: Map<GeometryId, ModelElement>,
+    val documentation: Map<GeometryId, DocumentationItem>,
+    val drafting: Map<GeometryId, DraftingItem>
+)
+
+// Extensión vertical
+sealed interface VerticalExtent {
+    data class ConnectedToLevel(val levelId: LevelId) : VerticalExtent
+    data class Unconnected(val heightMm: Double) : VerticalExtent
+}
+
+// Ejemplos de elementos espaciales
+data class Wall(
+    val id: GeometryId,
+    val levelId: LevelId,
+    val startNodeId: GeometryId,
+    val endNodeId: GeometryId,
+    val thicknessMm: Double,
+    val baseOffsetMm: Double = 0.0,
+    val extent: VerticalExtent,
+    val materialId: MaterialId?,
+    val layerId: LayerId?,
+    val visible: Boolean
+)
+
+sealed interface OpeningVerticalPlacement {
+    data class Defined(val sillHeightMm: Double) : OpeningVerticalPlacement
+    data class Unset(val reason: UnsetReason) : OpeningVerticalPlacement // legacy migrado
+}
+
+data class Opening(
+    val id: GeometryId,
+    val wallId: GeometryId,
+    val type: OpeningType,
+    val offsetFromStartMm: Double,
+    val widthMm: Double,
+    val heightMm: Double,
+    val verticalPlacement: OpeningVerticalPlacement,
+    val config: OpeningConfig, // DoorConfig / WindowConfig / PassageConfig
+    val referenceFace: WallFace,
+    val materialId: MaterialId?,
+    val layerId: LayerId?,
+    val visible: Boolean
+)
+
+// Comandos y resultados (conceptual)
+sealed interface ModelCommand
+data class ChangeSet(/* altas, bajas, modificaciones por ID */)
+sealed interface CommandResult {
+    data class Success(val changes: ChangeSet) : CommandResult
+    data class Failure(val diagnostic: DomainDiagnostic) : CommandResult
+}
+```
+
+## Anexo B — Matriz mínima de pruebas futuras
+
+| Área | Pruebas obligatorias (JVM salvo indicación) |
+|---|---|
+| Modelo/validación | Invariantes por entidad, referencias rotas, verticalidad, capas bloqueadas/ocultas, determinismo por orden de IDs |
+| Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
+| Geometría 3D | Volúmenes/superficies de muros con huecos, losas, pilares, cubiertas, escaleras; uniones con alturas distintas; fallback diagnosticado; límites de tolerancia |
+| Componentes | Expresiones, unidades, ciclos, límites, versión/hash, definición ausente/corrupta, caché, no alteración de topología |
+| Persistencia/migración | Fixtures v1–v5, v5→v6, round-trip v6, corrupción/truncado/versión futura, round-trip de componentes, atomicidad y backups |
+| Concurrencia | Publicación atómica, descarte de derivados obsoletos, cierre ordenado, escritura/carga/autosave concurrentes |
+| Vistas | Gestos 2D/3D → mismo comando, selección compartida, cancelación, accesibilidad/i18n, políticas de paneles/teclado |
+| Render Android | Pruebas de humo/instrumentadas y capturas/golden en dispositivo/emulador; medición de frame time/memoria en API 36 gama media Release; no sustituible por benchmark JVM |
+| Exportación | Determinismo y no mutación del modelo, estructura DXF/SVG/PDF, interoperabilidad manual documentada |
