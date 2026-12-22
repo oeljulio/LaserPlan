@@ -308,6 +308,81 @@ class Bim0CorpusTest {
         }
     }
 
+    /**
+     * Verifies the complete pending coverage inventory without treating it as executable geometry.
+     * Each entry must state its family, scenario, required invariant and unresolved contract.
+     */
+    @Test
+    fun pendingCoverageInventoryIsCompleteUniqueAndExplicit() {
+        val cases = Bim0Corpus.pendingCoverage
+        val expectedIds = (
+            (1..8).map { "JOIN-%02d".format(it) } +
+                (1..5).map { "SRC-%02d".format(it) } +
+                (1..4).map { "OPN-%02d".format(it) } +
+                (1..6).map { "VAL-%02d".format(it) } +
+                (2..6).map { "META-%02d".format(it) }
+            ).toSet()
+
+        assertEquals(expectedIds, cases.map { it.id }.toSet())
+        assertEquals(cases.size, cases.map { it.id }.toSet().size)
+        assertEquals(28, cases.size)
+
+        cases.forEach { case ->
+            assertTrue(case.scenario.isNotBlank(), case.id)
+            assertTrue(case.requiredInvariant.isNotBlank(), case.id)
+            assertTrue(case.blockingContract.isNotBlank(), case.id)
+        }
+    }
+
+    /**
+     * Guards the distinction between approved requirements and unresolved implementation contracts.
+     * This test checks metadata only; it deliberately does not assert geometry outcomes.
+     */
+    @Test
+    fun pendingCoverageReadinessDoesNotPromoteUnapprovedContracts() {
+        val cases = Bim0Corpus.pendingCoverage.associateBy { it.id }
+
+        assertEquals(PendingCoverageFamily.JOIN, cases.getValue("JOIN-01").family)
+        assertEquals(PendingCoverageFamily.SOURCE, cases.getValue("SRC-01").family)
+        assertEquals(
+            CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
+            cases.getValue("SRC-01").readiness
+        )
+        assertEquals(
+            CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
+            cases.getValue("OPN-01").readiness
+        )
+        assertEquals(
+            CoverageReadiness.PENDING_CONTRACT,
+            cases.getValue("OPN-04").readiness
+        )
+        assertEquals(
+            CoverageReadiness.PENDING_CONTRACT,
+            cases.getValue("VAL-06").readiness
+        )
+        assertEquals(
+            CoverageReadiness.SPECIFICATION_ONLY,
+            cases.getValue("META-02").readiness
+        )
+        assertEquals(
+            CoverageReadiness.SPECIFICATION_ONLY,
+            cases.getValue("META-06").readiness
+        )
+
+        assertTrue(
+            cases.values.filter { it.family == PendingCoverageFamily.JOIN }
+                .all { it.readiness == CoverageReadiness.PENDING_CONTRACT }
+        )
+        assertTrue(
+            cases.values.filter { it.family == PendingCoverageFamily.VALIDATION }
+                .all { it.readiness == CoverageReadiness.PENDING_CONTRACT }
+        )
+        assertTrue(
+            cases.values.filter { it.family == PendingCoverageFamily.METAMORPHIC }
+                .all { it.readiness == CoverageReadiness.SPECIFICATION_ONLY }
+        )
+    }
+
     /** Returns the unique fixture identified by its stable corpus ID. */
     private fun fixture(id: String): Bim0Fixture =
         Bim0Corpus.fixtures.single { it.id == id }
