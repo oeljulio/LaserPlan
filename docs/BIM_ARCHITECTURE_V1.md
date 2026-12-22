@@ -2764,14 +2764,15 @@ retrasar los anteriores.
 > desarrollo por fases. La
 > aprobación de D11 no autoriza por sí misma implementación, código,
 > dependencias ni cambios de Gradle; no inicia código ni modifica Gradle; el
-> editor actual se mantiene hasta superar la puerta de paridad BIM-2.
+> el editor heredado es opcional y solo se conserva temporalmente por necesidad
+> técnica u operativa demostrable; no existe puerta de paridad BIM-2.
 
 1. **Aplicar D2 aprobada (congelar y absorber):** detener nuevas
    funcionalidades del modelo heredado según el alcance de D2; absorber
    F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares
-   (§6.2.1); F6.5 queda parcialmente completada sin reabrir fases cerradas y
-   el editor/modelo actual se mantiene hasta superar la puerta de paridad
-   BIM-2.
+   (§6.2.1); F6.5 queda parcialmente completada sin reabrir fases cerradas;
+   el editor/modelo heredado no tiene obligación de permanencia ni puerta de
+   paridad BIM-2.
 2. **Aplicar D3 aprobada (formato nativo desde cero):** construir en paralelo el
    `ProjectModel` espacial y el formato BIM nativo conforme al alcance aprobado
    (identificación de formato/versión, integridad, guardado atómico,
@@ -4174,8 +4175,9 @@ implementación, código, dependencias ni cambios de Gradle.**
   (sesión única, escritor serializado, comandos/transacciones, `ChangeSet`,
   Undo/Redo, previsualizaciones temporales, derivaciones por revisión y descarte
   de obsoletos); y migración gradual (BIM-2 sesión documental + edición 2D;
-  BIM-4 edición 3D; conservar el editor actual hasta superar la puerta de
-  paridad BIM-2; sin reescritura completa). Los detalles técnicos concretos
+  BIM-4 edición 3D; el editor heredado es opcional y temporal, sin puerta de
+  paridad BIM-2 ni obligación de convivencia; sin reescritura completa). Los
+  detalles técnicos concretos
   (APIs/clases, `ChangeSet`/historial, cola/concurrencia, caché/derivación,
   estados de vista, migración incremental y pruebas) no están aprobados; son
   propuestas pendientes (§8.10). Decisión arquitectónica: no declara
