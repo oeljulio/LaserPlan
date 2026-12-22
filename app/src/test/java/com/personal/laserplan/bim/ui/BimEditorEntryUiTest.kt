@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -25,6 +26,7 @@ class BimEditorEntryUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("LaserPlan").assertIsDisplayed()
         composeRule.onNodeWithText("＋ Muro").assertIsDisplayed()
+        composeRule.onNodeWithText("Seleccionar").assertDoesNotExist()
         composeRule.onNodeWithText("Modelo: 0 muros · Nivel 0").assertIsDisplayed()
     }
 }

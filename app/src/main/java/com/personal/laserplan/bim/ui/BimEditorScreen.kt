@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,9 +86,6 @@ private fun BimEditorScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-            OutlinedButton(onClick = { onActivateTool(BimEditorTool.SELECT) }) {
-                Text("Seleccionar")
             }
             Button(onClick = { onActivateTool(BimEditorTool.WALL) }) {
                 Text("＋ Muro")
@@ -198,7 +194,7 @@ private fun WallPropertiesPanel(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Muro seleccionado", style = MaterialTheme.typography.titleSmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = lengthText,
                 onValueChange = { lengthText = it; validationMessage = null },
@@ -215,17 +211,17 @@ private fun WallPropertiesPanel(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
-            OutlinedTextField(
-                value = heightText,
-                onValueChange = { heightText = it; validationMessage = null },
-                modifier = Modifier.weight(1f),
-                label = { Text("Altura") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-            )
         }
+        OutlinedTextField(
+            value = heightText,
+            onValueChange = { heightText = it; validationMessage = null },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Altura · Z") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
         Text(
-            "Valores en mm",
+            "La altura se aprecia en sección o vista 3D, no en planta. Todas las medidas están en mm.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
