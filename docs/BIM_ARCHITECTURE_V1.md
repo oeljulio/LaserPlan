@@ -1,15 +1,28 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (propuesta, revisión v1.4)
+# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.5)
 
-> **Estado:** documento de auditoría y diseño, **sin implementación**.
-> **Revisión v1.4:** 2026-12-22. Corrige las observaciones de revisión sobre
-> BIM v1.3 y actualiza continuidad; sustituye en lo corregido a la revisión
-> v1.3 (publicada en `main` en
-> `96e81f4990586be3c767f6af00d32db547a79e3a`), que sustituyó en lo corregido a
-> v1.2 (publicada en `c64a9a6605b2e9bdfa92a4c001cac221b2d10aa3`), v1.1
-> (publicada en `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b`) y v1 (publicada en
-> `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`).
-> **D1–D11 siguen pendientes de aprobación expresa del usuario; esta revisión no
-> aprueba ninguna decisión, tecnología ni fase ni inicia implementación.**
+> **Estado:** documento de auditoría, diseño y decisiones arquitectónicas;
+> **sin implementación**.
+> **Revisión v1.5:** 2026-12-22. Integra las decisiones arquitectónicas
+> aprobadas por el usuario y separa explícitamente decisiones aprobadas,
+> pendientes y propuestas; sustituye en lo corregido a la revisión v1.4
+> (publicada en `main` en
+> `9a5403426646cc51dc82183e49efc4f2831f7a1c`), que sustituyó en lo corregido a
+> v1.3 (`96e81f4990586be3c767f6af00d32db547a79e3a`), v1.2
+> (`c64a9a6605b2e9bdfa92a4c001cac221b2d10aa3`), v1.1
+> (`7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b`) y v1
+> (`6d7014ca04a89e6f2952cc2c79939b8b70f250a5`).
+> **Decisiones aprobadas en v1.5:** D1 (modelo BIM espacial 3D único, vistas
+> 2D/3D editables sobre el mismo modelo), D7 (componentes paramétricos
+> declarativos, seguros y controlados transaccionalmente por el núcleo BIM),
+> D8 (Filament como motor 3D manteniendo `SpatialRenderer`; SceneView no
+> aprobado) y D9 (mantener inicialmente `:app` y `:geometry`; justificar
+> módulos/dependencias nuevas). Se mantienen como principios obligatorios la
+> geometría independiente de Android, mm internos, topología compartida,
+> offline, persistencia local y migraciones seguras.
+> **D2, D3, D4, D5, D6, D10 y D11 siguen pendientes de aprobación expresa; la
+> aprobación arquitectónica de D1/D7/D8/D9 no inicia implementación ni
+> modifica Gradle/código.** D12 sigue resuelta solo en documentación desde
+> v1.1.
 > Fecha de trabajo: 2026-12-22.
 > Alcance: exclusivamente documentación (auditoría, diseño y alineación de
 > documentos de continuidad). No modifica código, configuración, dependencias,
@@ -26,7 +39,43 @@
 
 ---
 
-## 0.1 Cambios de la revisión v1.4 respecto a v1.3
+## 0.1 Cambios de la revisión v1.5 respecto a v1.4
+
+Esta revisión integra las decisiones arquitectónicas aprobadas por el usuario y
+actualiza el estado de D1–D11 sin implementar código ni modificar Gradle,
+dependencias o workflows:
+
+1. **Decisiones aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D como única
+   fuente de verdad; vistas 2D y 3D editables sobre el mismo modelo), D7
+   (componentes paramétricos declarativos, seguros y controlados
+   transaccionalmente por el núcleo BIM), D8 (Filament como motor 3D manteniendo
+   `SpatialRenderer`; SceneView no aprobado) y D9 (mantener inicialmente `:app`
+   y `:geometry`, justificando cualquier módulo o dependencia nueva).
+2. **Principios obligatorios conservados:** geometría independiente de Android,
+   unidades internas en milímetros, topología compartida, offline,
+   persistencia local y migraciones seguras. La aprobación de D1/D7/D8/D9 no
+   autoriza implementación, cambios de código/Gradle ni añadir dependencias sin
+   justificación y verificación pendiente.
+3. **Decisiones pendientes:** D2 (transición F6.5/F6.6–F6.12; **no se congela
+   el editor heredado ni se absorben fases sin autorización**), D3, D4, D5, D6,
+   D10 y D11 continúan pendientes; sus recomendaciones se mantienen como
+   propuestas no aprobadas. D12 sigue resuelta solo en documentación desde
+   v1.1.
+4. **Render 3D:** se sustituye la propuesta provisional GLES propio vs
+   Filament/SceneView por la decisión aprobada Filament tras `SpatialRenderer`;
+   SceneView queda explícitamente no aprobado. Permanecen pendientes la
+   verificación de versión/NDK/JDK/R8/16 KB/tamaño/licencias/riesgos y la
+   justificación de dependencia/módulo antes de tocar Gradle.
+5. **D1–D11 y coherencia:** se actualizan §4.9, §5.2–§5.4, §6, §7, §8 (estado
+   aprobado/pendiente/propuesto), §9 y §11; D1 ya no congela por sí sola el
+   legado (D2 sigue pendiente) y se retiran afirmaciones de decisiones
+   pendientes como si estuvieran aprobadas.
+6. **Continuidad:** base `main` = `9a5403426646cc51dc82183e49efc4f2831f7a1c`
+   (v1.4 publicada con `[skip ci]`, `total_count = 0` de workflows y sin APK).
+   Sin cambios de código, pruebas, Gradle, dependencias, configuración,
+   workflows ni APK; publicación documental con `[skip ci]`.
+
+## 0.2 Cambios de la revisión v1.4 respecto a v1.3
 
 Esta revisión corrige las observaciones de coherencia sobre BIM v1.3 sin
 implementar código ni aprobar decisiones o tecnologías:
@@ -67,7 +116,7 @@ implementar código ni aprobar decisiones o tecnologías:
    dependencias, configuración, workflows, pruebas ni APK; publicación
    documental con `[skip ci]`.
 
-## 0.2 Cambios de la revisión v1.3 respecto a v1.2
+## 0.3 Cambios de la revisión v1.3 respecto a v1.2
 
 Esta revisión audita las decisiones pendientes D1–D11 y prepara una propuesta
 razonada, sin implementar código ni aprobar decisiones o tecnologías:
@@ -103,7 +152,7 @@ razonada, sin implementar código ni aprobar decisiones o tecnologías:
    configuración ni workflows; no se compila, ejecuta pruebas ni genera APK.
    La publicación es documental con `[skip ci]`.
 
-## 0.3 Cambios de la revisión v1.2 respecto a v1.1
+## 0.4 Cambios de la revisión v1.2 respecto a v1.1
 
 Esta revisión corrige el contrato de componentes paramétricos y la coherencia
 asociada, sin implementar código ni aprobar decisiones o tecnologías:
@@ -148,7 +197,7 @@ asociada, sin implementar código ni aprobar decisiones o tecnologías:
    pruebas ni generar APK. Las pruebas y verificaciones nuevas quedan como
    propuestas de fases futuras, no como hechos implementados.
 
-## 0.4 Cambios de la revisión v1.1 respecto a v1
+## 0.5 Cambios de la revisión v1.1 respecto a v1
 
 Esta revisión corrige el estado documental y las contradicciones detectadas en
 v1 tras la publicación de F6.5.1.2 y su validación física:
@@ -201,12 +250,14 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
    derivado; y la UI/renderizado están fuertemente acoplados al plano 2D
    (`Viewport` ortográfico, `Canvas` de Compose, un `EditorViewModel` y un
    `EditorScreen` monolíticos).
-3. **Propuesta principal.** Evolucionar hacia BIM v1 con un **modelo espacial
-   paramétrico único** (verdad declarativa en mm, con referencias espaciales,
+3. **Decisión principal aprobada (D1).** El **modelo BIM espacial 3D** es la
+   única fuente de verdad (verdad declarativa en mm, con referencias espaciales,
    niveles y relaciones explícitas), del que se derivan las vistas 2D y 3D, la
-   geometría de sólidos, las mediciones, los listados y la exportación. Las
-   vistas 2D y 3D **editan mediante los mismos comandos de modelo**, no mediante
-   sincronización de vistas. No se persiste malla, B-rep ni geometría derivada.
+   geometría de sólidos, las mediciones, los listados y la exportación. Todas
+   las vistas 2D/3D **editan mediante los mismos comandos de modelo**, no
+   mediante sincronización de vistas. La geometría es independiente de Android,
+   los mm internos y la topología compartida; no se persiste malla/B-rep ni
+   geometría derivada.
 4. **Reutilización.** Se conservan los patrones y gran parte del conocimiento
    del código actual: tolerancias centralizadas, validación de dominio,
    transacciones + Undo/Redo por identidad/ID, catálogos de capas/materiales,
@@ -221,19 +272,19 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
    3D/BIM: se propone sustituirlos por un núcleo espacial, operaciones por
    dominio, una sesión de documento separada de las vistas y un renderizador
    desacoplado.
-6. **Motor y dependencias.** Para BIM v1 se recomienda **no añadir un kernel
-   B-rep ni un motor de juego**: geometría constructiva/paramétrica propia
-   (prismas, extrusiones, huecos resolubles analíticamente) con JTS 2D
-   encapsulado para la proyección en planta y un puerto opcional de operaciones
-   sólidas si más adelante se justifica. Para 3D se propone una interfaz de
-   render y un spike comparativo obligatorio entre **OpenGL ES 3.x propio** y
-   **Filament/SceneView** antes de decidir dependencia. No se proponen módulos
-   Gradle nuevos para BIM v1.
-7. **Propuesta de decisión (v1.3).** La auditoría D1–D11 concluye que el conjunto
-   recomendado es coherente y desbloquea BIM-1 tras aprobar D1/D2/D3–D6, con
-   D10 para BIM-2, D11 para BIM-3/5, D7 para BIM-6 y D8 (spike + decisión) para
-   BIM-4; todas siguen pendientes de autorización expresa y ninguna tecnología
-   se adopta en esta revisión.
+6. **Motor y dependencias.** No se propone un kernel B-rep ni un motor de juego:
+   geometría constructiva/paramétrica propia (prismas, extrusiones, huecos
+   resolubles analíticamente) con JTS 2D encapsulado para la proyección en
+   planta y un puerto opcional de operaciones sólidas si se justifica. Para 3D,
+   **Filament está aprobado como motor** tras `SpatialRenderer` (D8); **SceneView
+   no está aprobado** ni OpenGL ES propio fue elegido. No se añade la
+   dependencia ni se crean módulos Gradle en esta revisión; D9 mantiene
+   inicialmente `:app` y `:geometry` y exige justificar cualquier módulo o
+   dependencia nueva.
+7. **Estado de decisiones (v1.5).** D1, D7, D8 y D9 están **aprobadas** en su
+   alcance arquitectónico; D2, D3, D4, D5, D6, D10 y D11 continúan **pendientes**
+   (recomendaciones no aprobadas). La aprobación no inicia implementación ni
+   modifica Gradle/roadmap; no se congela el editor heredado sin D2.
 
 ---
 
@@ -281,8 +332,11 @@ workflows, ni verificar experimentalmente tecnologías externas ni compatibilida
 de versiones en este proyecto. Las únicas verificaciones externas fueron
 consultas de solo lectura a Git/GitHub Actions, documentación/repositorios
 oficiales y la confirmación de validación física proporcionada por el usuario.
-La publicación documental de v1, v1.1, v1.2, v1.3 y v1.4 se realizó o realiza
-mediante commits con `[skip ci]`, sin ejecución de workflow.
+La publicación documental de v1, v1.1, v1.2, v1.3, v1.4 y v1.5 se realizó o
+realiza mediante commits con `[skip ci]`, sin ejecución de workflow. En v1.5 se
+integran las decisiones arquitectónicas aprobadas por el usuario (D1/D7/D8/D9)
+manteniendo pendientes D2/D3/D4/D5/D6/D10/D11; no se modifica código, Gradle,
+dependencias ni workflows.
 
 ### 1.1 Encaje con la documentación existente
 
@@ -311,26 +365,27 @@ vigentes y no reabre fases cerradas:
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el estado real de F6.5.1.2 y de
   `main`. En v1.2 se mantiene esa alineación con `main` en `7d8efdf`. En v1.3
   se alinea la base con `c64a9a6` y se añade la auditoría D1–D11; en v1.4 se
-  alinea con `96e81f4` y se corrigen D4/D5/D7/BIM-7 sin aprobar decisiones ni
-  tocar código; la deuda de KDoc en código no se toca (solo documentación).
+  alinea con `96e81f4` y se corrigen D4/D5/D7/BIM-7; en v1.5 se alinea con
+  `9a54034` y se integran D1/D7/D8/D9 aprobadas manteniendo pendientes el resto,
+  sin tocar código; la deuda de KDoc en código no se toca (solo documentación).
 
 ---
 
 ## 2. Auditoría del estado real
 
-### 2.1 Git, CI y estado documental (revisión v1.4)
+### 2.1 Git, CI y estado documental (revisión v1.5)
 
 Hechos comprobados al preparar esta revisión (2026-12-22), antes del commit
-documental de v1.4:
+documental de v1.5:
 
-| Aspecto | Estado real comprobado en v1.4 |
+| Aspecto | Estado real comprobado en v1.5 |
 |---|---|
 | Rama actual | `main`, árbol de trabajo limpio |
-| `HEAD` local / `origin/main` | Ambos en `96e81f4990586be3c767f6af00d32db547a79e3a` (`docs: auditar y proponer alternativas D1–D11 BIM v1.3 [skip ci]`) |
+| `HEAD` local / `origin/main` | Ambos en `9a5403426646cc51dc82183e49efc4f2831f7a1c` (`docs: corregir observaciones BIM v1.4 [skip ci]`) |
 | Seguimiento de rama | `main` local continúa sin upstream configurado; el push se hace explícitamente a `origin main` |
-| Commits recientes | `96e81f4` (BIM v1.3, docs) → `c64a9a6` (BIM v1.2, docs) → `7d8efdf` (BIM v1.1, docs) → `6d7014c` (BIM v1, docs) → `69ee2bf` (docs auditoría F6.5.1.2) → `b7d7526` (F6.5.1.2) |
-| Publicación BIM v1.3 | `96e81f4` publicado en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para ese SHA (no se inició workflow ni se generó APK) |
-| Publicación BIM v1.2 / v1.1 / v1 | `c64a9a6`, `7d8efdf` y `6d7014c` publicados en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para sus SHA |
+| Commits recientes | `9a54034` (BIM v1.4, docs) → `96e81f4` (BIM v1.3, docs) → `c64a9a6` (BIM v1.2, docs) → `7d8efdf` (BIM v1.1, docs) → `6d7014c` (BIM v1, docs) → `69ee2bf` (docs auditoría F6.5.1.2) |
+| Publicación BIM v1.4 | `9a54034` publicado en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para ese SHA (no se inició workflow ni se generó APK) |
+| Publicación BIM v1.3 / v1.2 / v1.1 / v1 | `96e81f4`, `c64a9a6`, `7d8efdf` y `6d7014c` publicados en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para sus SHA |
 | F6.5.1.2 | Implementación `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y commit documental `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` publicados en `origin/main`; auditoría Nemotron **APTO** con observaciones menores no bloqueantes |
 | CI oficial F6.5.1.2 | Run `50916402529` (docs `69ee2bf`) `success`, job `157173823130`, artefacto `LaserPlan-debug` ID `17488316178`; run `50915316938` (implementación `b7d7526`) `success`, job `157170151331`, artefacto `LaserPlan-debug` ID `17488655167` (14.250.281 bytes, digest `sha256:4ec4624b…`, creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z). No se descargó ni descomprimió el APK en esta revisión |
 | Validación física F6.5.1.2 | **Confirmada por el usuario** (constancia registrada el 2026-12-22). No es una verificación técnica independiente de esta auditoría |
@@ -360,8 +415,9 @@ Deuda documental de código que permanece (no se toca por alcance documental):
   trazado derivado. `WallElement.axis` y `WallOpeningElement.placement` también
   viven en el dominio como representación derivada validada.
 - No se han tocado los worktrees ni el stash existentes.
-- En v1.4 no se modifica código ni documentación de código: la deuda anterior
-  sigue siendo registro documental y no altera las decisiones pendientes.
+- En v1.5 no se modifica código ni documentación de código: la deuda anterior
+  sigue siendo registro documental y no altera las decisiones aprobadas ni las
+  pendientes.
 
 ### 2.2 Arquitectura real del código
 
@@ -525,9 +581,10 @@ Deuda documental de código que permanece (no se toca por alcance documental):
     exigirá presupuestos y medición real (no bastan benchmarks JVM).
 13. **Acoplamiento a versiones muy recientes del toolchain** (AGP 9.4.1,
     Kotlin 2.5.0, Compose BOM 2026.12.00, compileSdk 37.2) y ausencia de NDK:
-    añadir motores nativos (Filament/OCCT/Manifold) implicará verificar
-    compatibilidad, tamaño, R8 y CI.
-14. **Riesgo de deriva documental:** en v1.4 los documentos de continuidad se
+    la integración de Filament (motor aprobado) y de cualquier kernel nativo
+    opcional (OCCT/Manifold) exigirá verificar compatibilidad, licencia/avisos,
+    tamaño, R8/16 KB y CI antes de tocar Gradle.
+14. **Riesgo de deriva documental:** en v1.5 los documentos de continuidad se
     mantienen alineados con `HEAD`/remoto/CI recientes, pero la evidencia
     histórica muestra que el cierre de una fase puede adelantarse o retrasarse
     respecto a la documentación si no se verifica cada vez.
@@ -603,9 +660,11 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 ### 4.1 Principios y alcance
 
 1. **Un único modelo BIM espacial 3D (paramétrico, en milímetros) es la única
-   fuente de verdad.** Las vistas 2D y 3D, los sólidos, las listas, las
-   mediciones y la exportación son **derivaciones geométricas de solo lectura**
-   de una revisión inmutable: no son fuente de verdad y no se persisten. Las
+   fuente de verdad.** Su geometría reside en un núcleo independiente de Android
+   (`:geometry` Kotlin/JVM puro, JTS encapsulado) con topología planar
+   compartida; las vistas 2D y 3D, los sólidos, las listas, las mediciones y la
+   exportación son **derivaciones geométricas de solo lectura** de una revisión
+   inmutable: no son fuente de verdad y no se persisten. Las
    vistas 2D y 3D **sí permiten editar** sobre el mismo modelo, pero solo
    mediante gestos/handles que emiten comandos comunes sobre el modelo BIM
    central; nunca mutan directamente su geometría derivada ni se sincronizan
@@ -1516,29 +1575,29 @@ Reglas de migración:
   `PlanScene`; conservar los `draw*` que aporten valor (símbolos, cotas,
   rejillas, poché/tramas) pero sin leer el modelo ni el `EditorUiState`
   completo.
-- **3D**: interfaz `SpatialRenderer` que recibe `SpatialScene` + `Camera3D` +
-  overlays de selección; no conoce el modelo ni transacciones.
-  - Candidato recomendado inicial: **OpenGL ES 3.x propio** con shaders simples
-    (sombreado plano/Lambert + aristas + selección), render por triángulos/líneas,
-    culling y origen local de escena. Sin dependencia nueva, control total de
-    precisión/apariencia CAD y testabilidad de la construcción de escena en JVM.
-    Coste principal: ciclo de vida GL/Compose, pérdida de contexto, precisión
-    float y dispositivos antiguos; debe aislarse en una capa pequeña y probarse
-    en spike/dispositivo. **Nivel mínimo y degradación:** se exige OpenGL ES 3.x
-    para la vista 3D; al abrir la vista se comprueba la capacidad real del
-    dispositivo/contexto y, si no está disponible, la vista 3D se desactiva con
-    un mensaje claro y el editor 2D sigue siendo plenamente funcional (no se
-    mantiene una segunda ruta ES 2.0 en BIM v1). La cobertura de dispositivos
-    API 26–36 debe verificarse en dispositivo/emulador.
-  - Alternativa a evaluar en el mismo spike: **Filament** (Apache-2.0) o
-    **SceneView** (Apache-2.0, capa Compose sobre Filament+ARCore). Aportan PBR y
-    madurez de render, pero añaden librerías nativas/tamaño APK, ARCore y riesgo
-    de compatibilidad con Kotlin 2.5.0/Compose BOM 2026.12/AGP 9.4.1; la
-    experiencia CAD (aristas, secciones, wireframe, picking determinista) sigue
-    siendo trabajo propio. **No se añade ninguna dependencia antes del spike.**
+- **3D**: la frontera es la interfaz **`SpatialRenderer`**, que recibe
+  `SpatialScene` + `Camera3D` + overlays de selección; no conoce el modelo ni
+  las transacciones. **Decisión aprobada: Filament** (Apache-2.0) es el motor 3D
+  implementado detrás de `SpatialRenderer`. **SceneView no está aprobado**;
+  OpenGL ES 3.x propio no fue la alternativa elegida.
+  - La escena (`SpatialScene`) se construye en `:geometry` con DTOs puros y
+    pruebas JVM; `:app` aloja la integración Filament, cámara, selección/picking,
+    overlays y HUD/texto accesible. Filament aporta render PBR maduro y backends
+    OpenGL ES 3.0+/Vulkan, pero la experiencia CAD (aristas, secciones,
+    wireframe, picking/ray-cast determinista, snapping y precisión) sigue siendo
+    trabajo propio y no se delega en el motor.
+  - **Integración pendiente de verificación (BIM-0/BIM-4):** versión fijada,
+    licencia/avisos en `THIRD_PARTY_NOTICES`/assets, AAR/nativo, requisitos
+    NDK/JDK 17/Kotlin 2.5.0/AGP 9.4.1/Compose BOM, R8/16 KB, tamaño APK,
+    tiempo de CI/build, pérdida de contexto, precisión float, memoria y frame
+    time en dispositivo API 36 Release. **No se añade la dependencia ni se
+    modifica Gradle en esta revisión**; la inclusión efectiva requiere
+    justificación/verificación y autorización de implementación. Se conserva un
+    fallback documentado a 2D si el dispositivo no soporta la ruta 3D elegida.
   - Descartados como base: motor de juego (LibGDX/jMonkey) por arquitectura y
     peso; WebView+three.js por puente JS y menor control offline/rendimiento;
-    Sceneform original (obsoleto).
+    Sceneform original (obsoleto); SceneView no aprobado por ARCore/toolchain
+    adicional y enfoque glTF/AR.
 - **Concurrencia de render**: la derivación de escenas/mallas ocurre fuera del
   hilo principal y del hilo GL; el renderer consume la escena inmutable
   publicada; si llega una revisión nueva se sustituye atómicamente; nunca se
@@ -1602,9 +1661,9 @@ Reglas de migración:
 
 | Opción | Licencia (fuente externa) | Ventajas | Riesgos/coste | Recomendación |
 |---|---|---|---|---|
-| **OpenGL ES 3.x propio** (plataforma Android) | API del sistema, sin dependencia | Sin APK extra ni licencias; control CAD de aristas/wireframe/secciones; offline; escena pura testeable en JVM; ES 3.0 disponible desde API 18 en dispositivos que implementan el pipeline (consulta oficial Android), con comprobación en runtime | Más código propio (shaders, GL lifecycle, texto, pérdida contexto, precisión float); ES 3.x es opcional en hardware: hay que consultar versión/extensión; rendimiento a medir | **Recomendada inicial**, aislada tras `SpatialRenderer`, con spike obligatorio y fallback 2D si no hay ES 3.x |
-| **Filament** (Google) | Apache-2.0 | Render PBR maduro, Android/iOS/desktop, mantenimiento activo (releases 2026); OpenGL ES 3.0+ y Vulkan; AAR Android | Librerías nativas/tamaño; integración Compose/GL; orientado a PBR, no CAD; build desde fuentes oficial requiere NDK 29/Java 21 (consumo de AAR a verificar); requiere validar AGP/Kotlin/R8/16 KB; no resuelve picking/líneas CAD | Alternativa principal en spike; no añadir sin spike ni aprobación de dependencia |
-| **SceneView** (Kotlin sobre Filament/ARCore) | Apache-2.0 | API Compose declarativa, ejemplos de cámara/órbita, sucesor mantenido de Sceneform; 4.82.1 | Arrastra Filament 1.77.3+ARCore 1.57.0, requisitos oficiales compileSdk 37/AGP 9.4.1/Kotlin 2.3.20+ y JDK 21 para Gradle (proyecto actual JDK 17/Kotlin 2.5.0), tamaño; acoplado a glTF/AR, no CAD | Solo si el spike demuestra gran ahorro y compatibilidad de toolchain; **no** como base sin aislar |
+| **OpenGL ES 3.x propio** (plataforma Android) | API del sistema, sin dependencia | Sin APK extra ni licencias; control CAD de aristas/wireframe/secciones; offline; escena pura testeable en JVM; ES 3.0 disponible desde API 18 en dispositivos que implementan el pipeline (consulta oficial Android), con comprobación en runtime | Más código propio (shaders, GL lifecycle, texto, pérdida contexto, precisión float); ES 3.x es opcional en hardware: hay que consultar versión/extensión; rendimiento a medir | **No elegida** (alternativa histórica); no es la decisión aprobada |
+| **Filament** (Google) | Apache-2.0 | Render PBR maduro, Android/iOS/desktop, mantenimiento activo (releases 2026); OpenGL ES 3.0+ y Vulkan; AAR Android | Librerías nativas/tamaño; integración Compose/GL; orientado a PBR, no CAD; build desde fuentes oficial requiere NDK 29/Java 21 (consumo de AAR a verificar); requiere validar AGP/Kotlin/R8/16 KB; no resuelve picking/líneas CAD | **APROBADA** como motor 3D tras `SpatialRenderer`; integración/versión/NDK/R8/licencias/rendimiento pendientes de verificación; no añadir Gradle aún |
+| **SceneView** (Kotlin sobre Filament/ARCore) | Apache-2.0 | API Compose declarativa, ejemplos de cámara/órbita, sucesor mantenido de Sceneform; 4.82.1 | Arrastra Filament 1.77.3+ARCore 1.57.0, requisitos oficiales compileSdk 37/AGP 9.4.1/Kotlin 2.3.20+ y JDK 21 para Gradle (proyecto actual JDK 17/Kotlin 2.5.0), tamaño; acoplado a glTF/AR, no CAD | **No aprobado**; excluido de la decisión |
 | **LibGDX** | Apache-2.0 | Java/Kotlin, escritorio+Android, API 3D simple, pruebas JVM | Framework de juego invasivo, integración Compose vía AndroidView, peso, no orientado a CAD | Descartado como base |
 | **WebView + three.js/WebGL** | MIT (three.js) | Prototipado rápido | Puente JS, memoria/batería, rendimiento/picking impredecible, recursos offline empaquetados, accesibilidad frágil | Descartado para el editor |
 | **Sceneform clásico** | Apache-2.0 (histórico) | Familiar | Sin mantenimiento efectivo; sustituido por SceneView | Descartado |
@@ -1641,13 +1700,14 @@ Reglas de migración:
 - **Núcleo:** `:geometry` puro con modelo espacial paramétrico, kernel 2D basado
   en el conocimiento actual (JTS encapsulado) y kernel 3D constructivo propio;
   sin kernel B-rep ni motor de juego en v1.
-- **Render:** primero **OpenGL ES 3.x propio** tras `SpatialRenderer`; hacer un
-  spike de 2–5 días persona (sin integrar en producción) con un plano real de
-  LaserPlan (p. ej. 200 muros + 50 huecos, escalado a varios miles de sólidos) y
-  comparar con Filament/SceneView en: fidelidad de aristas, selección, memoria,
-  tamaño APK, tiempo de build/CI, pérdida de contexto y compatibilidad con
-  Compose/Kotlin actuales. Solo se añade Filament/SceneView si el spike demuestra
-  una ventaja clara que justifique el coste.
+- **Render (decisión aprobada):** **Filament** como motor 3D tras
+  `SpatialRenderer`; **SceneView no aprobado**; OpenGL ES 3.x propio no
+  seleccionado. En BIM-0 se verifica la integración y rendimiento con un plano
+  real de LaserPlan (p. ej. 200 muros + 50 huecos, escalado a varios miles de
+  sólidos): fidelidad de aristas, selección/picking, memoria, tamaño APK, tiempo
+  de build/CI, pérdida de contexto, licencias/avisos, NDK/JDK/R8/16 KB y
+  compatibilidad con Compose/Kotlin; no se añade la dependencia a Gradle hasta
+  completar justificación/verificación y autorización de implementación.
 - **Componentes:** esquema declarativo propio con biblioteca local embebida en
   proyecto; composición jerárquica en DAG de definiciones (piezas derivadas)
   separada de la relación de anfitrión; reglas de anfitrión y capacidades
@@ -1659,7 +1719,7 @@ Reglas de migración:
 - **Concurrencia:** snapshots inmutables, escritor único, derivación y
   serialización fuera del hilo principal, change-sets para historial.
 
-### 5.4 Contraste externo de la revisión v1.3, mantenido en v1.4 (consulta preliminar, no verificada localmente)
+### 5.4 Contraste externo de la revisión v1.3, mantenido en v1.5 (consulta preliminar, no verificada localmente)
 
 > Consulta de solo lectura realizada el 2026-12-22 sobre documentación y
 > repositorios oficiales. Las versiones cambian; cualquier adopción exige fijar
@@ -1668,9 +1728,9 @@ Reglas de migración:
 
 | Fuente oficial / repositorio | Hecho consultado | Implicación preliminar para LaserPlan |
 |---|---|---|
-| Android Developers — OpenGL ES (`developer.android.com/develop/ui/views/graphics/opengl/about-opengl`) | OpenGL ES 3.0 soportado desde API 18, ES 3.1 desde API 21 y ES 3.2 desde API 24; el soporte depende de que el dispositivo implemente el pipeline y debe comprobarse en runtime (o declararse en manifest) | Con `minSdk 26` la API existe, pero **no garantiza GPU ES 3.x**; el renderer propio debe consultar capacidades y degradar a 2D si falta |
-| Google Filament GitHub y releases (`github.com/google/filament`, releases v1.81.2/v1.82.0 de diciembre 2026) | Apache-2.0; backends OpenGL ES 3.0+, Vulkan, Metal, WebGPU; AAR/native Android; `BUILDING.md` indica NDK 29+/Java 21 para construir desde fuentes; no es producto oficialmente soportado por Google | Candidato serio por madurez PBR, pero añade nativas/tamaño/NDK y no resuelve por sí solo aristas/picking CAD; consumo de AAR precompilado y compatibilidad AGP/Kotlin/R8/JDK 17 a verificar en spike |
-| SceneView GitHub/README (`github.com/sceneview/sceneview`, v4.82.1) | Apache-2.0; envoltorio Compose de Filament 1.77.3 + ARCore 1.57.0; minSdk 24; docs recientes declaran compileSdk 37, AGP 9.4.1, Kotlin 2.3.20+ y Gradle JDK 21 (desde 4.80.0 permite target JVM 11/21); orientado a glTF/AR | Potencial conflicto con toolchain actual (JDK 17, Kotlin 2.5.0, Compose BOM 2026.12.00) y arrastre ARCore; no recomendado como base sin spike y sin justificar dependencia; no cambiar JDK por iniciativa propia |
+| Android Developers — OpenGL ES (`developer.android.com/develop/ui/views/graphics/opengl/about-opengl`) | OpenGL ES 3.0 soportado desde API 18, ES 3.1 desde API 21 y ES 3.2 desde API 24; el soporte depende de que el dispositivo implemente el pipeline y debe comprobarse en runtime (o declararse en manifest) | Contexto de capacidades gráficas Android; OpenGL ES propio no fue el motor elegido (Filament aprobado, con backend ES 3.0+/Vulkan); el soporte GPU debe verificarse en dispositivo |
+| Google Filament GitHub y releases (`github.com/google/filament`, releases v1.81.2/v1.82.0 de diciembre 2026) | Apache-2.0; backends OpenGL ES 3.0+, Vulkan, Metal, WebGPU; AAR/native Android; `BUILDING.md` indica NDK 29+/Java 21 para construir desde fuentes; no es producto oficialmente soportado por Google | **Motor aprobado**; añade nativas/tamaño/NDK y no resuelve por sí solo aristas/picking CAD; versión, consumo de AAR/nativo, licencia/avisos, compatibilidad AGP/Kotlin/R8/JDK 17, 16 KB y rendimiento deben verificarse antes de tocar Gradle |
+| SceneView GitHub/README (`github.com/sceneview/sceneview`, v4.82.1) | Apache-2.0; envoltorio Compose de Filament 1.77.3 + ARCore 1.57.0; minSdk 24; docs recientes declaran compileSdk 37, AGP 9.4.1, Kotlin 2.3.20+ y Gradle JDK 21 (desde 4.80.0 permite target JVM 11/21); orientado a glTF/AR | **No aprobado**; conflicto potencial con toolchain actual (JDK 17, Kotlin 2.5.0, Compose BOM 2026.12.00) y arrastre ARCore; excluido de la decisión |
 | Manifold GitHub (`github.com/elalish/manifold`, v4.0.0 2026-12-09) | Apache-2.0; biblioteca C++ de mallas triangulares manifold con booleanas robustas; bindings a varios lenguajes; sin dependencias obligatorias (paralelismo TBB opcional); compilación CMake/C++ | Útil solo como posible `SolidKernel` opcional para booleanas de componentes; requiere NDK/JNI, empaquetado Android a verificar y spike; no apto como fuente de verdad semántica |
 | Open CASCADE Technology (`github.com/Open-Cascade-SAS/OCCT`; `dev.opencascade.org/resources/licensing`, FAQ) | LGPL 2.1 con excepción OCCT desde 6.7; última versión anunciada 8.0.1 (2026-07-30); obligaciones LGPL de aviso, licencia, fuentes y posibilidad de usar/modificar la biblioteca según FAQ; soporte Android/arm64 no verificado aquí | Sobredimensionado para BIM v1 móvil; introduce NDK/JNI, tamaño y obligaciones legales; no adoptar sin requisito B-rep explícito y revisión legal |
 | Android Developers — Room (`developer.android.com/jetpack/androidx/releases/room`, Room 2.8.5 y Room 3.0.x, 2026) | Apache-2.0; abstracción SQLite con generación de código/KSP; Room 3.x cambia paquete/API y exige driver SQLite/KSP | Alternativa futura solo si el benchmark de JSON v6 demuestra latencia/tamaño problemáticos; añade dependencia, KSP y complejidad de migración/respaldo |
@@ -1692,12 +1752,13 @@ ellos. Si se aprueba BIM v1 con modelo espacial, implementar antes F6.6–F6.9 e
 el modelo 2D supondría construir dos veces esos elementos y dos migraciones
 grandes. Opciones:
 
-- **Opción recomendada:** con **F6.5.1.2 ya cerrada** (publicada, CI oficial
-  verde y validación física confirmada), **no iniciar nuevas entidades 2D de
-  F6.6–F6.9 en el modelo legado** y absorber sus capacidades en las fases BIM
-  (suelos, pilares, cubiertas, escaleras). F6.10–F6.12 se re-planifican sobre
-  el modelo espacial. Esto exige aprobación explícita para modificar la hoja de
-  ruta F6 sin reabrir fases cerradas.
+- **Opción recomendada (propuesta sujeta a D2, pendiente):** con **F6.5.1.2 ya
+  cerrada** (publicada, CI oficial verde y validación física confirmada), **no
+  iniciar nuevas entidades 2D de F6.6–F6.9 en el modelo legado** y absorber sus
+  capacidades en las fases BIM (suelos, pilares, cubiertas, escaleras).
+  F6.10–F6.12 se re-planifican sobre el modelo espacial. Esto exige aprobación
+  explícita para modificar la hoja de ruta F6 sin reabrir fases cerradas; **no
+  se congela el legado mientras D2 siga pendiente**.
 - **Opción conservadora:** completar F6.6–F6.12 en el modelo actual y migrar
   después. Menor cambio de hoja de ruta a corto plazo, pero mayor coste total,
   doble implementación y esquema v5/v6 con más entidades a migrar.
@@ -1715,11 +1776,11 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
-| **BIM-0** | Decisiones y spikes | Aprobación de este documento | ADRs firmadas (D1–D11 pendientes; D12 ya resuelta en documentación en v1.1); spike de render 3D (GLES vs Filament/SceneView) con métricas, capacidades ES 3.x y recomendación; spike de migración/paridad 2D; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D7/D8/D9 aprobadas en su alcance arquitectónico; D2/D3/D4/D5/D6/D10/D11 pendientes; D12 resuelta en documentación en v1.1); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de migración/paridad 2D; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
 | **BIM-1** | Núcleo espacial + migración + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial para todo lo existente (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; DTOs v6, migración v1–v5→v6 con contrato de anclas §4.7, round-trip, corrupción/versión futura; proyección 2D de paridad comparada con el motor actual en corpus de planos; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | Sesión de documento con escritor único, snapshots inmutables, historial por change-set, derivación con caches por revisión; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus de proyectos representativos sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; autosave/backups/multiproyecto con v6; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
 | **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` legacy diagnosticado), extrusión/partición de muros con huecos, sólidos de espacios/losas, representación/proyección, BVH, picking/snapping 3D deterministas, diagnósticos/fallback; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
-| **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + spike BIM-0 | Render 3D tras `SpatialRenderer`; cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes anfitriones, niveles) con los mismos comandos; coherencia bidireccional probada (incluidas ediciones de componente/anfitrión con validación atómica); rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
+| **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + verificación BIM-0 | Render 3D con **Filament** tras `SpatialRenderer` (SceneView no aprobado); cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes anfitriones, niveles) con los mismos comandos; coherencia bidireccional probada (incluidas ediciones de componente/anfitrión con validación atómica); rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
 | **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9) | BIM-3/4 | Suelos/losas, pilares, cubiertas básicas y escaleras como entidades espaciales con parámetros, relaciones con niveles/espacios, representación 2D/3D, validaciones, listados derivados, Undo/Redo y persistencia v6 (migraciones incrementales si se añaden campos); pruebas y validación física |
 | **BIM-6** | Componentes paramétricos inteligentes y biblioteca local | BIM-1/3 (y UI de propiedades) | Esquema `laserplan-component` v1 con parámetros/derivados, **composición jerárquica declarativa (`partSlots`)** en DAG con cierre transitivo/versionado, **reglas declarativas de anfitrión**, **capacidades cerradas y solicitudes de operaciones BIM tipadas solo en raíz** (p. ej. `HOST_OPENING` con un hueco real), parser/evaluador puro seguro, validación/límites/ciclos, versionado/hash, embebido en proyecto con carga *fail-closed*, biblioteca local atómica; instancias raíz libres o anfitrionas colocables/rotables/editables en 2D/3D con detección determinista de anfitrión, validación de compatibilidad, solicitud atómica de hueco, adaptación derivada, piezas derivadas y relaciones asociativas; actualización/rechazo ante cambios de anfitrión (mover, espesor, altura/extensión, `splitWall`, `reverseWall`, copia, eliminación) y conflictos; representación 2D/3D y caché por definición/parámetros/contexto de anfitrión/cierre; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/composición/atomicidad/anfitrión/conflictos/Undo-Redo/persistencia/migración; prohibidos scripts y mutación directa de topología |
 | **BIM-7** | Documentación, mediciones, listados y exportación | **Por entregable** (ver §6.2.1): base 2D BIM-1/BIM-2; ampliaciones 3D BIM-3/BIM-4; entidades nuevas BIM-5; componentes BIM-6 | Cotas semánticas 2D/3D y medidas, planificador exterior sobre proyección, listados derivados (superficies/volúmenes/materiales), BLE desacoplado y mediciones persistentes (si se confirma alcance F6.10), DXF/SVG/PDF generados desde el modelo/vistas derivadas (nunca Canvas), pruebas de determinismo/interoperabilidad; actualizar contratos F6.10–F6.12. El desglose por entregable está en §6.2.1 para no bloquear mediciones/BLE/listados/exportación base tras fases irrelevantes |
@@ -1729,8 +1790,10 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 
 La fase BIM-7 no es un bloque monolítico: cada entregable puede iniciarse cuando
 sus dependencias reales estén disponibles, sin esperar a fases que solo aportan
-entidades o vistas no necesarias para ese entregable. **Ninguna dependencia se
-aprueba aquí; es una propuesta de planificación sujeta a D1–D11 y D2.**
+entidades o vistas no necesarias para ese entregable. **Esta desagregación es
+una propuesta de planificación sujeta a las decisiones pendientes
+(D2/D3/D4/D5/D6/D10/D11); D1/D7/D8/D9 están aprobadas solo en su alcance
+arquitectónico y no inician implementación.**
 
 | Entregable BIM-7 (absorbe F6.10–F6.12) | Depende realmente de | No debe bloquearse por | Inicio y alcance |
 |---|---|---|---|
@@ -1753,6 +1816,14 @@ listados base y exportación DXF/SVG/PDF 2D **no requieren** BIM-3/BIM-4/BIM-5/
 BIM-6 completos; pueden entregarse en incrementos tras BIM-2. Los entregables
 que midan o exporten entidades nuevas se habilitan cuando exista su fase, sin
 retrasar los anteriores.
+
+> **Nota de estado (v1.5):** D1/D7/D8/D9 están aprobadas en su alcance
+> arquitectónico; D2/D3/D4/D5/D6/D10/D11 siguen pendientes. Las menciones de
+> BIM-5/BIM-7 a absorber F6.6–F6.12 y la retirada/congelación de legado quedan
+> condicionadas a la aprobación expresa de D2; **no se congela ni reabre nada
+> sin autorización**. Ninguna fase se inicia ni modifica código/Gradle por esta
+> revisión. Las condiciones de finalización/degradación de fases (p. ej.
+> aceptación de BIM-0/BIM-4) se aplicarán cuando se autoricen.
 
 **Criterios transversales de aceptación:**
 
@@ -1791,7 +1862,7 @@ retrasar los anteriores.
 | Migración destructiva o incompatible | Baja/Alto | Carga/validación fallida no toca archivos; migración en memoria con backup; fixtures de todas las versiones; rechazo de versión futura; sin sobrescritura hasta guardado explícito (D3/D4) |
 | Falta de datos o desajuste vertical para 3D fiel (alféizar, altura de espacio) | Alta/Medio | Modelar ausencia explícita (`UNSET`) con diagnóstico; `sill` relativo a `zBase`; no inventar valores; diagnósticos `SPACE_VERTICAL_*` no bloqueantes sin autoajuste; permitir completar al usuario; 2D sigue funcionando |
 | Acoplamiento/regresión de UI monolítica | Alta/Medio | Extracción gradual de políticas puras, escenas y sesión; pruebas de paridad; no reescribir toda la UI de golpe sin red de seguridad |
-| Dependencia nativa con problemas de licencia/tamaño/AGP/R8 | Media/Medio | Mantener núcleo sin dependencias; spike previo; actualizar `THIRD_PARTY_NOTICES`/assets; verificar ABI/R8/CI/tamaño de APK antes de adoptar |
+| Dependencia nativa con problemas de licencia/tamaño/AGP/R8 | Media/Medio | Motor Filament aprobado pero no añadido aún; mantener núcleo sin dependencias; verificación previa de versión/licencia/avisos/NDK/JDK/16 KB/R8/CI/tamaño y actualización de `THIRD_PARTY_NOTICES`/assets antes de incorporar a Gradle; justificar cualquier módulo/dependencia nueva |
 | Conflicto con el programa F6 y trabajo duplicado | Alta/Medio | Decisión explícita D2 antes de nuevas entidades; F6.5.1.2 ya cerrada y documentada; re-planificar F6.6–F6.12 con aprobación |
 | Deriva documental (como la detectada) | Alta/Bajo-Medio | Tareas de cierre con evidencia Git/CI/validación; no declarar fases cerradas sin registro; este documento no modifica el estado oficial |
 | Coordenadas grandes/float y dispositivos GL diversos | Media/Medio | Cálculo en Double; origen local; mitigaciones shader; matriz de dispositivos; fallback si GL no cumple requisitos; medir en API 26+ representativos |
@@ -1803,8 +1874,10 @@ retrasar los anteriores.
   (igual que el avance v4→v5 ya documentado). Debe comunicarse y mantener backup
   del original.
 - **API Android:** `minSdk 26`, `compileSdk 37.2`, `targetSdk 36`; mantener
-  offline y sin permisos nuevos. OpenGL ES 3.x debe declararse/verificarse con
-  fallback documentado si algún dispositivo no lo soporta.
+  offline y sin permisos nuevos. Filament (motor aprobado) y su backend ES 3.0+/
+  Vulkan deben verificarse en dispositivo/emulador, con compatibilidad de
+  toolchain/NDK/R8/16 KB y fallback documentado a 2D si el dispositivo no
+  soporta la ruta 3D.
 - **Toolchain:** sin cambios de AGP/Kotlin/Compose/JDK en BIM v1; nuevas
   dependencias solo tras spike y con justificación de licencia/R8/CI.
 - **Formato/exportación:** DXF/SVG/PDF siguen siendo 2D (por nivel/proyección)
@@ -1813,8 +1886,15 @@ retrasar los anteriores.
 
 ### 7.3 Estrategia de migración
 
-1. **Congelar alcance:** decidir D2; no añadir entidades nuevas al modelo
-   legado mientras se construye el núcleo espacial.
+> Estrategia propuesta, sujeta a la aprobación de las decisiones pendientes
+> (D2/D3/D4/D5/D6/D10/D11) y a autorización de implementación; no inicia
+> código, no modifica Gradle y no congela el editor heredado mientras D2 siga
+> pendiente.
+
+1. **Decidir D2 (pendiente):** mientras D2 no se apruebe no se congela ni
+   reabre el editor legado; si se aprueba, congelar el alcance acordado y no
+   añadir entidades nuevas al modelo legado durante la construcción del núcleo
+   espacial.
 2. **Construir en paralelo:** `ProjectModel` espacial + `LegacyPlanImporter`
    (v1–v5→v6) + `PlanProjectionParity` (compara unión, recorte, habitaciones,
    símbolos, cotas y áreas del motor actual frente al nuevo en corpus de
@@ -1834,32 +1914,64 @@ retrasar los anteriores.
 
 ---
 
-## 8. Decisiones que requieren aprobación antes de implementar
+## 8. Decisiones arquitectónicas BIM
 
-| ID | Decisión | Recomendación | Alternativa / impacto |
+### 8.0 Estado de las decisiones (2026-12-22)
+
+**Aprobadas por el usuario (decisión arquitectónica; no autoriza por sí sola
+implementación, cambios de código/Gradle ni añadir dependencias sin
+justificación y verificación):**
+
+| Decisión | Estado y alcance aprobado |
+|---|---|
+| **D1** | **APROBADA.** El **modelo BIM espacial 3D** es la única fuente de verdad; todas las vistas (2D y 3D) editan el mismo modelo mediante comandos comunes y son derivaciones geométricas de solo lectura. La geometría es independiente de Android (`:geometry` puro), con unidades internas en milímetros y topología compartida. El modelo 2D legado es transitorio; su transición no está aprobada por D1 (ver D2). |
+| **D7** | **APROBADA en su alcance arquitectónico.** Componentes paramétricos **declarativos, seguros y controlados transaccionalmente por el núcleo BIM**: sin scripts ni manipulación directa de topología/modelo; operaciones BIM tipadas autorizadas, validadas y ejecutadas de forma atómica/determinista; relaciones asociativas y composición jerárquica declarativa en DAG según la especificación de §4.5. El detalle numérico/límites y la implementación quedan sujetos a validación en BIM-6; no se aprueban capacidades fuera de la lista cerrada. |
+| **D8** | **APROBADA.** **Filament** es el motor 3D de LaserPlan, manteniendo la frontera **`SpatialRenderer`**. **SceneView no está aprobado.** La elección no añade la dependencia ni modifica Gradle por sí sola: versión, licencia/avisos, NDK/JDK, integración AAR/nativa, R8/16 KB, tamaño APK, CI y rendimiento en dispositivo quedan pendientes de verificación y justificación antes de implementar. |
+| **D9** | **APROBADA.** Mantener inicialmente los módulos **`:app` y `:geometry`**; cualquier módulo o dependencia nueva debe justificarse (necesidad, licencia, CI/R8/tamaño) y aprobarse antes de crearse/añadirse. No se crea ningún módulo en esta revisión. |
+
+**Decisiones pendientes (recomendaciones propuestas, no aprobadas):** D2, D3,
+D4, D5, D6, D10 y D11. En particular:
+- **D2** está pendiente: **no se congela ni se absorbe ninguna funcionalidad del
+  editor heredado ni de F6.5/F6.6–F6.12 sin autorización expresa**; no se
+  reabren fases cerradas.
+- **D3** está pendiente: el formato/migración/autosave concretos no se aprueban;
+  sí son obligatorios el funcionamiento offline, la persistencia local y las
+  migraciones seguras.
+- **D4, D5, D6, D10 y D11** mantienen sus recomendaciones como propuestas
+  sujetas a aprobación expresa.
+- **D12** sigue «resuelta en documentación en v1.1» (deuda de KDoc de código
+  pendiente fuera de alcance).
+
+| ID | Decisión | Recomendación propuesta | Alternativa / impacto |
 |---|---|---|---|
-| **D1** | Sustituir el núcleo 2D por un modelo espacial paramétrico como fuente de verdad, reutilizando algoritmos 2D | Aprobar BIM v1 tal como se describe | Evolución incremental de `GeometryModel`: menor cambio inicial, pero arrastra deuda y acoplamiento a 3D |
-| **D2** | Relación con F6.5 pendiente/F6.6–F6.12: pausar/absorber nuevas entidades 2D en BIM o completar F6 antes de migrar | Con F6.5.1.2 cerrada, congelar nuevas entidades F6.6–F6.9 y funcionalidades mayores restantes de F6.5 en el modelo legado; absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias por entregable (§6.2.1); mantener solo correcciones en legado hasta la paridad BIM-2 | Completar F6.6–F6.12 en el modelo actual y luego migrar: más coste total y doble implementación; cualquier opción requiere actualización de hoja de ruta y aprobación expresa |
-| **D3** | Formato de persistencia y política de migración | Continuar `laserplan-plan` v6; migrar en memoria con backup; no sobrescribir el original v5; **suspender autosave hasta el guardado explícito de la migración**; después reanudar autosave normal | Formato nuevo `laserplan-bim` v1: duplica detección/formato y biblioteca. SQLite/Room: aplazado hasta benchmark de JSON y aprobación de dependencia |
-| **D4** | Posición vertical de huecos migrados | `sillHeightMm` medido desde el plano base del muro anfitrión `zBase = elevación del nivel + baseOffsetMm` (no desde el datum del nivel); rango mundo `[zBase+sill, zBase+sill+height]`. Puertas/pasos migrados: `Defined(0)`; ventanas legacy: `UNSET` con diagnóstico `OPENING_VERTICAL_UNSET`, sin sólido/recorte 3D válido hasta definir alféizar; validación `sill>=0`, `height>0`, `sill+height <= zTop-zBase`, rechazo `OPENING_VERTICAL_OUT_OF_WALL`; 2D sigue mostrando el símbolo | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida; medir desde el datum del nivel desacopla el hueco del `baseOffsetMm` del muro; exigir entrada al migrar bloquea la apertura |
-| **D5** | Altura/volumen de espacios migrados | `Space.verticalExtent` derivado por defecto de la altura del nivel (`LevelHeight`, sin persistir un número nuevo) y editable como `Unconnected(heightMm)` (o futura referencia a forjado/cubierta); `zBaseSpace = level.elevationMm`; volumen derivado; diagnósticos no bloqueantes y sin autoajuste si el rango del espacio no coincide con los muros delimitadores (`SPACE_VERTICAL_BASE_MISMATCH`, `SPACE_VERTICAL_TOP_MISMATCH`, `SPACE_BOUNDARY_WALLS_VERTICAL_CONFLICT`); inválido duro `SPACE_VERTICAL_EXTENT_DEGENERATE` | Fijar una altura constante en migración: valor artificial. Dejar sin volumen hasta definir: 2D funciona, 3D más pobre. Recortar/estirar muros o espacios automáticamente: mutación silenciosa |
-| **D6** | Clasificación de primitivas de dibujo (punto/segmento/rectángulo/círculo) | Mantenerlas como borrador/documentación 2D, excluidas de sólidos y volúmenes; conversión explícita futura si se pide | Convertirlas a elementos 3D automáticamente: semántica incorrecta y ruido en 3D |
-| **D7** | Alcance de componentes paramétricos v1 | Formato declarativo seguro con **composición jerárquica en DAG (`partSlots`, piezas derivadas)** distinta de la relación de anfitrión (ningún componente es anfitrión; solo la raíz tiene `HOST_ATTACH`/`HOST_OPENING`), reglas de anfitrión (detección determinista, compatibilidad, derivados de solo lectura) y capacidades cerradas ejecutadas por el núcleo con validación, transacción atómica, determinismo y relaciones asociativas; cierre transitivo de definiciones embebido/versionado con carga *fail-closed*; autoría mínima por plantillas/formularios | Permitir scripts/booleanas libres o mutación directa de topología: rechazado. Prohibir toda jerarquía: innecesario, pues la composición declarativa acotada no es anfitrión topológico; permitir componentes como anfitriones sigue prohibido. Mantener componentes hoja del v1.1: menor alcance, sin puertas/ventanas inteligentes ni ensamblajes; posponer hasta aprobar el contrato |
-| **D8** | Estrategia de render 3D | Interfaz `SpatialRenderer` + spike acotado GLES 3.x propio vs Filament/SceneView con escena real; recomendación provisional GLES propio si cumple aristas/picking/rendimiento; comprobar ES 3.x en runtime y degradar a 2D; no añadir dependencia sin spike y aprobación | Adoptar Filament/SceneView de entrada: más rápido si encaja, pero añade nativas/tamaño/NDK o requisitos de toolchain (SceneView docs: JDK 21/Kotlin 2.3.20+/ARCore) a verificar; requiere aprobación de dependencia |
-| **D9** | Módulos Gradle | Mantener `:geometry` + `:app` con paquetes por subsistema | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
-| **D10** | Refactor de sesión/UI y concurrencia | Aprobar sustituir `EditorViewModel`/`EditorScreen` por sesión + vistas + escenas, y pasar historial a change-sets/deltas y derivación asíncrona | Ampliar los monolitos actuales: menor trabajo inmediato, riesgo alto de deuda y bloqueo 3D |
-| **D11** | Alcance geométrico 3D v1 | Muros verticales, huecos con verticalidad relativa a `zBase`, espacios con diagnósticos verticales, losas, pilares, cubiertas/escaleras básicas, componentes declarativos con composición DAG y anfitrión nativo/autorizado; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
+| **D1** (**aprobada**) | Sustituir el núcleo 2D por un modelo espacial paramétrico como fuente de verdad, reutilizando algoritmos 2D | **Aprobada:** modelo BIM espacial 3D único, vistas 2D/3D editables, geometría independiente de Android/mm/topología compartida | Evolución incremental de `GeometryModel`: menor cambio inicial, pero arrastra deuda y acoplamiento a 3D |
+| **D2** (pendiente) | Relación con F6.5 pendiente/F6.6–F6.12: pausar/absorber nuevas entidades 2D en BIM o completar F6 antes de migrar | **Propuesta no aprobada:** congelar nuevas entidades F6.6–F6.9 y funcionalidades mayores restantes de F6.5 en el modelo legado; absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias por entregable (§6.2.1); mantener solo correcciones en legado hasta la paridad BIM-2 | Completar F6.6–F6.12 en el modelo actual y luego migrar: más coste total y doble implementación; cualquier opción requiere actualización de hoja de ruta y aprobación expresa; no se congela el legado mientras D2 siga pendiente |
+| **D3** (pendiente) | Formato de persistencia y política de migración | **Propuesta no aprobada:** continuar `laserplan-plan` v6; migrar en memoria con backup; no sobrescribir el original v5; **suspender autosave hasta el guardado explícito de la migración**; después reanudar autosave normal. Obligatorios: offline, persistencia local y migraciones seguras | Formato nuevo `laserplan-bim` v1: duplica detección/formato y biblioteca. SQLite/Room: aplazado hasta benchmark de JSON y aprobación de dependencia |
+| **D4** (pendiente) | Posición vertical de huecos migrados | **Propuesta no aprobada:** `sillHeightMm` medido desde el plano base del muro anfitrión `zBase = elevación del nivel + baseOffsetMm` (no desde el datum del nivel); rango mundo `[zBase+sill, zBase+sill+height]`. Puertas/pasos migrados: `Defined(0)`; ventanas legacy: `UNSET` con diagnóstico `OPENING_VERTICAL_UNSET`, sin sólido/recorte 3D válido hasta definir alféizar; validación `sill>=0`, `height>0`, `sill+height <= zTop-zBase`, rechazo `OPENING_VERTICAL_OUT_OF_WALL`; 2D sigue mostrando el símbolo | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida; medir desde el datum del nivel desacopla el hueco del `baseOffsetMm` del muro; exigir entrada al migrar bloquea la apertura |
+| **D5** (pendiente) | Altura/volumen de espacios migrados | **Propuesta no aprobada:** `Space.verticalExtent` derivado por defecto de la altura del nivel (`LevelHeight`, sin persistir un número nuevo) y editable como `Unconnected(heightMm)` (o futura referencia a forjado/cubierta); `zBaseSpace = level.elevationMm`; volumen derivado; diagnósticos no bloqueantes y sin autoajuste si el rango del espacio no coincide con los muros delimitadores (`SPACE_VERTICAL_BASE_MISMATCH`, `SPACE_VERTICAL_TOP_MISMATCH`, `SPACE_BOUNDARY_WALLS_VERTICAL_CONFLICT`); inválido duro `SPACE_VERTICAL_EXTENT_DEGENERATE` | Fijar una altura constante en migración: valor artificial. Dejar sin volumen hasta definir: 2D funciona, 3D más pobre. Recortar/estirar muros o espacios automáticamente: mutación silenciosa |
+| **D6** (pendiente) | Clasificación de primitivas de dibujo (punto/segmento/rectángulo/círculo) | **Propuesta no aprobada:** mantenerlas como borrador/documentación 2D, excluidas de sólidos y volúmenes; conversión explícita futura si se pide | Convertirlas a elementos 3D automáticamente: semántica incorrecta y ruido en 3D |
+| **D7** (**aprobada**) | Alcance de componentes paramétricos v1 | **Aprobada:** componentes declarativos, seguros y controlados transaccionalmente por el núcleo BIM; especificación de composición jerárquica en DAG (`partSlots`, piezas derivadas), anfitrión nativo/raíz, capacidades cerradas y cierre transitivo versionado; implementación pendiente | Permitir scripts/booleanas libres o mutación directa de topología: rechazado. Componentes como anfitriones: prohibido. Mantener componentes hoja del v1.1: no cubre ensamblajes/puertas/ventanas inteligentes |
+| **D8** | Estrategia de render 3D (**APROBADA: Filament**) | **Filament** como motor 3D manteniendo la interfaz `SpatialRenderer`; SceneView **no aprobado**; sin añadir dependencia/Gradle sin justificación/verificación pendiente | OpenGL ES 3.x propio (no elegido) y SceneView (no aprobado); Filament añade nativas/tamaño/NDK/versión/R8 a verificar antes de implementar |
+| **D9** (**aprobada**) | Módulos Gradle | **Aprobada:** mantener inicialmente `:geometry` + `:app` con paquetes por subsistema; justificar y aprobar cualquier módulo/dependencia nueva | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
+| **D10** (pendiente) | Refactor de sesión/UI y concurrencia | **Propuesta no aprobada:** sustituir `EditorViewModel`/`EditorScreen` por sesión + vistas + escenas, y pasar historial a change-sets/deltas y derivación asíncrona | Ampliar los monolitos actuales: menor trabajo inmediato, riesgo alto de deuda y bloqueo 3D |
+| **D11** (pendiente) | Alcance geométrico 3D v1 | **Propuesta no aprobada:** muros verticales, huecos con verticalidad relativa a `zBase`, espacios con diagnósticos verticales, losas, pilares, cubiertas/escaleras básicas, componentes declarativos con composición DAG y anfitrión nativo/autorizado; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
 | **D12** | Cierre documental de F6.5.1.2 y correcciones de estado (**resuelta en documentación en v1.1**) | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. Queda pendiente, si se autoriza código, corregir KDoc de `PlanDocumentDto`/`PlanCodec.encode` | La deuda de KDoc en código no se toca en esta tarea documental |
 
-> **Estado de decisiones:** D1–D11 continúan **pendientes** de aprobación expresa;
-> esta revisión v1.4 corrige y precisa las propuestas (D4/D5/D7, BIM-7 y
-> coherencia), pero **no aprueba** ninguna decisión, tecnología ni fase, no
-> adopta dependencias/módulos y no modifica el roadmap BIM-0…BIM-8. D12 sigue
-> «resuelta en documentación en v1.1» y no reabre código. Las recomendaciones
-> siguientes son propuestas del arquitecto sujetas a autorización del usuario.
+> **Estado de decisiones (v1.5):** D1, D7, D8 y D9 están **aprobadas** en el
+> alcance de §8.0; D2, D3, D4, D5, D6, D10 y D11 continúan **pendientes** y sus
+> recomendaciones son propuestas no aprobadas. D12 sigue resuelta solo en
+> documentación desde v1.1. La aprobación no inicia implementación, no modifica
+> el roadmap ni Gradle y no autoriza congelar el editor heredado.
 
 ### 8.1 D1 — Núcleo espacial único frente a evolución incremental del modelo 2D
 
+- **Estado:** **APROBADA (decisión arquitectónica).** Se aprueba el modelo BIM
+  espacial 3D como única fuente de verdad, con geometría independiente de
+  Android, unidades internas en mm, topología compartida y vistas 2D/3D
+  derivadas y editables mediante comandos comunes sobre el mismo modelo. La
+  aprobación no inicia implementación, no modifica Gradle y **no congela el
+  editor heredado**: la transición respecto a F6.5/F6.6–F6.12 sigue pendiente
+  en D2.
 - **Problema y hechos comprobados.** La fuente de verdad actual es 2D:
   `GeometryModel` mantiene mapas mutables de `GeometryElement` y
   `VertexElement`/`WallElement` usan `Point2D`; `WallElement.heightMm` y
@@ -1883,12 +1995,15 @@ retrasar los anteriores.
   3. **Modelo 2D canónico + modelo 3D derivado externo**: rápido para una vista
      3D, pero rompe la edición bidireccional y la regla de fuente única
      (rechazado).
-- **Recomendación (pendiente de aprobación).** Alternativa 1, con migración
-  escalonada: construir el núcleo nuevo en paralelo, portar/validar los
-  algoritmos 2D contra el legado mediante corpus de paridad, mantener el editor
-  legado tras feature flag hasta superar la puerta BIM-2 y retirarlo solo
-  después. La proyección 2D/3D y los sólidos son derivados de solo lectura.
-- **Justificación.** Es la única opción que cumple simultáneamente modelo único,
+- **Decisión aprobada y alcance.** Alternativa 1: modelo BIM espacial 3D
+  paramétrico único, con migración escalonada y puerta de paridad; construir el
+  núcleo nuevo en paralelo, portar/validar los algoritmos 2D contra el legado
+  mediante corpus de paridad, mantener el editor legado tras feature flag hasta
+  superar la puerta BIM-2 y retirarlo solo después. La proyección 2D/3D y los
+  sólidos son derivados de solo lectura. **La implementación y el calendario
+  requieren autorización de fase y de las decisiones pendientes (D2/D3/D10/D11
+  según corresponda).**
+- **Justificación.** Es la única opción que cumple simultáneamente fuente única,
   edición desde 2D y 3D, transacciones/Undo-Redo por identidad, relaciones
   verticales y evolución BIM sin duplicar geometría. Permite conservar la
   disciplina actual (mm, tolerancias explícitas, validación antes de publicar,
@@ -1899,17 +2014,23 @@ retrasar los anteriores.
   puerta medible BIM-2, feature flag, rollback y conservación de backups v5;
   pruebas JVM de invariantes y concurrencia.
 - **Dependencias.** Ninguna como prerrequisito técnico: D1 es la decisión raíz
-  de arquitectura. Se recomienda aprobarla junto con D2 (congelar legado) y
-  coordinar D3/D7/D10/D11, que sí dependen de D1.
-- **Riesgo de secuenciación.** Si D1 se aprobara sin D2/D3, el núcleo espacial
-  quedaría aislado del ciclo de proyecto; por eso el orden crítico (§8.12)
-  agrupa D1 con las decisiones de transición/persistencia antes de BIM-1.
-- **Consecuencias sobre el roadmap.** Desbloquea BIM-1 tras aprobarse D1; el
-  modelo/UI 2D legado queda congelado como referencia de paridad y no se amplía
-  con entidades constructivas nuevas. No cambia la numeración BIM-0…BIM-8.
+  aprobada. Su implementación se coordina con D2 (pendiente), D3, D7 (aprobada),
+  D10 y D11 (pendientes); D7/D8/D9 aprobadas no sustituyen a las pendientes.
+- **Riesgo de secuenciación.** La aprobación de D1 no autoriza por sí sola
+  BIM-1 ni congela el legado: sin D2/D3 y la autorización de fase, el núcleo
+  espacial quedaría aislado del ciclo de proyecto. El orden crítico (§8.12)
+  mantiene D2/D3 como puertas antes de invertir en implementación.
+- **Consecuencias sobre el roadmap.** Fija el objetivo arquitectónico de BIM-1;
+  el modelo/UI 2D legado permanece como referencia de paridad sin congelarse
+  funcionalidades nuevas hasta que D2 lo autorice. No cambia la numeración
+  BIM-0…BIM-8 ni inicia implementación.
 
 ### 8.2 D2 — Relación y transición respecto a F6.5 pendiente y F6.6–F6.12
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** No se autoriza congelar ni
+  absorber funcionalidades del editor heredado, resto de F6.5 ni F6.6–F6.12; no
+  se reabren fases cerradas. La recomendación siguiente es una propuesta sujeta
+  a autorización expresa.
 - **Problema y hechos comprobados.** F6.5.1.1 y F6.5.1.2 están cerradas y
   validadas físicamente; el resto de F6.5 (alféizar, divisiones/correderas de
   ventana, etiquetas, listado de puertas/ventanas, `PASSAGE` en UI, etc.) y
@@ -1920,16 +2041,17 @@ retrasar los anteriores.
   implementan antes de BIM, habrá que construir dos veces esas entidades y
   migrar un esquema v5 ampliado.
 - **Alternativas.**
-  1. **Congelar y absorber (recomendada):** tras aprobar D1/D2, no iniciar
-     nuevas entidades constructivas F6.6–F6.9 ni funcionalidades mayores
-     restantes de F6.5 en el modelo legado; mantener solo correcciones/seguridad
-     en lo cerrado. Absorber F6.6–F6.9 en BIM-5, F6.10–F6.12 en BIM-7 **con las
-     dependencias por entregable de §6.2.1** (mediciones/BLE/listados/exportación
-     base no esperan BIM-3…6.3 si no los necesitan) y las capacidades restantes
-     de F6.5 en las fases BIM correspondientes (alféizar/verticalidad en BIM-3,
-     componentes/divisiones básicas en BIM-6, listados/exportación en BIM-7).
-     F6.5 no se declara cerrada sin implementación/validación; queda
-     «parcialmente cerrada y resto congelado» por decisión expresa.
+  1. **Congelar y absorber (propuesta no aprobada):** si el usuario aprueba
+     D2, no iniciar nuevas entidades constructivas F6.6–F6.9 ni funcionalidades
+     mayores restantes de F6.5 en el modelo legado; mantener solo correcciones/
+     seguridad en lo cerrado. Absorber F6.6–F6.9 en BIM-5, F6.10–F6.12 en BIM-7
+     **con las dependencias por entregable de §6.2.1** (mediciones/BLE/listados/
+     exportación base no esperan BIM-3…6.3 si no los necesitan) y las
+     capacidades restantes de F6.5 en las fases BIM correspondientes (alféizar/
+     verticalidad en BIM-3, componentes/divisiones básicas en BIM-6, listados/
+     exportación en BIM-7). F6.5 no se declara cerrada sin implementación/
+     validación; quedaría «parcialmente cerrada y resto congelado» solo si D2
+     se aprueba expresamente.
   2. **Completar F6.6–F6.12 en el modelo actual y migrar después:** preserva la
      hoja de ruta a corto plazo y entrega funciones en el editor actual, pero
      duplica implementación (2D/legado + espacial), amplía el esquema v5 y el
@@ -1938,10 +2060,10 @@ retrasar los anteriores.
   3. **Híbrido parcial** (p. ej. F6.6/F6.7 en legado y el resto en BIM):
      inconsistente para usuario/documentación, dos modelos/UI y contratos
      duplicados; no recomendado.
-- **Recomendación (pendiente de aprobación).** Alternativa 1, condicionada a
-  que D1 se apruebe o, como mínimo, a una pausa formal de F6.6–F6.9 mientras se
-  ejecuta BIM-0/BIM-1. No se reabren fases cerradas ni se marca F6.5 como
-  completada.
+- **Recomendación propuesta (pendiente de aprobación).** Alternativa 1,
+  condicionada a autorización expresa de D2 (D1 ya está aprobada). No se reabren
+  fases cerradas, no se marca F6.5 como completada y **no se congela ninguna
+  funcionalidad del editor heredado mientras D2 siga pendiente**.
 - **Justificación.** Evita construir dos veces entidades que en BIM serán
   espaciales y con relaciones verticales; concentra el esfuerzo en el modelo
   único y reduce el alcance de la migración v5→v6. Conserva el valor ya
@@ -1955,13 +2077,18 @@ retrasar los anteriores.
 - **Dependencias.** D1 y aprobación explícita del cambio de hoja de ruta F6 (la
   regla actual prohíbe cambiarla sin justificación); se coordina con D3, D7 y
   D10 para fechas de BIM-5/BIM-7.
-- **Consecuencias sobre el roadmap.** No cambia la estructura BIM-0…BIM-8 ni
-  añade fases; sustituye la ejecución de F6.6–F6.12 por BIM-5/BIM-7 y congela el
-  resto de F6.5. Si D2 se rechaza, BIM-1/2 pueden seguir en investigación/spike,
+- **Consecuencias sobre el roadmap.** Mientras D2 siga pendiente no cambia la
+  estructura BIM-0…BIM-8, no se añaden fases y no se congela el legado. Si se
+  aprueba, sustituiría la ejecución de F6.6–F6.12 por BIM-5/BIM-7 y congelaría
+  el resto de F6.5; si se rechaza, BIM-1/2 pueden seguir en investigación/spike,
   pero la doble implementación y la migración serán mayores.
 
 ### 8.3 D3 — Formato de persistencia, migración y autosave
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** Son obligatorios el
+  funcionamiento offline, la persistencia local y las migraciones seguras; el
+  formato concreto, la política de autosave y la recomendación JSON v6 no están
+  aprobados.
 - **Problema y hechos comprobados.** El formato vigente `laserplan-plan` v5 es
   JSON estricto propio con DTOs independientes, codec sin dependencias, cadena
   de migraciones v1→v5, validación completa, escritura atómica con backup y
@@ -2017,6 +2144,9 @@ retrasar los anteriores.
 
 ### 8.4 D4 — Posición vertical de los huecos migrados
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** La definición de
+  `sillHeightMm` relativo a `zBase`, las migraciones `Defined(0)`/`UNSET` y la
+  validación vertical son recomendaciones sujetas a aprobación expresa.
 - **Problema y hechos comprobados.** `WallOpeningElement` tiene `offsetFromStartMm`,
   `widthMm`, `heightMm`, `referenceFace`, `placement`, `frameDepthMm?` y
   `doorConfig?`, pero **no** tiene alféizar/posición vertical. El símbolo 2D y la
@@ -2082,12 +2212,16 @@ retrasar los anteriores.
 - **Dependencias.** D1; se coordina con D3 (esquema v6), D5 (espacios), D7
   (`HOST_OPENING` debe aportar `sill` relativo a `zBase`) y D11 (validación
   vertical del muro).
-- **Consecuencias sobre el roadmap.** BIM-1 migra el estado; BIM-3 deriva
-  sólidos/diagnóstico; BIM-4 permite editar alféizar desde 3D/propiedades. El
-  alféizar pendiente de F6.5 queda absorbido/congelado según D2.
+- **Consecuencias sobre el roadmap.** BIM-1 migraría el estado; BIM-3 derivaría
+  sólidos/diagnóstico; BIM-4 permitiría editar alféizar desde 3D/propiedades.
+  El alféizar pendiente de F6.5 quedaría sujeto a la aprobación de D2; no se
+  congela ni absorbe sin autorización.
 
 ### 8.5 D5 — Altura y volumen de los espacios migrados
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** `LevelHeight`/`Unconnected`,
+  sus diagnósticos verticales y el volumen bruto son recomendaciones no
+  aprobadas; no se autoriza autoajuste ni migración automática de alturas.
 - **Problema y hechos comprobados.** `RoomElement` guarda nombre, número,
   `wallIds` y `outline`, pero no altura; `LevelElement` tiene `heightMm` por
   defecto (2600 mm). El modelo 2D calcula área/perímetro, no volumen. Un espacio
@@ -2170,6 +2304,9 @@ retrasar los anteriores.
 
 ### 8.6 D6 — Clasificación de primitivas de dibujo 2D
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** Mantener las primitivas como
+  borrador/documentación 2D excluidas de sólidos es una recomendación sujeta a
+  aprobación.
 - **Problema y hechos comprobados.** `PointElement`, `SegmentElement`,
   `RectangleElement` y `CircleElement` son primitivas no topológicas, con
   `FillStyle?` opcional, usadas por Dibujar; no tienen espesor, material
@@ -2203,6 +2340,14 @@ retrasar los anteriores.
 
 ### 8.7 D7 — Alcance definitivo de los componentes paramétricos inteligentes
 
+- **Estado:** **APROBADA en su alcance arquitectónico.** Aprobados: componentes
+  paramétricos declarativos de biblioteca local, seguros (sin scripts ni
+  mutación directa de topología/modelo) y **controlados transaccionalmente por
+  el núcleo BIM** mediante operaciones tipadas autorizadas, validación atómica,
+  determinismo y relaciones asociativas. La composición jerárquica declarativa
+  en DAG (`partSlots`) y los detalles/límites concretos de §4.5 forman la
+  especificación de desarrollo de esta decisión, sujetos a validación en BIM-6;
+  no se aprueban capacidades fuera de la lista cerrada ni implementación/Gradle.
 - **Problema y hechos comprobados.** El modelo actual tiene huecos nativos
   fuertemente validados (pared anfitriona, nivel, encaje, placement, marco,
   `DoorConfig`, solape/contigüidad `<= 1e-4 mm`, migración determinista en
@@ -2247,8 +2392,9 @@ retrasar los anteriores.
   6. **Scripts Lua/JS, acceso directo al modelo/topología o framework BIM/IFC/
      B-rep general:** rompe seguridad offline, determinismo, validación/
      migración y aislamiento; sobredimensionado; rechazado.
-- **Recomendación (pendiente de aprobación).** Alternativa 1 como alcance
-  definitivo de componentes BIM v1:
+- **Decisión aprobada y alcance de desarrollo.** Alternativa 1 como alcance
+  arquitectónico de componentes BIM; la especificación detallada siguiente es
+  el contrato de referencia para BIM-6 (sin implementación en esta revisión):
   - **Composición v1 (definiciones):** `ComponentDefinition.partSlots` puede
     referenciar otras definiciones por `(definitionId, version, contentHash)` con
     `role` estable, `localPlacement` rígido y `parameterBindings` a parámetros o
@@ -2308,15 +2454,20 @@ retrasar los anteriores.
   D10 (comandos/propiedades) y D11 (receta constructiva); se coordina con D3
   (persistencia v6/cierre de definiciones), D2 (absorción BIM-6) y D8/D9 para
   representación/posible módulo nativo.
-- **Consecuencias sobre el roadmap.** Define el alcance de BIM-6 sin cambiar su
-  dependencia (BIM-1/3 + UI); incluye composición jerárquica declarativa en v1,
-  pero no instancias hijas persistidas. Si se aprueba la alternativa 2 (planos),
-  BIM-6 se reduce y los ensamblajes quedan limitados; si se elige la 3, BIM-6
-  crece y requiere contrato adicional; cualquier ampliación posterior exige
-  migración y revisión de D7.
+- **Consecuencias sobre el roadmap.** D7 aprobada fija el alcance de BIM-6 sin
+  cambiar su dependencia (BIM-1/3 + UI): componentes declarativos y control
+  transaccional del núcleo, con la especificación de composición jerárquica en
+  DAG y sin instancias hijas persistidas en v1. No aprueba implementación ni
+  Gradle; cualquier ampliación posterior de capacidades o composición exige
+  migración y nueva revisión/aprobación.
 
 ### 8.8 D8 — Estrategia de renderizado 3D y compatibilidad de toolchain
 
+- **Estado:** **APROBADA.** **Filament** es el motor 3D, manteniendo la interfaz
+  `SpatialRenderer`; **SceneView no está aprobado**. La aprobación es
+  arquitectónica: no añade la dependencia ni toca Gradle; la versión, licencia y
+  avisos, integración AAR/nativa, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento
+  en dispositivo requieren justificación/verificación antes de implementar.
 - **Problema y hechos comprobados.** No existe render 3D en el proyecto; la UI
   es Compose/Canvas 2D (`EditorScreen` 5339 líneas), `Viewport` es ortográfico
   2D. El proyecto fija `minSdk 26`, `targetSdk 36`, `compileSdk 37.2`, JDK 17,
@@ -2327,59 +2478,67 @@ retrasar los anteriores.
   indica que ES 3.0 existe en API 18+ pero depende de la implementación GPU y
   debe comprobarse en runtime.
 - **Alternativas.**
-  1. **OpenGL ES 3.x propio tras `SpatialRenderer` (recomendada inicial,
-     condicionada a spike):** sin dependencia/licencia/APK extra; control de
-     shaders, aristas, secciones y picking; escena derivada pura en `:geometry`
-     con pruebas JVM; texto/HUD en Compose. Coste: ciclo de vida GL/contexto,
-     shaders, cámara/iluminación, precisión float, driver bugs y matriz de
-     dispositivos; requiere comprobación runtime de ES 3.x y fallback a 2D si no
-     está disponible.
-  2. **Filament (Apache-2.0; releases recientes v1.81.2/v1.82.0 de diciembre
-     2026):** render PBR maduro, OpenGL ES 3.0+/Vulkan, AAR Android; añade
-     librerías nativas/tamaño, integración GL/Compose, posibles requisitos de
-     NDK 29/Java 21 si se construye desde fuentes (oficial) y validación
-     AGP/Kotlin/R8/16 KB; orientado a PBR, no CAD: aristas/secciones/picking
-     siguen siendo trabajo propio. Alternativa principal del spike; no adoptar
-     sin aprobación de dependencia.
-  3. **SceneView (Apache-2.0, v4.82.1, Compose sobre Filament 1.77.3 +
-     ARCore 1.57.0):** integración Compose atractiva, pero arrastra ARCore,
-     requiere `compileSdk 37`/AGP 9.4.1/Kotlin 2.3.20+ y JDK 21 para Gradle según
-     sus docs recientes (proyecto actual JDK 17/Kotlin 2.5.0; compatibilidad a
-     verificar); orientado a visores glTF/AR, no a edición CAD. Solo si el spike
-     demuestra gran ahorro.
+  1. **Filament (APROBADA; Apache-2.0; releases recientes v1.81.2/v1.82.0 de
+     diciembre 2026):** render PBR maduro, OpenGL ES 3.0+/Vulkan, AAR Android;
+     elegido como motor 3D tras `SpatialRenderer`. Añade librerías nativas/
+     tamaño, integración GL/Compose, posibles requisitos de NDK 29/Java 21 si se
+     construye desde fuentes (oficial) y validación AGP/Kotlin/R8/16 KB;
+     orientado a PBR, no CAD: aristas/secciones/picking siguen siendo trabajo
+     propio.
+  2. **OpenGL ES 3.x propio (no elegido):** sin dependencia/licencia/APK extra;
+     control de shaders, aristas, secciones y picking; escena derivada pura en
+     `:geometry` con pruebas JVM; texto/HUD en Compose. Coste: ciclo de vida GL/
+     contexto, shaders, cámara/iluminación, precisión float, driver bugs y
+     matriz de dispositivos; se conserva solo como alternativa histórica no
+     seleccionada.
+  3. **SceneView (NO APROBADO):** Apache-2.0, v4.82.1, Compose sobre Filament
+     1.77.3+ARCore 1.57.0; arrastra ARCore, requisitos `compileSdk 37`/AGP
+     9.4.1/Kotlin 2.3.20+/JDK 21 para Gradle según sus docs recientes (proyecto
+     actual JDK 17/Kotlin 2.5.0), orientado a glTF/AR; no forma parte de la
+     decisión aprobada.
   4. **Motor de juego (LibGDX/jMonkey) o WebView+three.js:** peso, puente JS,
      arquitectura inadecuada, accesibilidad/offline frágiles; descartados.
-- **Recomendación (pendiente de aprobación).** Mantener `SpatialRenderer` como
-  frontera y ejecutar en BIM-0 un spike acotado con un plano real de LaserPlan
-  (p. ej. 200 muros + 50 huecos y escalado a varios miles de sólidos) comparando
-  GLES 3.x propio y Filament; incluir SceneView solo si se quiere evaluar su
-  envoltorio Compose. Criterios: fidelidad de aristas/secciones, picking/ray-cast
-  determinista, memoria, tamaño APK, tiempo de CI/build, pérdida de contexto,
-  compatibilidad con Kotlin/Compose/AGP/JDK 17 y rendimiento en API 36 Release.
-  Recomendación provisional: GLES propio si cumple; Filament solo si el ahorro
-  de render justifica dependencia/NDK; runtime ES 3.x check y degradación 2D en
-  cualquier caso. **No se añade dependencia ni se cambia toolchain en v1.3 ni
-  en v1.4.**
-- **Justificación.** El render es una capa desacoplada del modelo; la decisión
-  debe basarse en métricas reales de LaserPlan, no en marketing ni en PBR. GLES
-  propio maximiza control CAD y minimiza dependencias; Filament reduce trabajo
-  de render pero no elimina la lógica CAD y añade riesgo de integración/tamaño
-  en un proyecto con toolchain muy reciente y JDK 17.
-- **Riesgos y mitigaciones.** Rendimiento/60 fps no medido; bugs de drivers;
-  pérdida de contexto; precisión float en coordenadas grandes; incompatibilidad
-  de versiones nativas; accesibilidad solo 3D. Mitigación: spike y matriz de
-  dispositivos API 26–36, origen local/precisión, presupuestos de frame time
-  medidos en Release, HUD/propiedades/listados accesibles, fallback 2D, pruebas
-  instrumentadas; no confundir benchmark JVM con FPS Android.
-- **Dependencias.** D1, D10 y D11; BIM-0 (spike) y BIM-4 (implementación). Si
-  se adopta una alternativa nativa, D9 se revisa como consecuencia y requiere
-  aprobación; D8 no bloquea BIM-1/2/3.
-- **Consecuencias sobre el roadmap.** Mantiene BIM-0 como spike/ADR y BIM-4 como
-  implementación de vista 3D; si se elige Filament/SceneView requiere aprobación
-  explícita de dependencia y quizá módulo/nativo (D9); no cambia numeración.
+- **Decisión aprobada y verificación pendiente.** Se adopta **Filament** tras la
+  interfaz **`SpatialRenderer`**, que se mantiene como frontera entre modelo/
+  escena y render. **SceneView no está aprobado.** En BIM-0 debe ejecutarse una
+  verificación de integración/rendimiento con un plano real de LaserPlan
+  (p. ej. 200 muros + 50 huecos y escalado a varios miles de sólidos) para
+  fijar versión, licencia/avisos, integración AAR/nativa, requisitos NDK/JDK,
+  R8/16 KB, tamaño APK, tiempo de CI/build, memoria, pérdida de contexto,
+  fidelidad de aristas/secciones, picking determinista y frame time en API 36
+  Release. **No se añade la dependencia ni se modifica Gradle en v1.5;**
+  cualquier inclusión efectiva requiere justificación/verificación y
+  autorización de implementación. Se mantiene la degradación documentada a 2D
+  cuando el dispositivo no soporte la ruta 3D elegida.
+- **Justificación.** La dirección arquitectónica aprueba Filament para
+  aprovechar su madurez de render y mantener el modelo/escena desacoplados tras
+  `SpatialRenderer`; la lógica CAD (aristas, secciones, picking, snapping y
+  precisión) sigue en `:geometry` y no se delega en el motor. SceneView se
+  descarta por ARCore/toolchain adicional y enfoque glTF/AR; GLES propio queda
+  como alternativa no seleccionada.
+- **Riesgos y mitigaciones.** Rendimiento/60 fps no medido; librerías nativas/
+  tamaño de APK/NDK/JDK 17/Kotlin/R8/16 KB; pérdida de contexto; precisión
+  float en coordenadas grandes; accesibilidad solo 3D; obligaciones de
+  licencia/avisos. Mitigación: verificación BIM-0 con matriz de dispositivos
+  API 26–36, origen local/precisión, presupuestos de frame time medidos en
+  Release, HUD/propiedades/listados accesibles, fallback 2D, pruebas
+  instrumentadas y actualización de `THIRD_PARTY_NOTICES`/assets antes de
+  incorporar la dependencia; no confundir benchmark JVM con FPS Android.
+- **Dependencias.** D1 (aprobada), D9 (aprobada), D10 y D11 (pendientes); BIM-0
+  (verificación de integración) y BIM-4 (implementación). La integración nativa
+  puede justificar un módulo dedicado según D9, previa aprobación; D8 no
+  bloquea BIM-1/2/3.
+- **Consecuencias sobre el roadmap.** Mantiene BIM-0 como verificación/ADR de
+  integración Filament y BIM-4 como implementación de vista 3D tras
+  `SpatialRenderer`; SceneView queda excluido. No cambia la numeración ni
+  añade dependencias/módulos en esta revisión.
 
 ### 8.9 D9 — Módulos Gradle y fronteras de código
 
+- **Estado:** **APROBADA.** Se mantienen inicialmente `:app` y `:geometry` con
+  paquetes por subsistema; cualquier módulo o dependencia nueva debe justificarse
+  (necesidad, licencia, CI/R8/tamaño) y aprobarse antes de crearse/añadirse. La
+  aprobación no crea módulos ni modifica Gradle.
 - **Problema y hechos comprobados.** Hay dos módulos: `:geometry` (Kotlin/JVM
   puro, JTS 1.20.0 encapsulado, kotlin-test) y `:app` (AGP/Compose/Material 3,
   `implementation(project(":geometry"))`). BIM añadirá modelo espacial,
@@ -2400,10 +2559,11 @@ retrasar los anteriores.
      `:render3d`/wrapper Filament o `:solid-kernel` JNI): justificable por
      NDK/ABI/licencias/aislamiento de build con medición previa y aprobación;
      no crear por iniciativa propia.
-- **Recomendación (pendiente de aprobación).** Alternativa 1 para BIM v1;
-  revisar la decisión solo si aparecen NDK/JNI/nativas (D8/D11), tiempos de
-  build/CI medidos o necesidad de publicación independiente; cualquier módulo
-  nuevo requiere justificación, licencia/R8/CI y aprobación del usuario.
+- **Decisión aprobada.** Alternativa 1 para BIM v1: mantener inicialmente
+  `:geometry` + `:app`; revisar solo si aparecen NDK/JNI/nativas (Filament u
+  otro kernel), tiempos de build/CI medidos o necesidad de publicación
+  independiente; cualquier módulo o dependencia nueva requiere justificación,
+  licencia/R8/CI y aprobación antes de incorporarse.
 - **Justificación.** La organización actual ya funciona y las pruebas JVM son
   rápidas; las fronteras de paquete cubren el aislamiento necesario, y el coste
   de mantener más Gradle no aporta valor hasta que exista un motivo real
@@ -2421,6 +2581,9 @@ retrasar los anteriores.
 
 ### 8.10 D10 — Sesión, vistas, historial y concurrencia
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** La sustitución de
+  `EditorViewModel`/`EditorScreen`, el historial por change-sets y la derivación
+  asíncrona siguen siendo recomendaciones sujetas a aprobación expresa.
 - **Problema y hechos comprobados.** `EditorViewModel` tiene 4404 líneas y 90
   ramas `is EditorIntent.*`; `EditorUiState` declara 86 campos `val`;
   `EditorScreen` tiene 5339 líneas y 20+ funciones de dibujo; `Selection` es
@@ -2472,6 +2635,10 @@ retrasar los anteriores.
 
 ### 8.11 D11 — Alcance geométrico 3D v1 y kernel de sólidos
 
+- **Estado:** **PENDIENTE (propuesta no aprobada).** El conjunto de entidades
+  3D v1, la exclusión de B-rep/IFC/formas libres y el `SolidKernel` opcional son
+  recomendaciones sujetas a aprobación expresa; la geometría independiente de
+  Android, mm internos y topología compartida son principios obligatorios.
 - **Problema y hechos comprobados.** El código actual solo trabaja en 2D con
   `Point2D`/polígonos y JTS encapsulado para overlay/recorte; no hay sólidos,
   extrusiones, paredes verticales ni kernel 3D. F6.6–F6.9 proponen pilares,
@@ -2533,21 +2700,22 @@ retrasar los anteriores.
 ### 8.12 Compatibilidad cruzada, dependencias y orden crítico de decisión
 
 La siguiente matriz resume dependencias y posibles conflictos si se elige una
-alternativa distinta de la recomendada. **Ninguna decisión está aprobada.**
+alternativa distinta de la recomendada. **Estado: D1/D7/D8/D9 aprobadas en el
+alcance de §8.0; D2/D3/D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
 
-| Decisión | Depende de | Compatibilidad con el conjunto recomendado | Conflicto/efecto si se elige otra alternativa |
+| Decisión (estado) | Depende de | Compatibilidad con el conjunto recomendado | Conflicto/efecto si se elige otra alternativa |
 |---|---|---|---|
-| D1 | — (decisión raíz) | Núcleo espacial único; base de 2D/3D editables y offline | Evolución incremental acopla 3D al modelo 2D; 2D+3D separados rompe fuente única |
-| D2 | D1 | Evita doble implementación y permite absorber F6.6–F6.12 en BIM-5/7 | Completar F6 antes duplica entidades/migración; híbrido crea dos modelos/flujos |
-| D3 | D1, D4, D5, D7, D11 | JSON v6 + migración fail-closed + autosave suspendido hasta guardar; cierre transitivo de definiciones para componentes | Formato nuevo duplica infraestructura; SQLite añade dependencia/KSP sin benchmark |
-| D4 | D1 | Verticalidad explícita/`UNSET`, sin inventar medidas | Valor por defecto contamina medidas; bloquear carga rompe apertura de proyectos |
-| D5 | D1 | `LevelHeight` derivado + override `Unconnected`; volumen bruto coherente | Altura artificial duplica/diverge; sin volumen degrada 3D/listados |
-| D6 | D1 | Primitivas 2D fuera de sólidos; sin ruido ni cantidades falsas | Conversión automática inventa semántica; borrar pierde datos |
-| D7 | D1, D4, D10, D11 | Componentes inteligentes acotados y auditables; composición jerárquica en DAG de definiciones, anfitrión solo nativo/raíz, piezas derivadas y puerta/ventana asociativa | Sin composición limitan ensamblajes; instancias hijas en v1 complican ciclo de vida; scripts/topología libre o componentes anfitriones rompen seguridad/determinismo |
-| D8 | D1, D10, D11 | `SpatialRenderer` + spike; sin dependencia decidida | Adoptar Filament/SceneView sin spike añade nativas/toolchain/tamaño; conflicto potencial con JDK 17/Kotlin |
-| D9 | D1, D8, D11 (si hay nativas) | Dos módulos + paquetes; sin Gradle nuevo en v1 | Módulos tempranos añaden coste CI; nativas sin módulo aislado acoplan `:app`/`:geometry` |
-| D10 | D1 | Sesión única, snapshots, change-sets, derivación asíncrona; 2D/3D comandos comunes | Ampliar monolitos bloquea 3D y pruebas; reescritura big-bang pierde paridad |
-| D11 | D1 | Constructiva propia + JTS 2D; sin B-rep/IFC/nativas; componentes en DAG con piezas derivadas | OCCT/Manifold como base añaden NDK/licencias/tamaño y riesgo; IFC/glTF amplían alcance |
+| D1 (**aprobada**) | — (decisión raíz) | Núcleo espacial único; base de 2D/3D editables y offline | Evolución incremental acopla 3D al modelo 2D; 2D+3D separados rompe fuente única |
+| D2 (pendiente) | D1 | Evita doble implementación y permite absorber F6.6–F6.12 en BIM-5/7 | Completar F6 antes duplica entidades/migración; híbrido crea dos modelos/flujos |
+| D3 (pendiente) | D1, D4, D5, D7, D11 | JSON v6 + migración fail-closed + autosave suspendido hasta guardar; cierre transitivo de definiciones para componentes | Formato nuevo duplica infraestructura; SQLite añade dependencia/KSP sin benchmark |
+| D4 (pendiente) | D1 | Verticalidad explícita/`UNSET`, sin inventar medidas | Valor por defecto contamina medidas; bloquear carga rompe apertura de proyectos |
+| D5 (pendiente) | D1 | `LevelHeight` derivado + override `Unconnected`; volumen bruto coherente | Altura artificial duplica/diverge; sin volumen degrada 3D/listados |
+| D6 (pendiente) | D1 | Primitivas 2D fuera de sólidos; sin ruido ni cantidades falsas | Conversión automática inventa semántica; borrar pierde datos |
+| D7 (**aprobada**) | D1, D4, D10, D11 | Componentes inteligentes acotados y auditables; composición jerárquica en DAG de definiciones, anfitrión solo nativo/raíz, piezas derivadas y puerta/ventana asociativa | Sin composición limitan ensamblajes; instancias hijas en v1 complican ciclo de vida; scripts/topología libre o componentes anfitriones rompen seguridad/determinismo |
+| D8 (**aprobada**) | D1, D10, D11 | **APROBADA:** Filament tras `SpatialRenderer`; SceneView no aprobado; sin dependencia/Gradle añadidos aún | GLES propio no elegido; SceneView excluido; Filament añade nativas/toolchain/tamaño pendientes de verificación antes de Gradle |
+| D9 (**aprobada**) | D1, D8, D11 (si hay nativas) | Dos módulos + paquetes; sin Gradle nuevo en v1 | Módulos tempranos añaden coste CI; nativas sin módulo aislado acoplan `:app`/`:geometry` |
+| D10 (pendiente) | D1 | Sesión única, snapshots, change-sets, derivación asíncrona; 2D/3D comandos comunes | Ampliar monolitos bloquea 3D y pruebas; reescritura big-bang pierde paridad |
+| D11 (pendiente) | D1 | Constructiva propia + JTS 2D; sin B-rep/IFC/nativas; componentes en DAG con piezas derivadas | OCCT/Manifold como base añaden NDK/licencias/tamaño y riesgo; IFC/glTF amplían alcance |
 
 > **Terminología de dependencias:** la columna «Depende de» recoge
 > prerrequisitos duros de decisión/implementación. Las relaciones «se coordina
@@ -2555,38 +2723,41 @@ alternativa distinta de la recomendada. **Ninguna decisión está aprobada.**
 > representan como aristas duras ni introducen ciclos; el grafo de dependencias
 > duras de esta matriz es estrictamente acíclico.
 
-**Orden crítico propuesto (para cuando el usuario apruebe):**
+**Orden crítico y estado (2026-12-22):**
 
-1. **D1** como decisión raíz y **D2** a continuación (transición F6); ninguna
-   implementación BIM-1 sin D1/D2.
-2. **D4, D5, D6, D7, D10, D11** antes de cerrar el diseño v6/BIM-1: fijan datos
-   verticales, primitivas, alcance de componentes/geometría y sesión/comandos.
-3. **D3** antes de implementar BIM-1 (necesita D1/D4/D5/D7/D11); **D10** antes
-   de BIM-2; **D11** antes de BIM-3/BIM-5.
-4. **D8** con spike en BIM-0 y decisión final antes de BIM-4; si la alternativa
-   elegida es Filament/SceneView o kernel nativo, revisar **D9** y aprobar
-   dependencia/módulo explícitamente.
-5. **D7** puede validarse con casos reales en BIM-0/BIM-6, pero su alcance debe
-   estar aprobado antes de cerrar el esquema v6 si se incluyen definiciones y
-   relaciones de componentes (BIM-1); cualquier ampliación posterior requiere
-   migración incremental y ADR.
-6. D1–D11 son un conjunto coherente con una plataforma BIM propia, offline, con
-   un único modelo espacial editable desde 2D y 3D; no se detectan
-   incompatibilidades entre las recomendaciones. Las dependencias son acíclicas
-   en el orden anterior y no obligan a crear módulos ni adoptar tecnologías.
+1. **D1 está aprobada** como decisión raíz (modelo BIM espacial 3D único, vistas
+   2D/3D editables, geometría independiente de Android, mm y topología
+   compartida). **D2 sigue pendiente**: no se congela el legado ni se inicia
+   implementación BIM-1 sin autorización.
+2. **D4, D5, D6, D10, D11 siguen pendientes** y **D7 está aprobada** (alcance
+   arquitectónico); D4/D5/D6/D10/D11 deben resolverse antes de cerrar el diseño
+   v6/BIM-1 según corresponda, y la especificación de D7 se valida en BIM-6.
+3. **D3 sigue pendiente** antes de implementar BIM-1 (necesita D1/D4/D5/D7/D11);
+   **D10** pendiente antes de BIM-2; **D11** pendiente antes de BIM-3/BIM-5.
+4. **D8 está aprobada: Filament tras `SpatialRenderer`; SceneView no aprobado.**
+   BIM-0 debe verificar integración/versión/NDK/R8/licencias/rendimiento antes de
+   añadir Gradle; **D9 está aprobada** (`:app`/`:geometry`; cualquier módulo o
+   dependencia nueva requiere justificación y aprobación).
+5. Cualquier ampliación posterior de D7/D8/D9/D11 requiere migración/ADR y
+   aprobación expresa. El conjunto aprobado y las propuestas pendientes son
+   coherentes con una plataforma BIM propia, offline, con un único modelo
+   espacial editable desde 2D y 3D; las dependencias duras de §8.12 siguen
+   siendo acíclicas y no obligan a crear módulos ni adoptar dependencias en esta
+   revisión.
 
 ### 8.13 Consecuencias sobre el roadmap y sobre los documentos
 
 - **No se cambia el roadmap en esta revisión.** La numeración BIM-0…BIM-8 y sus
-  dependencias permanecen como en §6.2; esta propuesta no autoriza implementar
-  ninguna fase.
-- **Único cambio de alcance propuesto sujeto a D2:** congelar nuevas entidades
+  dependencias permanecen como en §6.2; las aprobaciones D1/D7/D8/D9 no
+  autorizan implementar ninguna fase ni tocar Gradle.
+- **D2 sigue pendiente (no autorizado):** congelar nuevas entidades
   constructivas F6.6–F6.9 y funcionalidades mayores restantes de F6.5 en el
-  modelo legado, absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7,
-  manteniendo F6.5 como parcialmente cerrada (F6.5.1.1/F6.5.1.2 cerradas y no
-  reabiertas). Si el
-  usuario prefiere priorizar entrega 2D inmediata, puede aprobar la alternativa
-  conservadora de D2, con mayor coste posterior.
+  modelo legado, absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 es una
+  propuesta que mantendría F6.5 como parcialmente cerrada (F6.5.1.1/F6.5.1.2
+  cerradas y no reabiertas), pero **no se aplica ni congela el editor heredado
+  sin autorización expresa**. Si el usuario prefiere priorizar entrega 2D
+  inmediata, puede aprobar la alternativa conservadora de D2, con mayor coste
+  posterior.
 - **Trazabilidad propuesta F6 → BIM (solo si D2 se aprueba):** F6.6 pilares →
   BIM-5; F6.7 suelos → BIM-5; F6.8 cubiertas → BIM-5; F6.9 escaleras → BIM-5;
   F6.10 mediciones/BLE → BIM-7; F6.11 listados/informes → BIM-7; F6.12
@@ -2594,10 +2765,13 @@ alternativa distinta de la recomendada. **Ninguna decisión está aprobada.**
   puede empezar tras BIM-2 y no espera BIM-3…6.3). El resto de F6.5 (alféizar, divisiones/correderas,
   etiquetas, listado puertas/ventanas, `PASSAGE` en UI, hit ampliado) se
   distribuye como capacidades futuras en BIM-3/6/7 sin declarar F6.5 cerrada.
-- **Dependencias externas:** ninguna se añade; D3/D8/D11 solo proponen
-  benchmarks/spikes y dejan la decisión de dependencia/módulo a aprobación
-  expresa. Cualquier adopción futura requiere actualizar
-  `THIRD_PARTY_NOTICES`, assets/licenses, R8/Release y CI.
+- **Dependencias externas:** ninguna se añade en esta revisión. Filament está
+  aprobado como motor (D8), pero la inclusión efectiva de la dependencia, su
+  versión y cualquier módulo nuevo (D9) requieren justificación/verificación de
+  licencia/avisos, NDK/JDK, R8/16 KB, CI, tamaño y autorización de
+  implementación; D3/D11 siguen proponiendo benchmarks/spikes. Cualquier
+  adopción futura requiere actualizar `THIRD_PARTY_NOTICES`, assets/licenses,
+  R8/Release y CI.
 - **Documentación:** `AGENTS.md` y `docs/PROJECT_STATUS.md` se mantienen
   sincronizados con esta auditoría; `PLAN_EDITOR_2D.md` y
   `ARCHITECTURAL_GRAPHICS_SPEC.md` solo actualizan referencias de estado/base,
@@ -2615,14 +2789,17 @@ alternativa distinta de la recomendada. **Ninguna decisión está aprobada.**
    reescritura? Medir en BIM-1.
 3. **Rendimiento de serialización JSON v6** en proyectos grandes y coste de
    autosave; umbral para considerar optimización o almacenamiento incremental.
-4. **Requisitos de render 3D:** presupuesto de elementos, memoria, pérdida de
-   contexto, precisión float y compatibilidad real con dispositivos API 26–36;
-   resultado del spike GLES vs Filament/SceneView.
-5. **Expresividad real necesaria de componentes paramétricos:** validar con
-   puertas/ventanas y equipamiento reales si bastan la receta constructiva con
-   restas locales, las reglas declarativas de anfitrión y un hueco real por
-   instancia; detectar casos que exijan más capacidades o kernel de booleanas
-   (Manifold) antes de ampliar el contrato o añadir dependencia.
+4. **Integración y rendimiento de Filament (motor aprobado):** presupuesto de
+   elementos, memoria, pérdida de contexto, precisión float, compatibilidad real
+   con dispositivos API 26–36, versión/AAR o nativo, NDK/JDK, licencia/avisos,
+   R8/16 KB, tamaño APK y frame time en Release; SceneView no aprobado y GLES
+   propio no elegido.
+5. **Validación de la especificación de componentes paramétricos (D7 aprobada):**
+   validar con puertas/ventanas y equipamiento reales si bastan la receta
+   constructiva con restas locales, la composición en DAG, las reglas
+   declarativas de anfitrión y un hueco real por instancia; detectar casos que
+   exijan más capacidades o kernel de booleanas (Manifold) antes de ampliar el
+   contrato o añadir dependencia.
 6. **Anclas de cota existentes:** inventario de usos reales y tasa de orfandad al
    migrar a referencias semánticas; diseñar pruebas con planos reales.
 7. **Convenciones de medición/volumen** entre categorías (solapes muro/losa,
@@ -2634,18 +2811,20 @@ alternativa distinta de la recomendada. **Ninguna decisión está aprobada.**
 10. **Política de propiedad, capa/visibilidad y desvinculación** de huecos
     solicitados por componentes (herencia desde componente/anfitrión, comando de
     desvinculación, actualización de definición) y casos de varios huecos por
-    instancia; validar con usuarios y prototipos antes de fijar el detalle de D7.
+    instancia; validar con usuarios y prototipos antes de fijar los detalles de
+    implementación de D7 (ya aprobada en su alcance arquitectónico).
 
 > **Duda resuelta en v1.1:** la validación física y el cierre de F6.5.1.2 ya no
 > son duda abierta: fueron confirmados por el usuario (constancia 2026-12-22) y
 > registrados con su evidencia CI/APK en §2.1 y en los documentos de
 > continuidad.
 >
-> **Nota v1.3/v1.4:** las dudas anteriores y los spikes propuestos no equivalen
-> a aprobación de D1–D11; las recomendaciones de §8.1–§8.11 (con las precisiones
-> D4/D5/D7 y el desglose BIM-7 de v1.4) quedan pendientes de autorización
-> expresa, y las cuestiones abiertas se resolverán con los spikes BIM-0/BIM-1
-> cuando se autoricen.
+> **Nota v1.5:** las dudas anteriores y los spikes propuestos no equivalen a
+> aprobación de decisiones pendientes. D1, D7, D8 y D9 están aprobadas en su
+> alcance arquitectónico; D2, D3, D4, D5, D6, D10 y D11 continúan pendientes y
+> sus recomendaciones (incluidas las precisiones v1.4) no están aprobadas. Las
+> cuestiones abiertas se resolverán con los spikes BIM-0/BIM-1 cuando se
+> autoricen, sin iniciar implementación ni tocar Gradle.
 
 ---
 
@@ -2689,29 +2868,29 @@ alternativa distinta de la recomendada. **Ninguna decisión está aprobada.**
   `EditorViewModelTest.kt`, `ProjectRepositoryTest.kt`,
   `EditorF6512Test.kt`, `EditorF6512UiTest.kt`, etc.
 
-### 10.2 Evidencia Git/CI comprobada (v1.4)
+### 10.2 Evidencia Git/CI comprobada (v1.5)
 
-Hechos comprobados al preparar v1.4 (2026-12-22) mediante consultas de solo
+Hechos comprobados al preparar v1.5 (2026-12-22) mediante consultas de solo
 lectura, antes de sus ediciones documentales:
 
 - `git status` en `main`: árbol de trabajo limpio antes de editar;
   `git rev-parse HEAD origin/main`: ambos
-  `96e81f4990586be3c767f6af00d32db547a79e3a`.
-- `git log`: `96e81f4` (BIM v1.3, docs, `[skip ci]`) → `c64a9a6` (BIM v1.2,
-  docs, `[skip ci]`) → `7d8efdf` (BIM v1.1, docs, `[skip ci]`) → `6d7014c` (BIM
-  v1, docs, `[skip ci]`) → `69ee2bf` (docs auditoría APTO F6.5.1.2) → `b7d7526`
-  (F6.5.1.2).
-- `git ls-remote --heads origin`: `main` en `96e81f4…`; ramas históricas
+  `9a5403426646cc51dc82183e49efc4f2831f7a1c`.
+- `git log`: `9a54034` (BIM v1.4, docs, `[skip ci]`) → `96e81f4` (BIM v1.3,
+  docs, `[skip ci]`) → `c64a9a6` (BIM v1.2, docs, `[skip ci]`) → `7d8efdf` (BIM
+  v1.1, docs, `[skip ci]`) → `6d7014c` (BIM v1, docs, `[skip ci]`) → `69ee2bf`
+  (docs auditoría APTO F6.5.1.2).
+- `git ls-remote --heads origin`: `main` en `9a54034…`; ramas históricas
   `f1-f2-candidate` (`571b299…`) y `raw-union-candidate` (`837e247…`).
 - `git worktree list`: `main` + tres worktrees históricos en `/tmp/opencode`
   (`f1-f2-candidate`, `f6.1-integration`, `raw-union-candidate`);
   `git stash list`: un stash WIP preservado; sin tocar.
 - GitHub Actions (consulta `gh api` de solo lectura):
-  - Para el SHA de v1.3 `96e81f4…`: `actions/runs?head_sha=96e81f4…` →
+  - Para el SHA de v1.4 `9a54034…`: `actions/runs?head_sha=9a54034…` →
     `total_count = 0` (workflow omitido mediante `[skip ci]`; sin ejecuciones
     ni APK).
-  - Para `c64a9a6…` (v1.2), `7d8efdf…` (v1.1) y `6d7014c…` (v1):
-    `total_count = 0`; sin workflow/APK.
+  - Para `96e81f4…` (v1.3), `c64a9a6…` (v1.2), `7d8efdf…` (v1.1) y
+    `6d7014c…` (v1): `total_count = 0`; sin workflow/APK.
   - Run `50915316938` (commit `b7d7526…`, implementación F6.5.1.2):
     `status=completed`, `conclusion=success`; artefacto `LaserPlan-debug` ID
     `17488655167`, 14.250.281 bytes, no expirado.
@@ -2721,8 +2900,8 @@ lectura, antes de sus ediciones documentales:
   - `gh run list --limit 4`: las ejecuciones más recientes siguen siendo
     `50916402529` (2026-12-21T22:38:07Z) y `50915316938`
     (2026-12-21T22:32:14Z), ambas `success`; no hay ejecuciones de BIM
-    v1/v1.1/v1.2/v1.3. Artefactos recientes sin cambios (IDs `17488655167`,
-    `17488316178`, `17463114597`).
+    v1/v1.1/v1.2/v1.3/v1.4. Artefactos recientes sin cambios (IDs
+    `17488655167`, `17488316178`, `17463114597`).
 - Validación física de F6.5.1.2: confirmada por el usuario (constancia
   registrada 2026-12-22); no verificada de forma independiente por esta
   auditoría.
@@ -2733,13 +2912,13 @@ lectura, antes de sus ediciones documentales:
   referencian `GeometryElement`, **90** ramas `is EditorIntent.*` en
   `EditorViewModel`, **86** campos `val` en `EditorUiState`; no ejecutadas
   pruebas.
-- La auditoría v1.4 no ejecuta compilación, tests ni workflow; el commit
-  documental de v1.4 se publica con `[skip ci]` y su SHA no tendrá run/APK. La
+- La revisión v1.5 no ejecuta compilación, tests ni workflow; el commit
+  documental de v1.5 se publica con `[skip ci]` y su SHA no tendrá run/APK. La
   comprobación de publicación posterior mediante GitHub se registra en la
   entrega de la tarea y debe confirmar `total_count = 0` y ausencia de artefactos
   APK para ese SHA.
 
-### 10.3 Consulta externa preliminar (v1.3, mantenida en v1.4; no verificada en este repositorio)
+### 10.3 Consulta externa preliminar (v1.3, mantenida en v1.5; no verificada en este repositorio)
 
 Fuentes oficiales/repositorios consultados el 2026-12-22 (solo lectura; detalle
 e implicaciones en §5.4):
@@ -2777,28 +2956,39 @@ debe fijar versión exacta, licencia/avisos, tamaño y R8/CI.
 
 ---
 
-### 10.4 Archivos modificados en la revisión v1.4 (solo documentación)
+### 10.4 Archivos modificados en la revisión v1.5 (solo documentación)
 
-- `docs/BIM_ARCHITECTURE_V1.md` (esta revisión): continuidad y verificación
-  v1.3; correcciones D4 (origen/validación de `sillHeightMm`), D5 (reglas y
-  diagnósticos verticales de espacios), D7 (composición jerárquica vs
-  anfitrión), BIM-7 (dependencias por entregable en §6.2.1), revisión de
-  coherencia D1–D11, anexos y §11.4.
-- `AGENTS.md`: modelo BIM espacial 3D como única fuente de verdad y vistas
-  2D/3D editables sobre el mismo modelo; estado vigente base `96e81f4`,
-  referencia BIM v1.4 y precisión de componentes/composición; sin aprobar
-  decisiones ni iniciar implementación.
-- `docs/PROJECT_STATUS.md`: base `main`, estado de la propuesta BIM v1.4,
-  pendientes D1–D11 y evidencia de publicación.
-- `docs/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.4 y base
+- `docs/BIM_ARCHITECTURE_V1.md` (esta revisión): integración de decisiones
+  aprobadas D1/D7/D8/D9, separación aprobadas/pendientes/propuestas (§8.0,
+  §8.1–§8.13), actualización de Filament/`SpatialRenderer` y SceneView no
+  aprobado (§4.9, §5.2–§5.4, §6.2, §7, §8.8), continuidad base `9a54034` y §11.5.
+- `AGENTS.md`: decisiones BIM aprobadas y pendientes; modelo BIM espacial 3D
+  única fuente de verdad; geometría independiente de Android/mm/topología
+  compartida; Filament tras `SpatialRenderer` (SceneView no aprobado); D9
+  `:app`/`:geometry`; offline/persistencia local/migraciones seguras; estado
+  vigente base `9a54034`, sin implementación ni Gradle.
+- `docs/PROJECT_STATUS.md`: base `main`, estado de arquitectura BIM v1.5,
+  decisiones aprobadas y pendientes, sin congelar el legado y evidencia.
+- `docs/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.5 y base
   `main` (sin cambio de contrato F6 ni del roadmap).
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
-  v1.4 y base `main` (sin cambio de contrato gráfico).
+  v1.5 y base `main` (sin cambio de contrato gráfico).
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
 workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 
-### 10.5 Archivos modificados en la revisión v1.3 (histórico, solo documentación)
+### 10.5 Archivos modificados en la revisión v1.4 (histórico, solo documentación)
+
+- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.4): continuidad y verificación
+  v1.3, D4/D5/D7/BIM-7 y coherencia D1–D11.
+- `AGENTS.md`: modelo BIM espacial 3D como única fuente de verdad y vistas
+  2D/3D editables; base `96e81f4`, referencia BIM v1.4.
+- `docs/PROJECT_STATUS.md`: base `main`, propuesta BIM v1.4 y pendientes.
+- `docs/PLAN_EDITOR_2D.md`: referencia de revisión BIM v1.4 y base `main`.
+- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de revisión BIM v1.4 y base
+  `main` (sin cambio de contrato gráfico).
+
+### 10.6 Archivos modificados en la revisión v1.3 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.3).
 - `AGENTS.md`: estado vigente (base `c64a9a6`), referencia a BIM v1.3 y breve
@@ -2810,7 +3000,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.3 y base `main` (sin cambio de contrato gráfico).
 
-### 10.6 Archivos modificados en la revisión v1.2 (histórico, solo documentación)
+### 10.7 Archivos modificados en la revisión v1.2 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.2).
 - `AGENTS.md`: estado vigente (base `7d8efdf`), referencia a BIM v1.2,
@@ -2822,7 +3012,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.2 y base `main` (sin cambio de contrato gráfico).
 
-### 10.7 Archivos modificados en la revisión v1.1 (histórico, solo documentación)
+### 10.8 Archivos modificados en la revisión v1.1 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.1).
 - `AGENTS.md`: estado de F6.5.1.2 (publicada, CI, validación física, cerrada),
@@ -3015,6 +3205,41 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   ejecución de pruebas/APK, validación física y compatibilidad externa; se
   verificaron de forma independiente en la auditoría principal (§2.1, §10.2) o
   quedan declarados como no verificados. La publicación documental de v1.4 con
+  `[skip ci]` y su `total_count = 0` se verifican tras el push en la entrega.
+
+### 11.5 Revisión independiente de la revisión v1.5
+
+- **Revisor:** el mismo subagente `programador` con Nemotron 3.5 Super VL 120B
+  (`nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`, disponible en la
+  configuración actual de OpenCode con coste 0; solo lectura, sin shell ni
+  delegación; sin cambiar modelo, configuración ni proveedor). Revisó la
+  revisión v1.5 de `docs/BIM_ARCHITECTURE_V1.md` y la sincronización en
+  `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`.
+- **Dictamen:** **APTO CON OBSERVACIONES** (solo observaciones menores; sin
+  bloqueantes ni importantes). Confirma que D1, D7, D8 y D9 están integradas
+  como aprobadas con el alcance autorizado (modelo BIM espacial 3D único y
+  vistas 2D/3D editables; geometría independiente de Android, mm y topología
+  compartida; componentes declarativos/seguros/transaccionales; Filament tras
+  `SpatialRenderer` con SceneView no aprobado; `:app`/`:geometry` y
+  justificación de módulos/dependencias nuevas), que D2/D3/D4/D5/D6/D10/D11
+  permanecen pendientes como propuestas no aprobadas y que D12 sigue resuelta
+  solo documentalmente. Confirma coherencia de §4.9, §5.2–§5.4, §6.2, §7,
+  §8.0–§8.13, §9, §10, anexos y documentos de continuidad; ausencia de
+  contradicciones residuales; no congelación del legado ni reapertura de fases
+  cerradas; ausencia de implementación/cambios de código/Gradle; base `9a54034`
+  y v1.4 publicada con `[skip ci]` (`total_count = 0`, sin APK).
+- **Observaciones menores conservadas (no bloqueantes):** M-1 inconsistencia
+  documental preexistente `compileSdk 37.2`/`compileSdkVersion 37` en
+  `AGENTS.md`/evidencias APK de `PROJECT_STATUS`; M-2 deuda preexistente de KDoc
+  (`PlanDocumentDto` «esquema 4», `PlanPersistence.encode` «esquema v3») y
+  derivados persistidos (`RoomDto.outline`, `WallElement.axis`,
+  `WallOpeningElement.placement`); fuera de alcance de esta revisión documental.
+- **No verificable por el revisor (sin shell/Git/CI/dispositivo):** `HEAD` y
+  remoto, worktrees/stash, runs/artefactos/APK en vivo, ejecución de
+  pruebas/lint/build, validación física y compatibilidad real de Filament;
+  comprobados de forma independiente en la auditoría principal (§2.1, §10.2) o
+  quedan declarados pendientes. La publicación documental de v1.5 con
   `[skip ci]` y su `total_count = 0` se verifican tras el push en la entrega.
 
 ---

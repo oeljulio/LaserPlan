@@ -30,7 +30,7 @@
 > **Base de partida histórica:** `main` en
 > `91f179f9d02f73356d93b0ac45a10e5b587c2ecd` (F6.4 cerrada y validada
 > físicamente por el usuario); estado verificado antes del commit documental
-> v1.4: `main` en `96e81f4990586be3c767f6af00d32db547a79e3a` (BIM v1.3
+> v1.5: `main` en `9a5403426646cc51dc82183e49efc4f2831f7a1c` (BIM v1.4
 > publicada), con F6.5.1.1 (`bc46f4d`/`cec2521`) y F6.5.1.2
 > (`b7d7526`/`69ee2bf`) publicadas y cerradas.
 > **Leyenda de estado:** `[HECHO]` comportamiento actual verificado en código;
@@ -1748,7 +1748,7 @@ confirmada; F6.5.1.1 cerrada**. No reabren las decisiones de §6.0.
   evidencia oficial es la CI de `b7d7526` (run `50915316938`, artefacto
   `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, metadatos verificados
   por API, sin descargar/descomprimir el APK en la actualización documental
-  v1.1; base de `main` actualizada en las revisiones documentales v1.2/v1.3/v1.4).
+  v1.1; base de `main` actualizada en las revisiones documentales v1.2/v1.3/v1.4/v1.5).
 
 ### 9.6 Limitaciones y deuda técnica
 
