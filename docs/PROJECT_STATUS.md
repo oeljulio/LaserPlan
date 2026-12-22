@@ -4096,11 +4096,12 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - **Especificación:** docs/BIM_0_GEOMETRY_CONTRACTS.md contiene G0.1–G0.6,
   matriz de aceptación, pruebas metamórficas, estados de validez y puerta de
   cierre. docs/BIM_ARCHITECTURE_V1.md §4.4, §6.2 y §8.11.1 enlaza el contrato.
-- **G0.1 — diseño del experimento documentado:** protocolo de corpus en
-  docs/BIM_0_GEOMETRY_CONTRACTS.md §2.4. Define escalas, traslaciones globales,
-  rasgos próximos, ángulos, bandas Z, métricas, comparación de precisión JTS y
-  criterio de selección de tolerancias. Audita los valores heredados y prohíbe
-  transferirlos automáticamente. Es diseño, no ejecución ni resultados.
+- **G0.1/G0.5 — diseño documental del corpus ampliado:** docs/BIM_0_GEOMETRY_CONTRACTS.md
+  §2.4 y §6 definen estructura de fixtures, cobertura de fronteras para todas
+  las cifras aprobadas (DOM-01–DOM-13), métricas, oráculos independientes,
+  campañas C0–C5, clasificación de fallos y matriz de aceptación. Es diseño:
+  el corpus aún no se ha construido ni ejecutado y no hay resultados
+  experimentales ni tolerancias calibradas.
 - **Dominio numérico de producto v1 — alcance y cifras aprobados
   (2026-12-22):** edificación residencial y comercial, incluidos edificios de
   varias plantas; infraestructura territorial y GIS excluidos de v1. Se
@@ -4113,9 +4114,10 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   0,1 mm; e importación/BLE conservando valor y resolución de origen. La
   aprobación no demuestra conformidad geométrica ni fija tolerancias; estas
   siguen pendientes de calibración experimental. Detalle en §2.6.
-- **Pendiente:** ejecutar el corpus de referencia y validar conformidad con
-  los límites aprobados; calibrar tolerancias por finalidad; decidir el modelo
-  de precisión JTS y la estrategia de coordenadas locales; cerrar semántica de
+- **Pendiente:** materializar/versionar y ejecutar el corpus definido en
+  §2.4/§6 de docs/BIM_0_GEOMETRY_CONTRACTS.md; validar conformidad con los
+  límites aprobados; calibrar tolerancias por finalidad; decidir el modelo de
+  precisión JTS y la estrategia de coordenadas locales; cerrar semántica de
   diagnósticos, presupuestos de rendimiento y viabilidad de integración
   Filament/persistencia.
 - **No realizado:** no se modificó código, Gradle, dependencias, módulos,
