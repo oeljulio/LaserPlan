@@ -782,7 +782,7 @@ La publicación documental de v1, v1.1, v1.2, v1.3, v1.4, v1.5, v1.6, v1.7, v1.8
 v1.9, v1.10 y v1.11 se realizó o realiza mediante commits con `[skip ci]`, sin
 ejecución de workflow. En v1.5 se integran D1/D7/D8/D9; en v1.6 se registra **D2 aprobada**
 (congelar y absorber; F6.5 parcialmente completada; F6.6–F6.9 en BIM-5 y
-F6.10–F6.12 en BIM-7; mantener editor hasta paridad BIM-2) y el principio de BIM
+F6.10–F6.12 en BIM-7; editor heredado opcional, sin puerta de paridad BIM-2) y el principio de BIM
 de objetos paramétricos; en v1.7 se registra **D3 aprobada** (formato BIM nativo
 desde cero, sin migración/compatibilidad legacy, con persistencia offline
 atómica, recuperación, backups e integridad, datos paramétricos/relaciones/
@@ -2559,8 +2559,9 @@ aprobada establece:
 
 - **Detener nuevas funcionalidades del modelo heredado** según el alcance de
   D2: no se inician nuevas entidades constructivas F6.6–F6.9 ni funcionalidades
-  mayores restantes de F6.5 en el modelo legado. Solo se permiten correcciones
-  críticas/seguridad y mantenimiento del editor/modelo actual.
+  mayores restantes de F6.5 en el modelo legado. Solo se permiten correcciones críticas de seguridad o integridad mientras
+  el legado siga distribuido; no se asume mantener el editor como dependencia
+  del nuevo BIM.
 - **Absorber F6.6–F6.9 en BIM-5** (suelos/losas, pilares, cubiertas, escaleras)
   y **F6.10–F6.12 en BIM-7** (mediciones/BLE, listados/informes, DXF/SVG/PDF)
   **con dependencias granulares** (§6.2.1), sin esperar fases irrelevantes.
@@ -2873,7 +2874,7 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
 > bloqueante para BIM. La aprobación no inicia
 > implementación, no modifica el roadmap ni Gradle; D2 aprueba congelar el
 > alcance del modelo heredado y absorber F6.6–F6.9/F6.10–F6.12 en BIM-5/BIM-7
-> manteniendo el editor actual hasta la puerta de paridad BIM-2; D3 aprueba el
+> sin exigir mantener el editor heredado ni paridad funcional BIM-2; D3 aprueba el
 > formato BIM nativo desde cero sin migración/compatibilidad legacy, con los
 > detalles técnicos concretos como propuestas no aprobadas; D4 aprueba la
 > verticalidad de huecos relativa a `zBase`, `Defined(0)` en puertas/pasos,
@@ -2929,7 +2930,7 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   paramétrico único, con transición escalonada y puerta de paridad; construir el
   núcleo nuevo en paralelo con el formato BIM nativo desde cero (D3 aprobada),
   portar/validar los algoritmos 2D contra el legado mediante corpus de paridad,
-  mantener el editor legado tras feature flag hasta superar la puerta BIM-2 y
+  no exigir feature flag ni puerta de paridad BIM-2 para retirar el legado;
   retirarlo solo después. La proyección 2D/3D y los sólidos son derivados de
   solo lectura. **La implementación y el calendario requieren autorización de
   fase y de los contratos y detalles técnicos pendientes de D3/D4/D5/D6/D10/D11;
@@ -2985,8 +2986,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
 - **Alternativas.**
   1. **Congelar y absorber (APROBADA):** detener nuevas entidades constructivas
      F6.6–F6.9 y funcionalidades mayores restantes de F6.5 en el modelo legado;
-     mantener solo correcciones críticas/seguridad y mantenimiento en lo
-     cerrado. Absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 **con las
+     permitir solo correcciones críticas de seguridad o integridad si el legado
+     sigue distribuido; no asumir mantenimiento del editor como dependencia BIM. Absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 **con las
      dependencias granulares de §6.2.1** (mediciones/BLE/listados/exportación
      base no esperan BIM-3…BIM-6 si no los necesitan) y distribuir las
      capacidades restantes de F6.5 en las fases BIM correspondientes
@@ -5284,7 +5285,7 @@ sealed interface CommandResult {
 | Modelo/validación | Invariantes por entidad, referencias rotas, verticalidad, capas bloqueadas/ocultas, determinismo por orden de IDs |
 | Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
 | Geometría 3D (D11 aprobada en su alcance arquitectónico el 22/12/2026; contratos y detalles técnicos pendientes; validación BIM-0 de casos) | Constructiva propia en Kotlin/JVM con `Double`/mm/tolerancias centralizadas y JTS 2D encapsulado; muros verticales, huecos, espacios, losas, pilares, cubiertas y escaleras con límites precisos; **encuentros 3D con bandas Z y perfiles 2D activos** en L/T/cruzados/oblicuos, bases/alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos (sin solapes silenciosos; diagnóstico/fallback marcado); sólidos cerrados/válidos, sin degeneraciones ni autointersecciones no admitidas, con volúmenes finitos y positivos; identidad semántica por IDs BIM, nunca índices de malla; fallbacks diagnósticos no usados como geometría válida para mediciones ni cálculos; límites de tolerancia (valores concretos pendientes de BIM-0); sin B-rep general, booleanas 3D generales, malla libre, IFC ni dependencias nativas |
-| Sesión, vistas y concurrencia (D10 aprobada; detalles técnicos pendientes) | Modelo central único y ausencia de modelos editables independientes 2D/3D; escenas/representaciones geométricas derivadas de solo lectura; vistas 2D/3D editables mediante comandos comunes sobre el modelo BIM central y edición bidireccional sobre mismos IDs/parámetros/relaciones/geometría (cambios reflejados al regenerar las vistas desde la nueva revisión; sin edición directa de escenas ni sincronización directa entre vistas); comandos comunes sin mutar topología; estados de vista desacoplados sin duplicar modelo; sesión única/escritor serializado/`ChangeSet`/Undo-Redo/previsualizaciones temporales/derivaciones por revisión y descarte de obsoletos; migración gradual BIM-2 (2D)/BIM-4 (3D) y puerta de paridad BIM-2 sin reescritura completa |
+| Sesión, vistas y concurrencia (D10 aprobada; detalles técnicos pendientes) | Modelo central único y ausencia de modelos editables independientes 2D/3D; escenas/representaciones geométricas derivadas de solo lectura; vistas 2D/3D editables mediante comandos comunes sobre el modelo BIM central y edición bidireccional sobre mismos IDs/parámetros/relaciones/geometría (cambios reflejados al regenerar las vistas desde la nueva revisión; sin edición directa de escenas ni sincronización directa entre vistas); comandos comunes sin mutar topología; estados de vista desacoplados sin duplicar modelo; sesión única/escritor serializado/`ChangeSet`/Undo-Redo/previsualizaciones temporales/derivaciones por revisión y descarte de obsoletos; migración gradual BIM-2 (2D)/BIM-4 (3D) y sin puerta de paridad funcional BIM-2 ni retención obligatoria del editor |
 | Componentes (D7 aprobada; precisiones documentales) | Expresiones, unidades, ciclos, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión/cierre; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto; **separación nativos/componentes/piezas**: sin duplicidad de `Wall`/`Opening` ni geometría persistida duplicada; **capacidades cerradas v1**: solo `HOST_ATTACH` y `HOST_OPENING`; **evaluador acotado**: complejidad, profundidad DAG, operaciones, valores numéricos finitos/rango/unidades y recursos con rechazo *fail-closed*; **composición jerárquica**: DAG de `partSlots`, ciclos directos/indirectos, límites de profundidad/ancho/piezas (4/32/128 como propuestas pendientes de validación, no definitivas), pieza pura sin capacidades de anfitrión, hashes/cierre transitivo, pieza cambiada exige nueva versión del ensamblaje, actualización atómica/fallo, copia/borrado de ensamblaje; ausencia de scripts y de mutación directa de topología |
 | Verticalidad de huecos (D4 aprobada; detalles de implementación pendientes) | Origen de `sillHeightMm` desde `zBase = elevación del nivel + baseOffsetMm`; `Defined(0)` en puertas/pasos; alféizar explícito en ventanas; datos antiguos `UNSET` con 2D operativo y sin alféizar inventado (tratamiento 3D propuesto y pendiente); validación de límites/compatibilidad por el núcleo BIM con rechazo de la operación o diagnóstico según el tipo de modificación; cambio de `baseOffsetMm` desplaza muro y huecos juntos conservando posición relativa; cambio de altura/extensión/nivel conectado revalida sin modificaciones silenciosas; diagnóstico/rechazo concreto pendiente |
 | Primitivas gráficas 2D (D6 aprobada; detalles técnicos pendientes) | Separación de elementos BIM mediante persistencia diferenciada; edición 2D; sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; tipo/campos/DTO/serialización, estilos/capas, UI/leyenda/listados/exportación, mapeo legacy futuro y pruebas pendientes |
