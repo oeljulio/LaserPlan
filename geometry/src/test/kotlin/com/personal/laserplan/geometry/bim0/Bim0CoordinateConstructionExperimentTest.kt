@@ -77,6 +77,59 @@ class Bim0CoordinateConstructionExperimentTest {
         assertTrue(failures.isEmpty(), failures.take(10).joinToString("\n"))
     }
 
+    @Test
+    fun preservesExactOracleAcrossEveryUnionInputPermutation() {
+        val observations = mutableListOf<String>()
+
+        LOCATIONS.forEach { location ->
+            SCENARIOS.forEach { scenario ->
+                val oracle = scenario.exactResult()
+                val permutations = permutations(scenario.inputs)
+
+                permutations.forEachIndexed { permutationIndex, orderedInputs ->
+                    val geometries = (orderedInputs + scenario.cutter + scenario.clip)
+                        .map { it.polygon(location.dx, location.dy) }
+                    val result = evaluate(geometries)
+                    val valid = result.isValid
+                    val holes = countHoles(result)
+                    observations += "g0.1-union-permutation location=${location.id} " +
+                        "scenario=${scenario.id} permutation=${permutationIndex + 1}/${permutations.size} " +
+                        "valid=$valid areaMm2=${result.area} " +
+                        "areaErrorMm2=${abs(result.area - oracle.area.toDouble())} " +
+                        "components=${result.numGeometries} holes=$holes"
+
+                    assertTrue(valid, observations.last())
+                    assertEquals(
+                        oracle.area.toDouble(), result.area, AREA_ARITHMETIC_EPSILON,
+                        "${location.id}/${scenario.id}/permutation ${permutationIndex + 1}: exact area oracle"
+                    )
+                    assertEquals(
+                        oracle.components, result.numGeometries,
+                        "${location.id}/${scenario.id}/permutation ${permutationIndex + 1}: component oracle"
+                    )
+                    assertEquals(
+                        oracle.holes, holes,
+                        "${location.id}/${scenario.id}/permutation ${permutationIndex + 1}: hole oracle"
+                    )
+                }
+            }
+        }
+
+        observations.forEach(::println)
+        // 36 permutations across the five fixtures, repeated at two document offsets.
+        assertEquals(72, observations.size)
+    }
+
+    private fun permutations(rectangles: List<Rectangle>): List<List<Rectangle>> =
+        if (rectangles.isEmpty()) {
+            listOf(emptyList())
+        } else {
+            rectangles.flatMapIndexed { index, rectangle ->
+                val remaining = rectangles.filterIndexed { candidate, _ -> candidate != index }
+                permutations(remaining).map { permutation -> listOf(rectangle) + permutation }
+            }
+        }
+
     private fun evaluate(geometries: List<Geometry>): Geometry {
         val union = OverlayNGRobust.union(geometries.take(geometries.size - 2))
         val difference = OverlayNGRobust.overlay(union, geometries[geometries.size - 2], OverlayNG.DIFFERENCE)
