@@ -146,8 +146,8 @@ private fun BimEditorScreen(
                             zoomChange = zoom.toDouble(),
                             panXpx = pan.x.toDouble(),
                             panYpx = pan.y.toDouble(),
-                            centroidXpx = centroid.x.toDouble(),
-                            centroidYpx = centroid.y.toDouble()
+                            centroidXpx = centroid.x.toDouble() - size.width / 2.0,
+                            centroidYpx = centroid.y.toDouble() - size.height / 2.0
                         )
                     }
                 }

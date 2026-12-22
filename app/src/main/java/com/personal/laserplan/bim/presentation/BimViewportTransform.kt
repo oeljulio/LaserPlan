@@ -54,8 +54,8 @@ data class BimViewportTransform(
     }
 
     /**
-     * Aplica pan y zoom alrededor del centro del gesto, conservando el punto
-     * del modelo situado bajo ese centro. El estado se limita para evitar
+     * Aplica pan y zoom alrededor del centro del gesto, expresado respecto al
+     * centro del viewport, conservando el punto del modelo situado bajo él.
      * escalas degeneradas o desplazamientos numéricamente descontrolados.
      */
     fun transformed(

@@ -29,8 +29,8 @@ class BimViewportTransformTest {
             zoomChange = 2.0,
             panXpx = 0.0,
             panYpx = 0.0,
-            centroidXpx = before.xPx,
-            centroidYpx = before.yPx
+            centroidXpx = before.xPx - 420.0 / 2.0,
+            centroidYpx = before.yPx - 760.0 / 2.0
         )
         val after = zoomed.modelToScreen(point, 420.0, 760.0)
 
