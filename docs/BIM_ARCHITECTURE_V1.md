@@ -121,18 +121,22 @@ ni declara cerradas BIM-0, BIM-1, BIM-2 o D3.
   vértices topológicos y muros. La planta se deriva del eje y espesor del muro.
 - La interfaz Compose crea, selecciona y modifica muros; las propiedades
   longitud, espesor y altura se aplican al mismo documento.
+- La cámara 2D usa estado independiente `BimViewportTransform`: pan, zoom
+  anclado al centro del gesto, rejilla adaptativa y restablecimiento de vista.
+  Las transformaciones no alteran el documento BIM; pruebas JVM cubren
+  conversiones modelo/pantalla, anclaje y límites.
 - La persistencia nativa incremental usa `laserplan-bim`, schema 1, JSON
   canonicalizado y SHA-256; persiste los datos fuente (revisión, niveles,
   vértices, muros e identidades), no las huellas derivadas. Se almacena offline
   con escritura atómica, backup, recuperación y protección ante corrupción.
-- CI oficial run `51184177164`, SHA
-  `52e33c0ff5cfba61033a8d6ed41078717d663834`, `success`; pruebas de
+- CI oficial run `51187265675`, SHA
+  `0ecc5d0cb3e204535e726609b7241ee1153ba613`, `success`; pruebas de
   geometría y aplicación, lint y APK Debug completados. Artefacto
-  `LaserPlan-debug` ID `17601227254`, SHA-256 del ZIP
-  `9161a9182d0dd8806856023ddf960ddfacbd84187aa9b52f2ae0f1d7082db4ec`.
+  `LaserPlan-debug` ID `17602580742`, SHA-256 del ZIP
+  `f5c5b57398f61d51e9945fed73fe07ed01ef7ba80df5a1e4bd30681dca5eb7d9`.
 - No incluye aún huecos, espacios, otros elementos BIM, componentes
   paramétricos, vistas 3D/Filament, sección/alzado, Undo/Redo, biblioteca de
-  proyectos, exportación ni BLE. La validación física de esta APK sigue
+  proyectos, ajuste automático de cámara al contenido, exportación ni BLE. La validación física de esta APK sigue
   pendiente.
 
 Esta implementación es una entrega incremental de ingeniería, no una
