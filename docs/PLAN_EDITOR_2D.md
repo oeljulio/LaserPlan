@@ -2,11 +2,12 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes de esta corrección
-> documental de v1.7: `main` = `1354674d6022433766cc853eb1008935007bdd67`
-> (`docs: registrar decisión BIM D3 y formato nativo v1.7 [skip ci]`;
-> sincronizada con `origin/main`; **BIM v1.7 publicada** con `[skip ci]`,
-> `total_count = 0` de workflows y sin APK; F6.5.1.2 `b7d7526` con documental
-> `69ee2bf` e implementación F6.5.1.1
+> documental de v1.8: `main` =
+> `22978569eec97964d433162f08d5a69239b0cb58` (`docs: separar decisiones y
+> propuestas D3 y actualizar estado v1.7 [skip ci]`; sincronizada con
+> `origin/main`; **corrección documental de BIM v1.7 publicada** con `[skip ci]`,
+> `total_count = 0` de workflows y sin APK; BIM v1.7 publicada en `1354674`;
+> F6.5.1.2 `b7d7526` con documental `69ee2bf` e implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
@@ -39,11 +40,22 @@
 > independiente. Sin implementación. **Detalles técnicos propuestos (no
 > aprobados):** nombre/identificador interno del formato, esquema, serialización,
 > algoritmo de integridad y estrategia concreta de escritura/backups.
+> **D4 aprobada (posición vertical de huecos nativos, 2026-12-22):**
+> `sillHeightMm` relativo a la base real del muro anfitrión `zBase =
+> level.elevationMm + wall.baseOffsetMm` (incluye `baseOffsetMm`), no al datum
+> del nivel; puertas y pasos con `Defined(0)`; ventanas con alféizar explícito;
+> datos antiguos sin valor como `UNSET`; validación de límites y compatibilidad
+> con rechazo atómico; conservación de la posición relativa y revalidación
+> atómica al cambiar el muro; sin modificaciones geométricas silenciosas. Sin
+> implementación. **Detalles de implementación propuestos (no aprobados):**
+> representación/DTO/serialización, identificadores y mensajes exactos de
+> diagnóstico, UI guiada, tolerancia literal y pruebas.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Arquitectura BIM v1.7** (solo documentación, sin implementación; D1/D2/D3/D7/
-> D8/D9 aprobadas y D4/D5/D6/D10/D11 pendientes) en
+> **Arquitectura BIM v1.8** (solo documentación, sin implementación;
+> D1/D2/D3/D4/D7/D8/D9 aprobadas y D5/D6/D10/D11 pendientes; detalles de
+> implementación de D3/D4 pendientes) en
 > `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
 > `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
 > congelación y absorción del legado sin modificar código/Gradle.
@@ -869,14 +881,20 @@ una mano.
 > atómica con recuperación/backups/integridad, objetos paramétricos/parámetros/
 > relaciones/versiones persistentes y geometría derivada reconstruible; futura
 > importación legacy independiente; detalles técnicos internos propuestos y no
-> aprobados).** **Especificación gráfica arquitectónica 2D** actualizada en
+> aprobados).** **D4 aprobada (posición vertical de huecos nativos):**
+> `sillHeightMm` relativo a la base real del muro `zBase` incluyendo
+> `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito;
+> datos antiguos `UNSET`; validación de límites y compatibilidad; conservación
+> de posición relativa y revalidación atómica al cambiar el muro; sin
+> modificaciones geométricas silenciosas; detalles de implementación propuestos
+> y no aprobados. **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
 > (T1–T7) y F6.5.1.2 en §9. Base verificada antes de esta corrección documental
-> de v1.7: `main` = `1354674d6022433766cc853eb1008935007bdd67` (BIM v1.7
-> publicada sin workflows ni APK; implementación F6.5.1.2 `b7d7526`;
-> implementación F6.5.1.1
+> de v1.8: `main` = `22978569eec97964d433162f08d5a69239b0cb58` (corrección
+> documental de BIM v1.7 publicada sin workflows ni APK; implementación
+> F6.5.1.2 `b7d7526`; implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
-> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.7 en
+> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.8 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial

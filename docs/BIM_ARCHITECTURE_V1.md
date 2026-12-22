@@ -1,22 +1,21 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.7, corrección documental)
+# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.8, D4 aprobada)
 
 > **Estado:** documento de auditoría, diseño y decisiones arquitectónicas;
 > **sin implementación**.
-> **Revisión v1.7:** 2026-12-22. Registra **D3 aprobada**: **formato BIM nativo
-> desde cero**, sin migración ni compatibilidad legacy, con identificación de
-> formato y versión; persistencia offline con guardado atómico, recuperación,
-> backups e integridad; objetos paramétricos, parámetros, relaciones y versiones
-> como datos persistentes; y geometría derivada y reconstruible. La futura
-> importación legacy será un flujo independiente. **BIM v1.7 publicada en `main`
-> en `1354674d6022433766cc853eb1008935007bdd67` con `[skip ci]` (sin workflows
-> ni APK); esta corrección documental posterior** separa las decisiones
-> aprobadas de los detalles técnicos propuestos (nombre/identificador interno
-> del formato, esquema de campos, algoritmo de integridad, procedimiento
-> concreto de escritura/backups y demás opciones de implementación), que **no
-> están aprobados**. Sustituye en lo corregido a v1.6 (publicada en `main` en
-> `d2da3d9daf1e4f7d138796ef955fb1b44e131e14`) y a las revisiones anteriores
-> v1.5 (`b341dcf…`), v1.4 (`9a54034…`), v1.3 (`96e81f4…`), v1.2 (`c64a9a6…`),
-> v1.1 (`7d8efdf…`) y v1 (`6d7014c…`).
+> **Revisión v1.8:** 2026-12-22. Registra **D4 aprobada**: posición vertical de
+> los huecos nativos — `sillHeightMm` relativo a la base real del muro anfitrión
+> (`zBase`, que incluye `baseOffsetMm`), puertas y pasos con `Defined(0)`,
+> ventanas con alféizar explícito, datos antiguos sin valor como `UNSET`,
+> validación de límites y compatibilidad, conservación de la posición relativa
+> y revalidación atómica al cambiar el muro, sin modificaciones geométricas
+> silenciosas. Los detalles de implementación concretos (representación/DTO,
+> serialización, identificadores exactos de diagnóstico, UI guiada, valor literal
+> de la tolerancia y pruebas) quedan como **propuestas no aprobadas**. Sustituye
+> en lo corregido a v1.7 (publicada en `main` en
+> `1354674d6022433766cc853eb1008935007bdd67`; corrección documental posterior en
+> `22978569eec97964d433162f08d5a69239b0cb58`) y a las revisiones anteriores v1.6
+> (`d2da3d9…`), v1.5 (`b341dcf…`), v1.4 (`9a54034…`), v1.3 (`96e81f4…`), v1.2
+> (`c64a9a6…`), v1.1 (`7d8efdf…`) y v1 (`6d7014c…`).
 > **Decisiones aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D
 > editables sobre el mismo modelo; geometría independiente de Android, mm
 > internos y topología compartida), **D2 (congelar y absorber; F6.5 parcialmente
@@ -25,11 +24,17 @@
 > y versión; persistencia offline con guardado atómico, recuperación, backups e
 > integridad; objetos paramétricos, parámetros, relaciones y versiones como
 > datos persistentes; geometría derivada y reconstruible; importación legacy
-> futura independiente)**, D7 (componentes paramétricos declarativos, seguros y
+> futura independiente)**, **D4 (posición vertical de huecos nativos:
+> `sillHeightMm` relativo a `zBase = elevación del nivel + baseOffsetMm`;
+> puertas y pasos con `Defined(0)`; ventanas con alféizar explícito; datos
+> antiguos sin valor como `UNSET`; validación de límites y compatibilidad;
+> conservación de la posición relativa y revalidación atómica al cambiar el
+> muro; sin modificaciones geométricas silenciosas; detalles de implementación
+> pendientes)**, D7 (componentes paramétricos declarativos, seguros y
 > controlados transaccionalmente por el núcleo BIM), D8 (Filament como motor 3D
 > manteniendo `SpatialRenderer`; SceneView no aprobado) y D9 (mantener
 > inicialmente `:app` y `:geometry`; justificar módulos/dependencias nuevas).
-> **Pendientes:** D4, D5, D6, D10 y D11. D12 sigue resuelta solo en
+> **Pendientes:** D5, D6, D10 y D11. D12 sigue resuelta solo en
 > documentación desde v1.1. La aprobación arquitectónica no inicia
 > implementación ni modifica Gradle/código; se preservan offline, persistencia
 > local y la seguridad de los datos (sin cadena de migración legacy en el
@@ -50,7 +55,49 @@
 
 ---
 
-## 0.1 Cambios de la revisión v1.7 respecto a v1.6
+## 0.1 Cambios de la revisión v1.8 respecto a v1.7
+
+Esta revisión registra la aprobación de **D4** (posición vertical de huecos
+nativos) y actualiza el estado de decisiones sin implementar código ni modificar
+Gradle, dependencias, configuración, pruebas ni workflows:
+
+1. **D4 aprobada — origen vertical y posición relativa:** `sillHeightMm` se mide
+   desde la base real del muro anfitrión `zBase = level.elevationMm +
+   wall.baseOffsetMm` (incluye `baseOffsetMm`), no desde el datum del nivel. No
+   se persiste la Z absoluta: rango local `[sillHeightMm, sillHeightMm +
+   heightMm]` y rango mundo derivado `[zBase + sillHeightMm, zBase +
+   sillHeightMm + heightMm]`. Cambiar `baseOffsetMm` desplaza muro y huecos
+   juntos sin reinterpretar `sillHeightMm`.
+2. **D4 aprobada — valores por tipo y datos antiguos:** puertas y pasos con
+   `Defined(0)` explícito (semántica de suelo); ventanas con alféizar explícito
+   (sin valor por defecto inventado); datos antiguos sin valor como `UNSET`,
+   conservando la apertura, la edición 2D y el símbolo 2D. `UNSET` no se admite
+   en huecos nuevos, no produce sólido/recorte 3D válido de ese hueco y se
+   diagnostica como posición vertical sin definir, sin inventar alféizar.
+3. **D4 aprobada — validación, compatibilidad y cambio de muro:** validación de
+   límites (`sillHeightMm` finito, `>= 0`, `heightMm > 0`,
+   `sillHeightMm + heightMm <= zTop - zBase` con tolerancia geométrica
+   explícita) y rechazo atómico si un hueco no encaja en el rango vertical del
+   muro; compatibilidad por tipo de hueco; cambiar la altura/extensión/nivel
+   conectado del muro revalida todos sus huecos y rechaza el comando completo si
+   alguno deja de encajar. Prohibidas las modificaciones geométricas silenciosas
+   (sin recorte, ajuste, clamp ni asignación automática de alféizar).
+4. **Detalles de implementación propuestos (NO aprobados):** nombres/forma de
+   tipos y campos del modelo y DTOs del formato nativo (p. ej.
+   `OpeningVerticalPlacement`, motivo de `UNSET`), esquema de serialización y
+   versionado nativo, identificadores y mensajes exactos de diagnóstico (los
+   nombres citados `OPENING_VERTICAL_UNSET`/`OPENING_VERTICAL_OUT_OF_WALL` son
+   propuestas), valor literal/constante de la tolerancia, flujo/UI guiada para
+   completar alféizares, representación en listados/exportación, mapeo concreto
+   de `HostOpeningRequest` y pruebas concretas. No se presentan como aprobados;
+   se concretarán antes de implementar en BIM-1/BIM-3/BIM-4/BIM-6.
+5. **Estado de decisiones y alcance:** aprobadas D1/D2/D3/D4/D7/D8/D9 en su
+   alcance arquitectónico; D5/D6/D10/D11 continúan pendientes. Se actualizan
+   encabezado, §1, §2, §4, §6, §7, §8, §9, §10, anexos y los documentos de
+   continuidad. Sin cambios de código, pruebas, Gradle, dependencias,
+   configuración, workflows ni APK; publicación documental con `[skip ci]`.
+
+## 0.2 Cambios de la revisión v1.7 respecto a v1.6
 
 Esta revisión registra la aprobación de **D3** (formato BIM nativo y
 persistencia), sin implementar código ni modificar Gradle, dependencias,
@@ -104,7 +151,7 @@ configuración, pruebas ni workflows:
    arquitectónico; D4/D5/D6/D10/D11 continúan pendientes. Se actualizan §1.1,
    §2.1, §3, §4, §5, §6, §7, §8, §9, §10, §11 y los documentos de continuidad.
 
-## 0.2 Cambios de la revisión v1.6 respecto a v1.5
+## 0.3 Cambios de la revisión v1.6 respecto a v1.5
 
 Esta revisión registra la aprobación de D2 y el principio de BIM de objetos
 paramétricos, sin implementar código ni modificar Gradle/dependencias/workflows:
@@ -133,7 +180,7 @@ paramétricos, sin implementar código ni modificar Gradle/dependencias/workflow
    Gradle, dependencias, configuración, workflows ni APK; publicación
    documental con `[skip ci]`.
 
-## 0.3 Cambios de la revisión v1.5 respecto a v1.4
+## 0.4 Cambios de la revisión v1.5 respecto a v1.4
 
 Esta revisión integra las decisiones arquitectónicas aprobadas por el usuario y
 actualiza el estado de D1–D11 sin implementar código ni modificar Gradle,
@@ -169,7 +216,7 @@ dependencias o workflows:
    Sin cambios de código, pruebas, Gradle, dependencias, configuración,
    workflows ni APK; publicación documental con `[skip ci]`.
 
-## 0.4 Cambios de la revisión v1.4 respecto a v1.3
+## 0.5 Cambios de la revisión v1.4 respecto a v1.3
 
 Esta revisión corrige las observaciones de coherencia sobre BIM v1.3 sin
 implementar código ni aprobar decisiones o tecnologías:
@@ -210,7 +257,7 @@ implementar código ni aprobar decisiones o tecnologías:
    dependencias, configuración, workflows, pruebas ni APK; publicación
    documental con `[skip ci]`.
 
-## 0.5 Cambios de la revisión v1.3 respecto a v1.2
+## 0.6 Cambios de la revisión v1.3 respecto a v1.2
 
 Esta revisión audita las decisiones pendientes D1–D11 y prepara una propuesta
 razonada, sin implementar código ni aprobar decisiones o tecnologías:
@@ -246,7 +293,7 @@ razonada, sin implementar código ni aprobar decisiones o tecnologías:
    configuración ni workflows; no se compila, ejecuta pruebas ni genera APK.
    La publicación es documental con `[skip ci]`.
 
-## 0.6 Cambios de la revisión v1.2 respecto a v1.1
+## 0.7 Cambios de la revisión v1.2 respecto a v1.1
 
 Esta revisión corrige el contrato de componentes paramétricos y la coherencia
 asociada, sin implementar código ni aprobar decisiones o tecnologías:
@@ -291,7 +338,7 @@ asociada, sin implementar código ni aprobar decisiones o tecnologías:
    pruebas ni generar APK. Las pruebas y verificaciones nuevas quedan como
    propuestas de fases futuras, no como hechos implementados.
 
-## 0.7 Cambios de la revisión v1.1 respecto a v1
+## 0.8 Cambios de la revisión v1.1 respecto a v1
 
 Esta revisión corrige el estado documental y las contradicciones detectadas en
 v1 tras la publicación de F6.5.1.2 y su validación física:
@@ -375,8 +422,8 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
    dependencia ni se crean módulos Gradle en esta revisión; D9 mantiene
    inicialmente `:app` y `:geometry` y exige justificar cualquier módulo o
    dependencia nueva.
-7. **Estado de decisiones (v1.7).** D1, **D2**, **D3**, D7, D8 y D9 están
-   **aprobadas** en su alcance arquitectónico; D4, D5, D6, D10 y D11 continúan
+7. **Estado de decisiones (v1.8).** D1, **D2**, **D3**, **D4**, D7, D8 y D9
+   están **aprobadas** en su alcance arquitectónico; D5, D6, D10 y D11 continúan
    **pendientes** (recomendaciones no aprobadas). D2 aprueba detener nuevas
    funcionalidades del modelo heredado y absorber F6.6–F6.9 en BIM-5 y
    F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 queda parcialmente
@@ -445,17 +492,22 @@ workflows, ni verificar experimentalmente tecnologías externas ni compatibilida
 de versiones en este proyecto. Las únicas verificaciones externas fueron
 consultas de solo lectura a Git/GitHub Actions, documentación/repositorios
 oficiales y la confirmación de validación física proporcionada por el usuario.
-La publicación documental de v1, v1.1, v1.2, v1.3, v1.4, v1.5, v1.6 y v1.7 se
-realizó o realiza mediante commits con `[skip ci]`, sin ejecución de workflow.
-En v1.5 se integran D1/D7/D8/D9; en v1.6 se registra **D2 aprobada** (congelar y
-absorber; F6.5 parcialmente completada; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en
-BIM-7; mantener editor hasta paridad BIM-2) y el principio de BIM de objetos
-paramétricos; en v1.7 se registra **D3 aprobada** (formato BIM nativo desde
-cero, sin migración/compatibilidad legacy, con persistencia offline atómica,
-recuperación, backups e integridad, datos paramétricos/relaciones/versiones
-persistentes y geometría derivada reconstruible; importación legacy futura
-independiente). D4/D5/D6/D10/D11 siguen pendientes. No se modifica código,
-Gradle, dependencias ni workflows.
+La publicación documental de v1, v1.1, v1.2, v1.3, v1.4, v1.5, v1.6, v1.7 y
+v1.8 se realizó o realiza mediante commits con `[skip ci]`, sin ejecución de
+workflow. En v1.5 se integran D1/D7/D8/D9; en v1.6 se registra **D2 aprobada**
+(congelar y absorber; F6.5 parcialmente completada; F6.6–F6.9 en BIM-5 y
+F6.10–F6.12 en BIM-7; mantener editor hasta paridad BIM-2) y el principio de BIM
+de objetos paramétricos; en v1.7 se registra **D3 aprobada** (formato BIM nativo
+desde cero, sin migración/compatibilidad legacy, con persistencia offline
+atómica, recuperación, backups e integridad, datos paramétricos/relaciones/
+versiones persistentes y geometría derivada reconstruible; importación legacy
+futura independiente); en v1.8 se registra **D4 aprobada** (verticalidad de
+huecos: `sillHeightMm` relativo a `zBase` con `baseOffsetMm`, puertas/pasos
+`Defined(0)`, ventanas con alféizar explícito, datos antiguos `UNSET`,
+validación de límites/compatibilidad, conservación relativa y revalidación
+atómica al cambiar el muro, sin modificaciones geométricas silenciosas; detalles
+de implementación pendientes). D5/D6/D10/D11 siguen pendientes. No se modifica
+código, Gradle, dependencias ni workflows.
 
 ### 1.1 Encaje con la documentación existente
 
@@ -499,25 +551,32 @@ vigentes y no reabre fases cerradas:
   objetos paramétricos; en v1.7 se alinea con `d2da3d9` (v1.6 publicada) y se
   integra D3 aprobada (formato BIM nativo desde cero, sin migración ni
   compatibilidad legacy), manteniendo pendientes D4/D5/D6/D10/D11 y sin tocar
-  código; la deuda de KDoc en código no se toca (solo documentación).
+  código; en v1.8 se alinea con `2297856` (corrección documental de v1.7
+  publicada) y se integra D4 aprobada (verticalidad de huecos relativa a `zBase`,
+  `Defined(0)` en puertas/pasos, alféizar explícito en ventanas, `UNSET` en
+  datos antiguos sin valor, validación de límites/compatibilidad y revalidación
+  atómica al cambiar el muro, sin modificaciones geométricas silenciosas),
+  manteniendo pendientes D5/D6/D10/D11 y separando los detalles de
+  implementación no aprobados; la deuda de KDoc en código no se toca (solo
+  documentación).
 
 ---
 
 ## 2. Auditoría del estado real
 
 
-### 2.1 Git, CI y estado documental (revisión v1.7, corrección documental)
+### 2.1 Git, CI y estado documental (revisión v1.8, corrección documental)
 
-Hechos comprobados al preparar esta corrección documental (2026-12-22), antes
-del commit documental posterior:
+Hechos comprobados al preparar esta corrección documental de v1.8 (2026-12-22),
+antes del commit documental posterior:
 
 | Aspecto | Estado real comprobado |
 |---|---|
 | Rama actual | `main`, árbol de trabajo limpio |
-| `HEAD` local / `origin/main` | Ambos en `1354674d6022433766cc853eb1008935007bdd67` (`docs: registrar decisión BIM D3 y formato nativo v1.7 [skip ci]`) |
+| `HEAD` local / `origin/main` | Ambos en `22978569eec97964d433162f08d5a69239b0cb58` (`docs: separar decisiones y propuestas D3 y actualizar estado v1.7 [skip ci]`) |
 | Seguimiento de rama | `main` local continúa sin upstream configurado; el push se hace explícitamente a `origin main` |
-| Commits recientes | `1354674` (BIM v1.7, docs) → `d2da3d9` (BIM v1.6, docs) → `b341dcf` (BIM v1.5, docs) → `9a54034` (BIM v1.4, docs) → `96e81f4` (BIM v1.3, docs) → `c64a9a6` (BIM v1.2, docs) → `7d8efdf` (BIM v1.1, docs) → `6d7014c` (BIM v1, docs) |
-| Publicación BIM v1.7 | `1354674` publicado en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para ese SHA (no se inició workflow ni se generó APK) |
+| Commits recientes | `2297856` (corrección documental v1.7, docs) → `1354674` (BIM v1.7, docs) → `d2da3d9` (BIM v1.6, docs) → `b341dcf` (BIM v1.5, docs) → `9a54034` (BIM v1.4, docs) → `96e81f4` (BIM v1.3, docs) → `c64a9a6` (BIM v1.2, docs) → `7d8efdf` (BIM v1.1, docs) → `6d7014c` (BIM v1, docs) |
+| Publicación BIM v1.7 y su corrección documental | `1354674` y `2297856` publicados en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para el SHA `2297856` (no se inició workflow ni se generó APK) |
 | Publicación BIM v1.6 / v1.5 / v1.4 / v1.3 / v1.2 / v1.1 / v1 | `d2da3d9`, `b341dcf`, `9a54034`, `96e81f4`, `c64a9a6`, `7d8efdf` y `6d7014c` publicados en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para sus SHA |
 | F6.5.1.2 | Implementación `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y commit documental `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` publicados en `origin/main`; auditoría Nemotron **APTO** con observaciones menores no bloqueantes |
 | CI oficial F6.5.1.2 | Run `50916402529` (docs `69ee2bf`) `success`, job `157173823130`, artefacto `LaserPlan-debug` ID `17488316178`; run `50915316938` (implementación `b7d7526`) `success`, job `157170151331`, artefacto `LaserPlan-debug` ID `17488655167` (14.250.281 bytes, digest `sha256:4ec4624b…`, creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z). No se descargó ni descomprimió el APK en esta revisión |
@@ -548,9 +607,9 @@ Deuda documental de código que permanece (no se toca por alcance documental):
   trazado derivado. `WallElement.axis` y `WallOpeningElement.placement` también
   viven en el dominio como representación derivada validada.
 - No se han tocado los worktrees ni el stash existentes.
-- En v1.7 y su corrección documental no se modifica código ni documentación de
-  código: la deuda anterior sigue siendo registro documental y no altera las
-  decisiones aprobadas ni las pendientes.
+- En v1.7, su corrección documental y v1.8 no se modifica código ni
+  documentación de código: la deuda anterior sigue siendo registro documental y
+  no altera las decisiones aprobadas ni las pendientes.
 
 ### 2.2 Arquitectura real del código
 
@@ -719,8 +778,9 @@ Deuda documental de código que permanece (no se toca por alcance documental):
     la integración de Filament (motor aprobado) y de cualquier kernel nativo
     opcional (OCCT/Manifold) exigirá verificar compatibilidad, licencia/avisos,
     tamaño, R8/16 KB y CI antes de tocar Gradle.
-14. **Riesgo de deriva documental:** en v1.7 los documentos de continuidad se
-    mantienen alineados con `HEAD`/remoto/CI recientes, pero la evidencia
+14. **Riesgo de deriva documental:** en v1.7/v1.8 los documentos de
+    continuidad se mantienen alineados con `HEAD`/remoto/CI recientes, pero la
+    evidencia
     histórica muestra que el cierre de una fase puede adelantarse o retrasarse
     respecto a la documentación si no se verifica cada vez.
 15. **No hay capas compuestas de material** (un único `materialId` por pared o
@@ -961,20 +1021,29 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
     `Unconnected`. Se valida `zTop > zBase` (y frente al nivel referenciado si
     está conectado); nunca se mantienen dos representaciones Z contradictorias.
   - Hueco: `offsetFromStartMm`, `widthMm`, `heightMm` y **posición vertical**
-    (`sillHeightMm`). `sillHeightMm` es la distancia vertical desde el **plano
-    base del muro anfitrión** (`zBase`), **no** desde el datum del nivel; no se
-    persiste la Z absoluta. El rango local del hueco es
+    (`sillHeightMm`; **D4 aprobada**). `sillHeightMm` es la distancia vertical
+    desde la **base real del muro anfitrión** (`zBase = level.elevationMm +
+    wall.baseOffsetMm`), **no** desde el datum del nivel; no se persiste la Z
+    absoluta. El rango local del hueco es
     `[sillHeightMm, sillHeightMm + heightMm]` y el rango mundo derivado es
     `[zBase + sillHeightMm, zBase + sillHeightMm + heightMm]`. Cambiar
     `baseOffsetMm` del muro desplaza muro y huecos juntos sin reinterpretar
-    `sillHeightMm`; cambiar la extensión del muro revalida el encaje vertical.
-    Si `sill = UNSET` (p. ej. ventana sin dato procedente de una futura
-    importación legacy) no existe un sólido/recorte 3D válido y se emite el
-    diagnóstico `OPENING_VERTICAL_UNSET` sin inventar alféizar. Para `Defined`:
-    finito, `sillHeightMm >= 0`, `heightMm > 0` y
-    `sillHeightMm + heightMm <= zTop - zBase + epsilon` (con `epsilon =
-    GeometryTolerances.GEOMETRIC_EPSILON`, 1e-6 mm); un incumplimiento se
-    rechaza atómicamente con `OPENING_VERTICAL_OUT_OF_WALL`. Los huecos dejan
+    `sillHeightMm` (conservación de la posición relativa); cualquier cambio de
+    altura/extensión/nivel conectado del muro revalida el encaje vertical de
+    todos sus huecos y se rechaza atómicamente si alguno deja de encajar, sin
+    recortar/ajustar geometría en silencio. Puertas y pasos usan `Defined(0)`
+    explícito; ventanas exigen alféizar explícito. Si la posición vertical es
+    `UNSET` (datos antiguos sin valor, p. ej. ventana procedente de la futura
+    importación legacy independiente o de datos de origen sin alféizar) no
+    existe un sólido/recorte 3D válido de ese hueco y se emite un diagnóstico de
+    posición vertical sin definir (nombre propuesto `OPENING_VERTICAL_UNSET`),
+    sin inventar alféizar; `UNSET` no se admite en huecos nuevos, y la apertura
+    y el símbolo 2D siguen operativos. Para `Defined`: finito,
+    `sillHeightMm >= 0`, `heightMm > 0` y
+    `sillHeightMm + heightMm <= zTop - zBase + epsilon` con tolerancia
+    geométrica explícita (valor/constante propuestos, no aprobados); un
+    incumplimiento se rechaza atómicamente con diagnóstico de hueco fuera del
+    muro (nombre propuesto `OPENING_VERTICAL_OUT_OF_WALL`). Los huecos dejan
     de depender de un `levelId` independiente si pertenecen a un muro; el nivel
     se deriva del anfitrión para filtros 2D.
   - Espacio: `baseLevelId` + extensión vertical editable
@@ -1026,13 +1095,14 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
 > El núcleo valida y aplica toda operación; las entidades no mutan directamente
 > la topología. El detalle de reglas/parámetros concretos de cada entidad se
 > fijará en su fase (BIM-5/BIM-7) y sigue sujeto a las decisiones pendientes
-> D4–D6/D10/D11 (D3 ya está aprobada para formato y persistencia).
+> D5/D6/D10/D11 y a los detalles de implementación pendientes de D3/D4 (D3 y D4
+> ya están aprobadas en su alcance).
 
 | Entidad | Parámetros canónicos (fuente de verdad) | Relaciones | Derivados (no persistidos) | Edición 2D / 3D |
 |---|---|---|---|---|
 | `PlanNode` | `x, y, levelId` | Usado por muros | Posición mundo `(x,y,zNivel)` | Mover en 2D; mover XY en 3D (handle) |
 | `Wall` | `startNodeId, endNodeId, thicknessMm, baseOffsetMm, extent, materialId?, layerId, visible` | 2 `PlanNode`, nivel base, nivel superior opcional | Eje, caras, perfil unido/recortado, sólido, volumen, superficie | 2D: longitud/ángulo/grosor/mover; 3D: altura/extensión, base, mover XY; no muros inclinados v1 |
-| `Opening` | `hostWallId, type, offsetFromStart, widthMm, heightMm, sillHeightMm (definido relativo a zBase del muro, o UNSET sin dato), openingConfig` tipada (`DoorConfig` de F6.5.1.2 incluida como configuración de puerta de una hoja), `layerId`, `visible`, `materialId?`; fuente única de verdad de estos campos | 1 `Wall`; si fue solicitado por un componente, referencia derivada desde `ComponentInstance.hostRelations` (el `Opening` no duplica la identidad del componente). Para huecos propiedad de componente, capa/visibilidad se gobiernan desde la instancia y el núcleo mantiene sus campos coherentes en la misma transacción; la política efectiva F6.3 aplica también al anfitrión | `placement` 2D, `zBase+sill`/rango mundo, símbolo 2D, recorte 3D, marco/hoja | 2D: offset/ancho/alto/tipo/cara; 3D: alféizar/alto; configuración tipada; el componente ligado consume estos campos en solo lectura |
+| `Opening` | `hostWallId, type, offsetFromStart, widthMm, heightMm, sillHeightMm (D4 aprobada: relativo a `zBase` del muro con `baseOffsetMm`, o `UNSET` para datos antiguos sin valor; puertas/pasos `Defined(0)`, ventanas con alféizar explícito), openingConfig` tipada (`DoorConfig` de F6.5.1.2 incluida como configuración de puerta de una hoja), `layerId`, `visible`, `materialId?`; fuente única de verdad de estos campos | 1 `Wall`; si fue solicitado por un componente, referencia derivada desde `ComponentInstance.hostRelations` (el `Opening` no duplica la identidad del componente). Para huecos propiedad de componente, capa/visibilidad se gobiernan desde la instancia y el núcleo mantiene sus campos coherentes en la misma transacción; la política efectiva F6.3 aplica también al anfitrión | `placement` 2D, `zBase+sill`/rango mundo, símbolo 2D, recorte 3D, marco/hoja | 2D: offset/ancho/alto/tipo/cara; 3D: alféizar/alto; configuración tipada; el componente ligado consume estos campos en solo lectura |
 | `Space` | `name, number, boundaryWallIds (ciclo), baseLevelId, verticalExtent` | Muros del ciclo, nivel base | Contorno, área, perímetro, punto de etiqueta, volumen, diagnósticos verticales frente a muros | 2D: nombre/número/contorno por paredes; 3D: altura/extracción; no borra paredes |
 | `Slab` | `levelId, offsetMm, thicknessMm, boundaryRef` (espacio o polígono propio), `materialId?` | Nivel, espacio opcional | Polígono/área, sólido, volumen | 2D: contorno; 3D: espesor/offset |
 | `Roof` | `levelId, offsetMm, footprintRef, type, slope/pendiente, overhang, thickness, materialId?` | Nivel, contorno/espacio | Proyección 2D, sólido, superficies | 2D: contorno/pendiente; 3D: parámetros |
@@ -1505,8 +1575,8 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
 |---|---|
 | Mover vértice/pared o transformar | Los nodos/muros, el `Opening` (posición física) y la relación de anfitrión se actualizan/migran como hoy en topología; la geometría del componente y todas las piezas derivadas se recalculan desde el anfitrión/hueco; si deja de ser válido (p. ej. hueco fuera de pared, encaje vertical o regla incompatible) se rechaza el comando completo |
 | Cambiar espesor del muro | Se revalidan marcos (`0 < frameDepthMm < espesor/2`) y reglas de compatibilidad; si falla, se rechaza el cambio de espesor. La geometría derivada del componente se adapta al nuevo espesor según sus reglas declarativas, sin cambiar medidas canónicas |
-| Cambiar `baseOffsetMm` del muro | Se desplaza `[zBase, zTop]` del muro y con él el rango mundo de sus huecos; `sillHeightMm` se conserva relativo a `zBase` (no se reinterpreta). Se revalidan encaje vertical y reglas del componente; si no son compatibles se rechaza el comando completo |
-| Cambiar altura o extensión vertical del muro | Se valida que `[zBase+sill, zBase+sill+height]` de cada hueco quede dentro de `[zBase, zTop]` (`OPENING_VERTICAL_OUT_OF_WALL` si no) y que las reglas del componente sigan siendo compatibles; si no, se rechaza el comando completo |
+| Cambiar `baseOffsetMm` del muro | Se desplaza `[zBase, zTop]` del muro y con él el rango mundo de sus huecos; `sillHeightMm` se conserva relativo a `zBase` (no se reinterpreta; posición relativa conservada). Se revalidan encaje vertical y reglas del componente; si no son compatibles se rechaza el comando completo sin modificar geometría |
+| Cambiar altura o extensión vertical del muro | Se valida que `[zBase+sill, zBase+sill+height]` de cada hueco quede dentro de `[zBase, zTop]` (diagnóstico de hueco fuera del muro, p. ej. `OPENING_VERTICAL_OUT_OF_WALL`, si no) y que las reglas del componente sigan siendo compatibles; los huecos `UNSET` conservan su estado sin inventar alféizar; si falla cualquier comprobación se rechaza el comando completo sin recortar/ajustar silenciosamente |
 | Dividir muro (`splitWall`) | Se conserva la identidad de huecos y su punto físico; la relación del componente se migra al tramo que contiene su apertura/anclaje en la misma transacción. Un corte que atraviesa un hueco o deja el anclaje ambiguo en el punto de división se rechaza (`COMPONENT_HOST_AMBIGUOUS`/regla F3) |
 | Invertir eje (`reverseWall`) | Se aplican las reglas F3/F6.5.1.2 (`L - offset`, intercambio de cara/bisagra/giro conservando posición física) y se migra el anclaje relativo/inversión del componente en la misma transacción |
 | Copiar/transformar con copia | La copia de un anfitrión con huecos/componentes asociados crea IDs nuevos para todos los copiados, reutiliza la definición versionada, reasigna relaciones a los nuevos anfitriones/huecos y conserva los originales intactos |
@@ -1939,7 +2009,7 @@ Gesto 2D o 3D / propiedades / edición de componente
 - **Concurrencia:** snapshots inmutables, escritor único, derivación y
   serialización fuera del hilo principal, change-sets para historial.
 
-### 5.4 Contraste externo de la revisión v1.3, mantenido en v1.7 (consulta preliminar, no verificada localmente)
+### 5.4 Contraste externo de la revisión v1.3, mantenido en v1.8 (consulta preliminar, no verificada localmente)
 
 > Consulta de solo lectura realizada el 2026-12-22 sobre documentación y
 > repositorios oficiales. Las versiones cambian; cualquier adopción exige fijar
@@ -1988,21 +2058,21 @@ aprobada establece:
   medida, pruebas, CI y validación; el nuevo núcleo/BIM no inicia implementación
   por esta aprobación documental.
 
-> **v1.7:** la justificación y consecuencias de D2 están en §8.2, las de D3 en
-> §8.3 y la trazabilidad F6→BIM en §8.13. D2/D3 aprobadas no tocan código,
-> Gradle ni dependencias; D4/D5/D6/D10/D11 siguen pendientes y D12 sigue resuelta
-> solo documentalmente desde v1.1.
+> **v1.8:** la justificación y consecuencias de D2 están en §8.2, las de D3 en
+> §8.3, las de D4 en §8.4 y la trazabilidad F6→BIM en §8.13. D2/D3/D4 aprobadas
+> no tocan código, Gradle ni dependencias; D5/D6/D10/D11 siguen pendientes y D12
+> sigue resuelta solo documentalmente desde v1.1.
 
 ### 6.2 Fases propuestas, dependencias y aceptación
 
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
-| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D2/D3/D7/D8/D9 aprobadas en su alcance arquitectónico; D4/D5/D6/D10/D11 pendientes; D12 resuelta en documentación en v1.1); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D2/D3/D4/D7/D8/D9 aprobadas en su alcance arquitectónico; D5/D6/D10/D11 pendientes; D12 resuelta en documentación en v1.1; detalles de implementación de D3/D4 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
 | **BIM-1** | Núcleo espacial + formato BIM nativo + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; **formato BIM nativo desde cero conforme a D3** (identificación de formato/versión, integridad, validación *fail-closed*, sin migración ni compatibilidad legacy ni importador legacy embebido; nombre/identificador interno, esquema, algoritmo de integridad y estrategia de escritura/backups se decidirán y aprobarán antes de implementar, §4.8.2); proyección 2D de paridad comparada con el motor actual en corpus/fixtures nativos; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | Sesión de documento con escritor único, snapshots inmutables, historial por change-set, derivación con caches por revisión; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus representativo sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; guardado atómico, recuperación, backups, integridad y autoguardado/multiproyecto con el formato BIM nativo conforme a D3 y a los detalles técnicos que se aprueben; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
 | **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` explícito y diagnosticado cuando falte dato), extrusión/partición de muros con huecos, sólidos de espacios/losas, representación/proyección, BVH, picking/snapping 3D deterministas, diagnósticos/fallback; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
 | **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + verificación BIM-0 | Render 3D con **Filament** tras `SpatialRenderer` (SceneView no aprobado); cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes anfitriones, niveles) con los mismos comandos; coherencia bidireccional probada (incluidas ediciones de componente/anfitrión con validación atómica); rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
-| **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9; D2 aprobada) | BIM-3/4 | Suelos/losas, pilares, cubiertas básicas y escaleras como **objetos paramétricos** con parámetros, restricciones y reglas declarativas evaluadas/validadas por el núcleo BIM; relaciones con niveles/espacios, representación 2D/3D, validaciones, listados derivados, Undo/Redo y persistencia en el formato BIM nativo (evolución versionada a acordar si se añaden campos); sin mutación directa de topología por las entidades; pruebas y validación física. Las definiciones concretas de parámetros/reglas siguen sujetas a D4–D6/D10/D11 y a autorización de implementación |
+| **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9; D2 aprobada) | BIM-3/4 | Suelos/losas, pilares, cubiertas básicas y escaleras como **objetos paramétricos** con parámetros, restricciones y reglas declarativas evaluadas/validadas por el núcleo BIM; relaciones con niveles/espacios, representación 2D/3D, validaciones, listados derivados, Undo/Redo y persistencia en el formato BIM nativo (evolución versionada a acordar si se añaden campos); sin mutación directa de topología por las entidades; pruebas y validación física. Las definiciones concretas de parámetros/reglas siguen sujetas a D5/D6/D10/D11 y a autorización de implementación |
 | **BIM-6** | Componentes paramétricos inteligentes y biblioteca local | BIM-1/3 (y UI de propiedades) | Esquema `laserplan-component` v1 con parámetros/derivados, **composición jerárquica declarativa (`partSlots`)** en DAG con cierre transitivo/versionado, **reglas declarativas de anfitrión**, **capacidades cerradas y solicitudes de operaciones BIM tipadas solo en raíz** (p. ej. `HOST_OPENING` con un hueco real), parser/evaluador puro seguro, validación/límites/ciclos, versionado/hash, embebido en proyecto con carga *fail-closed*, biblioteca local atómica; instancias raíz libres o anfitrionas colocables/rotables/editables en 2D/3D con detección determinista de anfitrión, validación de compatibilidad, solicitud atómica de hueco, adaptación derivada, piezas derivadas y relaciones asociativas; actualización/rechazo ante cambios de anfitrión (mover, espesor, altura/extensión, `splitWall`, `reverseWall`, copia, eliminación) y conflictos; representación 2D/3D y caché por definición/parámetros/contexto de anfitrión/cierre; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/composición/atomicidad/anfitrión/conflictos/Undo-Redo/persistencia nativa/versiones; prohibidos scripts y mutación directa de topología |
 | **BIM-7** | Documentación, mediciones, listados y exportación (absorbe F6.10–F6.12; D2 aprobada) | **Por entregable** (ver §6.2.1): base 2D BIM-1/BIM-2; ampliaciones 3D BIM-3/BIM-4; entidades nuevas BIM-5; componentes BIM-6 | Cotas semánticas 2D/3D y medidas, planificador exterior sobre proyección, listados derivados (superficies/volúmenes/materiales), BLE desacoplado y mediciones persistentes (absorbe F6.10), DXF/SVG/PDF generados desde el modelo/vistas derivadas (nunca Canvas; absorben F6.11–F6.12), pruebas de determinismo/interoperabilidad. El desglose por entregable está en §6.2.1 para no bloquear mediciones/BLE/listados/exportación base tras fases irrelevantes |
 | **BIM-8** | Endurecimiento final | BIM-1..7 | Benchmark de modelos grandes y memoria, culling/LOD de render si procede sin degradar precisión de modelo, revisión R8/Release/avisos/licencias, accesibilidad y i18n completas, documentación de estado; CI oficial verde, APK Debug verificado y criterios de release futura |
@@ -2014,7 +2084,7 @@ sus dependencias reales estén disponibles, sin esperar a fases que solo aportan
 entidades o vistas no necesarias para ese entregable. **D2 aprobada fija que
 F6.10–F6.12 se absorben en BIM-7 con estas dependencias granulares; la
 planificación concreta sigue sujeta a las decisiones pendientes
-(D4/D5/D6/D10/D11). D1/D2/D3/D7/D8/D9 están aprobadas en su alcance
+(D5/D6/D10/D11). D1/D2/D3/D4/D7/D8/D9 están aprobadas en su alcance
 arquitectónico y no inician implementación.**
 
 | Entregable BIM-7 (absorbe F6.10–F6.12) | Depende realmente de | No debe bloquearse por | Inicio y alcance |
@@ -2039,17 +2109,22 @@ BIM-6 completos; pueden entregarse en incrementos tras BIM-2. Los entregables
 que midan o exporten entidades nuevas se habilitan cuando exista su fase, sin
 retrasar los anteriores.
 
-> **Nota de estado (v1.7):** D1/D2/D3/D7/D8/D9 están aprobadas en su alcance
-> arquitectónico; D4/D5/D6/D10/D11 siguen pendientes. **D2 aprobada** congela
+> **Nota de estado (v1.8):** D1/D2/D3/D4/D7/D8/D9 están aprobadas en su alcance
+> arquitectónico; D5/D6/D10/D11 siguen pendientes. **D2 aprobada** congela
 > nuevas funcionalidades del modelo heredado y absorbe F6.6–F6.9 en BIM-5 y
 > F6.10–F6.12 en BIM-7 con las dependencias granulares de §6.2.1; F6.5 queda
 > parcialmente completada sin reabrir fases cerradas y el editor actual se
 > mantiene hasta superar la puerta de paridad BIM-2. **D3 aprobada** fija el
 > formato BIM nativo desde cero sin migración ni compatibilidad legacy; los
 > detalles técnicos concretos son propuestas no aprobadas (§4.8.2, §8.3).
-> Ninguna fase se inicia ni modifica código/Gradle por esta revisión; las
-> aprobaciones no autorizan implementación y las fases se ejecutarán solo con
-> autorización expresa.
+> **D4 aprobada** fija la posición vertical de huecos relativa a `zBase`
+> (incluyendo `baseOffsetMm`), puertas/pasos `Defined(0)`, ventanas con alféizar
+> explícito, datos antiguos `UNSET`, validación de límites/compatibilidad,
+> conservación relativa y revalidación atómica al cambiar el muro sin
+> modificaciones geométricas silenciosas; sus detalles de implementación quedan
+> pendientes (§8.4). Ninguna fase se inicia ni modifica código/Gradle por esta
+> revisión; las aprobaciones no autorizan implementación y las fases se
+> ejecutarán solo con autorización expresa.
 
 **Criterios transversales de aceptación:**
 
@@ -2066,8 +2141,9 @@ retrasar los anteriores.
   escritura directa de topología; las pruebas cubren detección de anfitrión,
   compatibilidad, conflictos, ciclos, composición DAG/cierre/hashes,
   cambios/eliminación de anfitrión, definiciones ausentes/corruptas,
-  verticalidad D4/D5 y determinismo. BIM-7 se acepta por entregables con sus
-  dependencias reales (§6.2.1), no como bloque monolítico.
+  verticalidad de huecos (D4 aprobada, con detalles de implementación
+  pendientes) y de espacios (D5 pendiente), y determinismo. BIM-7 se acepta por
+  entregables con sus dependencias reales (§6.2.1), no como bloque monolítico.
 - No se confunde benchmark JVM con FPS Android; la medición de frame time/jank
   3D requiere dispositivo/emulador API 36 Release y se registra como evidencia
   separada.
@@ -2088,7 +2164,7 @@ retrasar los anteriores.
 | Coste y rendimiento en móvil (memoria, 60fps, APK) | Alta/Medio | Snapshots inmutables y delta history; derivación/caché fuera del hilo principal; BVH; origen local float; presupuesto medido en dispositivo temprano; no optimizar a ciegas |
 | Concurrencia entre edición, derivación, render y autosave | Media/Alto | Escritor único + revisiones + descarte de derivados obsoletos + cola FIFO de proyecto; render solo consume escena inmutable; pruebas de estrés |
 | Corrupción/pérdida del proyecto nativo o incompatibilidad de versión | Baja/Alto | Formato BIM nativo desde cero con identificación de formato/versión, guardado atómico, recuperación, backups e integridad (D3), rechazo de formatos legacy/ajenos y versiones no soportadas, sin modificar archivos ni el proyecto activo; nunca se sobrescribe el último válido. Los mecanismos concretos de integridad, escritura y backups se decidirán y aprobarán antes de implementar (§4.8.2). Futura importación legacy independiente no contamina la carga nativa |
-| Falta de datos o desajuste vertical para 3D fiel (alféizar, altura de espacio) | Alta/Medio | Modelar ausencia explícita (`UNSET`) con diagnóstico; `sill` relativo a `zBase`; no inventar valores; diagnósticos `SPACE_VERTICAL_*` no bloqueantes sin autoajuste; permitir completar al usuario; 2D sigue funcionando |
+| Falta de datos o desajuste vertical para 3D fiel (alféizar, altura de espacio) | Alta/Medio | Modelar ausencia explícita (`UNSET`, D4 aprobada) con diagnóstico; `sill` relativo a `zBase` incluyendo `baseOffsetMm`; no inventar valores; revalidación atómica al cambiar el muro sin modificaciones silenciosas; diagnósticos `SPACE_VERTICAL_*` no bloqueantes sin autoajuste (D5 pendiente); permitir completar al usuario; 2D sigue funcionando |
 | Acoplamiento/regresión de UI monolítica | Alta/Medio | Extracción gradual de políticas puras, escenas y sesión; pruebas de paridad; no reescribir toda la UI de golpe sin red de seguridad |
 | Dependencia nativa con problemas de licencia/tamaño/AGP/R8 | Media/Medio | Motor Filament aprobado pero no añadido aún; mantener núcleo sin dependencias; verificación previa de versión/licencia/avisos/NDK/JDK/16 KB/R8/CI/tamaño y actualización de `THIRD_PARTY_NOTICES`/assets antes de incorporar a Gradle; justificar cualquier módulo/dependencia nueva |
 | Conflicto con el programa F6 y trabajo duplicado | Media/Medio | **D2 aprobada (congelar y absorber):** detener nuevas funcionalidades del modelo heredado; absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2 |
@@ -2123,12 +2199,16 @@ retrasar los anteriores.
 
 ### 7.3 Estrategia de transición y persistencia
 
-> Estrategia sujeta a las decisiones pendientes (D4/D5/D6/D10/D11) y a
-> autorización de implementación; **D2 y D3 ya están aprobadas**: D2 fija
+> Estrategia sujeta a las decisiones pendientes (D5/D6/D10/D11) y a
+> autorización de implementación; **D2, D3 y D4 ya están aprobadas**: D2 fija
 > congelar el alcance del modelo heredado y absorber F6.6–F6.9/F6.10–F6.12 en
 > BIM-5/BIM-7; D3 fija el formato BIM nativo desde cero, sin migración ni
-> compatibilidad legacy. No inicia código ni modifica Gradle; el editor actual se
-> mantiene hasta superar la puerta de paridad BIM-2.
+> compatibilidad legacy; D4 fija la verticalidad de huecos relativa a `zBase`
+> con `Defined(0)` en puertas/pasos, alféizar explícito en ventanas, `UNSET` en
+> datos antiguos sin valor y revalidación atómica al cambiar el muro. Los
+> detalles de implementación de D3/D4 quedan pendientes. No inicia código ni
+> modifica Gradle; el editor actual se mantiene hasta superar la puerta de
+> paridad BIM-2.
 
 1. **Aplicar D2 aprobada (congelar y absorber):** detener nuevas
    funcionalidades del modelo heredado según el alcance de D2; absorber
@@ -2185,16 +2265,17 @@ justificación y verificación):**
 | **D1** | **APROBADA.** El **modelo BIM espacial 3D** es la única fuente de verdad; todas las vistas (2D y 3D) editan el mismo modelo mediante comandos comunes y son derivaciones geométricas de solo lectura. La geometría es independiente de Android (`:geometry` puro), con unidades internas en milímetros y topología compartida. El modelo 2D legado es transitorio; su transición se rige por D2 aprobada. |
 | **D2** | **APROBADA (congelar y absorber).** Detener nuevas funcionalidades del modelo heredado según su alcance; absorber **F6.6–F6.9 en BIM-5** y **F6.10–F6.12 en BIM-7** con dependencias granulares (§6.2.1); **F6.5 queda parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas y no reabiertas; resto no implementado/congelado); mantener el editor/modelo actual hasta superar la puerta de paridad de **BIM-2**. La aprobación no inicia implementación ni modifica Gradle/código. |
 | **D3** | **APROBADA (formato BIM nativo desde cero).** Formato BIM nativo propio, sin migración ni compatibilidad legacy (`laserplan-plan` v1–v5 no se lee ni migra en la carga nativa); identificación de formato/versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; importación legacy futura independiente. **Los detalles técnicos concretos** (nombre/identificador interno, esquema de campos, serialización, algoritmo de integridad, estrategia de escritura/backups/recuperación) **son propuestas no aprobadas** (§4.8.2, §8.3). No inicia implementación ni modifica Gradle/código. |
+| **D4** | **APROBADA (posición vertical de huecos nativos).** `sillHeightMm` relativo a la base real del muro (`zBase = level.elevationMm + wall.baseOffsetMm`, incluyendo `baseOffsetMm`), no al datum del nivel; puertas y pasos con `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor como `UNSET` (sin inventar medidas, conservando apertura y símbolo 2D, sin sólido/recorte 3D válido de ese hueco); validación de límites (`sillHeightMm` finito y `>= 0`, `heightMm > 0`, `sillHeightMm + heightMm <= zTop - zBase` con tolerancia geométrica explícita) y de compatibilidad con rechazo atómico; conservación de la posición relativa y revalidación atómica al cambiar el muro; sin modificaciones geométricas silenciosas. **Detalles de implementación pendientes** (representación/DTO/serialización, identificadores exactos de diagnóstico, UI guiada, tolerancia literal y pruebas; §8.4). No inicia implementación ni modifica Gradle/código. |
 | **D7** | **APROBADA en su alcance arquitectónico.** Componentes paramétricos **declarativos, seguros y controlados transaccionalmente por el núcleo BIM**: sin scripts ni manipulación directa de topología/modelo; operaciones BIM tipadas autorizadas, validadas y ejecutadas de forma atómica/determinista; relaciones asociativas y composición jerárquica declarativa en DAG según la especificación de §4.5. El detalle numérico/límites y la implementación quedan sujetos a validación en BIM-6; no se aprueban capacidades fuera de la lista cerrada. |
 | **D8** | **APROBADA.** **Filament** es el motor 3D de LaserPlan, manteniendo la frontera **`SpatialRenderer`**. **SceneView no está aprobado.** La elección no añade la dependencia ni modifica Gradle por sí sola: versión, licencia/avisos, NDK/JDK, integración AAR/nativa, R8/16 KB, tamaño APK, CI y rendimiento en dispositivo quedan pendientes de verificación y justificación antes de implementar. |
 | **D9** | **APROBADA.** Mantener inicialmente los módulos **`:app` y `:geometry`**; cualquier módulo o dependencia nueva debe justificarse (necesidad, licencia, CI/R8/tamaño) y aprobarse antes de crearse/añadirse. No se crea ningún módulo en esta revisión. |
 
-**Decisiones pendientes (recomendaciones propuestas, no aprobadas):** D4, D5,
-D6, D10 y D11. En particular:
-- **D4, D5, D6, D10 y D11** mantienen sus recomendaciones como propuestas
-  sujetas a aprobación expresa; las referencias de D4/D5 a migración legacy se
-  reinterpretan como semántica vertical nativa y, si procede, futura importación
-  legacy independiente (D3 aprobada).
+**Decisiones pendientes (recomendaciones propuestas, no aprobadas):** D5, D6,
+D10 y D11. En particular:
+- **D5, D6, D10 y D11** mantienen sus recomendaciones como propuestas sujetas a
+  aprobación expresa; las referencias de D5 a migración legacy se reinterpretan
+  como semántica vertical nativa y, si procede, futura importación legacy
+  independiente (D3 aprobada).
 - **D12** sigue «resuelta en documentación en v1.1» (deuda de KDoc de código
   pendiente fuera de alcance).
 
@@ -2203,7 +2284,7 @@ D6, D10 y D11. En particular:
 | **D1** (**aprobada**) | Sustituir el núcleo 2D por un modelo espacial paramétrico como fuente de verdad, reutilizando algoritmos 2D | **Aprobada:** modelo BIM espacial 3D único, vistas 2D/3D editables, geometría independiente de Android/mm/topología compartida | Evolución incremental de `GeometryModel`: menor cambio inicial, pero arrastra deuda y acoplamiento a 3D |
 | **D2** (**aprobada**) | Relación con F6.5/F6.6–F6.12: congelar y absorber | **Aprobada:** detener nuevas funcionalidades del modelo heredado; absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares (§6.2.1); F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta superar la puerta de paridad BIM-2 | Completar F6.6–F6.12 en el modelo actual y luego migrar: mayor coste y doble implementación; no aprobada |
 | **D3** (**aprobada**) | Formato de persistencia y política de datos | **Aprobada:** formato BIM nativo propio **desde cero**, sin migración ni compatibilidad legacy; identificación de formato/versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones persistentes; geometría derivada reconstruible; importación legacy futura independiente. **Propuestas no aprobadas:** nombre/identificador interno, esquema, serialización, algoritmo de integridad, estrategia concreta de escritura/backups | Migrar `laserplan-plan` a v6: descartado por D3 (mezcla formatos/legacy y complica la fuente única). SQLite/Room: aplazado hasta benchmark del formato nativo y aprobación de dependencia |
-| **D4** (pendiente) | Posición vertical de huecos nativos | **Propuesta no aprobada:** `sillHeightMm` medido desde el plano base del muro anfitrión `zBase = elevación del nivel + baseOffsetMm` (no desde el datum del nivel); rango mundo `[zBase+sill, zBase+sill+height]`. Puertas/pasos: `Defined(0)` si así se decide; ventanas sin dato (p. ej. importación legacy futura): `UNSET` con diagnóstico `OPENING_VERTICAL_UNSET`, sin sólido/recorte 3D válido hasta definir alféizar; validación `sill>=0`, `height>0`, `sill+height <= zTop-zBase`, rechazo `OPENING_VERTICAL_OUT_OF_WALL`; 2D sigue mostrando el símbolo | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida; medir desde el datum del nivel desacopla el hueco del `baseOffsetMm` del muro; exigir entrada al importar bloquearía esa apertura |
+| **D4** (**aprobada**) | Posición vertical de huecos nativos | **Aprobada:** `sillHeightMm` relativo a la base real del muro `zBase = level.elevationMm + wall.baseOffsetMm` (incluye `baseOffsetMm`), no al datum del nivel; rango local `[sill, sill+height]` y rango mundo derivado `[zBase+sill, zBase+sill+height]`; puertas/pasos `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor `UNSET` (2D operativo, sin sólido/recorte 3D válido ni alféizar inventado); validación `sill` finito y `>= 0`, `height>0`, `sill+height <= zTop-zBase` con tolerancia explícita y rechazo atómico; conservación de posición relativa y revalidación atómica al cambiar `baseOffsetMm`/extensión del muro; sin modificaciones geométricas silenciosas. **Detalles de implementación pendientes:** representación/DTO/serialización, identificadores/mensajes exactos de diagnóstico, UI guiada, tolerancia literal y pruebas (§8.4) | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida; medir desde el datum del nivel desacopla el hueco del `baseOffsetMm` del muro; exigir entrada al importar bloquearía esa apertura |
 | **D5** (pendiente) | Altura/volumen de espacios | **Propuesta no aprobada:** `Space.verticalExtent` derivado por defecto de la altura del nivel (`LevelHeight`, sin persistir un número nuevo) y editable como `Unconnected(heightMm)` (o futura referencia a forjado/cubierta); `zBaseSpace = level.elevationMm`; volumen derivado; diagnósticos no bloqueantes y sin autoajuste si el rango del espacio no coincide con los muros delimitadores (`SPACE_VERTICAL_BASE_MISMATCH`, `SPACE_VERTICAL_TOP_MISMATCH`, `SPACE_BOUNDARY_WALLS_VERTICAL_CONFLICT`); inválido duro `SPACE_VERTICAL_EXTENT_DEGENERATE` | Fijar una altura constante artificial: duplica/desincroniza. Dejar sin volumen hasta definir: 2D funciona, 3D más pobre. Recortar/estirar muros o espacios automáticamente: mutación silenciosa |
 | **D6** (pendiente) | Clasificación de primitivas de dibujo (punto/segmento/rectángulo/círculo) | **Propuesta no aprobada:** mantenerlas como borrador/documentación 2D, excluidas de sólidos y volúmenes; conversión explícita futura si se pide | Convertirlas a elementos 3D automáticamente: semántica incorrecta y ruido en 3D |
 | **D7** (**aprobada**) | Alcance de componentes paramétricos v1 | **Aprobada:** componentes declarativos, seguros y controlados transaccionalmente por el núcleo BIM; especificación de composición jerárquica en DAG (`partSlots`, piezas derivadas), anfitrión nativo/raíz, capacidades cerradas y cierre transitivo versionado; implementación pendiente | Permitir scripts/booleanas libres o mutación directa de topología: rechazado. Componentes como anfitriones: prohibido. Mantener componentes hoja del v1.1: no cubre ensamblajes/puertas/ventanas inteligentes |
@@ -2213,15 +2294,20 @@ D6, D10 y D11. En particular:
 | **D11** (pendiente) | Alcance geométrico 3D v1 | **Propuesta no aprobada:** muros verticales, huecos con verticalidad relativa a `zBase`, espacios con diagnósticos verticales, losas, pilares, cubiertas/escaleras básicas, componentes declarativos con composición DAG y anfitrión nativo/autorizado; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
 | **D12** | Cierre documental de F6.5.1.2 y correcciones de estado (**resuelta en documentación en v1.1**) | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. Queda pendiente, si se autoriza código, corregir KDoc de `PlanDocumentDto`/`PlanCodec.encode` | La deuda de KDoc en código no se toca en esta tarea documental |
 
-> **Estado de decisiones (v1.7):** D1, **D2**, **D3**, D7, D8 y D9 están
-> **aprobadas** en el alcance de §8.0; D4, D5, D6, D10 y D11 continúan
+> **Estado de decisiones (v1.8):** D1, **D2**, **D3**, **D4**, D7, D8 y D9 están
+> **aprobadas** en el alcance de §8.0; D5, D6, D10 y D11 continúan
 > **pendientes** y sus recomendaciones son propuestas no aprobadas. D12 sigue
 > resuelta solo en documentación desde v1.1. La aprobación no inicia
 > implementación, no modifica el roadmap ni Gradle; D2 aprueba congelar el
 > alcance del modelo heredado y absorber F6.6–F6.9/F6.10–F6.12 en BIM-5/BIM-7
 > manteniendo el editor actual hasta la puerta de paridad BIM-2; D3 aprueba el
 > formato BIM nativo desde cero sin migración/compatibilidad legacy, con los
-> detalles técnicos concretos como propuestas no aprobadas.
+> detalles técnicos concretos como propuestas no aprobadas; D4 aprueba la
+> verticalidad de huecos relativa a `zBase`, `Defined(0)` en puertas/pasos,
+> alféizar explícito en ventanas, `UNSET` en datos antiguos sin valor,
+> validación de límites/compatibilidad y revalidación atómica al cambiar el
+> muro sin modificaciones geométricas silenciosas, con sus detalles de
+> implementación pendientes.
 
 ### 8.1 D1 — Núcleo espacial único frente a evolución incremental del modelo 2D
 
@@ -2262,8 +2348,9 @@ D6, D10 y D11. En particular:
   mantener el editor legado tras feature flag hasta superar la puerta BIM-2 y
   retirarlo solo después. La proyección 2D/3D y los sólidos son derivados de
   solo lectura. **La implementación y el calendario requieren autorización de
-  fase y de las decisiones pendientes (D4/D5/D6/D10/D11 según corresponda);
-  D2 y D3 ya están aprobadas.**
+  fase y de las decisiones pendientes (D5/D6/D10/D11 según corresponda) y de
+  los detalles de implementación pendientes de D3/D4; D2, D3 y D4 ya están
+  aprobadas.**
 - **Justificación.** Es la única opción que cumple simultáneamente fuente única,
   edición desde 2D y 3D, transacciones/Undo-Redo por identidad, relaciones
   verticales y evolución BIM sin duplicar geometría. Permite conservar la
@@ -2278,11 +2365,12 @@ D6, D10 y D11. En particular:
   aprobada. Su implementación se coordina con D2/D3/D7 (aprobadas) y D10/D11
   (pendientes); las aprobaciones no sustituyen a las pendientes.
 - **Riesgo de secuenciación.** La aprobación de D1 no autoriza por sí sola
-  BIM-1 ni inicia código; D2 fija la congelación/absorción del legado y D3 el
-  formato nativo, pero sin D4/D5/D6/D10/D11 según corresponda y autorización de
-  fase el núcleo espacial no debe implementarse. El orden crítico (§8.12)
-  mantiene las decisiones pendientes como puertas antes de invertir en
-  implementación.
+  BIM-1 ni inicia código; D2 fija la congelación/absorción del legado, D3 el
+  formato nativo y D4 la verticalidad de huecos, pero sin D5/D6/D10/D11 según
+  corresponda, sin concretar los detalles de implementación pendientes de D3/D4
+  y sin autorización de fase el núcleo espacial no debe implementarse. El orden
+  crítico (§8.12) mantiene las decisiones pendientes como puertas antes de
+  invertir en implementación.
 - **Consecuencias sobre el roadmap.** Fija el objetivo arquitectónico de BIM-1;
   conforme a D2, se detienen nuevas funcionalidades del modelo/UI 2D legado y
   este permanece como referencia de paridad hasta superar la puerta BIM-2. No
@@ -2342,7 +2430,8 @@ D6, D10 y D11. En particular:
 - **Dependencias.** D1 (aprobada) y aprobación expresa de D2 (ya otorgada); se
   coordina con D3 y D7 (ambas aprobadas) y con D10 para fechas de BIM-5/BIM-7 y
   con D11 para el alcance de BIM-5. La implementación sigue sujeta a
-  autorización de fase y a las decisiones pendientes D4/D5/D6/D10/D11.
+  autorización de fase y a las decisiones pendientes D5/D6/D10/D11 (D3 y D4
+  aprobadas con detalles de implementación pendientes).
 - **Consecuencias sobre el roadmap.** No cambia la estructura BIM-0…BIM-8 ni
   añade fases; sustituye la ejecución de F6.6–F6.12 en el legado por BIM-5
   (F6.6–F6.9) y BIM-7 (F6.10–F6.12) con dependencias granulares y congela las
@@ -2446,7 +2535,8 @@ D6, D10 y D11. En particular:
   se apruebe (sin mezclar bibliotecas).
 - **Dependencias.** D1 (aprobada); la especificación de componentes D7
   (aprobada) y D11 pendiente definen los datos/relaciones que deben persistirse;
-  las precisiones verticales D4/D5 pendientes fijan contratos de campos, no de
+  la precisión vertical de huecos D4 (aprobada, detalles de implementación
+  pendientes) y la de espacios D5 (pendiente) fijan contratos de campos, no de
   migración. D3 ya no bloquea BIM-1, pero los detalles técnicos concretos
   deberán aprobarse antes de implementar el formato nativo. El benchmark se
   realiza en BIM-1/BIM-2.
@@ -2461,13 +2551,15 @@ D6, D10 y D11. En particular:
 
 ### 8.4 D4 — Posición vertical de los huecos
 
-- **Estado:** **PENDIENTE (propuesta no aprobada).** La definición de
-  `sillHeightMm` relativo a `zBase`, los valores `Defined(0)` para puertas/pasos,
-  el estado `UNSET` cuando falte dato (p. ej. importación legacy futura) y la
-  validación vertical son recomendaciones sujetas a aprobación expresa. D3 ya
-  está aprobada: el formato nativo no migra legacy, por lo que la parte de
-  migración de esta propuesta se refiere a la futura importación independiente
-  o a datos nativos incompletos, no a la carga nativa.
+- **Estado:** **APROBADA (decisión arquitectónica, 2026-12-22).** Se aprueba la
+  posición vertical de los huecos nativos: `sillHeightMm` relativo a la base
+  real del muro (`zBase`, incluyendo `baseOffsetMm`), puertas y pasos con
+  `Defined(0)`, ventanas con alféizar explícito, datos antiguos sin valor como
+  `UNSET`, validación de límites y compatibilidad, conservación de la posición
+  relativa y revalidación atómica al cambiar el muro, sin modificaciones
+  geométricas silenciosas. La aprobación no inicia implementación ni modifica
+  Gradle/código/dependencias. **Los detalles de implementación concretos no
+  están aprobados** y se listan separados más abajo.
 - **Problema y hechos comprobados.** `WallOpeningElement` tiene `offsetFromStartMm`,
   `widthMm`, `heightMm`, `referenceFace`, `placement`, `frameDepthMm?` y
   `doorConfig?`, pero **no** tiene alféizar/posición vertical. El símbolo 2D y la
@@ -2478,72 +2570,109 @@ D6, D10 y D11. En particular:
   desde la base del muro, el comportamiento ante cambios de `baseOffsetMm` sería
   distinto. Las puertas/pasos actuales tienen semántica de suelo en el símbolo
   D-B1; las ventanas sin dato de origen legacy no contienen información de
-  alféizar.
+  alféizar. D3 está aprobada: el formato nativo no migra legacy, por lo que
+  `UNSET` se refiere a datos antiguos/sin valor (p. ej. futura importación
+  legacy independiente) y no a una cadena de migración de la carga nativa.
 - **Alternativas.**
-  1. **`sillHeightMm` relativo al plano base del muro (`zBase`) con `UNSET`
-     cuando falte dato (recomendada):** `zBase = level.elevationMm +
-     baseOffsetMm`; persistir `sillHeightMm` como `Defined(sill)` o
-     `Unset(reason=LEGACY_MISSING_SILL)` (o motivo equivalente para dato no
-     disponible). En una futura importación legacy independiente con
-     `baseOffset=0`: puertas/pasos → `Defined(0)` (semántica de suelo
-     existente), ventanas existentes → `Unset`; sin sólido/recorte 3D de esa
-     ventana y con diagnóstico `OPENING_VERTICAL_UNSET` hasta que el usuario
-     introduzca el alféizar; 2D sigue mostrando el símbolo. Huecos nuevos exigen
-     posición vertical explícita (en puertas/pasos la UI puede ofrecer 0
-     explícito como valor de suelo; las ventanas no reciben un valor inventado).
-  2. **`sillHeightMm` relativo al datum del nivel:** misma precisión y estado
-     `UNSET`, pero cambiar `baseOffsetMm` del muro no desplaza el hueco con el
-     muro y obliga a compensar `sill` en cada cambio de base; rompe la
-     asociatividad muro–hueco y puede producir desencajes silenciosos; no
-     recomendado.
-  3. **Valor por defecto uniforme (p. ej. 900 mm):** permite 3D inmediato, pero
-     inventa una medida no contenida en el documento y contamina áreas/volúmenes/
-     exportación; rechazado.
-  4. **Bloquear la carga/importación hasta completar todos los alféciares:**
-     evita inventar y garantiza 3D, pero bloquea la apertura de proyectos con
-     datos incompletos y obliga a edición manual masiva; no recomendado como
-     puerta de entrada (puede ofrecerse como flujo guiado opcional).
-  5. **Dejar todos los huecos sin dato en `UNSET` (incluidas puertas):** más
-     conservador, pero pierde la semántica de suelo de puertas/pasos y retrasa
-     todo el 3D; no recomendado.
-- **Recomendación (pendiente de aprobación).** Alternativa 1. Definiciones
-  canónicas: `zBaseWall = level.elevationMm + wall.baseOffsetMm`; `zTopWall =
-  zBaseWall + heightMm` si `extent=Unconnected(heightMm)` o
-  `levels[levelId].elevationMm` si `extent=ConnectedToLevel(levelId)` (con
-  `zTopWall > zBaseWall`). Rango local del hueco:
-  `[sillHeightMm, sillHeightMm + heightMm]`; rango mundo derivado (no
-  persistido): `[zBaseWall + sillHeightMm, zBaseWall + sillHeightMm + heightMm]`.
-  Cambiar `baseOffsetMm` desplaza muro y huecos juntos sin reinterpretar
-  `sillHeightMm`. Validación de `Defined`: finito, `sillHeightMm >= 0`,
-  `heightMm > 0` y `sillHeightMm + heightMm <= zTopWall - zBaseWall + epsilon`
-  (`epsilon = GeometryTolerances.GEOMETRIC_EPSILON`, 1e-6 mm); si no se cumple,
-  rechazo atómico con `OPENING_VERTICAL_OUT_OF_WALL` (y diagnóstico derivado si
-  la edición del muro reduce el encaje). `Unset`
-  permitido solo para huecos sin dato (p. ej. ventana procedente de una futura
-  importación legacy independiente) y nunca en huecos nuevos; UI/propiedades
-  muestran `UNSET` con acción guiada; `HostOpeningRequest` usa el mismo origen
-  `zBase` (puertas `Defined(0)` explícito).
+  1. **`sillHeightMm` relativo a la base real del muro (`zBase`) con `UNSET`
+     cuando falte dato (APROBADA):** `zBase = level.elevationMm +
+     baseOffsetMm`; puertas/pasos → `Defined(0)`; ventanas con alféizar
+     explícito; datos antiguos sin valor → `UNSET` (sin inventar alféizar, sin
+     sólido/recorte 3D válido de ese hueco y conservando el símbolo 2D).
+  2. **`sillHeightMm` relativo al datum del nivel (no aprobada):** cambiar
+     `baseOffsetMm` del muro no desplaza el hueco con el muro y obliga a
+     compensar `sill` en cada cambio de base; rompe la asociatividad
+     muro–hueco y puede producir desencajes silenciosos.
+  3. **Valor por defecto uniforme (p. ej. 900 mm) (rechazada):** inventa una
+     medida no contenida en el documento y contamina áreas/volúmenes/
+     exportación.
+  4. **Bloquear la carga/importación hasta completar todos los alféciares (no
+     adoptada como puerta de entrada):** bloquea la apertura de proyectos con
+     datos incompletos y obliga a edición manual masiva; puede ofrecerse como
+     flujo guiado opcional cuando se concrete la UI.
+  5. **Dejar todos los huecos sin dato en `UNSET` (incluidas puertas) (no
+     aprobada):** pierde la semántica de suelo de puertas/pasos y retrasa el 3D.
+- **Decisión aprobada y alcance (vinculante):**
+  - **Origen y rango:** `sillHeightMm` se mide desde la base real del muro
+    anfitrión `zBase = level.elevationMm + wall.baseOffsetMm` (incluye
+    `baseOffsetMm`), **no** desde el datum del nivel; no se persiste la Z
+    absoluta. Rango local del hueco: `[sillHeightMm, sillHeightMm + heightMm]`;
+    rango mundo derivado (no persistido): `[zBase + sillHeightMm, zBase +
+    sillHeightMm + heightMm]`. `zTopWall` se deriva de la extensión del muro
+    (`Unconnected(heightMm)` → `zBaseWall + heightMm`;
+    `ConnectedToLevel(levelId)` → `levels[levelId].elevationMm`) y debe cumplir
+    `zTopWall > zBaseWall`.
+  - **Valores por tipo:** puertas y pasos usan `Defined(0)` explícito
+    (semántica de suelo); las ventanas exigen alféizar explícito. Los huecos
+    nuevos exigen posición vertical explícita y nunca reciben un valor por
+    defecto inventado.
+  - **Datos antiguos sin valor:** se representan como `UNSET`, conservando la
+    apertura, la edición 2D y el símbolo 2D; no se inventa alféizar. Un hueco
+    `UNSET` no produce sólido/recorte 3D válido de ese hueco hasta definir su
+    alféizar y se diagnostica como posición vertical sin definir (nombre
+    propuesto `OPENING_VERTICAL_UNSET`); `UNSET` no se admite en huecos nuevos
+    (sí para datos antiguos/sin dato, p. ej. ventana procedente de la futura
+    importación legacy independiente).
+  - **Validación de límites y compatibilidad:** para `Defined`, `sillHeightMm`
+    finito y `>= 0`, `heightMm > 0` y `sillHeightMm + heightMm <= zTopWall -
+    zBaseWall` con tolerancia geométrica explícita. Si un hueco no encaja o es
+    incompatible con el tipo/estado admitido, se rechaza atómicamente con
+    diagnóstico de hueco fuera del muro (nombre propuesto
+    `OPENING_VERTICAL_OUT_OF_WALL`) sin crear geometría parcial. La validación
+    se aplica a altas y ediciones de huecos y a cualquier edición del muro que
+    afecte al rango vertical.
+  - **Conservación de posición relativa y cambio de muro:** cambiar
+    `baseOffsetMm` del muro desplaza muro y huecos juntos sin reinterpretar
+    `sillHeightMm`; cambiar la altura/extensión/nivel conectado del muro u otra
+    propiedad que altere `[zBase, zTop]` revalida todos sus huecos en la misma
+    transacción. Si alguno deja de encajar, se rechaza el comando completo; los
+    huecos `UNSET` conservan ese estado. **No se permiten modificaciones
+    geométricas silenciosas:** no se recorta, desplaza, ajusta con clamp, estira
+    ni asigna un alféizar automáticamente; el usuario resuelve explícitamente.
+  - **Componentes (consecuencia de D7):** toda solicitud de hueco de componente
+    (`HostOpeningRequest`) entregada al núcleo usa el mismo origen `zBase` y
+    las mismas reglas (puertas `Defined(0)` explícito); los detalles concretos
+    de su mapeo quedan pendientes de implementación.
+- **Detalles de implementación pendientes (NO aprobados):**
+  - Representación concreta en el modelo y nombres/forma de tipos y campos de la
+    posición vertical (p. ej. `OpeningVerticalPlacement`, variantes
+    `Defined`/`Unset` y enumeración de motivo), y su esquema exacto de
+    DTO/serialización/versionado dentro del formato BIM nativo de D3.
+  - Identificadores y mensajes exactos de diagnóstico
+    (`OPENING_VERTICAL_UNSET`/`OPENING_VERTICAL_OUT_OF_WALL` se citan como
+    nombres propuestos) y su tratamiento en UI/listados/exportación.
+  - Valor literal y constante de la tolerancia geométrica (p. ej. `epsilon =
+    GeometryTolerances.GEOMETRIC_EPSILON`, 1e-6 mm es una propuesta).
+  - Flujo y UI guiada/propiedades para introducir o completar el alféizar,
+    textos accesibles y comportamiento ante `UNSET` en render/hit/sólidos.
+  - Detalles de derivación 3D (sólido/recorte de huecos `Defined`,
+    bloqueo/diagnóstico de `UNSET`) y de los listados/exportación.
+  - Mapeo concreto de `HostOpeningRequest` y pruebas específicas. Ninguno de
+    estos detalles se presenta como aprobado ni constituye contrato hasta su
+    concreción/aprobación antes de implementar.
 - **Justificación.** Respeta la precisión y la regla de no inventar medidas,
   mantiene operativa la edición 2D, conserva la asociatividad física con el muro
   cuando cambia su `baseOffsetMm` y define una validación vertical inequívoca y
-  comprobable.
+  comprobable sin modificar geometría en silencio.
 - **Riesgos y mitigaciones.** Proyectos con huecos sin dato (p. ej. procedentes
   de una futura importación legacy independiente) incompletos en 3D y en
   listados de volúmenes; riesgo de que el usuario ignore el diagnóstico; errores
   de encaje al cambiar extensión/base del muro. Mitigación: diagnóstico
-  visible/bloqueo de recorte 3D solo de esa ventana, listados que indiquen dato
+  visible/bloqueo de recorte 3D solo de ese hueco, listados que indiquen dato
   pendiente sin inventar, revalidación atómica en todo cambio de muro/hueco,
   pruebas del formato nativo/importación futura y UI guiada; no bloquear el
   resto del modelo.
-- **Dependencias.** D1; se coordina con D3 (formato nativo, aprobada), D5
-  (espacios), D7 (`HOST_OPENING` debe aportar `sill` relativo a `zBase`) y D11
-  (validación vertical del muro).
+- **Dependencias.** D1; se coordina con D3 (formato nativo, aprobada; detalles
+  técnicos pendientes), D5 (espacios, pendiente), D7 (`HOST_OPENING` debe
+  aportar `sill` relativo a `zBase`; aprobada) y D11 (validación vertical del
+  muro, pendiente).
 - **Consecuencias sobre el roadmap.** BIM-1 define los campos en el modelo y
-  formato nativo; BIM-3 derivaría sólidos/diagnóstico; BIM-4 permitiría editar
-  alféizar desde 3D/propiedades. Con D2 aprobada, F6.5 queda parcialmente
-  completada (F6.5.1.1/F6.5.1.2 cerradas, sin reabrir); el alféizar pendiente y
-  demás capacidades restantes se absorben en BIM-3/6/7 según D2; no se
-  implementa en el legado.
+  formato nativo conforme a D4; BIM-3 derivaría sólidos/diagnóstico; BIM-4
+  permitiría editar alféizar desde 3D/propiedades; BIM-6 aplicaría el contrato
+  a `HostOpeningRequest`. Con D2 aprobada, F6.5 queda parcialmente completada
+  (F6.5.1.1/F6.5.1.2 cerradas, sin reabrir); el alféizar y demás capacidades
+  restantes se absorben en BIM-3/6/7 según D2; no se implementa en el legado.
+  La aprobación de D4 no inicia ninguna de estas fases ni modifica código.
 
 ### 8.5 D5 — Altura y volumen de los espacios
 
@@ -2625,9 +2754,9 @@ D6, D10 y D11. En particular:
   cambio de nivel/muro, futura referencia a forjado/cubierta en BIM-5; no
   presentar el volumen como neto certificado.
 - **Dependencias.** D1; se coordina con D3 (formato nativo, aprobada), D4
-  (validación vertical de huecos), D10 (propiedades), D11 (alcance 3D) y D2
-  aprobada (absorción de F6.6–F6.9/suelos-cubiertas en BIM-5 y de
-  F6.10–F6.12 en BIM-7).
+  (validación vertical de huecos, aprobada; detalles de implementación
+  pendientes), D10 (propiedades), D11 (alcance 3D) y D2 aprobada (absorción de
+  F6.6–F6.9/suelos-cubiertas en BIM-5 y de F6.10–F6.12 en BIM-7).
 - **Consecuencias sobre el roadmap.** BIM-1 define la extensión en el modelo y
   formato nativo; BIM-3 genera sólidos/volúmenes y diagnósticos de espacios;
   BIM-5 absorbe suelos/cubiertas/pilares/escaleras (F6.6–F6.9) como objetos
@@ -2784,8 +2913,9 @@ D6, D10 y D11. En particular:
   puertas/ventanas y mobiliario reales. Si la evaluación supera presupuesto, se
   opta por simplificar el ensamblaje o posponer la jerarquía de instancias (no
   por scripts ni kernel innecesario).
-- **Dependencias.** D1 (modelo espacial), D4 (verticalidad de huecos creados),
-  D10 (comandos/propiedades) y D11 (receta constructiva); se coordina con D3
+- **Dependencias.** D1 (modelo espacial), D4 (verticalidad de huecos creados,
+  aprobada; detalles de implementación pendientes), D10
+  (comandos/propiedades) y D11 (receta constructiva); se coordina con D3
   (formato nativo/cierre de definiciones, aprobada), D2 aprobada (F6.5/F6.6–F6.12 y
   absorción BIM-5/BIM-7) y D8/D9 para representación/posible módulo nativo.
 - **Consecuencias sobre el roadmap.** D7 aprobada fija el alcance de BIM-6 sin
@@ -2908,7 +3038,7 @@ D6, D10 y D11. En particular:
   revisión de APIs, tamaño/tiempo de CI como métrica, separación interna por
   paquetes y contratos; si se degrada, evaluar split con evidencia.
 - **Dependencias.** D1; se coordina con D8/D11 (que pueden introducir nativas y
-  cambiar la recomendación). No bloquea D2/D3 (aprobadas) ni D4–D7.
+  cambiar la recomendación). No bloquea D2/D3/D4 (aprobadas) ni D5–D7.
 - **Consecuencias sobre el roadmap.** No cambia Gradle ni crea módulos en
   BIM-0…8 mientras no se apruebe una necesidad nativa/medida; cualquier módulo
   futuro sería un incremento aprobado con impacto en CI/APK.
@@ -3037,15 +3167,16 @@ D6, D10 y D11. En particular:
 ### 8.12 Compatibilidad cruzada, dependencias y orden crítico de decisión
 
 La siguiente matriz resume dependencias y posibles conflictos si se elige una
-alternativa distinta de la recomendada. **Estado: D1/D2/D3/D7/D8/D9 aprobadas en
-el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
+alternativa distinta de la recomendada. **Estado: D1/D2/D3/D4/D7/D8/D9 aprobadas
+en el alcance de §8.0; D5/D6/D10/D11 pendientes (propuestas no aprobadas);
+detalles de implementación de D3/D4 pendientes.**
 
 | Decisión (estado) | Depende de | Compatibilidad con el conjunto recomendado | Conflicto/efecto si se elige otra alternativa |
 |---|---|---|---|
 | D1 (**aprobada**) | — (decisión raíz) | Núcleo espacial único; base de 2D/3D editables y offline | Evolución incremental acopla 3D al modelo 2D; 2D+3D separados rompe fuente única |
 | D2 (**aprobada**) | D1 | **Congelar y absorber:** detiene nuevas funcionalidades del legado; F6.6–F6.9→BIM-5 y F6.10–F6.12→BIM-7 con dependencias granulares; F6.5 parcialmente completada; editor actual hasta paridad BIM-2 | Completar F6 antes duplica entidades/migración; híbrido crea dos modelos/flujos (no aprobados) |
 | D3 (**aprobada**) | D1, D7, D11 (campos/relaciones a persistir) | **Formato BIM nativo propio desde cero**, sin migración ni compatibilidad legacy; identificación de formato/versión; guardado atómico offline, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones persistentes; geometría derivada reconstruible; importación legacy futura independiente. **Detalles técnicos concretos (nombre interno, esquema, serialización, integridad, escritura/backups) pendientes de aprobación** | Migrar `laserplan-plan` a v6: descartado por D3. SQLite añade dependencia/KSP sin benchmark/aprobación |
-| D4 (pendiente) | D1 | Verticalidad explícita/`UNSET` para huecos sin dato, sin inventar medidas | Valor por defecto contamina medidas; bloquear carga/importación rompe apertura de proyectos |
+| D4 (**aprobada**) | D1 | **Aprobada:** `sillHeightMm` relativo a `zBase` (incluye `baseOffsetMm`), puertas/pasos `Defined(0)`, ventanas con alféizar explícito, datos antiguos `UNSET`, validación de límites/compatibilidad, conservación relativa y revalidación atómica al cambiar el muro, sin modificaciones geométricas silenciosas; detalles de implementación pendientes | Valor por defecto inventa medidas; datum del nivel desacopla del `baseOffsetMm`; bloquear carga/importación rompe apertura de proyectos |
 | D5 (pendiente) | D1 | `LevelHeight` derivado + override `Unconnected`; volumen bruto coherente | Altura artificial duplica/diverge; sin volumen degrada 3D/listados |
 | D6 (pendiente) | D1 | Primitivas 2D fuera de sólidos; sin ruido ni cantidades falsas | Conversión automática inventa semántica; borrar pierde datos |
 | D7 (**aprobada**) | D1, D4, D10, D11 | Componentes inteligentes acotados y auditables; composición jerárquica en DAG de definiciones, anfitrión solo nativo/raíz, piezas derivadas y puerta/ventana asociativa | Sin composición limitan ensamblajes; instancias hijas en v1 complican ciclo de vida; scripts/topología libre o componentes anfitriones rompen seguridad/determinismo |
@@ -3062,28 +3193,35 @@ el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
 
 **Orden crítico y estado (2026-12-22):**
 
-1. **D1, D2 y D3 están aprobadas:** D1 fija el modelo BIM espacial 3D único,
-   vistas 2D/3D editables, geometría independiente de Android, mm y topología
-   compartida; D2 fija congelar y absorber, F6.5 parcialmente completada, F6.6–
-   F6.9→BIM-5, F6.10–F6.12→BIM-7 y mantener el editor actual hasta paridad
-   BIM-2; D3 fija el formato BIM nativo desde cero, sin migración ni
-   compatibilidad legacy, con persistencia offline atómica, recuperación,
+1. **D1, D2, D3 y D4 están aprobadas:** D1 fija el modelo BIM espacial 3D
+   único, vistas 2D/3D editables, geometría independiente de Android, mm y
+   topología compartida; D2 fija congelar y absorber, F6.5 parcialmente
+   completada, F6.6–F6.9→BIM-5, F6.10–F6.12→BIM-7 y mantener el editor actual
+   hasta paridad BIM-2; D3 fija el formato BIM nativo desde cero, sin migración
+   ni compatibilidad legacy, con persistencia offline atómica, recuperación,
    backups e integridad, datos paramétricos/relaciones/versiones persistentes y
    geometría derivada reconstruible; sus detalles técnicos concretos quedan como
-   propuestas no aprobadas. No inician implementación.
-2. **D4, D5, D6, D10, D11 siguen pendientes** y **D7 está aprobada** (alcance
-   arquitectónico); D4/D5/D6/D10/D11 deben resolverse antes de cerrar el diseño
-   del modelo/formato nativo/BIM-1 según corresponda, y la especificación de D7
-   se valida en BIM-6.
+   propuestas no aprobadas; D4 fija la posición vertical de huecos relativa a la
+   base real del muro `zBase` (incluyendo `baseOffsetMm`), puertas/pasos
+   `Defined(0)`, ventanas con alféizar explícito, datos antiguos `UNSET`,
+   validación de límites/compatibilidad, conservación relativa y revalidación
+   atómica al cambiar el muro, sin modificaciones geométricas silenciosas, con
+   detalles de implementación pendientes. No inician implementación.
+2. **D5, D6, D10 y D11 siguen pendientes** y **D7 está aprobada** (alcance
+   arquitectónico); D5/D6/D10/D11 deben resolverse antes de cerrar el diseño del
+   modelo/formato nativo/BIM-1 según corresponda, y la especificación de D7 se
+   valida en BIM-6. Los detalles de implementación pendientes de D3/D4 deben
+   concretarse y aprobarse antes de implementarlos.
 3. **D10** pendiente antes de BIM-2; **D11** pendiente antes de
-   BIM-3/BIM-5; D3 ya no bloquea BIM-1 (formato nativo desde cero). La
-   importación legacy futura queda fuera del orden crítico del formato nativo y
-   requeriría diseño/aprobación propios.
+   BIM-3/BIM-5; D3 y D4 ya no bloquean como decisiones BIM-1 (formato nativo
+   desde cero y verticalidad de huecos definidas en su alcance). La importación
+   legacy futura queda fuera del orden crítico del formato nativo y requeriría
+   diseño/aprobación propios.
 4. **D8 está aprobada: Filament tras `SpatialRenderer`; SceneView no aprobado.**
    BIM-0 debe verificar integración/versión/NDK/R8/licencias/rendimiento antes de
    añadir Gradle; **D9 está aprobada** (`:app`/`:geometry`; cualquier módulo o
    dependencia nueva requiere justificación y aprobación).
-5. Cualquier ampliación posterior de D3/D7/D8/D9/D11 requiere versión/ADR y
+5. Cualquier ampliación posterior de D3/D4/D7/D8/D9/D11 requiere versión/ADR y
    aprobación expresa. El conjunto aprobado y las propuestas pendientes son
    coherentes con una plataforma BIM propia, offline, con un único modelo
    espacial editable desde 2D y 3D; las dependencias duras de §8.12 siguen
@@ -3094,7 +3232,7 @@ el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
 
 - **No se cambia la numeración del roadmap en esta revisión.** Las fases
   BIM-0…BIM-8 y sus dependencias permanecen como en §6.2; las aprobaciones
-  D1/D2/D3/D7/D8/D9 no autorizan implementar ninguna fase ni tocar Gradle.
+  D1/D2/D3/D4/D7/D8/D9 no autorizan implementar ninguna fase ni tocar Gradle.
 - **D2 aprobada (congelar y absorber):** se detienen nuevas funcionalidades del
   modelo heredado; **F6.5 queda parcialmente completada** (F6.5.1.1/F6.5.1.2
   cerradas y no reabiertas; resto no implementado/congelado); F6.6–F6.9 se
@@ -3110,6 +3248,17 @@ el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
   reconstrucción de derivados. Los detalles técnicos concretos (nombre/identificador
   interno, esquema, serialización, algoritmo de integridad, estrategia de
   escritura/backups) no están aprobados (§4.8.2, §8.3).
+- **D4 aprobada (verticalidad de huecos):** `sillHeightMm` se mide desde la
+  base real del muro (`zBase = level.elevationMm + baseOffsetMm`); puertas y
+  pasos usan `Defined(0)`; las ventanas exigen alféizar explícito; los datos
+  antiguos sin valor se representan como `UNSET` (sin sólido/recorte 3D válido
+  ni alféizar inventado, conservando el símbolo 2D); se validan límites y
+  compatibilidad con rechazo atómico; cambiar el muro conserva la posición
+  relativa y revalida el encaje vertical sin modificaciones geométricas
+  silenciosas. Los detalles de implementación concretos (representación/DTO/
+  serialización, identificadores exactos de diagnóstico, UI guiada, tolerancia
+  literal y pruebas) no están aprobados (§8.4). No inicia implementación ni
+  modifica código/Gradle.
 - **Trazabilidad aprobada F6 → BIM:**
   F6.6 pilares → BIM-5;
   F6.7 suelos → BIM-5; F6.8 cubiertas → BIM-5; F6.9 escaleras → BIM-5;
@@ -3126,9 +3275,12 @@ el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
   alcance 3D respectivamente. Cualquier adopción futura requiere actualizar
   `THIRD_PARTY_NOTICES`, assets/licenses, R8/Release y CI.
 - **Documentación:** `AGENTS.md`, `docs/PROJECT_STATUS.md` y
-  `docs/PLAN_EDITOR_2D.md` se mantienen sincronizados con esta revisión v1.7
-  (D3 aprobada: formato BIM nativo desde cero, base `1354674` publicada y
-  corrección documental posterior), sin reescribir los contratos F6;
+  `docs/PLAN_EDITOR_2D.md` se mantienen sincronizados con esta revisión v1.8
+  (D4 aprobada: posición vertical de huecos relativa a `zBase`, `Defined(0)` en
+  puertas/pasos, alféizar explícito en ventanas, `UNSET` en datos antiguos sin
+  valor, validación de límites/compatibilidad y revalidación atómica al cambiar
+  el muro sin modificaciones silenciosas; base `2297856` publicada y corrección
+  documental posterior), sin reescribir los contratos F6;
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (mantiene su referencia
   de estado v1.5 sin cambio de contrato gráfico).
 
@@ -3177,18 +3329,24 @@ el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
 > registrados con su evidencia CI/APK en §2.1 y en los documentos de
 > continuidad.
 >
-> **Nota v1.7 (actualiza la nota v1.6):** las dudas anteriores y los spikes
+> **Nota v1.8 (actualiza la nota v1.7):** las dudas anteriores y los spikes
 > propuestos no equivalen a aprobación de decisiones pendientes. D1, **D2**,
-> **D3**, D7, D8 y D9 están aprobadas en su alcance arquitectónico; D4, D5, D6,
-> D10 y D11 continúan pendientes y sus recomendaciones (incluidas las precisiones
-> v1.4) no están aprobadas. Con D2 aprobada, F6.5 queda parcialmente completada
-> y F6.6–F6.9/F6.10–F6.12 se absorben en BIM-5/BIM-7 con dependencias granulares,
-> manteniendo el editor actual hasta superar la puerta de paridad BIM-2. Con D3
-> aprobada, el formato BIM nativo se define desde cero sin
+> **D3**, **D4**, D7, D8 y D9 están aprobadas en su alcance arquitectónico; D5,
+> D6, D10 y D11 continúan pendientes y sus recomendaciones (incluidas las
+> precisiones v1.4) no están aprobadas. Con D2 aprobada, F6.5 queda parcialmente
+> completada y F6.6–F6.9/F6.10–F6.12 se absorben en BIM-5/BIM-7 con dependencias
+> granulares, manteniendo el editor actual hasta superar la puerta de paridad
+> BIM-2. Con D3 aprobada, el formato BIM nativo se define desde cero sin
 > migración/compatibilidad legacy; sus detalles técnicos concretos (nombre
 > interno, esquema, serialización, integridad y escritura/backups) quedan como
-> propuestas no aprobadas. Las cuestiones abiertas se resolverán con los spikes
-> BIM-0/BIM-1 cuando se autoricen, sin iniciar implementación ni tocar Gradle.
+> propuestas no aprobadas. Con D4 aprobada, la posición vertical de huecos se
+> mide desde `zBase` (incluyendo `baseOffsetMm`), con `Defined(0)` para
+> puertas/pasos, alféizar explícito en ventanas, `UNSET` en datos antiguos sin
+> valor, validación de límites/compatibilidad y conservación relativa con
+> revalidación atómica al cambiar el muro, sin modificaciones geométricas
+> silenciosas; sus detalles de implementación concretos quedan como propuestas
+> no aprobadas. Las cuestiones abiertas se resolverán con los spikes BIM-0/BIM-1
+> cuando se autoricen, sin iniciar implementación ni tocar Gradle.
 
 ---
 
@@ -3232,40 +3390,42 @@ el alcance de §8.0; D4/D5/D6/D10/D11 pendientes (propuestas no aprobadas).**
   `EditorViewModelTest.kt`, `ProjectRepositoryTest.kt`,
   `EditorF6512Test.kt`, `EditorF6512UiTest.kt`, etc.
 
-### 10.2 Evidencia Git/CI comprobada (v1.7, corrección documental)
+### 10.2 Evidencia Git/CI comprobada (v1.8, corrección documental)
 
-Hechos comprobados al preparar esta corrección documental (2026-12-22) mediante
-consultas de solo lectura, antes de sus ediciones documentales:
+Hechos comprobados al preparar esta corrección documental de v1.8 (2026-12-22)
+mediante consultas de solo lectura, antes de sus ediciones documentales:
 
 - `git status` en `main`: árbol de trabajo limpio antes de editar;
   `git rev-parse HEAD origin/main`: ambos
-  `1354674d6022433766cc853eb1008935007bdd67`.
-- `git log`: `1354674` (BIM v1.7, docs, `[skip ci]`) → `d2da3d9` (BIM v1.6,
-  docs, `[skip ci]`) → `b341dcf` (BIM v1.5, docs, `[skip ci]`) → `9a54034`
-  (BIM v1.4, docs, `[skip ci]`) → `96e81f4` (BIM v1.3, docs, `[skip ci]`) →
-  `c64a9a6` (BIM v1.2, docs, `[skip ci]`) → `7d8efdf` (BIM v1.1, docs,
-  `[skip ci]`) → `6d7014c` (BIM v1, docs, `[skip ci]`) → `69ee2bf` (docs
-  auditoría APTO F6.5.1.2).
-- `git ls-remote --heads origin`: `main` en `1354674…`; ramas históricas
+  `22978569eec97964d433162f08d5a69239b0cb58` (`docs: separar decisiones y
+  propuestas D3 y actualizar estado v1.7 [skip ci]`).
+- `git log`: `2297856` (corrección documental v1.7, docs, `[skip ci]`) →
+  `1354674` (BIM v1.7, docs, `[skip ci]`) → `d2da3d9` (BIM v1.6, docs,
+  `[skip ci]`) → `b341dcf` (BIM v1.5, docs, `[skip ci]`) → `9a54034` (BIM v1.4,
+  docs, `[skip ci]`) → `96e81f4` (BIM v1.3, docs, `[skip ci]`) → `c64a9a6`
+  (BIM v1.2, docs, `[skip ci]`) → `7d8efdf` (BIM v1.1, docs, `[skip ci]`) →
+  `6d7014c` (BIM v1, docs, `[skip ci]`) → `69ee2bf` (docs auditoría APTO
+  F6.5.1.2).
+- `git ls-remote --heads origin`: `main` en `2297856…`; ramas históricas
   `f1-f2-candidate` (`571b299…`) y `raw-union-candidate` (`837e247…`).
 - `git worktree list`: `main` + tres worktrees históricos en `/tmp/opencode`
   (`f1-f2-candidate`, `f6.1-integration`, `raw-union-candidate`);
   `git stash list`: un stash WIP preservado; sin tocar.
 - GitHub Actions (consulta `gh api` de solo lectura):
-  - Para el SHA de v1.7 `1354674…`: `actions/runs?head_sha=1354674…` →
+  - Para el SHA base de v1.8 `2297856…`: `actions/runs?head_sha=2297856…` →
     `total_count = 0` (workflow omitido mediante `[skip ci]`; sin ejecuciones
     ni APK).
-  - Para `d2da3d9…` (v1.6), `b341dcf…` (v1.5), `9a54034…` (v1.4),
-    `96e81f4…` (v1.3), `c64a9a6…` (v1.2), `7d8efdf…` (v1.1) y `6d7014c…`
-    (v1): `total_count = 0`; sin workflow/APK.
+  - Para `1354674…` (BIM v1.7), `d2da3d9…` (v1.6), `b341dcf…` (v1.5),
+    `9a54034…` (v1.4), `96e81f4…` (v1.3), `c64a9a6…` (v1.2), `7d8efdf…`
+    (v1.1) y `6d7014c…` (v1): `total_count = 0`; sin workflow/APK.
   - Run `50915316938` (commit `b7d7526…`, implementación F6.5.1.2):
     `status=completed`, `conclusion=success`; artefacto `LaserPlan-debug` ID
     `17488655167`, 14.250.281 bytes, no expirado.
   - Run `50916402529` (commit `69ee2bf…`, documental): `status=completed`,
     `conclusion=success`; artefacto `LaserPlan-debug` ID `17488316178`
     (14.250.281 bytes según registro de v1.1).
-  - `gh run list --limit 4`: las ejecuciones más recientes siguen siendo las
-    de F6.5.1.2; no hay ejecuciones de BIM v1–v1.7. Artefactos recientes sin
+  - `gh run list --limit 5`: las ejecuciones más recientes siguen siendo las
+    de F6.5.1.2; no hay ejecuciones de BIM v1–v1.8. Artefactos recientes sin
     cambios (IDs `17488655167`, `17488316178`, `17463114597`).
 - Validación física de F6.5.1.2: confirmada por el usuario (constancia
   registrada 2026-12-22); no verificada de forma independiente por esta
@@ -3277,14 +3437,14 @@ consultas de solo lectura, antes de sus ediciones documentales:
   referencian `GeometryElement`, **90** ramas `is EditorIntent.*` en
   `EditorViewModel`, **86** campos `val` en `EditorUiState`; no ejecutadas
   pruebas.
-- La corrección documental de v1.7 no ejecuta compilación, tests ni workflow; su
+- La corrección documental de v1.8 no ejecuta compilación, tests ni workflow; su
   commit documental se publica con `[skip ci]` y su SHA no tendrá run/APK. La
   comprobación de publicación posterior mediante GitHub se registra en la
   entrega de la tarea y debe confirmar `total_count = 0` y ausencia de artefactos
-  APK para ese SHA. La publicación de BIM v1.7 (`1354674…`) ya se verificó con
-  `total_count = 0` y sin APK.
+  APK para ese SHA. La publicación de BIM v1.7 (`1354674…`) y su corrección
+  documental (`2297856…`) ya se verificaron con `total_count = 0` y sin APK.
 
-### 10.3 Consulta externa preliminar (v1.3, mantenida en v1.7; no verificada en este repositorio)
+### 10.3 Consulta externa preliminar (v1.3, mantenida en v1.8; no verificada en este repositorio)
 
 Fuentes oficiales/repositorios consultados el 2026-12-22 (solo lectura; detalle
 e implicaciones en §5.4):
@@ -3322,7 +3482,35 @@ debe fijar versión exacta, licencia/avisos, tamaño y R8/CI.
 
 ---
 
-### 10.4 Archivos modificados en la revisión v1.7 y su corrección documental (solo documentación)
+### 10.4 Archivos modificados en la revisión v1.8 (solo documentación)
+
+- `docs/BIM_ARCHITECTURE_V1.md` (v1.8): D4 aprobada en su alcance (posición
+  vertical de huecos: `sillHeightMm` relativo a la base real del muro `zBase`
+  incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar
+  explícito; datos antiguos sin valor `UNSET`; validación de límites y
+  compatibilidad; conservación de posición relativa y revalidación atómica al
+  cambiar el muro; sin modificaciones geométricas silenciosas), separando
+  decisiones aprobadas de los detalles de implementación propuestos (no
+  aprobados) en §4.3, §4.5, §8.4 y anexos; actualización de encabezado, §0–§2,
+  §4, §6, §7, §8, §9, §10, §11 y anexos; base verificada
+  `main = 22978569eec97964d433162f08d5a69239b0cb58` (corrección documental de
+  v1.7 publicada sin workflows ni APK).
+- `AGENTS.md`: D4 aprobada en arquitectura con alcance aprobado separado de
+  detalles de implementación propuestos; decisiones aprobadas
+  D1/D2/D3/D4/D7/D8/D9 y pendientes D5/D6/D10/D11; estado vigente base
+  `2297856` (v1.7 y corrección publicadas, sin workflows ni APK); referencia BIM
+  v1.8.
+- `docs/PROJECT_STATUS.md`: base `main` `2297856`, estado F6/D2/D3/D4,
+  arquitectura BIM v1.8, separación de detalles de implementación propuestos,
+  pendientes reales, sin implementación ni cambios de Gradle/código.
+- `docs/PLAN_EDITOR_2D.md`: base `2297856`, D4 aprobada en alcance y referencia
+  BIM v1.8 publicada.
+
+No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
+workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
+cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
+
+### 10.5 Archivos modificados en la revisión v1.7 y su corrección documental (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (v1.7 y corrección documental posterior): D3
   aprobada en su alcance (formato BIM nativo desde cero, sin migración ni
@@ -3348,7 +3536,7 @@ No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
 workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 
-### 10.5 Archivos modificados en la revisión v1.6 (histórico, solo documentación)
+### 10.6 Archivos modificados en la revisión v1.6 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.6): D2 aprobada (congelar y
   absorber; F6.5 parcialmente completada; F6.6–F6.9→BIM-5 y F6.10–F6.12→BIM-7
@@ -3370,7 +3558,7 @@ workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica en
 v1.6 (su v1.5 mantiene la referencia BIM v1.5 sin cambio de contrato gráfico).
 No se corrige el KDoc de código citado en §2.1.
 
-### 10.6 Archivos modificados en la revisión v1.5 (histórico, solo documentación)
+### 10.7 Archivos modificados en la revisión v1.5 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.5): integración de decisiones
   aprobadas D1/D7/D8/D9, separación aprobadas/pendientes/propuestas (§8.0,
@@ -3391,7 +3579,7 @@ No se corrige el KDoc de código citado en §2.1.
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
 workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 
-### 10.7 Archivos modificados en la revisión v1.4 (histórico, solo documentación)
+### 10.8 Archivos modificados en la revisión v1.4 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.4): continuidad y verificación
   v1.3, D4/D5/D7/BIM-7 y coherencia D1–D11.
@@ -3402,7 +3590,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de revisión BIM v1.4 y base
   `main` (sin cambio de contrato gráfico).
 
-### 10.8 Archivos modificados en la revisión v1.3 (histórico, solo documentación)
+### 10.9 Archivos modificados en la revisión v1.3 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.3).
 - `AGENTS.md`: estado vigente (base `c64a9a6`), referencia a BIM v1.3 y breve
@@ -3414,7 +3602,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.3 y base `main` (sin cambio de contrato gráfico).
 
-### 10.9 Archivos modificados en la revisión v1.2 (histórico, solo documentación)
+### 10.10 Archivos modificados en la revisión v1.2 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.2).
 - `AGENTS.md`: estado vigente (base `7d8efdf`), referencia a BIM v1.2,
@@ -3426,7 +3614,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.2 y base `main` (sin cambio de contrato gráfico).
 
-### 10.10 Archivos modificados en la revisión v1.1 (histórico, solo documentación)
+### 10.11 Archivos modificados en la revisión v1.1 (histórico, solo documentación)
 
 - `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.1).
 - `AGENTS.md`: estado de F6.5.1.2 (publicada, CI, validación física, cerrada),
@@ -3716,12 +3904,26 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   La publicación de la corrección documental con `[skip ci]` y su
   `total_count = 0` se verifican tras el push en la entrega.
 
+### 11.8 Nota de la revisión v1.8
+
+- **Sin nueva revisión independiente en v1.8.** La aprobación de D4 fue
+  comunicada por el usuario; esta revisión documental registra su alcance y
+  separa los detalles de implementación propuestos. La comprobación de
+  coherencia documental y de estado Git/CI la realizó el arquitecto
+  responsable (§2.1, §10.2); no se presenta como auditoría independiente ni
+  como verificación de código, CI o dispositivo. Las observaciones menores
+  históricas (§11.7 y anteriores) siguen vigentes como deuda preexistente sin
+  cambios.
+
 ---
 
 ## Anexo A — Boceto no vinculante de contratos (pseudocódigo)
 
 > Ilustrativo para discusión; no es código compilable ni una decisión de
-> implementación.
+> implementación. En particular, los nombres/forma de tipos y campos que se
+> muestran a continuación (p. ej. `OpeningVerticalPlacement`, `Defined`,
+> `Unset`, `UnsetReason`, nombres de DTOs) son **propuestas de implementación no
+> aprobadas**; la semántica aprobada de D4 está en §8.4.
 
 ```kotlin
 // Identidad y snapshot (conceptual)
@@ -3758,9 +3960,11 @@ data class Wall(
 )
 
 sealed interface OpeningVerticalPlacement {
-    // sillHeightMm se mide desde zBase del muro = level.elevationMm + wall.baseOffsetMm
+    // D4 aprobada: sillHeightMm se mide desde zBase del muro = level.elevationMm + wall.baseOffsetMm;
+    // puertas/pasos Defined(0); ventanas con alféizar explícito; datos antiguos sin valor Unset/UNSET.
+    // La forma/nombres de tipos son propuesta de implementación no aprobada.
     data class Defined(val sillHeightMm: Double) : OpeningVerticalPlacement
-    data class Unset(val reason: UnsetReason) : OpeningVerticalPlacement // sin dato (p. ej. futura importación legacy independiente)
+    data class Unset(val reason: UnsetReason) : OpeningVerticalPlacement // datos antiguos/sin valor (p. ej. futura importación legacy independiente)
 }
 
 data class Opening(
@@ -3847,7 +4051,8 @@ sealed interface CommandResult {
 | Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
 | Geometría 3D | Volúmenes/superficies de muros con huecos, losas, pilares, cubiertas, escaleras; uniones con alturas distintas; fallback diagnosticado; límites de tolerancia |
 | Componentes | Expresiones, unidades, ciclos, límites, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión/cierre; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto; **composición jerárquica**: DAG de `partSlots`, ciclos directos/indirectos, límites de profundidad/ancho/piezas, pieza pura sin capacidades de anfitrión, hashes/cierre transitivo, pieza cambiada exige nueva versión del ensamblaje, actualización atómica/fallo, copia/borrado de ensamblaje; ausencia de scripts y de mutación directa de topología |
-| Verticalidad (D4/D5) | Origen de `sillHeightMm` desde `zBase = elevación + baseOffsetMm`; cambio de `baseOffsetMm` desplaza muro y huecos juntos; `OPENING_VERTICAL_UNSET`/`OPENING_VERTICAL_OUT_OF_WALL`; `Space.verticalExtent` (`LevelHeight`/`Unconnected`), diagnósticos `SPACE_VERTICAL_BASE_MISMATCH`, `SPACE_VERTICAL_TOP_MISMATCH`, `SPACE_BOUNDARY_WALLS_VERTICAL_CONFLICT`, invalidez degenerada sin autoajuste |
+| Verticalidad de huecos (D4 aprobada; detalles de implementación pendientes) | Origen de `sillHeightMm` desde `zBase = elevación del nivel + baseOffsetMm`; `Defined(0)` en puertas/pasos; alféizar explícito en ventanas; datos antiguos `UNSET` con 2D operativo, sin sólido/recorte 3D válido ni alféizar inventado; validación de límites/compatibilidad y rechazo atómico; cambio de `baseOffsetMm` desplaza muro y huecos juntos conservando posición relativa; cambio de altura/extensión/nivel conectado revalida atómicamente sin modificaciones silenciosas; diagnóstico de hueco fuera del muro o sin posición vertical definida |
+| Verticalidad de espacios (D5 pendiente, propuesta no aprobada) | `Space.verticalExtent` (`LevelHeight`/`Unconnected`), diagnósticos `SPACE_VERTICAL_BASE_MISMATCH`, `SPACE_VERTICAL_TOP_MISMATCH`, `SPACE_BOUNDARY_WALLS_VERTICAL_CONFLICT`, invalidez degenerada sin autoajuste |
 | Persistencia nativa (D3) | Pruebas propuestas según los detalles técnicos que se aprueben: round-trip del formato nativo, identificación de formato/versión y rechazo de `laserplan-plan`/formatos ajenos y versiones no soportadas, campos desconocidos/faltantes, integridad, corrupción/truncado, round-trip de objetos paramétricos/parámetros/relaciones/versiones, definiciones/overrides/relaciones de componentes, cierre transitivo/hashes si se aprueban, relación incoherente/definición ausente/corrupta *fail-closed*, reconstrucción de derivados sin persistirlos, guardado atómico con fallos simulados, recuperación/backups e identidad de proyecto. Importación legacy: pruebas propias del futuro flujo independiente, no de la carga nativa |
 | Concurrencia | Publicación atómica, descarte de derivados obsoletos, cierre ordenado, escritura/carga/autosave concurrentes |
 | Vistas | Gestos 2D/3D → mismo comando, selección compartida, cancelación, accesibilidad/i18n, políticas de paneles/teclado |

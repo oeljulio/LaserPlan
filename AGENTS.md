@@ -61,7 +61,8 @@ Funciones previstas:
 - **Modelo BIM espacial 3D como única fuente de verdad (D1 aprobada, marco arquitectónico BIM obligatorio):** la arquitectura BIM de LaserPlan se define sobre un **único modelo BIM espacial 3D, paramétrico y en milímetros**, que es la **única fuente de verdad** del proyecto. Las vistas **2D y 3D son derivaciones geométricas de solo lectura** de ese mismo modelo y **ambas son editables** mediante comandos comunes que se validan y aplican sobre el modelo BIM central; ninguna vista ni el modelo 2D legado es una segunda fuente de verdad, y las vistas no se sincronizan entre sí ni persisten derivados. Con **D2 aprobada** (congelar y absorber), el modelo 2D actual es legado transitorio: se detienen sus nuevas funcionalidades, se mantiene el editor actual hasta superar la puerta de paridad BIM-2 y se absorben F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7; F6.5 queda parcialmente completada sin reabrir fases cerradas. La aprobación no inicia implementación, no modifica Gradle y no aprueba fases.
 - **BIM de objetos paramétricos (principio esencial):** LaserPlan será principalmente un BIM de objetos paramétricos. Las futuras entidades constructivas se diseñarán prioritariamente mediante parámetros, restricciones y reglas declarativas, evitando implementaciones rígidas e independientes; el núcleo BIM controla y valida todas las operaciones y los objetos no modifican directamente la topología.
 - **Formato BIM nativo (D3 aprobada, sin implementación):** el modelo BIM se persiste en un formato nativo propio desde cero, con identificación de formato y versión, sin migración ni compatibilidad con el formato legacy `laserplan-plan` v1–v5. La persistencia es offline con guardado atómico, recuperación, backups e integridad; se persisten objetos paramétricos, parámetros, relaciones y versiones (de formato y de definiciones/instancias según corresponda) y la geometría derivada es reconstruible. La futura importación legacy será un flujo independiente, explícito y sujeto a diseño/aprobación propios; no forma parte de la carga nativa. Los detalles técnicos concretos (nombre/identificador interno del formato, esquema de campos, serialización, algoritmo de integridad y estrategia concreta de escritura/backups) son propuestas no aprobadas.
-- **Decisiones BIM aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre el mismo modelo; geometría independiente de Android, mm internos, topología compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del legado; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2)**, **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy; identificación de formato y versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; futura importación legacy independiente)**, D7 (componentes paramétricos declarativos, seguros y controlados transaccionalmente por el núcleo BIM, sin scripts ni mutación directa de topología), D8 (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9 (mantener inicialmente `:app` y `:geometry`; justificar cualquier módulo o dependencia nueva). **Pendientes:** D4, D5, D6, D10 y D11; D12 resuelta solo en documentación desde v1.1. No se añade ninguna dependencia/módulo ni se modifica Gradle/código por estas aprobaciones; Filament requiere verificación/justificación previa de versión, licencia/avisos, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento.
+- **Posición vertical de huecos nativos (D4 aprobada, sin implementación):** `sillHeightMm` se mide desde la base real del muro anfitrión `zBase = level.elevationMm + wall.baseOffsetMm` (incluye `baseOffsetMm`), no desde el datum del nivel; no se persiste Z absoluta. Puertas y pasos usan `Defined(0)` explícito; ventanas exigen alféizar explícito; datos antiguos sin valor se representan como `UNSET` (sin inventar alféizar, conservando apertura y símbolo 2D, y sin sólido/recorte 3D válido hasta definir alféizar). Validación de límites (`sillHeightMm` finito y `>= 0`, `heightMm > 0`, `sillHeightMm + heightMm <= zTop - zBase` con tolerancia geométrica explícita) y compatibilidad con rechazo atómico; cambiar `baseOffsetMm` conserva la posición relativa y desplaza muro y huecos juntos; cualquier cambio del muro que altere el rango vertical revalida atómicamente todos sus huecos; prohibidas las modificaciones geométricas silenciosas. Los detalles de implementación concretos (representación/DTO/serialización, identificadores exactos de diagnóstico, UI guiada, tolerancia literal y pruebas) son propuestas no aprobadas.
+- **Decisiones BIM aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre el mismo modelo; geometría independiente de Android, mm internos, topología compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del legado; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2)**, **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy; identificación de formato y versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; futura importación legacy independiente)**, **D4 (posición vertical de huecos nativos: `sillHeightMm` relativo a `zBase` incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor `UNSET`; validación de límites y compatibilidad; conservación de posición relativa y revalidación atómica al cambiar el muro; sin modificaciones geométricas silenciosas; detalles de implementación pendientes)**, D7 (componentes paramétricos declarativos, seguros y controlados transaccionalmente por el núcleo BIM, sin scripts ni mutación directa de topología), D8 (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9 (mantener inicialmente `:app` y `:geometry`; justificar cualquier módulo o dependencia nueva). **Pendientes:** D5, D6, D10 y D11; D12 resuelta solo en documentación desde v1.1. No se añade ninguna dependencia/módulo ni se modifica Gradle/código por estas aprobaciones; Filament requiere verificación/justificación previa de versión, licencia/avisos, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento.
 - El futuro 3D se genera desde el modelo geométrico compartido y se renderiza con **Filament** tras `SpatialRenderer` (SceneView no aprobado).
 - No introducir módulos ni dependencias hasta que exista una necesidad justificada; D9 exige justificación y aprobación antes de crear un módulo o añadir una dependencia.
 
@@ -676,11 +677,12 @@ compatible con AGP y Compose Compiler.
 
 ## Estado de fases reconocido (actualizado 2026-12-22)
 - **Estado vigente:** base verificada antes de esta corrección documental de
-  v1.7: `main` = `1354674d6022433766cc853eb1008935007bdd67` (`docs: registrar
-  decisión BIM D3 y formato nativo v1.7 [skip ci]`), sincronizada con
-  `origin/main`; **BIM v1.7 publicada** con `[skip ci]` (`total_count = 0` de
-  workflows y sin APK para ese SHA); esta corrección documental se publica en el
-  commit posterior, también con `[skip ci]` (no probado por CI). La
+  v1.8: `main` = `22978569eec97964d433162f08d5a69239b0cb58` (`docs: separar
+  decisiones y propuestas D3 y actualizar estado v1.7 [skip ci]`), sincronizada
+  con `origin/main`; **BIM v1.7 y su corrección documental publicadas** con
+  `[skip ci]` (`total_count = 0` de workflows y sin APK para el SHA `2297856`);
+  esta corrección documental de v1.8 (D4 aprobada) se publica en el commit
+  posterior, también con `[skip ci]` (no probado por CI). La
   implementación de F6.5.1.2 es
   `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de
   auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. F0–F5.2.3 cerradas; F5.4
@@ -708,10 +710,11 @@ compatible con AGP y Compose Compiler.
   editor actual se mantiene hasta superar la puerta de paridad BIM-2, con
   **especificación gráfica arquitectónica 2D actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`** (F6.5.1.1 §8 con T1–T7 y F6.5.1.2 en
-  §9) y **arquitectura BIM v1.7 en `docs/BIM_ARCHITECTURE_V1.md`** (solo
-  documentación, sin implementación ni modificación de Gradle; D1/D2/D3/D7/D8/D9
-  aprobadas en su alcance arquitectónico, D4/D5/D6/D10/D11 pendientes;
-  D12 resuelta solo en documentación desde v1.1). No se reabren fases cerradas.
+  §9) y **arquitectura BIM v1.8 en `docs/BIM_ARCHITECTURE_V1.md`** (solo
+  documentación, sin implementación ni modificación de Gradle;
+  D1/D2/D3/D4/D7/D8/D9 aprobadas en su alcance arquitectónico, D5/D6/D10/D11
+  pendientes; D12 resuelta solo en documentación desde v1.1). No se reabren
+  fases cerradas.
   Evidencia CI oficial de F6.3: run `50651701726` (`success`, commit
   `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de ZIP, SHA-256 y
   expiración en `docs/PROJECT_STATUS.md`. Las secciones fechadas y las
@@ -913,7 +916,7 @@ compatible con AGP y Compose Compiler.
   de paridad BIM-2. Las referencias históricas a
   «F6» como persistencia local equivalen a **F6.1**. Evidencia vigente en
   `docs/PROJECT_STATUS.md`; fases, contratos y aceptación en
-  `docs/PLAN_EDITOR_2D.md` §F6; arquitectura BIM v1.7 (D1/D2/D3/D7/D8/D9
+  `docs/PLAN_EDITOR_2D.md` §F6; arquitectura BIM v1.8 (D1/D2/D3/D4/D7/D8/D9
   aprobadas y resto pendiente; sin implementar) en
   `docs/BIM_ARCHITECTURE_V1.md`.
 
@@ -1553,8 +1556,8 @@ compatible con AGP y Compose Compiler.
   parcialmente completada (resto no implementado/congelado) y F6.6–F6.12 se
   absorben en BIM-5/BIM-7.
 
-## Arquitectura BIM v1.7 — decisiones aprobadas y propuesta documental (2026-12-22)
-- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.7) es documentación de auditoría,
+## Arquitectura BIM v1.8 — decisiones aprobadas y propuesta documental (2026-12-22)
+- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.8) es documentación de auditoría,
   diseño y decisiones arquitectónicas; **no es implementación ni autorización de
   fase**. Mantiene el modelo BIM espacial 3D como única fuente de verdad, vistas
   2D/3D como derivaciones geométricas editables mediante comandos comunes sobre
@@ -1562,7 +1565,7 @@ compatible con AGP y Compose Compiler.
   formato BIM nativo desde cero (sin migración ni compatibilidad legacy; los
   detalles técnicos internos son propuestas no aprobadas), riesgos y fases
   BIM-0…8.
-- **Estado de decisiones D1–D11 (v1.7):**
+- **Estado de decisiones D1–D11 (v1.8):**
   - **Aprobadas (arquitectura; no Gradle/código):** D1 (modelo BIM espacial 3D
     único, vistas 2D/3D editables sobre el mismo modelo; geometría independiente
     de Android, mm internos y topología compartida), **D2 (congelar y absorber:
@@ -1574,12 +1577,18 @@ compatible con AGP y Compose Compiler.
     offline con guardado atómico, recuperación, backups e integridad; objetos
     paramétricos, parámetros, relaciones y versiones como datos persistentes;
     geometría derivada reconstruible; futura importación legacy independiente;
-    detalles técnicos concretos no aprobados)**, D7 (componentes paramétricos declarativos, seguros
+    detalles técnicos concretos no aprobados)**, **D4 (posición vertical de
+    huecos nativos: `sillHeightMm` relativo a `zBase = level.elevationMm +
+    wall.baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar
+    explícito; datos antiguos sin valor `UNSET`; validación de límites y
+    compatibilidad; conservación de posición relativa y revalidación atómica al
+    cambiar el muro; sin modificaciones geométricas silenciosas; detalles de
+    implementación pendientes)**, D7 (componentes paramétricos declarativos, seguros
     y controlados transaccionalmente por el núcleo BIM), D8 (**Filament** como
     motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9
     (mantener inicialmente `:app` y `:geometry`; justificar
     módulos/dependencias nuevas).
-  - **Pendientes (propuestas no aprobadas):** D4, D5, D6, D10 y D11.
+  - **Pendientes (propuestas no aprobadas):** D5, D6, D10 y D11.
   - **D12** resuelta solo en documentación en v1.1; deuda KDoc de código
     pendiente fuera de alcance.
 - **Formato BIM nativo (D3):** alcance aprobado: formato BIM nativo propio desde
@@ -1611,14 +1620,26 @@ compatible con AGP y Compose Compiler.
   aprobado; OpenGL ES propio no elegido. Versión/licencia/avisos/NDK/JDK/R8/
   16 KB/tamaño APK/CI/rendimiento permanecen pendientes de verificación y
   justificación antes de añadir la dependencia o tocar Gradle.
-- **Precisiones pendientes (v1.4, no aprobadas):** D4 `sillHeightMm` relativo a
-  `zBase` con validación vertical; D5 diagnósticos de desajuste vertical
-  espacio–muros; BIM-7 con dependencias por entregable.
+- **D4 aprobada (verticalidad de huecos, 2026-12-22):** resumen aprobado en el
+  párrafo de arquitectura: `sillHeightMm` relativo a `zBase` incluyendo
+  `baseOffsetMm`, `Defined(0)` en puertas/pasos, alféizar explícito en
+  ventanas, `UNSET` en datos antiguos sin valor, validación de límites y
+  compatibilidad con rechazo atómico, conservación de la posición relativa y
+  revalidación atómica al cambiar el muro, sin modificaciones geométricas
+  silenciosas. **Detalles de implementación propuestos (no aprobados):**
+  representación/DTO/serialización, identificadores y mensajes exactos de
+  diagnóstico, UI guiada, tolerancia literal y pruebas. D4 no inicia
+  implementación.
+- **Precisiones pendientes (no aprobadas):** D5 diagnósticos de desajuste
+  vertical espacio–muros; BIM-7 con dependencias por entregable. Los detalles
+  de implementación de D3/D4 y las decisiones D5/D6/D10/D11 siguen pendientes;
+  D11 incluye la validación vertical del muro como propuesta.
 - Sin cambios de código, dependencias, módulos, configuración ni workflows.
-  Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento.
+  Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento
+  (v1.8 sin revisión independiente nueva; ver §11.8).
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
-- docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.7 (D1/D2/D3/D7/D8/D9 aprobadas; resto pendiente; sin implementar).
+- docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.8 (D1/D2/D3/D4/D7/D8/D9 aprobadas; D5/D6/D10/D11 pendientes; detalles de implementación de D3/D4 pendientes; sin implementar).
 Actualizar ambos cuando corresponda.

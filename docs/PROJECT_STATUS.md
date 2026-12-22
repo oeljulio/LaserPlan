@@ -2,13 +2,15 @@
 
 ## Estado actual
 - **Rama oficial y sincronización:** base verificada antes de esta corrección
-  documental de v1.7 (2026-12-22): `main` =
-  `1354674d6022433766cc853eb1008935007bdd67` (`docs: registrar decisión BIM D3
-  y formato nativo v1.7 [skip ci]`), sincronizada con `origin/main`; ese SHA
-  corresponde a la última publicación, **BIM v1.7** (HEAD actual en Git), con
-  `[skip ci]` (`total_count = 0` de workflows y sin APK); esta corrección
-  documental se publica en el commit posterior con `[skip ci]` (no probado por
-  CI). La implementación de F6.5.1.2 es el commit
+  documental de v1.8 (2026-12-22): `main` =
+  `22978569eec97964d433162f08d5a69239b0cb58` (`docs: separar decisiones y
+  propuestas D3 y actualizar estado v1.7 [skip ci]`), sincronizada con
+  `origin/main`; ese SHA corresponde a la última publicación, **corrección
+  documental de BIM v1.7** (HEAD actual en Git; BIM v1.7 publicada en
+  `1354674d6022433766cc853eb1008935007bdd67`), con `[skip ci]` (`total_count =
+  0` de workflows y sin APK); esta corrección documental de v1.8 (D4 aprobada)
+  se publica en el commit posterior con `[skip ci]` (no probado por CI). La
+  implementación de F6.5.1.2 es el commit
   `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de
   auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. Sin tags ni releases.
   La implementación de F6.5.1.1 es
@@ -44,7 +46,7 @@
   arquitectónica 2D** está actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones
   D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0), el diseño F6.5.1.1 T1–T7 (§8) y el
-  desarrollo de F6.5.1.2 (§9). La **arquitectura BIM v1.7** está en
+  desarrollo de F6.5.1.2 (§9). La **arquitectura BIM v1.8** está en
   `docs/BIM_ARCHITECTURE_V1.md` (documentación y decisiones; sin implementación
   ni modificación de Gradle). **Decisiones aprobadas (2026-12-22):** **D1**
   (modelo BIM espacial 3D como única fuente de verdad; todas las vistas 2D/3D
@@ -57,15 +59,25 @@
   recuperación, backups e integridad; objetos paramétricos, parámetros,
   relaciones y versiones como datos persistentes; geometría derivada
   reconstruible; futura importación legacy independiente; detalles técnicos
-  concretos no aprobados), **D7** (componentes paramétricos declarativos,
+  concretos no aprobados), **D4** (posición vertical de huecos nativos:
+  `sillHeightMm` relativo a la base real del muro `zBase = level.elevationMm +
+  wall.baseOffsetMm` incluyendo `baseOffsetMm`; puertas y pasos con
+  `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor como
+  `UNSET`; validación de límites y compatibilidad con rechazo atómico;
+  conservación de la posición relativa y revalidación atómica al cambiar el
+  muro; sin modificaciones geométricas silenciosas; detalles de implementación
+  pendientes), **D7** (componentes paramétricos declarativos,
   seguros y controlados transaccionalmente por el núcleo BIM), **D8**
   (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no
   aprobado**) y **D9** (mantener inicialmente `:app` y `:geometry`; justificar
   cualquier módulo/dependencia nueva). **Decisiones pendientes (recomendaciones
-  no aprobadas):** D4, D5, D6, D10 y D11. D12 sigue resuelta solo en
+  no aprobadas):** D5, D6, D10 y D11. D12 sigue resuelta solo en
   documentación desde v1.1. **Detalles técnicos propuestos no aprobados en D3:**
   nombre/identificador interno del formato, esquema de campos, serialización,
-  algoritmo de integridad y estrategia concreta de escritura/backups. Son
+  algoritmo de integridad y estrategia concreta de escritura/backups. **Detalles
+  de implementación propuestos no aprobados en D4:** representación/DTO/
+  serialización de la posición vertical, identificadores y mensajes exactos de
+  diagnóstico, UI guiada, tolerancia literal y pruebas. Son
   obligatorios offline, persistencia local, geometría independiente de Android,
   mm internos, topología compartida y seguridad/integridad de los datos; el
   formato nativo no incluye migración legacy. **Principio esencial de BIM de objetos
@@ -185,9 +197,10 @@
 - **Pendientes reales:** F6.5 parcialmente completada (F6.5.1.1/F6.5.1.2
   cerradas; resto congelado por D2); F6.6–F6.9 absorbidas en BIM-5 y
   F6.10–F6.12 en BIM-7 con dependencias granulares (D2 aprobada, sin
-  implementación); arquitectura `docs/BIM_ARCHITECTURE_V1.md` v1.7 con
-  D1/D2/D3/D7/D8/D9 aprobadas y D4/D5/D6/D10/D11 pendientes de aprobación
-  expresa (sin implementación ni cambios de Gradle/código); F5.4 aplazada y
+  implementación); arquitectura `docs/BIM_ARCHITECTURE_V1.md` v1.8 con
+  D1/D2/D3/D4/D7/D8/D9 aprobadas y D5/D6/D10/D11 pendientes de aprobación
+  expresa (sin implementación ni cambios de Gradle/código; detalles de
+  implementación de D3/D4 pendientes); F5.4 aplazada y
   requisitos de una futura Release (firma definitiva, revalidación R8/JTS,
   revisión legal y APK Release firmado con validación física). No hay pendientes
   funcionales de F3, F4, F6.0, F6.1, F6.2, F6.3, F6.4, F6.5.1.1 ni F6.5.1.2.
@@ -199,6 +212,46 @@
 - **Antecedentes:** los detalles técnicos, auditorías, evidencias CI/APK y
   decisiones históricas de F5.0–F5.2.3, F3, F4, RAW_UNION, navegación y fases
   previas se conservan en las secciones fechadas siguientes y en `## Evidencia CI`.
+
+### Documentación D4 — Posición vertical de los huecos (2026-12-22, solo documentación; sin implementación)
+- **Estado:** **decisión arquitectónica D4 aprobada y documentada** en
+  `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.8) y sincronizada en `AGENTS.md`,
+  `docs/PLAN_EDITOR_2D.md` y este documento; **sin implementación, pruebas,
+  cambios de Gradle/dependencias/workflows ni APK**. Base verificada antes de
+  esta corrección documental de v1.8: `main` =
+  `22978569eec97964d433162f08d5a69239b0cb58` (corrección documental de BIM v1.7
+  publicada con `[skip ci]`, `total_count = 0` de workflows y sin APK); esta
+  corrección documental se publica en el commit posterior con `[skip ci]`.
+- **Decisiones aprobadas de D4:** `sillHeightMm` relativo a la base real del
+  muro anfitrión `zBase = level.elevationMm + wall.baseOffsetMm` (incluye
+  `baseOffsetMm`), no al datum del nivel; no se persiste Z absoluta. Puertas y
+  pasos con `Defined(0)` explícito; ventanas con alféizar explícito; datos
+  antiguos sin valor como `UNSET` (sin inventar alféizar, conservando apertura y
+  símbolo 2D, sin sólido/recorte 3D válido de ese hueco hasta definir alféizar y
+  con diagnóstico de posición vertical sin definir). `UNSET` no se admite en
+  huecos nuevos. Validación de límites (`sillHeightMm` finito y `>= 0`,
+  `heightMm > 0`, `sillHeightMm + heightMm <= zTop - zBase` con tolerancia
+  geométrica explícita) y de compatibilidad con rechazo atómico. Conservación de
+  la posición relativa: cambiar `baseOffsetMm` desplaza muro y huecos juntos sin
+  reinterpretar `sillHeightMm`; cambiar altura/extensión/nivel conectado u otra
+  propiedad del rango vertical revalida atómicamente todos los huecos y rechaza
+  el comando completo si alguno deja de encajar. Prohibidas las modificaciones
+  geométricas silenciosas (sin recorte, ajuste, clamp ni alféizar por defecto).
+- **Detalles de implementación propuestos (NO aprobados):** representación
+  concreta y nombres de tipos/campos del modelo, DTO/serialización/versionado
+  del formato nativo (D3), identificadores y mensajes exactos de diagnóstico
+  (los nombres citados `OPENING_VERTICAL_UNSET`/`OPENING_VERTICAL_OUT_OF_WALL`
+  son propuestas), valor literal/constante de la tolerancia, flujo/UI guiada,
+  representación en listados/exportación, mapeo concreto de
+  `HostOpeningRequest` y pruebas concretas. Ninguno de estos detalles forma
+  parte de la decisión aprobada ni debe presentarse como aprobado; se
+  concretarán y aprobarán antes de implementar.
+- **Alcance preservado:** D5/D6/D10/D11 siguen pendientes; D1/D2/D3/D4/D7/D8/D9
+  aprobadas en su alcance arquitectónico; F6.5 parcialmente completada y
+  F6.6–F6.12 absorbidas por D2 sin implementación; sin cambios de código,
+  dependencias, módulos, workflows, tags ni releases. Publicación exclusivamente
+  documental en `main` con `[skip ci]` y verificación posterior de ausencia de
+  workflows/APK.
 
 ### Documentación D3 — Formato BIM nativo y persistencia (2026-12-22, solo documentación; sin implementación)
 - **Estado:** **decisión arquitectónica D3 aprobada y documentada** en
@@ -225,12 +278,13 @@
   exacto de derivados excluidos y pruebas concretas. Ninguno de estos detalles
   forma parte de la decisión aprobada ni debe presentarse como aprobado; se
   decidirán y aprobarán antes de implementar.
-- **Alcance preservado:** D4/D5/D6/D10/D11 siguen pendientes; D1/D2/D3/D7/D8/D9
-  aprobadas en su alcance arquitectónico; F6.5 parcialmente completada y
-  F6.6–F6.12 absorbidas por D2 sin implementación; sin cambios de código,
-  dependencias, módulos, workflows, tags ni releases. Publicación exclusivamente
-  documental en `main` con `[skip ci]` y verificación posterior de ausencia de
-  workflows/APK.
+- **Alcance preservado (en aquel momento):** D4/D5/D6/D10/D11 seguían
+  pendientes; D1/D2/D3/D7/D8/D9 aprobadas en su alcance arquitectónico; F6.5
+  parcialmente completada y F6.6–F6.12 absorbidas por D2 sin implementación; sin
+  cambios de código, dependencias, módulos, workflows, tags ni releases.
+  Publicación exclusivamente documental en `main` con `[skip ci]` y verificación
+  posterior de ausencia de workflows/APK. (D4 se aprobó posteriormente en la
+  corrección documental v1.8.)
 
 ### F6.4 — Edición CAD: selección múltiple, transformar y modificar (2026-12-20, cerrada y validada físicamente)
 
@@ -3557,7 +3611,7 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   hasta superar la puerta de paridad BIM-2. F6.0, F6.1, F6.2, F6.3, F6.4,
   F6.5.1.1 y F6.5.1.2 están completadas y cerradas; F3, F4 y F5.2.3 no están
   pendientes y no se reabren.
-- **Arquitectura BIM v1.7:** `docs/BIM_ARCHITECTURE_V1.md` registra decisiones
+- **Arquitectura BIM v1.8:** `docs/BIM_ARCHITECTURE_V1.md` registra decisiones
   arquitectónicas aprobadas y propuestas pendientes, sin implementación.
   **Aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre
   el mismo modelo; geometría independiente de Android, mm internos, topología
@@ -3569,16 +3623,25 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   atómico, recuperación, backups e integridad; objetos paramétricos, parámetros,
   relaciones y versiones persistentes; geometría derivada reconstruible; futura
   importación legacy independiente; detalles técnicos concretos propuestos y no
-  aprobados)**, D7 (componentes declarativos, seguros y transaccionales por el
-  núcleo BIM), D8 (Filament tras `SpatialRenderer`; SceneView no aprobado) y D9
-  (`:app`/`:geometry`; justificar módulos/dependencias nuevas). **Pendientes:**
-  D4, D5, D6, D10 y D11. Ninguna aprobación autoriza por sí sola cambios de
-  código, dependencias, Gradle, módulos, workflows, tags ni releases; la
-  integración de Filament y cualquier dependencia/módulo nuevo requiere
-  justificación y verificación previas. **Detalles técnicos propuestos no
-  aprobados en D3:** nombre/identificador interno del formato, esquema,
-  serialización, algoritmo de integridad y estrategia concreta de
-  escritura/backups/recuperación.
+  aprobados)**, **D4 (posición vertical de huecos: `sillHeightMm` relativo a
+  `zBase` incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con
+  alféizar explícito; datos antiguos sin valor `UNSET`; validación de límites y
+  compatibilidad; conservación de posición relativa y revalidación atómica al
+  cambiar el muro; sin modificaciones geométricas silenciosas; detalles de
+  implementación propuestos y no aprobados)**, D7 (componentes declarativos,
+  seguros y transaccionales por el núcleo BIM), D8 (Filament tras
+  `SpatialRenderer`; SceneView no aprobado) y D9 (`:app`/`:geometry`; justificar
+  módulos/dependencias nuevas). **Pendientes:** D5, D6, D10 y D11. Ninguna
+  aprobación autoriza por sí sola cambios de código, dependencias, Gradle,
+  módulos, workflows, tags ni releases; la integración de Filament y cualquier
+  dependencia/módulo nuevo requiere justificación y verificación previas.
+  **Detalles técnicos propuestos no aprobados en D3:** nombre/identificador
+  interno del formato, esquema, serialización, algoritmo de integridad y
+  estrategia concreta de escritura/backups/recuperación. **Detalles de
+  implementación propuestos no aprobados en D4:** representación/DTO/
+  serialización, identificadores y mensajes exactos de diagnóstico, UI guiada,
+  tolerancia literal, listados/exportación, mapeo de `HostOpeningRequest` y
+  pruebas.
   **Principio de BIM de objetos paramétricos:** futuras entidades constructivas
   mediante parámetros, restricciones y reglas declarativas; núcleo BIM
   controla/valida; los objetos no modifican directamente la topología.
@@ -3632,6 +3695,6 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
 - CI 49299871956 (commit `5bc6721`, F0): satisfactoria; `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16760021565, 12.686.020 bytes) y descargado para comprobación.
 - CI 49372566366 (commit `46d06ed`, F1): satisfactoria; `:geometry:test` (183), `testDebugUnitTest` (71), `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16800223280, 12.770.121 bytes) y descargado para comprobación.
-- **CI oficial vigente (2026-12-21, `main`, F6.5.1.2):** commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, run `50915316938`, `success`, job `157170151331` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` y subida de artefacto en `success`; artefacto `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`, creado 2026-12-21T22:37:49Z, expiración 2027-01-04T22:37:48Z (metadatos verificados por API; APK no descargado/descomprimido en la actualización documental v1.1). Commit documental `69ee2bf`: run `50916402529` `success`, job `157173823130`, artefacto ID `17488316178`. Commits documentales BIM v1 `6d7014c`, v1.1 `7d8efdf`, v1.2 `c64a9a6`, v1.3 `96e81f4`, v1.4 `9a54034`, v1.5 `b341dcf`, v1.6 `d2da3d9` y v1.7 `1354674` publicados con `[skip ci]`: `total_count = 0` de workflows y sin APK verificado para sus SHA. Las revisiones v1.6/v1.7 mantienen la arquitectura BIM como documentación sin implementación; la corrección documental de v1.7 también usa `[skip ci]`, sin workflow ni APK. **Validación física del usuario confirmada (constancia 2026-12-22); F6.5.1.2 cerrada.**
+- **CI oficial vigente (2026-12-21, `main`, F6.5.1.2):** commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, run `50915316938`, `success`, job `157170151331` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` y subida de artefacto en `success`; artefacto `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`, creado 2026-12-21T22:37:49Z, expiración 2027-01-04T22:37:48Z (metadatos verificados por API; APK no descargado/descomprimido en la actualización documental v1.1). Commit documental `69ee2bf`: run `50916402529` `success`, job `157173823130`, artefacto ID `17488316178`. Commits documentales BIM v1 `6d7014c`, v1.1 `7d8efdf`, v1.2 `c64a9a6`, v1.3 `96e81f4`, v1.4 `9a54034`, v1.5 `b341dcf`, v1.6 `d2da3d9`, v1.7 `1354674` y corrección documental v1.7 `2297856` publicados con `[skip ci]`: `total_count = 0` de workflows y sin APK verificado para sus SHA. Las revisiones v1.6/v1.7 mantienen la arquitectura BIM como documentación sin implementación; la corrección documental de v1.7 y la corrección documental de v1.8 (D4) también usan `[skip ci]`, sin workflow ni APK previsto para su commit. **Validación física del usuario confirmada (constancia 2026-12-22); F6.5.1.2 cerrada.**
 - **CI oficial histórica (2026-12-21, `main`, F6.5.1.1):** commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (documental `cec2521`), run `50859480057`, `success`, job `156977188611` ("Build, tests and APK", 6m22s): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` (`BUILD SUCCESSFUL in 5m 29s`); artefacto `LaserPlan-debug` ID `17463114597`, ZIP 14.235.736 bytes, SHA-256 `0480a00a177e9a211050e87f11206d3ed76d3314f2216d22016e34c18aaf652e`, expiración 2027-01-04T17:41:53Z; APK descargado 14.978.893 bytes, SHA-256 `2b144e281fc4e8d286b9ccbf29f6ebc4beb6e4e8ef956d77d6edf8b7f67a56b3`, firma Android Debug v2 (certificado SHA-256 `85eef5d031f5a269bcc8a6f3ff8d8d5196bed4c710ef19201d67d9e125035b50`), 4 assets `assets/third_party/`. **Validación física del usuario confirmada; F6.5.1.1 cerrada.**
 - **CI oficial histórica (2026-12-20, `main`):** commit `837e2470487fb304c014456cd284545fa37cedf6`, run `50556242401`, `success`, job `155996178757` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`; artefacto `LaserPlan-debug` ID `17337168252`, ZIP 13.954.446 bytes, SHA-256 `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`, expiración 2027-01-03. F6.1 y F6.2 tienen validación física confirmada por el usuario; esta evidencia CI no es validación física.
