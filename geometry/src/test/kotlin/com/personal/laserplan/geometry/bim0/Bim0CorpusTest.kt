@@ -350,10 +350,26 @@ class Bim0CorpusTest {
         )
         assertEquals(
             CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
+            cases.getValue("SRC-04").readiness
+        )
+        assertEquals(
+            CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
+            cases.getValue("SRC-05").readiness
+        )
+        assertEquals(
+            CoverageReadiness.PENDING_CONTRACT,
             cases.getValue("OPN-01").readiness
         )
         assertEquals(
             CoverageReadiness.PENDING_CONTRACT,
+            cases.getValue("OPN-02").readiness
+        )
+        assertEquals(
+            CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
+            cases.getValue("OPN-03").readiness
+        )
+        assertEquals(
+            CoverageReadiness.APPROVED_REQUIREMENT_PENDING_REPRESENTATION,
             cases.getValue("OPN-04").readiness
         )
         assertEquals(
