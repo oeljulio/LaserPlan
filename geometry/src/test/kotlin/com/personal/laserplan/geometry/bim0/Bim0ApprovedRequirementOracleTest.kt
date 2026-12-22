@@ -70,7 +70,7 @@ class Bim0ApprovedRequirementOracleTest {
         fixtures.forEach { fixture ->
             val actualHostBase = BigDecimal(fixture.levelElevationMm)
                 .add(BigDecimal(fixture.baseOffsetMm))
-            val openingBase = actualHostBase.add(BigDecimal(fixture.sill.valueMm))
+            val openingBase = actualHostBase.add(BigDecimal(requireNotNull(fixture.sill.definedValueOrNull())))
             assertEquals(BigDecimal("3150"), actualHostBase)
             assertEquals(actualHostBase, openingBase, fixture.id)
         }
