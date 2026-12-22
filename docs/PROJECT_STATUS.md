@@ -2,15 +2,17 @@
 
 ## Estado actual
 - **Rama oficial y sincronización:** estado vigente verificado antes de esta
-  precisión documental de D11 (2026-12-22): `main` =
-  `524dee7fd651e1e512c55a9b460f285d5198b532` (`docs: aclarar escenas derivadas
-  de solo lectura y vistas editables D10 [skip ci]`), sincronizada con
-  `origin/main`; ese SHA corresponde a la última publicación de la revisión
-  v1.11 (D10 aprobada en `657b34a`; aclaración D10 en `524dee7`; BIM v1.10/D6
-  en `dfe0d28`, ejemplos D6 en `d14bb42`; BIM v1.9/D5 en `4ce3aae`), con
-  `[skip ci]`; esta precisión documental de D11 (propuesta pendiente, sin
-  aprobar) se publica en el commit posterior con `[skip ci]` (no probado por
-  CI). **D1–D10 aprobadas; D11 pendiente con propuesta precisada.**
+  actualización documental KDoc/D12 (2026-12-22): `main` =
+  `745d4d12322a3a89198c25b64d946904bbe739e7` (`docs: precisar propuesta D11 de
+  geometría constructiva 3D [skip ci]`), sincronizada con `origin/main`; ese SHA
+  corresponde a la última publicación (**precisión D11**; antes D10 en `657b34a`
+  y aclaración D10 en `524dee7`), con `[skip ci]` (`total_count = 0` de
+  workflows y sin APK); esta actualización documental (KDoc/D12, sin nueva
+  decisión arquitectónica) se publica en el commit posterior con `[skip ci]`
+  (no probado por CI). **D1–D10 aprobadas; D11 pendiente con propuesta
+  precisada; D12 resuelta documentalmente (no es decisión arquitectónica ni se
+  reabre; deuda KDoc heredada como tarea técnica independiente no bloqueante
+  para BIM).**
   La implementación de F6.5.1.2 es el commit
   `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de
   auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. Sin tags ni releases.
@@ -89,8 +91,12 @@
   y derivaciones por revisión/descarte de obsoletos; migración gradual BIM-2
   2D/BIM-4 3D sin reescritura completa; detalles técnicos pendientes). **Decisiones
   pendientes (recomendaciones no aprobadas):** D11 (propuesta precisada el
-  2026-12-22, sin aprobación expresa). D12 sigue resuelta solo en
-  documentación desde v1.1. **Detalles técnicos propuestos no aprobados en D3:**
+  2026-12-22, sin aprobación expresa). **D12:** resuelta documentalmente en v1.1;
+  no es decisión arquitectónica ni se reabre; la deuda KDoc heredada del código
+  legado es una tarea técnica independiente no bloqueante para BIM. **Norma de
+  ingeniería KDoc (no decisión):** obligatoria en el nuevo código Kotlin BIM
+  (sección «Norma de ingeniería KDoc y estado D12»). **Detalles técnicos
+  propuestos no aprobados en D3:**
   nombre/identificador interno del formato, esquema de campos, serialización,
   algoritmo de integridad y estrategia concreta de escritura/backups. **Detalles
   de implementación propuestos no aprobados en D4:** representación/DTO/
@@ -239,6 +245,11 @@
   requisitos de una futura Release (firma definitiva, revalidación R8/JTS,
   revisión legal y APK Release firmado con validación física). No hay pendientes
   funcionales de F3, F4, F6.0, F6.1, F6.2, F6.3, F6.4, F6.5.1.1 ni F6.5.1.2.
+  **Tarea técnica independiente no bloqueante para BIM:** corregir la deuda KDoc
+  heredada del código legado (p. ej. `PlanDocumentDto` «esquema 4»/`PlanCodec.encode`
+  «esquema v3»); D12 queda resuelta documentalmente y no se reabre como decisión
+  arquitectónica; el KDoc es obligatorio en el nuevo código Kotlin BIM (ver
+  «Norma de ingeniería KDoc y estado D12»).
 - **Métricas de código relevantes (ejecución local diagnóstica F6.5.1.2, no
   oficial):** **871 pruebas estáticas** (`447` en `:geometry` y `424` en
   `:app`), 0 fallos; `:app:lintDebug` sin errores (11 advertencias
@@ -344,6 +355,38 @@
   definidos se mantienen identificados como pendientes; sin cambios de código,
   dependencias, módulos, workflows, tags ni releases y sin cambiar el roadmap
   más allá de aclarar el reparto gradual y la validación de casos en BIM-0.
+
+### Norma de ingeniería KDoc y estado D12 (2026-12-22, solo documentación; sin implementación)
+- **Estado:** **norma de ingeniería/documentación de código, no una decisión
+  arquitectónica**. No modifica D1–D10 (aprobadas), D11 (pendiente con propuesta
+  precisada), D12 (resuelta documentalmente) ni el roadmap; sin cambios de
+  código, dependencias, Gradle, módulos, workflows ni APK. Estado vigente
+  verificado: `main` =
+  `745d4d12322a3a89198c25b64d946904bbe739e7` (`docs: precisar propuesta D11 de
+  geometría constructiva 3D [skip ci]`), sincronizado con `origin/main`; esta
+  actualización documental se publica en el commit posterior con `[skip ci]`.
+- **D12:** queda registrada como resuelta documentalmente (cierre documental de
+  F6.5.1.2 y correcciones de estado, v1.1); no es una decisión arquitectónica
+  ni se reabre. La deuda KDoc heredada del código legado (p. ej.
+  `PlanDocumentDto` «esquema 4», `PlanCodec.encode` «esquema v3») queda
+  identificada como **tarea técnica independiente, no bloqueante para BIM**,
+  fuera de D12 y no ejecutada en esta actualización.
+- **KDoc obligatorio en nuevo código Kotlin BIM:** todo código Kotlin nuevo de
+  la trayectoria BIM debe documentarse con KDoc, especialmente contratos
+  públicos y código de geometría (`:geometry`), operaciones BIM,
+  parametrización, persistencia y transacciones. Debe documentar cuando sea
+  relevante unidades (mm internos y mm²/mm³ si se derivan), coordenadas y
+  sistema de referencia (mundo/niveles/datum), tolerancias (referencia a
+  `GeometryTolerances`/`InteractionTolerances` y semántica del epsilon),
+  invariantes, precondiciones, efectos (mutación, pureza/inmutabilidad,
+  transacción atómica, Undo/Redo, determinismo/orden por ID) y errores,
+  diagnósticos y rechazo/fallback.
+- **Calidad:** el KDoc debe describir el comportamiento real, actualizarse en el
+  mismo cambio que el código y evitar comentarios redundantes o especulativos;
+  no se documenta como implementado lo que siga pendiente de aprobación. El
+  código legado no se reescribe retroactivamente por esta norma. Detalle en
+  `docs/BIM_ARCHITECTURE_V1.md` §0.1.2/§1.2 y `AGENTS.md` sección «Estándar de
+  documentación de código (KDoc) — trayectoria BIM».
 
 ### Documentación D6 — Separación de primitivas gráficas 2D (2026-12-22, solo documentación; sin implementación)
 - **Estado:** **decisión arquitectónica D6 aprobada y documentada** en
@@ -806,7 +849,8 @@
   positivos. Observaciones menores no bloqueantes conservadas como deuda:
   mensaje de estado impreciso al pulsar la opción de bisagra/giro ya
   seleccionada; KDoc obsoleto «esquema v3» en `PlanPersistence.encode`
-  (preexistente); huecos de cobertura (pared vertical en `reverseWall`,
+  (preexistente; deuda KDoc heredada, tarea técnica independiente no bloqueante
+  para BIM); huecos de cobertura (pared vertical en `reverseWall`,
   `splitWall`/`extendWall` con `hinge=START`, recuperación de autosave con
   puerta no-default y riesgo parcial de oráculo correlacionado en
   `DoorConfigTest`); registro documental del dictamen en el commit documental.
@@ -3895,7 +3939,13 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   BIM/fallback no válido para mediciones o cálculos, y límites precisos de
   espacios/losas/cubiertas/escaleras (detalle en la sección «Precisión
   documental D11» y en `docs/BIM_ARCHITECTURE_V1.md` §8.11); sus contratos
-  concretos no definidos permanecen pendientes. D4, D5, D6 y D10 no están
+  concretos no definidos permanecen pendientes. **D12 (no es decisión
+  arquitectónica; resuelta documentalmente en v1.1, no se reabre):** cierre
+  documental de F6.5.1.2 y correcciones de estado; la deuda KDoc heredada
+  (`PlanDocumentDto` «esquema 4»/`PlanCodec.encode` «esquema v3») es una tarea
+  técnica independiente no bloqueante para BIM; KDoc obligatorio en el nuevo
+  código Kotlin BIM (ver §1.2 de BIM y sección «Norma de ingeniería KDoc y
+  estado D12»). D4, D5, D6 y D10 no están
   pendientes de aprobación: están publicadas/aprobadas; solo quedan pendientes
   sus detalles de implementación y la decisión D11.
   **Principio de BIM de objetos paramétricos:** futuras entidades constructivas

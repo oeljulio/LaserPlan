@@ -65,7 +65,7 @@ Funciones previstas:
 - **Extensión vertical de espacios (D5 aprobada, sin implementación):** el espacio dispone de extensión vertical con `LevelHeight` derivada de la altura del nivel (sin persistir una altura artificial) y, opcionalmente, `Unconnected(heightMm)`. La extensión vertical del espacio es independiente de la de sus muros delimitadores; las diferencias se señalan mediante diagnósticos derivados no bloqueantes. El núcleo BIM no aplica ajustes geométricos automáticos (no recorta, estira, desplaza ni asigna alturas automáticamente); el usuario resuelve explícitamente. Los detalles técnicos concretos (representación/DTO/serialización, plano base y fórmulas propuestas, identificadores/mensajes/tolerancia de diagnóstico, invalidez dura, volumen/superficies y convenciones, UI/listados y pruebas) son propuestas no aprobadas.
 - **Separación entre elementos BIM y primitivas gráficas 2D (D6 aprobada, sin implementación):** las primitivas gráficas 2D (por ejemplo, líneas, polilíneas, arcos, círculos, rectángulos, textos, símbolos y anotaciones; ejemplos representativos, no un catálogo cerrado: el conjunto exacto sigue pendiente de aprobación) permanecen separadas de los elementos BIM, con persistencia diferenciada y edición 2D; no generan sólidos 3D, no modifican la topología y no se convierten automáticamente en elementos BIM. Cualquier conversión explícita futura queda fuera de D6 y requerirá contrato propio. Los detalles técnicos concretos (tipo/campos/DTO/serialización de la persistencia diferenciada, p. ej. `DraftingItem` propuesto, tratamiento de estilos/capas, render/selección/leyenda/listados/exportación, mapeo de la futura importación legacy independiente y pruebas) son propuestas no aprobadas.
 - **Sesión única y vistas desacopladas (D10 aprobada, sin implementación):** alternativa 1 frente a ampliar los monolitos actuales o reescribir todo el editor: un único modelo BIM espacial 3D es la fuente de verdad (sin modelos geométricos editables independientes 2D/3D); ambas vistas son editables (planta y 3D crean/modifican los mismos elementos BIM, con edición 3D directa) mediante comandos comunes sobre el modelo BIM central; las escenas y representaciones geométricas derivadas son de solo lectura, los cambios se reflejan al regenerar las vistas desde la nueva revisión y no existe edición directa de las escenas ni sincronización directa entre vistas; edición bidireccional sobre los mismos identificadores, parámetros, relaciones y geometría; comandos comunes y validaciones del núcleo BIM sin modificar directamente la topología constructiva; estados de vista desacoplados (cámara, selección, herramientas y configuración visual propios sin duplicar el modelo); coherencia transaccional (sesión única, escritor serializado, comandos/transacciones, `ChangeSet` para cambios confirmados, Undo/Redo, previsualizaciones temporales, derivaciones identificadas por revisión y descarte de resultados obsoletos); y migración gradual (BIM-2 incorpora sesión documental y edición 2D; BIM-4 incorpora edición 3D; se conserva el editor actual hasta superar la puerta de paridad BIM-2; sin reescritura completa). **Detalles técnicos concretos (APIs/clases, `ChangeSet`/historial, cola/concurrencia, caché/derivación, estados de vista, migración incremental y pruebas) son propuestas no aprobadas.** Decisión arquitectónica: no declara funcionalidades implementadas ni autoriza código, dependencias o Gradle.
-- **Decisiones BIM aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre el mismo modelo; geometría independiente de Android, mm internos, topología compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del legado; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2)**, **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy; identificación de formato y versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; futura importación legacy independiente)**, **D4 (posición vertical de huecos nativos: `sillHeightMm` relativo a `zBase` incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor `UNSET`; validación de límites y compatibilidad por el núcleo BIM, con rechazo de la operación o diagnóstico según el tipo de modificación; conservación de posición relativa y revalidación al cambiar el muro; sin modificaciones geométricas silenciosas; detalles de implementación pendientes)**, **D5 (extensión vertical de espacios: `LevelHeight` derivada, `Unconnected(heightMm)` opcional, independencia vertical entre muros y espacios, diagnósticos no bloqueantes y ausencia de ajustes geométricos automáticos; detalles técnicos pendientes)**, **D6 (separación entre elementos BIM y primitivas gráficas 2D: persistencia diferenciada, edición 2D, sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; detalles técnicos pendientes)**, D7 (componentes paramétricos declarativos, seguros y controlados transaccionalmente por el núcleo BIM, sin scripts ni mutación directa de topología; capacidades cerradas v1 `HOST_ATTACH`/`HOST_OPENING`; piezas derivadas sin duplicar `Wall`/`Opening`; evaluador acotado; límites 4/32/128 propuestos pendientes de validación), D8 (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9 (mantener inicialmente `:app` y `:geometry`; justificar cualquier módulo o dependencia nueva), **D10 (sesión única y vistas desacopladas: modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados sin duplicar el modelo; coherencia transaccional con `ChangeSet`, Undo/Redo, previsualizaciones y derivaciones por revisión; migración gradual BIM-2 2D/BIM-4 3D sin reescritura completa; detalles técnicos pendientes)**. **Pendientes:** D11; D12 resuelta solo en documentación desde v1.1. No se añade ninguna dependencia/módulo ni se modifica Gradle/código por estas aprobaciones; Filament requiere verificación/justificación previa de versión, licencia/avisos, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento.
+- **Decisiones BIM aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre el mismo modelo; geometría independiente de Android, mm internos, topología compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del legado; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2)**, **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy; identificación de formato y versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; futura importación legacy independiente)**, **D4 (posición vertical de huecos nativos: `sillHeightMm` relativo a `zBase` incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor `UNSET`; validación de límites y compatibilidad por el núcleo BIM, con rechazo de la operación o diagnóstico según el tipo de modificación; conservación de posición relativa y revalidación al cambiar el muro; sin modificaciones geométricas silenciosas; detalles de implementación pendientes)**, **D5 (extensión vertical de espacios: `LevelHeight` derivada, `Unconnected(heightMm)` opcional, independencia vertical entre muros y espacios, diagnósticos no bloqueantes y ausencia de ajustes geométricos automáticos; detalles técnicos pendientes)**, **D6 (separación entre elementos BIM y primitivas gráficas 2D: persistencia diferenciada, edición 2D, sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; detalles técnicos pendientes)**, D7 (componentes paramétricos declarativos, seguros y controlados transaccionalmente por el núcleo BIM, sin scripts ni mutación directa de topología; capacidades cerradas v1 `HOST_ATTACH`/`HOST_OPENING`; piezas derivadas sin duplicar `Wall`/`Opening`; evaluador acotado; límites 4/32/128 propuestos pendientes de validación), D8 (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9 (mantener inicialmente `:app` y `:geometry`; justificar cualquier módulo o dependencia nueva), **D10 (sesión única y vistas desacopladas: modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados sin duplicar el modelo; coherencia transaccional con `ChangeSet`, Undo/Redo, previsualizaciones y derivaciones por revisión; migración gradual BIM-2 2D/BIM-4 3D sin reescritura completa; detalles técnicos pendientes)**. **Pendientes:** D11 (propuesta precisada pendiente de aprobación expresa). **D12:** resuelta documentalmente en v1.1; no es decisión arquitectónica ni se reabre; la deuda KDoc heredada del código legado es una tarea técnica independiente no bloqueante para BIM. No se añade ninguna dependencia/módulo ni se modifica Gradle/código por estas aprobaciones; Filament requiere verificación/justificación previa de versión, licencia/avisos, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento.
 - **D11 pendiente (propuesta precisada 2026-12-22, sin aprobación expresa):** alternativa 1 — geometría constructiva propia en Kotlin/JVM y JTS 1.20.0 encapsulado solo para 2D, `Double`, milímetros y tolerancias centralizadas; alcance arquitectónico BIM v1: muros verticales, huecos, espacios, losas, pilares, cubiertas y escaleras paramétricas, con componentes declarativos conforme a D7; implementación gradual BIM-3 (muros verticales, huecos y espacios), BIM-5 (losas, pilares, cubiertas y escaleras) y BIM-6 (componentes declarativos D7); encuentros 3D con bandas Z y perfiles 2D activos (L/T/cruzados/oblicuos, distintas bases y alturas, `baseOffsetMm`, terminaciones y huecos próximos) validados en BIM-0; sólidos cerrados y válidos cuando corresponda, sin degeneraciones ni autointersecciones no admitidas y con volúmenes finitos y positivos; identidad semántica por IDs BIM, nunca índices de malla; fallbacks diagnósticos no válidos para mediciones ni cálculos; límites geométricos precisos para espacios, losas, cubiertas y escaleras (sin «básico» ambiguo). Excluidos de D11/BIM v1: `SolidKernel` abstracto sin consumidor real, OCCT/Manifold, dependencias nativas, B-rep general, booleanas 3D generales, malla libre e interoperabilidad IFC (fuera de D11). D11 sigue pendiente de aprobación expresa; los contratos concretos no definidos se mantienen pendientes en `docs/BIM_ARCHITECTURE_V1.md` §4.3/§4.4/§8.11.
 - El futuro 3D se genera desde el modelo geométrico compartido y se renderiza con **Filament** tras `SpatialRenderer` (SceneView no aprobado).
 - No introducir módulos ni dependencias hasta que exista una necesidad justificada; D9 exige justificación y aprobación antes de crear un módulo o añadir una dependencia.
@@ -571,6 +571,34 @@ Documentar únicamente hechos comprobados.
 Diferenciar implementado, pendiente y verificado.
 No avanzar de fase con defectos importantes.
 
+## Estándar de documentación de código (KDoc) — trayectoria BIM
+- **Norma de ingeniería, no decisión arquitectónica:** el nuevo código Kotlin de
+  la trayectoria BIM debe documentarse con KDoc. Esta norma no crea una nueva
+  decisión `D` ni modifica D1–D10 (aprobadas), D11 (pendiente con propuesta
+  precisada) ni el roadmap.
+- **Alcance obligatorio:** todo código Kotlin nuevo de la trayectoria BIM,
+  especialmente los contratos públicos y el código de geometría (`:geometry`),
+  operaciones BIM, parametrización, persistencia y transacciones. Las
+  modificaciones sustanciales de código BIM existente mantienen y actualizan su
+  KDoc; el código legado no se reescribe retroactivamente por esta norma.
+- **Contenido cuando sea relevante:** propósito y responsabilidad; unidades
+  (milímetros internos y mm²/mm³ si se derivan); coordenadas y sistema de
+  referencia (mundo, niveles y datum); tolerancias (referencia a
+  `GeometryTolerances`/`InteractionTolerances` y semántica del epsilon);
+  invariantes; precondiciones; efectos (mutación, pureza/inmutabilidad,
+  transacción atómica, Undo/Redo, determinismo y orden por ID); errores,
+  diagnósticos y comportamiento de rechazo/fallback.
+- **Sincronización y estilo:** el KDoc debe describir el comportamiento real y
+  actualizarse en el mismo cambio que el código; evitar comentarios redundantes,
+  obvios o especulativos y no documentar como implementado lo que siga pendiente
+  de aprobación.
+- **D12 y deuda heredada:** D12 (cierre documental de F6.5.1.2 y correcciones de
+  estado) queda registrada como resuelta documentalmente; no es una decisión
+  arquitectónica ni se reabre. La deuda KDoc heredada del código legado (p. ej.
+  `PlanDocumentDto` «esquema 4»/`PlanCodec.encode` «esquema v3») es una tarea
+  técnica independiente, no bloqueante para BIM, fuera de D12 y no ejecutada por
+  esta norma.
+
 ## Coordinación, programación y modelos
 
 ### 1. Responsabilidades
@@ -680,14 +708,15 @@ compatible con AGP y Compose Compiler.
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
 ## Estado de fases reconocido (actualizado 2026-12-22)
-- **Estado vigente:** base verificada antes de esta corrección documental de
-  v1.11: `main` = `508bc3c1b9d566cfaed34f4d2557d642423c3e09` (`docs: precisar
-  alcance D7 en nativos, capacidades y evaluador acotado [skip ci]`),
-  sincronizada con `origin/main`; **precisión D7 publicada** con `[skip ci]`
-  (`total_count = 0` de workflows y sin APK para el SHA `508bc3c`; antes se
-  publicaron BIM v1.10/D6 `dfe0d28` y ejemplos D6 `d14bb42`); esta corrección
-  documental de v1.11 (D10 aprobada) se publica en el commit posterior, también
-  con `[skip ci]` (no probado por CI). La
+- **Estado vigente:** base verificada antes de esta actualización documental
+  KDoc/D12 (2026-12-22): `main` =
+  `745d4d12322a3a89198c25b64d946904bbe739e7` (`docs: precisar propuesta D11 de
+  geometría constructiva 3D [skip ci]`), sincronizada con `origin/main`; ese SHA
+  corresponde a la última publicación (**precisión D11**, `[skip ci]`,
+  `total_count = 0` de workflows y sin APK; antes BIM v1.11/D10 en `657b34a` y
+  aclaración D10 en `524dee7`, con `[skip ci]`); esta actualización documental
+  (KDoc/D12, sin nueva decisión) se publica en el commit posterior, también con
+  `[skip ci]` (no probado por CI). La
   implementación de F6.5.1.2 es
   `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de
   auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. F0–F5.2.3 cerradas; F5.4
@@ -719,7 +748,9 @@ compatible con AGP y Compose Compiler.
   documentación, sin implementación ni modificación de Gradle;
   D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas en su alcance arquitectónico, D11
   pendiente con propuesta precisada el 2026-12-22 y sin aprobar; D12 resuelta
-  solo en documentación desde v1.1). No se reabren fases cerradas.
+  documentalmente, no es decisión arquitectónica ni se reabre, y la deuda KDoc
+  heredada es tarea técnica independiente no bloqueante para BIM). No se
+  reabren fases cerradas.
   Evidencia CI oficial de F6.3: run `50651701726` (`success`, commit
   `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de ZIP, SHA-256 y
   expiración en `docs/PROJECT_STATUS.md`. Las secciones fechadas y las
@@ -1545,7 +1576,8 @@ compatible con AGP y Compose Compiler.
   positivos. Se conservan como deuda no bloqueante las observaciones menores:
   mensaje de estado impreciso al pulsar la opción de bisagra/giro ya
   seleccionada; KDoc obsoleto «esquema v3» en `PlanPersistence.encode`
-  (preexistente); huecos de cobertura (pared vertical en `reverseWall`,
+  (preexistente; deuda KDoc heredada, tarea técnica independiente no bloqueante
+  para BIM); huecos de cobertura (pared vertical en `reverseWall`,
   `splitWall`/`extendWall` con `hinge=START`, recuperación de autosave con
   puerta no-default y riesgo parcial de oráculo correlacionado en
   `DoorConfigTest`); y registro documental del dictamen.
@@ -1616,8 +1648,12 @@ compatible con AGP y Compose Compiler.
   - **Pendientes (propuestas no aprobadas):** D11, propuesta precisada el
     2026-12-22 sin aprobación expresa (ver bullet siguiente y
     `docs/BIM_ARCHITECTURE_V1.md` §8.11).
-  - **D12** resuelta solo en documentación en v1.1; deuda KDoc de código
-    pendiente fuera de alcance.
+  - **D12 (no es decisión arquitectónica; resuelta documentalmente en v1.1, no
+    se reabre):** cierre documental de F6.5.1.2 y correcciones de estado; la
+    deuda KDoc heredada del código legado queda identificada como tarea técnica
+    independiente no bloqueante para BIM (fuera de D12). El KDoc es obligatorio
+    en el nuevo código Kotlin BIM conforme a la sección «Estándar de
+    documentación de código (KDoc) — trayectoria BIM».
 - **Formato BIM nativo (D3):** alcance aprobado: formato BIM nativo propio desde
   cero, con identificación de formato y versión y sin migración ni compatibilidad
   con `laserplan-plan` v1–v5; persistencia offline con guardado atómico,
@@ -1759,12 +1795,17 @@ compatible con AGP y Compose Compiler.
   entregable. Los detalles técnicos de D3/D4/D5/D6/D10 y la decisión D11 siguen
   pendientes; D11 incluye la validación vertical y la propuesta precisada de
   geometría constructiva (no aprobada).
+- **KDoc y D12 (norma de ingeniería, no decisión):** KDoc obligatorio en todo
+  código Kotlin nuevo de la trayectoria BIM conforme a la sección «Estándar de
+  documentación de código (KDoc) — trayectoria BIM»; D12 queda registrada como
+  resuelta documentalmente (no se reabre como decisión arquitectónica) y la
+  deuda KDoc heredada es tarea técnica independiente no bloqueante para BIM.
 - Sin cambios de código, dependencias, módulos, configuración ni workflows.
   Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento
-  (v1.11 sin revisión independiente nueva; ver §11.11 y §11.12).
+  (v1.11 sin revisión independiente nueva; ver §11.11, §11.12 y §11.13).
 
 ## Documentación de continuidad
-- AGENTS.md: arquitectura, restricciones y decisiones permanentes.
+- AGENTS.md: arquitectura, restricciones, decisiones permanentes y estándar KDoc para código BIM nuevo.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
-- docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.11 (D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas; D11 pendiente con propuesta precisada no aprobada; detalles técnicos de D3/D4/D5/D6/D10 pendientes; sin implementar).
+- docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.11 (D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas; D11 pendiente con propuesta precisada no aprobada; KDoc obligatorio en código Kotlin BIM nuevo; D12 resuelta documentalmente; deuda KDoc heredada como tarea técnica independiente no bloqueante; detalles técnicos de D3/D4/D5/D6/D10 pendientes; sin implementar).
 Actualizar ambos cuando corresponda.

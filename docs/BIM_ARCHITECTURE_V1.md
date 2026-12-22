@@ -35,6 +35,15 @@
 > abstracto. D11 sigue pendiente de aprobación expresa; no se modifican D1–D10
 > ni código/Gradle/dependencias. Detalle en §0.1.1, §4.1, §4.3, §4.4, §6.2,
 > §8.11, §8.12 y §8.13.
+> **Actualización documental KDoc/D12 (2026-12-22; no es decisión
+> arquitectónica):** se formaliza el **KDoc obligatorio para el nuevo código
+> Kotlin BIM** (unidades, coordenadas, tolerancias, invariantes, precondiciones,
+> efectos y errores relevantes; sincronizado con el comportamiento real) y se
+> aclara que **D12 está resuelta documentalmente**, no es decisión arquitectónica
+> ni se reabre, y que la **deuda KDoc heredada** del código legado es una tarea
+> técnica independiente no bloqueante para BIM. D1–D10 siguen aprobadas y D11
+> pendiente; sin cambios de código/Gradle/dependencias. Detalle en §0.1.2, §1.2,
+> §8.0, §10.4.2 y §11.13.
 > **Decisiones aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D
 > editables sobre el mismo modelo; geometría independiente de Android, mm
 > internos y topología compartida), **D2 (congelar y absorber; F6.5 parcialmente
@@ -69,7 +78,9 @@
 > previsualizaciones y derivaciones por revisión; migración gradual BIM-2 2D y
 > BIM-4 3D sin reescritura completa; detalles técnicos pendientes)**.
 > **Pendientes:** D11 (propuesta precisada, pendiente de aprobación expresa).
-> D12 sigue resuelta solo en documentación desde v1.1. La
+> **D12:** resuelta documentalmente en v1.1; no es decisión arquitectónica ni se
+> reabre; la deuda KDoc heredada del código legado es una tarea técnica
+> independiente no bloqueante para BIM. La
 > aprobación arquitectónica no inicia implementación ni modifica
 > Gradle/código; se preservan offline, persistencia local y la seguridad de los
 > datos (sin cadena de migración legacy en el formato nativo).
@@ -166,6 +177,30 @@ implementación ni cambios de Gradle, dependencias, módulos o workflows:
    3D generales, la malla libre y la interoperabilidad IFC (sujeta a decisión
    aparte). Se respetan D1–D10, D2, D7, D8 y D9. D11 sigue pendiente; esta
    precisión no aprueba la propuesta ni autoriza implementación.
+
+### 0.1.2 Norma de ingeniería KDoc y estado D12 en v1.11 (2026-12-22; no es decisión arquitectónica)
+
+Esta actualización documental formaliza el estándar de KDoc para el nuevo código
+Kotlin BIM y aclara el estado de D12, sin crear una nueva decisión
+arquitectónica, sin modificar D1–D10, D11 (pendiente) ni el roadmap, y sin
+tocar código, Gradle, dependencias, configuración, pruebas ni workflows:
+
+1. **D12:** queda registrada como resuelta documentalmente (cierre documental de
+   F6.5.1.2 y correcciones de estado, v1.1); no es una decisión arquitectónica
+   ni se reabre. La deuda KDoc heredada del código legado (p. ej.
+   `PlanDocumentDto` «esquema 4», `PlanCodec.encode` «esquema v3») se identifica
+   como tarea técnica independiente, no bloqueante para BIM y fuera de D12.
+2. **KDoc obligatorio en código Kotlin BIM nuevo:** aplica a todo código Kotlin
+   nuevo de la trayectoria BIM, especialmente contratos públicos y código de
+   geometría, operaciones BIM, parametrización, persistencia y transacciones
+   (§1.2).
+3. **Contenido y calidad:** documentar cuando sea relevante unidades,
+   coordenadas, tolerancias, invariantes, precondiciones, efectos y errores/
+   diagnósticos; mantener el KDoc sincronizado con el comportamiento real y
+   evitar comentarios redundantes o especulativos.
+4. **Alcance material:** solo documentación; base verificada
+   `main = 745d4d12322a3a89198c25b64d946904bbe739e7`; publicación posterior con
+   `[skip ci]`.
 
 ## 0.2 Cambios de la revisión v1.10 respecto a v1.9
 
@@ -772,8 +807,40 @@ vigentes y no reabre fases cerradas:
   alinea con `508bc3c` (precisión documental D7 publicada) y se integra D10
   aprobada (sesión única y vistas desacopladas; siete acuerdos de coherencia
   transaccional y migración gradual BIM-2/BIM-4 sin reescritura completa;
-  detalles técnicos pendientes), manteniendo pendiente D11; la deuda de KDoc en
-  código no se toca (solo documentación).
+  detalles técnicos pendientes), manteniendo pendiente D11; la deuda KDoc
+  heredada del código legado no se toca (tarea técnica independiente no
+  bloqueante para BIM; solo documentación).
+
+### 1.2 Norma de ingeniería: KDoc obligatorio en el nuevo código Kotlin BIM (no es decisión arquitectónica)
+
+- **Carácter:** norma de ingeniería y documentación de código, no una decisión
+  arquitectónica `D`; no modifica D1–D10 (aprobadas), D11 (pendiente con
+  propuesta precisada), D12 (resuelta documentalmente, no se reabre) ni el
+  roadmap.
+- **Alcance obligatorio:** todo código Kotlin nuevo de la trayectoria BIM debe
+  documentarse con KDoc, especialmente los contratos públicos y el código de
+  geometría (`:geometry`), operaciones BIM, parametrización, persistencia y
+  transacciones. Las modificaciones sustanciales de código BIM existente
+  mantienen y actualizan su KDoc; el código legado no se reescribe
+  retroactivamente por esta norma.
+- **Contenido mínimo cuando sea relevante:** propósito y responsabilidad;
+  unidades (milímetros internos y mm²/mm³ si se derivan); coordenadas y sistema
+  de referencia (mundo, niveles y datum); tolerancias (referencia a
+  `GeometryTolerances`/`InteractionTolerances` y semántica del epsilon);
+  invariantes; precondiciones; efectos (mutación, pureza/inmutabilidad,
+  transacción atómica, Undo/Redo, determinismo y orden por ID); errores,
+  diagnósticos y comportamiento de rechazo/fallback.
+- **Sincronización y estilo:** el KDoc debe describir el comportamiento real y
+  actualizarse en el mismo cambio que el código; evitar comentarios redundantes,
+  obvios o especulativos y no documentar como implementado lo que siga pendiente
+  de aprobación.
+- **D12 y deuda heredada:** D12 queda registrada como resuelta documentalmente y
+  no se reabre como decisión arquitectónica. La deuda KDoc heredada del código
+  legado (p. ej. `PlanDocumentDto` «esquema 4», `PlanCodec.encode` «esquema v3»)
+  es una tarea técnica independiente, no bloqueante para BIM, fuera de D12 y no
+  ejecutada en esta actualización documental.
+- **Alcance material:** esta norma no modifica código, Gradle, dependencias,
+  configuración, pruebas, workflows ni APK; su formalización es documental.
 
 ---
 
@@ -784,6 +851,16 @@ vigentes y no reabre fases cerradas:
 
 Hechos comprobados al preparar esta corrección documental de v1.11 (2026-12-22),
 antes del commit documental posterior:
+
+> **Actualización de estado (2026-12-22, precisiones posteriores):** la última
+> publicación es `main =
+> 745d4d12322a3a89198c25b64d946904bbe739e7` (precisión D11, `[skip ci]`,
+> `total_count = 0` de workflows y sin APK); la tabla siguiente conserva el
+> snapshot histórico con el que se preparó v1.11/D10. D1–D10 están aprobadas,
+> D11 sigue pendiente con propuesta precisada; D12 está resuelta documentalmente
+> y no se reabre como decisión arquitectónica; la deuda KDoc heredada es una
+> tarea técnica independiente no bloqueante para BIM y el KDoc es obligatorio
+> para el nuevo código Kotlin BIM (§1.2).
 
 | Aspecto | Estado real comprobado |
 |---|---|
@@ -815,7 +892,8 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 - `PlanDocumentDto` documenta «versión de esquema 4» aunque
   `PlanPersistence.CURRENT_SCHEMA_VERSION = 5`.
 - `PlanPersistence.encode` tiene KDoc obsoleto «esquema v3» (ya anotado en
-  `AGENTS.md` como deuda menor).
+  `AGENTS.md` como deuda menor; forma parte de la deuda KDoc heredada, tarea
+  técnica independiente no bloqueante para BIM, fuera de D12).
 - La documentación de F6.1 afirma que no se persisten derivados; sin embargo
   `RoomDto` incluye `outline` (contorno derivado), cargado por
   `PlanDtoMapper.fromDto` y validado por `FloorPlan.validatePlan` contra el
@@ -2138,8 +2216,9 @@ Gesto 2D o 3D / propiedades / edición de componente
   y límites de tamaño/profundidad excedidos; se podrían reutilizar utilidades del
   códec actual como implementación, nunca su formato/DTOs legacy. Las KDoc
   obsoletas detectadas (`PlanDocumentDto` «esquema 4»; `PlanCodec.encode`
-  «esquema v3») son deuda documental preexistente del código legado y no
-  afectan al futuro formato nativo.
+  «esquema v3») forman la deuda KDoc heredada del código legado: tarea técnica
+  independiente, no bloqueante para BIM y fuera de D12; no afectan al futuro
+  formato nativo. El KDoc obligatorio (§1.2) aplica al nuevo código Kotlin BIM.
 - **Escritura atómica y concurrencia propuestas:** almacenamiento privado local
   sin red; proyecto autocontenido (con definiciones de componentes embebidas)
   que abra sin la biblioteca local; separación de espacios/bibliotecas legacy y
@@ -2427,14 +2506,15 @@ aprobada establece:
 > **v1.11:** la justificación y consecuencias de D2 están en §8.2, las de D3 en
 > §8.3, las de D4 en §8.4, las de D5 en §8.5, las de D6 en §8.6, las de D10 en
 > §8.10 y la trazabilidad F6→BIM en §8.13. D2/D3/D4/D5/D6/D10 aprobadas no tocan
-> código, Gradle ni dependencias; D11 sigue pendiente y D12 sigue resuelta solo
-> documentalmente desde v1.1.
+> código, Gradle ni dependencias; D11 sigue pendiente y D12 está resuelta
+> documentalmente (no es decisión arquitectónica ni se reabre; deuda KDoc
+> heredada como tarea técnica independiente no bloqueante para BIM).
 
 ### 6.2 Fases propuestas, dependencias y aceptación
 
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
-| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas en su alcance arquitectónico; D11 pendiente, propuesta precisada; D12 resuelta en documentación en v1.1; detalles técnicos de D3/D4/D5/D6/D10 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; **validación numérica y de estabilidad de la política de encuentros 3D con bandas Z y perfiles 2D activos** (encuentros L/T/cruzados/oblicuos, bases y alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos; sin solapes silenciosos, con diagnósticos/fallback y tolerancias propuestas); validación de los límites geométricos/validez de espacios, losas, pilares, cubiertas y escaleras y del subconjunto de operaciones constructivas; validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas en su alcance arquitectónico; D11 pendiente, propuesta precisada; D12 resuelta documentalmente y no reabierta como decisión arquitectónica; detalles técnicos de D3/D4/D5/D6/D10 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; **validación numérica y de estabilidad de la política de encuentros 3D con bandas Z y perfiles 2D activos** (encuentros L/T/cruzados/oblicuos, bases y alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos; sin solapes silenciosos, con diagnósticos/fallback y tolerancias propuestas); validación de los límites geométricos/validez de espacios, losas, pilares, cubiertas y escaleras y del subconjunto de operaciones constructivas; validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
 | **BIM-1** | Núcleo espacial + formato BIM nativo + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; **formato BIM nativo desde cero conforme a D3** (identificación de formato/versión, integridad, validación *fail-closed*, sin migración ni compatibilidad legacy ni importador legacy embebido; nombre/identificador interno, esquema, algoritmo de integridad y estrategia de escritura/backups se decidirán y aprobarán antes de implementar, §4.8.2); proyección 2D de paridad comparada con el motor actual en corpus/fixtures nativos; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | **Sesión documental y edición 2D (D10 aprobada)** con escritor serializado, snapshots inmutables, `ChangeSet`, Undo/Redo, previsualizaciones temporales y derivación con cachés por revisión/descarte de obsoletos; estados de vista desacoplados; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus representativo sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; guardado atómico, recuperación, backups, integridad y autoguardado/multiproyecto con el formato BIM nativo conforme a D3 y a los detalles técnicos que se aprueben; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
 | **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | **Alcance D11 propuesto (pendiente de aprobación): muros verticales, huecos y espacios.** Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` explícito y diagnosticado cuando falte dato), extrusión/partición de muros con huecos y encuentros 3D (bandas Z y perfiles 2D activos validados en BIM-0), sólidos de espacios, representación/proyección, BVH, picking/snapping 3D deterministas, validación de sólidos cerrados/válidos con volumen finito positivo, diagnósticos/fallback (no válidos para mediciones/cálculos), identidad por IDs BIM; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
@@ -2669,8 +2749,10 @@ particular:
 - **D11** mantiene su recomendación como propuesta sujeta a aprobación expresa;
   la propuesta se precisa en §0.1.1 y §8.11 manteniendo la alternativa 1, sin
   aprobarla.
-- **D12** sigue «resuelta en documentación en v1.1» (deuda de KDoc de código
-  pendiente fuera de alcance).
+- **D12** no es una decisión arquitectónica pendiente: queda registrada como
+  resuelta documentalmente en v1.1 y no se reabre. La deuda KDoc heredada del
+  código legado es una tarea técnica independiente, no bloqueante para BIM,
+  fuera de D12 y no ejecutada en esta tarea documental.
 
 | ID | Decisión | Recomendación propuesta | Alternativa / impacto |
 |---|---|---|---|
@@ -2685,13 +2767,15 @@ particular:
 | **D9** (**aprobada**) | Módulos Gradle | **Aprobada:** mantener inicialmente `:geometry` + `:app` con paquetes por subsistema; justificar y aprobar cualquier módulo/dependencia nueva | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
 | **D10** (**aprobada**) | Refactor de sesión/UI y concurrencia | **Aprobada (alternativa 1):** sesión única y vistas desacopladas preparadas para edición 2D/3D y crecimiento BIM; modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados sin duplicar modelo; coherencia transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por revisión y descarte de obsoletos); migración gradual BIM-2 (2D) y BIM-4 (3D) sin reescritura completa. **Detalles técnicos pendientes:** APIs/clases, `ChangeSet`/historial, cola/concurrencia, caché/derivación, estados de vista, migración incremental y pruebas | Ampliar los monolitos actuales o reescribir todo el editor: no elegidos (deuda/riesgo o pérdida de paridad); decisión arquitectónica sin implementación ni autorización de código/Gradle |
 | **D11** (pendiente) | Alcance geométrico 3D v1 | **Propuesta precisada, no aprobada:** alternativa 1 — geometría constructiva propia en Kotlin/JVM y JTS encapsulado para 2D, `Double`, mm y tolerancias centralizadas; muros verticales, huecos con verticalidad relativa a `zBase`, espacios, losas, pilares, cubiertas y escaleras paramétricas con límites precisos; componentes declarativos conforme a D7; gradual BIM-3/BIM-5/BIM-6; encuentros 3D con bandas Z y perfiles 2D activos (L/T/cruzados/oblicuos, distintas bases/alturas, `baseOffsetMm`, terminaciones y huecos próximos; validación BIM-0); sólidos cerrados/válidos con volumen finito positivo, identidad por IDs BIM, fallback no válido para mediciones/cálculos; sin `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni IFC (interoperabilidad IFC fuera de D11) | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer fuera de v1/D11 |
-| **D12** | Cierre documental de F6.5.1.2 y correcciones de estado (**resuelta en documentación en v1.1**) | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. Queda pendiente, si se autoriza código, corregir KDoc de `PlanDocumentDto`/`PlanCodec.encode` | La deuda de KDoc en código no se toca en esta tarea documental |
+| **D12** (**no es decisión arquitectónica; resuelta documentalmente en v1.1, no se reabre**) | Cierre documental de F6.5.1.2 y correcciones de estado | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. La deuda KDoc heredada (`PlanDocumentDto` «esquema 4»/`PlanCodec.encode` «esquema v3») se identifica como tarea técnica independiente no bloqueante para BIM, fuera de D12 y no ejecutada en esta tarea documental | No reabrir D12 como decisión arquitectónica; la deuda KDoc heredada no bloquea BIM ni autoriza código por sí sola |
 
 > **Estado de decisiones (v1.11):** D1, **D2**, **D3**, **D4**, **D5**, **D6**,
 > D7, D8, D9 y **D10** están **aprobadas** en el alcance de §8.0; D11 continúa
 > **pendiente** y su recomendación es una propuesta no aprobada (precisada el
-> 2026-12-22 en §0.1.1/§8.11, sin cambiar su estado). D12 sigue
-> resuelta solo en documentación desde v1.1. La aprobación no inicia
+> 2026-12-22 en §0.1.1/§8.11, sin cambiar su estado). D12 está registrada como
+> resuelta documentalmente en v1.1 (no es decisión arquitectónica ni se reabre);
+> la deuda KDoc heredada del código legado es tarea técnica independiente no
+> bloqueante para BIM. La aprobación no inicia
 > implementación, no modifica el roadmap ni Gradle; D2 aprueba congelar el
 > alcance del modelo heredado y absorber F6.6–F6.9/F6.10–F6.12 en BIM-5/BIM-7
 > manteniendo el editor actual hasta la puerta de paridad BIM-2; D3 aprueba el
@@ -3966,8 +4050,10 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
   (D10 aprobada: sesión única y vistas desacopladas, ambas vistas editables,
   edición bidireccional, comandos comunes, estados desacoplados, coherencia
   transaccional y migración gradual BIM-2/BIM-4 sin reescritura completa;
-  precisión D11 pendiente de aprobación; base `524dee7` publicada y commit
-  documental posterior con `[skip ci]`), sin reescribir los
+  precisión D11 pendiente de aprobación; KDoc obligatorio para el nuevo código
+  Kotlin BIM; D12 resuelta documentalmente y no reabierta; base `745d4d1`
+  publicada (precisión D11) y esta actualización documental en commit posterior
+  con `[skip ci]`), sin reescribir los
   contratos F6; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (mantiene
   su referencia de estado v1.5 sin cambio de contrato gráfico).
 
@@ -4252,6 +4338,29 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 - `docs/PROJECT_STATUS.md`: estado D11 pendiente y sección de precisión D11.
 - `docs/PLAN_EDITOR_2D.md`: referencia a la arquitectura BIM v1.11 con precisión
   D11 pendiente.
+
+### 10.4.2 Norma de ingeniería KDoc y estado D12 en v1.11 (2026-12-22, solo documentación)
+
+- **Base verificada:** `main` =
+  `745d4d12322a3a89198c25b64d946904bbe739e7` (`docs: precisar propuesta D11 de
+  geometría constructiva 3D [skip ci]`), sincronizada con `origin/main`, árbol
+  limpio; worktrees históricos sin tocar.
+- **Alcance:** únicamente documentación; se formaliza el KDoc obligatorio para
+  el nuevo código Kotlin BIM y se aclara D12 sin crear una nueva decisión
+  arquitectónica, sin modificar D1–D10, D11 (pendiente) ni el roadmap, y sin
+  tocar código, Gradle, dependencias, configuración, pruebas, workflows ni APK.
+- `docs/BIM_ARCHITECTURE_V1.md`: actualización de encabezado, §0.1.2, §1.1,
+  §1.2, §2.1, §4.8.2, §6.1, §6.2 (BIM-0), §8.0, §8.13, §10.4.2 y §11.13:
+  KDoc obligatorio en código Kotlin BIM nuevo (contratos públicos, geometría,
+  operaciones BIM, parametrización, persistencia y transacciones; unidades,
+  coordenadas, tolerancias, invariantes, precondiciones, efectos y errores;
+  sincronización con el comportamiento real); D12 registrada como resuelta
+  documentalmente, no decisión arquitectónica y no reabierta; deuda KDoc
+  heredada identificada como tarea técnica independiente no bloqueante para BIM.
+- `AGENTS.md`: sección «Estándar de documentación de código (KDoc) — trayectoria
+  BIM», aclaración D12 y actualización de referencias de estado vigentes.
+- `docs/PROJECT_STATUS.md`: base `745d4d1`, aclaración D12, resumen del estándar
+  KDoc y sección de la actualización documental.
 
 ### 10.5 Archivos modificados en la revisión v1.10 (solo documentación)
 
@@ -4805,6 +4914,18 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   dependencias o Gradle. La comprobación de coherencia documental y Git se
   realizó por el arquitecto responsable; los detalles concretos no definidos
   se mantienen como pendientes.
+
+### 11.13 Nota de la actualización KDoc/D12 (v1.11)
+
+- **Sin nueva revisión independiente.** Esta actualización documental fue
+  solicitada por el usuario; no es una auditoría independiente ni una decisión
+  arquitectónica. Formaliza el KDoc obligatorio para el nuevo código Kotlin BIM
+  (§1.2), registra D12 como resuelta documentalmente y no reabierta como
+  decisión, e identifica la deuda KDoc heredada del código legado como tarea
+  técnica independiente no bloqueante para BIM. D1–D10 siguen aprobadas y D11
+  pendiente con propuesta precisada; no se modifica código, Gradle,
+  dependencias, workflows ni roadmap. La comprobación de coherencia documental y
+  Git la realizó el arquitecto responsable.
 
 ---
 
