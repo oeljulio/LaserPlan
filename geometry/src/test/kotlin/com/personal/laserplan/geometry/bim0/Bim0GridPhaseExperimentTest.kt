@@ -35,7 +35,7 @@ class Bim0GridPhaseExperimentTest {
                 }
                 val reference = OverlayNGRobust.union(documentInputs)
 
-                FRAMES.forEach { frame ->
+                Frame.entries.forEach { frame ->
                     val toFrame = if (frame == Frame.LOCAL) {
                         AffineTransformation.translationInstance(-location.dx, -location.dy)
                     } else {
