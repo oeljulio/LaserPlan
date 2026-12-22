@@ -120,6 +120,49 @@ class Bim0CoordinateConstructionExperimentTest {
         assertEquals(72, observations.size)
     }
 
+    @Test
+    fun preservesExactOracleAcrossReflectionsAndQuarterTurnsAtDocumentOffsets() {
+        val observations = mutableListOf<String>()
+
+        LOCATIONS.forEach { location ->
+            SCENARIOS.forEach { scenario ->
+                ISOMETRIES.forEach { (transformId, transform) ->
+                    val transformed = scenario.toGeometries(BigDecimal.ZERO, BigDecimal.ZERO)
+                        .map { geometry -> transform.transform(geometry) }
+                    val documentGeometries = transformed.map { geometry ->
+                        translate(geometry, location.dx.toDouble(), location.dy.toDouble())
+                    }
+                    val result = evaluate(documentGeometries)
+                    val oracle = scenario.exactResult()
+                    val holes = countHoles(result)
+                    val areaError = abs(result.area - oracle.area.toDouble())
+                    val observation = "g0.1-isometry location=${location.id} scenario=${scenario.id} " +
+                        "transform=$transformId valid=${result.isValid} areaMm2=${result.area} " +
+                        "areaErrorMm2=$areaError components=${result.numGeometries} holes=$holes"
+                    observations += observation
+
+                    assertTrue(result.isValid, observation)
+                    assertEquals(
+                        oracle.area.toDouble(), result.area, AREA_ARITHMETIC_EPSILON,
+                        "${location.id}/${scenario.id}/$transformId: exact decimal area oracle"
+                    )
+                    assertEquals(
+                        oracle.components, result.numGeometries,
+                        "${location.id}/${scenario.id}/$transformId: component oracle"
+                    )
+                    assertEquals(
+                        oracle.holes, holes,
+                        "${location.id}/${scenario.id}/$transformId: hole oracle"
+                    )
+                }
+            }
+        }
+
+        observations.forEach(::println)
+        // 5 exact fixtures × 2 fractional document offsets × 3 isometries.
+        assertEquals(30, observations.size)
+    }
+
     private fun permutations(rectangles: List<Rectangle>): List<List<Rectangle>> =
         if (rectangles.isEmpty()) {
             listOf(emptyList())
