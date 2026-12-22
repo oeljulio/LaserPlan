@@ -77,8 +77,10 @@ class Bim0CorpusTest {
     fun approvedDomainBoundariesAreDeclaredExactly() {
         assertEquals("2000000", fixture("DOM-01").expectedSpanXmm)
         assertEquals("2000000", fixture("DOM-01").expectedSpanYmm)
-        assertEquals("-2000000", fixture("DOM-02").points.first().xMm)
-        assertEquals("2000000", fixture("DOM-02").points.last().xMm)
+        assertEquals("-2000000", fixture("DOM-02A").points.single().xMm)
+        assertEquals("2000000", fixture("DOM-02B").points.single().xMm)
+        assertEquals("0", fixture("DOM-02A").expectedSpanXmm)
+        assertEquals("0", fixture("DOM-02B").expectedSpanXmm)
         assertEquals("-100000", fixture("DOM-03").points.first().zMm)
         assertEquals("500000", fixture("DOM-03").points.last().zMm)
         assertEquals("600000", fixture("DOM-04").expectedSpanZmm)
