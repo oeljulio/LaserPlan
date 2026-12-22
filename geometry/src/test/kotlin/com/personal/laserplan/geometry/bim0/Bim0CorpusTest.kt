@@ -55,6 +55,21 @@ class Bim0CorpusTest {
         }
     }
 
+    /** Checks all declared point-order variants against the same analytical bounds. */
+    @Test
+    fun pointOrderPermutationsPreserveAnalyticalBounds() {
+        val fixture = fixture("NUM-06")
+        val expected = axisSpans(fixture.points)
+        assertTrue(fixture.pointOrderVariants.isNotEmpty())
+
+        fixture.pointOrderVariants.forEach { order ->
+            assertEquals(fixture.points.indices.toSet(), order.toSet())
+            assertEquals(fixture.points.size, order.size)
+            assertEquals(expected, axisSpans(order.map { fixture.points[it] }))
+        }
+    }
+
+    /** Ensures finite fixture coordinates retain their exact decimal declarations. */
     @Test
     fun finiteCoordinateDeclarationsAreExactDecimals() {
         Bim0Corpus.fixtures.flatMap { it.points }.forEach { point ->
@@ -154,6 +169,6 @@ class Bim0CorpusTest {
     }
 
     private companion object {
-        val FIXTURE_ID = Regex("(NUM|DOM|META)-[0-9]{2}")
+        val FIXTURE_ID = Regex("(NUM|META)-[0-9]{2}|DOM-[0-9]{2}[A-Z]?")
     }
 }
