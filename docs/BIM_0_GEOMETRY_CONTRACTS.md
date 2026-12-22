@@ -742,6 +742,11 @@ antes de poder marcarse APROBADO para esa garantía.
 
 ## 7. G0.6 — Separación de geometría, persistencia y Filament
 
+G0.6 es una frontera arquitectónica transversal desde el inicio de BIM-0:
+condiciona el diseño de fixtures, derivaciones, identidad/procedencia,
+validación y transacciones de G0.1–G0.5. No es una etapa que deba posponerse
+hasta terminar los contratos geométricos.
+
 | Responsabilidad | Propietario |
 |---|---|
 | Elementos, parámetros, relaciones e IDs | Núcleo/modelo BIM |
@@ -787,9 +792,23 @@ licencia y mediciones de Filament en Android.
 - Están aprobadas las decisiones de §1.1 y el dominio cuantitativo de §2.6,
   además de D1–D11.
 - El diseño del corpus y sus criterios son especificación documental; no
-  constituyen ejecución, resultados experimentales ni conformidad demostrada.
+  constituyen por sí mismos ejecución, resultados experimentales ni conformidad
+  demostrada.
+- En la rama aislada `bim-0/corpus-harness`, el PR draft #1 mantiene únicamente
+  dos archivos Kotlin de pruebas/fixtures. El inventario incluye 28 escenarios
+  declarativos JOIN/SRC/OPN/VAL/META pendientes de contratos o representación;
+  no son fixtures geométricos ejecutables ni pruebas del motor.
+- El HEAD `9438ea8dd2e9f9ccd34ac7b0380d09d16e9f7882` fue verificado por GitHub
+  Actions run `51097615498` (`success`): tests unitarios, lint, build Debug y
+  carga del artefacto `LaserPlan-debug` completados. Artefacto ID `17563916782`,
+  14.250.281 bytes, digest
+  `sha256:0a2530d63d554736c86a208baa4cdec98158ec0a1e56816988136859f47197fc`.
+  Esta CI valida el harness y el estado de compilación del proyecto en esa
+  rama; no ejecuta ni demuestra conformidad de un motor BIM geométrico, que aún
+  no está implementado.
 - Los demás contratos técnicos siguen siendo propuestas, no decisiones
-  aprobadas por inferencia.
-- No se ha modificado código, Gradle, dependencias, módulos ni workflows.
-- No se han ejecutado pruebas, compilaciones, benchmarks ni validaciones físicas.
+  aprobadas por inferencia. Las precisiones de este documento tampoco equivalen
+  a aprobación de G0.1–G0.6.
+- La publicación de esta especificación es documental. No se han modificado
+  código de producción, Gradle, dependencias, módulos ni workflows.
 - Esta especificación no autoriza implementación ni cierre de BIM-0.
