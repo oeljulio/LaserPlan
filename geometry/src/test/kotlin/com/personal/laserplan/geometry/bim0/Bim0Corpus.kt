@@ -46,6 +46,31 @@ internal object Bim0Corpus {
             rationale = "A 1 mm detail close to the positive local-coordinate boundary."
         ),
         Bim0Fixture(
+            id = "NUM-04",
+            family = FixtureFamily.NUMERIC,
+            operation = "scale-sweep",
+            points = listOf(
+                FixturePoint3Mm("0", "0", "0"),
+                FixturePoint3Mm("10", "0", "0"),
+                FixturePoint3Mm("10", "5", "0"),
+                FixturePoint3Mm("0", "5", "0")
+            ),
+            scaleFactors = listOf("0.1", "1", "1000"),
+            expectedSpanXmm = "10",
+            expectedSpanYmm = "5",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.ACCEPT,
+            rationale = "Analytically equivalent rectangles at small, unit and large scales."
+        ),
+        Bim0Fixture(
+            id = "NUM-05",
+            family = FixtureFamily.NUMERIC,
+            operation = "minimum-feature-threshold-sweep",
+            scalarInputs = listOf("0.999999", "1", "1.000001"),
+            expectedDisposition = ExpectedDisposition.REQUIRES_CATEGORY_CONTRACT,
+            rationale = "Values around the 1 mm target require an explicit operation/category support contract."
+        ),
+        Bim0Fixture(
             id = "NUM-06",
             family = FixtureFamily.NUMERIC,
             operation = "input-permutation",
@@ -206,6 +231,50 @@ internal object Bim0Corpus {
             rationale = "Out-of-domain coordinates are rejected without clipping."
         ),
         Bim0Fixture(
+            id = "DOM-14",
+            family = FixtureFamily.DOMAIN,
+            operation = "negative-local-coordinate-outside-domain",
+            points = listOf(FixturePoint3Mm("-2000000.1", "0", "0")),
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "A negative local coordinate immediately outside the approved boundary is rejected without clipping."
+        ),
+        Bim0Fixture(
+            id = "DOM-15",
+            family = FixtureFamily.DOMAIN,
+            operation = "horizontal-project-extent-outside-domain",
+            points = listOf(
+                FixturePoint3Mm("0", "0", "0"),
+                FixturePoint3Mm("2000000.1", "0", "0")
+            ),
+            expectedSpanXmm = "2000000.1",
+            expectedSpanYmm = "0",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "Project extent is tested independently from local coordinate position."
+        ),
+        Bim0Fixture(
+            id = "DOM-16A",
+            family = FixtureFamily.DOMAIN,
+            operation = "lower-elevation-outside-domain",
+            points = listOf(FixturePoint3Mm("0", "0", "-100000.1")),
+            expectedSpanXmm = "0",
+            expectedSpanYmm = "0",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "A Z coordinate immediately below the approved lower boundary is rejected."
+        ),
+        Bim0Fixture(
+            id = "DOM-16B",
+            family = FixtureFamily.DOMAIN,
+            operation = "upper-elevation-outside-domain",
+            points = listOf(FixturePoint3Mm("0", "0", "500000.1")),
+            expectedSpanXmm = "0",
+            expectedSpanYmm = "0",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "A Z coordinate immediately above the approved upper boundary is rejected."
+        ),
+        Bim0Fixture(
             id = "DOM-12",
             family = FixtureFamily.DOMAIN,
             operation = "boundary-coordinate-and-minimum-feature",
@@ -257,6 +326,7 @@ internal data class Bim0Fixture(
     val operation: String,
     val points: List<FixturePoint3Mm> = emptyList(),
     val scalarInputs: List<String> = emptyList(),
+    val scaleFactors: List<String> = emptyList(),
     val pointOrderVariants: List<List<Int>> = emptyList(),
     val expectedSpanXmm: String? = null,
     val expectedSpanYmm: String? = null,
