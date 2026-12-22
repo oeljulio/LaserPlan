@@ -3965,33 +3965,26 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
 ### 8.11.1 Contratos técnicos BIM-0 — geometría y validación
 
 La especificación verificable de G0.1–G0.6 se mantiene en
-docs/BIM_0_GEOMETRY_CONTRACTS.md. **Decisiones aprobadas para BIM-0:**
-procedencia compartida por conjunto exacto de wallId contribuyentes y
-determinación experimental de tolerancias mediante corpus reproducible. El
-documento separa esas decisiones de las propuestas técnicas que aún requieren
-validación; no fija umbrales numéricos, modelo de precisión JTS, estructuras de
-datos, presupuestos de rendimiento ni APIs no demostrados.
+docs/BIM_0_GEOMETRY_CONTRACTS.md. **Decisiones aprobadas para BIM-0:** procedencia compartida por conjunto
+exacto de wallId contribuyentes; dominio cuantitativo de producto v1 aprobado
+expresamente el 22/12/2026 según docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6; y
+determinación experimental de tolerancias mediante corpus reproducible. La
+aprobación del dominio no aprueba umbrales de tolerancia, modelo de precisión
+JTS, estructuras de datos, presupuestos de rendimiento ni APIs no demostrados.
 
-**Dominio numérico de producto v1 (alcance aprobado el 22/12/2026):**
+**Dominio numérico de producto v1 (alcance y cifras aprobados el 22/12/2026):**
 edificación residencial y comercial, incluidos edificios de varias plantas;
-infraestructura territorial y GIS quedan fuera de v1. Este acuerdo delimita el
-dominio que debe cubrir BIM-0, pero no aprueba cifras. Los límites de
-coordenadas XYZ, extensión total del proyecto, dimensiones por elemento,
-rasgos geométricos mínimos garantizados, dominio vertical y resolución de
-entrada permanecen pendientes de propuesta cuantitativa y validación. La
-especificación separa explícitamente límites de producto, precisión numérica,
-tolerancias geométricas por operación y resolución de entrada. No se
-transfieren automáticamente defaults ni tolerancias heredados; véase
-docs/BIM_0_GEOMETRY_CONTRACTS.md §2.5.
-
-**Propuesta cuantitativa inicial del dominio (no aprobada):** para evaluación
-se estudia un sobre local X/Y de ±2.000.000 mm, extensión horizontal de hasta
-2.000.000 mm por eje, cotas Z entre -100.000 y +500.000 mm, rasgo mínimo
-objetivo de 1 mm y entrada manual habitual de 1 mm con décimas explícitas de
-0,1 mm. Son hipótesis sujetas a corpus y aprobación; no límites contractuales,
-tolerancias ni requisitos de exactitud. Los rangos específicos por categoría,
-la precisión numérica y las tolerancias permanecen abiertos. Detalle y
-condiciones de validación en docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6.
+infraestructura territorial y GIS quedan fuera de v1. Se aprueban los límites
+y objetivos cuantitativos de docs/BIM_0_GEOMETRY_CONTRACTS.md §2.6: extensión
+horizontal de hasta 2.000.000 mm por eje; coordenadas X/Y del marco local entre
+-2.000.000 y +2.000.000 mm; elevación Z entre -100.000 y +500.000 mm;
+extensión vertical total de hasta 600.000 mm; dimensión lineal positiva desde
+1 mm; rasgo geométrico objetivo de 1 mm en operaciones/categorías que declaren
+soporte; entrada manual habitual de 1 mm con valor explícito de 0,1 mm; y
+conservación del valor/resolución suministrados por importación o BLE. Se
+separan límites de producto, precisión numérica, tolerancias geométricas y
+resolución de entrada. La aprobación no demuestra conformidad de algoritmos ni
+aprueba tolerancias o precisión/rejilla JTS. Véase §2.5–§2.6 del contrato BIM-0.
 
 La matriz define pruebas y resultados esperados, pero no afirma que estén
 implementados o ejecutados. BIM-0 solo podrá cerrarse tras validar los contratos,
