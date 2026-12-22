@@ -837,6 +837,12 @@ licencia y mediciones de Filament en Android.
 
 ## 9. Estado y límites
 
+El diseño técnico integrado de estos contratos se desarrolla en
+`docs/BIM_0_TECHNICAL_DESIGN.md`. Ese documento concreta propuestas de
+arquitectura y flujo, pero no eleva a aprobados los detalles pendientes de
+G0.1–G0.5 ni autoriza implementación.
+
+
 - Están aprobadas las decisiones de §1.1 y el dominio cuantitativo de §2.6,
   además de D1–D11.
 - El diseño del corpus y sus criterios son especificación documental; no
