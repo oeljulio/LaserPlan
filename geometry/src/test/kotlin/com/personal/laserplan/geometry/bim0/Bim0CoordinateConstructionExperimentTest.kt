@@ -367,6 +367,12 @@ class Bim0CoordinateConstructionExperimentTest {
         const val AREA_ARITHMETIC_EPSILON = 1.0e-8
         fun d(value: String) = BigDecimal(value)
 
+        val ISOMETRIES = listOf(
+            "REFLECT_X" to AffineTransformation(-1.0, 0.0, 0.0, 0.0, 1.0, 0.0),
+            "REFLECT_Y" to AffineTransformation(1.0, 0.0, 0.0, 0.0, -1.0, 0.0),
+            "ROTATE_90" to AffineTransformation(0.0, -1.0, 0.0, 1.0, 0.0, 0.0)
+        )
+
         val LOCATIONS = listOf(
             Location("FRACTIONAL_POSITIVE", d("1999990.37"), d("-999990.29")),
             Location("FRACTIONAL_NEGATIVE", d("-1999990.37"), d("999990.29"))
