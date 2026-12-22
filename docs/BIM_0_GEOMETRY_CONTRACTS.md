@@ -32,11 +32,11 @@ del dominio cuantitativo de §2.6 no cierra BIM-0 ni aprueba tolerancias,
 precisión/rejilla JTS, rangos semánticos por categoría, estructuras de datos,
 APIs, fórmulas internas o presupuestos de rendimiento.
 
-### 1.3 Invariantes transversales propuestos — pendientes de aprobación
+### 1.3 Invariantes transversales — aprobados expresamente (2026-12-22)
 
-Estos invariantes conectan G0.1–G0.6. Se proponen como condiciones comunes del
-contrato BIM-0; no se consideran aprobados por aparecer aquí ni autorizan
-implementación.
+Estos invariantes conectan G0.1–G0.6 y quedan aprobados expresamente por el
+usuario el 22/12/2026. Su aprobación fija principios arquitectónicos, no APIs,
+algoritmos completos ni autorización de implementación.
 
 - **Determinismo de derivaciones:** para la misma revisión inmutable del
   documento BIM, versión de reglas, algoritmo y configuración de precisión, la
@@ -49,8 +49,9 @@ implementación.
   por ese comando; confirma todo atómicamente solo si la revisión de origen
   sigue vigente. Si cambió, el resultado se descarta o recalcula; nunca se
   confirma una operación calculada sobre una revisión obsoleta ni se dejan
-  cambios parciales. La política exacta de precondiciones por comando sigue
-  pendiente del contrato de operaciones BIM.
+  cambios parciales. No se exige reconstruir todas las derivaciones para cada
+  comando: sus precondiciones geométricas se limitarán a las derivaciones que
+  realmente consume. La matriz comando × derivaciones requeridas queda pendiente.
 - **Modelo semántico y geometría física:** elementos, parámetros, relaciones
   e IDs BIM son la fuente de verdad. Una derivación puede combinar varios
   elementos en una región física única sin crear elementos BIM propietarios
@@ -62,6 +63,14 @@ implementación.
   derivación vigente.
 
 ## 2. G0.1 — Contrato numérico
+
+**Estado (2026-12-22): aprobado parcialmente.** Quedan aprobados los principios
+normativos de §2.1: milímetros, `Double` de cálculo conforme a D11, rechazo de
+valores no finitos, ausencia de redondeo geométrico silencioso, conectividad por
+IDs/relaciones explícitas y tolerancias separadas por finalidad. No quedan
+aprobadas la estrategia de precisión JTS, el ámbito de rejilla, el uso de marcos
+locales de cálculo ni la representación/persistencia del valor decimal de
+origen. Estos puntos requieren diseño y evidencia experimental.
 
 ### 2.1 Invariantes propuestos
 
@@ -513,6 +522,15 @@ Cualquier cambio del dominio requiere nueva aprobación expresa.
 
 ## 3. G0.2 — Encuentros 3D por bandas Z
 
+**Estado (2026-12-22): aprobado parcialmente como dirección arquitectónica.**
+Quedan aprobados la conectividad basada en topología explícita, el enfoque de
+bandas Z y el uso de perfiles 2D con JTS encapsulado para el primer ámbito de
+muros y huecos, sin booleanas 3D generales. La secuencia de §3.1 no constituye
+un algoritmo aprobado: siguen pendientes la pertenencia exacta en límites de
+banda, continuidad entre bandas, interacción con huecos en fronteras,
+terminaciones, interfaces y reglas de conflicto. No implementar esa secuencia
+como contrato cerrado hasta resolver estos puntos.
+
 ### 3.1 Secuencia algorítmica propuesta
 
 1. Validar parámetros, coordenadas y referencias.
@@ -561,6 +579,13 @@ corregirán silenciosamente.
 
 ## 4. G0.3 — Identidad y procedencia compartida
 
+**Estado (2026-12-22): núcleo aprobado; representación pendiente.** El contrato
+de contribución exacta por `wallId` y partición física única ya estaba aprobado
+y queda ratificado. También queda aprobada la separación conceptual entre
+contribución al interior, delimitación de frontera y frontera compartida. La
+estructura de datos, identidad estable de regiones y relaciones de frontera
+compartida siguen pendientes de diseño.
+
 ### 4.1 Contrato aprobado
 
 Cada región derivada conserva el conjunto exacto de wallId que contribuye
@@ -596,6 +621,14 @@ pendientes. La política de reparto de mediciones continúa fuera de este
 contrato.
 
 ## 5. G0.4 — Validez, diagnósticos y fallback
+
+**Estado (2026-12-22): aprobado parcialmente.** Quedan aprobados los principios
+de que la validez pertenece a cada derivación y revisión, que los requisitos
+dependen del comando consumidor, que una representación degradada es solo
+diagnóstica y no se usa para mediciones/cálculos que exijan geometría válida,
+y que no se corrigen silenciosamente parámetros ni topología. La taxonomía
+final de estados, transiciones, diagnósticos y matriz comando × derivaciones
+siguen pendientes de validación mediante el corpus.
 
 ### 5.1 Validación propuesta
 
@@ -642,6 +675,13 @@ de operaciones BIM; no se impone rechazo universal para cualquier fallo de
 visualización.
 
 ## 6. G0.5 — Corpus y matriz de aceptación
+
+**Estado (2026-12-22): aprobado parcialmente.** Quedan aprobados los niveles
+de madurez y evidencia del corpus (declarado, materializado, ejecutado,
+oráculo verificado y aprobado), así como la obligación de identificar versión
+de reglas, algoritmo, configuración y evidencia reproducible. Los umbrales
+cuantitativos, tolerancias, oráculos concretos y criterios finales por familia
+siguen pendientes de resultados experimentales y revisión.
 
 Cada fixture tendrá ID estable, entrada mínima, revisión/versión de reglas,
 resultado esperado, invariantes, tolerancias aplicables, diagnósticos permitidos
@@ -742,6 +782,13 @@ antes de poder marcarse APROBADO para esa garantía.
 
 ## 7. G0.6 — Separación de geometría, persistencia y Filament
 
+**Estado (2026-12-22): aprobado.** Se ratifica esta frontera como principio
+arquitectónico transversal: modelo BIM, motor geométrico Kotlin/JVM,
+persistencia offline y adaptador Filament detrás de `SpatialRenderer` son
+responsabilidades separadas. Filament no es fuente de verdad ni requisito para
+abrir, validar o guardar documentos. La aprobación no autoriza incorporar o
+actualizar dependencias ni implementar el adaptador.
+
 G0.6 es una frontera arquitectónica transversal desde el inicio de BIM-0:
 condiciona el diseño de fixtures, derivaciones, identidad/procedencia,
 validación y transacciones de G0.1–G0.5. No es una etapa que deba posponerse
@@ -772,12 +819,13 @@ incorporación requiere justificación y autorización separadas conforme D9.
 
 ## 8. Puerta de cierre BIM-0
 
-BIM-0 no se cierra por redactar este documento. Requiere revisar y aprobar los
-contratos G0.1–G0.6 aún propuestos; versionar y ejecutar el corpus, incluida
-cobertura DOM-01–DOM-13; respaldar tolerancias con resultados experimentales;
-validar encuentros/procedencia; obtener resultados reproducibles de
-validez/fallback/transacciones; documentar Filament/persistencia; registrar
-riesgos y aportar evidencia de pruebas ejecutadas en la fase autorizada.
+BIM-0 no se cierra por aprobar sus principios arquitectónicos ni por redactar
+este documento. Requiere cerrar los detalles técnicos pendientes de G0.1–G0.5,
+versionar y ejecutar el corpus, incluida cobertura DOM-01–DOM-13; respaldar
+tolerancias con resultados experimentales; validar encuentros/procedencia;
+obtener resultados reproducibles de validez/fallback/transacciones;
+documentar la viabilidad de Filament/persistencia; registrar riesgos y aportar
+evidencia de pruebas ejecutadas en la fase autorizada.
 
 ### 8.1 Pendientes explícitos
 
@@ -806,9 +854,13 @@ licencia y mediciones de Filament en Android.
   Esta CI valida el harness y el estado de compilación del proyecto en esa
   rama; no ejecuta ni demuestra conformidad de un motor BIM geométrico, que aún
   no está implementado.
-- Los demás contratos técnicos siguen siendo propuestas, no decisiones
-  aprobadas por inferencia. Las precisiones de este documento tampoco equivalen
-  a aprobación de G0.1–G0.6.
+- Decisión expresa del usuario (2026-12-22): G0.6 aprobado; núcleo de G0.3
+  ratificado; G0.1, G0.4 y G0.5 aprobados parcialmente según los alcances
+  indicados en sus secciones; G0.2 aprobado solo como dirección arquitectónica,
+  no como algoritmo completo. Los invariantes transversales de §1.3 quedan
+  aprobados. Los detalles pendientes no se consideran aprobados por inferencia.
 - La publicación de esta especificación es documental. No se han modificado
   código de producción, Gradle, dependencias, módulos ni workflows.
-- Esta especificación no autoriza implementación ni cierre de BIM-0.
+- Esta especificación registra decisiones arquitectónicas y no autoriza por sí
+  misma implementación de geometría de producción, cambios de Gradle,
+  dependencias, módulos o workflows. BIM-0 continúa abierta.
