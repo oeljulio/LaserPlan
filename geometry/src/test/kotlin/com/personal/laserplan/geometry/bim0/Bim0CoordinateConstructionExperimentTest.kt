@@ -173,7 +173,7 @@ class Bim0CoordinateConstructionExperimentTest {
         assertTrue(lineResult.isValid, "edge-tangent intersection must be valid")
         assertEquals(1, lineResult.dimension, "edge tangency must preserve a line result")
         assertEquals(0.0, lineResult.area, AREA_ARITHMETIC_EPSILON)
-        assertEquals(1.0, lineResult.length, AREA_ARITHMETRIC_EPSILON)
+        assertEquals(1.0, lineResult.length, AREA_ARITHMETIC_EPSILON)
         assertEquals(1.0, lineResult.getCoordinate().x, AREA_ARITHMETIC_EPSILON)
         assertEquals(1.0, lineResult.getCoordinate().y, AREA_ARITHMETIC_EPSILON)
 
