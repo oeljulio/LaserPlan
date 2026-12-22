@@ -1,5 +1,15 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
+> **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
+> conserva el diagnóstico y el historial del editor heredado, pero no establece
+> una obligación de mantenerlo durante BIM. La construcción del nuevo núcleo
+> BIM y de su vista 2D se valida por sus propios contratos; no se exige paridad
+> funcional con F0–F6.5.1.2 ni feature flag del editor antiguo. El editor legado
+> puede retirarse o sustituirse cuando deje de ser necesario; solo se conserva
+> temporalmente una parte por necesidad técnica u operativa demostrable. No se
+> mantienen dos modelos editables. Las menciones posteriores a la retención del
+> editor hasta paridad describen decisiones históricas y quedan supersedidas.
+>
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes de esta corrección
 > documental de v1.11: `main` =
@@ -31,8 +41,7 @@
 > completada (F6.5.1.1/F6.5.1.2 cerradas y no reabiertas; resto no implementado
 > y congelado en el legado); se detienen nuevas funcionalidades del modelo
 > heredado; F6.6–F6.9 se absorben en BIM-5 y F6.10–F6.12 en BIM-7 con
-> dependencias granulares; el editor actual se mantiene hasta superar la puerta
-> de paridad BIM-2.
+> dependencias granulares; el editor heredado es opcional y temporal; no existe puerta de paridad BIM-2.
 > **D3 aprobada (formato BIM nativo, 2026-12-22):** formato BIM nativo propio
 > desde cero, sin migración ni compatibilidad legacy; identificación de
 > formato/versión; persistencia offline con guardado atómico, recuperación,
@@ -101,8 +110,7 @@
 > (sesión única, escritor serializado, comandos/transacciones, `ChangeSet`,
 > Undo/Redo, previsualizaciones temporales, derivaciones identificadas por
 > revisión y descarte de resultados obsoletos); y migración gradual (BIM-2
-> sesión documental + edición 2D; BIM-4 edición 3D; conservar el editor actual
-> hasta superar la puerta de paridad BIM-2; sin reescritura completa). Sin
+> sesión documental + edición 2D; BIM-4 edición 3D; editor legado opcional y temporal, sin puerta de paridad BIM-2; sin reescritura completa). Sin
 > implementación. **Detalles técnicos propuestos (no aprobados):** APIs/clases,
 > `ChangeSet`/historial, cola/concurrencia, caché/derivación, estados de vista,
 > migración incremental y pruebas. Decisión arquitectónica: no declara
@@ -1743,8 +1751,8 @@ F6.2–F6.9 ─────────> F6.10 (mediciones/BLE) ──> F6.11 (l
   como registro del programa; F6.5 queda parcialmente completada (F6.5.1.1 y
   F6.5.1.2 cerradas, sin reabrir) y F6.6–F6.9/F6.10–F6.12 se absorben en
   BIM-5/BIM-7 con dependencias granulares (`docs/BIM_ARCHITECTURE_V1.md`
-  §6.2.1); el editor actual se mantiene hasta superar la puerta de paridad
-  BIM-2. No se implementan F6.6–F6.12 en el legado. Su orden interno histórico
+  §6.2.1); el editor heredado no se mantiene por paridad BIM-2 y solo continúa
+  temporalmente por necesidad técnica u operativa demostrable. No se implementan F6.6–F6.12 en el legado. Su orden interno histórico
   es:
   - F6.0 → F6.1 (persistencia local y ciclo de proyecto, antiguo F6).
   - F6.1 → F6.2 (niveles y topología independiente por nivel).
