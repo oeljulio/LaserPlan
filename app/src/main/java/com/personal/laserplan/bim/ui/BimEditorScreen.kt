@@ -9,8 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -72,6 +71,7 @@ private fun BimEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .safeDrawingPadding()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -108,8 +108,8 @@ private fun BimEditorScreen(
                             .coerceAtLeast(0.0001f)
                         onCanvasTap(
                             BimPoint2(
-                                xMm = (tap.x - size.width / 2f) / scale,
-                                yMm = (size.height / 2f - tap.y) / scale
+                                xMm = ((tap.x - size.width / 2f) / scale).toDouble(),
+                                yMm = ((size.height / 2f - tap.y) / scale).toDouble()
                             )
                         )
                     }
