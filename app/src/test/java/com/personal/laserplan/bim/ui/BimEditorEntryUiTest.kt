@@ -41,8 +41,8 @@ class BimEditorEntryUiTest {
         composeRule.onNodeWithText("＋ Muro").performClick()
 
         composeRule.onNodeWithTag("bim-plan-canvas").performTouchInput {
-            click(Offset(size.width / 2f - 60f, size.height / 2f))
-            click(Offset(size.width / 2f + 60f, size.height / 2f))
+            click(center + Offset(-60f, 0f))
+            click(center + Offset(60f, 0f))
         }
 
         composeRule.waitForIdle()
