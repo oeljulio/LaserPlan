@@ -4,7 +4,7 @@
 
 - **Estado:** primera rebanada de software en la rama `bim/first-wall-editor`,
   PR #2 abierto y no fusionado. Último SHA de código verificado:
-  `0ecc5d0cb3e204535e726609b7241ee1153ba613`.
+  `f9cce0537d68fa691deec21036bcd970f9040f75`.
 - **Modelo:** `BimDocument` inmutable en Kotlin/JVM, con revisión, niveles,
   vértices topológicos y muros. Las huellas 2D se derivan de eje y espesor; no
   se persiste una segunda geometría de planta.
@@ -14,7 +14,8 @@
   vista de sección/3D.
 - **Cámara 2D:** estado de vista independiente del documento mediante
   `BimViewportTransform`, con pan, zoom anclado al centro del gesto, rejilla
-  adaptativa y restablecimiento de vista inicial. Pruebas JVM verifican la
+  adaptativa, ajuste del encuadre a los límites de los muros y restablecimiento
+  de vista inicial. Pruebas JVM verifican la
   conversión modelo/pantalla, el anclaje del zoom y los límites de cámara.
 - **Persistencia local:** formato nativo `laserplan-bim` schema 1; payload con
   revisión, niveles, vértices y muros; hash SHA-256 sobre JSON canonicalizado.
@@ -22,21 +23,21 @@
   `filesDir/bim/model.bim`, con `model.bim.bak`, escritura atómica,
   recuperación desde backup y rechazo de sobrescritura si todas las copias
   existentes están dañadas. No lee ni migra `laserplan-plan` v1–v5.
-- **CI oficial vigente:** GitHub Actions run `51187265675` (run #128), SHA
-  `0ecc5d0cb3e204535e726609b7241ee1153ba613`, conclusión `success`.
+- **CI oficial vigente:** GitHub Actions run `51188909342` (run #130), SHA
+  `f9cce0537d68fa691deec21036bcd970f9040f75`, conclusión `success`.
   Pasaron `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
-  `:app:assembleDebug`; build `BUILD SUCCESSFUL in 4m 17s`. Artefacto
-  `LaserPlan-debug` ID `17602580742`, 14.323.836 bytes,
-  `sha256:f5c5b57398f61d51e9945fed73fe07ed01ef7ba80df5a1e4bd30681dca5eb7d9`,
-  expira 2027-01-05T22:37:16Z. No se ha confirmado todavía la instalación y
+  `:app:assembleDebug`; build `BUILD SUCCESSFUL in 4m 51s`. Artefacto
+  `LaserPlan-debug` ID `17602736728`, 14.330.341 bytes,
+  `sha256:f06f306dbff68d8fb41a5fca8c686871bb8d42adf578ac4194ddf167d5eb3777`,
+  expira 2027-01-05T22:46:38Z. No se ha confirmado todavía la instalación y
   validación física de esta versión por el usuario.
 - **Límites actuales:** es una rebanada vertical funcional, no una plataforma
   BIM profesional completa. Solo están modelados niveles, vértices y muros;
   faltan huecos, espacios, losas, pilares, cubiertas, escaleras, componentes
   paramétricos, primitivas 2D, cotas, vistas de sección/alzado/3D, Filament,
-  ajuste automático de cámara al contenido, biblioteca de proyectos, Undo/Redo, exportación y BLE.
+  biblioteca de proyectos, Undo/Redo, exportación y BLE.
   No se debe declarar BIM-2 ni D3 cerradas por este trabajo.
-- **Siguiente trabajo:** añadir ajuste automático de cámara al contenido y pruebas de flujo real;
+- **Siguiente trabajo:** ampliar las pruebas de flujo real y la interacción de selección/edición;
   ampliar gradualmente entidades BIM conforme a BIM-0 y D11; añadir gestión de
   documentos sin duplicar la fuente de verdad; integrar vistas y renderer solo
   tras cumplir sus contratos y verificaciones.
