@@ -194,6 +194,89 @@ La campaña no se considera ejecutada por haber definido este protocolo. Sus
 resultados deben obtenerse en la fase técnica autorizada y revisarse antes de
 aprobar valores.
 
+
+### 2.5 Dominio numérico de producto v1 — alcance aprobado
+
+**Decisión de alcance aprobada expresamente (2026-12-22):** el dominio de
+producto BIM v1 comprende edificación residencial y comercial, incluidos
+edificios de varias plantas. Infraestructura territorial y sistemas GIS quedan
+fuera del alcance v1. Esta decisión delimita el tipo de proyecto que debe
+cubrir el contrato numérico; no fija por sí sola dimensiones máximas/mínimas ni
+valores de tolerancia.
+
+El dominio se concretará mediante límites independientes, que siguen
+**pendientes de propuesta cuantitativa, evidencia y aprobación**:
+
+1. **Coordenadas globales XYZ:** intervalo admitido por eje y relación máxima
+   entre magnitud de coordenada global y detalle local. Se distinguirán las
+   coordenadas persistidas del marco local relativo usado por los algoritmos.
+2. **Extensión del proyecto:** dimensiones horizontales y verticales totales
+   del edificio/proyecto, sin confundirlas con la posición de su origen en el
+   sistema global.
+3. **Dimensiones de elementos:** longitudes, espesores, anchuras, separaciones
+   y dimensiones verticales mínimas/máximas de los elementos constructivos
+   admitidos. Los rangos podrán variar por categoría cuando exista justificación
+   de dominio.
+4. **Rasgo geométrico mínimo garantizado:** menor abertura, separación,
+   espesor o detalle que el producto se compromete a preservar. Debe definirse
+   por clase de rasgo y operación; no equivale a una tolerancia de coincidencia.
+5. **Dominio vertical:** elevaciones de niveles positivas y negativas,
+   alturas de nivel, baseOffsetMm, extensiones de elementos y altura total
+   acumulada del edificio.
+6. **Resolución de entrada:** granularidad admitida para valores introducidos
+   manualmente, importados o recibidos de instrumentos. Se separa de la
+   representación y precisión de cálculo internas.
+7. **Representación numérica:** Double en cálculos geométricos, validación de
+   valores finitos y detección de resultados no representables. Los límites
+   del producto deben evitar depender de rangos numéricos teóricos que no sean
+   operativamente útiles.
+
+#### 2.5.1 Separación obligatoria de conceptos
+
+- **Límite de producto:** declara qué proyectos, elementos y detalles admite
+  LaserPlan. Un valor fuera del dominio se rechaza o diagnostica según el
+  contrato de la operación; nunca se recorta ni normaliza silenciosamente.
+- **Precisión numérica:** describe el error de representación/cálculo y su
+  propagación. Se mide con el corpus y no define conectividad BIM.
+- **Tolerancia geométrica:** margen específico de una operación y magnitud
+  (coordenadas, coplanariedad, ángulo, área, volumen, etc.). Se calibra dentro
+  del dominio admitido y no puede borrar rasgos que el producto promete
+  conservar.
+- **Resolución de entrada:** describe el incremento o incertidumbre del dato
+  de origen. No debe convertirse automáticamente en tolerancia geométrica.
+
+La conectividad continúa determinada exclusivamente por IDs y relaciones
+explícitas. Ningún límite, resolución o tolerancia crea conexiones por
+proximidad. Los milímetros son la unidad interna; el redondeo queda limitado a
+presentación/exportación. El marco local relativo puede mejorar el
+condicionamiento numérico sin alterar las coordenadas globales persistidas ni
+crear una segunda fuente de verdad.
+
+#### 2.5.2 Método para concretar los valores
+
+No se asignan cifras en esta revisión. La propuesta cuantitativa deberá:
+
+- contrastar requisitos reales de edificación residencial/comercial de varias
+  plantas con las capacidades del formato nativo y las operaciones previstas;
+- separar límites por eje, extensión total, categoría de elemento, rasgo y
+  magnitud derivada, evitando un único máximo/mínimo genérico;
+- incluir márgenes operativos justificados y casos próximos a cada frontera;
+- probar combinaciones de coordenadas globales grandes con detalles locales
+  pequeños, elevaciones negativas y acumulación vertical de niveles;
+- verificar que el menor rasgo admitido se conserva en todas las operaciones
+  que prometan soportarlo;
+- identificar qué valores proceden de requisitos de producto, formato,
+  experiencia de entrada, límites numéricos o evidencia experimental;
+- proponer el comportamiento ante valores fuera de rango y ante operaciones
+  cuyo resultado exceda el dominio, sin mutaciones silenciosas.
+
+Los valores existentes en el editor heredado (incluidos defaults de nivel y
+constantes geométricas) no son límites BIM aprobados ni deben trasladarse sin
+justificación. El protocolo §2.4 proporciona el método experimental; su
+ejecución y los resultados siguen pendientes. Hasta aprobar el dominio
+cuantitativo no se pueden cerrar las tolerancias G0.1 ni declarar cerrado
+BIM-0.
+
 ## 3. G0.2 — Encuentros 3D por bandas Z
 
 ### 3.1 Secuencia algorítmica propuesta
