@@ -1,48 +1,31 @@
 # LaserPlan — PROJECT STATUS
 
-## BIM — primer editor funcional (PR #2; 2026-12-22)
+## Estado BIM vigente (2026-12-22)
 
-- **Estado:** primera rebanada de software en la rama `bim/first-wall-editor`,
-  PR #2 abierto y no fusionado. Último SHA de código verificado:
-  `f26ac0d1f2354ac22fc438fc8637852e0a060ff5`.
-- **Modelo:** `BimDocument` inmutable en Kotlin/JVM, con revisión, niveles,
-  vértices topológicos y muros. Las huellas 2D se derivan de eje y espesor; no
-  se persiste una segunda geometría de planta.
-- **Editor Android:** Compose permite crear muros, reutilizar la identidad de
-  un vértice existente cuando se toca, seleccionar muros y editar longitud,
-  espesor y altura. La altura es un parámetro del modelo aunque aún no exista
-  vista de sección/3D.
-- **Cámara 2D:** estado de vista independiente del documento mediante
-  `BimViewportTransform`, con pan, zoom anclado al centro del gesto, rejilla
-  adaptativa, ajuste del encuadre a los límites de los muros y restablecimiento
-  de vista inicial. Pruebas JVM verifican la conversión modelo/pantalla, el
-  anclaje del zoom y los límites; una prueba Compose recorre la entrada al modo
-  muro, crea un muro mediante dos toques y comprueba la apertura de sus
-  propiedades.
-- **Persistencia local:** formato nativo `laserplan-bim` schema 1; payload con
-  revisión, niveles, vértices y muros; hash SHA-256 sobre JSON canonicalizado.
-  Guardado automático serializado en segundo plano a
-  `filesDir/bim/model.bim`, con `model.bim.bak`, escritura atómica,
-  recuperación desde backup y rechazo de sobrescritura si todas las copias
-  existentes están dañadas. No lee ni migra `laserplan-plan` v1–v5.
-- **CI oficial vigente:** GitHub Actions run `51191681222` (run #132), SHA
-  `f26ac0d1f2354ac22fc438fc8637852e0a060ff5`, conclusión `success`.
-  Pasaron `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
-  `:app:assembleDebug`; build `BUILD SUCCESSFUL in 4m 34s`. Artefacto
-  `LaserPlan-debug` ID `17602738409`, 14.330.535 bytes,
-  `sha256:8f5d5f6411ce88ef702bba3baff636e814868e22d649b17134c2f39a06fd6d42`,
-  expira 2027-01-05T23:00:46Z. No se ha confirmado todavía la instalación y
-  validación física de esta versión por el usuario.
-- **Límites actuales:** es una rebanada vertical funcional, no una plataforma
-  BIM profesional completa. Solo están modelados niveles, vértices y muros;
-  faltan huecos, espacios, losas, pilares, cubiertas, escaleras, componentes
-  paramétricos, primitivas 2D, cotas, vistas de sección/alzado/3D, Filament,
-  biblioteca de proyectos, Undo/Redo, exportación y BLE.
-  No se debe declarar BIM-2 ni D3 cerradas por este trabajo.
-- **Siguiente trabajo:** ampliar las pruebas de flujo real y la interacción de selección/edición;
-  ampliar gradualmente entidades BIM conforme a BIM-0 y D11; añadir gestión de
-  documentos sin duplicar la fuente de verdad; integrar vistas y renderer solo
-  tras cumplir sus contratos y verificaciones.
+- **Rama de trabajo:** `bim/first-wall-editor`, PR #2 abierto y sin fusionar.
+  HEAD `03694820e551ee1deb61b1e4db5fff44c5390066`; base `main`
+  `e8c86e2f0a7893ea6cc77ac489781dad8acbdba9`.
+- **CI oficial:** run #133 `51193037330`, SUCCESS para el HEAD exacto.
+  Tareas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug` completadas correctamente. Build en 3m 41s.
+- **APK Debug:** artefacto `LaserPlan-debug`, ID `17604822536`, 14.330.537
+  bytes, SHA-256
+  `d961812254f5f29a8789824398a4c3419dc0d736ffa748920c3ee29951a6e05a`;
+  expira 2027-01-05. CI confirma generación y subida, no instalación ni
+  validación física del usuario.
+- **Implementado en la rama:** documento BIM inmutable con niveles, vértices y
+  muros; huellas de planta derivadas; creación/selección/edición de muros;
+  cámara 2D pan/zoom/ajuste; formato nativo `laserplan-bim` schema 1 con
+  integridad SHA-256, guardado automático, escritura atómica y backup.
+- **No equivale a BIM completo:** faltan topología/encuentros generales,
+  huecos, espacios, losas, pilares, cubiertas, escaleras, componentes
+  paramétricos, primitivas gráficas 2D, cotas, secciones, alzados, vista 3D,
+  Filament, Undo/Redo, biblioteca de documentos, importación legacy,
+  exportación y BLE. D3 y BIM-1/BIM-2/BIM-3 no se declaran cerradas.
+- **Auditoría vigente:** `docs/BIM_IMPLEMENTATION_AUDIT.md` contiene la matriz
+  de decisiones, estado funcional, riesgos, límites de verificación y orden
+  recomendado de trabajo. Este documento es el resumen operativo; conservar
+  los apartados posteriores como historial de fases y decisiones anteriores.
 
 ## Estado actual
 - **Rama oficial y sincronización:** `main` contiene la especificación
@@ -4230,10 +4213,8 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   módulos ni workflows. No se inicia BIM-1/BIM-3 ni se integra Filament.
 
 
-## Nuevo núcleo BIM — estado de la rama de trabajo (2026-12-22)
+## Historial de la primera rebanada BIM
 
-La primera rebanada funcional del editor BIM está publicada en la rama `bim/first-wall-editor`, PR #2 (abierto, sin fusionar), SHA de código `013a712b1031d521a3d9571b0a6590f3a5c74557`. Incluye documento inmutable con niveles/vértices/muros, planta derivada, creación/selección/edición de muros y conexión explícita al tocar un vértice existente. El radio de 24 dp es una tolerancia de interacción de pantalla y solo resuelve el ID exacto tocado; no fusiona geometría por proximidad ni aprueba una tolerancia geométrica.
-
-**CI oficial:** run `51180575780` SUCCESS para el SHA de código; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` correctos; `BUILD SUCCESSFUL in 3m 27s`. Artefacto `LaserPlan-debug` ID `17599311931`, 14.304.520 bytes, digest `sha256:d6624814ff2abacc01d1392acf308c7754f1e87fc99ade7d1e2ccf1aeb45c948`, expira 2027-01-05. Esta evidencia corresponde al SHA de código indicado, no al commit documental posterior.
-
-La persistencia BIM nativa, recuperación/backups, encuentros generales, huecos, espacios y 3D siguen pendientes. El editor BIM es la entrada activa de `MainActivity`; los paquetes legacy `editor`/`project` permanecen en `app/src/main` porque el harness `LegacyEditorTestActivity` y pruebas heredadas los necesitan. No se afirma que el código antiguo esté eliminado ni excluido del APK Debug; la retirada requiere desacoplar deliberadamente el soporte de pruebas. No se ha validado todavía la variante Release minificada.
+Los informes anteriores de esta rama se conservan en el historial Git. Para el
+estado vigente, SHA, CI, artefacto, alcance y pendientes, consultar
+`docs/BIM_IMPLEMENTATION_AUDIT.md` y el resumen inicial de este documento.

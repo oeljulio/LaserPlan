@@ -5347,8 +5347,25 @@ sealed interface CommandResult {
 
 ## 12. Estado de implementación del núcleo BIM (2026-12-22)
 
-La rama `bim/first-wall-editor` (PR #2, abierto y sin fusionar) contiene un primer vertical slice, verificado por GitHub Actions en SHA `013a712b1031d521a3d9571b0a6590f3a5c74557`. Incluye documento inmutable con niveles, vértices topológicos y muros; proyección planimétrica derivada; editor Compose para crear, seleccionar y editar longitud, espesor y altura; y reutilización explícita de un vértice existente al tocar su marcador. El radio de 24 dp pertenece exclusivamente a la interacción de pantalla, no es una tolerancia geométrica ni fusiona coordenadas próximas.
+La primera rebanada ejecutable está en `bim/first-wall-editor`, PR #2 abierto y
+sin fusionar, HEAD `03694820e551ee1deb61b1e4db5fff44c5390066`. Implementa el
+documento BIM inmutable con niveles, vértices y muros; proyección planimétrica
+derivada; creación, selección y edición de muros; cámara 2D independiente; y
+persistencia nativa offline `laserplan-bim` schema 1 con hash, guardado
+atómico, backup y recuperación.
 
-La implementación no declara cerradas BIM-1/BIM-2/BIM-3 ni resueltos los encuentros constructivos generales. Persistencia nativa D3, recuperación, backup, huecos, espacios, encuentros L/T/cruz/oblicuos completos y representación 3D continúan pendientes. El editor heredado sigue presente en el source set principal por el harness de regresión; la ruta inicial de `MainActivity` ya es BIM. La retirada/aislamiento del legado se abordará tras migrar deliberadamente su soporte de pruebas, sin conservarlo por inercia ni exigir paridad funcional.
+La CI #133 (run `51193037330`) terminó SUCCESS para ese SHA. Pasaron
+`:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+`:app:assembleDebug`. El artefacto Debug ID `17604822536` tiene SHA-256
+`d961812254f5f29a8789824398a4c3419dc0d736ffa748920c3ee29951a6e05a`.
+Esto no acredita validación física ni Release minificado.
 
-**Evidencia CI:** run `51180575780` SUCCESS para el SHA de código anterior; tareas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` correctas; artefacto `LaserPlan-debug` ID `17599311931`, digest `sha256:d6624814ff2abacc01d1392acf308c7754f1e87fc99ade7d1e2ccf1aeb45c948`. Esta evidencia no es validación física del APK.
+El alcance sigue siendo una rebanada inicial, no una plataforma BIM completa.
+Las entidades constructivas aparte de muros, topología general, huecos,
+espacios, primitivas gráficas, cotas, vistas de sección/alzado/3D, Filament,
+componentes paramétricos, sesión documental completa, Undo/Redo, biblioteca,
+importación/exportación y BLE permanecen pendientes. D3 y las fases BIM no se
+declaran cerradas por la persistencia inicial ni por el éxito de CI.
+
+El inventario detallado de cumplimiento, limitaciones, riesgos y prioridades
+se mantiene en `docs/BIM_IMPLEMENTATION_AUDIT.md`.

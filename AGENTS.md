@@ -1831,13 +1831,30 @@ compatible con AGP y Compose Compiler.
 Actualizar ambos cuando corresponda.
 
 
-## BIM — implementación inicial verificada (2026-12-22)
+## BIM — implementación y auditoría vigente (2026-12-22)
 
-- La rama `bim/first-wall-editor`, PR #2, contiene el primer vertical slice ejecutable del nuevo modelo BIM. Código verificado en SHA `013a712b1031d521a3d9571b0a6590f3a5c74557`; PR abierto, no fusionado; `main` intacta.
-- `:geometry` contiene un documento BIM inmutable en mm, revisiones, niveles, vértices identificados y muros verticales. La planta se deriva del eje y espesor del muro. `:app` ofrece creación, selección y edición de longitud/espesor/altura.
-- La creación desde un extremo existente permite al usuario tocar su marcador (radio de interacción de 24 dp) y reutilizar el ID topológico exacto. El radio es solo de selección en pantalla: no fusiona coordenadas ni introduce tolerancias/rejillas geométricas. No equivale todavía a un resolvedor general de encuentros L/T/cruz/oblicuos.
-- Se añade prueba del flujo ViewModel para conectividad explícita y protección contra overflow al recalcular el extremo de un muro.
-- **CI oficial:** run `51180575780` SUCCESS para el SHA anterior; `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` correctos; `BUILD SUCCESSFUL in 3m 27s`. Artefacto `LaserPlan-debug` ID `17599311931`, 14.304.520 bytes, SHA-256 `d6624814ff2abacc01d1392acf308c7754f1e87fc99ade7d1e2ccf1aeb45c948`, expira 2027-01-05.
-- **Pendiente:** persistencia nativa D3, recuperación/backup del documento BIM, operaciones topológicas generales, huecos/espacios, derivación 3D y pruebas físicas de esta nueva versión.
-- **Inventario legacy:** `MainActivity` abre el editor BIM; los paquetes `editor` y `project` antiguos siguen en `app/src/main` y son usados por el harness de regresión `LegacyEditorTestActivity` y pruebas heredadas. No se ha eliminado ni aislado todavía ese código. Antes de retirarlo hay que migrar/retener deliberadamente el soporte de pruebas; tampoco se ha verificado todavía un APK Release minificado. No presentar el legado como eliminado o excluido del APK Debug.
-- Próxima prioridad: persistencia BIM nativa local, robusta y offline, y continuación de conectividad/topología desde comandos del núcleo. No añadir Room ni otra dependencia mientras el almacenamiento atómico existente pueda cubrir la necesidad sin acoplar `:geometry` a Android.
+- Rama `bim/first-wall-editor`, PR #2 abierto y sin fusionar. HEAD verificado:
+  `03694820e551ee1deb61b1e4db5fff44c5390066`; base `main`:
+  `e8c86e2f0a7893ea6cc77ac489781dad8acbdba9`.
+- El vertical slice incorpora documento BIM inmutable (niveles, vértices y muros),
+  proyección de planta derivada, creación/selección/edición de muros, cámara 2D
+  desacoplada y persistencia local nativa schema 1 con hash, guardado atómico,
+  backup y recuperación.
+- CI #133, run `51193037330`, SUCCESS para el HEAD exacto. Ejecutadas con éxito
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug`. Artefacto Debug ID `17604822536`, SHA-256
+  `d961812254f5f29a8789824398a4c3419dc0d736ffa748920c3ee29951a6e05a`.
+  La compilación CI no equivale a validación física; no consta aún aceptación
+  física de este artefacto.
+- Persisten límites importantes: solo niveles/vértices/muros; sin operaciones
+  generales de encuentros, huecos, espacios, otros elementos constructivos,
+  primitivas de dibujo, cotas, sección/alzado/3D, Filament, componentes
+  paramétricos, Undo/Redo, biblioteca de documentos, importación legacy,
+  exportación ni BLE.
+- El código heredado `editor`/`project` sigue en `app/src/main`; el harness
+  de regresión usa una actividad en source set debug. No afirmar que el legado
+  se haya eliminado ni que esté excluido del APK Debug. Release minificado aún
+  no verificado.
+- La auditoría general, inventario de cumplimiento, riesgos y prioridades están
+  en `docs/BIM_IMPLEMENTATION_AUDIT.md`. Actualizar este bloque y
+  `docs/PROJECT_STATUS.md` cuando cambie el estado real.
