@@ -670,13 +670,13 @@ compatible con AGP y Compose Compiler.
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
 ## Estado de fases reconocido (actualizado 2026-12-22)
-- **Estado vigente:** base verificada antes del commit documental de v1.1:
-  `main` = `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (`docs: añadir auditoría y
-  arquitectura BIM v1 [skip ci]`), sincronizada con `origin/main`; este documento
-  se actualiza en el commit documental posterior de v1.1, también con
-  `[skip ci]` (no probado por CI). La implementación de F6.5.1.2 es
-  `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de auditoría
-  `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. F0–F5.2.3 cerradas; F5.4
+- **Estado vigente:** base verificada antes del commit documental de v1.2:
+  `main` = `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (`docs: actualizar
+  arquitectura BIM v1.1 y cierre de F6.5.1.2 [skip ci]`), sincronizada con
+  `origin/main`; este documento se actualiza en el commit documental posterior
+  de v1.2, también con `[skip ci]` (no probado por CI). La implementación de
+  F6.5.1.2 es `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental
+  de auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. F0–F5.2.3 cerradas; F5.4
   aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
   F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
   validadas físicamente por el usuario; **F6.3 completada, publicada en `main`,
@@ -697,10 +697,10 @@ compatible con AGP y Compose Compiler.
   2026-12-22). F6.5 no cerrada; resto de F6.5 y F6.6–F6.12 pendientes según
   dependencias, con **especificación gráfica arquitectónica 2D actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`** (F6.5.1.1 §8 con T1–T7 y F6.5.1.2 en
-  §9) y **propuesta de arquitectura BIM v1.1 en
+  §9) y **propuesta de arquitectura BIM v1.2 en
   `docs/BIM_ARCHITECTURE_V1.md`** (solo documentación, sin implementación ni
-  aprobación de fases). No se reabren fases cerradas. Evidencia CI oficial de
-  F6.3: run `50651701726` (`success`, commit
+  aprobación de fases; D1–D11 siguen pendientes). No se reabren fases cerradas.
+  Evidencia CI oficial de F6.3: run `50651701726` (`success`, commit
   `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de ZIP, SHA-256 y
   expiración en `docs/PROJECT_STATUS.md`. Las secciones fechadas y las
   referencias a `raw-union-candidate`, `f1-f2-candidate` o
@@ -895,7 +895,7 @@ compatible con AGP y Compose Compiler.
   confirmada por el usuario); resto de F6.5 y F6.6–F6.12 sin iniciar**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
-  en `docs/PLAN_EDITOR_2D.md` §F6; propuesta BIM v1.1 (sin implementar) en
+  en `docs/PLAN_EDITOR_2D.md` §F6; propuesta BIM v1.2 (sin implementar) en
   `docs/BIM_ARCHITECTURE_V1.md`.
 
 ## Programa F6 — evolución CAD arquitectónica (decisión permanente, 2026-12-19)
@@ -1525,19 +1525,29 @@ compatible con AGP y Compose Compiler.
   2026-12-22), CI oficial y artefacto APK Debug verificados por metadatos;
   **F6.5.1.2 cerrada**. Resto de F6.5 y F6.6–F6.12 pendientes.
 
-## Arquitectura BIM v1.1 — propuesta documental (2026-12-22)
-- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.1) es una **propuesta de auditoría
+## Arquitectura BIM v1.2 — propuesta documental (2026-12-22)
+- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.2) es una **propuesta de auditoría
   y arquitectura**, no una implementación ni una autorización de fase. Define
-  modelo espacial único, vistas 2D/3D bidireccionales, relaciones BIM,
-  componentes paramétricos declarativos, transacciones, geometría constructiva,
-  persistencia v6/migraciones, tecnologías candidatas, riesgos, fases BIM-0…8 y
-  decisiones pendientes D1–D12. Sin cambios de código, dependencias, módulos,
-  configuración ni workflows. Revisión independiente Nemotron 3.5 Super VL 120B:
-  ver §11 del documento. La decisión D2 (relación con F6.6–F6.12) y el resto de
-  decisiones de la tabla §8 siguen pendientes de aprobación expresa.
+  modelo espacial único, vistas 2D/3D como derivaciones geométricas editables
+  mediante comandos comunes sobre el modelo central, relaciones BIM,
+  transacciones, geometría constructiva, persistencia v6/migraciones,
+  tecnologías candidatas, riesgos, fases BIM-0…8 y decisiones pendientes D1–D11
+  (D12 resuelta solo en documentación en v1.1).
+- **Componentes paramétricos inteligentes (contrato corregido en v1.2):** se
+  definen con datos declarativos y reglas de anfitrión (detección determinista,
+  compatibilidad, parámetros derivados de solo lectura) y capacidades cerradas
+  de operaciones BIM tipadas (p. ej. solicitar un hueco real en un muro) que
+  valida y ejecuta el núcleo BIM mediante transacción atómica, determinismo y
+  relaciones asociativas; prohibidos los scripts arbitrarios y la manipulación
+  directa de topología/geometría/modelo. No se aprueban tecnologías ni se cambia
+  el roadmap.
+- Sin cambios de código, dependencias, módulos, configuración ni workflows.
+  Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento. La
+  decisión D2 (relación con F6.6–F6.12) y el resto de decisiones de la tabla §8
+  siguen pendientes de aprobación expresa.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
-- docs/BIM_ARCHITECTURE_V1.md: propuesta de arquitectura BIM v1.1 (sin implementar).
+- docs/BIM_ARCHITECTURE_V1.md: propuesta de arquitectura BIM v1.2 (sin implementar).
 Actualizar ambos cuando corresponda.

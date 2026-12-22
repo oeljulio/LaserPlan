@@ -1,8 +1,10 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (propuesta, revisión v1.1)
+# LaserPlan — Auditoría y arquitectura BIM v1 (propuesta, revisión v1.2)
 
 > **Estado:** documento de auditoría y diseño, **sin implementación**.
-> **Revisión v1.1:** 2026-12-22. Sustituye en lo corregido a la revisión v1
-> (publicada en `main` en `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`).
+> **Revisión v1.2:** 2026-12-22. Sustituye en lo corregido a la revisión v1.1
+> (publicada en `main` en `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b`), que a su
+> vez sustituyó en lo corregido a v1 (publicada en `main` en
+> `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`).
 > Fecha de trabajo: 2026-12-22.
 > Alcance: exclusivamente documentación (auditoría, diseño y alineación de
 > documentos de continuidad). No modifica código, configuración, dependencias,
@@ -19,7 +21,52 @@
 
 ---
 
-## 0.1 Cambios de la revisión v1.1 respecto a v1
+## 0.1 Cambios de la revisión v1.2 respecto a v1.1
+
+Esta revisión corrige el contrato de componentes paramétricos y la coherencia
+asociada, sin implementar código ni aprobar decisiones o tecnologías:
+
+1. **Componentes paramétricos inteligentes y autorizados (§4.1, §4.2, §4.3,
+   §4.5, D7 y BIM-6):** se sustituye el contrato v1.1 de «instancia hoja sin
+   cortar anfitriones» por un contrato declarativo con **reglas de anfitrión**
+   (detección y compatibilidad) y **operaciones BIM autorizadas de contrato
+   tipado**. Un componente puede solicitar la creación o actualización de un
+   hueco real (`Opening`) en un muro anfitrión, adaptar parámetros derivados a
+   las propiedades del anfitrión y conservar relaciones asociativas. La
+   solicitud la resuelve y aplica siempre el núcleo BIM mediante validación,
+   transacción atómica y determinismo. Quedan prohibidos los scripts arbitrarios
+   y la manipulación directa de topología, geometría o modelo por componentes.
+2. **Vistas 2D/3D (§4.1 y §4.6):** se explicita que las vistas son derivaciones
+   geométricas de solo lectura del modelo central, pero que **permiten edición**
+   mediante gestos/handles que emiten comandos comunes sobre el propio modelo;
+   la vista no muta su geometría derivada ni sirve de fuente de verdad.
+3. **Coherencia, dependencias, ciclos, conflictos y actualización de componentes
+   (§4.3, §4.5, §4.8 y §7.1):** se define el flujo puerta inteligente (detección
+   de muro, compatibilidad, solicitud de hueco real, adaptación y relación
+   asociativa), la fuente única de verdad de los campos del hueco, la
+   actualización determinista ante cambios de anfitrión (mover, espesor,
+   altura/extensión, dividir, invertir, copiar), el rechazo atómico de conflictos
+   y de eliminaciones destructivas, la ausencia de ciclos en expresiones y
+   anfitriones, la política de capas ocultas/bloqueadas y la clave de caché con
+   contexto de anfitrión. Se resuelve la contradicción de v1.1 sobre definiciones
+   embebidas ausentes/corruptas: la carga se rechaza *fail-closed* sin modificar
+   archivos ni el proyecto activo (la biblioteca local ausente no bloquea porque
+   el proyecto embebe las definiciones usadas).
+4. **Decisiones y alcance:** D1–D11 siguen **pendientes** de aprobación expresa;
+   se actualiza la recomendación de D7 y la descripción de D11 para reflejar el
+   contrato corregido, sin aprobar tecnologías ni fases ni cambiar la estructura
+   ni las dependencias del roadmap BIM-0…BIM-8.
+5. **Estado real y trazabilidad:** se actualiza la línea base a `main` =
+   `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (v1.1 publicada con `[skip ci]`,
+   `total_count = 0` de workflows y sin APK para ese SHA) y se conserva v1.1
+   como registro histórico. D12 permanece «resuelta en documentación en v1.1»;
+   la deuda de KDoc de código no se toca.
+6. **Método y alcance material:** solo documentación; sin modificar código,
+   dependencias, Gradle, configuración ni workflows; sin compilar, ejecutar
+   pruebas ni generar APK. Las pruebas y verificaciones nuevas quedan como
+   propuestas de fases futuras, no como hechos implementados.
+
+## 0.2 Cambios de la revisión v1.1 respecto a v1
 
 Esta revisión corrige el estado documental y las contradicciones detectadas en
 v1 tras la publicación de F6.5.1.2 y su validación física:
@@ -120,7 +167,16 @@ Inspección realizada (solo lectura):
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
   `docs/THIRD_PARTY_NOTICES.md`.
 - Código de `app` y `geometry`: modelo, validación, operaciones, persistencia,
-  JTS, presentación, UI, proyecto y pruebas.
+  JTS, presentación, UI, proyecto y pruebas. Para v1.2 se contrastan
+  específicamente `WallOpeningElement`, `OpeningValidation`, `FloorPlan`
+  (`addOpening`, `splitWall`, `reverseWall`, `validatePlan`),
+  `CadTransformPlan`, `CadModifyPlan`, `DimensionAnchorMigration`,
+  `GeometryModel`/`TransactionCandidate`, `OpeningDto` y `PlanPersistence`/
+  `PlanCodec`: ya existe un patrón probado de huecos anclados a pared con
+  validación atómica, migración determinista en división/inversión y
+  persistencia v5 con migraciones encadenadas; **no existen todavía componentes
+  paramétricos, definiciones, anfitriones declarativos ni operaciones BIM
+  autorizadas**.
 - Git: rama, `HEAD`, estado, remoto, worktrees, stash y commits.
 - GitHub Actions: estado de las ejecuciones recientes y artefactos asociados.
 
@@ -129,8 +185,8 @@ generar APK, validar en dispositivo, modificar código/dependencias/configuraci�
 workflows, ni verificar experimentalmente tecnologías externas. Las únicas
 verificaciones externas fueron consultas de solo lectura a Git/GitHub Actions y
 la confirmación de validación física proporcionada por el usuario. La
-publicación documental de v1 y v1.1 se realizó mediante commits con
-`[skip ci]`, sin ejecución de workflow.
+publicación documental de v1, v1.1 y v1.2 se realizó o realiza mediante commits
+con `[skip ci]`, sin ejecución de workflow.
 
 ### 1.1 Encaje con la documentación existente
 
@@ -157,23 +213,26 @@ vigentes y no reabre fases cerradas:
   En v1.1 se alinean los documentos de continuidad (`AGENTS.md`,
   `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el estado real de F6.5.1.2 y de
-  `main`; la deuda de KDoc en código no se toca (solo documentación).
+  `main`. En v1.2 se mantiene esa alineación con `main` en `7d8efdf` y se
+  actualiza la referencia a esta revisión; la deuda de KDoc en código no se
+  toca (solo documentación).
 
 ---
 
 ## 2. Auditoría del estado real
 
-### 2.1 Git, CI y estado documental (revisión v1.1)
+### 2.1 Git, CI y estado documental (revisión v1.2)
 
 Hechos comprobados al preparar esta revisión (2026-12-22), antes del commit
-documental de v1.1:
+documental de v1.2:
 
-| Aspecto | Estado real comprobado en v1.1 |
+| Aspecto | Estado real comprobado en v1.2 |
 |---|---|
 | Rama actual | `main`, árbol de trabajo limpio |
-| `HEAD` local / `origin/main` | Ambos en `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (`docs: añadir auditoría y arquitectura BIM v1 [skip ci]`) |
+| `HEAD` local / `origin/main` | Ambos en `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (`docs: actualizar arquitectura BIM v1.1 y cierre de F6.5.1.2 [skip ci]`) |
 | Seguimiento de rama | `main` local continúa sin upstream configurado; el push se hace explícitamente a `origin main` |
-| Commits recientes | `6d7014c` (BIM v1, docs) → `69ee2bf` (docs auditoría F6.5.1.2) → `b7d7526` (F6.5.1.2) → `cec2521` (docs F6.5.1.1) → `bc46f4d` (F6.5.1.1) |
+| Commits recientes | `7d8efdf` (BIM v1.1, docs) → `6d7014c` (BIM v1, docs) → `69ee2bf` (docs auditoría F6.5.1.2) → `b7d7526` (F6.5.1.2) → `cec2521` (docs F6.5.1.1) → `bc46f4d` (F6.5.1.1) |
+| Publicación BIM v1.1 | `7d8efdf` publicado en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para ese SHA (no se inició workflow ni se generó APK) |
 | Publicación BIM v1 | `6d7014c` publicado en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para ese SHA (no se inició workflow ni se generó APK) |
 | F6.5.1.2 | Implementación `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y commit documental `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` publicados en `origin/main`; auditoría Nemotron **APTO** con observaciones menores no bloqueantes |
 | CI oficial F6.5.1.2 | Run `50916402529` (docs `69ee2bf`) `success`, job `157173823130`, artefacto `LaserPlan-debug` ID `17488316178`; run `50915316938` (implementación `b7d7526`) `success`, job `157170151331`, artefacto `LaserPlan-debug` ID `17488655167` (14.250.281 bytes, digest `sha256:4ec4624b…`, creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z). No se descargó ni descomprimió el APK en esta revisión |
@@ -244,6 +303,13 @@ Deuda documental de código que permanece (no se toca por alcance documental):
   intersecciones y división en `TopologyEditor`/`TopologyValidation`;
   `PlanarFaceTraversal` y `RoomFaceFinder` para caras/habitaciones; la
   validación autoritativa es `FloorPlan.validatePlan(...)`.
+- Los huecos están anclados a un `wallId` y al mismo nivel que su pared; se
+  validan placement derivado, encaje en la longitud, marco de ventana,
+  `DoorConfig` de puerta y conflictos de solape/contigüidad (`OpeningValidation`,
+  tolerancia `JOIN_BOUNDARY_MATCH_MM = 1e-4 mm`); `splitWall`/`reverseWall` y las
+  anclas de cota migran de forma determinista. Este es el precedente real del
+  contrato de componentes con anfitrión de v1.2, pero todavía **no** existe motor
+  de componentes ni operaciones BIM autorizadas.
 - Todas las coordenadas son 2D (`Point2D(x, y)`). El modelo 3D futuro solo está
   apuntado por `levelId`, `elevationMm`, `heightMm` de nivel, `WallElement.heightMm`
   y `WallOpeningElement.heightMm`.
@@ -361,7 +427,10 @@ Deuda documental de código que permanece (no se toca por alcance documental):
     Kotlin 2.5.0, Compose BOM 2026.12.00, compileSdk 37.2) y ausencia de NDK:
     añadir motores nativos (Filament/OCCT/Manifold) implicará verificar
     compatibilidad, tamaño, R8 y CI.
-14. **Documentación desincronizada** respecto a `HEAD`, remoto y CI recientes.
+14. **Riesgo de deriva documental:** en v1.2 los documentos de continuidad se
+    mantienen alineados con `HEAD`/remoto/CI recientes, pero la evidencia
+    histórica muestra que el cierre de una fase puede adelantarse o retrasarse
+    respecto a la documentación si no se verifica cada vez.
 15. **No hay capas compuestas de material** (un único `materialId` por pared o
     hueco), clasificación/IFC ni modelo de instalaciones; BIM v1 debe declarar
     límites explícitos para no convertirse en un BIM completo prematuro.
@@ -421,9 +490,11 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 | `EditorNavigationModel` y catálogo honesto `AVAILABLE`/`PLANNED` | **Reutilizar/evolucionar** | Base declarativa y testeada; añadir conmutador de vista 2D/3D y herramientas 3D sin romper taxonomía | Mantener estructura de categorías; nuevas modalidades con `ToolTarget` espacial |
 | Políticas puras de UI (`EditorPanelPolicy`, `EditorPropertySheetPolicy`, `GraphicStyleResolver`, `EditorDimensionRenderPolicy`, accesibilidad, teclado, i18n) | **Reutilizar/evolucionar** | Lógica pura y probada; muchas reglas aplican a 2D y propiedades compartidas | Ampliar con descriptores de propiedades de nuevas entidades y estilos 3D |
 | Primitivas de dibujo 2D (`RectangleElement`, `CircleElement`, `SegmentElement`, `PointElement`, `FillStyle`) | **Reutilizar como documentación 2D** | Siguen siendo útiles como elementos de dibujo/anotación en planta; no son elementos constructivos 3D | Clasificarlas como capa de documentación/borrador 2D, excluidas de sólidos y volúmenes salvo conversión explícita |
-| Huecos con campos nullables (`frameDepthMm`, `doorConfig`) | **Evolucionar** | Reglas ya implementadas y probadas, pero el diseño de campos opcionales crece con cada tipo | Configuración tipada por tipo de hueco (`OpeningConfig` sellada) + posición vertical explícita |
-| Esquema v5 y `PlanDtoMapper` | **Sustituir** | Mapea solo entidades 2D y persiste `outline`; sin sitio para relaciones espaciales/componentes | Esquema BIM v6, DTOs nuevos, migración explícita v5→v6, sin derivados |
-| `WallJoinCache`/`WallCutCache` como patrón | **Reutilizar** | Patrón de caché por revisión + ámbito con fallback | Extender a `DerivedCache` de escenas/sólidos/planos con clave de revisión + parámetros de vista |
+| Huecos con campos nullables (`frameDepthMm`, `doorConfig`) | **Evolucionar** | Reglas ya implementadas y probadas, pero el diseño de campos opcionales crece con cada tipo | Configuración tipada por tipo de hueco (`OpeningConfig` sellada) + posición vertical explícita; el `Opening` sigue siendo la fuente única de verdad de sus campos |
+| Validación de hueco anfitrión (`OpeningValidation`, migración F3/F4 de huecos/anclas) | **Evolucionar** | Precedente probado de anclaje a muro, conflicto atómico y migración determinista | Extender las mismas reglas al contrato de anfitrión de componentes; el núcleo BIM valida y ejecuta; nunca un componente escribe topología |
+| Componentes paramétricos declarativos | **Nuevo (propuesta)** | Necesario para biblioteca local, componentes inteligentes y relaciones asociativas sin scripts | Esquema declarativo con reglas de anfitrión y operaciones tipadas autorizadas; evaluación pura; sin acceso directo al modelo; ver D7 |
+| Esquema v5 y `PlanDtoMapper` | **Sustituir** | Mapea solo entidades 2D y persiste `outline`; sin sitio para relaciones espaciales/componentes | Esquema BIM v6, DTOs nuevos, migración explícita v5→v6, sin derivados; `componentDefinitions` y relaciones de anfitrión validadas |
+| `WallJoinCache`/`WallCutCache` como patrón | **Reutilizar** | Patrón de caché por revisión + ámbito con fallback | Extender a `DerivedCache` de escenas/sólidos/planos y geometría de componentes con clave revisión + definición/parámetros + contexto del anfitrión |
 
 ---
 
@@ -433,9 +504,15 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 
 1. **Un único modelo espacial paramétrico** es la fuente de verdad. Las vistas
    2D y 3D, los sólidos, las listas, las mediciones y la exportación son
-   **derivaciones de solo lectura** de una revisión inmutable.
+   **derivaciones geométricas de solo lectura** de una revisión inmutable: no
+   son fuente de verdad y no se persisten. Las vistas **sí permiten editar**,
+   pero solo mediante gestos/handles que emiten comandos comunes sobre el
+   modelo BIM central; nunca mutan directamente su geometría derivada ni se
+   sincronizan entre sí.
 2. **Se edita mediante comandos de modelo**, no escribiendo en la vista ni
-   sincronizando vistas entre sí. Toda edición es atómica, validada y reversible.
+   sincronizando vistas entre sí. Toda edición es atómica, validada y reversible;
+   el mismo comando produce el mismo cambio semántico venga de la vista 2D, de
+   la vista 3D, de propiedades, de un componente autorizado o de Undo/Redo.
 3. **Coordenadas mundiales en milímetros** (`x` este, `y` norte, `z` arriba),
    sistema dextrógiro. Los niveles son planos de referencia Z con identidad
    estable. La UI puede mostrar mm/m²/m³, pero el modelo no cambia de unidad.
@@ -445,10 +522,19 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 5. **Paramétrico antes que malla**: los elementos constructivos se definen por
    parámetros y reglas constructivas; la malla/B-rep es una derivación para
    visualización, picking, medición y exportación.
-6. **Los componentes de usuario no programan ni alteran topología**. Se definen
-   con un formato declarativo de datos, acotado y validado; sus instancias son
-   hojas que no crean/paredes/habitaciones ni modifican la geometría de sus
-   anfitriones.
+6. **Los componentes de usuario no programan ni modifican directamente la
+   topología o el modelo**. Se definen con un formato declarativo de datos,
+   acotado, validado y versionado, y pueden ser **inteligentes** mediante
+   **reglas declarativas de anfitrión** (detección y compatibilidad) y
+   **operaciones BIM autorizadas de contrato tipado**. Un componente puede, por
+   ejemplo, detectar un muro anfitrión, adaptarse a propiedades declaradas de
+   ese anfitrión y **solicitar** al núcleo BIM la creación o actualización de un
+   hueco real (`Opening`) con relaciones asociativas; la solicitud se valida y
+   ejecuta siempre en el núcleo mediante transacciones atómicas, deterministas y
+   reversibles. Son **prohibidos** los scripts arbitrarios, el código ejecutable
+   y la manipulación directa de topología, geometría, IDs o modelo por el
+   componente; el componente no recibe handles mutables ni acceso global al
+   proyecto.
 7. **Precisión explícita y fallback diagnosticado**: tolerancias centralizadas,
    operaciones deterministas, diagnóstico ante ambigüedad; nunca se inventan
    medidas ni se presenta un fallback como resultado correcto.
@@ -462,14 +548,17 @@ Deuda documental de código que permanece (no se toca por alcance documental):
 
 - Incluye: modelo espacial de muros, huecos, espacios/habitaciones, suelos/losas,
   pilares, cubiertas básicas, escaleras básicas; componentes paramétricos de
-  biblioteca local; vistas 2D y 3D del mismo modelo; edición bidireccional de
-  parámetros soportados; cotas/documentación asociativas; listados y exportación
-  desde el modelo; persistencia/migración.
+  biblioteca local con reglas declarativas de anfitrión y operaciones BIM
+  autorizadas (incluida la solicitud de huecos reales y relaciones asociativas);
+  vistas 2D y 3D del mismo modelo; edición bidireccional de parámetros
+  soportados; cotas/documentación asociativas; listados y exportación desde el
+  modelo; persistencia/migración.
 - Excluye: edición libre de malla/B-rep, muros inclinados o curvos (v1),
   instalaciones MEP, cálculo de ingeniería, IFC/BIM interoperable completo,
   colaboración/nube, 3D en tiempo real con medición de FPS antes de fase
   específica, doble-hoja/corredera de puertas más allá de parámetros
-  explícitos, scripting de usuario.
+  explícitos, scripting de usuario, ampliación librada de capacidades de
+  componente fuera de la lista cerrada de operaciones autorizadas.
 
 ### 4.2 Subsistemas y responsabilidades
 
@@ -481,18 +570,25 @@ propio, se justificará un módulo adicional solo con medición de necesidad.
 
 | Subsistema | Módulo/paquetes propuestos | Responsabilidad | No debe hacer |
 |---|---|---|---|
-| Modelo BIM | `:geometry/bim/model` | Entidades, IDs, catálogos, relaciones tipadas, invariantes, validación de dominio, comandos y change-sets | No dibujar, no persistir formatos concretos, no depender de Android |
+| Modelo BIM | `:geometry/bim/model` | Entidades, IDs, catálogos, relaciones tipadas, invariantes, validación de dominio, comandos, **resolución y ejecución de operaciones BIM autorizadas para componentes**, change-sets | No dibujar, no persistir formatos concretos, no depender de Android |
 | Topología planar | `:geometry/bim/plan` | Grafo de nodos planares por nivel, intersecciones/división, caras, habitaciones/espacios, uniones y recortes en planta | No exponer JTS; no almacenar derivados |
 | Geometría espacial | `:geometry/bim/spatial` | Resolución de colocación/extensiones a mundo, generación de sólidos constructivos, secciones/proyecciones, mallas, BVH, picking/snapping 3D | No mutar el modelo; no usar render/Android |
-| Componentes paramétricos | `:geometry/bim/parametric` | Esquema declarativo, parser de expresiones y receta geométrica, evaluación, validación, versionado/hash, catálogo embebido | No ejecutar scripts arbitrarios; no modificar topología del proyecto |
+| Componentes paramétricos | `:geometry/bim/parametric` | Esquema declarativo (parámetros, expresiones, receta geométrica, reglas de anfitrión y capacidades/solicitudes tipadas autorizadas), evaluador puro seguro, detección/validación de compatibilidad de anfitrión, validación/límites, versionado/hash, catálogo embebido | No ejecutar scripts arbitrarios; no mutar el modelo ni la topología; no aplicar operaciones por sí mismo; no acceder a E/S, red, proyecto global ni handles mutables |
 | Documentación y medición | `:geometry/bim/documentation` | Anclas semánticas, cotas, mediciones, etiquetas, estados `OK/ORPHANED/INVALID`, listados | No almacenar valores derivados |
 | Derivación y caché | `:geometry/bim/derive` | Orquestación de snapshots derivados, claves revisión+consulta, invalidación, diagnósticos/fallback | No publicar derivados de revisión obsoleta |
 | Persistencia | `:geometry/bim/persistence` + `:app/project` | DTOs, códec, migraciones v1→v6, validación, biblioteca local, atomicidad, backups | No serializar mallas/derivados; no depender de Android en `:geometry` |
-| Aplicación/sesión | `:app/bim/session` | Documento activo, comandos, selección, undo/redo, proyecto/autosave, estado de vistas, coordinación de concurrencia | No dibujar ni contener reglas geométricas |
-| Vista 2D | `:app/bim/planview` | Controlador de gestos 2D, snapping/hit 2D, escena 2D, Canvas Compose, overlays de edición | No editar el modelo directamente |
-| Vista 3D y render | `:app/bim/spatialview` + `:app/bim/render` | Cámara, selección/picking 3D, gestos, `SpatialScene`, implementación de render tras interfaz | No leer estado mutable del modelo; no duplicar lógica geométrica |
+| Aplicación/sesión | `:app/bim/session` | Documento activo, comandos comunes emitidos por 2D/3D/propiedades/componentes, selección, undo/redo, proyecto/autosave, estado de vistas, coordinación de concurrencia | No dibujar ni contener reglas geométricas |
+| Vista 2D | `:app/bim/planview` | Controlador de gestos 2D, snapping/hit 2D, escena 2D, Canvas Compose, overlays de edición; los gestos emiten comandos comunes | No editar el modelo directamente ni mutar su escena derivada |
+| Vista 3D y render | `:app/bim/spatialview` + `:app/bim/render` | Cámara, selección/picking 3D, gestos/handles (comandos comunes), `SpatialScene`, implementación de render tras interfaz | No leer estado mutable del modelo; no duplicar lógica geométrica; no mutar el modelo |
 | Exportación/medición/BLE | `:app/bim/export`, `:app/bim/ble` | DXF/SVG/PDF desde vistas derivadas; puerto BLE desacoplado | No usar capturas de Canvas; no acoplar BLE a `:geometry` |
 
+> **Frontera de autoridad:** `:geometry/bim/parametric` evalúa definiciones y
+> produce consultas/solicitudes de datos; **solo** `:geometry/bim/model` (a través
+> de comandos comunes y transacciones validadas) crea, modifica o elimina
+> elementos del modelo, incluidos los `Opening` solicitados por componentes y sus
+> relaciones asociativas. Las vistas 2D/3D consumen derivaciones y emiten
+> comandos; nunca escriben en el modelo ni ejecutan operaciones de componente.
+>
 > **Nota de módulos:** si el kernel 3D se mantiene en Kotlin/JVM puro, todo el
 > dominio y la geometría siguen en `:geometry` con pruebas JVM. El render 3D
 > vive en `:app` porque depende de Android/GL. Solo si se incorpora un kernel
@@ -515,9 +611,13 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
 - **Borrador 2D** (`DraftingItem`): primitivas 2D de dibujo (punto, segmento,
   rectángulo, círculo) separadas semánticamente del modelo constructivo.
 - **Relaciones** tipadas por campos/IDs: `Opening.hostWallId`,
-  `Space.boundaryWallIds`, `ComponentInstance.definitionId`, referencias de
-  anclas, extensiones verticales a niveles. No se construye un framework genérico
-  de grafos.
+  `Space.boundaryWallIds`, `ComponentInstance.definitionId`,
+  `ComponentInstance.hostRelations` (`HostAttachment` o `HostOpeningBinding`),
+  referencias de anclas, extensiones verticales a niveles. No se construye un
+  framework genérico de grafos. El grafo de anfitriones de componentes es
+  acíclico y en v1 solo referencia elementos nativos (nivel/superficie/muro y,
+  para huecos, muro); **no** se admite un componente como anfitrión de otro ni
+  cadenas de componentes en v1.
 
 #### Coordenadas, niveles y extensión vertical
 
@@ -565,13 +665,13 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
 |---|---|---|---|---|
 | `PlanNode` | `x, y, levelId` | Usado por muros | Posición mundo `(x,y,zNivel)` | Mover en 2D; mover XY en 3D (handle) |
 | `Wall` | `startNodeId, endNodeId, thicknessMm, baseOffsetMm, extent, materialId?, layerId, visible` | 2 `PlanNode`, nivel base, nivel superior opcional | Eje, caras, perfil unido/recortado, sólido, volumen, superficie | 2D: longitud/ángulo/grosor/mover; 3D: altura/extensión, base, mover XY; no muros inclinados v1 |
-| `Opening` | `hostWallId, type, offsetFromStart, widthMm, heightMm, sillHeightMm (UNSET legacy), openingConfig` tipada (`DoorConfig` de F6.5.1.2 incluida como configuración de puerta de una hoja), `materialId?` | 1 `Wall` | `placement` 2D, símbolo 2D, recorte 3D, marco/hoja | 2D: offset/ancho/alto/tipo/cara; 3D: alféizar/alto; configuración tipada |
+| `Opening` | `hostWallId, type, offsetFromStart, widthMm, heightMm, sillHeightMm (UNSET legacy), openingConfig` tipada (`DoorConfig` de F6.5.1.2 incluida como configuración de puerta de una hoja), `layerId`, `visible`, `materialId?`; fuente única de verdad de estos campos | 1 `Wall`; si fue solicitado por un componente, referencia derivada desde `ComponentInstance.hostRelations` (el `Opening` no duplica la identidad del componente). Para huecos propiedad de componente, capa/visibilidad se gobiernan desde la instancia y el núcleo mantiene sus campos coherentes en la misma transacción; la política efectiva F6.3 aplica también al anfitrión | `placement` 2D, símbolo 2D, recorte 3D, marco/hoja | 2D: offset/ancho/alto/tipo/cara; 3D: alféizar/alto; configuración tipada; el componente ligado consume estos campos en solo lectura |
 | `Space` | `name, number, boundaryWallIds (ciclo), baseLevelId, verticalExtent` | Muros del ciclo, nivel base | Contorno, área, perímetro, punto de etiqueta, volumen | 2D: nombre/número/contorno por paredes; 3D: altura/extracción; no borra paredes |
 | `Slab` | `levelId, offsetMm, thicknessMm, boundaryRef` (espacio o polígono propio), `materialId?` | Nivel, espacio opcional | Polígono/área, sólido, volumen | 2D: contorno; 3D: espesor/offset |
 | `Roof` | `levelId, offsetMm, footprintRef, type, slope/pendiente, overhang, thickness, materialId?` | Nivel, contorno/espacio | Proyección 2D, sólido, superficies | 2D: contorno/pendiente; 3D: parámetros |
 | `Column` | `positionRef` (nodo/punto), `section (rect/circle), rotation, baseLevelId, extent, materialId?` | Nivel(s) | Sección 2D, sólido, volumen | 2D/3D: posición, sección, rotación, extensión |
 | `Stair` | `baseLevelId, topLevelId, width, tread/riser/landing/giro, positionRef` | 2 niveles, forjado/hueco opcional | Peldaños derivados, símbolo 2D, sólido | 2D: parámetros/dirección; 3D: parámetros |
-| `ComponentInstance` | `definitionId + contentHash, placement (nivel + x,y,z + giro Z), parameterOverrides, layerId, visible` | Definición embebida; anfitrión opcional nivel/superficie vía puerto | Geometría 2D símbolo/proyección, malla/sólido, puertos | 2D/3D: mover, girar Z, editar parámetros |
+| `ComponentInstance` | `definitionId + version/contentHash, placement` (`FreePlacement` mundo o anclaje relativo al anfitrión), `parameterOverrides` (solo parámetros propios; los ligados al `Opening` se leen de él), `hostRelations` tipadas (`HostAttachment(role, hostId)` o `HostOpeningBinding(role, hostId, openingId)`; como máximo una relación de anfitrión en v1), `layerId`, `visible` | Definición embebida; anfitrión nativo (nivel/superficie/muro) y, si procede, `Opening` real solicitado | Transformación a mundo, valores efectivos ligados a propiedades del anfitrión/`Opening`, geometría 2D símbolo/proyección, malla/sólido, puertos, diagnósticos | 2D/3D: mover/girar, detectar y validar anfitrión, editar parámetros propios, solicitar/actualizar hueco por comando común; nunca muta topología directamente |
 | `Dimension`/`Measurement` | `anchors (referencias semánticas), orientation/projection, offsetMm, tier, chainId, generated, visible, viewScope?` | Elementos/sub-elementos referenciados | Valor, líneas auxiliares, bounds | 2D: colocar/editar offset; 3D: mediciones asociativas (fase) |
 | Primitivas de dibujo 2D | `kind, geometry 2D, layerId, visible, fill?` | Nivel/capa | Dibujo 2D | 2D únicamente; no participan en sólidos |
 
@@ -580,14 +680,22 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
 - Los IDs se conservan al migrar. Ningún índice de lista, posición de malla o
   referencia topológica de kernel se persiste como identidad.
 - `axis`, `placement`, `outline`, áreas, perímetros, volúmenes, mallas,
-  bounding boxes, resoluciones de cota y listados **no se persisten**.
-- La eliminación de un elemento deja referencias en estado diagnóstico
-  (`ORPHANED`/`INVALID`), nunca valores inventados; las operaciones masivas
-  (`split`, `reverse`, `move`, `delete`) migran anclas de forma determinista como
-  ya hace F3/F4, generalizada a referencias 3D.
+  bounding boxes, resoluciones de cota, valores de parámetros derivados/ligados,
+  snapshots de propiedades del anfitrión, solicitudes ya resueltas y listados
+  **no se persisten**.
+- En documentación, la eliminación de un elemento deja referencias en estado
+  diagnóstico (`ORPHANED`/`INVALID`), nunca valores inventados; las operaciones
+  masivas (`split`, `reverse`, `move`, `delete`) migran anclas de forma
+  determinista como ya hace F3/F4, generalizada a referencias 3D.
+- En componentes, las relaciones de anfitrión y con huecos solicitados son
+  invariantes de modelo: un comando que las dejaría colgantes se rechaza
+  atómicamente (§4.5) y la carga rechaza referencias rotas; nunca se reasigna un
+  componente o hueco a un anfitrión ajeno por aproximación.
 - El modelo conserva `layerId`/`visible`/`locked` con la misma política
   efectiva de F6.3: capas ocultas fuera de render/hit/snap/sólidos; capas
-  bloqueadas no editables; carga/sustitución atómica respeta bloqueos.
+  bloqueadas no editables; carga/sustitución atómica respeta bloqueos. En
+  componentes, la visibilidad/bloqueo del anfitrión se propaga de forma efectiva
+  al componente y a su hueco asociado (§4.5).
 
 #### Transacciones, validación y comandos
 
@@ -597,13 +705,25 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
   `ChangeSet` contiene altas/bajas/modificaciones por ID y se valida contra el
   snapshot base antes de publicar. La publicación es atómica y solo si la
   revisión base sigue vigente (optimistic locking).
+- Las **operaciones solicitadas por componentes** se resuelven y aplican dentro
+  de la misma transacción/`ChangeSet` que la creación o modificación del
+  componente: detección/validación de anfitrión, alta/actualización del `Opening`
+  real, relación asociativa y cambios derivables forman una sola unidad atómica.
+  Si cualquier comprobación falla no se publica nada ni se incrementa la revisión
+  observable por el commit.
 - El **Undo/Redo** guarda `ChangeSet before/after` semántico (elementos,
-  catálogos, definiciones, documentación) y aplica la misma validación; ya no se
-  recorren mapas completos para calcular deltas.
+  catálogos, definiciones, relaciones, documentación) y aplica la misma
+  validación; ya no se recorren mapas completos para calcular deltas. Deshacer la
+  creación de un componente solicita revertir en una sola transacción el
+  componente, su hueco real solicitado y su relación, conservando identidades
+  estables al rehacer.
 - Validadores: `validatePlanTopology(level)`, `validateVerticalRelations`,
-  `validateHosting`, `validateDocumentation`, `validateCatalogs`,
-  `validateProject` (compone todos). La carga aplica el validador completo; un
-  error no deja estado parcial.
+  `validateHosting` (incluye relaciones de anfitrión de componentes y coherencia
+  con sus huecos), `validateComponentRequests` (capacidades, reglas de
+  compatibilidad, límites y ausencia de ciclos), `validateDocumentation`,
+  `validateCatalogs`, `validateProject` (compone todos). La carga aplica el
+  validador completo, incluidas definiciones embebidas y relaciones; un error no
+  deja estado parcial.
 
 ### 4.4 Motor geométrico, topología y operaciones volumétricas
 
@@ -652,10 +772,14 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
   a tipos plana/inclinada parametrizados; sin B-rep general).
 - **Escalera:** composición paramétrica de peldaños/descanso derivada de
   elevaciones y parámetros; sólidos por piezas.
-- **Componentes:** geometría generada por el evaluador paramétrico
-  (receta constructiva acotada); si una receta requiere booleanas complejas, se
-  admiten solo en el subconjunto validado o se delega a un puerto opcional de
-  kernel de sólidos con fallback diagnóstico.
+- **Componentes:** geometría derivada por el evaluador paramétrico (receta
+  constructiva acotada) a partir de la definición versionada, los parámetros
+  propios, los valores ligados de solo lectura del anfitrión/`Opening` y las
+  relaciones persistidas; el evaluador no muta el anfitrión ni crea huecos. Los
+  huecos reales solicitados por componentes son `Opening` nativos y se recortan
+  con las mismas reglas constructivas que los huecos manuales. Si una receta
+  requiere booleanas complejas, se admiten solo en el subconjunto validado o se
+  delega a un puerto opcional de kernel de sólidos con fallback diagnóstico.
 
 **Tolerancias, precisión y robustez:**
 
@@ -693,28 +817,85 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
   licencia/notices, CI NDK, ABI, tamaño/R8 y pruebas de robustez. OCCT
   (LGPL-2.1 con excepción) se considera sobredimensionado para v1.
 
-### 4.5 Motor paramétrico y componentes creados sin programar
+### 4.5 Motor paramétrico, componentes inteligentes y operaciones BIM autorizadas
 
-**Separación clave:**
+**Separación de autoridad:**
 
 1. **Elementos arquitectónicos nativos** (muros, huecos, suelos, cubiertas,
    pilares, escaleras, espacios): contratos fijos y validados por el dominio. El
    motor genérico no se usa para implementarlos ni para permitir que un usuario
    redefina su comportamiento topológico.
 2. **Componentes de usuario** (mobiliario, equipamiento, símbolos, piezas
-   repetibles): definiciones declarativas de biblioteca local, instanciables
-   como elementos hoja.
+   repetibles y componentes arquitectónicos como puertas/ventanas parametrizadas):
+   definiciones declarativas de biblioteca local, instanciables libres o con
+   **relación de anfitrión**. Pueden ser **inteligentes** de forma acotada:
+   declaran reglas de anfitrión y capacidades autorizadas, y **solicitan**
+   operaciones BIM tipadas al núcleo. No ejecutan código ni escriben directamente
+   el modelo, la geometría o la topología; la autoridad de mutación es el núcleo
+   BIM mediante comandos comunes, validación y transacciones atómicas.
+3. **El componente propone; el núcleo dispone.** Expresiones, detección de
+   anfitrión, comprobaciones de compatibilidad, parámetros derivados, receta
+   geométrica y solicitudes de operación son datos interpretados por un evaluador
+   puro. Los IDs definitivos, los cambios y la publicación de la nueva revisión
+   los produce exclusivamente el núcleo BIM. Un componente nunca recibe handles
+   mutables, referencias a mapas internos ni acceso global al proyecto.
 
 **Esquema declarativo propuesto (`laserplan-component` v1, solo datos):**
 
 - Metadatos: `id`, `version`, `contentHash`, nombre, categoría, descripción,
   unidades.
 - **Parámetros**: tipo (`longitud`, `ángulo`, `número`, `booleano`, `opción`,
-  `material`), valor por defecto, mín/máx/paso, etiqueta i18n.
+  `material`), origen (`LOCAL`, ligado a propiedad declarada del anfitrión o
+  ligado a un campo canónico del `Opening`, p. ej. `opening.widthMm`), valor por
+  defecto, mín/máx/paso, etiqueta i18n. Los parámetros `LOCAL` son propios del
+  componente y pueden sobrescribirse por instancia en `parameterOverrides`; los
+  ligados/derivados son **solo lectura**, no se persisten como override y se
+  recalculan desde el anfitrión/`Opening` canónico. Un parámetro ligado al
+  `Opening` no puede alimentar la solicitud inicial de creación de ese `Opening`
+  (evita una dependencia circular); los campos iniciales del hueco se aportan en
+  el comando de creación y a partir de entonces solo se leen del `Opening`.
 - **Derivados**: expresiones con un lenguaje seguro y acotado (AST propio):
-  literales, parámetros, `+ - * /`, funciones whitelisted (`min`, `max`, `abs`,
+  literales, parámetros propios, selectores de solo lectura declarados
+  (`host.thicknessMm`, `host.lengthMm`, `host.heightMm`, propiedades de nivel o
+  campos del `Opening` ligado, p. ej. `opening.widthMm`, `opening.heightMm`,
+  `opening.config`), `+ - * /`, funciones whitelisted (`min`, `max`, `abs`,
   `sqrt`, trigonometría) y comprobación de unidades. Sin variables globales,
-  bucles, recursión, E/S ni acceso al proyecto.
+  bucles, recursión, E/S, red, reflexión ni acceso a otros elementos no
+  declarados.
+- **Reglas de anfitrión (`hostRules`, opcional):**
+  - `allowedHostKinds`: tipos nativos admitidos (`WALL` para solicitud de hueco
+    y anclaje a muro; `LEVEL`, `SLAB` o `ROOF` para anclaje geométrico simple;
+    **nunca** otro `ComponentInstance` en v1).
+  - `hostSelection`: nivel obligatorio (mismo nivel para muro/hueco), tipo de
+    anclaje (eje/cara/punto/región), tolerancia geométrica explícita y política
+    determinista; el anfitrión debe existir y ser visible/desbloqueado según F6.3.
+  - `compatibility`: predicados declarativos acotados sobre propiedades de solo
+    lectura del anfitrión (p. ej. espesor entre mín/máx, longitud libre
+    suficiente, altura compatible, nivel coincidente). Un predicado falso produce
+    diagnóstico y rechazo; nunca se corrige silenciosamente.
+  - `hostBoundDerived`: parámetros derivados de solo lectura calculados desde
+    propiedades del anfitrión para la geometría propia del componente. No
+    modifican campos canónicos del anfitrión ni del `Opening`.
+- **Capacidades autorizadas (`capabilities`, lista cerrada):**
+  - `HOST_ATTACH`: vincular la instancia a un anfitrión nativo mediante anclaje
+    relativo al anfitrión y leer las propiedades declaradas de solo lectura.
+  - `HOST_OPENING`: solicitar la creación de **un** `Opening` nativo real en el
+    muro anfitrión (v1: como máximo uno por instancia; las actualizaciones de sus
+    campos canónicos se realizan mediante los comandos comunes del hueco con
+    revalidación de las reglas del componente) con parámetros de solicitud
+    tipados (tipo, offset, ancho, alto, posición vertical, `OpeningConfig`, cara
+    de referencia y material/rol declarados).
+    El núcleo valida el hueco con las mismas reglas que un hueco manual
+    (`OpeningValidation`: límites de pared, solape/contigüidad, marco, `DoorConfig`,
+    capa bloqueada) y crea la relación `HostOpeningBinding`. El hueco solicitado es
+    propiedad de la instancia a efectos de ciclo de vida: sus campos canónicos se
+    editan por comandos comunes del hueco (revalidando el componente) y se elimina
+    con `DeleteComponent`; no se elimina por separado mientras exista la relación.
+  - Ninguna otra mutación está autorizada en v1: el componente **no** puede
+    crear/eliminar/mover/redimensionar muros, nodos, espacios, niveles, capas,
+    materiales ni otros elementos, ni abrir recortes arbitrarios, ni ejecutar
+    comandos no declarados. Ampliar la lista cerrada exige evolución de esquema
+    y aprobación de diseño (D7).
 - **Receta geométrica**: primitivas y operaciones constructivas whitelisted en
   coordenadas locales: caja, prisma/extrusión de perfil 2D, cilindro, revolución,
   transformaciones rígidas, repetición/array y restas locales declaradas. Cada
@@ -722,40 +903,171 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
 - **Representación 2D**: símbolo/contorno/proyección declarada (primitivas 2D o
   regla de sección) para que la vista 2D sea coherente sin duplicar geometría.
 - **Puertos**: puntos/ejes locales para snapping/alineación; no son conectores
-  topológicos que modifiquen el modelo.
+  topológicos que modifiquen el modelo. La creación de un hueco no se hace por
+  puerto, sino mediante la capacidad `HOST_OPENING` y el comando del núcleo.
 - **Slots de material**: identificadores locales que mapean a materiales del
   proyecto.
 
-**Reglas de seguridad y topología:**
+**Contrato de puerta inteligente (ejemplo normativo propuesto):**
 
-- Una instancia de componente **no puede crear ni eliminar** muros, nodos,
-  espacios, niveles, huecos ni relaciones topológicas, ni modificar la geometría
-  de un anfitrión. En v1, un componente puede colocarse libre o anclado a un
-  nivel/superficie mediante su puerto, sin abrir huecos en el anfitrión; los
-  huecos siguen siendo `Opening` de primera clase. Cualquier futura capacidad de
-  vaciado de anfitrión deberá pasar por un contrato explícito de apertura y una
-  aprobación de diseño.
-- Validación: rangos, ciclos de expresiones, complejidad máxima (nº de
-  parámetros/pasos/operaciones), volúmenes/mallas dentro de límites, ausencia de
-  valores no finitos. Una definición inválida no se guarda ni se instancia.
-- **Evaluación determinista**: `evaluate(definición, parámetros) → geometría
-  derivada + diagnóstico`. Caché por `(definitionId, version/hash, hash de
-  parámetros)`; no depende del modelo global. La reproducibilidad se exige
-  dentro de tolerancias geométricas explícitas y del mismo runtime/JVM; el
-  punto flotante IEEE 754 de `sqrt`/trigonometría puede variar en el último bit
-  entre dispositivos/ART, por lo que no se promete igualdad bit-a-bit entre
-  arquitecturas: las comparaciones usan tolerancia y, si una operación requiere
-  clave/cuantización exacta, se redondea de forma documentada al grid de
-  precisión antes de usarla como identidad.
-- **Versionado e integridad**: modificar una definición crea nueva versión/hash;
-  las instancias existentes fijan la versión usada. El proyecto **embebe las
-  definiciones usadas** para abrir offline aunque la biblioteca local cambie o
-  se pierda. Biblioteca local en ficheros separados versionados y validados.
-- **Creación sin programar**: en fases posteriores, una UI de autoría basada en
-  formularios/plantillas (parámetros, perfil 2D, primitivas, previsualización 2D
-  y 3D) genera el JSON declarativo; no se expone código ni scripts. En BIM v1
-  se puede empezar con biblioteca semilla/importación controlada y dejar la
-  autoría completa como fase explícita.
+1. **Solicitud de colocación:** el usuario coloca una instancia de componente
+   `puerta` desde 2D o 3D mediante el comando común `PlaceHostedComponent`, con
+   `definitionId`/versión/`contentHash`, sobreescrituras de parámetros `LOCAL`,
+   valores iniciales de los campos del hueco solicitado (offset, ancho, alto,
+   configuración, etc., que se persisten solo en el `Opening`), posición/sonda de
+   colocación y, opcionalmente, `hostWallId` explícito. La vista solo muestra una
+   previsualización efímera con el resultado de las comprobaciones; no crea
+   geometría ni persiste estado.
+2. **Detección de anfitrión:** el núcleo ejecuta `HostResolver` puro en
+   `:geometry` sobre el snapshot base. Si hay `hostWallId` explícito, ese muro
+   debe existir, ser `Wall`, del mismo nivel, visible y desbloqueado. Si no, se
+   busca por la sonda/gesto con la tolerancia explícita entre muros candidatos
+   del nivel que cumplan tipo y reglas; se exige **candidato único** dentro de la
+   tolerancia (empates o varios compatibles → fallo `HOST_AMBIGUOUS`) y nunca se
+   elige por orden de mapa. Sin candidato → `HOST_NOT_FOUND`.
+3. **Compatibilidad:** se evalúan `hostRules.compatibility` contra las
+   propiedades de solo lectura del muro (p. ej. espesor y longitud libres). Un
+   fallo devuelve `HOST_INCOMPATIBLE` con detalle; no se modifica el modelo.
+4. **Resolución de la operación autorizada:** el evaluador calcula la solicitud
+   tipada `HostOpeningRequest` a partir de los parámetros de la definición, los
+   overrides `LOCAL`, las propiedades de solo lectura del muro y los valores
+   iniciales del hueco aportados en el comando (p. ej. tipo `DOOR`, offset,
+   ancho, alto, `sill = 0` para puerta, `DoorConfig` y cara de referencia). El
+   componente no elige IDs ni escribe campos del `Opening`; los parámetros
+   ligados al `Opening` no participan en esta solicitud (solo existen tras
+   crearlo). El núcleo valida la solicitud como hueco real: dentro de la pared, sin
+   solape/contigüidad con otros huecos (`<= 1e-4 mm`), ventana con marco
+   explícito válido, puerta con `DoorConfig`, capa no bloqueada y compatibilidad
+   con el componente; cualquier fallo (p. ej. `OPENING_CONFLICT`) rechaza el
+   comando completo sin recolocar ni redimensionar automáticamente.
+5. **Transacción atómica:** el comando se aplica en una única transacción y
+   `ChangeSet`: alta de `ComponentInstance`, alta del `Opening` nativo con ID
+   generado por el núcleo y `hostWallId` del muro resuelto, y alta de la relación
+   `HostOpeningBinding(role, hostId, openingId)`. El hueco solicitado queda en el
+   mismo nivel que su muro; sus campos de capa/visibilidad se inicializan y
+   gobiernan desde el componente, el núcleo los mantiene coherentes en la misma
+   transacción y la visibilidad/bloqueo efectivos aplican también la política
+   F6.3 del anfitrión, sin estados contradictorios como fuente de verdad. Se
+   ejecuta la validación completa del proyecto y el commit con optimistic
+   locking; si algo falla no hay componente, hueco ni relación parciales.
+   Undo/Redo registra un único comando reversible.
+6. **Adaptación y asociatividad:** los campos canónicos del hueco (offset, ancho,
+   alto, posición vertical, configuración) viven **solo** en el `Opening`. El
+   componente los consume en solo lectura junto con propiedades del muro para
+   derivar su geometría 2D/3D (hoja, marco, holguras). Si después el usuario
+   edita el hueco o el muro mediante comandos comunes (también desde propiedades
+   del componente, que emiten el comando de hueco), la geometría del componente se
+   recalcula por revisión; si deja de cumplir las reglas del componente, el
+   comando se rechaza atómicamente (no se modifica la medida en silencio). La
+   asociación sobrevive a guardar/cargar porque se persisten definición
+   versionada, overrides `LOCAL` y relaciones estables; nunca se persiste una
+   copia del hueco ni de las propiedades del anfitrión.
+
+**Adaptación sin sobrescritura silenciosa:**
+
+- La adaptación al anfitrión se realiza con parámetros `hostBoundDerived` y
+  selectores de solo lectura (p. ej. el marco de una puerta usa el espesor del
+  muro para derivar su profundidad visual), o mediante campos declarados
+  derivados en la receta. Las magnitudes canónicas del `Opening` y del muro no
+  se sobrescriben implícitamente.
+- Un cambio de anfitrión solo puede actualizar un campo canónico por dos vías:
+  (a) un comando explícito del usuario/propiedades; o (b) una migración
+  determinista de preservación física ya contratada (`split`, `reverse`, `move`,
+  transformaciones) que conserve identidad y posición física. En ningún caso una
+  regla oculta de componente cambia una medida sin comando o migración
+  documentada.
+- Si una regla de compatibilidad o de `Opening` falla tras un cambio de
+  anfitrión, el comando de edición del anfitrión se rechaza completo con
+  diagnóstico; el usuario decide editar el componente, su hueco o el anfitrión.
+
+**Seguridad, validación y determinismo:**
+
+- Validación de definiciones: rangos, unidades, ciclos en el grafo de
+  expresiones/parámetros y en referencias declaradas, complejidad máxima (nº de
+  parámetros/pasos/operaciones/solicitudes), límites de volúmenes/mallas y
+  ausencia de valores no finitos. Una definición inválida no se guarda ni se
+  instancia.
+- **Prohibiciones explícitas:** sin scripts, Lua/JS, `eval`, reflexión, carga
+  dinámica, E/S, red, bucles, recursión ni llamadas arbitrarias; sin mutar el
+  modelo/topología; sin capacidades fuera de la lista cerrada; sin acceder a
+  elementos no declarados; sin anfitriones que sean componentes en v1.
+- **Evaluación determinista:**
+  `evaluate(definición, parámetros, hostContext, openingContext) → geometría
+  derivada + parámetros derivados + solicitudes de operación + diagnósticos`.
+  `hostContext`/`openingContext` son proyecciones inmutables de solo lectura
+  construidas por el núcleo con los campos declarados; el evaluador no recibe el
+  modelo. La reproducibilidad se exige dentro de tolerancias geométricas
+  explícitas y del mismo runtime/JVM; el punto flotante IEEE 754 de
+  `sqrt`/trigonometría puede variar en el último bit entre dispositivos/ART, por
+  lo que no se promete igualdad bit-a-bit entre arquitecturas: las comparaciones
+  usan tolerancia y, si una operación requiere clave/cuantización exacta, se
+  redondea de forma documentada al grid de precisión antes de usarla como
+  identidad.
+- **Caché:** clave
+  `(definitionId, version/contentHash, hash de parámetros, hash del contexto de
+  anfitrión, hash de campos del Opening ligado)` y, cuando aplique, revisión para
+  invalidación; si cambia un anfitrión o su hueco nunca se reutiliza geometría
+  obsoleta. Las solicitudes de operación se recalculan y validan en cada comando,
+  nunca se aplican desde caché.
+- **Versionado e integridad:** modificar una definición crea nueva
+  versión/hash; las instancias existentes fijan la versión usada y no se migran
+  silenciosamente. Actualizar una instancia a otra versión es un comando
+  explícito que revalida anfitrión, hueco y compatibilidad y se aplica atómico o
+  se rechaza. El proyecto **embebe las definiciones usadas** para abrir offline
+  aunque la biblioteca local cambie o se pierda; definición embebida ausente o
+  corrupta rechaza la carga *fail-closed* sin modificar archivos ni proyecto
+  activo (la falta en la biblioteca local no bloquea porque se usa la copia
+  embebida). Biblioteca local en ficheros separados versionados, validados y
+  atómicos.
+- **Creación sin programar:** en fases posteriores, una UI de autoría basada en
+  formularios/plantillas (parámetros, reglas de anfitrión, selección de
+  capacidades de la lista cerrada, mapeo de campos de solicitud, perfil 2D,
+  primitivas, previsualización 2D y 3D) genera el JSON declarativo; no se expone
+  código ni scripts. En BIM v1 se puede empezar con biblioteca semilla/importación
+  controlada y dejar la autoría completa como fase explícita.
+
+**Dependencias, ciclos, conflictos y actualización ante cambios de anfitrión:**
+
+- **Fuente única y dirección de relaciones:** el `Opening` guarda su
+  `hostWallId` y sus campos canónicos; la instancia guarda su definición
+  versionada, overrides `LOCAL`, colocación y `hostRelations` (como máximo una
+  relación de anfitrión en v1). El índice inverso "componentes/huecos que
+  dependen de un anfitrión" es derivado, nunca se persiste ni constituye una
+  segunda fuente. Los anfitriones de componentes son nativos; no se permiten
+  cadenas componente→componente que puedan formar ciclos en v1. El grafo de
+  definiciones/expresiones es acíclico y se valida en definición y carga.
+- **Conflictos:** antes del commit se validan todas las entidades afectadas en
+  orden determinista por ID: compatibilidad de anfitrión, reglas de componente,
+  huecos (incluido solape/contigüidad), referencias y bloqueos. Un conflicto
+  rechaza toda la transacción con diagnóstico; no hay recolocación, redimensión
+  ni fusión automática.
+- **Diagnósticos propuestos:** los códigos citados en este documento
+  (`HOST_NOT_FOUND`, `HOST_AMBIGUOUS`, `HOST_INCOMPATIBLE`, `OPENING_CONFLICT`,
+  `COMPONENT_HOST_AMBIGUOUS`, `HOST_HAS_DEPENDENT_COMPONENTS`,
+  `OPENING_OWNED_BY_COMPONENT`, `OPENING_VERTICAL_UNSET`) son nombres de
+  diagnóstico de diseño, no API implementada; `COMPONENT_HOST_AMBIGUOUS` se
+  aplica junto con la regla F3 existente cuando el punto de división/anclaje
+  coincide de forma ambigua con el corte.
+- **Cambios de anfitrión, componente o definición:**
+
+| Evento | Regla determinista propuesta |
+|---|---|
+| Mover vértice/pared o transformar | Los nodos/muros, el `Opening` (posición física) y la relación de anfitrión se actualizan/migran como hoy en topología; la geometría del componente se recalcula desde el anfitrión/hueco; si deja de ser válido (p. ej. hueco fuera de pared o regla incompatible) se rechaza el comando completo |
+| Cambiar espesor del muro | Se revalidan marcos (`0 < frameDepthMm < espesor/2`) y reglas de compatibilidad; si falla, se rechaza el cambio de espesor. La geometría derivada del componente se adapta al nuevo espesor según sus reglas declarativas, sin cambiar medidas canónicas |
+| Cambiar altura o extensión vertical del muro | Se valida que el rango vertical de cada hueco y las reglas del componente sigan siendo compatibles; si no, se rechaza el comando completo |
+| Dividir muro (`splitWall`) | Se conserva la identidad de huecos y su punto físico; la relación del componente se migra al tramo que contiene su apertura/anclaje en la misma transacción. Un corte que atraviesa un hueco o deja el anclaje ambiguo en el punto de división se rechaza (`COMPONENT_HOST_AMBIGUOUS`/regla F3) |
+| Invertir eje (`reverseWall`) | Se aplican las reglas F3/F6.5.1.2 (`L - offset`, intercambio de cara/bisagra/giro conservando posición física) y se migra el anclaje relativo/inversión del componente en la misma transacción |
+| Copiar/transformar con copia | La copia de un anfitrión con huecos/componentes asociados crea IDs nuevos para todos los copiados, reutiliza la definición versionada, reasigna relaciones a los nuevos anfitriones/huecos y conserva los originales intactos |
+| Eliminar muro | Si existe un componente anfitrión o un hueco solicitado por componente que depende de él, se **rechaza** el borrado completo con diagnóstico (`HOST_HAS_DEPENDENT_COMPONENTS`); no se eliminan componentes ni relaciones en silencio. El usuario elimina o reancla primero los componentes |
+| Eliminar hueco asociado a componente | Se rechaza mientras el hueco sea propiedad de un componente (`OPENING_OWNED_BY_COMPONENT`); solo se elimina junto con el componente en el comando `DeleteComponent` o mediante un comando explícito de desvinculación si se aprueba |
+| Eliminar componente | En una única transacción se eliminan la instancia, sus huecos solicitados (propiedad del componente) y sus relaciones; las cotas/documentación que referencien esos huecos pasan a `ORPHANED`/`INVALID` según F3/F4, sin tocar otros elementos |
+| Editar parámetro `LOCAL` de componente | Se recalculan derivados y geometría propia; no modifica campos canónicos del `Opening` |
+| Editar un campo del `Opening` ligado | El comando común de edición del hueco (desde propiedades del hueco o del componente) actualiza el `Opening` (fuente única) y revalida las reglas del componente; si el componente deja de ser compatible, se rechaza el comando completo |
+| Cambiar/actualizar definición | Nueva versión/hash; las instancias conservan la versión fijada. El comando explícito de actualización revalida anfitrión, hueco, reglas y límites y se aplica atómico o se rechaza |
+| Capa oculta o bloqueada | Se extiende F6.3: capa oculta del anfitrión/componente excluye de render/hit/snap/sólidos el componente y su hueco asociado; capa bloqueada del anfitrión rechaza creación/edición/split/reverse/transformación que afecte a componentes o huecos dependientes; los campos de capa/visibilidad del `Opening` propiedad de componente se mantienen coherentes con la instancia en la misma transacción; la sustitución/carga atómica respeta la política |
+| Conflicto entre huecos | Se aplica la validación D-H1 existente también a huecos solicitados por componentes; no hay reubicación automática |
+| Definición embebida ausente/corrupta | La carga falla *fail-closed* (`PlanValidationException`) sin modificar archivos ni proyecto activo; no se muestran placeholders parciales que oculten una corrupción del documento |
+| Cambio de anfitrión incompatible | Si cualquier componente dependiente deja de cumplir compatibilidad/reglas o queda ambiguo, se rechaza completo el comando de edición del anfitrión; nunca se reasigna a otro anfitrión por proximidad |
 
 ### 4.6 Vistas 2D/3D y edición bidireccional
 
@@ -770,14 +1082,22 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
 - Ambas vistas consumen la **misma revisión** del documento y comparten
   selección, herramientas de propiedad y comandos. No existe sincronización
   directa vista→vista.
+- **Aclaración de edición:** la escena geométrica de cada vista (planos,
+  polígonos, líneas, triángulos, etiquetas, recortes) es una derivación de solo
+  lectura calculada por `:geometry`; ninguna vista muta esa escena ni el modelo.
+  Sin embargo, 2D y 3D **son editables**: gestos, snapping, handles, propiedades
+  y paneles traducen la intención a comandos comunes que se validan y aplican
+  sobre el modelo BIM central. La previsualización durante un gesto es local y
+  efímera; solo el commit del comando cambia el modelo y produce una nueva
+  revisión que ambas vistas vuelven a derivar.
 
 **Flujo de edición (un único camino):**
 
 ```
-Gesto 2D o 3D
-  → Controlador de vista (traduce a comando + parámetros + preview local)
+Gesto 2D o 3D / propiedades / edición de componente
+  → Controlador de vista (traduce a comando común + parámetros + preview local)
   → CommandDispatcher (sesión, una cola de escritura)
-  → Validación + commit atómico en ProjectModel → nueva revisión
+  → Resolución de operaciones autorizadas + validación + commit atómico en ProjectModel → nueva revisión
   → Derivación en segundo plano (escena 2D del nivel, sólidos/malla, escena 3D)
   → Publicación al render cuando la revisión coincide (descarte de obsoletos)
 ```
@@ -789,10 +1109,13 @@ Gesto 2D o 3D
 | Mover/arrastrar nodo planar | 2D o 3D (handle XY) | `MovePlanNode` | Actualiza muros/huecos/espacios/cotas derivados y ambos renders |
 | Editar altura/extensión de muro | 3D (handle superior) o propiedades 2D | `SetWallVerticalExtent` | Planta 2D conserva huella; 3D y listados/volúmenes se recalculan |
 | Editar alféizar de ventana | 3D (handle) o propiedades 2D | `SetOpeningVerticalPlacement` | Símbolo 2D conserva posición en planta; recorte 3D y superficies cambian |
-| Mover/rotar componente | 2D o 3D | `MoveComponent`/`RotateComponent` | 2D muestra símbolo/footprint; 3D muestra malla/tamaño actualizados |
+| Colocar componente inteligente (p. ej. puerta) sobre muro | 2D o 3D | `PlaceHostedComponent` (anfitrión + solicitud `HOST_OPENING`) | El núcleo detecta/valida el muro y crea en una transacción componente + `Opening` real + relación; 2D muestra símbolo y hueco, 3D muestra hoja/marco y recorte; ambas escalan desde la misma revisión |
+| Cambiar espesor o altura del muro anfitrión | Propiedades 2D o handle 3D | `SetWallThickness`/`SetWallVerticalExtent` | Se revalidan huecos y reglas de componentes; si es compatible, la geometría derivada se adapta y 2D/3D/listados cambian; si no, el comando completo se rechaza |
+| Mover/rotar componente | 2D o 3D | `MoveComponent`/`RotateComponent` | 2D muestra símbolo/footprint; 3D muestra malla/tamaño actualizados; si es anfitrión relativo, la relación se conserva o se rechaza con diagnóstico |
 | Cambiar elevación de nivel | Propiedades de nivel (2D o 3D) | `UpdateLevel` | Todos los elementos del nivel y relaciones verticales se mueven en 3D; 2D no cambia XY |
-| Editar parámetro de componente | Propiedades (cualquier vista) | `SetComponentParameter` | Geometría 2D/3D regenerada; resto del modelo intacto |
-| Borrar muro | 2D o 3D | `DeleteWall` | Cascada validada de huecos/referencias/anclas con diagnósticos |
+| Editar parámetro `LOCAL` de componente | Propiedades (cualquier vista) | `SetComponentParameter` | Geometría 2D/3D regenerada; no cambia campos canónicos del `Opening`; resto del modelo intacto |
+| Editar campo de hueco ligado a componente | Propiedades del hueco o del componente (cualquier vista) | Comando común de edición del `Opening` | Actualiza el `Opening` (fuente única) y revalida reglas del componente; si es incompatible, se rechaza atómicamente |
+| Borrar muro | 2D o 3D | `DeleteWall` | Cascada validada de huecos/referencias/anclas con diagnósticos; si hay componentes anfitriones o huecos de componente dependientes, se rechaza (`HOST_HAS_DEPENDENT_COMPONENTS`) |
 
 **Selección, propiedades y snapping:**
 
@@ -880,23 +1203,37 @@ detectar dos formatos en todo el ciclo de proyecto).
 **Esquema v6 propuesto (DTOs independientes del dominio, sin derivados):**
 
 - Raíz: `format`, `schemaVersion=6`, `project`, `levels`, `layers`,
-  `materials`, `componentDefinitions` (snapshot embebido de definiciones usadas),
-  `elements` (nodos, muros, huecos, espacios, suelos, cubiertas, pilares,
-  escaleras, componentes), `documentation` (cotas/mediciones/etiquetas),
-  `drafting` (punto/segmento/rectángulo/círculo).
+  `materials`, `componentDefinitions` (snapshot embebido de definiciones usadas,
+  con parámetros, expresiones, reglas de anfitrión, capacidades autorizadas y
+  receta geométrica), `elements` (nodos, muros, huecos, espacios, suelos,
+  cubiertas, pilares, escaleras, componentes), `documentation`
+  (cotas/mediciones/etiquetas), `drafting` (punto/segmento/rectángulo/círculo).
 - Se eliminan del JSON `axis`, `placement`, `room.outline`, valores de cota,
-  mallas y cachés. Al decodificar se reconstruyen los derivados y se validan las
-  invariantes en memoria (p. ej. el contorno del espacio debe coincidir con el
-  trazado de sus paredes; el eje/placement deben coincidir con sus anclas); una
-  incoherencia rechaza la carga sin estado parcial. Las KDoc obsoletas
-  detectadas (`PlanDocumentDto` dice esquema 4; `PlanCodec.encode` dice v3) son
-  deuda documental preexistente del código actual: el esquema vigente real es
-  v5 y v6 es la propuesta de este documento.
+  mallas, cachés, geometría derivada de componentes, parámetros derivados/ligados
+  al anfitrión o al `Opening`, copias de propiedades de anfitrión y solicitudes de
+  operación resueltas. Al decodificar se reconstruyen los derivados y se validan
+  las invariantes en memoria (p. ej. el contorno del espacio debe coincidir con
+  el trazado de sus paredes; el eje/placement deben coincidir con sus anclas;
+  toda relación `HostOpeningBinding` debe referenciar un anfitrión y un `Opening`
+  existentes, del mismo nivel y con `opening.hostWallId == relation.hostId`); una
+  incoherencia rechaza la carga sin estado parcial. Las KDoc obsoletas detectadas
+  (`PlanDocumentDto` dice esquema 4; `PlanCodec.encode` dice v3) son deuda
+  documental preexistente del código actual: el esquema vigente real es v5 y v6
+  es la propuesta de este documento.
+- **Componentes en v6:** se persiste solo lo autoritativo: `definitionId`,
+  `version`/`contentHash`, colocación libre o anclaje relativo al anfitrión,
+  `parameterOverrides` de parámetros `LOCAL` y `hostRelations` tipadas; el
+  `Opening` solicitado se persiste como elemento normal con su `hostWallId` y sus
+  campos canónicos. Las definiciones embebidas se guardan íntegras e inmutables
+  con su hash; si falta una definición embebida, su `contentHash` no coincide o
+  una relación/regla es inválida, la carga se rechaza *fail-closed*
+  (`PlanValidationException`) sin estado parcial. La biblioteca local no es
+  necesaria para cargar porque la definición usada va embebida.
 - Las configuraciones de hueco se serializan tipadas (discriminante de tipo y
   campos propios), no como campos opcionales sueltos crecientes.
 - Orden determinista por ID/campos; rechazo estricto de campos desconocidos,
-  faltantes, no finitos, referencias rotas y tipos inválidos; límites de tamaño
-  y profundidad del JSON.
+  faltantes, no finitos, referencias rotas, ciclos y tipos inválidos; límites de
+  tamaño y profundidad del JSON.
 
 **Migración v1–v5 → v6:**
 
@@ -909,6 +1246,7 @@ detectar dos formatos en todo el ciclo de proyecto).
 | `RoomElement` | `Space` con `boundaryWallIds`, número, nombre; `outline` se valida contra el trazado y se descarta (se recalcula); extensión vertical `LevelHeight` por defecto y editable como `Unconnected` (ver D5) |
 | `DimensionElement` | `Dimension` con anclas semánticas según el contrato determinista de §4.7, orientación, offset, tier, `chainId`, `generated`, capa/visibilidad; valores siguen derivados |
 | `Circle/Rectangle/Point/Segment` + `FillStyle` | `DraftingItem` equivalente 2D; no se convierten automáticamente en elementos 3D |
+| Componentes / definiciones | No existen en v1–v5: `componentDefinitions = []`; ningún hueco, muro o primitiva existente se convierte en componente ni genera relaciones de anfitrión |
 | Metadatos/proyecto | Se conservan `projectId`, generación, nombre, timestamp; `generation` sigue la política del repositorio |
 
 Reglas de migración:
@@ -922,7 +1260,9 @@ Reglas de migración:
 - El historial Undo/Redo no se persiste; se limpia al cargar/migrar, como hoy.
 - Pruebas obligatorias: fixtures de todas las versiones v1–v5, round-trip v6,
   equivalencia geométrica/reglas 2D antes/después, corrupción/truncado/versión
-  futura, referencias rotas, migración idempotente y determinista.
+  futura, referencias rotas, definición embebida ausente/hash incorrecto,
+  relaciones de anfitrión/hueco incoherentes, ciclos en definiciones, migración
+  idempotente y determinista.
 
 **Biblioteca local de componentes:**
 
@@ -930,8 +1270,9 @@ Reglas de migración:
   validado y atómico; no accesible desde red.
 - Al usar una definición en un proyecto se embebe una copia inmutable con
   `id`/`version`/`contentHash`; el proyecto abre offline aunque la biblioteca
-  falte. Si falta una definición embebida o está corrupta, la instancia muestra
-  diagnóstico/placeholder y no bloquea el resto del proyecto.
+  falte. Una definición embebida ausente o corrupta es un documento inválido y
+  rechaza la carga completa sin modificar archivos ni el proyecto activo; no se
+  sustituye por la biblioteca local ni se muestra como si fuera válida.
 - Evaluar más adelante exportación/importación de bibliotecas como fichero; no
   es requisito de v1.
 
@@ -1055,8 +1396,8 @@ Reglas de migración:
 
 | Opción | Ventajas | Riesgos | Recomendación |
 |---|---|---|---|
-| **Esquema declarativo propio + evaluador de expresiones y receta** | Determinista, offline, sin dependencias, seguro (sin código), versionable y restrictivo con la topología | Hay que diseñar bien el subconjunto y sus límites | **Recomendada v1** |
-| **Script Lua/JS embebido** | Máxima flexibilidad | Seguridad, no determinismo, difícil validación/migración, permite romper invariantes; usuario «programa» | Rechazado: contradice el requisito de crear sin programar y de no alterar topología |
+| **Esquema declarativo propio + evaluador de expresiones y receta** | Determinista, offline, sin dependencias, seguro (sin código), versionable; admite reglas de anfitrión y solicitudes de operaciones BIM tipadas ejecutadas por el núcleo | Hay que diseñar bien el subconjunto, las capacidades autorizadas y sus límites; la expresividad se valida con casos reales (duda §9.5) | **Recomendada v1** |
+| **Script Lua/JS embebido** | Máxima flexibilidad | Seguridad, no determinismo, difícil validación/migración, permite romper invariantes; usuario «programa» | Rechazado: contradice el requisito de crear sin programar, de no alterar directamente el modelo/topología y de operaciones BIM auditables |
 | **Solver geométrico genérico (p. ej. estilo SolveSpace)** | Resolución de restricciones complejas de croquis | Licencias GPL/complejidad C++/no necesario para el modelo arquitectónico paramétrico | No v1; si se añade croquis restringido, solver propio acotado para constraints simples |
 
 #### Persistencia y módulos
@@ -1081,7 +1422,9 @@ Reglas de migración:
   Compose/Kotlin actuales. Solo se añade Filament/SceneView si el spike demuestra
   una ventaja clara que justifique el coste.
 - **Componentes:** esquema declarativo propio con biblioteca local embebida en
-  proyecto; sin scripts ni topología libre.
+  proyecto; reglas de anfitrión y capacidades cerradas de operaciones BIM
+  tipadas (p. ej. solicitud de hueco real) ejecutadas por el núcleo en
+  transacciones atómicas; sin scripts ni mutación directa de topología.
 - **Persistencia:** continuar JSON estricto propio con esquema v6 y cadena de
   migraciones; medir rendimiento antes de considerar SQLite.
 - **Concurrencia:** snapshots inmutables, escritor único, derivación y
@@ -1120,13 +1463,13 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
-| **BIM-0** | Decisiones y spikes | Aprobación de este documento | ADRs firmadas (D1–D12); spike de render 3D (GLES vs Filament/SceneView) con métricas, capacidades ES 3.x y recomendación; spike de migración/paridad 2D; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-0** | Decisiones y spikes | Aprobación de este documento | ADRs firmadas (D1–D11 pendientes; D12 ya resuelta en documentación en v1.1); spike de render 3D (GLES vs Filament/SceneView) con métricas, capacidades ES 3.x y recomendación; spike de migración/paridad 2D; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
 | **BIM-1** | Núcleo espacial + migración + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial para todo lo existente (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; DTOs v6, migración v1–v5→v6 con contrato de anclas §4.7, round-trip, corrupción/versión futura; proyección 2D de paridad comparada con el motor actual en corpus de planos; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | Sesión de documento con escritor único, snapshots inmutables, historial por change-set, derivación con caches por revisión; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus de proyectos representativos sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; autosave/backups/multiproyecto con v6; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
 | **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` legacy diagnosticado), extrusión/partición de muros con huecos, sólidos de espacios/losas, representación/proyección, BVH, picking/snapping 3D deterministas, diagnósticos/fallback; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
-| **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + spike BIM-0 | Render 3D tras `SpatialRenderer`; cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes, niveles) con los mismos comandos; coherencia bidireccional probada; rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
+| **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + spike BIM-0 | Render 3D tras `SpatialRenderer`; cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes anfitriones, niveles) con los mismos comandos; coherencia bidireccional probada (incluidas ediciones de componente/anfitrión con validación atómica); rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
 | **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9) | BIM-3/4 | Suelos/losas, pilares, cubiertas básicas y escaleras como entidades espaciales con parámetros, relaciones con niveles/espacios, representación 2D/3D, validaciones, listados derivados, Undo/Redo y persistencia v6 (migraciones incrementales si se añaden campos); pruebas y validación física |
-| **BIM-6** | Componentes paramétricos y biblioteca local | BIM-1/3 (y UI de propiedades) | Esquema `laserplan-component` v1, parser/evaluador seguro, validación/límites, versionado/hash, embebido en proyecto, biblioteca local atómica; instancias colocables/rotables/editables en 2D/3D, representación 2D y 3D, caché; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/migración; sin alteración de topología |
+| **BIM-6** | Componentes paramétricos inteligentes y biblioteca local | BIM-1/3 (y UI de propiedades) | Esquema `laserplan-component` v1 con parámetros/derivados, **reglas declarativas de anfitrión**, **capacidades cerradas y solicitudes de operaciones BIM tipadas** (p. ej. `HOST_OPENING` con un hueco real), parser/evaluador puro seguro, validación/límites/ciclos, versionado/hash, embebido en proyecto con carga *fail-closed*, biblioteca local atómica; instancias libres o anfitrionas colocables/rotables/editables en 2D/3D con detección determinista de anfitrión, validación de compatibilidad, solicitud atómica de hueco, adaptación derivada y relaciones asociativas; actualización/rechazo ante cambios de anfitrión (mover, espesor, altura/extensión, `splitWall`, `reverseWall`, copia, eliminación) y conflictos; representación 2D/3D y caché por definición/parámetros/contexto de anfitrión; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/atomicidad/anfitrión/conflictos/Undo-Redo/persistencia/migración; prohibidos scripts y mutación directa de topología |
 | **BIM-7** | Documentación, mediciones, listados y exportación | BIM-1..6 (según alcance) | Cotas semánticas 2D/3D y medidas, planificador exterior sobre proyección, listados derivados (superficies/volúmenes/materiales), BLE desacoplado y mediciones persistentes (si se confirma alcance F6.10), DXF/SVG/PDF generados desde el modelo/vistas derivadas (nunca Canvas), pruebas de determinismo/interoperabilidad; actualizar contratos F6.10–F6.12 |
 | **BIM-8** | Endurecimiento final | BIM-1..7 | Benchmark de modelos grandes y memoria, culling/LOD de render si procede sin degradar precisión de modelo, revisión R8/Release/avisos/licencias, accesibilidad y i18n completas, documentación de estado; CI oficial verde, APK Debug verificado y criterios de release futura |
 
@@ -1137,7 +1480,12 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   `:geometry` puro y JTS encapsulado; mm internos; sin dependencias/módulos sin
   aprobación; sin persistir derivados; comandos atómicos con validación y
   Undo/Redo; migraciones probadas (round-trip, corrupción, versión futura,
-  paridad); UI honesta/accesible; validación física cuando aplique.
+  paridad); UI honesta/accesible; validación física cuando aplique. Las
+  operaciones solicitadas por componentes se ejecutan solo mediante contratos
+  tipados/validados por el núcleo en una transacción atómica, sin scripts ni
+  escritura directa de topología; las pruebas cubren detección de anfitrión,
+  compatibilidad, conflictos, ciclos, cambios/eliminación de anfitrión,
+  definiciones ausentes/corruptas y determinismo.
 - No se confunde benchmark JVM con FPS Android; la medición de frame time/jank
   3D requiere dispositivo/emulador API 36 Release y se registra como evidencia
   separada.
@@ -1153,7 +1501,8 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 | Big-bang fallido del modelo/UI | Alta/Alto | Núcleo nuevo en paralelo + migrador + oráculo de paridad con corpus real; puerta de paridad 2D medible de BIM-2 (suite, corpus y flujos críticos); feature flag hasta superar la puerta; no borrar legado hasta BIM-2 validado en CI y dispositivo |
 | Pérdida de precisión/robustez en 3D | Media/Alto | Geometría constructiva acotada; sin booleanas generales en v1; tolerancias explícitas; fallback diagnóstico; pruebas de regresión/numéricas; spikes de joins con alturas distintas |
 | Cotas/anclas rotas por cambio de kernel | Media/Alto | Referencias semánticas por rol (nunca índices de malla); estados `ORPHANED/INVALID`; migración y pruebas F3/F4; nunca inventar valores |
-| Complejidad/explosión de componentes paramétricos | Media/Medio | Formato declarativo acotado, sin scripts, límites de complejidad, versionado por hash, validación estricta y pruebas de casos límite/abusivos |
+| Complejidad/explosión de componentes paramétricos | Media/Medio | Formato declarativo acotado, capacidades cerradas, sin scripts, límites de complejidad, versionado por hash, validación estricta de reglas de anfitrión/solicitudes y pruebas de casos límite/abusivos |
+| Desincronización componente–anfitrión o mutación silenciosa | Media/Alto | El componente solo propone reglas/solicitudes; el núcleo valida y ejecuta en transacción atómica; `Opening` y anfitrión son fuente única; matriz determinista de cambios/conflictos (§4.5); rechazo *fail-closed* ante incompatibilidad, ambigüedad, ciclo o determinismo roto; pruebas de cambios/borrado de anfitrión y carga corrupta |
 | Coste y rendimiento en móvil (memoria, 60fps, APK) | Alta/Medio | Snapshots inmutables y delta history; derivación/caché fuera del hilo principal; BVH; origen local float; presupuesto medido en dispositivo temprano; no optimizar a ciegas |
 | Concurrencia entre edición, derivación, render y autosave | Media/Alto | Escritor único + revisiones + descarte de derivados obsoletos + cola FIFO de proyecto; render solo consume escena inmutable; pruebas de estrés |
 | Migración destructiva o incompatible | Baja/Alto | Carga/validación fallida no toca archivos; migración en memoria con backup; fixtures de todas las versiones; rechazo de versión futura; sin sobrescritura hasta guardado explícito (D3/D4) |
@@ -1212,12 +1561,17 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 | **D4** | Posición vertical de huecos migrados | Rango 3D = `[sill, sill + heightMm]`. Puertas/pasos: `sill=0` (semántica actual de suelo). Ventanas legacy: `UNSET` explícito, sin sólido/recorte 3D válido y con diagnóstico `OPENING_VERTICAL_UNSET` hasta que el usuario defina el alféizar (2D sigue mostrando su símbolo) | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida no contenida en el modelo; exigir entrada al migrar bloquea la apertura |
 | **D5** | Altura/volumen de espacios migrados | `Space.verticalExtent` derivado por defecto de la altura del nivel (`LevelHeight`, sin persistir un número nuevo) y editable como `Unconnected(heightMm)` (o futura referencia a forjado/cubierta); el volumen se deriva del rango resultante | Fijar una altura constante en migración: valor artificial. Dejar sin volumen hasta definir: 2D funciona, 3D más pobre |
 | **D6** | Clasificación de primitivas de dibujo (punto/segmento/rectángulo/círculo) | Mantenerlas como borrador/documentación 2D, excluidas de sólidos y volúmenes; conversión explícita futura si se pide | Convertirlas a elementos 3D automáticamente: semántica incorrecta y ruido en 3D |
-| **D7** | Alcance de componentes paramétricos v1 | Formato declarativo seguro, biblioteca local con definiciones embebidas en proyecto, instancias hoja sin cortar anfitriones; autoría mínima por plantillas/formularios | Permitir scripts/booleanas libres o vaciado de anfitriones: riesgo de topología/seguridad; posponer hasta contrato explícito |
+| **D7** | Alcance de componentes paramétricos v1 | Formato declarativo seguro con reglas de anfitrión (detección determinista, compatibilidad, parámetros derivados de solo lectura) y capacidades cerradas de operaciones BIM tipadas —p. ej. `HOST_ATTACH` y `HOST_OPENING` con un hueco real por instancia— ejecutadas por el núcleo con validación, transacción atómica, determinismo y relaciones asociativas; biblioteca local con definiciones embebidas; autoría mínima por plantillas/formularios | Permitir scripts/booleanas libres o mutación directa de topología: rechazado por seguridad, determinismo y riesgo topológico. Mantener componentes hoja del v1.1 sin operaciones de anfitrión: menor alcance, pero no cubre puertas/ventanas inteligentes ni actualización asociativa; posponer hasta aprobar el contrato |
 | **D8** | Estrategia de render 3D | Interfaz `SpatialRenderer` + spike GLES propio vs Filament/SceneView; recomendación inicial GLES propio; no añadir dependencia sin spike | Adoptar Filament/SceneView de entrada: más rápido si encaja, pero añade tamaño/complejidad/versiones a verificar; requiere aprobación de dependencia |
 | **D9** | Módulos Gradle | Mantener `:geometry` + `:app` con paquetes por subsistema | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
 | **D10** | Refactor de sesión/UI y concurrencia | Aprobar sustituir `EditorViewModel`/`EditorScreen` por sesión + vistas + escenas, y pasar historial a change-sets/deltas y derivación asíncrona | Ampliar los monolitos actuales: menor trabajo inmediato, riesgo alto de deuda y bloqueo 3D |
-| **D11** | Alcance geométrico 3D v1 | Muros verticales, huecos, espacios, losas, pilares, cubiertas/escaleras básicas, componentes receta; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
+| **D11** | Alcance geométrico 3D v1 | Muros verticales, huecos, espacios, losas, pilares, cubiertas/escaleras básicas, componentes declarativos con anfitrión y operaciones autorizadas; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
 | **D12** | Cierre documental de F6.5.1.2 y correcciones de estado (**resuelta en documentación en v1.1**) | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. Queda pendiente, si se autoriza código, corregir KDoc de `PlanDocumentDto`/`PlanCodec.encode` | La deuda de KDoc en código no se toca en esta tarea documental |
+
+> **Estado de decisiones:** D1–D11 continúan **pendientes** de aprobación expresa;
+> esta revisión v1.2 no aprueba tecnologías, no aprueba fases ni cambia la
+> estructura o dependencias del roadmap BIM-0…BIM-8. D12 sigue «resuelta en
+> documentación en v1.1» y no reabre código.
 
 ---
 
@@ -1234,10 +1588,11 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 4. **Requisitos de render 3D:** presupuesto de elementos, memoria, pérdida de
    contexto, precisión float y compatibilidad real con dispositivos API 26–36;
    resultado del spike GLES vs Filament/SceneView.
-5. **Expresividad real necesaria de componentes paramétricos:** ¿basta la receta
-   constructiva con restas locales o aparecen casos que exijan kernel de
-   booleanas (Manifold)? Definir con casos de uso reales antes de añadir
-   dependencia.
+5. **Expresividad real necesaria de componentes paramétricos:** validar con
+   puertas/ventanas y equipamiento reales si bastan la receta constructiva con
+   restas locales, las reglas declarativas de anfitrión y un hueco real por
+   instancia; detectar casos que exijan más capacidades o kernel de booleanas
+   (Manifold) antes de ampliar el contrato o añadir dependencia.
 6. **Anclas de cota existentes:** inventario de usos reales y tasa de orfandad al
    migrar a referencias semánticas; diseñar pruebas con planos reales.
 7. **Convenciones de medición/volumen** entre categorías (solapes muro/losa,
@@ -1246,6 +1601,10 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
    fuera y cómo se documentan las limitaciones.
 9. **Objetivo de dispositivos y rendimiento** para considerar aceptable la vista
    3D (gama media API 36, Release/R8) y si F5.4 se absorbe en BIM-8.
+10. **Política de propiedad, capa/visibilidad y desvinculación** de huecos
+    solicitados por componentes (herencia desde componente/anfitrión, comando de
+    desvinculación, actualización de definición) y casos de varios huecos por
+    instancia; validar con usuarios y prototipos antes de fijar el detalle de D7.
 
 > **Duda resuelta en v1.1:** la validación física y el cierre de F6.5.1.2 ya no
 > son duda abierta: fueron confirmados por el usuario (constancia 2026-12-22) y
@@ -1272,8 +1631,10 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   `GeometryId.kt`, `LevelId.kt`, `Face.kt`, `FillStyle.kt`,
   `TransactionCandidate.kt`, `FloorPlan.kt`, `PlanGeometry.kt`,
   `TopologyValidation.kt`, `PlanarFaceTraversal.kt`, `WallJoinGeometry.kt`,
-  `WallCutGeometry.kt`, `OpeningSymbols.kt`, `jts/JtsOverlayAdapter.kt`,
-  `persistence/*` (DTOs, `PlanPersistence.kt`, `PlanCodec.kt`,
+  `WallCutGeometry.kt`, `OpeningSymbols.kt`, `OpeningValidation.kt`,
+  `OpeningDto.kt`, `CadTransformPlan.kt`, `CadModifyPlan.kt`,
+  `DimensionAnchorMigration.kt`, `PlanPersistence.kt`, `PlanCodec.kt`,
+  `jts/JtsOverlayAdapter.kt`, `persistence/*` (DTOs, migraciones,
   `PlanDtoMapper.kt`), `edit/*` (representativo: `SnapEngine`, `HitTester`,
   `DimensionAnchorSnapper`).
 - `app/src/main/java/com/personal/laserplan/`:
@@ -1292,34 +1653,47 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   `EditorViewModelTest.kt`, `ProjectRepositoryTest.kt`,
   `EditorF6512Test.kt`, `EditorF6512UiTest.kt`, etc.
 
-### 10.2 Evidencia Git/CI comprobada (v1.1)
+### 10.2 Evidencia Git/CI comprobada (v1.2)
 
-- `git status` al inicio de v1.1: `On branch main`, working tree limpio.
-- `git log`: `6d7014c` (BIM v1, docs, `[skip ci]`) → `69ee2bf` (docs auditoría
-  APTO F6.5.1.2) → `b7d7526` (F6.5.1.2) → `cec2521` (docs F6.5.1.1) →
-  `bc46f4d` (F6.5.1.1) → `91f179f` → `16dbec5`.
-- `git rev-parse HEAD origin/main`: ambos
-  `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`.
-- `git ls-remote --heads origin`: `main` en `6d7014c…`; también ramas remotas
-  históricas `f1-f2-candidate` y `raw-union-candidate`.
-- `git worktree list`: `main` + tres worktrees en `/tmp/opencode`.
-- `git stash list`: un stash WIP preservado.
-- GitHub Actions (consulta `gh run list` / `gh run view` / `gh api`):
-  - run `50915316938`: commit `b7d7526…`, `success`, job `157170151331`
-    `success`; artifact `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes,
-    digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`,
-    creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z.
-  - run `50916402529`: commit `69ee2bf…`, `success`, job `157173823130`
-    `success`; artifact `LaserPlan-debug` ID `17488316178`, 14.250.281 bytes.
+Hechos comprobados al preparar v1.2 (2026-12-22) mediante consultas de solo
+lectura, antes de sus ediciones documentales:
+
+- `git status` en `main`: árbol de trabajo limpio antes de editar;
+  `git rev-parse HEAD origin/main`: ambos
+  `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b`.
+- `git log`: `7d8efdf` (BIM v1.1, docs, `[skip ci]`) → `6d7014c` (BIM v1, docs,
+  `[skip ci]`) → `69ee2bf` (docs auditoría APTO F6.5.1.2) → `b7d7526`
+  (F6.5.1.2) → `cec2521` (docs F6.5.1.1) → `bc46f4d` (F6.5.1.1).
+- `git ls-remote --heads origin`: `main` en `7d8efdf…`; ramas históricas
+  `f1-f2-candidate` (`571b299…`) y `raw-union-candidate` (`837e247…`).
+- `git worktree list`: `main` + tres worktrees históricos en `/tmp/opencode`
+  (`f1-f2-candidate`, `f6.1-integration`, `raw-union-candidate`);
+  `git stash list`: un stash WIP preservado; sin tocar.
+- GitHub Actions (consulta `gh api` de solo lectura):
+  - Para el SHA de v1.1 `7d8efdf…`: `actions/runs?head_sha=7d8efdf…` →
+    `total_count = 0` (workflow omitido mediante `[skip ci]`; sin APK).
   - Para el SHA de v1 `6d7014c…`: `actions/runs?head_sha=6d7014c…` →
     `total_count = 0` (workflow omitido mediante `[skip ci]`; sin APK).
+  - Run `50915316938` (commit `b7d7526…`, implementación F6.5.1.2):
+    `status=completed`, `conclusion=success`; artefacto `LaserPlan-debug` ID
+    `17488655167`, 14.250.281 bytes, no expirado.
+  - Run `50916402529` (commit `69ee2bf…`, documental): `status=completed`,
+    `conclusion=success`; artefacto `LaserPlan-debug` ID `17488316178`
+    (14.250.281 bytes según registro de v1.1).
+  - `gh run list --limit 5`: las ejecuciones más recientes siguen siendo
+    `50916402529` (2026-12-21T22:38:07Z) y `50915316938`
+    (2026-12-21T22:32:14Z), ambas `success`; no hay ejecuciones de BIM v1/v1.1.
 - Validación física de F6.5.1.2: confirmada por el usuario (constancia
   registrada el 2026-12-22); no verificada de forma independiente por esta
   auditoría.
-- Conteo estático de pruebas: `grep -rn '@Test'` → 871 (447 `:geometry`, 424
-  `:app`); no ejecutadas en esta auditoría.
-- La auditoría v1.1 no ejecuta compilación, tests ni workflow; el commit
-  documental de v1.1 se publica con `[skip ci]` y su SHA no tendrá run/APK.
+- Conteo estático en el árbol de trabajo: **871** `@Test` (447 `:geometry`, 424
+  `:app`), **35.634** líneas en `src/main`, **34.157** en `src/test`, **636**
+  recursos `<string>`, **29** usos de `is WallElement`; no ejecutadas pruebas.
+- La auditoría v1.2 no ejecuta compilación, tests ni workflow; el commit
+  documental de v1.2 se publica con `[skip ci]` y su SHA no tendrá run/APK. La
+  comprobación de publicación posterior mediante GitHub se registra en la
+  entrega de la tarea y debe confirmar `total_count = 0` y ausencia de artefactos
+  APK para ese SHA.
 
 ### 10.3 Consulta externa preliminar (no verificada en este repositorio)
 
@@ -1337,9 +1711,28 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 
 ---
 
-### 10.4 Archivos modificados en la revisión v1.1 (solo documentación)
+### 10.4 Archivos modificados en la revisión v1.2 (solo documentación)
 
-- `docs/BIM_ARCHITECTURE_V1.md` (esta revisión).
+- `docs/BIM_ARCHITECTURE_V1.md` (esta revisión): contrato corregido de
+  componentes paramétricos inteligentes/operaciones autorizadas, vistas,
+  coherencia/conflictos/persistencia, estado real, D7/D11, fases BIM-6/BIM-0/4,
+  riesgos y trazabilidad.
+- `AGENTS.md`: estado vigente (base `7d8efdf`), referencia a BIM v1.2,
+  actualización de la sección de arquitectura BIM y de continuidad. No se añaden
+  reglas de código ni se modifican decisiones permanentes de fases cerradas.
+- `docs/PROJECT_STATUS.md`: base `main`, estado de la propuesta BIM v1.2,
+  pendientes y evidencia de publicación documental.
+- `docs/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.2 y base
+  `main` (sin cambio de contrato F6).
+- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
+  v1.2 y base `main` (sin cambio de contrato gráfico).
+
+No se modifican código, Gradle, dependencias, `strings.xml`, manifest,
+workflows ni assets. No se corrige el KDoc de código citado en §2.1.
+
+### 10.5 Archivos modificados en la revisión v1.1 (histórico, solo documentación)
+
+- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.1).
 - `AGENTS.md`: estado de F6.5.1.2 (publicada, CI, validación física, cerrada),
   base de `main`, referencia a la arquitectura BIM v1.1 y sección de
   continuidad.
@@ -1349,9 +1742,6 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   fases.
 - `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: estado de F6.5.1.2, leyenda y §9
   (sin cambios de contrato gráfico).
-
-No se modifican código, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 
 ---
 
@@ -1406,7 +1796,8 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
     documentación; se corrige si se autoriza una tarea de código.
   - O-2: la política de joins 3D, migración de anclas, semántica `sill/UNSET` y
     sustitución de monolitos siguen siendo **propuestas no implementadas**,
-    sujetas a D1–D12; no se presentan como hechos.
+    sujetas a D1–D11 (D12 resuelta en documentación); no se presentan como
+    hechos.
 - **Verificado por el revisor en el árbol de trabajo:** coherencia de los cinco
   documentos (estado de `main`, commits/CI/artefacto de F6.5.1.2, validación
   física como constancia del usuario, F6.5 no cerrada, D2 acotada, duda
@@ -1414,6 +1805,49 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   propuestas). El revisor no pudo verificar descarga de APK, ejecución de
   pruebas/CI, validación física ni compatibilidad tecnológica; estas limitaciones
   quedan declaradas y no se presentan como comprobadas.
+
+### 11.2 Revisión independiente de la revisión v1.2
+
+- **Revisor:** el mismo subagente `programador` con Nemotron 3.5 Super VL 120B
+  (`nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`, disponible en la
+  configuración actual de OpenCode con coste 0; solo lectura, sin shell ni
+  delegación; sin cambiar modelo, configuración ni proveedor). Revisó
+  `docs/BIM_ARCHITECTURE_V1.md` v1.2 y la coherencia de `AGENTS.md`,
+  `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`.
+- **Dictamen:** **APTO CON OBSERVACIONES**, sin bloqueantes ni importantes. El
+  revisor confirma: contrato de componentes inteligentes con reglas de anfitrión
+  y operaciones BIM tipadas autorizadas en §4.1/§4.2/§4.5/D7/BIM-0-4-6;
+  ejemplo de puerta completo (detección, compatibilidad, solicitud de hueco
+  real, adaptación y relación asociativa); coherencia de fuente única,
+  conflictos, ciclos, persistencia/versionado, definición embebida
+  ausente/corrupta *fail-closed*, actualización ante cambios de anfitrión,
+  capas ocultas/bloqueadas, Undo/Redo, vistas derivadas/editables y seguridad/
+  determinismo; D1–D11 pendientes sin aprobar tecnologías ni fases; ausencia de
+  contradicciones con el contrato v1.1 y de declaración de implementación de
+  código.
+- **Observaciones menores y tratamiento:**
+  - M-1 (diagnóstico `COMPONENT_HOST_AMBIGUOUS` no enumerado): incorporado; se
+    añade la lista de diagnósticos propuestos y su relación con la regla F3 en
+    §4.5.
+  - M-2 (capa/visibilidad del `Opening` solicitado frente a sus campos propios):
+    aclarado en §4.3, §4.5 paso 5 y tabla de eventos; la instancia gobierna y el
+    núcleo mantiene coherencia en la misma transacción, con política efectiva
+    F6.3 del anfitrión.
+  - M-3 (`HostOpeningRequest.Door` sin posición vertical en Anexo A):
+    incorporado `verticalPlacement` al boceto no vinculante.
+  - M-4 (inconsistencia preexistente `compileSdk 37` frente a `compileSdk 37.2`
+    en documentación histórica): se conserva como observación documental
+    preexistente no bloqueante; no se modifica en v1.2 para no ampliar alcance.
+- **Verificación de seguimiento (mismo revisor, solo lectura):** confirma
+  M-1, M-2 y M-3 incorporados y sin hallazgos nuevos; el dictamen final se
+  mantiene **APTO CON OBSERVACIONES** (M-4 preexistente). No se modificó modelo,
+  configuración ni proveedor.
+- **No verificable por el revisor (sin shell/Git/CI/dispositivo):** `HEAD` y
+  remoto, runs/artefactos de CI, existencia/contenido del código citado,
+  validación física, diff del commit y compatibilidad tecnológica; se verificaron
+  de forma independiente en la auditoría principal (§2.1, §10.2) o quedan
+  declarados como no verificados.
 
 ---
 
@@ -1476,9 +1910,43 @@ data class Opening(
     val visible: Boolean
 )
 
-// Comandos y resultados (conceptual)
+// Componentes paramétricos: declaración de solo datos; no hay código ejecutable.
+sealed interface ComponentHostRelation {
+    data class HostAttachment(val role: String, val hostId: GeometryId) : ComponentHostRelation
+    data class HostOpeningBinding(
+        val role: String,
+        val hostId: GeometryId,
+        val openingId: GeometryId
+    ) : ComponentHostRelation
+}
+
+sealed interface HostOpeningRequest { // producción del evaluador puro; la valida y aplica el núcleo
+    data class Door(
+        val offsetFromStartMm: Double,
+        val widthMm: Double,
+        val heightMm: Double,
+        val verticalPlacement: OpeningVerticalPlacement, // p. ej. Defined(0.0) para puerta
+        val config: DoorConfig,
+        val referenceFace: WallFace
+    ) : HostOpeningRequest
+    // Window/Passage análogos, con configuraciones tipadas y campos explícitos
+}
+
+data class ComponentInstance(
+    val id: GeometryId,
+    val definitionId: ComponentDefinitionId,
+    val version: Int,
+    val contentHash: String,
+    val freePlacement: WorldPlacement?,
+    val parameterOverrides: Map<String, ComponentValue>, // solo parámetros LOCAL
+    val hostRelations: List<ComponentHostRelation>,      // v1: como máximo una
+    val layerId: LayerId?,
+    val visible: Boolean
+)
+
+// Comandos y resultados (conceptual; el núcleo es el único que muta el modelo)
 sealed interface ModelCommand
-data class ChangeSet(/* altas, bajas, modificaciones por ID */)
+data class ChangeSet(/* altas, bajas, modificaciones por ID: componente + Opening + relación */)
 sealed interface CommandResult {
     data class Success(val changes: ChangeSet) : CommandResult
     data class Failure(val diagnostic: DomainDiagnostic) : CommandResult
@@ -1492,8 +1960,8 @@ sealed interface CommandResult {
 | Modelo/validación | Invariantes por entidad, referencias rotas, verticalidad, capas bloqueadas/ocultas, determinismo por orden de IDs |
 | Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
 | Geometría 3D | Volúmenes/superficies de muros con huecos, losas, pilares, cubiertas, escaleras; uniones con alturas distintas; fallback diagnosticado; límites de tolerancia |
-| Componentes | Expresiones, unidades, ciclos, límites, versión/hash, definición ausente/corrupta, caché, no alteración de topología |
-| Persistencia/migración | Fixtures v1–v5, v5→v6, round-trip v6, corrupción/truncado/versión futura, round-trip de componentes, atomicidad y backups |
+| Componentes | Expresiones, unidades, ciclos, límites, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto, ausencia de scripts y de mutación directa de topología |
+| Persistencia/migración | Fixtures v1–v5, v5→v6, round-trip v6, corrupción/truncado/versión futura, round-trip de definiciones/overrides/relaciones de componentes, relación incoherente/definición embebida ausente o corrupta *fail-closed*, atomicidad y backups |
 | Concurrencia | Publicación atómica, descarte de derivados obsoletos, cierre ordenado, escritura/carga/autosave concurrentes |
 | Vistas | Gestos 2D/3D → mismo comando, selección compartida, cancelación, accesibilidad/i18n, políticas de paneles/teclado |
 | Render Android | Pruebas de humo/instrumentadas y capturas/golden en dispositivo/emulador; medición de frame time/memoria en API 36 gama media Release; no sustituible por benchmark JVM |

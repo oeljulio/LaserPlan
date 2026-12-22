@@ -2,10 +2,11 @@
 
 ## Estado actual
 - **Rama oficial y sincronización:** base verificada antes del commit
-  documental de v1.1 (2026-12-22): `main` =
-  `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (`docs: añadir auditoría y
-  arquitectura BIM v1 [skip ci]`), sincronizada con `origin/main`; la
-  implementación de F6.5.1.2 es el commit
+  documental de v1.2 (2026-12-22): `main` =
+  `7d8efdf4dadaf00f50c8c1205701ba1b7228ec2b` (`docs: actualizar arquitectura
+  BIM v1.1 y cierre de F6.5.1.2 [skip ci]`), sincronizada con `origin/main`;
+  BIM v1.1 publicada con `[skip ci]` (`total_count = 0` de workflows y sin APK
+  para ese SHA). La implementación de F6.5.1.2 es el commit
   `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de
   auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. Sin tags ni releases.
   La implementación de F6.5.1.1 es
@@ -38,9 +39,15 @@
   arquitectónica 2D** está actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones
   D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0), el diseño F6.5.1.1 T1–T7 (§8) y el
-  desarrollo de F6.5.1.2 (§9). La **propuesta de arquitectura BIM v1.1** está
+  desarrollo de F6.5.1.2 (§9). La **propuesta de arquitectura BIM v1.2** está
   en `docs/BIM_ARCHITECTURE_V1.md`, solo documentación y pendiente de
-  decisiones/aprobación. Los cambios documentales previos se conservan.
+  decisiones/aprobación (D1–D11). La revisión v1.2 corrige el contrato de
+  componentes paramétricos: reglas declarativas de anfitrión y operaciones BIM
+  tipadas autorizadas (p. ej. solicitar un hueco real) ejecutadas por el núcleo
+  con transacción atómica y determinismo, relaciones asociativas y actualización
+  ante cambios de anfitrión; prohibidos scripts y manipulación directa de
+  topología. Las vistas 2D/3D son derivaciones geométricas editables mediante
+  comandos comunes. Los cambios documentales previos se conservan.
 - **Trabajo y publicación F6.5.1.1 (2026-12-21):** implementación completa
   de T1–T7 en `:geometry`/`:app` (tokens dp/sp/papel y `GraphicStyleResolver`
   puros, validación atómica D-H1 con tolerancia 1e-4 mm y rechazo en carga,
@@ -147,10 +154,10 @@
   F5.2.1 y F5.2.2/F5.2.3 se conservan en sus secciones fechadas. TalkBack no
   es requisito de aceptación.
 - **Pendientes reales:** resto de F6.5 y F6.6–F6.12 pendientes; propuesta
-  `docs/BIM_ARCHITECTURE_V1.md` v1.1 pendiente de decisiones/aprobación (sin
-  implementación); F5.4 aplazada y requisitos de una futura Release (firma
-  definitiva, revalidación R8/JTS, revisión legal y APK Release firmado con
-  validación física). No hay pendientes funcionales de F3, F4, F6.0, F6.1,
+  `docs/BIM_ARCHITECTURE_V1.md` v1.2 pendiente de decisiones/aprobación
+  (D1–D11, sin implementación); F5.4 aplazada y requisitos de una futura Release
+  (firma definitiva, revalidación R8/JTS, revisión legal y APK Release firmado
+  con validación física). No hay pendientes funcionales de F3, F4, F6.0, F6.1,
   F6.2, F6.3, F6.4, F6.5.1.1 ni F6.5.1.2.
 - **Métricas de código relevantes (ejecución local diagnóstica F6.5.1.2, no
   oficial):** **871 pruebas estáticas** (`447` en `:geometry` y `424` en
@@ -3482,12 +3489,12 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   constancia 2026-12-22); **F6.5 no cerrada**. F6.0, F6.1, F6.2,
   F6.3, F6.4, F6.5.1.1 y F6.5.1.2 están completadas y cerradas; F3, F4 y
   F5.2.3 no están pendientes y no se reabren.
-- **Arquitectura BIM v1.1:** `docs/BIM_ARCHITECTURE_V1.md` es una propuesta
+- **Arquitectura BIM v1.2:** `docs/BIM_ARCHITECTURE_V1.md` es una propuesta
   documental (sin implementación) que requiere decisiones/aprobación; la
-  relación con F6.6–F6.12 (D2), persistencia v6/migraciones, componentes
-  paramétricos y render 3D (spike previo) siguen pendientes de aprobación
-  expresa. No autoriza por sí sola cambios de código, dependencias, workflows,
-  tags ni releases.
+  relación con F6.6–F6.12 (D2), persistencia v6/migraciones, contrato de
+  componentes paramétricos inteligentes/operaciones autorizadas (D7) y render 3D
+  (spike previo) siguen pendientes de aprobación expresa. No autoriza por sí
+  sola cambios de código, dependencias, workflows, tags ni releases.
 - **Especificación gráfica arquitectónica 2D:**
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` contiene el diseño técnico de
   F6.5.1.1 (Etapa A, §8, T1–T7) y el de F6.5.1.2 (§9), ambos cerrados y
@@ -3537,6 +3544,6 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Ejecución 49196597109 (commit 502978e): satisfactoria. :geometry:test (125) y :app:testDebugUnitTest (40) correctos; lintDebug y assembleDebug correctos; artefacto "LaserPlan-debug" publicado (ID 16710138530, 12.648.317 bytes). Fase 7 verificada.
 - CI 49299871956 (commit `5bc6721`, F0): satisfactoria; `:geometry:test`, `testDebugUnitTest`, `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16760021565, 12.686.020 bytes) y descargado para comprobación.
 - CI 49372566366 (commit `46d06ed`, F1): satisfactoria; `:geometry:test` (183), `testDebugUnitTest` (71), `lintDebug` y `assembleDebug` correctos; artefacto "LaserPlan-debug" publicado (ID 16800223280, 12.770.121 bytes) y descargado para comprobación.
-- **CI oficial vigente (2026-12-21, `main`, F6.5.1.2):** commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, run `50915316938`, `success`, job `157170151331` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` y subida de artefacto en `success`; artefacto `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`, creado 2026-12-21T22:37:49Z, expiración 2027-01-04T22:37:48Z (metadatos verificados por API; APK no descargado/descomprimido en la actualización documental v1.1). Commit documental `69ee2bf`: run `50916402529` `success`, job `157173823130`, artefacto ID `17488316178`. Commit documental BIM v1 `6d7014c` publicado con `[skip ci]`: 0 runs/APK para ese SHA. **Validación física del usuario confirmada (constancia 2026-12-22); F6.5.1.2 cerrada.**
+- **CI oficial vigente (2026-12-21, `main`, F6.5.1.2):** commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, run `50915316938`, `success`, job `157170151331` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` y subida de artefacto en `success`; artefacto `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`, creado 2026-12-21T22:37:49Z, expiración 2027-01-04T22:37:48Z (metadatos verificados por API; APK no descargado/descomprimido en la actualización documental v1.1). Commit documental `69ee2bf`: run `50916402529` `success`, job `157173823130`, artefacto ID `17488316178`. Commits documentales BIM v1 `6d7014c` y v1.1 `7d8efdf` publicados con `[skip ci]`: 0 runs/APK para sus SHA. La revisión v1.2 mantiene la propuesta BIM como documentación sin implementación; su commit documental usa `[skip ci]`, sin workflow ni APK. **Validación física del usuario confirmada (constancia 2026-12-22); F6.5.1.2 cerrada.**
 - **CI oficial histórica (2026-12-21, `main`, F6.5.1.1):** commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (documental `cec2521`), run `50859480057`, `success`, job `156977188611` ("Build, tests and APK", 6m22s): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` (`BUILD SUCCESSFUL in 5m 29s`); artefacto `LaserPlan-debug` ID `17463114597`, ZIP 14.235.736 bytes, SHA-256 `0480a00a177e9a211050e87f11206d3ed76d3314f2216d22016e34c18aaf652e`, expiración 2027-01-04T17:41:53Z; APK descargado 14.978.893 bytes, SHA-256 `2b144e281fc4e8d286b9ccbf29f6ebc4beb6e4e8ef956d77d6edf8b7f67a56b3`, firma Android Debug v2 (certificado SHA-256 `85eef5d031f5a269bcc8a6f3ff8d8d5196bed4c710ef19201d67d9e125035b50`), 4 assets `assets/third_party/`. **Validación física del usuario confirmada; F6.5.1.1 cerrada.**
 - **CI oficial histórica (2026-12-20, `main`):** commit `837e2470487fb304c014456cd284545fa37cedf6`, run `50556242401`, `success`, job `155996178757` ("Build, tests and APK"): `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`; artefacto `LaserPlan-debug` ID `17337168252`, ZIP 13.954.446 bytes, SHA-256 `c384e0eb87097a52f72c42aa16b1aae0563dbc875728a60d095cea06a3b59cf2`, expiración 2027-01-03. F6.1 y F6.2 tienen validación física confirmada por el usuario; esta evidencia CI no es validación física.
