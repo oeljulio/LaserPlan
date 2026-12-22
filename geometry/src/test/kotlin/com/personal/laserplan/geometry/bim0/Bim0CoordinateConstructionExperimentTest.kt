@@ -33,6 +33,7 @@ class Bim0CoordinateConstructionExperimentTest {
                     scenario.toGeometries(BigDecimal.ZERO, BigDecimal.ZERO)
                 )
                 val expectedDocument = translate(localReference, location.dx.toDouble(), location.dy.toDouble())
+                val oracle = scenario.exactResult()
 
                 val localConstructed = scenario.toGeometries(BigDecimal.ZERO, BigDecimal.ZERO)
                 val localResult = translate(
@@ -42,14 +43,14 @@ class Bim0CoordinateConstructionExperimentTest {
                 )
                 record(
                     observations, location, scenario, Path.LOCAL_CONSTRUCTION,
-                    localResult, expectedDocument
+                    localResult, expectedDocument, oracle
                 )
 
                 val documentConstructed = scenario.toGeometries(location.dx, location.dy)
                 val documentResult = evaluate(documentConstructed)
                 record(
                     observations, location, scenario, Path.DOCUMENT_CONSTRUCTION,
-                    documentResult, expectedDocument
+                    documentResult, expectedDocument, oracle
                 )
 
                 val roundTripConstructed = scenario.toGeometries(BigDecimal.ZERO, BigDecimal.ZERO)
@@ -64,7 +65,7 @@ class Bim0CoordinateConstructionExperimentTest {
                 )
                 record(
                     observations, location, scenario, Path.DOCUMENT_ROUND_TRIP,
-                    roundTripResult, expectedDocument
+                    roundTripResult, expectedDocument, oracle
                 )
             }
         }
@@ -88,16 +89,31 @@ class Bim0CoordinateConstructionExperimentTest {
         scenario: Scenario,
         path: Path,
         result: Geometry,
-        reference: Geometry
+        reference: Geometry,
+        oracle: ExactOracle
     ) {
         val difference = OverlayNGRobust.overlay(result, reference, OverlayNG.SYMDIFFERENCE)
         val valid = result.isValid
+        val areaError = abs(result.area - oracle.area.toDouble())
+        val holes = countHoles(result)
         observations += "g0.1-coordinate-construction location=${location.id} scenario=${scenario.id} " +
-            "path=$path valid=$valid areaMm2=${result.area} areaErrorMm2=${abs(result.area - reference.area)} " +
+            "path=$path valid=$valid areaMm2=${result.area} areaErrorMm2=$areaError " +
             "symDiffAreaMm2=${difference.area} hausdorffMm=${DiscreteHausdorffDistance.distance(result, reference)} " +
-            "components=${result.numGeometries} holes=${countHoles(result)} " +
-            "referenceComponents=${reference.numGeometries} referenceHoles=${countHoles(reference)} error=null"
+            "components=${result.numGeometries} holes=$holes " +
+            "oracleComponents=${oracle.components} oracleHoles=${oracle.holes} error=null"
         assertTrue(valid, observations.last())
+        assertEquals(
+            oracle.area.toDouble(), result.area, AREA_ARITHMETIC_EPSILON,
+            "${location.id}/${scenario.id}/$path: exact decimal area oracle"
+        )
+        assertEquals(
+            oracle.components, result.numGeometries,
+            "${location.id}/${scenario.id}/$path: exact cell component oracle"
+        )
+        assertEquals(
+            oracle.holes, holes,
+            "${location.id}/${scenario.id}/$path: exact cell hole oracle"
+        )
     }
 
     private fun translate(geometry: Geometry, dx: Double, dy: Double): Geometry =
@@ -114,6 +130,9 @@ class Bim0CoordinateConstructionExperimentTest {
         val x2: BigDecimal,
         val y2: BigDecimal
     ) {
+        fun contains(x: BigDecimal, y: BigDecimal): Boolean =
+            x > x1 && x < x2 && y > y1 && y < y2
+
         fun polygon(dx: BigDecimal, dy: BigDecimal): Polygon {
             val x1d = x1.add(dx).toDouble()
             val y1d = y1.add(dy).toDouble()
@@ -139,13 +158,117 @@ class Bim0CoordinateConstructionExperimentTest {
     ) {
         fun toGeometries(dx: BigDecimal, dy: BigDecimal): List<Geometry> =
             (inputs + cutter + clip).map { it.polygon(dx, dy) }
+
+        /**
+         * Independent exact oracle for the orthogonal rectangle chain:
+         * (union(inputs) - cutter) intersect clip.
+         *
+         * Coordinate-compressed cells are classified with BigDecimal midpoints.
+         * Foreground uses edge connectivity; background uses 8-connectivity so
+         * diagonal contact with the exterior cannot be mistaken for a hole.
+         */
+        fun exactResult(): ExactOracle {
+            val rectangles = inputs + cutter + clip
+            val xCuts = uniqueSorted(rectangles.flatMap { listOf(it.x1, it.x2) })
+            val yCuts = uniqueSorted(rectangles.flatMap { listOf(it.y1, it.y2) })
+            val occupied = Array(xCuts.size - 1) { BooleanArray(yCuts.size - 1) }
+            var area = BigDecimal.ZERO
+
+            for (x in occupied.indices) {
+                for (y in occupied[x].indices) {
+                    val midpointX = xCuts[x].add(xCuts[x + 1]).divide(TWO)
+                    val midpointY = yCuts[y].add(yCuts[y + 1]).divide(TWO)
+                    val included = inputs.any { it.contains(midpointX, midpointY) } &&
+                        !cutter.contains(midpointX, midpointY) &&
+                        clip.contains(midpointX, midpointY)
+                    occupied[x][y] = included
+                    if (included) {
+                        area = area.add(
+                            xCuts[x + 1].subtract(xCuts[x])
+                                .multiply(yCuts[y + 1].subtract(yCuts[y]))
+                        )
+                    }
+                }
+            }
+
+            return ExactOracle(
+                area = area,
+                components = countRegions(occupied, target = true, diagonal = false, enclosedOnly = false),
+                holes = countRegions(occupied, target = false, diagonal = true, enclosedOnly = true)
+            )
+        }
+
+        private fun uniqueSorted(values: List<BigDecimal>): List<BigDecimal> =
+            values.sorted().fold(mutableListOf()) { unique, value ->
+                if (unique.isEmpty() || unique.last().compareTo(value) != 0) unique += value
+                unique
+            }
+
+        private fun countRegions(
+            occupied: Array<BooleanArray>,
+            target: Boolean,
+            diagonal: Boolean,
+            enclosedOnly: Boolean
+        ): Int {
+            val width = occupied.size
+            val height = occupied.first().size
+            val visited = Array(width) { BooleanArray(height) }
+            val neighbors = if (diagonal) {
+                listOf(
+                    -1 to -1, -1 to 0, -1 to 1, 0 to -1,
+                    0 to 1, 1 to -1, 1 to 0, 1 to 1
+                )
+            } else {
+                listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)
+            }
+            var regions = 0
+
+            for (startX in 0 until width) {
+                for (startY in 0 until height) {
+                    if (occupied[startX][startY] != target || visited[startX][startY]) continue
+                    val queue = java.util.ArrayDeque<Pair<Int, Int>>()
+                    queue.addLast(startX to startY)
+                    visited[startX][startY] = true
+                    var touchesExterior = false
+
+                    while (queue.isNotEmpty()) {
+                        val (x, y) = queue.removeFirst()
+                        touchesExterior = touchesExterior ||
+                            x == 0 || y == 0 || x == width - 1 || y == height - 1
+
+                        neighbors.forEach { (dx, dy) ->
+                            val nextX = x + dx
+                            val nextY = y + dy
+                            if (
+                                nextX in 0 until width && nextY in 0 until height &&
+                                occupied[nextX][nextY] == target && !visited[nextX][nextY]
+                            ) {
+                                visited[nextX][nextY] = true
+                                queue.addLast(nextX to nextY)
+                            }
+                        }
+                    }
+
+                    if (!enclosedOnly || !touchesExterior) regions++
+                }
+            }
+            return regions
+        }
     }
+
+    private data class ExactOracle(
+        val area: BigDecimal,
+        val components: Int,
+        val holes: Int
+    )
 
     private data class Location(val id: String, val dx: BigDecimal, val dy: BigDecimal)
     private enum class Path { LOCAL_CONSTRUCTION, DOCUMENT_CONSTRUCTION, DOCUMENT_ROUND_TRIP }
 
     private companion object {
         val FACTORY = GeometryFactory()
+        val TWO = BigDecimal("2")
+        const val AREA_ARITHMETIC_EPSILON = 1.0e-8
         fun d(value: String) = BigDecimal(value)
 
         val LOCATIONS = listOf(
