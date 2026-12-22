@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.MainActivity
+import com.personal.laserplan.testing.LegacyEditorTestActivity
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.Selection
@@ -48,7 +48,7 @@ import kotlin.math.abs
 class EditorF523PropertySheetUiTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<LegacyEditorTestActivity>()
 
     private val viewModel: EditorViewModel
         get() = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]

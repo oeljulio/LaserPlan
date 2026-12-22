@@ -16,7 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.DpRect
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.MainActivity
+import com.personal.laserplan.testing.LegacyEditorTestActivity
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorViewModel
@@ -48,7 +48,7 @@ import kotlin.math.abs
 class EditorF51RegressionTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<LegacyEditorTestActivity>()
 
     private fun categoryDescription(labelRes: Int): String {
         val label = composeRule.activity.getString(labelRes)
