@@ -3972,6 +3972,18 @@ documento separa esas decisiones de las propuestas técnicas que aún requieren
 validación; no fija umbrales numéricos, modelo de precisión JTS, estructuras de
 datos, presupuestos de rendimiento ni APIs no demostrados.
 
+**Dominio numérico de producto v1 (alcance aprobado el 22/12/2026):**
+edificación residencial y comercial, incluidos edificios de varias plantas;
+infraestructura territorial y GIS quedan fuera de v1. Este acuerdo delimita el
+dominio que debe cubrir BIM-0, pero no aprueba cifras. Los límites de
+coordenadas XYZ, extensión total del proyecto, dimensiones por elemento,
+rasgos geométricos mínimos garantizados, dominio vertical y resolución de
+entrada permanecen pendientes de propuesta cuantitativa y validación. La
+especificación separa explícitamente límites de producto, precisión numérica,
+tolerancias geométricas por operación y resolución de entrada. No se
+transfieren automáticamente defaults ni tolerancias heredados; véase
+docs/BIM_0_GEOMETRY_CONTRACTS.md §2.5.
+
 La matriz define pruebas y resultados esperados, pero no afirma que estén
 implementados o ejecutados. BIM-0 solo podrá cerrarse tras validar los contratos,
 construir y ejecutar el corpus, revisar los resultados y resolver los riesgos
