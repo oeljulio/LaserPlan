@@ -2,10 +2,10 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes del commit documental de
-> v1.5: `main` = `9a5403426646cc51dc82183e49efc4f2831f7a1c` (`docs: corregir
-> observaciones BIM v1.4 [skip ci]`; sincronizada con `origin/main`; F6.5.1.2
-> `b7d7526` con documental `69ee2bf` e implementación F6.5.1.1
-> `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
+> v1.6: `main` = `b341dcf2e22cc9181a1ca1aa638c5a77287b4c40` (`docs: integrar
+> decisiones arquitectónicas BIM v1.5 [skip ci]`; sincronizada con
+> `origin/main`; F6.5.1.2 `b7d7526` con documental `69ee2bf` e implementación
+> F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
 > F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
@@ -22,16 +22,21 @@
 > (`b7d7526`), documental `69ee2bf`, auditada APTO por Nemotron con
 > observaciones menores no bloqueantes, verificada por CI oficial (run
 > `50915316938`, artefacto `LaserPlan-debug` ID `17488655167`) y validada
-> físicamente por el usuario (constancia registrada 2026-12-22). F6.5 no
-> cerrada; resto de F6.5 y F6.6–F6.12 pendientes según dependencias.
+> físicamente por el usuario (constancia registrada 2026-12-22).
+> **D2 aprobada (congelar y absorber, 2026-12-22):** F6.5 queda parcialmente
+> completada (F6.5.1.1/F6.5.1.2 cerradas y no reabiertas; resto no implementado
+> y congelado en el legado); se detienen nuevas funcionalidades del modelo
+> heredado; F6.6–F6.9 se absorben en BIM-5 y F6.10–F6.12 en BIM-7 con
+> dependencias granulares; el editor actual se mantiene hasta superar la puerta
+> de paridad BIM-2.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Arquitectura BIM v1.5** (solo documentación, sin implementación; D1/D7/D8/D9
-> aprobadas y D2/D3/D4/D5/D6/D10/D11 pendientes) en
+> **Arquitectura BIM v1.6** (solo documentación, sin implementación; D1/D2/D7/D8/
+> D9 aprobadas y D3/D4/D5/D6/D10/D11 pendientes) en
 > `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
-> `docs/PROJECT_STATUS.md`. No se reabren fases cerradas ni se congela el editor
-> heredado sin autorización.
+> `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
+> congelación y absorción del legado sin modificar código/Gradle.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
 > commits, push, tags ni releases.
 >
@@ -844,15 +849,19 @@ una mano.
 > configurables, esquema v5), auditada APTO por Nemotron con observaciones
 > menores no bloqueantes, verificada por CI oficial (run `50915316938`, APK
 > `LaserPlan-debug` ID `17488655167`) y validada físicamente por el usuario
-> (constancia registrada 2026-12-22). F6.5 no cerrada; resto de F6.5 y
-> F6.6–F6.12 pendientes según dependencias. **Especificación gráfica
+> (constancia registrada 2026-12-22). **D2 aprobada (congelar y absorber):**
+> F6.5 queda parcialmente completada (F6.5.1.1/F6.5.1.2 cerradas y no
+> reabiertas; resto no implementado/congelado); se detienen nuevas
+> funcionalidades del modelo heredado; F6.6–F6.9 se absorben en BIM-5 y
+> F6.10–F6.12 en BIM-7 con dependencias granulares; el editor actual se mantiene
+> hasta superar la puerta de paridad BIM-2. **Especificación gráfica
 > arquitectónica 2D** actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con
 > el diseño técnico de F6.5.1.1 en §8 (T1–T7) y F6.5.1.2 en §9. Base verificada
-> antes del commit documental v1.5: `main` =
-> `9a5403426646cc51dc82183e49efc4f2831f7a1c` (BIM v1.4 publicada; implementación
-> F6.5.1.2 `b7d7526`; implementación F6.5.1.1
+> antes del commit documental v1.6: `main` =
+> `b341dcf2e22cc9181a1ca1aa638c5a77287b4c40` (BIM v1.5 publicada;
+> implementación F6.5.1.2 `b7d7526`; implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
-> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.5 en
+> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.6 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
@@ -1108,7 +1117,8 @@ una mano.
 >
 > **Cierre:** publicación, CI oficial, APK Debug verificado por metadatos y
 > validación física confirmada (constancia 2026-12-22); **F6.5.1.2 cerrada**.
-> Resto de F6.5 y F6.6–F6.12 pendientes.
+> Con **D2 aprobada**, F6.5 queda parcialmente completada (resto no
+> implementado/congelado) y F6.6–F6.12 se absorben en BIM-5/BIM-7.
 
 #### F6.3 — Capas y materiales (cerrada y validada físicamente)
 
@@ -1425,14 +1435,14 @@ fuente de verdad.
 | **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Completada, publicada en `main` (`28f6442`), CI oficial `50651701726` `success`, APK `17376643415` verificado y validada físicamente por el usuario (cerrada).** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; contrato de extensión; JTS encapsulado; pruebas 374+380 y lint/assemble en CI. |
 | **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría y recortar/alargar/desfase; primitivas de dibujo avanzadas permanecen `PLANNED`. | F6.3 | **Completada, publicada en `main` (`16dbec5`), CI oficial `50679102587` `success`, APK `17387054014` verificado y validación física del usuario confirmada (cerrada).** Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; `RectangleElement` solo transformaciones representables; snap/hit/selección integrados; accesibilidad y pruebas de regresión (389+387 locales y CI oficial). |
-| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 completada y cerrada** (`main` implementación `b7d7526`, documental `69ee2bf`; puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), auditada **APTO** con observaciones menores no bloqueantes, CI oficial run `50915316938` `success`, APK `LaserPlan-debug` ID `17488655167` verificado por metadatos y validación física confirmada por el usuario (constancia 2026-12-22). **Resto de F6.5 sin iniciar; F6.5 no cerrada.** Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
-| **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | Pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
-| **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | Suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
-| **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | Cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |
-| **F6.9** | Escaleras arquitectónicas paramétricas entre niveles. | F6.2–F6.4, F6.7 | Escalera entre nivel base y superior con ancho, huella, contrahuella, descanso/giro y número de peldaños derivado de elevaciones; validaciones de rangos; símbolo en planta con dirección/corte; relación con hueco de forjado cuando aplique; persistencia, listado y Undo/Redo; datos verticales completos sin 3D. |
-| **F6.10** | Mediciones persistentes, trazabilidad y cotas ampliadas; integración BLE desacoplada. | F6.2–F6.9 | Mediciones manuales de distancia/superficie/perímetro persistentes con nivel, origen, fecha/notas y anclas/puntos por ID; historial y listado; cotas Angular/Radial/Diametral con anclas y estados `OK`/`ORPHANED`/`INVALID`; BLE mediante puerto en `:app` con pruebas sin hardware; Undo/Redo, persistencia, offline y CI verde. |
-| **F6.11** | Listados, materiales e informes técnicos reutilizables por la exportación. | F6.3–F6.10 | Motor de vistas derivadas por nivel/tipo/material; listados activos de superficies, perímetros, puertas/ventanas, pilares, materiales, mediciones e informes; totales y fórmulas recalculados desde el modelo (superficie neta de pared descontando huecos, volúmenes, recuentos); actualización tras ediciones; UI consistente y pruebas con planos de referencia. |
-| **F6.12** | Exportación técnica desde el modelo: **DXF prioritario para intercambio CAD**, SVG complementario y PDF vectorial para documentación/impresión. | F6.1–F6.11 (en especial F6.4–F6.11) | Tres exportadores generados desde el modelo/vistas derivadas (nunca captura ni Canvas): DXF editable en mm con capas/geometría/cotas e interoperabilidad AutoCAD/visores CAD; SVG vectorial con grupos/capas y visualización fiel; PDF vectorial multipágina con hojas por nivel/escala, cajetín, norte, leyenda, estilos y anexos de listados; alcance/limitaciones documentados por formato; pruebas de interoperabilidad automatizadas y validación en dispositivos/herramientas; deterministas, offline y sin permisos innecesarios; mecanismos evaluados antes de cualquier dependencia. |
+| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 completada y cerrada** (`main` implementación `b7d7526`, documental `69ee2bf`; puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), auditada **APTO** con observaciones menores no bloqueantes, CI oficial run `50915316938` `success`, APK `LaserPlan-debug` ID `17488655167` verificado por metadatos y validación física confirmada por el usuario (constancia 2026-12-22). **F6.5 parcialmente completada (D2 aprobada, 2026-12-22):** resto no implementado/congelado en el legado y absorbido en BIM-3/6/7. Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
+| **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
+| **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
+| **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |
+| **F6.9** | Escaleras arquitectónicas paramétricas entre niveles. | F6.2–F6.4, F6.7 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: escalera entre nivel base y superior con ancho, huella, contrahuella, descanso/giro y número de peldaños derivado de elevaciones; validaciones de rangos; símbolo en planta con dirección/corte; relación con hueco de forjado cuando aplique; persistencia, listado y Undo/Redo; datos verticales completos sin 3D. |
+| **F6.10** | Mediciones persistentes, trazabilidad y cotas ampliadas; integración BLE desacoplada. | F6.2–F6.9 | **Absorbida en BIM-7 (D2 aprobada) con dependencias granulares (§6.2.1 de BIM); no se implementa en el legado.** Objetivo de referencia: mediciones manuales de distancia/superficie/perímetro persistentes con nivel, origen, fecha/notas y anclas/puntos por ID; historial y listado; cotas Angular/Radial/Diametral con anclas y estados `OK`/`ORPHANED`/`INVALID`; BLE mediante puerto en `:app` con pruebas sin hardware; Undo/Redo, persistencia, offline y CI verde. |
+| **F6.11** | Listados, materiales e informes técnicos reutilizables por la exportación. | F6.3–F6.10 | **Absorbida en BIM-7 (D2 aprobada) con dependencias granulares; no se implementa en el legado.** Objetivo de referencia: motor de vistas derivadas por nivel/tipo/material; listados activos de superficies, perímetros, puertas/ventanas, pilares, materiales, mediciones e informes; totales y fórmulas recalculados desde el modelo (superficie neta de pared descontando huecos, volúmenes, recuentos); actualización tras ediciones; UI consistente y pruebas con planos de referencia. |
+| **F6.12** | Exportación técnica desde el modelo: **DXF prioritario para intercambio CAD**, SVG complementario y PDF vectorial para documentación/impresión. | F6.1–F6.11 (en especial F6.4–F6.11) | **Absorbida en BIM-7 (D2 aprobada) con dependencias granulares; no se implementa en el legado.** Objetivo de referencia: tres exportadores generados desde el modelo/vistas derivadas (nunca captura ni Canvas): DXF editable en mm con capas/geometría/cotas e interoperabilidad AutoCAD/visores CAD; SVG vectorial con grupos/capas y visualización fiel; PDF vectorial multipágina con hojas por nivel/escala, cajetín, norte, leyenda, estilos y anexos de listados; alcance/limitaciones documentados por formato; pruebas de interoperabilidad automatizadas y validación en dispositivos/herramientas; deterministas, offline y sin permisos innecesarios; mecanismos evaluados antes de cualquier dependencia. |
 
 #### F6.12.1 — Contratos, alcance, limitaciones y pruebas de exportación
 
@@ -1600,7 +1610,13 @@ F6.2–F6.9 ─────────> F6.10 (mediciones/BLE) ──> F6.11 (l
   F5.4 queda aplazada hasta completar la aplicación; no condicionan el diseño
   F6.
 - **F6 depende de la base publicada F0–F5.2.3** (CI `50480854489`, commit
-  `42fef1c`). Su orden interno es:
+  `42fef1c`). **D2 aprobada (congelar y absorber):** este orden se conserva
+  como registro del programa; F6.5 queda parcialmente completada (F6.5.1.1 y
+  F6.5.1.2 cerradas, sin reabrir) y F6.6–F6.9/F6.10–F6.12 se absorben en
+  BIM-5/BIM-7 con dependencias granulares (`docs/BIM_ARCHITECTURE_V1.md`
+  §6.2.1); el editor actual se mantiene hasta superar la puerta de paridad
+  BIM-2. No se implementan F6.6–F6.12 en el legado. Su orden interno histórico
+  es:
   - F6.0 → F6.1 (persistencia local y ciclo de proyecto, antiguo F6).
   - F6.1 → F6.2 (niveles y topología independiente por nivel).
   - F6.2 → F6.3 (contratos de extensión, capas y materiales).
