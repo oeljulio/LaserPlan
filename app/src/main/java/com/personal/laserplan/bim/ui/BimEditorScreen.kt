@@ -30,7 +30,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
@@ -73,6 +76,8 @@ private fun BimEditorScreen(
     val wallColor = MaterialTheme.colorScheme.primary
     val selectedColor = MaterialTheme.colorScheme.tertiary
     var viewport by remember { mutableStateOf(BimViewportTransform()) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val fitPaddingPx = with(LocalDensity.current) { 48.dp.toPx().toDouble() }
 
     Column(
         modifier = Modifier
@@ -94,6 +99,28 @@ private fun BimEditorScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            TextButton(
+                onClick = {
+                    val footprint = state.document.walls().flatMap { wall ->
+                        state.document.wallFootprint(wall.id)
+                    }
+                    viewport = if (footprint.isEmpty() || canvasSize.width <= 0 || canvasSize.height <= 0) {
+                        BimViewportTransform()
+                    } else {
+                        BimViewportTransform.fitToBounds(
+                            minXmm = footprint.minOf { it.xMm },
+                            minYmm = footprint.minOf { it.yMm },
+                            maxXmm = footprint.maxOf { it.xMm },
+                            maxYmm = footprint.maxOf { it.yMm },
+                            widthPx = canvasSize.width.toDouble(),
+                            heightPx = canvasSize.height.toDouble(),
+                            paddingPx = fitPaddingPx
+                        )
+                    }
+                }
+            ) {
+                Text("Ajustar")
+            }
             TextButton(onClick = { viewport = BimViewportTransform() }) {
                 Text("Vista inicial")
             }
@@ -108,6 +135,7 @@ private fun BimEditorScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
+                .onSizeChanged { canvasSize = it }
                 .pointerInput(state.activeTool, state.document.revision) {
                     detectTapGestures { tap ->
                         val point = viewport.screenToModel(

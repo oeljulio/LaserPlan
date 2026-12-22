@@ -88,6 +88,48 @@ data class BimViewportTransform(
         private const val BASE_HEIGHT_MM = 8_000.0
         private const val MIN_BASE_SCALE = 0.0001
         private const val MAX_PAN_PX = 50_000.0
+
+        /**
+         * Calcula una cámara que centra y encuadra unos límites del modelo.
+         * El padding está expresado en píxeles y no afecta a la geometría.
+         */
+        fun fitToBounds(
+            minXmm: Double,
+            minYmm: Double,
+            maxXmm: Double,
+            maxYmm: Double,
+            widthPx: Double,
+            heightPx: Double,
+            paddingPx: Double
+        ): BimViewportTransform {
+            val values = listOf(minXmm, minYmm, maxXmm, maxYmm, widthPx, heightPx, paddingPx)
+            if (values.any { !it.isFinite() } ||
+                maxXmm < minXmm || maxYmm < minYmm ||
+                widthPx <= 0.0 || heightPx <= 0.0 || paddingPx < 0.0
+            ) return BimViewportTransform()
+
+            val availableWidth = widthPx - 2.0 * paddingPx
+            val availableHeight = heightPx - 2.0 * paddingPx
+            if (availableWidth <= 0.0 || availableHeight <= 0.0) return BimViewportTransform()
+
+            val baseScale = min(widthPx / BASE_WIDTH_MM, heightPx / BASE_HEIGHT_MM)
+                .coerceAtLeast(MIN_BASE_SCALE)
+            val boundsWidth = (maxXmm - minXmm).coerceAtLeast(1.0)
+            val boundsHeight = (maxYmm - minYmm).coerceAtLeast(1.0)
+            val fitZoom = min(
+                availableWidth / (boundsWidth * baseScale),
+                availableHeight / (boundsHeight * baseScale)
+            ).coerceIn(MIN_ZOOM, MAX_ZOOM)
+            val fittedScale = baseScale * fitZoom
+            val centerX = minXmm + (maxXmm - minXmm) / 2.0
+            val centerY = minYmm + (maxYmm - minYmm) / 2.0
+
+            return BimViewportTransform(
+                zoom = fitZoom,
+                panXpx = (-centerX * fittedScale).coerceIn(-MAX_PAN_PX, MAX_PAN_PX),
+                panYpx = (centerY * fittedScale).coerceIn(-MAX_PAN_PX, MAX_PAN_PX)
+            )
+        }
     }
 }
 
