@@ -52,7 +52,7 @@
 > **Decisiones aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D
 > editables sobre el mismo modelo; geometría independiente de Android, mm
 > internos y topología compartida), **D2 (congelar y absorber; F6.5 parcialmente
-> completada; editor heredado opcional y sin puerta de paridad BIM-2)**, **D3 (formato BIM nativo
+> completada; editor heredado opcional y sin puerta de equivalencia funcional con el legado (no requerida))**, **D3 (formato BIM nativo
 > desde cero, sin migración ni compatibilidad legacy; identificación de formato
 > y versión; persistencia offline con guardado atómico, recuperación, backups e
 > integridad; objetos paramétricos, parámetros, relaciones y versiones como
@@ -2903,8 +2903,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   regenerar las vistas desde la nueva revisión; sin edición directa de escenas
   ni sincronización directa entre vistas). La
   aprobación no inicia implementación ni modifica Gradle; la transición del
-  legado se rige por **D2 aprobada** (congelar y absorber; mantener editor
-  actual hasta superar la puerta de paridad BIM-2).
+  legado se rige por **D2 aprobada** (congelar y absorber; el editor heredado es
+  opcional y no existe puerta de paridad funcional BIM-2).
 - **Problema y hechos comprobados.** La fuente de verdad actual es 2D:
   `GeometryModel` mantiene mapas mutables de `GeometryElement` y
   `VertexElement`/`WallElement` usan `Point2D`; `WallElement.heightMm` y
@@ -2998,8 +2998,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
      conforme a D7 en BIM-6, listados/exportación en BIM-7). **F6.5 queda
      parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas
      y no reabiertas; resto no implementado/congelado); no se declara F6.5
-     completada. El editor/modelo actual se mantiene hasta superar la puerta de
-     paridad BIM-2.
+     completada. El editor/modelo heredado es opcional y no existe puerta de
+     paridad funcional BIM-2.
   2. **Completar F6.6–F6.12 en el modelo actual y migrar después (no aprobada):**
      preserva la hoja de ruta a corto plazo y entrega funciones en el editor
      actual, pero duplica implementación (2D/legado + espacial), amplía el
@@ -3811,8 +3811,8 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   deltas, estados de vista y su persistencia/aislamiento, escenas/render y
   planificador/cola de concurrencia, integración con `ProjectTaskScheduler`/
   `ProjectWriteGuard`/autosave, claves y mecanismos de caché/derivación
-  asíncrona y descarte de obsoletos, extracción incremental del legado y
-  feature flag, UI/propiedades/comandos 2D/3D concretos, pruebas y rendimiento.
+  asíncrona y descarte de obsoletos, reutilización selectiva de políticas puras del legado cuando esté justificada,
+  sin depender de mantener el runtime antiguo, UI/propiedades/comandos 2D/3D concretos, pruebas y rendimiento.
   Ninguno de estos detalles se presenta como aprobado ni constituye contrato
   hasta su concreción/aprobación antes de implementar.
 - **Justificación.** El objetivo de edición 2D/3D con comandos comunes exige una
@@ -4049,8 +4049,8 @@ implementación, código, dependencias ni cambios de Gradle.**
    D1 fija el modelo BIM espacial 3D
    único, vistas 2D/3D editables, geometría independiente de Android, mm y
    topología compartida; D2 fija congelar y absorber, F6.5 parcialmente
-   completada, F6.6–F6.9→BIM-5, F6.10–F6.12→BIM-7 y mantener el editor actual
-   hasta paridad BIM-2; D3 fija el formato BIM nativo desde cero, sin migración
+   completada, F6.6–F6.9→BIM-5, F6.10–F6.12→BIM-7; editor heredado opcional, sin puerta de
+   paridad funcional BIM-2; D3 fija el formato BIM nativo desde cero, sin migración
    ni compatibilidad legacy, con persistencia offline atómica, recuperación,
    backups e integridad, datos paramétricos/relaciones/versiones persistentes y
    geometría derivada reconstruible; sus detalles técnicos concretos quedan como
@@ -4120,8 +4120,8 @@ implementación, código, dependencias ni cambios de Gradle.**
   modelo heredado; **F6.5 queda parcialmente completada** (F6.5.1.1/F6.5.1.2
   cerradas y no reabiertas; resto no implementado/congelado); F6.6–F6.9 se
   absorben en BIM-5, y F6.10–F6.12 en BIM-7 con las dependencias granulares de
-  §6.2.1; el editor/modelo actual se mantiene hasta superar la puerta de paridad
-  BIM-2. No se implementa código/Gradle ni se reabren fases cerradas.
+  §6.2.1; el editor/modelo heredado es opcional y no existe puerta de paridad
+  funcional BIM-2. No se implementa código/Gradle ni se reabren fases cerradas.
 - **D3 aprobada (formato BIM nativo):** el formato BIM nativo sustituye en el
   diseño al esquema v6 heredado y se define desde cero, sin migración ni
   compatibilidad legacy; el importador legacy no forma parte de la carga nativa
@@ -4296,8 +4296,8 @@ implementación, código, dependencias ni cambios de Gradle.**
 > aprobación de D11 no autoriza por sí misma implementación, código,
 > dependencias ni cambios de Gradle. Con D2 aprobada, F6.5
 > queda parcialmente completada y F6.6–F6.9/F6.10–F6.12 se absorben en
-> BIM-5/BIM-7 con dependencias granulares, manteniendo el editor actual hasta
-> superar la puerta de paridad BIM-2. Con D3 aprobada, el formato BIM nativo se
+> BIM-5/BIM-7 con dependencias granulares, sin exigir mantener el editor heredado
+> ni alcanzar paridad funcional BIM-2. Con D3 aprobada, el formato BIM nativo se
 > define desde cero sin migración/compatibilidad legacy; sus detalles técnicos
 > concretos (nombre interno, esquema, serialización, integridad y
 > escritura/backups) quedan como propuestas no aprobadas. Con D4 aprobada, la
