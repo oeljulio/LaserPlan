@@ -58,8 +58,13 @@ internal object Bim0Corpus {
             expectedSpanXmm = "10",
             expectedSpanYmm = "5",
             expectedSpanZmm = "0",
+            pointOrderVariants = listOf(
+                listOf(0, 1, 2, 3),
+                listOf(2, 1, 0, 3),
+                listOf(3, 2, 1, 0)
+            ),
             expectedDisposition = ExpectedDisposition.ACCEPT,
-            rationale = "The same fixture can be supplied in any vertex order."
+            rationale = "Explicit vertex-order permutations must preserve the analytical bounds."
         ),
         Bim0Fixture(
             id = "NUM-07",
@@ -252,6 +257,7 @@ internal data class Bim0Fixture(
     val operation: String,
     val points: List<FixturePoint3Mm> = emptyList(),
     val scalarInputs: List<String> = emptyList(),
+    val pointOrderVariants: List<List<Int>> = emptyList(),
     val expectedSpanXmm: String? = null,
     val expectedSpanYmm: String? = null,
     val expectedSpanZmm: String? = null,
