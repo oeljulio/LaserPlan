@@ -11,6 +11,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
+import com.personal.laserplan.bim.data.BimDocumentStore
+import com.personal.laserplan.project.AtomicFileStorage
+import java.io.File
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.ui.BimEditorRoute
 
@@ -23,7 +26,14 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
-        val bimViewModel = ViewModelProvider(this)[BimEditorViewModel::class.java]
+        val documentStore = BimDocumentStore(AtomicFileStorage(File(filesDir, "bim")))
+        val factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T {
+                return BimEditorViewModel(documentStore) as T
+            }
+        }
+        val bimViewModel = ViewModelProvider(this, factory)[BimEditorViewModel::class.java]
 
         setContent {
             MaterialTheme {

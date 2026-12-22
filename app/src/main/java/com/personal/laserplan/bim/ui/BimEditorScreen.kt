@@ -184,6 +184,12 @@ private fun BimEditorScreen(
         }
 
         Text(
+            text = state.saveStatus,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+        )
+
+        Text(
             text = state.message.orEmpty(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant

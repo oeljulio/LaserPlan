@@ -1,6 +1,11 @@
 package com.personal.laserplan.bim.presentation
 
 import androidx.lifecycle.ViewModel
+import android.os.Handler
+import android.os.Looper
+import com.personal.laserplan.bim.data.BimDocumentStore
+import com.personal.laserplan.bim.data.BimDocumentSource
+import java.util.concurrent.Executors
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,6 +27,7 @@ data class BimEditorUiState(
     val pendingWallStart: BimPoint2? = null,
     val pendingWallStartVertexId: BimVertexId? = null,
     val selectedWallId: BimWallId? = null,
+    val saveStatus: String = "Sin cambios guardados",
     val message: String? = "Activa «Muro» y toca dos puntos de la planta para crear una pared."
 )
 
@@ -29,8 +35,31 @@ data class BimEditorUiState(
  * Presentación MVVM de la primera rebanada del editor BIM.
  * Mantiene una única revisión del documento; la planta se deriva de ella.
  */
-class BimEditorViewModel : ViewModel() {
-    var state by mutableStateOf(BimEditorUiState())
+class BimEditorViewModel(private val documentStore: BimDocumentStore? = null) : ViewModel() {
+    private val initialLoad = documentStore?.let { runCatching { it.load() } }
+    private val saveExecutor = documentStore?.let {
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "LaserPlan-BIM-save").apply { isDaemon = true }
+        }
+    }
+    private val mainHandler = documentStore?.let { Handler(Looper.getMainLooper()) }
+
+    var state by mutableStateOf(
+        BimEditorUiState(
+            document = initialLoad?.getOrNull()?.document ?: BimDocument.empty(),
+            message = initialLoad?.getOrNull()?.warning
+                ?: initialLoad?.exceptionOrNull()?.let {
+                    "No se pudo abrir el documento BIM: ${it.message}. No se sobrescribirán sus archivos."
+                }
+                ?: "Activa «Muro» y toca dos puntos de la planta para crear una pared.",
+            saveStatus = when (initialLoad?.getOrNull()?.source) {
+                BimDocumentSource.MAIN -> "Guardado recuperado"
+                BimDocumentSource.BACKUP -> "Recuperado desde copia"
+                BimDocumentSource.EMPTY -> "Documento nuevo"
+                null -> if (initialLoad?.isFailure == true) "Error de recuperación" else "Sin almacenamiento"
+            }
+        )
+    )
         private set
 
     fun activateTool(tool: BimEditorTool) {
@@ -64,6 +93,7 @@ class BimEditorViewModel : ViewModel() {
                 document = updated,
                 message = "Propiedades del muro actualizadas en la revisión " + updated.revision + "."
             )
+            persist(updated)
         } catch (error: BimModelException) {
             state = state.copy(message = error.message ?: "No se pudo actualizar el muro.")
         }
@@ -96,9 +126,42 @@ class BimEditorViewModel : ViewModel() {
                 selectedWallId = creation.wallId,
                 message = "Muro creado. Puedes seleccionarlo y editar sus propiedades."
             )
+            persist(creation.document)
         } catch (error: BimModelException) {
             state = state.copy(message = error.message ?: "No se pudo crear el muro.")
         }
+    }
+
+
+    /**
+     * Cola serial de escrituras: las revisiones antiguas nunca sobrescriben
+     * una revisión más reciente. Los resultados se publican en el hilo UI.
+     */
+    private fun persist(document: BimDocument) {
+        val executor = saveExecutor ?: return
+        val handler = mainHandler ?: return
+        state = state.copy(saveStatus = "Guardando…")
+        executor.execute {
+            try {
+                documentStore!!.save(document)
+                handler.post {
+                    if (state.document.revision == document.revision) {
+                        state = state.copy(saveStatus = "Guardado · revisión ${document.revision}")
+                    }
+                }
+            } catch (error: Exception) {
+                handler.post {
+                    if (state.document.revision == document.revision) {
+                        state = state.copy(saveStatus = "Error al guardar: ${error.message}")
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        saveExecutor?.shutdown()
+        super.onCleared()
     }
 
     private fun selectWallAt(point: BimPoint2) {
