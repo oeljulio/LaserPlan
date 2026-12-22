@@ -36,6 +36,7 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWall
 import com.personal.laserplan.geometry.bim.BimVertexId
+import com.personal.laserplan.bim.presentation.BimInteractionTolerances
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -110,7 +111,7 @@ private fun BimEditorScreen(
                         // La tolerancia es de interacción en pantalla (24 dp), no
                         // una tolerancia geométrica: se reutiliza el ID exacto del
                         // vértice tocado y nunca se fusionan coordenadas por proximidad.
-                        val vertexHitRadiusPx = 24.dp.toPx()
+                        val vertexHitRadiusPx = BimInteractionTolerances.VERTEX_PICK_RADIUS_DP.dp.toPx()
                         val vertexId = state.document.vertices()
                             .map { vertex ->
                                 val dx = (vertex.position.xMm - point.xMm) * scale
