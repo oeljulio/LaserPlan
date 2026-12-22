@@ -3,7 +3,7 @@
 ## BIM — primer editor funcional (PR #2; 2026-12-22)
 
 - **Estado:** primera rebanada de software en la rama `bim/first-wall-editor`,
-  PR #2 abierto y no fusionado. HEAD verificado:
+  PR #2 abierto y no fusionado. Último SHA de código verificado:
   `0ecc5d0cb3e204535e726609b7241ee1153ba613`.
 - **Modelo:** `BimDocument` inmutable en Kotlin/JVM, con revisión, niveles,
   vértices topológicos y muros. Las huellas 2D se derivan de eje y espesor; no
