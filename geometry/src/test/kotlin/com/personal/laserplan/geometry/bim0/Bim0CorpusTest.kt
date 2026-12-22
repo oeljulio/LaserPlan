@@ -263,6 +263,42 @@ class Bim0CorpusTest {
         ))
     }
 
+    /**
+     * Checks that metamorphic transformations preserve both analytical spans and the approved domain.
+     * Translation invariance alone is insufficient if the transformed coordinates leave the project envelope.
+     */
+    @Test
+    fun translatedMetamorphicFixturesRemainInsideTheDeclaredEnvelope() {
+        val translatedFixtures = Bim0Corpus.fixtures.filter {
+            it.family == FixtureFamily.METAMORPHIC &&
+                it.points.isNotEmpty() &&
+                it.translationMm != null
+        }
+        assertTrue(translatedFixtures.isNotEmpty())
+
+        translatedFixtures.forEach { fixture ->
+            val translation = assertNotNull(fixture.translationMm, fixture.id)
+            val translated = fixture.points.map { point ->
+                FixturePoint3Mm(
+                    xMm = decimal(point.xMm).add(decimal(translation.xMm)).toPlainString(),
+                    yMm = decimal(point.yMm).add(decimal(translation.yMm)).toPlainString(),
+                    zMm = decimal(point.zMm).add(decimal(translation.zMm)).toPlainString()
+                )
+            }
+
+            assertEquals(
+                ExpectedDisposition.ACCEPT,
+                fixture.expectedDisposition,
+                fixture.id
+            )
+            assertTrue(
+                domainEnvelopeViolations(translated).isEmpty(),
+                "${fixture.id}: translated points leave the approved envelope"
+            )
+            assertEquals(axisSpans(fixture.points), axisSpans(translated), fixture.id)
+        }
+    }
+
     /** Ensures every fixture declares an expected classification and rationale. */
     @Test
     fun everyFixtureHasAnExplicitDisposition() {
