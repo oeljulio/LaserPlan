@@ -2,8 +2,8 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes del commit documental de
-> v1.6: `main` = `b341dcf2e22cc9181a1ca1aa638c5a77287b4c40` (`docs: integrar
-> decisiones arquitectónicas BIM v1.5 [skip ci]`; sincronizada con
+> v1.7: `main` = `d2da3d9daf1e4f7d138796ef955fb1b44e131e14` (`docs: registrar
+> decisión BIM D2 y principio paramétrico v1.6 [skip ci]`; sincronizada con
 > `origin/main`; F6.5.1.2 `b7d7526` con documental `69ee2bf` e implementación
 > F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
@@ -29,11 +29,17 @@
 > heredado; F6.6–F6.9 se absorben en BIM-5 y F6.10–F6.12 en BIM-7 con
 > dependencias granulares; el editor actual se mantiene hasta superar la puerta
 > de paridad BIM-2.
+> **D3 aprobada (formato BIM nativo, 2026-12-22):** formato propio
+> `laserplan-bim` v1 desde cero, sin migración ni compatibilidad legacy;
+> identificación de formato/versión; persistencia offline con guardado atómico,
+> recuperación, backups e integridad; objetos paramétricos, parámetros,
+> relaciones y versiones persistentes; geometría derivada reconstruible; futura
+> importación legacy independiente. Sin implementación.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Arquitectura BIM v1.6** (solo documentación, sin implementación; D1/D2/D7/D8/
-> D9 aprobadas y D3/D4/D5/D6/D10/D11 pendientes) en
+> **Arquitectura BIM v1.7** (solo documentación, sin implementación; D1/D2/D3/D7/
+> D8/D9 aprobadas y D4/D5/D6/D10/D11 pendientes) en
 > `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
 > `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
 > congelación y absorción del legado sin modificar código/Gradle.
@@ -854,14 +860,18 @@ una mano.
 > reabiertas; resto no implementado/congelado); se detienen nuevas
 > funcionalidades del modelo heredado; F6.6–F6.9 se absorben en BIM-5 y
 > F6.10–F6.12 en BIM-7 con dependencias granulares; el editor actual se mantiene
-> hasta superar la puerta de paridad BIM-2. **Especificación gráfica
-> arquitectónica 2D** actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con
-> el diseño técnico de F6.5.1.1 en §8 (T1–T7) y F6.5.1.2 en §9. Base verificada
-> antes del commit documental v1.6: `main` =
-> `b341dcf2e22cc9181a1ca1aa638c5a77287b4c40` (BIM v1.5 publicada;
+> hasta superar la puerta de paridad BIM-2. **D3 aprobada (formato BIM nativo
+> desde cero `laserplan-bim` v1, sin migración ni compatibilidad legacy,
+> persistencia offline atómica con recuperación/backups/integridad, objetos
+> paramétricos/parámetros/relaciones/versiones persistentes y geometría derivada
+> reconstruible; futura importación legacy independiente).** **Especificación
+> gráfica arquitectónica 2D** actualizada en
+> `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
+> (T1–T7) y F6.5.1.2 en §9. Base verificada antes del commit documental v1.7:
+> `main` = `d2da3d9daf1e4f7d138796ef955fb1b44e131e14` (BIM v1.6 publicada;
 > implementación F6.5.1.2 `b7d7526`; implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
-> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.6 en
+> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.7 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
