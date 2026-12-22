@@ -111,11 +111,26 @@
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
 > **Arquitectura BIM v1.11** (solo documentación, sin implementación;
-> D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas y D11 pendiente; detalles técnicos
-> de D3/D4/D5/D6/D10 pendientes) en
-> `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
-> `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
-> congelación y absorción del legado sin modificar código/Gradle.
+> D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas y D11 pendiente con propuesta
+> precisada el 2026-12-22 sin aprobación expresa; detalles técnicos de
+> D3/D4/D5/D6/D10 pendientes) en `docs/BIM_ARCHITECTURE_V1.md`.
+> **Precisión D11 (propuesta pendiente):** alternativa 1 — geometría
+> constructiva propia en Kotlin/JVM y JTS 1.20.0 encapsulado solo para 2D,
+> `Double`, milímetros y tolerancias centralizadas; alcance arquitectónico BIM
+> v1 con muros verticales, huecos, espacios, losas, pilares, cubiertas y
+> escaleras paramétricas y componentes declarativos conforme a D7;
+> implementación gradual BIM-3/BIM-5/BIM-6; encuentros 3D con bandas Z y
+> perfiles 2D activos (L/T/cruzados/oblicuos, distintas bases/alturas,
+> `baseOffsetMm`, terminaciones y huecos próximos) validados en BIM-0; sólidos
+> cerrados y válidos con volumen finito positivo, identidad por IDs BIM y
+> fallback diagnóstico no válido para mediciones o cálculos; límites
+> geométricos precisos de espacios, losas, cubiertas y escaleras (sin «básico»
+> ambiguo); sin `SolidKernel` abstracto, OCCT/Manifold ni dependencias nativas
+> en v1; excluidos B-rep general, booleanas 3D generales, malla libre e
+> interoperabilidad IFC (fuera de D11). D11 sigue pendiente de aprobación
+> expresa. Detalle y evidencias en `docs/PROJECT_STATUS.md`. No se reabren
+> fases cerradas; D2 regula la congelación y absorción del legado sin
+> modificar código/Gradle.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
 > commits, push, tags ni releases.
 >
@@ -1552,7 +1567,7 @@ fuente de verdad.
 | **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 completada y cerrada** (`main` implementación `b7d7526`, documental `69ee2bf`; puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), auditada **APTO** con observaciones menores no bloqueantes, CI oficial run `50915316938` `success`, APK `LaserPlan-debug` ID `17488655167` verificado por metadatos y validación física confirmada por el usuario (constancia 2026-12-22). **F6.5 parcialmente completada (D2 aprobada, 2026-12-22):** resto no implementado/congelado en el legado y absorbido en BIM-3/6/7. Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
 | **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
 | **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
-| **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |
+| **F6.8** | Cubiertas arquitectónicas con representación en planta. | F6.2–F6.4, F6.7 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: cubierta sobre contorno cerrado con nivel, geometría base, tipo plana o inclinada de un único faldón (límites geométricos propuestos para BIM v1.11 D11, pendiente de aprobación), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |
 | **F6.9** | Escaleras arquitectónicas paramétricas entre niveles. | F6.2–F6.4, F6.7 | **Absorbida en BIM-5 (D2 aprobada); no se implementa en el legado.** Objetivo de referencia: escalera entre nivel base y superior con ancho, huella, contrahuella, descanso/giro y número de peldaños derivado de elevaciones; validaciones de rangos; símbolo en planta con dirección/corte; relación con hueco de forjado cuando aplique; persistencia, listado y Undo/Redo; datos verticales completos sin 3D. |
 | **F6.10** | Mediciones persistentes, trazabilidad y cotas ampliadas; integración BLE desacoplada. | F6.2–F6.9 | **Absorbida en BIM-7 (D2 aprobada) con dependencias granulares (§6.2.1 de BIM); no se implementa en el legado.** Objetivo de referencia: mediciones manuales de distancia/superficie/perímetro persistentes con nivel, origen, fecha/notas y anclas/puntos por ID; historial y listado; cotas Angular/Radial/Diametral con anclas y estados `OK`/`ORPHANED`/`INVALID`; BLE mediante puerto en `:app` con pruebas sin hardware; Undo/Redo, persistencia, offline y CI verde. |
 | **F6.11** | Listados, materiales e informes técnicos reutilizables por la exportación. | F6.3–F6.10 | **Absorbida en BIM-7 (D2 aprobada) con dependencias granulares; no se implementa en el legado.** Objetivo de referencia: motor de vistas derivadas por nivel/tipo/material; listados activos de superficies, perímetros, puertas/ventanas, pilares, materiales, mediciones e informes; totales y fórmulas recalculados desde el modelo (superficie neta de pared descontando huecos, volúmenes, recuentos); actualización tras ediciones; UI consistente y pruebas con planos de referencia. |

@@ -1,4 +1,4 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.11, D10 aprobada)
+# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.11, D10 aprobada; precisión D11 pendiente)
 
 > **Estado:** documento de auditoría, diseño y decisiones arquitectónicas;
 > **sin implementación**.
@@ -24,6 +24,17 @@
 > (`1354674…`; corrección en `2297856…`), v1.6 (`d2da3d9…`), v1.5
 > (`b341dcf…`), v1.4 (`9a54034…`), v1.3 (`96e81f4…`), v1.2 (`c64a9a6…`), v1.1
 > (`7d8efdf…`) y v1 (`6d7014c…`).
+> **Precisión documental D11 (2026-12-22; sin aprobar D11):** se precisa la
+> propuesta D11 pendiente manteniendo la alternativa 1 — geometría constructiva
+> propia en Kotlin/JVM y JTS encapsulado para 2D, en `Double`, milímetros y
+> tolerancias centralizadas —, con alcance arquitectónico v1, reparto gradual
+> BIM-3/BIM-5/BIM-6, encuentros 3D validados en BIM-0, validez geométrica/
+> identidad por IDs BIM/fallback no válido para mediciones o cálculos, límites
+> geométricos precisos y exclusión de B-rep general, booleanas 3D generales,
+> malla libre, IFC, OCCT/Manifold, dependencias nativas y `SolidKernel`
+> abstracto. D11 sigue pendiente de aprobación expresa; no se modifican D1–D10
+> ni código/Gradle/dependencias. Detalle en §0.1.1, §4.1, §4.3, §4.4, §6.2,
+> §8.11, §8.12 y §8.13.
 > **Decisiones aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D
 > editables sobre el mismo modelo; geometría independiente de Android, mm
 > internos y topología compartida), **D2 (congelar y absorber; F6.5 parcialmente
@@ -57,7 +68,8 @@
 > duplicar el modelo; coherencia transaccional con `ChangeSet`, Undo/Redo,
 > previsualizaciones y derivaciones por revisión; migración gradual BIM-2 2D y
 > BIM-4 3D sin reescritura completa; detalles técnicos pendientes)**.
-> **Pendientes:** D11. D12 sigue resuelta solo en documentación desde v1.1. La
+> **Pendientes:** D11 (propuesta precisada, pendiente de aprobación expresa).
+> D12 sigue resuelta solo en documentación desde v1.1. La
 > aprobación arquitectónica no inicia implementación ni modifica
 > Gradle/código; se preservan offline, persistencia local y la seguridad de los
 > datos (sin cadena de migración legacy en el formato nativo).
@@ -120,6 +132,40 @@ configuración, pruebas ni workflows:
    encabezado, §1, §2, §4, §6, §7, §8, §9, §10, §11, anexos y los documentos de
    continuidad. Sin cambios de código, pruebas, Gradle, dependencias,
    configuración, workflows ni APK; publicación documental con `[skip ci]`.
+
+### 0.1.1 Precisión documental D11 en v1.11 (2026-12-22; sin nueva decisión)
+
+Esta actualización documental precisa la **propuesta D11**, que **sigue
+pendiente de aprobación expresa**, manteniendo D1–D10 sin cambios y sin
+implementación ni cambios de Gradle, dependencias, módulos o workflows:
+
+1. **Alternativa 1 mantenida:** geometría constructiva/paramétrica propia en
+   Kotlin/JVM (`:geometry` puro) y JTS 1.20.0 encapsulado solo para 2D; `Double`,
+   milímetros internos y tolerancias centralizadas en `GeometryTolerances`. No se
+   introduce un `SolidKernel` abstracto sin consumidor real ni se integran
+   OCCT, Manifold o dependencias nativas en v1.
+2. **Alcance arquitectónico BIM v1 propuesto:** muros verticales, huecos,
+   espacios, losas, pilares, cubiertas y escaleras paramétricas, con componentes
+   declarativos conforme a D7. La implementación es gradual: BIM-3 (muros
+   verticales, huecos, espacios y derivación), BIM-5 (losas, pilares, cubiertas y
+   escaleras paramétricas) y BIM-6 (componentes declarativos D7); no se crean
+   fases ni se cambia la numeración.
+3. **Encuentros 3D:** bandas Z y perfiles 2D activos por banda; se contemplan
+   encuentros L/T/cruzados/oblicuos, distintas bases y alturas, `baseOffsetMm`,
+   terminaciones y huecos próximos. BIM-0 debe validar estos casos y sus
+   diagnósticos antes de implementar.
+4. **Validez geométrica:** sólidos cerrados y válidos cuando corresponda, sin
+   degeneraciones ni autointersecciones no admitidas, con volúmenes finitos y
+   positivos cuando proceda; identidad semántica mediante IDs BIM, nunca índices
+   de malla; los fallbacks diagnósticos no pueden usarse como geometría válida
+   para mediciones o cálculos.
+5. **Límites geométricos precisos** para espacios, losas, cubiertas y escaleras
+   (sin expresiones ambiguas como «básico») en §4.3, §4.4 y §8.11; los contratos
+   concretos que no estén definidos permanecen identificados como pendientes.
+6. **Exclusiones:** quedan fuera de D11/BIM v1 el B-rep general, las booleanas
+   3D generales, la malla libre y la interoperabilidad IFC (sujeta a decisión
+   aparte). Se respetan D1–D10, D2, D7, D8 y D9. D11 sigue pendiente; esta
+   precisión no aprueba la propuesta ni autoriza implementación.
 
 ## 0.2 Cambios de la revisión v1.10 respecto a v1.9
 
@@ -555,7 +601,9 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
 6. **Motor y dependencias.** No se propone un kernel B-rep ni un motor de juego:
    geometría constructiva/paramétrica propia (prismas, extrusiones, huecos
    resolubles analíticamente) con JTS 2D encapsulado para la proyección en
-   planta y un puerto opcional de operaciones sólidas si se justifica. Para 3D,
+   planta; sin `SolidKernel` abstracto ni dependencias nativas en v1 (propuesta
+   D11 pendiente). B-rep general, booleanas 3D generales, malla libre e IFC
+   quedan fuera de D11/BIM v1. Para 3D,
    **Filament está aprobado como motor** tras `SpatialRenderer` (D8); **SceneView
    no está aprobado** ni OpenGL ES propio fue elegido. No se añade la
    dependencia ni se crean módulos Gradle en esta revisión; D9 mantiene
@@ -563,7 +611,7 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
    dependencia nueva.
 7. **Estado de decisiones (v1.11).** D1, **D2**, **D3**, **D4**, **D5**, **D6**,
    D7, D8, D9 y **D10** están **aprobadas** en su alcance arquitectónico; D11
-   continúa **pendiente** (recomendación no aprobada). D2 aprueba detener nuevas
+   continúa **pendiente** (propuesta precisada no aprobada). D2 aprueba detener nuevas
    funcionalidades del modelo heredado y absorber F6.6–F6.9 en BIM-5 y
    F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 queda parcialmente
    completada sin reabrir fases cerradas y el editor actual se mantiene hasta la
@@ -658,8 +706,9 @@ BIM; detalles técnicos pendientes); en v1.11 se registra **D10 aprobada**
 editables, edición bidireccional, comandos comunes, estados desacoplados,
 coherencia transaccional con `ChangeSet`/Undo-Redo/previsualizaciones/
 derivaciones por revisión y migración gradual BIM-2/BIM-4 sin reescritura
-completa; detalles técnicos pendientes). D11 sigue pendiente. No se modifica
-código, Gradle, dependencias ni workflows.
+completa; detalles técnicos pendientes). D11 sigue pendiente (propuesta
+precisada en §0.1.1, no aprobada). No se modifica código, Gradle, dependencias
+ni workflows.
 
 ### 1.1 Encaje con la documentación existente
 
@@ -941,9 +990,10 @@ Deuda documental de código que permanece (no se toca por alcance documental):
     exigirá presupuestos y medición real (no bastan benchmarks JVM).
 13. **Acoplamiento a versiones muy recientes del toolchain** (AGP 9.4.1,
     Kotlin 2.5.0, Compose BOM 2026.12.00, compileSdk 37.2) y ausencia de NDK:
-    la integración de Filament (motor aprobado) y de cualquier kernel nativo
-    opcional (OCCT/Manifold) exigirá verificar compatibilidad, licencia/avisos,
-    tamaño, R8/16 KB y CI antes de tocar Gradle.
+    la integración de Filament (motor aprobado) exigirá verificar compatibilidad,
+    licencia/avisos, tamaño, R8/16 KB y CI antes de tocar Gradle; cualquier
+    kernel nativo (OCCT/Manifold) queda fuera de la propuesta D11 para v1 y
+    requeriría ADR, spike y aprobación de dependencia/módulo.
 14. **Riesgo de deriva documental:** en v1.7/v1.8 los documentos de
     continuidad se mantienen alineados con `HEAD`/remoto/CI recientes, pero la
     evidencia
@@ -1085,23 +1135,37 @@ Deuda documental de código que permanece (no se toca por alcance documental):
     `:geometry`, con proyección/derivación 2D/3D y persistencia de parámetros,
     no de geometría derivada.
 
-**Alcance BIM v1 propuesto (a aprobar):**
+**Alcance BIM v1 propuesto (a aprobar; precisión D11 pendiente):**
 
-- Incluye: modelo espacial de muros, huecos, espacios/habitaciones, suelos/losas,
-  pilares, cubiertas básicas, escaleras básicas; componentes paramétricos de
-  biblioteca local con reglas declarativas de anfitrión y operaciones BIM
-  autorizadas (incluida la solicitud de huecos reales y relaciones asociativas);
-  vistas 2D y 3D del mismo modelo; edición bidireccional de parámetros
-  soportados; cotas/documentación asociativas; listados y exportación desde el
-  modelo; persistencia offline en formato BIM nativo desde cero, con
-  identificación de formato/versión, guardado atómico, recuperación, backups e
-  integridad.
-- Excluye: edición libre de malla/B-rep, muros inclinados o curvos (v1),
-  instalaciones MEP, cálculo de ingeniería, IFC/BIM interoperable completo,
-  colaboración/nube, 3D en tiempo real con medición de FPS antes de fase
-  específica, doble-hoja/corredera de puertas más allá de parámetros
-  explícitos, scripting de usuario, ampliación librada de capacidades de
-  componente fuera de la lista cerrada de operaciones autorizadas.
+- Incluye: modelo espacial de **muros verticales, huecos, espacios/habitaciones,
+  losas/suelos, pilares, cubiertas parametrizadas y escaleras parametrizadas**,
+  con límites geométricos precisos en §4.3, §4.4 y §8.11; **componentes
+  declarativos conforme a D7** (biblioteca local, composición jerárquica en DAG
+  de piezas derivadas, reglas declarativas de anfitrión, capacidades cerradas
+  v1 y operaciones BIM autorizadas, incluida la solicitud de huecos reales y
+  relaciones asociativas); vistas 2D y 3D del mismo modelo; edición
+  bidireccional de parámetros soportados; cotas/documentación asociativas;
+  listados y exportación desde el modelo; persistencia offline en formato BIM
+  nativo desde cero, con identificación de formato/versión, guardado atómico,
+  recuperación, backups e integridad.
+- Excluye: B-rep general, booleanas 3D generales, edición libre de malla,
+  muros inclinados o curvos (v1), instalaciones MEP, cálculo de ingeniería,
+  interoperabilidad IFC/BIM (importación y exportación; fuera de D11, sujeta a
+  decisión aparte), colaboración/nube, 3D en tiempo real con medición de FPS
+  antes de fase específica, doble-hoja/corredera de puertas más allá de
+  parámetros explícitos, scripting de usuario, ampliación librada de
+  capacidades de componente fuera de la lista cerrada de operaciones
+  autorizadas, y cualquier kernel nativo (OCCT/Manifold) o puerto abstracto de
+  kernel de sólidos en v1.
+- **Alcance arquitectónico e implementación gradual (propuesta D11, no
+  aprobada):** el alcance anterior no se implementa de una sola vez ni crea
+  fases nuevas: **BIM-3** cubre muros verticales, huecos y espacios con su
+  derivación 3D; **BIM-5** cubre losas, pilares, cubiertas y escaleras
+  paramétricas; **BIM-6** cubre los componentes declarativos conforme a D7.
+  La numeración BIM-0…BIM-8 se conserva; **BIM-0** debe validar los encuentros
+  3D (bandas Z, perfiles 2D activos, L/T/cruzados/oblicuos, bases y alturas
+  distintas, `baseOffsetMm`, terminaciones y huecos próximos) y los límites
+  geométricos/validez antes de implementar.
 
 ### 4.2 Subsistemas y responsabilidades
 
@@ -1275,11 +1339,11 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
 | `PlanNode` | `x, y, levelId` | Usado por muros | Posición mundo `(x,y,zNivel)` | Mover en 2D; mover XY en 3D (handle) |
 | `Wall` | `startNodeId, endNodeId, thicknessMm, baseOffsetMm, extent, materialId?, layerId, visible` | 2 `PlanNode`, nivel base, nivel superior opcional | Eje, caras, perfil unido/recortado, sólido, volumen, superficie | 2D: longitud/ángulo/grosor/mover; 3D: altura/extensión, base, mover XY; no muros inclinados v1 |
 | `Opening` | `hostWallId, type, offsetFromStart, widthMm, heightMm, sillHeightMm (D4 aprobada: relativo a `zBase` del muro con `baseOffsetMm`, o `UNSET` para datos antiguos sin valor; puertas/pasos `Defined(0)`, ventanas con alféizar explícito), openingConfig` tipada (`DoorConfig` de F6.5.1.2 incluida como configuración de puerta de una hoja), `layerId`, `visible`, `materialId?`; fuente única de verdad de estos campos | 1 `Wall`; si fue solicitado por un componente, referencia derivada desde `ComponentInstance.hostRelations` (el `Opening` no duplica la identidad del componente). Para huecos propiedad de componente, capa/visibilidad se gobiernan desde la instancia y el núcleo mantiene sus campos coherentes en la misma transacción; la política efectiva F6.3 aplica también al anfitrión | `placement` 2D, `zBase+sill`/rango mundo, símbolo 2D, recorte 3D, marco/hoja | 2D: offset/ancho/alto/tipo/cara; 3D: alféizar/alto; configuración tipada; el componente ligado consume estos campos en solo lectura |
-| `Space` | `name, number, boundaryWallIds (ciclo), baseLevelId, verticalExtent` | Muros del ciclo, nivel base | Contorno, área, perímetro, punto de etiqueta, volumen, diagnósticos verticales frente a muros | 2D: nombre/número/contorno por paredes; 3D: altura/extracción; no borra paredes |
-| `Slab` | `levelId, offsetMm, thicknessMm, boundaryRef` (espacio o polígono propio), `materialId?` | Nivel, espacio opcional | Polígono/área, sólido, volumen | 2D: contorno; 3D: espesor/offset |
-| `Roof` | `levelId, offsetMm, footprintRef, type, slope/pendiente, overhang, thickness, materialId?` | Nivel, contorno/espacio | Proyección 2D, sólido, superficies | 2D: contorno/pendiente; 3D: parámetros |
-| `Column` | `positionRef` (nodo/punto), `section (rect/circle), rotation, baseLevelId, extent, materialId?` | Nivel(s) | Sección 2D, sólido, volumen | 2D/3D: posición, sección, rotación, extensión |
-| `Stair` | `baseLevelId, topLevelId, width, tread/riser/landing/giro, positionRef` | 2 niveles, forjado/hueco opcional | Peldaños derivados, símbolo 2D, sólido | 2D: parámetros/dirección; 3D: parámetros |
+| `Space` | `name, number, boundaryWallIds (ciclo), baseLevelId, verticalExtent` | Muros del ciclo, nivel base | Contorno, área, perímetro, punto de etiqueta, volumen, diagnósticos verticales frente a muros | 2D: nombre/número/contorno por paredes; 3D: altura/extracción; no borra paredes. Sólido cerrado por extrusión vertical de contorno planar simple (sin islas/puentes) entre zBaseSpace y zTopSpace (D5, fórmulas concretas pendientes); sin booleanas 3D generales; volumen/superficies solo si el sólido es válido |
+| `Slab` | `levelId, offsetMm, thicknessMm, boundaryRef` (espacio o polígono propio), `materialId?` | Nivel, espacio opcional | Polígono/área, sólido, volumen | 2D: contorno; 3D: espesor/offset. Losa horizontal paramétrica: prisma de espesor constante y finito > 0 entre offset y offset+espesor; contorno planar simple con huecos simples opcionales; sin booleanas 3D generales ni recorte/fusión con otros sólidos |
+| `Roof` | `levelId, offsetMm, footprintRef, type, slope/pendiente, overhang, thickness, materialId?` | Nivel, contorno/espacio | Proyección 2D, sólido, superficies | 2D: contorno/pendiente; 3D: parámetros. Cubierta paramétrica v1 limitada a plana o inclinada de un único faldón sobre contorno simple, con pendiente, alero y espesor constantes; sin cubiertas curvas, múltiples faldones con encuentros complejos, huecos de cubierta ni booleanas 3D generales (parámetros/validaciones exactos pendientes) |
+| `Column` | `positionRef` (nodo/punto), `section (rect/circle), rotation, baseLevelId, extent, materialId?` | Nivel(s) | Sección 2D, sólido, volumen | 2D/3D: posición, sección, rotación, extensión. Pilar vertical paramétrico: prisma recto de sección rectangular o circular constante entre base y extremo; sin secciones compuestas/irregulares ni booleanas 3D generales |
+| `Stair` | `baseLevelId, topLevelId, width, tread/riser/landing/giro, positionRef` | 2 niveles, forjado/hueco opcional | Peldaños derivados, símbolo 2D, sólido | 2D: parámetros/dirección; 3D: parámetros. Escalera paramétrica v1 como composición de peldaños y descanso prismáticos rectos con huella/contrahuella acotadas; sin peldaños compensados/curvos, caracol, curvas libres ni booleanas 3D generales; variantes de giro/descanso y validaciones dimensionales exactas pendientes de BIM-0/BIM-5 |
 | `ComponentInstance` | `definitionId + version/contentHash, placement` (`FreePlacement` mundo o anclaje relativo al anfitrión), `parameterOverrides` (solo parámetros propios; los ligados al `Opening` se leen de él), `hostRelations` tipadas (`HostAttachment(role, hostId)` o `HostOpeningBinding(role, hostId, openingId)`; como máximo una relación de anfitrión en v1), `layerId`, `visible`; instancia raíz; las piezas de una definición ensamblada son derivadas y no se persisten como instancias hijas en v1 | Definición raíz embebida (cierre transitivo de subdefiniciones de piezas); anfitrión nativo (nivel/superficie/muro) y, si procede, `Opening` real solicitado; composición declarativa `partSlots` en definiciones (DAG), no relación de anfitrión | Transformación a mundo, valores efectivos ligados a propiedades del anfitrión/`Opening`, geometría 2D símbolo/proyección, malla/sólido, puertos, piezas derivadas, diagnósticos | 2D/3D: mover/girar, detectar y validar anfitrión, editar parámetros propios, solicitar/actualizar hueco por comando común; nunca muta topología directamente; piezas no editables como instancias independientes en v1 |
 | `Dimension`/`Measurement` | `anchors (referencias semánticas), orientation/projection, offsetMm, tier, chainId, generated, visible, viewScope?` | Elementos/sub-elementos referenciados | Valor, líneas auxiliares, bounds | 2D: colocar/editar offset; 3D: mediciones asociativas (fase) |
 | Primitivas de dibujo 2D | `kind, geometry 2D, layerId, visible, fill?` (campos concretos propuestos; **D6 aprobada**: persistencia diferenciada de elementos BIM) | Nivel/capa (detalles pendientes) | Dibujo 2D (sin sólidos 3D ni topología) | 2D únicamente; sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM |
@@ -1289,6 +1353,14 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
 - Los IDs son estables y se conservan en el modelo, en el formato nativo y en
   cualquier futura importación legacy independiente. Ningún índice de lista,
   posición de malla o referencia topológica de kernel se persiste como identidad.
+  En sólidos, caras y piezas derivadas, la identidad semántica se resuelve
+  siempre mediante IDs BIM (elemento y rol), **nunca por índices de malla**.
+- Validez geométrica propuesta (D11 pendiente): cuando corresponda, todo sólido
+  derivado es cerrado y válido, sin degeneraciones ni autointersecciones no
+  admitidas, con volumen finito y positivo; los fallbacks diagnósticos se marcan
+  y no pueden usarse como geometría válida para mediciones ni cálculos. Los
+  detalles concretos de validación y tolerancias quedan pendientes (§4.4,
+  §8.11).
 - Se persisten los objetos paramétricos, sus parámetros, las relaciones y las
   versiones (del formato y de objetos/definiciones que correspondan), conforme a
   D3. Los campos concretos (p. ej. `contentHash`, generación o secuencia de
@@ -1359,58 +1431,105 @@ Raíz `ProjectModel` (inmutable por revisión, con revisión monótona):
   devuelve diagnóstico + fallback determinista, igual que hoy; el fallback se
   distingue visualmente.
 
-#### Capa 3D/espacial (nueva, constructiva y determinista)
+#### Capa 3D/espacial (nueva, constructiva, determinista y propia)
 
-Para BIM v1 **no se necesita un kernel B-rep general**. Los elementos
-arquitectónicos de v1 tienen geometría derivable de forma constructiva:
+Para BIM v1 **no se usa** un kernel B-rep general ni dependencias nativas: la
+geometría 3D es constructiva propia en Kotlin/JVM (`:geometry` puro), con
+cálculo en `Double` en milímetros, tolerancias centralizadas en
+`GeometryTolerances`, orden determinista por ID y JTS encapsulado solo para la
+capa 2D. Quedan fuera de D11/BIM v1: B-rep general, booleanas 3D generales,
+malla libre, interoperabilidad IFC y un `SolidKernel` abstracto o puerto de
+kernel de sólidos sin consumidor real (propuesta D11 pendiente de aprobación).
+
+**Validez geométrica e identidad:** cuando corresponda, los sólidos derivados
+son cerrados y válidos, sin degeneraciones ni autointersecciones no admitidas,
+con volumen finito y positivo. La identidad semántica de sólidos, caras y
+piezas derivadas se resuelve siempre por IDs BIM (elemento y rol), **nunca por
+índices de malla**. Un fallback diagnóstico se marca en UI y no puede usarse
+como geometría válida para mediciones ni cálculos (volúmenes, superficies,
+listados); los detalles concretos de validación y tolerancias quedan pendientes
+de validación en BIM-0.
+
+Los elementos arquitectónicos de v1 tienen geometría derivable de forma
+constructiva con límites acotados:
 
 - **Muro:** perfil 2D de planta (según unión/claims de pared) extruido entre su
   base y su extremo superior. Los huecos rectangulares se resuelven
   **particionando** el prisma por bandas horizontales/verticales (izquierda,
   derecha, dorso, jamba superior), sin booleanas 3D generales. El marco/hoja se
   deriva de los parámetros del hueco.
-  - **Política v1 de encuentros con alturas/bases distintas:** el rango Z del
-    conjunto de muros que comparten un vértice se divide en bandas por los
-    valores ordenados de bases y extremos superiores. En cada banda se aplican
-    los claims 2D de RAW_UNION de los muros activos en esa banda y se extruye
-    cada región propietaria solo dentro de la banda; fuera de una banda un muro
-    usa su perfil propio completo. El resultado es una partición de volumen sin
-    solapes silenciosos, atribuida por `wallId` y determinista (orden por
-    identificador). Si una banda produce intersección ambigua, sliver o vacío no
-    resoluble, se devuelve diagnóstico y fallback marcado, nunca una unión
-    presentada como correcta. El spike BIM-0/BIM-3 valida esta política y sus
-    pruebas numéricas antes de BIM-3.
+  - **Política v1 de encuentros 3D (bandas Z y perfiles 2D activos):** el rango
+    Z del conjunto de muros que comparten un vértice se divide en bandas por los
+    valores ordenados de bases y extremos superiores, incluyendo `baseOffsetMm`.
+    En cada banda se aplican los claims 2D de RAW_UNION **solo de los perfiles
+    2D activos** (muros activos en esa banda) y se extruye cada región
+    propietaria solo dentro de la banda; fuera de una banda un muro usa su
+    perfil propio completo. La política contempla encuentros **L, T, cruzados y
+    oblicuos**, muros con **bases y alturas distintas**, `baseOffsetMm`,
+    **terminaciones** (extremos libres) y **huecos próximos** a encuentros. El
+    resultado es una partición de volumen sin solapes silenciosos, atribuida
+    por `wallId` y determinista (orden por identificador). **BIM-0 debe validar
+    estos casos** (numéricos y de estabilidad) antes de BIM-3: si una banda
+    produce intersección ambigua, sliver o vacío no resoluble, o un hueco
+    próximo queda en conflicto, se devuelve diagnóstico y fallback marcado,
+    nunca una unión presentada como correcta. Tolerancias y política concreta
+    de huecos próximos quedan pendientes de BIM-0.
   - Los huecos con `sill = UNSET` conservan su símbolo 2D. Su tratamiento y
     representación 3D concretos (p. ej. la propuesta de no recortar el hueco en
     3D y mostrar diagnóstico/fallback del muro hasta que el usuario defina el
     alféizar) son detalles pendientes de implementación y no forman parte
     aprobada de D4.
-- **Losa/suelo:** extrusión de perfil 2D (con agujeros si existen) entre su
-  nivel/offset y espesor.
-- **Pilar:** extrusión de sección (rectángulo/círculo) entre base y extremo.
-- **Cubierta:** sólido generado por perfil + pendientes/ridge/alero (v1 limitado
-  a tipos plana/inclinada parametrizados; sin B-rep general).
-- **Escalera:** composición paramétrica de peldaños/descanso derivada de
-  elevaciones y parámetros; sólidos por piezas.
-- **Componentes:** geometría derivada por el evaluador paramétrico (receta
-  constructiva acotada) a partir de la definición versionada, los parámetros
-  propios, los valores ligados de solo lectura del anfitrión/`Opening` y las
-  relaciones persistidas; el evaluador no muta el anfitrión ni crea huecos. Los
-  huecos reales solicitados por componentes son `Opening` nativos y se recortan
-  con las mismas reglas constructivas que los huecos manuales. Si una receta
-  requiere booleanas complejas, se admiten solo en el subconjunto validado o se
-  delega a un puerto opcional de kernel de sólidos con fallback diagnóstico.
+- **Espacio:** sólido cerrado por extrusión vertical de un contorno planar simple
+  derivado de un ciclo/cara válida, entre `zBaseSpace` y `zTopSpace` según D5
+  (fórmulas concretas pendientes); sin islas interiores ni puentes; sin
+  booleanas 3D generales; los desajustes verticales frente a muros se
+  diagnostican sin autoajuste y el volumen/superficies solo se derivan de un
+  sólido válido.
+- **Losa/suelo:** prisma horizontal de espesor constante, finito y positivo
+  (`thicknessMm > 0`) entre `offsetMm` y su extremo superior, sobre contorno
+  planar simple con huecos simples opcionales; sin losas inclinadas, sin
+  booleanas 3D generales y sin recorte/fusión con muros, pilares u otros
+  sólidos; volumen/superficies solo si el sólido es válido.
+- **Pilar:** prisma recto vertical de sección rectangular o circular constante
+  entre base y extremo (`VerticalExtent`/referencias de nivel); sin secciones
+  compuestas, irregulares o curvas libres y sin booleanas 3D generales;
+  dimensiones finitas positivas y volumen finito positivo.
+- **Cubierta:** v1 limitada a cubierta plana o inclinada de un único faldón
+  sobre contorno simple, con pendiente, alero y espesor constantes; sin
+  cubiertas curvas, múltiples faldones con encuentros complejos, huecos de
+  cubierta ni booleanas 3D generales. Parámetros y validaciones exactos
+  pendientes de BIM-0/BIM-5.
+- **Escalera:** composición paramétrica de peldaños y descanso prismáticos
+  rectos derivada de elevaciones y parámetros; sin peldaños compensados/curvos,
+  caracol ni curvas libres, y sin booleanas 3D generales; los sólidos por pieza
+  son cerrados/válidos con volumen finito positivo. Variantes exactas de
+  giro/descanso y validaciones dimensionales quedan pendientes de BIM-0/BIM-5.
+- **Componentes:** geometría derivada por el evaluador paramétrico conforme a D7
+  (receta constructiva acotada) a partir de la definición versionada, los
+  parámetros propios, los valores ligados de solo lectura del anfitrión/
+  `Opening` y las relaciones persistidas; el evaluador no muta el anfitrión ni
+  crea huecos. Los huecos reales solicitados por componentes son `Opening`
+  nativos y se recortan con las mismas reglas constructivas que los huecos
+  manuales. Si una receta requiere operaciones fuera del subconjunto
+  constructivo acotado, se rechaza con diagnóstico; no hay booleanas 3D
+  generales ni puerto de kernel en v1.
 
 **Tolerancias, precisión y robustez:**
 
 - Todas las tolerancias geométricas en `GeometryTolerances` (mm), incluyendo
-  nuevas tolerancias espaciales (coplanariedad, espesor mínimo, ángulo mínimo,
-  área/volumen sliver, deflexión de teselado). Las de interacción siguen en
-  `:app` (`InteractionTolerances`).
-- Operaciones deterministas en orden por ID; sin depender del orden de mapas.
-- Diagnósticos explícitos y fallback: si una derivación 3D falla, se devuelve
-  geometría de referencia determinista (p. ej. prisma sin recorte) marcada como
-  fallback en UI, nunca como resultado correcto.
+  las nuevas tolerancias espaciales propuestas (coplanariedad, espesor mínimo,
+  ángulo mínimo, área/volumen sliver, deflexión de teselado), cuyos valores
+  concretos quedan pendientes de validación en BIM-0. Las de interacción siguen
+  en `:app` (`InteractionTolerances`).
+- Operaciones deterministas en orden por ID; sin depender del orden de mapas;
+  cálculo geométrico en `Double` en mm.
+- Validez y diagnósticos: cada sólido derivado se valida antes de publicarse
+  (cerrado, sin degeneraciones ni autointersecciones no admitidas, volumen
+  finito y positivo cuando corresponda); si una derivación 3D falla, se devuelve
+  diagnóstico y geometría de referencia determinista (p. ej. prisma sin
+  recorte) marcada como fallback, distinguida visualmente y nunca presentada
+  como resultado correcto ni usada como geometría válida para mediciones o
+  cálculos.
 - **Coordenadas grandes y float:** el cálculo geométrico se hace en `Double` en
   mm; el render 3D usa precisión relativa a la escena (origen local) para evitar
   jitter de float en coordenadas grandes. Debe probarse en dispositivo.
@@ -1425,17 +1544,20 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
   solo acelerador opcional, nunca la única fuente de verdad.
 - Las operaciones 3D de edición trabajan sobre **parámetros/handles** (altura,
   alféizar, base, desplazamiento XY, rotación, parámetros de componente), no
-  sobre vértices de malla derivada.
+  sobre vértices de malla derivada. La identidad de selección y anclas es por
+  ID BIM, nunca por índice de malla.
 
-**Puerto de kernel sólido:**
+**Sin kernel de sólidos abstracto ni dependencias nativas en v1:**
 
-- Se define una interfaz interna `SolidKernel` para las pocas operaciones que
-  puedan necesitar booleanas generales (p. ej. componentes de usuario complejos
-  o uniones 3D futuras). La implementación base v1 es constructiva propia.
-- Solo si un spike demuestra que la implementación propia es insuficiente se
-  evaluará Manifold (Apache-2.0, C++ vía NDK/JNI) u otra alternativa, con
-  licencia/notices, CI NDK, ABI, tamaño/R8 y pruebas de robustez. OCCT
-  (LGPL-2.1 con excepción) se considera sobredimensionado para v1.
+- La propuesta D11 no define un `SolidKernel` abstracto ni un puerto de kernel
+  de sólidos sin consumidor real: la geometría v1 es constructiva propia en
+  Kotlin/JVM.
+- No se integran OCCT, Manifold ni dependencias nativas en v1. Una necesidad
+  futura fuera del subconjunto constructivo (B-rep general, booleanas 3D
+  generales, malla libre) exigiría ADR/decisión posterior, consumidor real,
+  spike, verificación de licencia/NDK/R8/tamaño y aprobación de
+  dependencia/módulo conforme a D8/D9. La interoperabilidad IFC queda fuera de
+  D11 y requiere decisión aparte.
 
 ### 4.5 Motor paramétrico, componentes inteligentes y operaciones BIM autorizadas
 
@@ -2196,9 +2318,9 @@ Gesto 2D o 3D / propiedades / edición de componente
 
 | Opción | Licencia (fuente externa) | Ventajas | Riesgos/coste | Recomendación |
 |---|---|---|---|---|
-| **Kotlin propio constructivo/paramétrico + JTS 2D encapsulado** | Código propio; JTS EPL-2.0/EDL-1.0 (ya presente) | Sin dependencia nueva; determinista, mm, testeable JVM; no expone B-rep; suficiente para muros/huecos/losas/pilares/escaleras/cubiertas v1 | Hay que implementar y probar bien la geometría constructiva y encuentros con alturas distintas; límites para formas libres | **Recomendada v1**, con `SolidKernel` opcional |
-| **Manifold** | Apache-2.0 (repo oficial; v4.0.0 2026-12-09) | Booleanas de malla manifold robustas y garantizadas; C++ y bindings (Java/Maven externo, etc.); sin dependencias obligatorias; activo | No es B-rep; requiere integrar C++/NDK/JNI, ABI, CI y verificar empaquetado Android (no se identificó AAR oficial en la consulta); nombres topológicos inestables (no apto para anclas persistentes); añade tamaño | Evaluar solo como `SolidKernel` opcional si las necesidades de componentes/booleanas superan la receta propia, con spike/aprobación |
-| **Open CASCADE (OCCT)** | LGPL-2.1 con excepción OCCT desde 6.7 (fuentes oficiales; v8.0.1 2026-07-30) | B-rep CAD completo, booleanas, STEP/IGES; C++ multiplataforma | Enorme tamaño/complejidad de build/NDK; soporte Android/arm64 no verificado en este proyecto; rendimiento móvil; obligaciones LGPL (aviso, licencia, fuentes y posibilidad de reemplazar la biblioteca según FAQ oficial); API C++ pesada | No recomendado v1; reconsiderar solo con requisito CAD B-rep explícito y revisión legal/NDK |
+| **Kotlin propio constructivo/paramétrico + JTS 2D encapsulado** | Código propio; JTS EPL-2.0/EDL-1.0 (ya presente) | Sin dependencia nueva; determinista, `Double` en mm, tolerancias centralizadas, testeable JVM; no expone B-rep; válido para muros/huecos/espacios/losas/pilares/cubiertas/escaleras v1 con límites precisos | Hay que implementar y probar bien la geometría constructiva, encuentros 3D con alturas/bases distintas (L/T/cruzados/oblicuos), terminaciones y huecos próximos; límites para formas libres | **Recomendada v1 (alternativa 1 D11, propuesta pendiente de aprobación)**; sin `SolidKernel` abstracto ni dependencias nativas |
+| **Manifold** | Apache-2.0 (repo oficial; v4.0.0 2026-12-09) | Booleanas de malla manifold robustas y garantizadas; C++ y bindings (Java/Maven externo, etc.); sin dependencias obligatorias; activo | No es B-rep; requiere integrar C++/NDK/JNI, ABI, CI y verificar empaquetado Android (no se identificó AAR oficial en la consulta); nombres topológicos inestables (no apto para anclas persistentes); añade tamaño | **No integrada en v1**; no se introduce un `SolidKernel` abstracto sin consumidor real. Solo podría reconsiderarse con caso real y ADR/aprobación posterior |
+| **Open CASCADE (OCCT)** | LGPL-2.1 con excepción OCCT desde 6.7 (fuentes oficiales; v8.0.1 2026-07-30) | B-rep CAD completo, booleanas, STEP/IGES; C++ multiplataforma | Enorme tamaño/complejidad de build/NDK; soporte Android/arm64 no verificado en este proyecto; rendimiento móvil; obligaciones LGPL (aviso, licencia, fuentes y posibilidad de reemplazar la biblioteca según FAQ oficial); API C++ pesada | **Fuera de v1/D11**; reconsiderar solo con requisito CAD B-rep explícito, revisión legal/NDK y aprobación posterior |
 | **JCSG / CSG Java puro** | MIT (verificar) | Fácil de integrar en JVM | Mantenimiento/robustez numérica dudosos, orientado a mallas, sin Android verificado | Descartado como base |
 | **Apache Commons Geometry u otras librerías de vectores/planos** | Apache-2.0 (verificar) | Matemáticas 3D útiles | No aporta kernel sólido; añade dependencia por funciones sencillas | No necesaria v1; implementar `Vec3`/transformaciones propias mínimas |
 
@@ -2222,8 +2344,11 @@ Gesto 2D o 3D / propiedades / edición de componente
 ### 5.3 Recomendación razonada
 
 - **Núcleo:** `:geometry` puro con modelo espacial paramétrico, kernel 2D basado
-  en el conocimiento actual (JTS encapsulado) y kernel 3D constructivo propio;
-  sin kernel B-rep ni motor de juego en v1.
+  en el conocimiento actual (JTS 1.20.0 encapsulado solo para 2D) y geometría 3D
+  constructiva propia en Kotlin/JVM (`Double`, mm y tolerancias centralizadas);
+  sin kernel B-rep, booleanas 3D generales, malla libre, IFC, `SolidKernel`
+  abstracto, dependencias nativas ni motor de juego en v1 (propuesta D11
+  pendiente de aprobación). La alternativa 1 se mantiene.
 - **Render (decisión aprobada):** **Filament** como motor 3D tras
   `SpatialRenderer`; **SceneView no aprobado**; OpenGL ES 3.x propio no
   seleccionado. En BIM-0 se verifica la integración y rendimiento con un plano
@@ -2261,7 +2386,7 @@ Gesto 2D o 3D / propiedades / edición de componente
 | Android Developers — OpenGL ES (`developer.android.com/develop/ui/views/graphics/opengl/about-opengl`) | OpenGL ES 3.0 soportado desde API 18, ES 3.1 desde API 21 y ES 3.2 desde API 24; el soporte depende de que el dispositivo implemente el pipeline y debe comprobarse en runtime (o declararse en manifest) | Contexto de capacidades gráficas Android; OpenGL ES propio no fue el motor elegido (Filament aprobado, con backend ES 3.0+/Vulkan); el soporte GPU debe verificarse en dispositivo |
 | Google Filament GitHub y releases (`github.com/google/filament`, releases v1.81.2/v1.82.0 de diciembre 2026) | Apache-2.0; backends OpenGL ES 3.0+, Vulkan, Metal, WebGPU; AAR/native Android; `BUILDING.md` indica NDK 29+/Java 21 para construir desde fuentes; no es producto oficialmente soportado por Google | **Motor aprobado**; añade nativas/tamaño/NDK y no resuelve por sí solo aristas/picking CAD; versión, consumo de AAR/nativo, licencia/avisos, compatibilidad AGP/Kotlin/R8/JDK 17, 16 KB y rendimiento deben verificarse antes de tocar Gradle |
 | SceneView GitHub/README (`github.com/sceneview/sceneview`, v4.82.1) | Apache-2.0; envoltorio Compose de Filament 1.77.3 + ARCore 1.57.0; minSdk 24; docs recientes declaran compileSdk 37, AGP 9.4.1, Kotlin 2.3.20+ y Gradle JDK 21 (desde 4.80.0 permite target JVM 11/21); orientado a glTF/AR | **No aprobado**; conflicto potencial con toolchain actual (JDK 17, Kotlin 2.5.0, Compose BOM 2026.12.00) y arrastre ARCore; excluido de la decisión |
-| Manifold GitHub (`github.com/elalish/manifold`, v4.0.0 2026-12-09) | Apache-2.0; biblioteca C++ de mallas triangulares manifold con booleanas robustas; bindings a varios lenguajes; sin dependencias obligatorias (paralelismo TBB opcional); compilación CMake/C++ | Útil solo como posible `SolidKernel` opcional para booleanas de componentes; requiere NDK/JNI, empaquetado Android a verificar y spike; no apto como fuente de verdad semántica |
+| Manifold GitHub (`github.com/elalish/manifold`, v4.0.0 2026-12-09) | Apache-2.0; biblioteca C++ de mallas triangulares manifold con booleanas robustas; bindings a varios lenguajes; sin dependencias obligatorias (paralelismo TBB opcional); compilación CMake/C++ | No adoptada en v1/D11 (malla, no B-rep semántico; requiere NDK/JNI, empaquetado Android a verificar y spike; nombres topológicos no aptos como identidad); cualquier uso futuro exige caso real, ADR y aprobación de dependencia/módulo |
 | Open CASCADE Technology (`github.com/Open-Cascade-SAS/OCCT`; `dev.opencascade.org/resources/licensing`, FAQ) | LGPL 2.1 con excepción OCCT desde 6.7; última versión anunciada 8.0.1 (2026-07-30); obligaciones LGPL de aviso, licencia, fuentes y posibilidad de usar/modificar la biblioteca según FAQ; soporte Android/arm64 no verificado aquí | Sobredimensionado para BIM v1 móvil; introduce NDK/JNI, tamaño y obligaciones legales; no adoptar sin requisito B-rep explícito y revisión legal |
 | Android Developers — Room (`developer.android.com/jetpack/androidx/releases/room`, Room 2.8.5 y Room 3.0.x, 2026) | Apache-2.0; abstracción SQLite con generación de código/KSP; Room 3.x cambia paquete/API y exige driver SQLite/KSP | Alternativa futura solo si el benchmark del formato nativo demuestra latencia/tamaño problemáticos; añade dependencia, KSP y complejidad de migración/respaldo |
 | JTS 1.20.0 (ya presente en `:geometry`) | Licencias EDL/EPL en assets y avisos del proyecto; encapsulado interno | Se mantiene para proyección 2D; no se propone como kernel 3D |
@@ -2291,8 +2416,9 @@ aprobada establece:
 - **F6.5 queda parcialmente completada:** F6.5.1.1 y F6.5.1.2 permanecen
   cerradas y validadas, sin reabrir fases cerradas; el resto de F6.5 no se
   implementa en el legado y sus capacidades se distribuyen en BIM (alféizar/
-  verticalidad en BIM-3, componentes/divisiones básicas en BIM-6, listados/
-  exportación en BIM-7) según las decisiones pendientes correspondientes.
+  verticalidad en BIM-3, componentes/divisiones declarativas conforme a D7 en
+  BIM-6, listados/exportación en BIM-7) según las decisiones pendientes
+  correspondientes.
 - **Mantener el editor/modelo actual hasta superar la puerta de paridad de
   BIM-2:** no se retira ni sustituye el editor heredado antes de la paridad 2D
   medida, pruebas, CI y validación; el nuevo núcleo/BIM no inicia implementación
@@ -2308,13 +2434,13 @@ aprobada establece:
 
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
-| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas en su alcance arquitectónico; D11 pendiente; D12 resuelta en documentación en v1.1; detalles técnicos de D3/D4/D5/D6/D10 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; spike que valide la política de bandas Z/claims para muros con alturas y bases distintas (sin solapes silenciosos); validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 aprobadas en su alcance arquitectónico; D11 pendiente, propuesta precisada; D12 resuelta en documentación en v1.1; detalles técnicos de D3/D4/D5/D6/D10 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; **validación numérica y de estabilidad de la política de encuentros 3D con bandas Z y perfiles 2D activos** (encuentros L/T/cruzados/oblicuos, bases y alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos; sin solapes silenciosos, con diagnósticos/fallback y tolerancias propuestas); validación de los límites geométricos/validez de espacios, losas, pilares, cubiertas y escaleras y del subconjunto de operaciones constructivas; validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
 | **BIM-1** | Núcleo espacial + formato BIM nativo + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; **formato BIM nativo desde cero conforme a D3** (identificación de formato/versión, integridad, validación *fail-closed*, sin migración ni compatibilidad legacy ni importador legacy embebido; nombre/identificador interno, esquema, algoritmo de integridad y estrategia de escritura/backups se decidirán y aprobarán antes de implementar, §4.8.2); proyección 2D de paridad comparada con el motor actual en corpus/fixtures nativos; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | **Sesión documental y edición 2D (D10 aprobada)** con escritor serializado, snapshots inmutables, `ChangeSet`, Undo/Redo, previsualizaciones temporales y derivación con cachés por revisión/descarte de obsoletos; estados de vista desacoplados; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus representativo sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; guardado atómico, recuperación, backups, integridad y autoguardado/multiproyecto con el formato BIM nativo conforme a D3 y a los detalles técnicos que se aprueben; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
-| **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` explícito y diagnosticado cuando falte dato), extrusión/partición de muros con huecos, sólidos de espacios/losas, representación/proyección, BVH, picking/snapping 3D deterministas, diagnósticos/fallback; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
+| **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | **Alcance D11 propuesto (pendiente de aprobación): muros verticales, huecos y espacios.** Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` explícito y diagnosticado cuando falte dato), extrusión/partición de muros con huecos y encuentros 3D (bandas Z y perfiles 2D activos validados en BIM-0), sólidos de espacios, representación/proyección, BVH, picking/snapping 3D deterministas, validación de sólidos cerrados/válidos con volumen finito positivo, diagnósticos/fallback (no válidos para mediciones/cálculos), identidad por IDs BIM; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
 | **BIM-4** | Vista 3D y edición bidireccional | BIM-3 + verificación BIM-0 | **Edición 3D directa en el espacio tridimensional sobre el mismo modelo central y comandos comunes (D10 aprobada)**, con estados de vista desacoplados y coherencia bidireccional; Render 3D con **Filament** tras `SpatialRenderer` (SceneView no aprobado); cámara, selección/picking, resaltado, etiquetas/HUD accesible; edición 3D de parámetros soportados (altura/base de muro, alféizar, mover nodo XY, componentes anfitriones, niveles) con los mismos comandos; coherencia bidireccional probada (incluidas ediciones de componente/anfitrión con validación atómica); rendimiento medido en dispositivo de gama media API 36 (Release) con escena de referencia; validación física; CI+APK |
-| **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9; D2 aprobada) | BIM-3/4 | Suelos/losas, pilares, cubiertas básicas y escaleras como **objetos paramétricos** con parámetros, restricciones y reglas declarativas evaluadas/validadas por el núcleo BIM; relaciones con niveles/espacios, representación 2D/3D, validaciones, listados derivados, Undo/Redo y persistencia en el formato BIM nativo (evolución versionada a acordar si se añaden campos); sin mutación directa de topología por las entidades; pruebas y validación física. Las definiciones concretas de parámetros/reglas siguen sujetas a D11 y a autorización de implementación; D5, D6 y D10 aprobadas orientan extensión vertical de espacios, primitivas 2D separadas y sesión/vistas desacopladas |
-| **BIM-6** | Componentes paramétricos inteligentes y biblioteca local | BIM-1/3 (y UI de propiedades) | Esquema `laserplan-component` v1 con parámetros/derivados, **composición jerárquica declarativa (`partSlots`)** en DAG con cierre transitivo/versionado, **reglas declarativas de anfitrión**, **capacidades cerradas y solicitudes de operaciones BIM tipadas solo en raíz** (p. ej. `HOST_OPENING` con un hueco real), parser/evaluador puro seguro, validación/límites/ciclos, versionado/hash, embebido en proyecto con carga *fail-closed*, biblioteca local atómica; instancias raíz libres o anfitrionas colocables/rotables/editables en 2D/3D con detección determinista de anfitrión, validación de compatibilidad, solicitud atómica de hueco, adaptación derivada, piezas derivadas y relaciones asociativas; actualización/rechazo ante cambios de anfitrión (mover, espesor, altura/extensión, `splitWall`, `reverseWall`, copia, eliminación) y conflictos; representación 2D/3D y caché por definición/parámetros/contexto de anfitrión/cierre; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/composición/atomicidad/anfitrión/conflictos/Undo-Redo/persistencia nativa/versiones; prohibidos scripts y mutación directa de topología |
+| **BIM-5** | Elementos constructivos nuevos (absorbe F6.6–F6.9; D2 aprobada) | BIM-3/4 | **Alcance D11 propuesto (pendiente de aprobación): losas/suelos, pilares, cubiertas y escaleras paramétricas** con los límites geométricos precisos de §4.3/§4.4/§8.11, como **objetos paramétricos** con parámetros, restricciones y reglas declarativas evaluadas/validadas por el núcleo BIM; relaciones con niveles/espacios, representación 2D/3D, validaciones de sólidos cerrados/válidos/volumen finito positivo, listados derivados, Undo/Redo y persistencia en el formato BIM nativo (evolución versionada a acordar si se añaden campos); sin mutación directa de topología por las entidades; pruebas y validación física. Las definiciones concretas de parámetros/reglas siguen sujetas a D11 y a autorización de implementación; D5, D6 y D10 aprobadas orientan extensión vertical de espacios, primitivas 2D separadas y sesión/vistas desacopladas |
+| **BIM-6** | Componentes paramétricos inteligentes y biblioteca local (conforme a D7) | BIM-1/3 (y UI de propiedades) | **Componentes declarativos conforme a D7 (alcance D11 propuesto, pendiente de aprobación):** esquema `laserplan-component` v1 con parámetros/derivados, **composición jerárquica declarativa (`partSlots`)** en DAG con cierre transitivo/versionado, **reglas declarativas de anfitrión**, **capacidades cerradas y solicitudes de operaciones BIM tipadas solo en raíz** (p. ej. `HOST_OPENING` con un hueco real), parser/evaluador puro seguro, validación/límites/ciclos, versionado/hash, embebido en proyecto con carga *fail-closed*, biblioteca local atómica; instancias raíz libres o anfitrionas colocables/rotables/editables en 2D/3D con detección determinista de anfitrión, validación de compatibilidad, solicitud atómica de hueco, adaptación derivada, piezas derivadas (geometría derivada por receta constructiva acotada; identidad por IDs/roles BIM, nunca índices de malla) y relaciones asociativas; actualización/rechazo ante cambios de anfitrión (mover, espesor, altura/extensión, `splitWall`, `reverseWall`, copia, eliminación) y conflictos; representación 2D/3D y caché por definición/parámetros/contexto de anfitrión/cierre; autoría mínima sin programar (plantillas/formularios); pruebas de seguridad/ciclos/límites/composición/atomicidad/anfitrión/conflictos/Undo-Redo/persistencia nativa/versiones; prohibidos scripts y mutación directa de topología |
 | **BIM-7** | Documentación, mediciones, listados y exportación (absorbe F6.10–F6.12; D2 aprobada) | **Por entregable** (ver §6.2.1): base 2D BIM-1/BIM-2; ampliaciones 3D BIM-3/BIM-4; entidades nuevas BIM-5; componentes BIM-6 | Cotas semánticas 2D/3D y medidas, planificador exterior sobre proyección, listados derivados (superficies/volúmenes/materiales), BLE desacoplado y mediciones persistentes (absorbe F6.10), DXF/SVG/PDF generados desde el modelo/vistas derivadas (nunca Canvas; absorben F6.11–F6.12), pruebas de determinismo/interoperabilidad. El desglose por entregable está en §6.2.1 para no bloquear mediciones/BLE/listados/exportación base tras fases irrelevantes |
 | **BIM-8** | Endurecimiento final | BIM-1..7 | Benchmark de modelos grandes y memoria, culling/LOD de render si procede sin degradar precisión de modelo, revisión R8/Release/avisos/licencias, accesibilidad y i18n completas, documentación de estado; CI oficial verde, APK Debug verificado y criterios de release futura |
 
@@ -2412,7 +2538,7 @@ retrasar los anteriores.
 | Riesgo | Probabilidad/impacto | Mitigación propuesta |
 |---|---|---|
 | Big-bang fallido del modelo/UI | Alta/Alto | Núcleo nuevo en paralelo + migrador + oráculo de paridad con corpus real; puerta de paridad 2D medible de BIM-2 (suite, corpus y flujos críticos); feature flag hasta superar la puerta; no borrar legado hasta BIM-2 validado en CI y dispositivo |
-| Pérdida de precisión/robustez en 3D | Media/Alto | Geometría constructiva acotada; sin booleanas generales en v1; tolerancias explícitas; fallback diagnóstico; pruebas de regresión/numéricas; spikes de joins con alturas distintas |
+| Pérdida de precisión/robustez en 3D | Media/Alto | Geometría constructiva propia acotada en Kotlin/JVM (`Double`, mm, tolerancias centralizadas); sin booleanas 3D generales, B-rep general, malla libre ni dependencias nativas en v1; validación de sólidos cerrados/válidos con volumen finito positivo; fallback diagnóstico no válido para mediciones/cálculos; pruebas de regresión/numéricas y spike BIM-0 de encuentros 3D (bandas Z y perfiles 2D activos) con bases/alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos |
 | Cotas/anclas rotas por cambio de kernel | Media/Alto | Referencias semánticas por rol (nunca índices de malla); estados `ORPHANED/INVALID`; paridad/contrato de anclas F3/F4 (y futura importación legacy independiente si se aprueba); nunca inventar valores |
 | Complejidad/explosión de componentes paramétricos | Media/Medio | Formato declarativo acotado, capacidades cerradas, sin scripts, límites de complejidad y de DAG de composición (profundidad/ancho/piezas), versionado por hash y cierre transitivo, validación estricta de reglas de anfitrión/solicitudes y pruebas de casos límite/abusivos |
 | Desincronización componente–anfitrión o mutación silenciosa | Media/Alto | El componente solo propone reglas/solicitudes; el núcleo valida y ejecuta en transacción atómica; `Opening` y anfitrión son fuente única; composición en DAG con piezas puras y cierre de hashes; matriz determinista de cambios/conflictos (§4.5); rechazo *fail-closed* ante incompatibilidad, ambigüedad, ciclo o determinismo roto; pruebas de cambios/borrado de anfitrión, composición y carga corrupta |
@@ -2540,7 +2666,9 @@ justificación y verificación):**
 
 **Decisiones pendientes (recomendaciones propuestas, no aprobadas):** D11. En
 particular:
-- **D11** mantiene su recomendación como propuesta sujeta a aprobación expresa.
+- **D11** mantiene su recomendación como propuesta sujeta a aprobación expresa;
+  la propuesta se precisa en §0.1.1 y §8.11 manteniendo la alternativa 1, sin
+  aprobarla.
 - **D12** sigue «resuelta en documentación en v1.1» (deuda de KDoc de código
   pendiente fuera de alcance).
 
@@ -2556,12 +2684,13 @@ particular:
 | **D8** | Estrategia de render 3D (**APROBADA: Filament**) | **Filament** como motor 3D manteniendo la interfaz `SpatialRenderer`; SceneView **no aprobado**; sin añadir dependencia/Gradle sin justificación/verificación pendiente | OpenGL ES 3.x propio (no elegido) y SceneView (no aprobado); Filament añade nativas/tamaño/NDK/versión/R8 a verificar antes de implementar |
 | **D9** (**aprobada**) | Módulos Gradle | **Aprobada:** mantener inicialmente `:geometry` + `:app` con paquetes por subsistema; justificar y aprobar cualquier módulo/dependencia nueva | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
 | **D10** (**aprobada**) | Refactor de sesión/UI y concurrencia | **Aprobada (alternativa 1):** sesión única y vistas desacopladas preparadas para edición 2D/3D y crecimiento BIM; modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados sin duplicar modelo; coherencia transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por revisión y descarte de obsoletos); migración gradual BIM-2 (2D) y BIM-4 (3D) sin reescritura completa. **Detalles técnicos pendientes:** APIs/clases, `ChangeSet`/historial, cola/concurrencia, caché/derivación, estados de vista, migración incremental y pruebas | Ampliar los monolitos actuales o reescribir todo el editor: no elegidos (deuda/riesgo o pérdida de paridad); decisión arquitectónica sin implementación ni autorización de código/Gradle |
-| **D11** (pendiente) | Alcance geométrico 3D v1 | **Propuesta no aprobada:** muros verticales, huecos con verticalidad relativa a `zBase`, espacios con diagnósticos verticales, losas, pilares, cubiertas/escaleras básicas, componentes declarativos con composición DAG y anfitrión nativo/autorizado; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
+| **D11** (pendiente) | Alcance geométrico 3D v1 | **Propuesta precisada, no aprobada:** alternativa 1 — geometría constructiva propia en Kotlin/JVM y JTS encapsulado para 2D, `Double`, mm y tolerancias centralizadas; muros verticales, huecos con verticalidad relativa a `zBase`, espacios, losas, pilares, cubiertas y escaleras paramétricas con límites precisos; componentes declarativos conforme a D7; gradual BIM-3/BIM-5/BIM-6; encuentros 3D con bandas Z y perfiles 2D activos (L/T/cruzados/oblicuos, distintas bases/alturas, `baseOffsetMm`, terminaciones y huecos próximos; validación BIM-0); sólidos cerrados/válidos con volumen finito positivo, identidad por IDs BIM, fallback no válido para mediciones/cálculos; sin `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni IFC (interoperabilidad IFC fuera de D11) | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer fuera de v1/D11 |
 | **D12** | Cierre documental de F6.5.1.2 y correcciones de estado (**resuelta en documentación en v1.1**) | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. Queda pendiente, si se autoriza código, corregir KDoc de `PlanDocumentDto`/`PlanCodec.encode` | La deuda de KDoc en código no se toca en esta tarea documental |
 
 > **Estado de decisiones (v1.11):** D1, **D2**, **D3**, **D4**, **D5**, **D6**,
 > D7, D8, D9 y **D10** están **aprobadas** en el alcance de §8.0; D11 continúa
-> **pendiente** y su recomendación es una propuesta no aprobada. D12 sigue
+> **pendiente** y su recomendación es una propuesta no aprobada (precisada el
+> 2026-12-22 en §0.1.1/§8.11, sin cambiar su estado). D12 sigue
 > resuelta solo en documentación desde v1.1. La aprobación no inicia
 > implementación, no modifica el roadmap ni Gradle; D2 aprueba congelar el
 > alcance del modelo heredado y absorber F6.6–F6.9/F6.10–F6.12 en BIM-5/BIM-7
@@ -2676,10 +2805,11 @@ particular:
      mantener solo correcciones críticas/seguridad y mantenimiento en lo
      cerrado. Absorber F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 **con las
      dependencias granulares de §6.2.1** (mediciones/BLE/listados/exportación
-     base no esperan BIM-3…6.3 si no los necesitan) y distribuir las capacidades
-     restantes de F6.5 en las fases BIM correspondientes (alféizar/verticalidad
-     en BIM-3, componentes/divisiones básicas en BIM-6, listados/exportación en
-     BIM-7). **F6.5 queda parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas
+     base no esperan BIM-3…BIM-6 si no los necesitan) y distribuir las
+     capacidades restantes de F6.5 en las fases BIM correspondientes
+     (alféizar/verticalidad en BIM-3, componentes/divisiones declarativas
+     conforme a D7 en BIM-6, listados/exportación en BIM-7). **F6.5 queda
+     parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas
      y no reabiertas; resto no implementado/congelado); no se declara F6.5
      completada. El editor/modelo actual se mantiene hasta superar la puerta de
      paridad BIM-2.
@@ -2810,7 +2940,8 @@ particular:
   benchmark en BIM-1/BIM-2, y flujo de importación legacy independiente cuando
   se apruebe (sin mezclar bibliotecas).
 - **Dependencias.** D1 (aprobada); la especificación de componentes D7
-  (aprobada) y D11 pendiente definen los datos/relaciones que deben persistirse;
+  (aprobada) y D11 pendiente (propuesta precisada) definen los datos/relaciones
+  que deben persistirse;
   la precisión vertical de huecos D4 (aprobada, detalles de implementación
   pendientes) y la extensión vertical de espacios D5 (aprobada, detalles
   técnicos pendientes) fijan contratos de campos, no de migración. D3 ya no
@@ -3058,8 +3189,9 @@ particular:
 - **Dependencias.** D1; se coordina con D3 (formato nativo, aprobada; detalles
   técnicos pendientes), D4 (verticalidad de huecos, aprobada; detalles de
   implementación pendientes), D10 (sesión/vistas/propiedades, aprobada; detalles
-  técnicos pendientes), D11 (alcance 3D, pendiente) y D2 aprobada (absorción de
-  F6.6–F6.9/suelos-cubiertas en BIM-5 y de F6.10–F6.12 en BIM-7).
+  técnicos pendientes), D11 (alcance 3D, pendiente, propuesta precisada) y D2
+  aprobada (absorción de F6.6–F6.9/suelos-cubiertas en BIM-5 y de F6.10–F6.12
+  en BIM-7).
 - **Consecuencias sobre el roadmap.** BIM-1 define la extensión en el modelo y
   formato nativo conforme a D5; BIM-3 genera sólidos/volúmenes y diagnósticos de
   espacios; BIM-5 absorbe suelos/cubiertas/pilares/escaleras (F6.6–F6.9) como
@@ -3283,7 +3415,7 @@ particular:
 - **Dependencias.** D1 (modelo espacial), D4 (verticalidad de huecos creados,
   aprobada; detalles de implementación pendientes), D10
   (comandos/propiedades, aprobada; detalles técnicos pendientes) y D11 (receta
-  constructiva, pendiente); se coordina con D3
+  constructiva, pendiente, propuesta precisada); se coordina con D3
   (formato nativo/cierre de definiciones, aprobada), D2 aprobada (F6.5/F6.6–F6.12 y
   absorción BIM-5/BIM-7) y D8/D9 para representación/posible módulo nativo.
 - **Consecuencias sobre el roadmap.** D7 aprobada fija el alcance de BIM-6 sin
@@ -3388,8 +3520,9 @@ particular:
      `:render3d`, etc.):** mejor aislamiento potencial, pero multiplica
      configuración, ciclos de compilación, versiones/CI y dependencias cruzadas
      sin necesidad medida; no recomendado ahora.
-  3. **Módulo nativo/render separado solo si D8/D11 lo exige** (p. ej.
-     `:render3d`/wrapper Filament o `:solid-kernel` JNI): justificable por
+  3. **Módulo nativo/render separado solo si D8/D11 lo exige en el futuro**
+     (p. ej. `:render3d`/wrapper Filament; no se prevé `:solid-kernel` JNI en
+     v1 porque D11 no adopta kernel nativo): justificable por
      NDK/ABI/licencias/aislamiento de build con medición previa y aprobación;
      no crear por iniciativa propia.
 - **Decisión aprobada.** Alternativa 1 para BIM v1: mantener inicialmente
@@ -3406,8 +3539,9 @@ particular:
   dependencias (Android/JTS/Compose); mitigación: tests de arquitectura/imports,
   revisión de APIs, tamaño/tiempo de CI como métrica, separación interna por
   paquetes y contratos; si se degrada, evaluar split con evidencia.
-- **Dependencias.** D1; se coordina con D8/D11 (que pueden introducir nativas y
-  cambiar la recomendación). No bloquea D2/D3/D4/D5/D6/D10 (aprobadas) ni D7.
+- **Dependencias.** D1; se coordina con D8/D11 (D8 introduce nativas Filament;
+  la propuesta D11 v1 no adopta kernel nativo, por lo que no requiere revisión
+  de D9 en v1). No bloquea D2/D3/D4/D5/D6/D10 (aprobadas) ni D7.
 - **Consecuencias sobre el roadmap.** No cambia Gradle ni crea módulos en
   BIM-0…8 mientras no se apruebe una necesidad nativa/medida; cualquier módulo
   futuro sería un incremento aprobado con impacto en CI/APK.
@@ -3509,71 +3643,136 @@ particular:
   completa; no añade fases ni cambia la numeración BIM. No inicia implementación
   ni modifica Gradle/código/dependencias.
 
-### 8.11 D11 — Alcance geométrico 3D v1 y kernel de sólidos
+### 8.11 D11 — Alcance geométrico 3D v1 y geometría constructiva (propuesta precisada)
 
-- **Estado:** **PENDIENTE (propuesta no aprobada).** El conjunto de entidades
-  3D v1, la exclusión de B-rep/IFC/formas libres y el `SolidKernel` opcional son
-  recomendaciones sujetas a aprobación expresa; la geometría independiente de
-  Android, mm internos y topología compartida son principios obligatorios.
+- **Estado:** **PENDIENTE (propuesta no aprobada; precisada el 2026-12-22 sin
+  aprobación expresa).** Se mantiene la alternativa 1: geometría constructiva
+  propia en Kotlin/JVM y JTS 1.20.0 encapsulado solo para 2D. La geometría
+  independiente de Android, `Double`, milímetros internos, tolerancias
+  centralizadas y topología compartida son principios obligatorios (D1). No se
+  introduce un `SolidKernel` abstracto sin consumidor real ni se integran OCCT,
+  Manifold o dependencias nativas en v1; B-rep general, booleanas 3D generales,
+  malla libre e interoperabilidad IFC quedan fuera de D11.
 - **Problema y hechos comprobados.** El código actual solo trabaja en 2D con
   `Point2D`/polígonos y JTS encapsulado para overlay/recorte; no hay sólidos,
   extrusiones, paredes verticales ni kernel 3D. F6.6–F6.9 proponen pilares,
-  suelos, cubiertas y escaleras; BIM necesita un alcance geométrico acotado que
-  sea suficiente para arquitectura residencial/básica, determinista, offline y
-  ejecutable en Android, sin convertir a LaserPlan en un CAD B-rep general ni en
-  un importador IFC completo. La consulta externa (§5.4) muestra el coste de
-  OCCT (LGPL/NDK/tamaño), el carácter de malla de Manifold (Apache-2.0, NDK/JNI)
-  y la opcionalidad de ES 3.x.
+  suelos, cubiertas y escaleras; BIM necesita un alcance geométrico acotado,
+  determinista, offline y ejecutable en Android, sin convertir a LaserPlan en un
+  CAD B-rep general ni en un importador IFC. La consulta externa (§5.4) muestra
+  el coste de OCCT (LGPL/NDK/tamaño), el carácter de malla de Manifold
+  (Apache-2.0, NDK/JNI) y la opcionalidad de ES 3.x.
 - **Alternativas.**
-  1. **Geometría constructiva/paramétrica propia + JTS 2D encapsulado
-     (recomendada v1):** muros verticales extruidos por perfil 2D; huecos
-     resolubles analíticamente por partición de prismas; espacios/losas/pilares/
-     cubiertas/escaleras básicas por recetas acotadas; política de bandas Z y
-     claims para encuentros con alturas/bases distintas; `SolidKernel` opcional
-     solo como puerto interno; fallback diagnóstico; sin booleanas 3D generales.
+  1. **Geometría constructiva/paramétrica propia en Kotlin/JVM + JTS 2D
+     encapsulado (alternativa 1, recomendada v1):** muros verticales extruidos
+     por perfil 2D; huecos resueltos analíticamente por partición de prismas;
+     espacios, losas/suelos, pilares, cubiertas y escaleras paramétricas mediante
+     recetas constructivas acotadas con límites precisos; encuentros 3D mediante
+     bandas Z y perfiles 2D activos; componentes declarativos conforme a D7;
+     fallback diagnóstico no válido para mediciones/cálculos; sin booleanas 3D
+     generales, B-rep general, malla libre, IFC ni kernel nativo.
   2. **OCCT (B-rep completo):** potente para CAD/STEP, pero añade C++/NDK/JNI,
      tamaño/rendimiento móvil, obligaciones LGPL 2.1 con excepción (aviso,
      licencia, fuentes y posibilidad de biblioteca modificable) y complejidad de
-     build/CI; sobredimensionado para v1; no recomendado.
+     build/CI; sobredimensionado para v1; no propuesto.
   3. **Manifold como kernel principal o puerto:** Apache-2.0, v4.0.0 (2026-12-09),
      booleanas manifold robustas y bindings; pero es malla (no B-rep semántico),
      requiere integración C++/NDK/JNI y empaquetado Android a verificar; nombres
-     topológicos no aptos para anclas persistentes; no como fuente de verdad,
-     solo posible `SolidKernel` opcional para booleanas complejas tras spike.
+     topológicos no aptos para anclas persistentes; no como fuente de verdad ni
+     como puerto abstracto en v1.
   4. **Formas libres/B-rep/IFC/STEP/glTF en v1:** amplía enormemente alcance,
      dependencias y superficie de fallos; IFC no está en el alcance de
-     exportación F6.12 (DXF/SVG/PDF) y glTF/IFC requieren decisión aparte; no
-     v1.
-- **Recomendación (pendiente de aprobación).** Alternativa 1 con el alcance del
-  §4.3/§4.4: muros verticales, huecos con verticalidad explícita/`UNSET`
-  relativa a `zBase`, espacios con diagnósticos de desajuste vertical,
-  suelos/losas, pilares, cubiertas básicas, escaleras básicas y componentes
-  declarativos con composición jerárquica en DAG y anfitrión nativo; sin muros
-  inclinados/curvos, malla libre, B-rep general, booleanas generales ni IFC en
-  v1. Tolerancias en `GeometryTolerances`, orden por ID, fallback diagnóstico y
-  pruebas numéricas; `SolidKernel` opcional sin implementación externa.
+     exportación F6.12 (DXF/SVG/PDF), la interoperabilidad IFC queda fuera de
+     D11 y glTF/IFC requieren decisión aparte; no v1.
+- **Alcance arquitectónico BIM v1 propuesto (a aprobar):**
+  - **Entidades:** muros verticales, huecos (verticalidad relativa a `zBase`
+    según D4, `UNSET` en datos antiguos), espacios (extensión vertical D5 con
+    diagnósticos no bloqueantes), losas/suelos, pilares, cubiertas y escaleras
+    **paramétricas**; **componentes declarativos conforme a D7** (composición
+    jerárquica en DAG, piezas derivadas, anfitrión nativo/raíz, capacidades
+    cerradas v1 y evaluador acotado).
+  - **Implementación gradual (sin fases nuevas ni cambio de numeración):**
+    **BIM-3** muros verticales, huecos y espacios con derivación 3D (extrusión/
+    partición, encuentros, sólidos de espacios); **BIM-5** losas/suelos,
+    pilares, cubiertas y escaleras paramétricas; **BIM-6** componentes
+    declarativos D7 y biblioteca local. **BIM-0** debe validar los encuentros 3D
+    y los límites geométricos/validez antes de implementar.
+  - **Encuentros 3D:** el rango Z de muros que comparten vértice se divide en
+    **bandas Z** por bases y extremos superiores ordenados (incluyendo
+    `baseOffsetMm`); en cada banda se aplican los claims de RAW_UNION de los
+    **perfiles 2D activos** de esa banda y se extruye cada región propietaria
+    dentro de la banda; fuera de una banda el muro conserva su perfil propio
+    completo. Contempla encuentros **L, T, cruzados y oblicuos**, distintas
+    **bases y alturas**, `baseOffsetMm`, **terminaciones** (extremos libres) y
+    **huecos próximos** a encuentros. La partición es sin solapes silenciosos,
+    atribuida por `wallId` y determinista por ID; ambigüedad/sliver/vacío no
+    resoluble o conflicto de hueco próximo produce diagnóstico y fallback
+    marcado, nunca una unión presentada como correcta. **BIM-0 debe validar
+    estos casos** (pruebas numéricas/de estabilidad) y fijar tolerancias y
+    política concreta de huecos próximos.
+  - **Límites geométricos precisos (sin «básico» ambiguo; detalle en §4.3/§4.4):**
+    - **Espacio:** sólido cerrado por extrusión vertical de contorno planar
+      simple (sin islas interiores ni puentes) entre `zBaseSpace` y `zTopSpace`
+      según D5 (fórmulas concretas pendientes); sin booleanas 3D generales; los
+      desajustes con muros se diagnostican sin autoajuste; volumen/superficies
+      solo si el sólido es válido.
+    - **Losa/suelo:** prisma horizontal de espesor constante finito positivo
+      (`thicknessMm > 0`) entre `offsetMm` y `offsetMm+thicknessMm` sobre
+      contorno planar simple con huecos simples opcionales; sin losas
+      inclinadas, booleanas 3D generales ni recorte/fusión con otros sólidos.
+    - **Pilar:** prisma recto vertical de sección rectangular o circular
+      constante entre base y extremo; sin secciones compuestas/irregulares ni
+      booleanas 3D generales.
+    - **Cubierta:** plana o inclinada de un único faldón sobre contorno simple
+      con pendiente, alero y espesor constantes; sin cubiertas curvas, múltiples
+      faldones con encuentros complejos, huecos de cubierta ni booleanas 3D
+      generales; parámetros/validaciones exactos pendientes de BIM-0/BIM-5.
+    - **Escalera:** composición de peldaños y descanso prismáticos rectos
+      derivada de elevaciones y parámetros; sin peldaños compensados/curvos,
+      caracol ni curvas libres; sólidos por pieza cerrados/válidos; variantes
+      exactas de giro/descanso y validaciones dimensionales pendientes de
+      BIM-0/BIM-5.
+  - **Validez geométrica, identidad y fallback:** cuando corresponda, los sólidos
+    son cerrados y válidos, sin degeneraciones ni autointersecciones no
+    admitidas, con volúmenes finitos y positivos. La identidad semántica se
+    resuelve siempre mediante **IDs BIM** (elemento y rol), **nunca índices de
+    malla**. Los fallbacks diagnósticos se marcan y **no pueden usarse como
+    geometría válida para mediciones ni cálculos** (volúmenes, superficies,
+    listados); se distinguen visualmente y conservan diagnóstico.
+  - **Precisión y determinismo:** cálculo en `Double` en milímetros, tolerancias
+    centralizadas en `GeometryTolerances` (valores espaciales concretos
+    pendientes de BIM-0), orden determinista por ID, validación de sólidos antes
+    de publicar y pruebas numéricas/regresión.
+  - **Sin kernel abstracto ni dependencias nativas en v1:** no se introduce
+    `SolidKernel` ni puerto de kernel de sólidos sin consumidor real; no se
+    integran OCCT, Manifold ni herramientas nativas; JTS queda encapsulado solo
+    para 2D. Cualquier ampliación futura a B-rep general, booleanas 3D generales
+    o malla libre exige ADR/decisión posterior, consumidor real, spike y
+    aprobación de dependencia/módulo (D8/D9). IFC queda fuera de D11.
 - **Justificación.** Cubre las necesidades arquitectónicas de v1 y absorbe
   F6.6–F6.9 conforme a **D2 aprobada**, aplicando el principio de objetos
-  paramétricos, manteniendo ausencia de dependencias nativas, determinismo JVM,
-  control de precisión mm y tamaño APK contenido; encaja con D7 (receta
-  declarativa acotada) y D8 (escena derivada). Las alternativas B-rep/malla
-  general solo aportan valor si aparecen requisitos que no puedan resolverse
-  con recetas constructivas.
-- **Riesgos y mitigaciones.** Ambigüedades/slivers en uniones 3D de muros con
-  alturas/bases distintas, pendientes/encuentros de cubierta/escalera, calidad
-  de malla, precisión float y rendimiento. Mitigación: spike BIM-0 de política
-  de bandas Z/claims, tolerancias explícitas, diagnósticos/fallback sin presentar
-  como correcto, pruebas de volúmenes/secciones y límites documentados; evaluar
-  `SolidKernel` solo con casos reales y spike/licencia/NDK/aprobación.
+  paramétricos y D7, manteniendo ausencia de dependencias nativas, determinismo
+  JVM, precisión mm y tamaño APK contenido; encaja con D8 (escena derivada) y D9
+  (módulos). Los límites precisos evitan ambigüedad y los fallbacks quedan
+  excluidos de mediciones/cálculos.
+- **Riesgos y mitigaciones.** Ambigüedades/slivers en encuentros 3D con
+  alturas/bases distintas, `baseOffsetMm`, terminaciones y huecos próximos;
+  límites de cubierta/escalera, precisión y rendimiento. Mitigación: validación
+  BIM-0 de bandas Z/perfiles 2D activos y casos L/T/cruzados/oblicuos con
+  pruebas numéricas, tolerancias explícitas centralizadas, diagnósticos/fallback
+  marcados y no válidos para mediciones/cálculos, pruebas de validez/volúmenes/
+  secciones y límites documentados; cualquier kernel nativo queda fuera de v1 y
+  requeriría spike/licencia/NDK/aprobación posteriores.
 - **Dependencias.** D1; se coordina con D3 (formato nativo de sólidos/
-  relaciones, aprobada), D7 (receta de componentes, aprobada), D8/D9
-  (render/módulos) y D2 aprobada (absorción F6.6–F6.9 en BIM-5);
-  BIM-0/BIM-3/BIM-5/BIM-6. D8/D9 pueden requerir revisión si se adopta kernel
-  nativo.
-- **Consecuencias sobre el roadmap.** BIM-3/BIM-5/BIM-6 implementan el alcance
-  v1; no cambia la estructura de fases; cualquier ampliación a B-rep/formas
-  libres/IFC/Manifold/OCCT requiere fase/ADR posterior, dependencia y
-  aprobación expresa; no se implementa 3D en F6.
+  relaciones, aprobada), D7 (componentes declarativos, aprobada), D8/D9
+  (render/módulos) y D2 aprobada (absorción F6.6–F6.9 en BIM-5); D4/D5 (D4 y
+  D5 aprobadas con detalles pendientes); BIM-0/BIM-3/BIM-5/BIM-6. No requiere
+  revisión de D8/D9 porque no se adopta kernel nativo en v1.
+- **Consecuencias sobre el roadmap.** BIM-3, BIM-5 y BIM-6 implementan el
+  alcance v1 (sin crear fases ni cambiar la numeración BIM-0…BIM-8); BIM-0
+  incorpora la validación de encuentros 3D y límites geométricos; cualquier
+  ampliación a B-rep general/formas libres/IFC/Manifold/OCCT/booleanas 3D
+  generales requiere fase/ADR posterior, dependencia y aprobación expresa; no se
+  implementa 3D en F6. D11 sigue pendiente de aprobación expresa.
 
 ### 8.12 Compatibilidad cruzada, dependencias y orden crítico de decisión
 
@@ -3594,7 +3793,7 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
 | D8 (**aprobada**) | D1, D10, D11 | **APROBADA:** Filament tras `SpatialRenderer`; SceneView no aprobado; sin dependencia/Gradle añadidos aún | GLES propio no elegido; SceneView excluido; Filament añade nativas/toolchain/tamaño pendientes de verificación antes de Gradle |
 | D9 (**aprobada**) | D1, D8, D11 (si hay nativas) | Dos módulos + paquetes; sin Gradle nuevo en v1 | Módulos tempranos añaden coste CI; nativas sin módulo aislado acoplan `:app`/`:geometry` |
 | D10 (**aprobada**) | D1 | **Aprobada (alternativa 1):** sesión única y vistas desacopladas; modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados; coherencia transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por revisión y descarte de obsoletos); migración gradual BIM-2 (2D)/BIM-4 (3D) sin reescritura completa; detalles técnicos pendientes | Ampliar monolitos bloquea 3D y pruebas; reescritura big-bang pierde paridad; no elegidas |
-| D11 (pendiente) | D1 | Constructiva propia + JTS 2D; sin B-rep/IFC/nativas; componentes en DAG con piezas derivadas | OCCT/Manifold como base añaden NDK/licencias/tamaño y riesgo; IFC/glTF amplían alcance |
+| D11 (pendiente; propuesta precisada) | D1 | Constructiva propia determinista en Kotlin/JVM (`Double`, mm, tolerancias centralizadas) + JTS 2D encapsulado; muros verticales, huecos, espacios, losas, pilares, cubiertas y escaleras paramétricas; componentes D7 en DAG con piezas derivadas; gradual BIM-3/BIM-5/BIM-6; encuentros con bandas Z y perfiles 2D activos validados en BIM-0; sólidos cerrados/válidos con volumen finito positivo, IDs BIM y fallback no válido para mediciones/cálculos; sin `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni IFC (fuera de D11) | OCCT/Manifold como base añaden NDK/licencias/tamaño y riesgo; IFC/glTF amplían alcance |
 
 > **Terminología de dependencias:** la columna «Depende de» recoge
 > prerrequisitos duros de decisión/implementación. Las relaciones «se coordina
@@ -3632,12 +3831,14 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
    revisión y descarte de obsoletos) y migración gradual BIM-2/BIM-4 sin
    reescritura completa, con detalles técnicos pendientes. No inician
    implementación.
-2. **D11 sigue pendiente** (D7, D8, D9 y D10 ya están aprobadas en su alcance
-   arquitectónico); D11 debe resolverse antes de cerrar el diseño del
-   modelo/formato nativo/BIM-1 según corresponda, y la especificación de D7 se
-   valida en BIM-6. Los detalles técnicos pendientes de D3/D4/D5/D6/D10 deben
-   concretarse y aprobarse antes de implementarlos.
-3. **D11** pendiente antes de BIM-3/BIM-5; D3, D4, D5, D6 y D10 ya no bloquean
+2. **D11 sigue pendiente** (propuesta precisada el 2026-12-22, no aprobada;
+   D7, D8, D9 y D10 ya están aprobadas en su alcance arquitectónico); D11 debe
+   resolverse antes de cerrar el diseño del modelo/formato nativo/BIM-1 según
+   corresponda, y su validación de encuentros 3D/límites geométricos se realiza
+   en BIM-0. La especificación de D7 se valida en BIM-6. Los detalles técnicos
+   pendientes de D3/D4/D5/D6/D10 deben concretarse y aprobarse antes de
+   implementarlos.
+3. **D11** pendiente antes de BIM-3/BIM-5/BIM-6; D3, D4, D5, D6 y D10 ya no bloquean
    como decisiones BIM-1 (formato nativo desde cero, verticalidad de huecos,
    extensión vertical de espacios, separación de primitivas 2D y sesión única
    con vistas desacopladas definidas en su alcance; BIM-2 implementa la sesión
@@ -3660,7 +3861,8 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
 - **No se cambia la numeración del roadmap en esta revisión.** Las fases
   BIM-0…BIM-8 y sus dependencias permanecen como en §6.2; las aprobaciones
   D1/D2/D3/D4/D5/D6/D7/D8/D9/D10 no autorizan implementar ninguna fase ni tocar
-  Gradle.
+  Gradle. La precisión D11 aclara el reparto gradual BIM-3/BIM-5/BIM-6 y añade
+  casos de validación en BIM-0, sin crear fases ni aprobar D11.
 - **D2 aprobada (congelar y absorber):** se detienen nuevas funcionalidades del
   modelo heredado; **F6.5 queda parcialmente completada** (F6.5.1.1/F6.5.1.2
   cerradas y no reabiertas; resto no implementado/congelado); F6.6–F6.9 se
@@ -3735,22 +3937,37 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
   F6.7 suelos → BIM-5; F6.8 cubiertas → BIM-5; F6.9 escaleras → BIM-5;
   F6.10 mediciones/BLE → BIM-7; F6.11 listados/informes → BIM-7; F6.12
   DXF/SVG/PDF → BIM-7 (con el desglose por entregable de §6.2.1: la base 2D
-  puede empezar tras BIM-2 y no espera BIM-3…6.3). El resto de F6.5 (alféizar, divisiones/correderas,
+  puede empezar tras BIM-2 y no espera BIM-3…BIM-6). El resto de F6.5 (alféizar, divisiones/correderas,
   etiquetas, listado puertas/ventanas, `PASSAGE` en UI, hit ampliado) se
   distribuye como capacidades futuras en BIM-3/6/7 sin declarar F6.5 cerrada.
+- **D11 (propuesta precisada, pendiente):** alternativa 1 mantenida —
+  geometría constructiva propia en Kotlin/JVM y JTS encapsulado para 2D,
+  `Double`, mm y tolerancias centralizadas — con alcance arquitectónico v1
+  (muros verticales, huecos, espacios, losas, pilares, cubiertas y escaleras
+  paramétricas; componentes declarativos D7), reparto gradual BIM-3/BIM-5/BIM-6,
+  validación de encuentros 3D (bandas Z y perfiles 2D activos; L/T/cruzados/
+  oblicuos, bases/alturas distintas, `baseOffsetMm`, terminaciones y huecos
+  próximos) y límites geométricos/validez en BIM-0; sólidos cerrados/válidos
+  con volumen finito positivo, identidad por IDs BIM y fallback diagnóstico no
+  válido para mediciones/cálculos; límites precisos de espacios, losas,
+  cubiertas y escaleras; sin `SolidKernel` abstracto, OCCT/Manifold/nativas,
+  B-rep general, booleanas 3D generales, malla libre ni IFC (interoperabilidad
+  IFC fuera de D11). D11 sigue pendiente de aprobación expresa (§8.11).
 - **Dependencias externas:** ninguna se añade en esta revisión. Filament está
   aprobado como motor (D8), pero la inclusión efectiva de la dependencia, su
   versión y cualquier módulo nuevo (D9) requieren justificación/verificación de
   licencia/avisos, NDK/JDK, R8/16 KB, CI, tamaño y autorización de
   implementación; D3/D11 proponen benchmarks/spikes del formato nativo y del
-  alcance 3D respectivamente. Cualquier adopción futura requiere actualizar
-  `THIRD_PARTY_NOTICES`, assets/licenses, R8/Release y CI.
+  alcance 3D respectivamente (sin kernel nativo en v1). Cualquier adopción
+  futura requiere actualizar `THIRD_PARTY_NOTICES`, assets/licenses, R8/Release
+  y CI.
 - **Documentación:** `AGENTS.md`, `docs/PROJECT_STATUS.md` y
   `docs/PLAN_EDITOR_2D.md` se mantienen sincronizados con esta revisión v1.11
   (D10 aprobada: sesión única y vistas desacopladas, ambas vistas editables,
   edición bidireccional, comandos comunes, estados desacoplados, coherencia
-  transaccional y migración gradual BIM-2/BIM-4 sin reescritura completa; base
-  `508bc3c` publicada y corrección documental posterior), sin reescribir los
+  transaccional y migración gradual BIM-2/BIM-4 sin reescritura completa;
+  precisión D11 pendiente de aprobación; base `524dee7` publicada y commit
+  documental posterior con `[skip ci]`), sin reescribir los
   contratos F6; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (mantiene
   su referencia de estado v1.5 sin cambio de contrato gráfico).
 
@@ -3759,8 +3976,10 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
 ## 9. Dudas abiertas (requieren investigación/spike, no decisión inmediata)
 
 1. **Encuentros 3D de muros con alturas/bases distintas:** validación numérica
-   y de estabilidad de la política de bandas Z/claims definida en §4.4, y
-   tolerancias concretas para slivers/ambigüedades.
+   y de estabilidad en BIM-0 de la política de bandas Z y perfiles 2D activos
+   definida en §4.4/§8.11, incluyendo encuentros L/T/cruzados/oblicuos,
+   `baseOffsetMm`, terminaciones y huecos próximos, y tolerancias concretas
+   para slivers/ambigüedades y conflictos.
 2. **Comportamiento real de los algoritmos 2D actuales** al alimentarlos con la
    proyección del nuevo modelo: ¿se portan con adaptadores mínimos o exigen
    reescritura? Medir en BIM-1.
@@ -3776,16 +3995,18 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
    propio no elegido.
 5. **Validación de la especificación de componentes paramétricos (D7 aprobada):**
    validar con puertas/ventanas y equipamiento reales si bastan la receta
-   constructiva con restas locales, la composición en DAG, las reglas
+   constructiva acotada (D11 propuesta), la composición en DAG, las reglas
    declarativas de anfitrión y un hueco real por instancia; detectar casos que
-   exijan más capacidades o kernel de booleanas (Manifold) antes de ampliar el
-   contrato o añadir dependencia.
+   exijan operaciones fuera del subconjunto constructivo acotado antes de
+   ampliar el contrato o plantear kernel/dependencia, que queda fuera de v1 y
+   requiere ADR/aprobación posterior.
 6. **Anclas de cota existentes:** inventario de usos reales y tasa de orfandad al
    migrar a referencias semánticas; diseñar pruebas con planos reales.
 7. **Convenciones de medición/volumen** entre categorías (solapes muro/losa,
    huecos, marcos, cubiertas) y su documentación antes de listados/exportación.
-8. **Alcance exacto de F6.10–F6.12** tras BIM: qué exportaciones 3D/IFC quedan
-   fuera y cómo se documentan las limitaciones.
+8. **Alcance exacto de F6.10–F6.12** tras BIM: qué exportaciones 3D quedan
+   fuera y cómo se documentan las limitaciones; la interoperabilidad IFC queda
+   fuera de D11 y requiere decisión/ADR aparte.
 9. **Objetivo de dispositivos y rendimiento** para considerar aceptable la vista
    3D (gama media API 36, Release/R8) y si F5.4 se absorbe en BIM-8.
 10. **Política de propiedad, capa/visibilidad y desvinculación** de huecos
@@ -3793,6 +4014,11 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
     desvinculación, actualización de definición) y casos de varios huecos por
     instancia; validar con usuarios y prototipos antes de fijar los detalles de
     implementación de D7 (ya aprobada en su alcance arquitectónico).
+11. **Límites geométricos y validez de espacios, losas, cubiertas y escaleras
+    (D11 propuesta pendiente):** validar en BIM-0/BIM-5 los contornos
+    admitidos, huecos simples, pendientes/aleros, peldaños/descansos, campos/
+    tolerancias de validación de sólidos cerrados/válidos con volumen finito
+    positivo y política de fallbacks no válidos para mediciones/cálculos.
 
 > **Duda resuelta en v1.1:** la validación física y el cierre de F6.5.1.2 ya no
 > son duda abierta: fueron confirmados por el usuario (constancia 2026-12-22) y
@@ -3803,7 +4029,8 @@ detalles técnicos de D3/D4/D5/D6/D10 pendientes.**
 > propuestos no equivalen a aprobación de decisiones pendientes. D1, **D2**,
 > **D3**, **D4**, **D5**, **D6**, D7, D8, D9 y **D10** están aprobadas en su
 > alcance arquitectónico; D11 continúa pendiente y su recomendación (incluidas
-> las precisiones v1.4) no está aprobada. Con D2 aprobada, F6.5
+> las precisiones v1.4 y la precisión D11 de 2026-12-22 en §0.1.1/§8.11) no
+> está aprobada. Con D2 aprobada, F6.5
 > queda parcialmente completada y F6.6–F6.9/F6.10–F6.12 se absorben en
 > BIM-5/BIM-7 con dependencias granulares, manteniendo el editor actual hasta
 > superar la puerta de paridad BIM-2. Con D3 aprobada, el formato BIM nativo se
@@ -4001,6 +4228,30 @@ debe fijar versión exacta, licencia/avisos, tamaño y R8/CI.
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
 workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
+
+### 10.4.1 Precisión documental D11 en v1.11 (2026-12-22, solo documentación)
+
+- **Base verificada:** `main` = `524dee7fd651e1e512c55a9b460f285d5198b532`
+  (`docs: aclarar escenas derivadas de solo lectura y vistas editables D10
+  [skip ci]`), sincronizada con `origin/main`, árbol limpio; worktrees
+  históricos sin tocar.
+- **Alcance:** únicamente documentación; se precisa la propuesta D11 (pendiente
+  de aprobación expresa) manteniendo la alternativa 1, sin modificar D1–D10,
+  código, Gradle, dependencias, configuración, pruebas, workflows ni APK.
+- `docs/BIM_ARCHITECTURE_V1.md`: actualización de encabezado, §0, §0.1.1, §1,
+  §2.3, §4.1, §4.3, §4.4, §5.2, §5.3, §5.4, §6.1, §6.2 (BIM-0/3/5/6), §7.1,
+  §8.0, §8.11, §8.12, §8.13, §9, §10.4.1, §11.12, Anexo A/B: alternativa 1,
+  alcance arquitectónico y gradual BIM-3/BIM-5/BIM-6, encuentros 3D con bandas Z
+  y perfiles 2D activos (L/T/cruzados/oblicuos, bases/alturas distintas,
+  `baseOffsetMm`, terminaciones y huecos próximos) validados en BIM-0, validez
+  geométrica/identidad por IDs BIM/fallback no válido para mediciones o
+  cálculos, límites precisos de espacios/losas/cubiertas/escaleras, ausencia de
+  `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general, booleanas 3D
+  generales, malla libre e interoperabilidad IFC (fuera de D11).
+- `AGENTS.md`: resumen y referencias de la propuesta D11 precisada pendiente.
+- `docs/PROJECT_STATUS.md`: estado D11 pendiente y sección de precisión D11.
+- `docs/PLAN_EDITOR_2D.md`: referencia a la arquitectura BIM v1.11 con precisión
+  D11 pendiente.
 
 ### 10.5 Archivos modificados en la revisión v1.10 (solo documentación)
 
@@ -4543,6 +4794,18 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   de código, CI o dispositivo. Las observaciones históricas anteriores siguen
   vigentes como deuda preexistente sin cambios.
 
+### 11.12 Nota de la precisión D11 (v1.11)
+
+- **Sin nueva revisión independiente.** Esta precisión documental de D11 fue
+  solicitada y acordada por el usuario; no es una auditoría independiente ni
+  una aprobación de D11. Se mantiene la alternativa 1 y se precisan alcance
+  arquitectónico/gradual, encuentros 3D, validez geométrica, límites, ausencia
+  de kernel abstracto/dependencias nativas y exclusiones. D11 sigue pendiente
+  de aprobación expresa; no declara implementación ni autoriza código,
+  dependencias o Gradle. La comprobación de coherencia documental y Git se
+  realizó por el arquitecto responsable; los detalles concretos no definidos
+  se mantienen como pendientes.
+
 ---
 
 ## Anexo A — Boceto no vinculante de contratos (pseudocódigo)
@@ -4551,7 +4814,11 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 > implementación. En particular, los nombres/forma de tipos y campos que se
 > muestran a continuación (p. ej. `OpeningVerticalPlacement`, `Defined`,
 > `Unset`, `UnsetReason`, nombres de DTOs) son **propuestas de implementación no
-> aprobadas**; la semántica aprobada de D4 está en §8.4.
+> aprobadas**; la semántica aprobada de D4 está en §8.4. La geometría 3D v1
+> propuesta (D11 pendiente) es constructiva propia en Kotlin/JVM con JTS 2D
+> encapsulado; no existen aquí contratos de kernel B-rep, booleanas 3D
+> generales, malla libre ni IFC, y cualquier tipo concreto no aprobado sigue
+> siendo una propuesta de implementación pendiente (§4.4, §8.11).
 
 ```kotlin
 // Identidad y snapshot (conceptual)
@@ -4681,7 +4948,7 @@ sealed interface CommandResult {
 |---|---|
 | Modelo/validación | Invariantes por entidad, referencias rotas, verticalidad, capas bloqueadas/ocultas, determinismo por orden de IDs |
 | Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
-| Geometría 3D | Volúmenes/superficies de muros con huecos, losas, pilares, cubiertas, escaleras; uniones con alturas distintas; fallback diagnosticado; límites de tolerancia |
+| Geometría 3D (D11 propuesta pendiente; validación BIM-0 de casos) | Constructiva propia en Kotlin/JVM con `Double`/mm/tolerancias centralizadas y JTS 2D encapsulado; muros verticales, huecos, espacios, losas, pilares, cubiertas y escaleras con límites precisos; **encuentros 3D con bandas Z y perfiles 2D activos** en L/T/cruzados/oblicuos, bases/alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos (sin solapes silenciosos; diagnóstico/fallback marcado); sólidos cerrados/válidos, sin degeneraciones ni autointersecciones no admitidas, con volúmenes finitos y positivos; identidad semántica por IDs BIM, nunca índices de malla; fallbacks diagnósticos no usados como geometría válida para mediciones ni cálculos; límites de tolerancia (valores concretos pendientes de BIM-0); sin B-rep general, booleanas 3D generales, malla libre, IFC ni dependencias nativas |
 | Sesión, vistas y concurrencia (D10 aprobada; detalles técnicos pendientes) | Modelo central único y ausencia de modelos editables independientes 2D/3D; escenas/representaciones geométricas derivadas de solo lectura; vistas 2D/3D editables mediante comandos comunes sobre el modelo BIM central y edición bidireccional sobre mismos IDs/parámetros/relaciones/geometría (cambios reflejados al regenerar las vistas desde la nueva revisión; sin edición directa de escenas ni sincronización directa entre vistas); comandos comunes sin mutar topología; estados de vista desacoplados sin duplicar modelo; sesión única/escritor serializado/`ChangeSet`/Undo-Redo/previsualizaciones temporales/derivaciones por revisión y descarte de obsoletos; migración gradual BIM-2 (2D)/BIM-4 (3D) y puerta de paridad BIM-2 sin reescritura completa |
 | Componentes (D7 aprobada; precisiones documentales) | Expresiones, unidades, ciclos, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión/cierre; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto; **separación nativos/componentes/piezas**: sin duplicidad de `Wall`/`Opening` ni geometría persistida duplicada; **capacidades cerradas v1**: solo `HOST_ATTACH` y `HOST_OPENING`; **evaluador acotado**: complejidad, profundidad DAG, operaciones, valores numéricos finitos/rango/unidades y recursos con rechazo *fail-closed*; **composición jerárquica**: DAG de `partSlots`, ciclos directos/indirectos, límites de profundidad/ancho/piezas (4/32/128 como propuestas pendientes de validación, no definitivas), pieza pura sin capacidades de anfitrión, hashes/cierre transitivo, pieza cambiada exige nueva versión del ensamblaje, actualización atómica/fallo, copia/borrado de ensamblaje; ausencia de scripts y de mutación directa de topología |
 | Verticalidad de huecos (D4 aprobada; detalles de implementación pendientes) | Origen de `sillHeightMm` desde `zBase = elevación del nivel + baseOffsetMm`; `Defined(0)` en puertas/pasos; alféizar explícito en ventanas; datos antiguos `UNSET` con 2D operativo y sin alféizar inventado (tratamiento 3D propuesto y pendiente); validación de límites/compatibilidad por el núcleo BIM con rechazo de la operación o diagnóstico según el tipo de modificación; cambio de `baseOffsetMm` desplaza muro y huecos juntos conservando posición relativa; cambio de altura/extensión/nivel conectado revalida sin modificaciones silenciosas; diagnóstico/rechazo concreto pendiente |
