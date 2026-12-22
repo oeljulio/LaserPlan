@@ -2,12 +2,12 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes de esta corrección
-> documental de v1.8: `main` =
-> `22978569eec97964d433162f08d5a69239b0cb58` (`docs: separar decisiones y
-> propuestas D3 y actualizar estado v1.7 [skip ci]`; sincronizada con
-> `origin/main`; **corrección documental de BIM v1.7 publicada** con `[skip ci]`,
-> `total_count = 0` de workflows y sin APK; BIM v1.7 publicada en `1354674`;
-> F6.5.1.2 `b7d7526` con documental `69ee2bf` e implementación F6.5.1.1
+> documental de v1.9: `main` =
+> `338e92e08a9114878c2af91569351e2cd2f67e57` (`docs: corregir alcance de D4 y
+> estado actual v1.8 [skip ci]`; sincronizada con `origin/main`; **BIM v1.8/D4
+> y su corrección documental publicadas** con `[skip ci]`, `total_count = 0` de
+> workflows y sin APK; BIM v1.8/D4 en `f4a5063`; F6.5.1.2 `b7d7526` con
+> documental `69ee2bf` e implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
@@ -53,12 +53,22 @@
 > diagnóstico, UI guiada, tolerancia literal, criterio concreto de rechazo o
 > diagnóstico según la modificación, tratamiento/representación 3D de huecos
 > antiguos `UNSET` (propuesta pendiente) y pruebas.
+> **D5 aprobada (extensión vertical de espacios, 2026-12-22):** extensión
+> vertical con `LevelHeight` derivada de la altura del nivel (sin persistir una
+> altura artificial) y `Unconnected(heightMm)` opcional; independencia vertical
+> entre muros y espacios; diagnósticos derivados no bloqueantes; ausencia de
+> ajustes geométricos automáticos (sin recortar, estirar, desplazar ni asignar
+> alturas automáticamente). Sin implementación. **Detalles técnicos propuestos
+> (no aprobados):** representación/DTO/serialización, plano base y fórmulas
+> derivadas, identificadores/mensajes/tolerancia de diagnóstico, invalidez dura,
+> volumen/superficies y convenciones, futura referencia a forjado/cubierta,
+> UI/listados y pruebas.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Arquitectura BIM v1.8** (solo documentación, sin implementación;
-> D1/D2/D3/D4/D7/D8/D9 aprobadas y D5/D6/D10/D11 pendientes; detalles de
-> implementación de D3/D4 pendientes) en
+> **Arquitectura BIM v1.9** (solo documentación, sin implementación;
+> D1/D2/D3/D4/D5/D7/D8/D9 aprobadas y D6/D10/D11 pendientes; detalles técnicos
+> de D3/D4/D5 pendientes) en
 > `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
 > `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
 > congelación y absorción del legado sin modificar código/Gradle.
@@ -893,14 +903,20 @@ una mano.
 > muro; sin modificaciones geométricas silenciosas; detalles de implementación
 > propuestos y no aprobados (incluido el criterio concreto de rechazo o
 > diagnóstico y el tratamiento/representación 3D de huecos antiguos `UNSET`).
+> **D5 aprobada (extensión vertical de espacios):** `LevelHeight` derivada de la
+> altura del nivel sin persistir una altura artificial; `Unconnected(heightMm)`
+> opcional; independencia vertical entre muros y espacios; diagnósticos no
+> bloqueantes; ausencia de ajustes geométricos automáticos; detalles técnicos
+> propuestos y no aprobados (plano base/fórmulas, diagnósticos concretos,
+> invalidez dura, volumen/convenciones, UI/listados y pruebas).
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
 > (T1–T7) y F6.5.1.2 en §9. Base verificada antes de esta corrección documental
-> de v1.8: `main` = `22978569eec97964d433162f08d5a69239b0cb58` (corrección
-> documental de BIM v1.7 publicada sin workflows ni APK; implementación
+> de v1.9: `main` = `338e92e08a9114878c2af91569351e2cd2f67e57` (corrección
+> documental de BIM v1.8/D4 publicada sin workflows ni APK; implementación
 > F6.5.1.2 `b7d7526`; implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
-> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.8 en
+> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.9 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
