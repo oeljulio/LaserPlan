@@ -3,6 +3,7 @@ package com.personal.laserplan.bim.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +35,13 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.BimInteractionTolerances
+import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWall
 import com.personal.laserplan.geometry.bim.BimVertexId
-import com.personal.laserplan.bim.presentation.BimInteractionTolerances
+import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.min
 
 @Composable
 fun BimEditorRoute(viewModel: BimEditorViewModel) {
@@ -52,8 +55,9 @@ fun BimEditorRoute(viewModel: BimEditorViewModel) {
 }
 
 /**
- * Editor inicial de planta BIM. El Canvas solo representa la proyección derivada
- * del documento; los gestos envían comandos al ViewModel y al modelo de dominio.
+ * Editor inicial de planta BIM. El Canvas representa una proyección derivada
+ * del documento; los gestos modifican únicamente el estado de cámara o envían
+ * comandos al ViewModel y al modelo de dominio.
  */
 @Composable
 private fun BimEditorScreen(
@@ -68,6 +72,7 @@ private fun BimEditorScreen(
     val axisColor = MaterialTheme.colorScheme.outline
     val wallColor = MaterialTheme.colorScheme.primary
     val selectedColor = MaterialTheme.colorScheme.tertiary
+    var viewport by remember { mutableStateOf(BimViewportTransform()) }
 
     Column(
         modifier = Modifier
@@ -89,6 +94,9 @@ private fun BimEditorScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            TextButton(onClick = { viewport = BimViewportTransform() }) {
+                Text("Vista inicial")
+            }
             Button(onClick = { onActivateTool(BimEditorTool.WALL) }) {
                 Text("＋ Muro")
             }
@@ -102,20 +110,26 @@ private fun BimEditorScreen(
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .pointerInput(state.activeTool, state.document.revision) {
                     detectTapGestures { tap ->
-                        val scale = min(size.width / 10_000f, size.height / 8_000f)
-                            .coerceAtLeast(0.0001f)
-                        val point = BimPoint2(
-                            xMm = ((tap.x - size.width / 2f) / scale).toDouble(),
-                            yMm = ((size.height / 2f - tap.y) / scale).toDouble()
+                        val point = viewport.screenToModel(
+                            tap.x.toDouble(),
+                            tap.y.toDouble(),
+                            size.width.toDouble(),
+                            size.height.toDouble()
                         )
                         // La tolerancia es de interacción en pantalla (24 dp), no
-                        // una tolerancia geométrica: se reutiliza el ID exacto del
-                        // vértice tocado y nunca se fusionan coordenadas por proximidad.
-                        val vertexHitRadiusPx = BimInteractionTolerances.VERTEX_PICK_RADIUS_DP.dp.toPx()
+                        // una tolerancia geométrica: solo reutiliza el ID exacto
+                        // del vértice cuyo marcador ha tocado el usuario.
+                        val vertexHitRadiusPx =
+                            BimInteractionTolerances.VERTEX_PICK_RADIUS_DP.dp.toPx()
                         val vertexId = state.document.vertices()
                             .map { vertex ->
-                                val dx = (vertex.position.xMm - point.xMm) * scale
-                                val dy = (vertex.position.yMm - point.yMm) * scale
+                                val screen = viewport.modelToScreen(
+                                    vertex.position,
+                                    size.width.toDouble(),
+                                    size.height.toDouble()
+                                )
+                                val dx = screen.xPx - tap.x
+                                val dy = screen.yPx - tap.y
                                 vertex to (dx * dx + dy * dy)
                             }
                             .filter { (_, distanceSquared) ->
@@ -126,43 +140,74 @@ private fun BimEditorScreen(
                         onCanvasTap(point, vertexId)
                     }
                 }
+                .pointerInput(Unit) {
+                    detectTransformGestures { centroid, pan, zoom, _ ->
+                        viewport = viewport.transformed(
+                            zoomChange = zoom.toDouble(),
+                            panXpx = pan.x.toDouble(),
+                            panYpx = pan.y.toDouble(),
+                            centroidXpx = centroid.x.toDouble(),
+                            centroidYpx = centroid.y.toDouble()
+                        )
+                    }
+                }
         ) {
-            val scale = min(size.width / 10_000f, size.height / 8_000f)
-                .coerceAtLeast(0.0001f)
-            val centerX = size.width / 2f
-            val centerY = size.height / 2f
-            val halfWidthMm = size.width / (2f * scale)
-            val halfHeightMm = size.height / (2f * scale)
-            val firstX = (floor(-halfWidthMm / 500f) * 500f).toInt()
-            val lastX = (floor(halfWidthMm / 500f) * 500f).toInt()
-            for (x in firstX..lastX step 500) {
-                val screenX = centerX + x * scale
-                drawLine(gridColor, Offset(screenX, 0f), Offset(screenX, size.height), 1.dp.toPx())
+            val width = size.width.toDouble()
+            val height = size.height.toDouble()
+            val scale = viewport.scaleFor(width, height).toFloat()
+            val centerX = size.width / 2f + viewport.panXpx.toFloat()
+            val centerY = size.height / 2f + viewport.panYpx.toFloat()
+
+            // Mantiene una separación visual legible de la rejilla al alejarse.
+            val gridStepMm = when {
+                500.0 * scale >= 48.0 -> 500
+                1_000.0 * scale >= 48.0 -> 1_000
+                2_000.0 * scale >= 48.0 -> 2_000
+                else -> 5_000
             }
-            val firstY = (floor(-halfHeightMm / 500f) * 500f).toInt()
-            val lastY = (floor(halfHeightMm / 500f) * 500f).toInt()
-            for (y in firstY..lastY step 500) {
-                val screenY = centerY - y * scale
-                drawLine(gridColor, Offset(0f, screenY), Offset(size.width, screenY), 1.dp.toPx())
+            val leftMm = -centerX / scale
+            val rightMm = (size.width - centerX) / scale
+            val bottomMm = (centerY - size.height) / scale
+            val topMm = centerY / scale
+            val firstX = (ceil(leftMm / gridStepMm) * gridStepMm).toInt()
+            val lastX = (floor(rightMm / gridStepMm) * gridStepMm).toInt()
+            val firstY = (ceil(bottomMm / gridStepMm) * gridStepMm).toInt()
+            val lastY = (floor(topMm / gridStepMm) * gridStepMm).toInt()
+
+            if (firstX <= lastX) {
+                for (x in firstX..lastX step gridStepMm) {
+                    val screenX = centerX + x * scale
+                    drawLine(
+                        gridColor,
+                        Offset(screenX, 0f),
+                        Offset(screenX, size.height),
+                        1.dp.toPx()
+                    )
+                }
+            }
+            if (firstY <= lastY) {
+                for (y in firstY..lastY step gridStepMm) {
+                    val screenY = centerY - y * scale
+                    drawLine(
+                        gridColor,
+                        Offset(0f, screenY),
+                        Offset(size.width, screenY),
+                        1.dp.toPx()
+                    )
+                }
             }
             drawLine(axisColor, Offset(centerX, 0f), Offset(centerX, size.height), 1.5.dp.toPx())
             drawLine(axisColor, Offset(0f, centerY), Offset(size.width, centerY), 1.5.dp.toPx())
 
-            state.document.vertices().forEach { vertex ->
-                drawCircle(
-                    axisColor,
-                    radius = 3.dp.toPx(),
-                    center = toScreen(vertex.position, centerX, centerY, scale)
-                )
-            }
-
             state.document.walls().forEach { wall ->
                 val points = state.document.wallFootprint(wall.id)
                 val path = Path().apply {
-                    val first = toScreen(points.first(), centerX, centerY, scale)
+                    val first = viewport.modelToScreen(
+                        points.first(), width, height
+                    ).toOffset()
                     moveTo(first.x, first.y)
                     points.drop(1).forEach { point ->
-                        val offset = toScreen(point, centerX, centerY, scale)
+                        val offset = viewport.modelToScreen(point, width, height).toOffset()
                         lineTo(offset.x, offset.y)
                     }
                     close()
@@ -174,19 +219,40 @@ private fun BimEditorScreen(
                 }
             }
 
+            // Los nodos se dibujan encima de los perfiles para facilitar su selección.
+            state.document.vertices().forEach { vertex ->
+                drawCircle(
+                    axisColor,
+                    radius = 3.dp.toPx(),
+                    center = viewport.modelToScreen(
+                        vertex.position, width, height
+                    ).toOffset()
+                )
+            }
+
             state.pendingWallStart?.let { pending ->
                 drawCircle(
                     selectedColor,
                     radius = 7.dp.toPx(),
-                    center = toScreen(pending, centerX, centerY, scale)
+                    center = viewport.modelToScreen(pending, width, height).toOffset()
                 )
             }
         }
 
         Text(
+            text = "Pellizca para ampliar o reducir · arrastra para desplazar.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Text(
             text = state.saveStatus,
             style = MaterialTheme.typography.labelSmall,
-            color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            color = if (state.saveStatus.startsWith("Error")) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
         )
 
         Text(
@@ -280,12 +346,5 @@ private fun WallPropertiesPanel(
 private fun String.toDoubleOrNullFlexible(): Double? =
     trim().replace(',', '.').toDoubleOrNull()
 
-private fun toScreen(
-    point: BimPoint2,
-    centerX: Float,
-    centerY: Float,
-    scale: Float
-): Offset = Offset(
-    centerX + point.xMm.toFloat() * scale,
-    centerY - point.yMm.toFloat() * scale
-)
+private fun com.personal.laserplan.bim.presentation.BimScreenPoint.toOffset(): Offset =
+    Offset(xPx.toFloat(), yPx.toFloat())

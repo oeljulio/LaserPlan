@@ -25,6 +25,8 @@ class BimEditorEntryUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("LaserPlan").assertIsDisplayed()
         composeRule.onNodeWithText("＋ Muro").assertIsDisplayed()
+        composeRule.onNodeWithText("Vista inicial").assertIsDisplayed()
+        composeRule.onNodeWithText("Pellizca para ampliar o reducir · arrastra para desplazar.").assertIsDisplayed()
         composeRule.onNodeWithText("Modelo: 0 muros · Nivel 0").assertIsDisplayed()
     }
 }
