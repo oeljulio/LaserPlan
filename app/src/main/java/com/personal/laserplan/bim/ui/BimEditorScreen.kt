@@ -35,6 +35,7 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWall
+import com.personal.laserplan.geometry.bim.BimVertexId
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -57,7 +58,7 @@ fun BimEditorRoute(viewModel: BimEditorViewModel) {
 private fun BimEditorScreen(
     state: BimEditorUiState,
     onActivateTool: (BimEditorTool) -> Unit,
-    onCanvasTap: (BimPoint2) -> Unit,
+    onCanvasTap: (BimPoint2, BimVertexId?) -> Unit,
     onUpdateWall: (Double, Double, Double) -> Unit
 ) {
     val selectedWall = state.selectedWallId?.let(state.document::wall)
@@ -102,12 +103,26 @@ private fun BimEditorScreen(
                     detectTapGestures { tap ->
                         val scale = min(size.width / 10_000f, size.height / 8_000f)
                             .coerceAtLeast(0.0001f)
-                        onCanvasTap(
-                            BimPoint2(
-                                xMm = ((tap.x - size.width / 2f) / scale).toDouble(),
-                                yMm = ((size.height / 2f - tap.y) / scale).toDouble()
-                            )
+                        val point = BimPoint2(
+                            xMm = ((tap.x - size.width / 2f) / scale).toDouble(),
+                            yMm = ((size.height / 2f - tap.y) / scale).toDouble()
                         )
+                        // La tolerancia es de interacción en pantalla (24 dp), no
+                        // una tolerancia geométrica: se reutiliza el ID exacto del
+                        // vértice tocado y nunca se fusionan coordenadas por proximidad.
+                        val vertexHitRadiusPx = 24.dp.toPx()
+                        val vertexId = state.document.vertices()
+                            .map { vertex ->
+                                val dx = (vertex.position.xMm - point.xMm) * scale
+                                val dy = (vertex.position.yMm - point.yMm) * scale
+                                vertex to (dx * dx + dy * dy)
+                            }
+                            .filter { (_, distanceSquared) ->
+                                distanceSquared <= vertexHitRadiusPx * vertexHitRadiusPx
+                            }
+                            .minByOrNull { it.second }
+                            ?.first?.id
+                        onCanvasTap(point, vertexId)
                     }
                 }
         ) {
@@ -131,6 +146,14 @@ private fun BimEditorScreen(
             }
             drawLine(axisColor, Offset(centerX, 0f), Offset(centerX, size.height), 1.5.dp.toPx())
             drawLine(axisColor, Offset(0f, centerY), Offset(size.width, centerY), 1.5.dp.toPx())
+
+            state.document.vertices().forEach { vertex ->
+                drawCircle(
+                    axisColor,
+                    radius = 3.dp.toPx(),
+                    center = toScreen(vertex.position, centerX, centerY, scale)
+                )
+            }
 
             state.document.walls().forEach { wall ->
                 val points = state.document.wallFootprint(wall.id)

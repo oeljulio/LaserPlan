@@ -8,6 +8,7 @@ import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimModelException
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.BimVertexId
 import com.personal.laserplan.geometry.bim.BimWallProperties
 import kotlin.math.max
 import kotlin.math.pow
@@ -19,6 +20,7 @@ data class BimEditorUiState(
     val document: BimDocument = BimDocument.empty(),
     val activeTool: BimEditorTool = BimEditorTool.SELECT,
     val pendingWallStart: BimPoint2? = null,
+    val pendingWallStartVertexId: BimVertexId? = null,
     val selectedWallId: BimWallId? = null,
     val message: String? = "Activa «Muro» y toca dos puntos de la planta para crear una pared."
 )
@@ -35,6 +37,7 @@ class BimEditorViewModel : ViewModel() {
         state = state.copy(
             activeTool = tool,
             pendingWallStart = null,
+            pendingWallStartVertexId = null,
             message = if (tool == BimEditorTool.WALL) {
                 "Toca el punto inicial del muro."
             } else {
@@ -43,9 +46,9 @@ class BimEditorViewModel : ViewModel() {
         )
     }
 
-    fun onCanvasTap(point: BimPoint2) {
+    fun onCanvasTap(point: BimPoint2, vertexId: BimVertexId? = null) {
         when (state.activeTool) {
-            BimEditorTool.WALL -> addWallPoint(point)
+            BimEditorTool.WALL -> addWallPoint(point, vertexId)
             BimEditorTool.SELECT -> selectWallAt(point)
         }
     }
@@ -66,11 +69,12 @@ class BimEditorViewModel : ViewModel() {
         }
     }
 
-    private fun addWallPoint(point: BimPoint2) {
+    private fun addWallPoint(point: BimPoint2, vertexId: BimVertexId?) {
         val start = state.pendingWallStart
         if (start == null) {
             state = state.copy(
                 pendingWallStart = point,
+                pendingWallStartVertexId = vertexId,
                 selectedWallId = null,
                 message = "Punto inicial definido. Toca el punto final."
             )
@@ -78,11 +82,17 @@ class BimEditorViewModel : ViewModel() {
         }
 
         try {
-            val creation = state.document.createWall(start, point)
+            val startVertexId = state.pendingWallStartVertexId
+            val creation = if (startVertexId != null) {
+                state.document.createWallFromVertex(startVertexId, point)
+            } else {
+                state.document.createWall(start, point)
+            }
             state = state.copy(
                 document = creation.document,
                 activeTool = BimEditorTool.SELECT,
                 pendingWallStart = null,
+                pendingWallStartVertexId = null,
                 selectedWallId = creation.wallId,
                 message = "Muro creado. Puedes seleccionarlo y editar sus propiedades."
             )

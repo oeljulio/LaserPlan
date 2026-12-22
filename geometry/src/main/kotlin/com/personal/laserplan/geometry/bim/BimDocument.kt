@@ -266,10 +266,12 @@ class BimDocument private constructor(
                 )
             }
             val ratio = properties.lengthMm / currentLength
-            BimPoint2(
-                start.xMm + (currentEnd.xMm - start.xMm) * ratio,
-                start.yMm + (currentEnd.yMm - start.yMm) * ratio
-            )
+            val newX = start.xMm + (currentEnd.xMm - start.xMm) * ratio
+            val newY = start.yMm + (currentEnd.yMm - start.yMm) * ratio
+            if (!newX.isFinite() || !newY.isFinite()) {
+                throw BimModelException("La nueva posición del extremo excede el dominio numérico.")
+            }
+            BimPoint2(newX, newY)
         }
 
         val updatedWall = wall.copy(
