@@ -7,7 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.MainActivity
+import com.personal.laserplan.testing.LegacyEditorTestActivity
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.presentation.EditorIntent
 import com.personal.laserplan.editor.presentation.EditorViewModel
@@ -27,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 class LevelUiTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<LegacyEditorTestActivity>()
 
     private val viewModel: EditorViewModel
         get() = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]
