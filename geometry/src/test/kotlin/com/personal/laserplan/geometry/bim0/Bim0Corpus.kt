@@ -275,6 +275,59 @@ internal object Bim0Corpus {
             rationale = "A Z coordinate immediately above the approved upper boundary is rejected."
         ),
         Bim0Fixture(
+            id = "DOM-17",
+            family = FixtureFamily.DOMAIN,
+            operation = "positive-and-negative-local-coordinate-inside-boundary",
+            points = listOf(
+                FixturePoint3Mm("1999999.9", "0", "0"),
+                FixturePoint3Mm("-1999999.9", "0", "0")
+            ),
+            expectedSpanXmm = "3999999.8",
+            expectedSpanYmm = "0",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.REQUIRES_CATEGORY_CONTRACT,
+            rationale = "Coordinates are individually inside the local envelope; the combined span is deliberately evaluated separately from coordinate validity."
+        ),
+        Bim0Fixture(
+            id = "DOM-18",
+            family = FixtureFamily.DOMAIN,
+            operation = "negative-local-y-coordinate-outside-boundary",
+            points = listOf(FixturePoint3Mm("0", "-2000000.1", "0")),
+            expectedSpanXmm = "0",
+            expectedSpanYmm = "0",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "The negative Y coordinate immediately outside the approved local envelope is rejected without clipping."
+        ),
+        Bim0Fixture(
+            id = "DOM-19",
+            family = FixtureFamily.DOMAIN,
+            operation = "horizontal-y-project-extent-outside-domain",
+            points = listOf(
+                FixturePoint3Mm("0", "0", "0"),
+                FixturePoint3Mm("0", "2000000.1", "0")
+            ),
+            expectedSpanXmm = "0",
+            expectedSpanYmm = "2000000.1",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.REJECT,
+            rationale = "The Y project extent is rejected independently of X extent and local coordinate bounds."
+        ),
+        Bim0Fixture(
+            id = "DOM-20",
+            family = FixtureFamily.DOMAIN,
+            operation = "translated-horizontal-project-extent-at-boundary",
+            points = listOf(
+                FixturePoint3Mm("-2000000", "-1000000", "0"),
+                FixturePoint3Mm("0", "1000000", "0")
+            ),
+            expectedSpanXmm = "2000000",
+            expectedSpanYmm = "2000000",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.ACCEPT,
+            rationale = "A maximum-size project may be translated within the local coordinate envelope; position and project extent are separate constraints."
+        ),
+        Bim0Fixture(
             id = "DOM-12",
             family = FixtureFamily.DOMAIN,
             operation = "boundary-coordinate-and-minimum-feature",
