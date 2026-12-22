@@ -54,7 +54,7 @@
   arquitectónica 2D** está actualizada en
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con las decisiones
   D-B1/D-L1/D-H1/D-H2/D-E1/D-V1 (§6.0), el diseño F6.5.1.1 T1–T7 (§8) y el
-  desarrollo de F6.5.1.2 (§9). La **arquitectura BIM v1.11** está en
+  desarrollo de F6.5.1.2 (§9). La **arquitectura BIM v1.12** está en
   `docs/BIM_ARCHITECTURE_V1.md` (documentación y decisiones; sin implementación
   ni modificación de Gradle). **Decisiones aprobadas (2026-12-22):** **D1**
   (modelo BIM espacial 3D como única fuente de verdad; todas las vistas 2D/3D
@@ -3920,13 +3920,13 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   por necesidad técnica u operativa demostrable. F6.0, F6.1, F6.2, F6.3, F6.4,
   F6.5.1.1 y F6.5.1.2 están completadas y cerradas; F3, F4 y F5.2.3 no están
   pendientes y no se reabren.
-- **Arquitectura BIM v1.11:** `docs/BIM_ARCHITECTURE_V1.md` registra decisiones
+- **Arquitectura BIM v1.12:** `docs/BIM_ARCHITECTURE_V1.md` registra decisiones
   arquitectónicas aprobadas y propuestas pendientes, sin implementación.
   **Aprobadas:** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre
   el mismo modelo; geometría independiente de Android, mm internos, topología
   compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del
   legado; F6.6–F6.9→BIM-5 y F6.10–F6.12→BIM-7 con dependencias granulares;
-  F6.5 parcialmente completada; mantener editor actual hasta paridad BIM-2)**,
+  F6.5 parcialmente completada; editor heredado opcional, sin puerta de paridad BIM-2)**,
   **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad
   legacy; identificación de formato/versión; persistencia offline con guardado
   atómico, recuperación, backups e integridad; objetos paramétricos, parámetros,
