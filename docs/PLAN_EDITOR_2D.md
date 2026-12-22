@@ -2,12 +2,12 @@
 
 > **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
 > contratos y registro histórico. Base verificada antes de esta corrección
-> documental de v1.9: `main` =
-> `338e92e08a9114878c2af91569351e2cd2f67e57` (`docs: corregir alcance de D4 y
-> estado actual v1.8 [skip ci]`; sincronizada con `origin/main`; **BIM v1.8/D4
-> y su corrección documental publicadas** con `[skip ci]`, `total_count = 0` de
-> workflows y sin APK; BIM v1.8/D4 en `f4a5063`; F6.5.1.2 `b7d7526` con
-> documental `69ee2bf` e implementación F6.5.1.1
+> documental de v1.10: `main` =
+> `4ce3aae181268e5def78ddfb472bd81620b561ca` (`docs: registrar decisión BIM D5
+> y actualizar estado v1.9 [skip ci]`; sincronizada con `origin/main`; **BIM
+> v1.9/D5 publicada** con `[skip ci]`, `total_count = 0` de workflows y sin
+> APK; BIM v1.8/D4 y su corrección en `f4a5063`/`338e92e`; F6.5.1.2 `b7d7526`
+> con documental `69ee2bf` e implementación F6.5.1.1
 > `bc46f4ddca1ccc664cbf8cffe0941d816b510899` con documental `cec2521`).
 > F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
@@ -63,12 +63,20 @@
 > derivadas, identificadores/mensajes/tolerancia de diagnóstico, invalidez dura,
 > volumen/superficies y convenciones, futura referencia a forjado/cubierta,
 > UI/listados y pruebas.
+> **D6 aprobada (separación de primitivas gráficas 2D, 2026-12-22):**
+> separación entre elementos BIM y primitivas gráficas 2D: persistencia
+> diferenciada, edición 2D y ausencia de sólidos 3D, modificaciones de topología
+> y conversiones automáticas a elementos BIM. Sin implementación. **Detalles
+> técnicos propuestos (no aprobados):** tipo/campos/DTO/serialización de la
+> persistencia diferenciada (p. ej. `DraftingItem` propuesto), conjunto exacto
+> de primitivas, estilos/capas, render/selección/leyenda/listados/exportación,
+> mapeo de la futura importación legacy independiente y pruebas.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
-> **Arquitectura BIM v1.9** (solo documentación, sin implementación;
-> D1/D2/D3/D4/D5/D7/D8/D9 aprobadas y D6/D10/D11 pendientes; detalles técnicos
-> de D3/D4/D5 pendientes) en
+> **Arquitectura BIM v1.10** (solo documentación, sin implementación;
+> D1/D2/D3/D4/D5/D6/D7/D8/D9 aprobadas y D10/D11 pendientes; detalles técnicos
+> de D3/D4/D5/D6 pendientes) en
 > `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
 > `docs/PROJECT_STATUS.md`. No se reabren fases cerradas; D2 regula la
 > congelación y absorción del legado sin modificar código/Gradle.
@@ -909,14 +917,19 @@ una mano.
 > bloqueantes; ausencia de ajustes geométricos automáticos; detalles técnicos
 > propuestos y no aprobados (plano base/fórmulas, diagnósticos concretos,
 > invalidez dura, volumen/convenciones, UI/listados y pruebas).
+> **D6 aprobada (separación de primitivas gráficas 2D):** separación de
+> elementos BIM mediante persistencia diferenciada; edición 2D; sin sólidos
+> 3D, sin modificar topología y sin conversión automática a elementos BIM;
+> detalles técnicos propuestos y no aprobados (tipo/campos/DTO/serialización,
+> estilos/capas, UI/leyenda/listados/exportación, mapeo legacy futuro y
+> pruebas).
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en §8
 > (T1–T7) y F6.5.1.2 en §9. Base verificada antes de esta corrección documental
-> de v1.9: `main` = `338e92e08a9114878c2af91569351e2cd2f67e57` (corrección
-> documental de BIM v1.8/D4 publicada sin workflows ni APK; implementación
-> F6.5.1.2 `b7d7526`; implementación F6.5.1.1
-> `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
-> `docs/PROJECT_STATUS.md`; arquitectura BIM v1.9 en
+> de v1.10: `main` = `4ce3aae181268e5def78ddfb472bd81620b561ca` (BIM v1.9/D5
+> publicada sin workflows ni APK; implementación F6.5.1.2 `b7d7526`;
+> implementación F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899`);
+> evidencia vigente en `docs/PROJECT_STATUS.md`; arquitectura BIM v1.10 en
 > `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
