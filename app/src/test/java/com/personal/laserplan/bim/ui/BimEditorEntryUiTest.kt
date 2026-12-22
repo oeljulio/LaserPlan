@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import com.personal.laserplan.MainActivity
@@ -51,6 +52,16 @@ class BimEditorEntryUiTest {
         composeRule.onNodeWithText("Espesor").assertIsDisplayed()
         composeRule.onNodeWithText("Altura · Z").assertIsDisplayed()
         composeRule.onNodeWithText("Aplicar propiedades").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Longitud").performTextReplacement("1500")
+        composeRule.onNodeWithText("Espesor").performTextReplacement("180")
+        composeRule.onNodeWithText("Altura · Z").performTextReplacement("2700")
+        composeRule.onNodeWithText("Aplicar propiedades").performClick()
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(
+            "Propiedades del muro actualizadas en la revisión 2."
+        ).assertIsDisplayed()
     }
 
 }
