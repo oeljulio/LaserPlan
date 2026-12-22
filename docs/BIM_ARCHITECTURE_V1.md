@@ -1608,9 +1608,7 @@ constructiva con límites acotados:
     propietaria solo dentro de la banda; fuera de una banda un muro usa su
     perfil propio completo. La política contempla encuentros **L, T, cruzados y
     oblicuos**, muros con **bases y alturas distintas**, `baseOffsetMm`,
-    **terminaciones** (extremos libres) y **huecos próximos** a encuentros. El
-    resultado es una partición de volumen sin solapes silenciosos, atribuida
-    por `wallId` y determinista (orden por identificador). **BIM-0 debe validar
+    **terminaciones** (extremos libres) y **huecos próximos** a encuentros. El resultado es una partición de volumen sin solapes silenciosos y determinista. La procedencia de cada región derivada es **compartida**: conserva el conjunto exacto de todos los wallId que contribuyen a esa región, sin asignarle propietario exclusivo ni duplicar la geometría física. La atribución geométrica no determina el reparto administrativo de cantidades, que requiere una política de mediciones independiente. Contrato y aceptación: docs/BIM_0_GEOMETRY_CONTRACTS.md (G0.3). **BIM-0 debe validar
     estos casos** (numéricos y de estabilidad) antes de BIM-3: si una banda
     produce intersección ambigua, sliver o vacío no resoluble, o un hueco
     próximo queda en conflicto, se devuelve diagnóstico y fallback marcado,
@@ -2580,7 +2578,7 @@ aprobada establece:
 
 | Fase | Objetivo | Depende de | Entregables y criterios de aceptación |
 |---|---|---|---|
-| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada el 22/12/2026 con contratos y detalles técnicos pendientes; D12 resuelta documentalmente y no reabierta como decisión arquitectónica; detalles técnicos de D3/D4/D5/D6/D10/D11 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; **validación numérica y de estabilidad de la política de encuentros 3D con bandas Z y perfiles 2D activos** (encuentros L/T/cruzados/oblicuos, bases y alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos; sin solapes silenciosos, con diagnósticos/fallback y tolerancias propuestas); validación de los límites geométricos/validez de espacios, losas, pilares, cubiertas y escaleras y del subconjunto de operaciones constructivas; validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
+| **BIM-0** | Decisiones, verificación de integración y spikes | Aprobación de este documento | ADRs/registro de decisiones (D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada el 22/12/2026 con contratos y detalles técnicos pendientes; D12 resuelta documentalmente y no reabierta como decisión arquitectónica; detalles técnicos de D3/D4/D5/D6/D10/D11 pendientes); verificación de integración/rendimiento de **Filament** tras `SpatialRenderer` (versión, licencia/avisos, AAR/nativo, NDK/JDK 17/Kotlin/AGP, R8/16 KB, tamaño APK, CI, dispositivo API 36; SceneView no aprobado); spike de persistencia/paridad 2D del formato nativo; **contratos técnicos y matriz de aceptación de BIM-0** (G0.1–G0.6; docs/BIM_0_GEOMETRY_CONTRACTS.md): contrato numérico, encuentros por bandas Z, procedencia compartida, validez/fallback, corpus reproducible y separación de geometría, persistencia y Filament. (encuentros L/T/cruzados/oblicuos, bases y alturas distintas, `baseOffsetMm`, terminaciones y huecos próximos; sin solapes silenciosos, con diagnósticos/fallback y tolerancias propuestas); validación de los límites geométricos/validez de espacios, losas, pilares, cubiertas y escaleras y del subconjunto de operaciones constructivas; validación con casos reales del alcance de reglas de anfitrión/capacidades autorizadas (puertas/ventanas) y su actualización ante cambios de anfitrión; presupuesto de rendimiento/dispositivo; sin código de producción ni dependencias añadidas |
 | **BIM-1** | Núcleo espacial + formato BIM nativo + oráculo de paridad | BIM-0 | `:geometry` con modelo espacial (niveles, nodos, muros, huecos, espacios, documentación, borrador), validadores, comandos/change-set, Undo/Redo generalizado; **formato BIM nativo desde cero conforme a D3** (identificación de formato/versión, integridad, validación *fail-closed*, sin migración ni compatibilidad legacy ni importador legacy embebido; nombre/identificador interno, esquema, algoritmo de integridad y estrategia de escritura/backups se decidirán y aprobarán antes de implementar, §4.8.2); proyección 2D de paridad comparada con el motor actual en corpus/fixtures nativos; pruebas JVM; sin UI nueva aún; CI oficial verde |
 | **BIM-2** | Sesión y vista 2D sobre el nuevo núcleo | BIM-1 | **Sesión documental y edición 2D (D10 aprobada)** con escritor serializado, snapshots inmutables, `ChangeSet`, Undo/Redo, previsualizaciones temporales y derivación con cachés por revisión/descarte de obsoletos; estados de vista desacoplados; `PlanSceneBuilder` + `PlanCanvas` 2D; **puerta de paridad 2D medible** antes de retirar el legado: (a) suite de paridad derivada del legado para unión/recorte/habitaciones/símbolos/cotas/listados con tolerancias explícitas; (b) corpus representativo sin diferencias no justificadas; (c) regresión de flujos críticos F0–F6.5.1.2 (navegación/catálogo honesto, muros en cadena y rectangular con reutilización, habitaciones por toque, huecos con marco/DoorConfig, arrastre de vértice, split/reverse, cotas y exteriores, transformar/recortar/alargar/desfase, niveles, capas/materiales, guardado/autosave/multiproyecto/Undo-Redo, i18n/accesibilidad) en tests y lista manual; guardado atómico, recuperación, backups, integridad y autoguardado/multiproyecto con el formato BIM nativo conforme a D3 y a los detalles técnicos que se aprueben; pruebas UI/Robolectric y validación física; CI+APK; editor legado permanece tras feature flag hasta superar la puerta y no se retira antes |
 | **BIM-3** | Enriquecimiento vertical y derivación 3D | BIM-1/2 | **Alcance D11 aprobado en su alcance arquitectónico (contratos y detalles pendientes): muros verticales, huecos y espacios.** Extensiones verticales de muros/espacios, posición vertical de huecos (con `UNSET` explícito y diagnosticado cuando falte dato), extrusión/partición de muros con huecos y encuentros 3D (bandas Z y perfiles 2D activos validados en BIM-0), sólidos de espacios, representación/proyección, BVH, picking/snapping 3D deterministas, validación de sólidos cerrados/válidos con volumen finito positivo, diagnósticos/fallback (no válidos para mediciones/cálculos), identidad por IDs BIM; sin UI 3D pulida todavía; pruebas de volúmenes, secciones, precisión y robustez |
@@ -3961,6 +3959,22 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
   F6. Los contratos y detalles técnicos no definidos siguen pendientes de
   validación y desarrollo por fases; la aprobación no autoriza por sí misma
   implementación, código, dependencias ni cambios de Gradle.
+
+### 8.11.1 Contratos técnicos BIM-0 — geometría y validación
+
+La especificación verificable de G0.1–G0.6 se mantiene en
+docs/BIM_0_GEOMETRY_CONTRACTS.md. **Decisiones aprobadas para BIM-0:**
+procedencia compartida por conjunto exacto de wallId contribuyentes y
+determinación experimental de tolerancias mediante corpus reproducible. El
+documento separa esas decisiones de las propuestas técnicas que aún requieren
+validación; no fija umbrales numéricos, modelo de precisión JTS, estructuras de
+datos, presupuestos de rendimiento ni APIs no demostrados.
+
+La matriz define pruebas y resultados esperados, pero no afirma que estén
+implementados o ejecutados. BIM-0 solo podrá cerrarse tras validar los contratos,
+construir y ejecutar el corpus, revisar los resultados y resolver los riesgos
+abiertos. Esta documentación no autoriza código de producción, dependencias,
+cambios de Gradle ni el inicio de BIM-1/BIM-3.
 
 ### 8.12 Compatibilidad cruzada, dependencias y orden crítico de decisión
 
