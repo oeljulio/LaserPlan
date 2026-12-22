@@ -32,6 +32,35 @@ del dominio cuantitativo de §2.6 no cierra BIM-0 ni aprueba tolerancias,
 precisión/rejilla JTS, rangos semánticos por categoría, estructuras de datos,
 APIs, fórmulas internas o presupuestos de rendimiento.
 
+### 1.3 Invariantes transversales propuestos — pendientes de aprobación
+
+Estos invariantes conectan G0.1–G0.6. Se proponen como condiciones comunes del
+contrato BIM-0; no se consideran aprobados por aparecer aquí ni autorizan
+implementación.
+
+- **Determinismo de derivaciones:** para la misma revisión inmutable del
+  documento BIM, versión de reglas, algoritmo y configuración de precisión, la
+  derivación debe ser geométrica y semánticamente equivalente, con identidad y
+  procedencia estables, independientemente del orden de entrada. No se exige
+  igualdad binaria de coordenadas intermedias si el contrato numérico no la
+  garantiza; sí equivalencia dentro de métricas y tolerancias aprobadas.
+- **Revisión y atomicidad:** cada comando opera sobre una revisión concreta.
+  Valida precondiciones, prepara cambios y calcula las derivaciones exigidas
+  por ese comando; confirma todo atómicamente solo si la revisión de origen
+  sigue vigente. Si cambió, el resultado se descarta o recalcula; nunca se
+  confirma una operación calculada sobre una revisión obsoleta ni se dejan
+  cambios parciales. La política exacta de precondiciones por comando sigue
+  pendiente del contrato de operaciones BIM.
+- **Modelo semántico y geometría física:** elementos, parámetros, relaciones
+  e IDs BIM son la fuente de verdad. Una derivación puede combinar varios
+  elementos en una región física única sin crear elementos BIM propietarios
+  artificiales ni duplicar geometría. La identidad y procedencia describen la
+  relación con el modelo; no modifican sus elementos fuente.
+- **Derivación identificable:** todo resultado geométrico debe poder asociarse
+  a la revisión BIM y a las versiones de reglas/configuración que lo
+  produjeron. Un resultado obsoleto no puede presentarse ni consumirse como
+  derivación vigente.
+
 ## 2. G0.1 — Contrato numérico
 
 ### 2.1 Invariantes propuestos
@@ -41,7 +70,8 @@ APIs, fórmulas internas o presupuestos de rendimiento.
 - Rechazar entradas y resultados no finitos (NaN, infinito).
 - No redondear durante operaciones geométricas; redondeo solo en presentación
   o exportación según sus contratos.
-- Determinismo para una misma entrada, versión de reglas y configuración.
+- Determinismo de resultado para una misma revisión BIM, versión de reglas,
+  algoritmo y configuración, conforme al criterio transversal de §1.3.
 - La conectividad procede de IDs y relaciones del modelo; proximidad numérica
   no crea por sí sola un vértice compartido ni una relación.
 - Tolerancias centralizadas y separadas por finalidad; no usar una constante
@@ -292,7 +322,7 @@ deben confundirse entre sí: por ejemplo, identidad de vértice, coincidencia de
 borde y área residual no son el mismo problema. Su eventual reutilización
 requiere que el corpus BIM la justifique de forma independiente.
 
-#### 2.4.7 Entregables de la campaña
+#### 2.4.10 Entregables de la campaña
 
 1. Catálogo versionado de fixtures y generadores deterministas.
 2. Informe de precisión y escala, incluyendo el límite de coordenadas globales
@@ -366,6 +396,18 @@ proximidad. Los milímetros son la unidad interna; el redondeo queda limitado a
 presentación/exportación. El marco local relativo puede mejorar el
 condicionamiento numérico sin alterar las coordenadas globales persistidas ni
 crear una segunda fuente de verdad.
+
+**Precisión binaria y valor de origen:** `Double` es la representación de
+cálculo aprobada por D11, pero no representa exactamente todos los decimales
+(por ejemplo, 0,1). Por tanto, «conservar el valor recibido» no debe
+interpretarse como exactitud decimal binaria ni como exactitud física del
+instrumento. El contrato de entrada/persistencia debe distinguir: valor
+numérico recibido, representación usada para calcular, resolución declarada
+por la fuente y exactitud/incertidumbre de medida (solo si la fuente la
+proporciona). La conversión a `Double`, la persistencia y el round-trip deben
+medirse con casos reproducibles; el modo concreto de conservar el dato de
+origen y sus metadatos queda pendiente de decisión técnica. No se introduce
+ahora un segundo formato numérico ni una nueva estructura de persistencia.
 
 #### 2.5.2 Método para concretar los valores
 
@@ -499,10 +541,23 @@ muros próximos sin relación topológica; huecos alejados, próximos, coinciden
 con límites o conflictivos; bandas estrechas y límites Z coincidentes; orden
 de entrada permutado y coordenadas globales grandes.
 
-Cada banda tendrá conjunto activo reproducible. Bandas adyacentes compartirán
-límites coherentes, sin huecos ni doble contabilización de volumen. Ambigüedades,
-residuos o conflictos no resolubles producirán diagnóstico y resultado
-degradado/inválido. Los huecos no se desplazarán ni corregirán silenciosamente.
+Cada banda tendrá conjunto activo reproducible. Las cotas delimitadoras deben
+incluir, cuando afecten a la geometría solicitada, bases y coronaciones reales
+de muros y los límites verticales de huecos (alféizar/base y coronación),
+calculados conforme a D4 desde la base real del muro. Las bandas adyacentes
+compartirán límites coherentes, sin huecos ni doble contabilización de
+volumen; la convención exacta de pertenencia en los límites se fijará en el
+contrato algorítmico y se probará en ambos lados de cada frontera.
+
+El alcance no se extiende automáticamente a toda categoría BIM v1. Muros y
+huecos son el primer ámbito de perfiles verticales; pilares, losas, cubiertas,
+espacios y escaleras solo participan en encuentros cuando su contrato de fase
+defina explícitamente perfil, interacción y reglas de banda. No se inferirá
+compatibilidad geométrica entre categorías por compartir coordenadas.
+
+Ambigüedades, residuos o conflictos no resolubles producirán diagnóstico y
+resultado degradado/inválido según G0.4. Los huecos no se desplazarán ni
+corregirán silenciosamente.
 
 ## 4. G0.3 — Identidad y procedencia compartida
 
@@ -526,10 +581,19 @@ BIM originales.
 
 La política de reparto de mediciones queda fuera de este contrato y requiere
 definición propia antes de producir cantidades atribuibles por elemento.
-La procedencia debe ser independiente del orden de entrada. Si no puede
-determinarse con fiabilidad, se emite diagnóstico y se evitan atribuciones
-inventadas. La estructura de datos y el tratamiento de fronteras compartidas
-quedan pendientes.
+La procedencia debe ser independiente del orden de entrada. Para evitar
+confundir conceptos, el contrato de representación distinguirá: (a) muro que
+contribuye al interior/área de una región; (b) muro que delimita una frontera
+sin contribuir a su interior; y (c) frontera física compartida por dos o más
+regiones. El conjunto `wallId` aprobado en §4.1 representa contribución
+geométrica a la región; la relación de frontera compartida se registrará por
+separado y no añadirá automáticamente esos muros al conjunto contribuyente.
+
+Si no puede determinarse con fiabilidad la contribución, se emite diagnóstico
+y se evitan atribuciones inventadas. La estructura de datos, la identidad
+estable de regiones y el tratamiento de fronteras compartidas quedan
+pendientes. La política de reparto de mediciones continúa fuera de este
+contrato.
 
 ## 5. G0.4 — Validez, diagnósticos y fallback
 
@@ -541,31 +605,67 @@ y consistencia de fronteras; volumen finito y positivo cuando el elemento deba
 tener volumen; interfaces coherentes entre bandas; e identidad/procedencia
 resolubles. No presuponer kernel B-rep general, excluido por D11.
 
-### 5.2 Estados de resultado propuestos
+### 5.2 Estados de derivación propuestos
 
-- **VÁLIDO:** satisface el contrato y puede usarse en las operaciones admitidas.
-- **DEGRADADO:** representación diagnóstica limitada; no puede utilizarse para
-  mediciones ni cálculos que requieran geometría válida.
-- **INVÁLIDO:** no existe representación fiable; no se presenta como correcta
-  ni se utiliza para cálculos.
+Los estados se aplican a cada derivación geométrica concreta, asociada a una
+revisión BIM y a una finalidad/operación; no son una etiqueta global del
+elemento BIM ni sustituyen su validez semántica.
 
-La clasificación exacta y los diagnósticos tipados deben validarse con el
-corpus antes de fijar APIs o identificadores definitivos.
+- **VÁLIDO:** satisface los invariantes geométricos exigidos para esa derivación
+y puede consumirse en las operaciones admitidas por su contrato.
+- **DEGRADADO:** solo existe una representación diagnóstica limitada. Puede
+  mostrarse identificada como tal para explicar el problema, pero queda
+  excluida de mediciones, cantidades, edición basada en esa geometría y
+  cálculos que exijan geometría válida.
+- **INVÁLIDO:** no existe una representación fiable para la finalidad
+  solicitada; no se presenta como geometría correcta ni se utiliza para
+  cálculos.
+
+La validez exigida depende del comando: una operación que solo modifica datos
+semánticos o una vista puede no necesitar una derivación 3D válida; una
+operación que depende de intersecciones, cantidades o geometría constructiva
+sí debe declarar sus precondiciones. La matriz comando × derivaciones
+requeridas sigue pendiente del contrato de operaciones BIM.
+
+La clasificación exacta, transiciones y diagnósticos tipados deben validarse
+con el corpus antes de fijar APIs o identificadores definitivos.
 
 ### 5.3 Fallos y transacciones
 
 No modificar silenciosamente parámetros, dimensiones, huecos ni topología para
 superar una validación. Si una operación requiere una derivación válida como
 condición de confirmación, el fallo impide confirmarla y no puede dejar cambios
-parciales. La política de qué derivaciones son precondición de cada comando se
-definirá en el contrato de operaciones BIM; no se impone rechazo universal para
-cualquier fallo de visualización.
+parciales. La confirmación debe comprobar que la revisión sobre la que se
+calculó sigue vigente, conforme al invariante transversal §1.3. La política de
+qué derivaciones son precondición de cada comando se definirá en el contrato
+de operaciones BIM; no se impone rechazo universal para cualquier fallo de
+visualización.
 
 ## 6. G0.5 — Corpus y matriz de aceptación
 
 Cada fixture tendrá ID estable, entrada mínima, revisión/versión de reglas,
 resultado esperado, invariantes, tolerancias aplicables, diagnósticos permitidos
-y justificación. Los casos de regresión se conservarán.
+y justificación. La matriz distinguirá explícitamente estos estados de
+madurez, que no son intercambiables:
+
+- **DECLARADO:** escenario incluido en el inventario; todavía puede no tener
+  entrada geométrica ejecutable.
+- **MATERIALIZADO:** fixture concreto, versionado y reproducible disponible.
+- **EJECUTADO:** prueba corrida sobre una implementación y configuración
+  identificadas; registrar el resultado, incluso si falla.
+- **ORÁCULO_VERIFICADO:** el resultado se contrastó con referencia analítica,
+  invariante independiente o transformación metamórfica válida.
+- **APROBADO:** cumple el oráculo y todos los criterios cuantitativos y
+  semánticos del caso, con evidencia revisable.
+- **FALLIDO / BLOQUEADO:** incumplimiento observado o imposibilidad de evaluar
+  por contrato, dependencia o evidencia pendiente.
+
+Un caso declarado no cuenta como prueba ejecutada; una prueba ejecutada no
+cuenta como aprobada si carece de oráculo independiente. Los inventarios de
+cobertura futura se reportan separados del corpus materializado y de los
+resultados de ejecución. Cada resultado conserva revisión BIM de entrada,
+versión de fixture/reglas, algoritmo, JDK/Kotlin/JTS, configuración de
+precisión, plataforma y evidencia mínima reproducible.
 
 | ID | Entrada/transformación | Criterio de aceptación |
 |---|---|---|
