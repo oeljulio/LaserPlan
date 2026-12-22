@@ -1,12 +1,13 @@
 # LaserPlan — PROJECT STATUS
 
 ## Estado actual
-- **Rama oficial y sincronización:** `main` actualizado mediante documentación
-  BIM-0 con commit `56e5857e0cda36c43b1534b462a378936a689a63` (precedido por
-  `9eeb3b8220217faf15ab71b6e2d6c5af6056f4bc`), ambos con `[skip ci]`.
-  Son cambios exclusivamente documentales: no generan CI ni APK y no se
-  presentan como verificados por compilación. El estado del harness de pruebas
-  se registra por separado en el siguiente apartado.
+- **Rama oficial y sincronización:** `main` tiene HEAD
+  `af38c5f52f7f962b29a5055bd107b7fc825e8418`, commit documental de estado
+  BIM-0 con `[skip ci]`. La precisión de contratos G0.1–G0.6 se publicó en
+  `9eeb3b8` y `56e5857` (también `[skip ci]`). Son cambios exclusivamente
+  documentales: no generan CI ni APK y no se presentan como verificados por
+  compilación. El estado del harness de pruebas se registra por separado en el
+  siguiente apartado.
   **D1–D11 aprobadas en su alcance arquitectónico; D11 aprobada expresamente
   por el usuario el 22/12/2026 y no pendiente de aprobación; los contratos y
   detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 siguen pendientes de
