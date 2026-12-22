@@ -14,21 +14,24 @@
 > APK `LaserPlan-debug` ID `17463114597` verificado y validación física del
 > usuario confirmada**. Los contratos de §8 permanecen vigentes sin cambios de
 > alcance; el commit documental `cec2521` no está probado por dicha ejecución
-> CI. **F6.5.1.2 está comprometida localmente** sobre `main` (`cec2521`) en
-> `b7d7526` el 2026-12-21 (puertas batientes configurables con `DoorConfig`,
-> esquema v5; ver §9) y auditada como **APTO** para publicar con observaciones
-> menores no bloqueantes, pendiente de push, CI oficial/APK y validación
-> física; F6.5 no se declara cerrada. Los cambios documentales previos se
-> conservan.
+> CI. **F6.5.1.2 está completada y cerrada**: publicada en `main`
+> (implementación `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, commit documental
+> de auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`) el 2026-12-21
+> (puertas batientes configurables con `DoorConfig`, esquema v5; ver §9),
+> auditada como **APTO** con observaciones menores no bloqueantes, verificada
+> por CI oficial (run `50915316938`, job `157170151331`, APK `LaserPlan-debug`
+> ID `17488655167`) y validada físicamente por el usuario (constancia registrada
+> 2026-12-22). F6.5 no se declara cerrada; resto de F6.5 y F6.6–F6.12
+> pendientes. Los cambios documentales previos se conservan.
 > **Nomenclatura definitiva:** `F6.5.1.1` (primer corte de `F6.5.1`;
 > `F6.5 → F6.5.1 → F6.5.1.1`) y `F6.5.1.2` (segundo corte de `F6.5.1`). Las
 > menciones históricas a «F6.5.1» en otros documentos se refieren a esta misma
 > línea; no se usa `F6.5.1.1.1`.
 > **Base de partida histórica:** `main` en
 > `91f179f9d02f73356d93b0ac45a10e5b587c2ecd` (F6.4 cerrada y validada
-> físicamente por el usuario); el estado vigente es `main` documental `cec2521`
-> con implementación F6.5.1.1 en `bc46f4d` y F6.5.1.2 comprometida localmente
-> (`b7d7526`) sin publicar.
+> físicamente por el usuario); estado verificado antes del commit documental
+> v1.1: `main` en `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`, con F6.5.1.1
+> (`bc46f4d`/`cec2521`) y F6.5.1.2 (`b7d7526`/`69ee2bf`) publicadas y cerradas.
 > **Leyenda de estado:** `[HECHO]` comportamiento actual verificado en código;
 > `[FUTURO]` contrato derivado/diseño para F6.5 o fases posteriores, no
 > implementado; `[C]` convención arquitectónica consolidada (referencias en
@@ -36,9 +39,10 @@
 > APROBADA D-xx]` acuerdo arquitectónico vigente de §6.0; `[DECISIÓN
 > APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado, verificado
 > en CI oficial (run `50859480057`) y validado físicamente por el usuario;
-> `[HECHO LOCALMENTE F6.5.1.2]` implementación local auditada APTO con
-> observaciones menores no bloqueantes, pendiente de publicación y validación
-> física.
+> `[HECHO F6.5.1.2]` implementación publicada en `main` (`b7d7526`, documental
+> `69ee2bf`), CI oficial verde (run `50915316938`), auditada APTO con
+> observaciones menores no bloqueantes y validada físicamente por el usuario
+> (constancia 2026-12-22).
 > LaserPlan no declara conformidad certificada con ninguna norma.
 
 ## 1. Objetivo y alcance
@@ -202,9 +206,10 @@ revisión; `[HECHO]` implementado hoy; `[FUTURO]` contrato no implementado;
 `[DECISIÓN APROBADA D-xx]` acuerdo arquitectónico vigente (§6.0);
 `[DECISIÓN APROBADA]` contrato técnico aprobado de §8 (T1–T7), implementado y
 publicado en `main` (`bc46f4d`, 2026-12-21), verificado en CI oficial (run
-`50859480057`) y validado físicamente por el usuario; `[HECHO LOCALMENTE
-F6.5.1.2]` implementación local auditada APTO con observaciones menores no
-bloqueantes, pendiente de publicación y validación física.
+`50859480057`) y validado físicamente por el usuario; `[HECHO F6.5.1.2]`
+implementación publicada en `main` (`b7d7526`, documental `69ee2bf`), CI oficial
+verde (run `50915316938`), auditada APTO con observaciones menores no
+bloqueantes y validada físicamente por el usuario (constancia 2026-12-22).
 
 ### 3.1 Jerarquía de grosores, tipos de línea y orden de dibujo
 
@@ -513,9 +518,9 @@ siguiente bloque, y las tipologías adicionales permanecen fuera de alcance):
   si no hay etiqueta no se dibuja texto; el ancho se consulta en
   propiedades/listado, no como texto permanente sobre el símbolo.
 
-`[HECHO LOCALMENTE F6.5.1.2]` Configuración editable de puerta batiente de una
-hoja (implementación local 2026-12-21, pendiente de publicación y validación
-física; contrato detallado en §9):
+`[HECHO F6.5.1.2]` Configuración editable de puerta batiente de una hoja
+(publicada en `main` `b7d7526`, documental `69ee2bf`, CI oficial run
+`50915316938` y validación física confirmada; contrato detallado en §9):
 
 - **Modelo:** `WallOpeningElement.doorConfig: DoorConfig?` con
   `DoorHinge {START, END}` y `DoorSwing {LEFT, RIGHT}`; obligatoria en `DOOR` y
@@ -869,17 +874,19 @@ modelo con formato F4.
   fallback, capa oculta/bloqueada, selección múltiple); validación física en
   dispositivo cuando aplique. Sin evidencia de capturas como única prueba.
 
-### 5.1 Primer corte F6.5.1.1: cerrado y validado físicamente; F6.5.1.2 local
+### 5.1 Primer y segundo cortes F6.5.1.1 y F6.5.1.2: cerrados y validados físicamente
 
-> **Estado (2026-12-21):** las decisiones arquitectónicas de §6.0 y las
+> **Estado (2026-12-22):** las decisiones arquitectónicas de §6.0 y las
 > decisiones técnicas T1–T7 de §8.10 están **aprobadas, implementadas y
 > publicadas en `main` (`bc46f4d`)**, verificadas en CI oficial (run
 > `50859480057`, APK `LaserPlan-debug` ID `17463114597`) y **validadas
-> físicamente por el usuario; F6.5.1.1 cerrada**. **F6.5.1.2 está comprometida
-> localmente** sobre `main` (`cec2521`) en `b7d7526` y auditada **APTO** con
-> observaciones menores no bloqueantes, pendiente de push, CI oficial/APK y
-> validación física (§9). El resto de F6.5 no se inicia. Este
-> documento no autoriza por sí solo publicación, tags ni releases.
+> físicamente por el usuario; F6.5.1.1 cerrada**. **F6.5.1.2 está completada y
+> cerrada**: publicada en `main` (`b7d7526`, documental `69ee2bf`), auditada
+> **APTO** con observaciones menores no bloqueantes, CI oficial run
+> `50915316938` (APK `LaserPlan-debug` ID `17488655167`) y validación física
+> confirmada por el usuario (constancia 2026-12-22); contrato en §9. El resto
+> de F6.5 no se inicia; F6.5 no cerrada. Este documento no autoriza por sí solo
+> publicación, tags ni releases.
 
 Alcance delimitado en §8.1: tokens/estilos dp/sp con D-E1 y D-L1 (T1/T5);
 recorte derivado de huecos con D-H1 (rechazo atómico de solapes/contigüidad
@@ -1069,9 +1076,10 @@ ejecución requiere autorización posterior expresa del usuario.
 > Los contratos marcados `[DECISIÓN APROBADA]` en este capítulo están
 > aprobados por el usuario y se conservan sin cambios de alcance; las
 > decisiones de §6.0 (D-B1/D-L1/D-H1/D-H2/D-E1/D-V1) permanecen intactas. La
-> subfase siguiente, **F6.5.1.2**, se documenta en §9 como implementación local
-> comprometida en `b7d7526`, auditada APTO con observaciones menores no
-> bloqueantes, pendiente de publicación/CI y validación física.
+> subfase siguiente, **F6.5.1.2**, se documenta en §9 y está **completada y
+> cerrada**: publicada en `main` (`b7d7526`, documental `69ee2bf`), auditada
+> APTO con observaciones menores no bloqueantes, CI oficial run `50915316938` y
+> validación física confirmada por el usuario (constancia 2026-12-22).
 
 ### 8.1 Alcance de F6.5.1.1, exclusiones y relación con el resto de F6.5
 
@@ -1656,13 +1664,16 @@ confirmada; F6.5.1.1 cerrada**. No reabren las decisiones de §6.0.
   de `bc46f4d`. El diseño por sí solo no autoriza publicación adicional, tags
   ni releases.
 
-## 9. F6.5.1.2 — Puertas batientes configurables (implementación local auditada APTO, 2026-12-21)
+## 9. F6.5.1.2 — Puertas batientes configurables (cerrada y validada físicamente, 2026-12-21/22)
 
-> **Estado:** comprometida localmente sobre `main` (`cec2521`) en el commit
-> `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sin push, merge, tag, release,
-> ramas ni worktrees nuevos. **Auditada como APTO para publicar con
-> observaciones menores no bloqueantes; pendiente de push, CI oficial/APK y
-> validación física del usuario; F6.5.1.2 no se declara cerrada.** No modifica
+> **Estado:** **completada y cerrada**. Implementación publicada en `main` en
+> el commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sobre la base
+> `cec2521`; commit documental de auditoría
+> `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`; sin merge, tag, release, ramas ni
+> worktrees nuevos. Auditada como **APTO** para publicar con observaciones
+> menores no bloqueantes; verificada por CI oficial (run `50915316938`, job
+> `157170151331`, artefacto `LaserPlan-debug` ID `17488655167`) y **validada
+> físicamente por el usuario** (constancia registrada 2026-12-22). No modifica
 > RAW_UNION, `WallCutGeometry`, recortes, cotas ni contratos de F6.5.1.1; sin
 > dependencias ni módulos nuevos.
 
@@ -1718,7 +1729,7 @@ confirmada; F6.5.1.1 cerrada**. No reabren las decisiones de §6.0.
   seleccionado, solo para puertas; textos en `strings.xml`.
 - Sin cambios en hit-test (sigue sobre `placement`) ni en RAW_UNION/recorte.
 
-### 9.5 Pruebas locales diagnósticas (no oficiales)
+### 9.5 Pruebas locales diagnósticas (histórico, no oficiales)
 
 - `./gradlew :geometry:test :app:testDebugUnitTest :app:lintDebug
   :app:assembleDebug --offline`: `:geometry:test` **447/447**,
@@ -1732,7 +1743,11 @@ confirmada; F6.5.1.1 cerrada**. No reabren las decisiones de §6.0.
   (6), `EditorF6512UiTest` (1 Compose/Robolectric) y
   `F6512ProjectPersistenceTest` (2). Regresión completa de las suites existentes
   en verde local.
-- No sustituyen CI oficial, APK `LaserPlan-debug` ni validación física.
+- No sustituyen CI oficial, APK `LaserPlan-debug` ni validación física. La
+  evidencia oficial es la CI de `b7d7526` (run `50915316938`, artefacto
+  `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, metadatos verificados
+  por API, sin descargar/descomprimir el APK en la actualización documental
+  v1.1).
 
 ### 9.6 Limitaciones y deuda técnica
 
@@ -1752,5 +1767,7 @@ confirmada; F6.5.1.1 cerrada**. No reabren las decisiones de §6.0.
   en `reverseWall`, `splitWall`/`extendWall` con `hinge=START`, autosave con
   puerta no-default y riesgo parcial de oráculo correlacionado en
   `DoorConfigTest`).
-- Pendiente de push, CI oficial/APK y validación física del usuario para
-  declarar cerrada la subfase.
+- **Cierre:** implementación y documentación publicadas, CI oficial y APK Debug
+  verificados por metadatos, y validación física confirmada por el usuario
+  (constancia 2026-12-22); **F6.5.1.2 cerrada**. Resto de F6.5 y F6.6–F6.12
+  pendientes.

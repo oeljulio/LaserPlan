@@ -1,10 +1,12 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
-> **ESTADO ACTUAL (actualizado 2026-12-21):** documento de planificación,
-> contratos y registro histórico. `main` =
-> `cec2521079df9207cc5fa0635b5a5b6bf85b07f5` (`docs: registrar evidencias CI
-> y APK de F6.5.1.1`; sincronizada con `origin/main`; implementación F6.5.1.1
-> en `bc46f4ddca1ccc664cbf8cffe0941d816b510899`). F0–F5.2.3 cerradas; F5.4
+> **ESTADO ACTUAL (actualizado 2026-12-22):** documento de planificación,
+> contratos y registro histórico. Base verificada antes del commit documental de
+> v1.1: `main` = `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (`docs: añadir
+> auditoría y arquitectura BIM v1 [skip ci]`; sincronizada con `origin/main`;
+> implementación BIM v1 `6d7014c`, F6.5.1.2 `b7d7526` con documental
+> `69ee2bf` e implementación F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899`
+> con documental `cec2521`). F0–F5.2.3 cerradas; F5.4
 > aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
 > F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
 > validadas físicamente por el usuario;
@@ -16,14 +18,18 @@
 > (cerrada); F6.5.1.1 completada y cerrada**: publicada en `main`
 > (`bc46f4d`), verificada por CI oficial (run `50859480057`, artefacto
 > `LaserPlan-debug` ID `17463114597`) y validada físicamente por el usuario;
-> **F6.5.1.2 comprometida localmente** sobre `main` (`cec2521`) en `b7d7526`
-> y auditada como APTO para publicar con observaciones menores no bloqueantes,
-> pendiente de push, CI oficial/APK y validación física; F6.5–F6.12 pendientes
-> según dependencias.
+> **F6.5.1.2 completada y cerrada**: implementación publicada en `main`
+> (`b7d7526`), documental `69ee2bf`, auditada APTO por Nemotron con
+> observaciones menores no bloqueantes, verificada por CI oficial (run
+> `50915316938`, artefacto `LaserPlan-debug` ID `17488655167`) y validada
+> físicamente por el usuario (constancia registrada 2026-12-22). F6.5 no
+> cerrada; resto de F6.5 y F6.6–F6.12 pendientes según dependencias.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
-> aprobado con T1–T7 en §8 (Etapa A)** y el desarrollo de F6.5.1.2 en §9.
-> Detalle y evidencias en `docs/PROJECT_STATUS.md`.
+> aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.
+> **Propuesta BIM v1.1** (solo documentación, sin implementación) en
+> `docs/BIM_ARCHITECTURE_V1.md`. Detalle y evidencias en
+> `docs/PROJECT_STATUS.md`.
 > Este documento no autoriza por sí mismo cambios de código, dependencias,
 > commits, push, tags ni releases.
 >
@@ -822,7 +828,7 @@ una mano.
 > secciones anteriores o en el historial de `PROJECT_STATUS.md` se conservan
 > como registro y equivalen a F6.1.
 >
-> **Estado (actualizado 2026-12-21):** F6.0 completada y cerrada
+> **Estado (actualizado 2026-12-22):** F6.0 completada y cerrada
 > (documentación integrada en `8f4d7f5`); **F6.1 y F6.2 completadas,
 > publicadas en `main`, verificadas por CI oficial y validadas físicamente por
 > el usuario**; **F6.3 completada, publicada en `main` (`28f6442`), verificada
@@ -831,16 +837,21 @@ una mano.
 > Debug verificado y validada físicamente por el usuario (cerrada); F6.5.1.1
 > completada y cerrada**: publicada en `main` (`bc46f4d`), verificada por CI
 > oficial (run `50859480057`, APK `LaserPlan-debug` ID `17463114597`) y
-> validada físicamente por el usuario; **F6.5.1.2 comprometida localmente**
-> (`b7d7526`, puertas batientes configurables, esquema v5) y auditada APTO con
-> observaciones menores no bloqueantes, pendiente de push, CI oficial/APK y
-> validación física; F6.5–F6.12 pendientes según
-> dependencias. **Especificación gráfica arquitectónica 2D** actualizada en
-> `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el diseño técnico de F6.5.1.1 en
-> §8 (T1–T7) y F6.5.1.2 en §9. `main` actual =
-> `cec2521079df9207cc5fa0635b5a5b6bf85b07f5` (documental; implementación
-> F6.5.1.1 `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente
-> en `docs/PROJECT_STATUS.md`. Las referencias a `raw-union-candidate`,
+> validada físicamente por el usuario; **F6.5.1.2 completada y cerrada**:
+> publicación en `main` (`b7d7526`, documental `69ee2bf`, puertas batientes
+> configurables, esquema v5), auditada APTO por Nemotron con observaciones
+> menores no bloqueantes, verificada por CI oficial (run `50915316938`, APK
+> `LaserPlan-debug` ID `17488655167`) y validada físicamente por el usuario
+> (constancia registrada 2026-12-22). F6.5 no cerrada; resto de F6.5 y
+> F6.6–F6.12 pendientes según dependencias. **Especificación gráfica
+> arquitectónica 2D** actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con
+> el diseño técnico de F6.5.1.1 en §8 (T1–T7) y F6.5.1.2 en §9. Base verificada
+> antes del commit documental v1.1: `main` =
+> `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (auditoría BIM v1; implementación
+> F6.5.1.2 `b7d7526`; implementación F6.5.1.1
+> `bc46f4ddca1ccc664cbf8cffe0941d816b510899`); evidencia vigente en
+> `docs/PROJECT_STATUS.md`; propuesta BIM v1.1 en
+> `docs/BIM_ARCHITECTURE_V1.md`. Las referencias a `raw-union-candidate`,
 > `f6.1-integration` y commits de la línea histórica corresponden a la línea ya
 > integrada en `main`. Base histórica auditada: código verificado en CI oficial
 > `50480854489` (commit `42fef1c`, APK `LaserPlan-debug` ID `17307570611`) y
@@ -1030,13 +1041,22 @@ una mano.
 > usuario confirmada; F6.5.1.1 cerrada.** El commit documental `cec2521` no está
 > probado por la ejecución CI de `bc46f4d`.
 
-#### F6.5.1.2 — Puertas batientes configurables (2026-12-21; auditoría APTO, pendiente de CI y validación física)
+#### F6.5.1.2 — Puertas batientes configurables (2026-12-21/22; cerrada y validada físicamente)
 
-> **Estado (2026-12-21):** comprometida localmente sobre `main` (`cec2521`) en
-> el commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sin push, merge, tag,
-> release, ramas ni worktrees nuevos. **Auditada como APTO para publicar con
-> observaciones menores no bloqueantes; pendiente de push, CI oficial/APK y
-> validación física del usuario; no cerrada.**
+> **Estado (2026-12-22):** **completada y cerrada**. Implementación publicada
+> en `main` en el commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sobre la
+> base `cec2521`; commit documental de auditoría
+> `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`; sin merge, tag, release, ramas ni
+> worktrees nuevos. Auditada como **APTO** para publicar con observaciones
+> menores no bloqueantes; verificada por CI oficial (run `50915316938`, job
+> `157170151331`, `success`; artefacto `LaserPlan-debug` ID `17488655167`,
+> 14.250.281 bytes, digest
+> `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`,
+> creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z; metadatos
+> verificados por API, sin descargar/descomprimir el APK en la actualización
+> documental v1.1) y **validada físicamente por el usuario** (constancia
+> registrada 2026-12-22). El commit documental `69ee2bf` también tiene CI verde
+> (run `50916402529`, job `157173823130`, artefacto ID `17488316178`).
 >
 > **Contrato aprobado e implementado:**
 > - `DoorConfig(hinge: DoorHinge {START, END}, swing: DoorSwing {LEFT, RIGHT})`
@@ -1060,7 +1080,7 @@ una mano.
 >   solo para puertas, strings localizados y rechazo atómico en capas
 >   bloqueadas.
 >
-> **Pruebas locales diagnósticas (NO evidencia oficial de CI):**
+> **Pruebas locales diagnósticas (histórico, no evidencia oficial de CI):**
 > `:geometry:test` **447/447**, `:app:testDebugUnitTest` **424/424**,
 > `:app:lintDebug` sin errores (11 advertencias preexistentes) y
 > `:app:assembleDebug` correcto (APK Debug local 15.569.813 bytes). Nuevas:
@@ -1083,6 +1103,10 @@ una mano.
 > divisiones/correderas de ventana, listado de puertas/ventanas, creación de
 > `PASSAGE` en UI y hit sobre hoja/arco quedan pendientes. Esquema v5 no
 > legible por builds anteriores.
+>
+> **Cierre:** publicación, CI oficial, APK Debug verificado por metadatos y
+> validación física confirmada (constancia 2026-12-22); **F6.5.1.2 cerrada**.
+> Resto de F6.5 y F6.6–F6.12 pendientes.
 
 #### F6.3 — Capas y materiales (cerrada y validada físicamente)
 
@@ -1399,7 +1423,7 @@ fuente de verdad.
 | **F6.2** | Niveles identificados, nivel activo y topología independiente por nivel; migración de proyectos sin niveles. | F6.1 | **Completada y cerrada.** Crear/editar/reordenar niveles con ID, elevación mm y altura; elementos asignados a un nivel; validación topológica por nivel y rechazo de referencias entre niveles incompatibles; filtrado de UI/hit/snap por nivel activo; migración v1→v2 (nivel por defecto) exacta; round-trip multinivel; señales verticales listas para futuro 3D sin implementarlo; CI oficial verde y validación física confirmada por el usuario. |
 | **F6.3** | Contratos de extensión de entidades, catálogo de capas y catálogo de materiales de alcance práctico. | F6.2 | **Completada, publicada en `main` (`28f6442`), CI oficial `50651701726` `success`, APK `17376643415` verificado y validada físicamente por el usuario (cerrada).** Capas con ID, nombre, visibilidad, bloqueo, color/grosor/impresión y persistencia v3; materiales con ID, nombre, categoría y representación; asignación transaccional; render/hit/edición/RAW_UNION/Undo-Redo respetan capa y material; migración v2→v3; contrato de extensión; JTS encapsulado; pruebas 374+380 y lint/assemble en CI. |
 | **F6.4** | Edición CAD profesional: selección múltiple, mover/copiar/girar/simetría y recortar/alargar/desfase; primitivas de dibujo avanzadas permanecen `PLANNED`. | F6.3 | **Completada, publicada en `main` (`16dbec5`), CI oficial `50679102587` `success`, APK `17387054014` verificado y validación física del usuario confirmada (cerrada).** Operaciones atómicas con validación y un paso de Undo/Redo; copiar genera IDs nuevos y conserva originales; transformar/recortar/alargar/desfase actualizan topología, huecos, habitaciones, cotas y derivados o rechazan sin cambios parciales; `RectangleElement` solo transformaciones representables; snap/hit/selección integrados; accesibilidad y pruebas de regresión (389+387 locales y CI oficial). |
-| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 comprometida localmente** (`b7d7526`; puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), auditada **APTO** con observaciones menores no bloqueantes, pendiente de push/CI/APK/validación física. **Resto de F6.5 sin iniciar.** Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
+| **F6.5** | Puertas y ventanas profesionales: tipificación, parámetros constructivos, símbolos de planta y recorte derivado de pared. | F6.3, F6.4 | **F6.5.1.1 completada y cerrada** (`main` documental `cec2521`, implementación `bc46f4d`, 2026-12-21, T1–T7; corregida tras auditoría NO APTO B-1/I-1/I-2), CI oficial `50859480057` `success`, APK `LaserPlan-debug` ID `17463114597` verificado y validación física del usuario confirmada. Incluye tokens/estilos dp/sp puros, recorte `WallCutGeometry` con caché/diagnósticos/fallback y frontera visible sin interfaces internas, validación D-H1 atómica y en carga, símbolos D-B1/D-V1, esquema v4 `frameDepthMm: Double?` con migración v3→v4 null para ventanas existentes, creación/edición de ventana con marco explícito válido (diálogo real probado), render/orden de dibujo/vacío/rejilla con fallback `NON_ZERO` e hit/selección recortados; cotas F4 y primitivas sin migrar. **F6.5.1.2 completada y cerrada** (`main` implementación `b7d7526`, documental `69ee2bf`; puertas batientes de una hoja con bisagra/giro configurables, `DoorConfig`, esquema v5 con migración v4→v5 y cadena v1→v5, controles accesibles en propiedades Completo, invariancia física en `reverseWall`/simetría y resto de transformaciones; pruebas locales 447+424), auditada **APTO** con observaciones menores no bloqueantes, CI oficial run `50915316938` `success`, APK `LaserPlan-debug` ID `17488655167` verificado por metadatos y validación física confirmada por el usuario (constancia 2026-12-22). **Resto de F6.5 sin iniciar; F6.5 no cerrada.** Criterios: Parámetros reales editables (ancho, alto, alféizar, marco/hoja, sentido/giro, etiqueta, material); validación contra geometría de pared/nivel; hueco interrumpe la superficie derivada y se dibuja símbolo profesional; split/reverse/move conservan posición física; listado de puertas/ventanas; migración de huecos existentes; persistencia y Undo/Redo; CI verde. |
 | **F6.6** | Pilares y columnas arquitectónicas. | F6.3, F6.4 | Pilares circulares y rectangulares con ID, nivel, posición, sección, rotación, base/altura o nivel superior, material y estado; creación con snapping, edición, movimiento y rotación; render/hit/propiedades; volumen y listado; persistencia, Undo/Redo y validaciones; datos suficientes para futuro 3D; RAW_UNION y topología intactos. |
 | **F6.7** | Suelos/losas arquitectónicos relacionados con habitaciones o contorno propio. | F6.2–F6.4 | Suelo creado desde habitación o polígono con nivel, contorno, espesor, elevación, tipo y material; área/perímetro/volumen derivados; si deriva de habitación, actualización o diagnóstico al cambiar esta; representación en planta; persistencia, listado y Undo/Redo; sin duplicar contorno ni dañar paredes/habitaciones. |
 | **F6.8** | Cubiertas arquitectónicas básicas con representación en planta. | F6.2–F6.4, F6.7 | Cubierta sobre contorno cerrado con nivel, geometría base, tipo (al menos plana y inclinada básica), pendiente, alero, espesor y material; proyección/áreas/superficies derivadas deterministas; símbolos de alero/cumbrera/pendiente; validación, persistencia, listado y Undo/Redo; sin implementar 3D ni modificar paredes/habitaciones. |

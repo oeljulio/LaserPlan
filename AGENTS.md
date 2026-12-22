@@ -669,11 +669,14 @@ compatible con AGP y Compose Compiler.
   60 FPS/p50/p90/p99 de frame time y % jank requiere dispositivo/emulador API 36
   de gama media, build Release con R8 y secuencia fija, y aún no se ha realizado.
 
-## Estado de fases reconocido (actualizado 2026-12-21)
-- **Estado vigente:** `main` = `cec2521079df9207cc5fa0635b5a5b6bf85b07f5`
-  (`docs: registrar evidencias CI y APK de F6.5.1.1`; sincronizada con
-  `origin/main` e implementación F6.5.1.1 en
-  `bc46f4ddca1ccc664cbf8cffe0941d816b510899`). F0–F5.2.3 cerradas; F5.4
+## Estado de fases reconocido (actualizado 2026-12-22)
+- **Estado vigente:** base verificada antes del commit documental de v1.1:
+  `main` = `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (`docs: añadir auditoría y
+  arquitectura BIM v1 [skip ci]`), sincronizada con `origin/main`; este documento
+  se actualiza en el commit documental posterior de v1.1, también con
+  `[skip ci]` (no probado por CI). La implementación de F6.5.1.2 es
+  `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y su commit documental de auditoría
+  `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. F0–F5.2.3 cerradas; F5.4
   aplazada hasta completar la aplicación; F6.0 completada y cerrada; F6.1 y
   F6.2 completadas, publicadas en `main`, verificadas por CI oficial y
   validadas físicamente por el usuario; **F6.3 completada, publicada en `main`,
@@ -685,15 +688,19 @@ compatible con AGP y Compose Compiler.
   **F6.5.1.1 completada y cerrada**: implementación publicada en `main`
   (`bc46f4d`), verificada por CI oficial (run `50859480057`, job
   `156977188611`, APK `LaserPlan-debug` ID `17463114597`) y validada
-  físicamente por el usuario; **F6.5.1.2 comprometida localmente en `b7d7526`
-  y auditada como APTO para publicar con observaciones menores no bloqueantes**
-  (puertas batientes de una hoja con bisagra y giro configurables, esquema
-  v5), pendiente de push, CI oficial/APK y validación física; F6.5–F6.12
-  pendientes según dependencias, con **especificación gráfica arquitectónica 2D
-  actualizada en `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`** (F6.5.1.1 §8 con
-  T1–T7 y F6.5.1.2 en §9); F6.5 no cerrada. No se reabren fases cerradas.
-  Evidencia CI oficial de F6.3:
-  run `50651701726` (`success`, commit
+  físicamente por el usuario; **F6.5.1.2 completada y cerrada**: implementación
+  publicada en `main` (`b7d7526`, puertas batientes de una hoja con bisagra y
+  giro configurables, esquema v5), commit documental `69ee2bf`, auditada como
+  APTO por Nemotron con observaciones menores no bloqueantes, verificada por CI
+  oficial (run `50915316938`, job `157170151331`, APK `LaserPlan-debug` ID
+  `17488655167`) y validada físicamente por el usuario (constancia registrada
+  2026-12-22). F6.5 no cerrada; resto de F6.5 y F6.6–F6.12 pendientes según
+  dependencias, con **especificación gráfica arquitectónica 2D actualizada en
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`** (F6.5.1.1 §8 con T1–T7 y F6.5.1.2 en
+  §9) y **propuesta de arquitectura BIM v1.1 en
+  `docs/BIM_ARCHITECTURE_V1.md`** (solo documentación, sin implementación ni
+  aprobación de fases). No se reabren fases cerradas. Evidencia CI oficial de
+  F6.3: run `50651701726` (`success`, commit
   `28f644220f6006528fc98fdeab3a96778cded4f2`); detalle de ZIP, SHA-256 y
   expiración en `docs/PROJECT_STATUS.md`. Las secciones fechadas y las
   referencias a `raw-union-candidate`, `f1-f2-candidate` o
@@ -876,18 +883,20 @@ compatible con AGP y Compose Compiler.
   publicada en `main`, verificada por CI oficial y validada físicamente por el
   usuario (cerrada); F6.4 completada, publicada en `main` (`16dbec5`),
   verificada por CI oficial, APK Debug verificado y validada físicamente por
-  el usuario (cerrada); F6.5–F6.12 pendientes de implementación según
-  dependencias; especificación gráfica arquitectónica 2D actualizada
+  el usuario (cerrada); resto de F6.5 y F6.6–F6.12 pendientes de implementación
+  según dependencias; especificación gráfica arquitectónica 2D actualizada
   (`docs/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el diseño técnico de F6.5.1.1
   en §8 (T1–T7) y el desarrollo de F6.5.1.2 en §9; **F6.5.1.1 completada y
   cerrada** (publicada en `main` `bc46f4d`, CI oficial run `50859480057`, APK
   `LaserPlan-debug` ID `17463114597` y validación física del usuario);
-  **F6.5.1.2 comprometida localmente** (`b7d7526`, sobre `cec2521`) y auditada
-  como APTO para publicar con observaciones menores no bloqueantes, pendiente
-  de push, CI oficial/APK y validación física; resto de F6.5 sin iniciar**.
+  **F6.5.1.2 completada y cerrada** (publicada en `main` `b7d7526`, commit
+  documental `69ee2bf`, auditada APTO por Nemotron, CI oficial run
+  `50915316938`, APK `LaserPlan-debug` ID `17488655167` y validación física
+  confirmada por el usuario); resto de F6.5 y F6.6–F6.12 sin iniciar**.
   Las referencias históricas a «F6» como persistencia local equivalen a **F6.1**.
   Evidencia vigente en `docs/PROJECT_STATUS.md`; fases, contratos y aceptación
-  en `docs/PLAN_EDITOR_2D.md` §F6.
+  en `docs/PLAN_EDITOR_2D.md` §F6; propuesta BIM v1.1 (sin implementar) en
+  `docs/BIM_ARCHITECTURE_V1.md`.
 
 ## Programa F6 — evolución CAD arquitectónica (decisión permanente, 2026-12-19)
 
@@ -1331,11 +1340,11 @@ compatible con AGP y Compose Compiler.
   commit `bc46f4ddca1ccc664cbf8cffe0941d816b510899` (`feat(huecos): implementar
   F6.5.1.1 recorte derivado, marcos y estilos gráficos`), con correcciones
   B-1/I-1/I-2 y seguimientos aplicados antes de publicar; el commit documental
-  `cec2521` registra evidencias CI/APK y es el `main` vigente. Sin merge, tag,
-  release, ramas ni worktrees nuevos. Verificada en CI oficial (run
-  `50859480057`, job `156977188611`, `success`, APK `LaserPlan-debug` ID
-  `17463114597` verificado) y **validada físicamente por el usuario**; F6.5.1.1
-  cerrada.
+  `cec2521` registró las evidencias CI/APK en `main` (la línea continuó después
+  con `b7d7526`, `69ee2bf` y `6d7014c`). Sin merge, tag, release, ramas ni
+  worktrees nuevos. Verificada en CI oficial (run `50859480057`, job
+  `156977188611`, `success`, APK `LaserPlan-debug` ID `17463114597` verificado)
+  y **validada físicamente por el usuario**; F6.5.1.1 cerrada.
 - **T1/T5 — tokens y estilos:** paquete puro `:app/editor/graphics`
   (`ScreenMetrics` con saneado de densidad/fontScale a 1.0, `GraphicsRole`,
   `GraphicsPalette`, `GraphicsTokens`, `GraphicStyleResolver`,
@@ -1440,16 +1449,25 @@ compatible con AGP y Compose Compiler.
   4 assets `assets/third_party/` presentes. El commit documental posterior que
   registra esta evidencia no está probado por esta ejecución CI.
 - **Cierre:** validación física del usuario confirmada; **F6.5.1.1 cerrada**.
-  Resto de F6.5 pendiente; F6.5.1.2 se aborda como subfase siguiente. El commit
-  documental posterior `cec2521` no está probado por la ejecución CI de
-  `bc46f4d`.
+  Resto de F6.5 pendiente; F6.5.1.2 se abordó como subfase siguiente y quedó
+  cerrada (ver sección siguiente). El commit documental posterior `cec2521` no
+  está probado por la ejecución CI de `bc46f4d`.
 
-## Implementación local de F6.5.1.2 — Puertas batientes configurables (2026-12-21; auditoría APTO, pendiente de CI y validación física)
-- **Estado:** comprometida localmente sobre `main` (`cec2521`) en el commit
-  `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sin push, merge, tag, release,
-  ramas ni worktrees nuevos. **Auditada como APTO para publicar con
-  observaciones menores no bloqueantes; pendiente de push, CI oficial/APK y
-  validación física del usuario; F6.5.1.2 no se declara cerrada.**
+## Implementación y publicación de F6.5.1.2 — Puertas batientes configurables (2026-12-21/22; cerrada y validada físicamente)
+- **Estado:** **completada y cerrada**. Implementación publicada en `main` en el
+  commit `b7d75260e0bb8586e6f5c51a72dd5587cfdad497`, sobre la base `cec2521`;
+  commit documental de auditoría `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`. Sin
+  merge, tag, release, ramas ni worktrees nuevos. Auditada como **APTO** para
+  publicar con observaciones menores no bloqueantes; verificada por CI oficial
+  (run `50915316938`, job `157170151331`, `success`; artefacto
+  `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes, digest
+  `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`,
+  creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z; metadatos de
+  artefacto verificados por API, sin descargar/descomprimir el APK en la
+  actualización documental) y **validada físicamente por el usuario**
+  (constancia registrada 2026-12-22). El commit documental de auditoría `69ee2bf`
+  también tiene CI verde (run `50916402529`, job `157173823130`, artefacto
+  `LaserPlan-debug` ID `17488316178`).
 - **Modelo y contrato:** `DoorConfig(hinge: DoorHinge {START, END}, swing:
   DoorSwing {LEFT, RIGHT})` en `WallOpeningElement`; obligatorio en `DOOR` y
   prohibido (`null`) en `WINDOW`/`PASSAGE`. `DoorConfig.DEFAULT = START/LEFT`
@@ -1475,7 +1493,7 @@ compatible con AGP y Compose Compiler.
   localizados; propiedades Completo con controles accesibles (`Role.RadioButton`,
   48 dp, descripción y estado seleccionado) exclusivamente para puertas; textos
   en `strings.xml`; capas bloqueadas rechazan el cambio atómicamente.
-- **Pruebas locales diagnósticas (NO evidencia oficial de CI):** `:geometry:test`
+- **Pruebas locales diagnósticas (histórico, no evidencia oficial):** `:geometry:test`
   **447/447**, `:app:testDebugUnitTest` **424/424**, `:app:lintDebug` sin
   errores (11 advertencias preexistentes) y `:app:assembleDebug` correcto con
   APK Debug local (15.569.813 bytes). Nuevas: `DoorConfigTest` (9),
@@ -1484,6 +1502,7 @@ compatible con AGP y Compose Compiler.
   horizontal/vertical/diagonal, invariancia física en `reverseWall` y simetría,
   transformaciones, validación/rechazo atómico, capas bloqueadas, round-trip
   v5, migraciones v1→v5, Undo/Redo, persistencia y UI Compose/Robolectric.
+  La evidencia oficial es la CI de `b7d7526` (run `50915316938`).
 - **Auditoría independiente (Nemotron 3.5 Super VL 120B, solo lectura):**
   dictamen final **APTO para publicar**, sin bloqueantes ni importantes; los
   hallazgos importantes propuestos (capa bloqueada en casos de uso,
@@ -1502,8 +1521,23 @@ compatible con AGP y Compose Compiler.
   creación de `PASSAGE` en UI y ampliación de hit a hoja/arco quedan fuera.
   El esquema v5 no es legible por builds anteriores (avance de esquema
   documentado). Sin dependencias ni módulos nuevos.
+- **Cierre:** validación física confirmada por el usuario (constancia registrada
+  2026-12-22), CI oficial y artefacto APK Debug verificados por metadatos;
+  **F6.5.1.2 cerrada**. Resto de F6.5 y F6.6–F6.12 pendientes.
+
+## Arquitectura BIM v1.1 — propuesta documental (2026-12-22)
+- `docs/BIM_ARCHITECTURE_V1.md` (revisión v1.1) es una **propuesta de auditoría
+  y arquitectura**, no una implementación ni una autorización de fase. Define
+  modelo espacial único, vistas 2D/3D bidireccionales, relaciones BIM,
+  componentes paramétricos declarativos, transacciones, geometría constructiva,
+  persistencia v6/migraciones, tecnologías candidatas, riesgos, fases BIM-0…8 y
+  decisiones pendientes D1–D12. Sin cambios de código, dependencias, módulos,
+  configuración ni workflows. Revisión independiente Nemotron 3.5 Super VL 120B:
+  ver §11 del documento. La decisión D2 (relación con F6.6–F6.12) y el resto de
+  decisiones de la tabla §8 siguen pendientes de aprobación expresa.
 
 ## Documentación de continuidad
 - AGENTS.md: arquitectura, restricciones y decisiones permanentes.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
+- docs/BIM_ARCHITECTURE_V1.md: propuesta de arquitectura BIM v1.1 (sin implementar).
 Actualizar ambos cuando corresponda.

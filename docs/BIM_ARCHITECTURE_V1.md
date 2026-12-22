@@ -1,11 +1,14 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (propuesta)
+# LaserPlan — Auditoría y arquitectura BIM v1 (propuesta, revisión v1.1)
 
 > **Estado:** documento de auditoría y diseño, **sin implementación**.
+> **Revisión v1.1:** 2026-12-22. Sustituye en lo corregido a la revisión v1
+> (publicada en `main` en `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`).
 > Fecha de trabajo: 2026-12-22.
-> Alcance: exclusivamente auditoría de solo lectura y diseño arquitectónico.
-> No modifica código, configuración, dependencias, esquema de datos ni documentos
-> existentes; no crea ramas, commits, tags ni releases; no compila ni ejecuta
-> pruebas.
+> Alcance: exclusivamente documentación (auditoría, diseño y alineación de
+> documentos de continuidad). No modifica código, configuración, dependencias,
+> esquema de datos ni workflows; no compila ni ejecuta pruebas ni genera APK.
+> La publicación de esta revisión usa un commit documental con `[skip ci]` para
+> no disparar el workflow de CI.
 >
 > **Separación de niveles de evidencia:** los hechos de este documento se han
 > obtenido de `AGENTS.md`, `docs/*.md`, el árbol de trabajo, Git, GitHub Actions
@@ -13,6 +16,43 @@
 > etiquetan como tales. Las referencias a tecnologías externas son consultas
 > preliminares y **no** constituyen verificación de compatibilidad con este
 > proyecto.
+
+---
+
+## 0.1 Cambios de la revisión v1.1 respecto a v1
+
+Esta revisión corrige el estado documental y las contradicciones detectadas en
+v1 tras la publicación de F6.5.1.2 y su validación física:
+
+1. **Estado real de `main`, CI y F6.5.1.2:** se actualiza la línea base a
+   `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (v1 publicada con `[skip ci]`,
+   sin workflow asociado). Se registra F6.5.1.2 como implementación publicada
+   (`b7d75260e0bb8586e6f5c51a72dd5587cfdad497`), commit documental de auditoría
+   `69ee2bf`, CI oficial `50915316938` `success` (job `157170151331`, artefacto
+   `LaserPlan-debug` ID `17488655167`) y **validación física confirmada por el
+   usuario** (constancia registrada el 2026-12-22). Se elimina la afirmación de
+   v1 «no consta validación física» y la consideración de F6.5.1.2 como
+   pendiente.
+2. **Documentos de continuidad alineados:** `AGENTS.md`,
+   `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
+   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` dejan de describir F6.5.1.2 como local
+   o pendiente y registran publicación, CI/APK y validación física. La tarea
+   **D12** de v1 queda resuelta en su parte documental; la deuda de KDoc en
+   código (`PlanDocumentDto` «esquema 4» y `PlanCodec.encode` «esquema v3»)
+   permanece como deuda preexistente de código porque esta revisión es solo
+   documental.
+3. **Decisión D2 acotada:** con F6.5.1.2 cerrada, D2 se refiere únicamente a
+   F6.6–F6.12 (no a «cerrar administrativamente» una subfase ya cerrada).
+4. **Duda abierta resuelta:** la validación física/cierre de F6.5.1.2 deja de
+   ser duda abierta (se renumera la lista de §9).
+5. **Evidencia y revisión independiente:** se añade la revisión v1.1 de
+   Nemotron 3.5 Super VL 120B en §11, se actualiza la trazabilidad Git/CI de
+   §10.2 y se documenta en §10.4 el alcance de las modificaciones documentales.
+6. **Contradicciones de v1 conservadas como registro histórico:** la
+   discrepancia entre documentación y Git/CI detectada en v1 era real en su
+   fecha (`main` estaba en `69ee2bf` y la documentación seguía en `cec2521`);
+   se deja constancia de ella en §2.1 como antecedente corregido, sin ocultar
+   qué decía la documentación anterior.
 
 ---
 
@@ -84,9 +124,13 @@ Inspección realizada (solo lectura):
 - Git: rama, `HEAD`, estado, remoto, worktrees, stash y commits.
 - GitHub Actions: estado de las ejecuciones recientes y artefactos asociados.
 
-**No se ha hecho:** compilar, ejecutar tests, repetir CI, validar en dispositivo,
-modificar archivos existentes, crear ramas/commits/push, ni verificar
-experimentalmente tecnologías externas.
+**No se ha hecho en esta revisión:** compilar, ejecutar tests, repetir CI,
+generar APK, validar en dispositivo, modificar código/dependencias/configuración/
+workflows, ni verificar experimentalmente tecnologías externas. Las únicas
+verificaciones externas fueron consultas de solo lectura a Git/GitHub Actions y
+la confirmación de validación física proporcionada por el usuario. La
+publicación documental de v1 y v1.1 se realizó mediante commits con
+`[skip ci]`, sin ejecución de workflow.
 
 ### 1.1 Encaje con la documentación existente
 
@@ -108,53 +152,58 @@ vigentes y no reabre fases cerradas:
   RAW_UNION, acotación F4, niveles F6.2, capas/materiales F6.3, edición F6.4 y
   huecos F6.5.1.x se mantienen como contratos heredados; esta propuesta indica
   cómo evolucionarlos, no los sustituye de facto.
-- Las discrepancias documentales detectadas en §2.1 se registran como hallazgo;
-  no se corrigen aquí porque esta tarea prohíbe modificar documentos existentes
-  (se propone tarea separada D12).
+- En v1 las discrepancias documentales detectadas en §2.1 se registraron sin
+  corregirlas porque aquella tarea prohibía modificar documentos existentes.
+  En v1.1 se alinean los documentos de continuidad (`AGENTS.md`,
+  `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
+  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el estado real de F6.5.1.2 y de
+  `main`; la deuda de KDoc en código no se toca (solo documentación).
 
 ---
 
 ## 2. Auditoría del estado real
 
-### 2.1 Git, CI y discrepancias documentales
+### 2.1 Git, CI y estado documental (revisión v1.1)
 
-Hechos comprobados en la fecha de auditoría:
+Hechos comprobados al preparar esta revisión (2026-12-22), antes del commit
+documental de v1.1:
 
-| Aspecto | Estado real comprobado | Documentación existente |
-|---|---|---|
-| Rama actual | `main`, árbol de trabajo limpio | — |
-| `HEAD` local | `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` (`docs: registrar auditoría APTO de F6.5.1.2`) | `AGENTS.md` y `PROJECT_STATUS.md` indican `main = cec2521…` |
-| `origin/main` | También `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` | Se describe F6.5.1.2 como «pendiente de push» |
-| Seguimiento de rama | `main` local no tiene upstream configurado | — |
-| Commits recientes | `69ee2bf` (docs) → `b7d7526` (F6.5.1.2) → `cec2521` → `bc46f4d` (F6.5.1.1) | — |
-| CI oficial reciente | Run `50915316938` (commit `b7d7526`) `success`, 2026-12-21; run `50916402529` (commit `69ee2bf`) `success`; artifacts `LaserPlan-debug` IDs `17488655167` y `17488316178` | `PROJECT_STATUS.md` mantiene como «evidencia oficial vigente» F6.5.1.1 (run `50859480057`) y F6.5.1.2 como pendiente de CI |
-| Validación física F6.5.1.2 | No consta evidencia en el repositorio ni en la documentación consultada | Documentada como pendiente |
-| Worktrees | Existen tres worktrees históricos en `/tmp/opencode` (`f1-f2-candidate`, `f6.1-integration`, `raw-union-candidate`), además de `main` | — |
-| Stash | `stash@{0}`: WIP preservado desde `main` antes de F6.2 | — |
+| Aspecto | Estado real comprobado en v1.1 |
+|---|---|
+| Rama actual | `main`, árbol de trabajo limpio |
+| `HEAD` local / `origin/main` | Ambos en `6d7014ca04a89e6f2952cc2c79939b8b70f250a5` (`docs: añadir auditoría y arquitectura BIM v1 [skip ci]`) |
+| Seguimiento de rama | `main` local continúa sin upstream configurado; el push se hace explícitamente a `origin main` |
+| Commits recientes | `6d7014c` (BIM v1, docs) → `69ee2bf` (docs auditoría F6.5.1.2) → `b7d7526` (F6.5.1.2) → `cec2521` (docs F6.5.1.1) → `bc46f4d` (F6.5.1.1) |
+| Publicación BIM v1 | `6d7014c` publicado en `origin/main` con `[skip ci]`; verificado `total_count = 0` de runs para ese SHA (no se inició workflow ni se generó APK) |
+| F6.5.1.2 | Implementación `b7d75260e0bb8586e6f5c51a72dd5587cfdad497` y commit documental `69ee2bf52af0a3dc8e4eacc56990e10447cfc655` publicados en `origin/main`; auditoría Nemotron **APTO** con observaciones menores no bloqueantes |
+| CI oficial F6.5.1.2 | Run `50916402529` (docs `69ee2bf`) `success`, job `157173823130`, artefacto `LaserPlan-debug` ID `17488316178`; run `50915316938` (implementación `b7d7526`) `success`, job `157170151331`, artefacto `LaserPlan-debug` ID `17488655167` (14.250.281 bytes, digest `sha256:4ec4624b…`, creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z). No se descargó ni descomprimió el APK en esta revisión |
+| Validación física F6.5.1.2 | **Confirmada por el usuario** (constancia registrada el 2026-12-22). No es una verificación técnica independiente de esta auditoría |
+| Estado F6.5.1.2 | **Cerrada** (publicación, CI oficial, APK Debug y validación física confirmados). F6.5 en conjunto **no** está cerrada; resto de F6.5 y F6.6–F6.12 pendientes |
+| Worktrees / stash | Tres worktrees históricos en `/tmp/opencode` (`f1-f2-candidate`, `f6.1-integration`, `raw-union-candidate`) y `stash@{0}`; sin tocar |
 
-**Consecuencias para esta auditoría:**
+**Antecedente de la discrepancia detectada en v1 (histórica, ya corregida):**
 
-- El estado real de código y remoto está **un commit por delante** de la
-  descripción de `AGENTS.md`/`PROJECT_STATUS.md`. La evidencia CI de F6.5.1.2
-  existe en GitHub Actions, pero **no está registrada** en `docs/PROJECT_STATUS.md`
-  ni consta validación física.
-- Este documento **no corrige** esos documentos por instrucción expresa; se
-  recomienda una tarea documental separada tras aprobar la hoja de ruta.
-- No se han tocado los worktrees ni el stash existentes.
+- Cuando se redactó v1, `HEAD` y `origin/main` estaban en `69ee2bf` mientras
+  `AGENTS.md`/`docs/PROJECT_STATUS.md` seguían indicando `main = cec2521` y
+  describían F6.5.1.2 como pendiente de push/CI/validación física; la evidencia
+  CI de F6.5.1.2 y el push ya existían. Además, en aquel momento no constaba
+  validación física en la documentación.
+- En v1.1 los cuatro documentos de continuidad/spec afectados se alinean con el
+  estado real y la validación física confirmada por el usuario. La discrepancia
+  de v1 queda registrada como antecedente; no se mantiene como estado vigente.
 
-Otras discrepancias código/documentación detectadas (menores):
+Deuda documental de código que permanece (no se toca por alcance documental):
 
 - `PlanDocumentDto` documenta «versión de esquema 4» aunque
   `PlanPersistence.CURRENT_SCHEMA_VERSION = 5`.
 - `PlanPersistence.encode` tiene KDoc obsoleto «esquema v3» (ya anotado en
   `AGENTS.md` como deuda menor).
 - La documentación de F6.1 afirma que no se persisten derivados; sin embargo
-  `RoomDto` incluye `outline` (contorno derivado) y `PlanDtoMapper.fromDto` lo
-  carga desde el DTO y luego `FloorPlan.validatePlan` comprueba que coincide con
-  el trazado derivado. `WallElement.axis` y `WallOpeningElement.placement`
-  también viven en el dominio como representación derivada validada.
-- `AGENTS.md` mantiene referencias históricas coherentes con el estado de F6,
-  pero su bloque «Estado vigente» está desactualizado respecto a Git/CI.
+  `RoomDto` incluye `outline` (contorno derivado), cargado por
+  `PlanDtoMapper.fromDto` y validado por `FloorPlan.validatePlan` contra el
+  trazado derivado. `WallElement.axis` y `WallOpeningElement.placement` también
+  viven en el dominio como representación derivada validada.
+- No se han tocado los worktrees ni el stash existentes.
 
 ### 2.2 Arquitectura real del código
 
@@ -1054,12 +1103,12 @@ ellos. Si se aprueba BIM v1 con modelo espacial, implementar antes F6.6–F6.9 e
 el modelo 2D supondría construir dos veces esos elementos y dos migraciones
 grandes. Opciones:
 
-- **Opción recomendada:** cerrar administrativamente F6.5.1.2 (registrar CI,
-  validación física y corregir estado documental en una tarea separada), **no
-  iniciar nuevas entidades 2D de F6.6–F6.9 en el modelo legado**, y absorber sus
-  capacidades en las fases BIM (suelos, pilares, cubiertas, escaleras). F6.10–
-  F6.12 se re-planifican sobre el modelo espacial. Esto exige aprobación
-  explícita para modificar la hoja de ruta F6 sin reabrir fases cerradas.
+- **Opción recomendada:** con **F6.5.1.2 ya cerrada** (publicada, CI oficial
+  verde y validación física confirmada), **no iniciar nuevas entidades 2D de
+  F6.6–F6.9 en el modelo legado** y absorber sus capacidades en las fases BIM
+  (suelos, pilares, cubiertas, escaleras). F6.10–F6.12 se re-planifican sobre
+  el modelo espacial. Esto exige aprobación explícita para modificar la hoja de
+  ruta F6 sin reabrir fases cerradas.
 - **Opción conservadora:** completar F6.6–F6.12 en el modelo actual y migrar
   después. Menor cambio de hoja de ruta a corto plazo, pero mayor coste total,
   doble implementación y esquema v5/v6 con más entidades a migrar.
@@ -1111,7 +1160,7 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 | Falta de datos para 3D fiel (alféizar, altura de espacio) | Alta/Medio | Modelar ausencia explícita (`UNSET`) con diagnóstico; no inventar valores; permitir completar al usuario; 2D sigue funcionando |
 | Acoplamiento/regresión de UI monolítica | Alta/Medio | Extracción gradual de políticas puras, escenas y sesión; pruebas de paridad; no reescribir toda la UI de golpe sin red de seguridad |
 | Dependencia nativa con problemas de licencia/tamaño/AGP/R8 | Media/Medio | Mantener núcleo sin dependencias; spike previo; actualizar `THIRD_PARTY_NOTICES`/assets; verificar ABI/R8/CI/tamaño de APK antes de adoptar |
-| Conflicto con el programa F6 y trabajo duplicado | Alta/Medio | Decisión explícita D2 antes de nuevas entidades; F6.5.1.2 solo cierre documental; re-planificar F6.6–F6.12 con aprobación |
+| Conflicto con el programa F6 y trabajo duplicado | Alta/Medio | Decisión explícita D2 antes de nuevas entidades; F6.5.1.2 ya cerrada y documentada; re-planificar F6.6–F6.12 con aprobación |
 | Deriva documental (como la detectada) | Alta/Bajo-Medio | Tareas de cierre con evidencia Git/CI/validación; no declarar fases cerradas sin registro; este documento no modifica el estado oficial |
 | Coordenadas grandes/float y dispositivos GL diversos | Media/Medio | Cálculo en Double; origen local; mitigaciones shader; matriz de dispositivos; fallback si GL no cumple requisitos; medir en API 26+ representativos |
 
@@ -1158,7 +1207,7 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 | ID | Decisión | Recomendación | Alternativa / impacto |
 |---|---|---|---|
 | **D1** | Sustituir el núcleo 2D por un modelo espacial paramétrico como fuente de verdad, reutilizando algoritmos 2D | Aprobar BIM v1 tal como se describe | Evolución incremental de `GeometryModel`: menor cambio inicial, pero arrastra deuda y acoplamiento a 3D |
-| **D2** | Relación con F6.6–F6.12: pausar/absorber nuevas entidades 2D en BIM o completar F6 antes de migrar | Cerrar F6.5.1.2 administrativamente y absorber F6.6–F6.9 en BIM-5; re-planificar F6.10–F6.12 | Completar F6 primero: más coste total y doble implementación; requiere actualización de hoja de ruta en cualquier caso |
+| **D2** | Relación con F6.6–F6.12: pausar/absorber nuevas entidades 2D en BIM o completar F6 antes de migrar | Con F6.5.1.2 ya cerrada, absorber F6.6–F6.9 en BIM-5; re-planificar F6.10–F6.12 | Completar F6 primero: más coste total y doble implementación; requiere actualización de hoja de ruta en cualquier caso |
 | **D3** | Formato de persistencia y política de migración | Continuar `laserplan-plan` v6; migrar en memoria, backup del original y no sobrescribir hasta guardado explícito; decidir tratamiento de autosave | Formato nuevo `laserplan-bim` v1; más limpio pero duplica detección/formato. Autosave tras abrir migrado debe definirse |
 | **D4** | Posición vertical de huecos migrados | Rango 3D = `[sill, sill + heightMm]`. Puertas/pasos: `sill=0` (semántica actual de suelo). Ventanas legacy: `UNSET` explícito, sin sólido/recorte 3D válido y con diagnóstico `OPENING_VERTICAL_UNSET` hasta que el usuario defina el alféizar (2D sigue mostrando su símbolo) | Asignar un valor por defecto (p. ej. 900 mm) inventa una medida no contenida en el modelo; exigir entrada al migrar bloquea la apertura |
 | **D5** | Altura/volumen de espacios migrados | `Space.verticalExtent` derivado por defecto de la altura del nivel (`LevelHeight`, sin persistir un número nuevo) y editable como `Unconnected(heightMm)` (o futura referencia a forjado/cubierta); el volumen se deriva del rango resultante | Fijar una altura constante en migración: valor artificial. Dejar sin volumen hasta definir: 2D funciona, 3D más pobre |
@@ -1168,7 +1217,7 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
 | **D9** | Módulos Gradle | Mantener `:geometry` + `:app` con paquetes por subsistema | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
 | **D10** | Refactor de sesión/UI y concurrencia | Aprobar sustituir `EditorViewModel`/`EditorScreen` por sesión + vistas + escenas, y pasar historial a change-sets/deltas y derivación asíncrona | Ampliar los monolitos actuales: menor trabajo inmediato, riesgo alto de deuda y bloqueo 3D |
 | **D11** | Alcance geométrico 3D v1 | Muros verticales, huecos, espacios, losas, pilares, cubiertas/escaleras básicas, componentes receta; sin muros inclinados/curvos, malla libre, B-rep general ni IFC | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer |
-| **D12** | Cierre documental de F6.5.1.2 y correcciones de estado | Tarea separada y autorizada para registrar CI/APK reales, validación física si existe, actualizar `AGENTS.md`/`PROJECT_STATUS.md` y KDoc obsoletos | No hacerlo perpetúa discrepancias como la detectada |
+| **D12** | Cierre documental de F6.5.1.2 y correcciones de estado (**resuelta en documentación en v1.1**) | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. Queda pendiente, si se autoriza código, corregir KDoc de `PlanDocumentDto`/`PlanCodec.encode` | La deuda de KDoc en código no se toca en esta tarea documental |
 
 ---
 
@@ -1195,10 +1244,13 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
    huecos, marcos, cubiertas) y su documentación antes de listados/exportación.
 8. **Alcance exacto de F6.10–F6.12** tras BIM: qué exportaciones 3D/IFC quedan
    fuera y cómo se documentan las limitaciones.
-9. **Validación física de F6.5.1.2** y estado real de su cierre; no consta en el
-   repositorio.
-10. **Objetivo de dispositivos y rendimiento** para considerar aceptable la vista
-    3D (gama media API 36, Release/R8) y si F5.4 se absorbe en BIM-8.
+9. **Objetivo de dispositivos y rendimiento** para considerar aceptable la vista
+   3D (gama media API 36, Release/R8) y si F5.4 se absorbe en BIM-8.
+
+> **Duda resuelta en v1.1:** la validación física y el cierre de F6.5.1.2 ya no
+> son duda abierta: fueron confirmados por el usuario (constancia 2026-12-22) y
+> registrados con su evidencia CI/APK en §2.1 y en los documentos de
+> continuidad.
 
 ---
 
@@ -1240,26 +1292,34 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   `EditorViewModelTest.kt`, `ProjectRepositoryTest.kt`,
   `EditorF6512Test.kt`, `EditorF6512UiTest.kt`, etc.
 
-### 10.2 Evidencia Git/CI comprobada
+### 10.2 Evidencia Git/CI comprobada (v1.1)
 
-- `git status`: `On branch main`, working tree limpio.
-- `git log`: `69ee2bf` → `b7d7526` → `cec2521` → `bc46f4d` → `91f179f` →
-  `16dbec5`.
+- `git status` al inicio de v1.1: `On branch main`, working tree limpio.
+- `git log`: `6d7014c` (BIM v1, docs, `[skip ci]`) → `69ee2bf` (docs auditoría
+  APTO F6.5.1.2) → `b7d7526` (F6.5.1.2) → `cec2521` (docs F6.5.1.1) →
+  `bc46f4d` (F6.5.1.1) → `91f179f` → `16dbec5`.
 - `git rev-parse HEAD origin/main`: ambos
-  `69ee2bf52af0a3dc8e4eacc56990e10447cfc655`.
-- `git ls-remote --heads origin`: `main` en `69ee2bf…`; también ramas remotas
+  `6d7014ca04a89e6f2952cc2c79939b8b70f250a5`.
+- `git ls-remote --heads origin`: `main` en `6d7014c…`; también ramas remotas
   históricas `f1-f2-candidate` y `raw-union-candidate`.
 - `git worktree list`: `main` + tres worktrees en `/tmp/opencode`.
 - `git stash list`: un stash WIP preservado.
-- GitHub Actions (consulta `gh run list` / `gh run view`):
-  - run `50915316938`: commit `b7d7526…`, conclusión `success`, job
-    `157170151331` `success`; artifact `LaserPlan-debug` ID `17488655167`,
-    14.250.281 bytes.
-  - run `50916402529`: commit `69ee2bf…`, conclusión `success`, job
-    `157173823130` `success`; artifact `LaserPlan-debug` ID `17488316178`,
-    14.250.281 bytes.
+- GitHub Actions (consulta `gh run list` / `gh run view` / `gh api`):
+  - run `50915316938`: commit `b7d7526…`, `success`, job `157170151331`
+    `success`; artifact `LaserPlan-debug` ID `17488655167`, 14.250.281 bytes,
+    digest `sha256:4ec4624b2905b970e01e5dd5ce13860154c75f681b3ba84152374acae842b66a`,
+    creado 2026-12-21T22:37:49Z, expira 2027-01-04T22:37:48Z.
+  - run `50916402529`: commit `69ee2bf…`, `success`, job `157173823130`
+    `success`; artifact `LaserPlan-debug` ID `17488316178`, 14.250.281 bytes.
+  - Para el SHA de v1 `6d7014c…`: `actions/runs?head_sha=6d7014c…` →
+    `total_count = 0` (workflow omitido mediante `[skip ci]`; sin APK).
+- Validación física de F6.5.1.2: confirmada por el usuario (constancia
+  registrada el 2026-12-22); no verificada de forma independiente por esta
+  auditoría.
 - Conteo estático de pruebas: `grep -rn '@Test'` → 871 (447 `:geometry`, 424
   `:app`); no ejecutadas en esta auditoría.
+- La auditoría v1.1 no ejecuta compilación, tests ni workflow; el commit
+  documental de v1.1 se publica con `[skip ci]` y su SHA no tendrá run/APK.
 
 ### 10.3 Consulta externa preliminar (no verificada en este repositorio)
 
@@ -1274,6 +1334,24 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   soporte Android arm64; no probado aquí.
 - JTS 1.20.0: ya presente en el proyecto con licencias EDL/EPL en assets y
   `docs/THIRD_PARTY_NOTICES.md`.
+
+---
+
+### 10.4 Archivos modificados en la revisión v1.1 (solo documentación)
+
+- `docs/BIM_ARCHITECTURE_V1.md` (esta revisión).
+- `AGENTS.md`: estado de F6.5.1.2 (publicada, CI, validación física, cerrada),
+  base de `main`, referencia a la arquitectura BIM v1.1 y sección de
+  continuidad.
+- `docs/PROJECT_STATUS.md`: estado actual, evidencia CI/APK de F6.5.1.2,
+  validación física, pendientes y evidencia CI.
+- `docs/PLAN_EDITOR_2D.md`: estado del programa F6, sección F6.5.1.2 y tabla de
+  fases.
+- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: estado de F6.5.1.2, leyenda y §9
+  (sin cambios de contrato gráfico).
+
+No se modifican código, Gradle, dependencias, `strings.xml`, manifest,
+workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 
 ---
 
@@ -1313,6 +1391,29 @@ conviene invertir en nuevas entidades constructivas del modelo legado.
   ejecución de pruebas y rendimiento; estos puntos se comprobaron de forma
   independiente en la auditoría principal (§2.1, §10.2) o quedan declarados
   como no verificados.
+
+### 11.1 Revisión independiente de la revisión v1.1
+
+- **Revisor:** el mismo subagente `programador` con Nemotron 3.5 Super VL 120B
+  (solo lectura, sin shell ni delegación), sobre la v1.1 y los cuatro
+  documentos de continuidad alineados.
+- **Dictamen:** **APTO CON OBSERVACIONES**, sin bloqueantes, importantes ni
+  menores nuevos; las correcciones importantes de v1 (estado de `main`, F6.5.1.2
+  cerrada/validada, D12 documental, duda abierta) quedan verificadas.
+- **Observaciones conservadas (no bloqueantes):**
+  - O-1: la deuda de KDoc de código (`PlanDocumentDto` «esquema 4»,
+    `PlanCodec.encode` «esquema v3») permanece intocada porque v1.1 es solo
+    documentación; se corrige si se autoriza una tarea de código.
+  - O-2: la política de joins 3D, migración de anclas, semántica `sill/UNSET` y
+    sustitución de monolitos siguen siendo **propuestas no implementadas**,
+    sujetas a D1–D12; no se presentan como hechos.
+- **Verificado por el revisor en el árbol de trabajo:** coherencia de los cinco
+  documentos (estado de `main`, commits/CI/artefacto de F6.5.1.2, validación
+  física como constancia del usuario, F6.5 no cerrada, D2 acotada, duda
+  resuelta, D12 documental, KDoc como deuda preexistente y etiquetado de
+  propuestas). El revisor no pudo verificar descarga de APK, ejecución de
+  pruebas/CI, validación física ni compatibilidad tecnológica; estas limitaciones
+  quedan declaradas y no se presentan como comprobadas.
 
 ---
 
