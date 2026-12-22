@@ -84,18 +84,26 @@ internal object Bim0Corpus {
             rationale = "Inclusive maximum horizontal extent on both axes."
         ),
         Bim0Fixture(
-            id = "DOM-02",
+            id = "DOM-02A",
             family = FixtureFamily.DOMAIN,
-            operation = "local-coordinate-boundary",
-            points = listOf(
-                FixturePoint3Mm("-2000000", "-2000000", "0"),
-                FixturePoint3Mm("2000000", "2000000", "0")
-            ),
-            expectedSpanXmm = "4000000",
-            expectedSpanYmm = "4000000",
+            operation = "negative-local-coordinate-boundary",
+            points = listOf(FixturePoint3Mm("-2000000", "-2000000", "0")),
+            expectedSpanXmm = "0",
+            expectedSpanYmm = "0",
             expectedSpanZmm = "0",
             expectedDisposition = ExpectedDisposition.ACCEPT,
-            rationale = "Inclusive local X/Y coordinate boundaries; span is distinct from coordinate range."
+            rationale = "Inclusive negative local X/Y coordinate boundaries; does not imply a 4 km project extent."
+        ),
+        Bim0Fixture(
+            id = "DOM-02B",
+            family = FixtureFamily.DOMAIN,
+            operation = "positive-local-coordinate-boundary",
+            points = listOf(FixturePoint3Mm("2000000", "2000000", "0")),
+            expectedSpanXmm = "0",
+            expectedSpanYmm = "0",
+            expectedSpanZmm = "0",
+            expectedDisposition = ExpectedDisposition.ACCEPT,
+            rationale = "Inclusive positive local X/Y coordinate boundaries; project extent is tested independently."
         ),
         Bim0Fixture(
             id = "DOM-03",
@@ -269,12 +277,14 @@ internal data class FixtureTranslationMm(
     val zMm: String
 )
 
+/** Broad acceptance-corpus family used to organize test fixtures. */
 internal enum class FixtureFamily {
     NUMERIC,
     DOMAIN,
     METAMORPHIC
 }
 
+/** Expected classification declared by the fixture specification. */
 internal enum class ExpectedDisposition {
     ACCEPT,
     REJECT,
