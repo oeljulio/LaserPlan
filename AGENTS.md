@@ -64,7 +64,7 @@ Funciones previstas:
 - **Posición vertical de huecos nativos (D4 aprobada, sin implementación):** `sillHeightMm` se mide desde la base real del muro anfitrión `zBase = level.elevationMm + wall.baseOffsetMm` (incluye `baseOffsetMm`), no desde el datum del nivel; no se persiste Z absoluta. Puertas y pasos usan `Defined(0)` explícito; ventanas exigen alféizar explícito; datos antiguos sin valor se representan como `UNSET` (sin inventar alféizar, conservando apertura y símbolo 2D; `UNSET` no se admite en huecos nuevos). El núcleo BIM valida límites (`sillHeightMm` finito y `>= 0`, `heightMm > 0`, `sillHeightMm + heightMm <= zTop - zBase` con tolerancia geométrica explícita) y compatibilidad; según el tipo de modificación, rechaza la operación o emite un diagnóstico. Cambiar `baseOffsetMm` conserva la posición relativa y desplaza muro y huecos juntos; cualquier cambio del muro que altere el rango vertical revalida todos sus huecos; prohibidas las modificaciones geométricas silenciosas. Los detalles de implementación concretos (representación/DTO/serialización, identificadores exactos de diagnóstico, UI guiada, tolerancia literal y pruebas; criterio concreto de rechazo o diagnóstico según la modificación; tratamiento y representación 3D de huecos antiguos `UNSET`, p. ej. propuesta de no generar sólido/recorte 3D y diagnosticar) son propuestas no aprobadas.
 - **Extensión vertical de espacios (D5 aprobada, sin implementación):** el espacio dispone de extensión vertical con `LevelHeight` derivada de la altura del nivel (sin persistir una altura artificial) y, opcionalmente, `Unconnected(heightMm)`. La extensión vertical del espacio es independiente de la de sus muros delimitadores; las diferencias se señalan mediante diagnósticos derivados no bloqueantes. El núcleo BIM no aplica ajustes geométricos automáticos (no recorta, estira, desplaza ni asigna alturas automáticamente); el usuario resuelve explícitamente. Los detalles técnicos concretos (representación/DTO/serialización, plano base y fórmulas propuestas, identificadores/mensajes/tolerancia de diagnóstico, invalidez dura, volumen/superficies y convenciones, UI/listados y pruebas) son propuestas no aprobadas.
 - **Separación entre elementos BIM y primitivas gráficas 2D (D6 aprobada, sin implementación):** las primitivas gráficas 2D (por ejemplo, líneas, polilíneas, arcos, círculos, rectángulos, textos, símbolos y anotaciones; ejemplos representativos, no un catálogo cerrado: el conjunto exacto sigue pendiente de aprobación) permanecen separadas de los elementos BIM, con persistencia diferenciada y edición 2D; no generan sólidos 3D, no modifican la topología y no se convierten automáticamente en elementos BIM. Cualquier conversión explícita futura queda fuera de D6 y requerirá contrato propio. Los detalles técnicos concretos (tipo/campos/DTO/serialización de la persistencia diferenciada, p. ej. `DraftingItem` propuesto, tratamiento de estilos/capas, render/selección/leyenda/listados/exportación, mapeo de la futura importación legacy independiente y pruebas) son propuestas no aprobadas.
-- **Decisiones BIM aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre el mismo modelo; geometría independiente de Android, mm internos, topología compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del legado; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2)**, **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy; identificación de formato y versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; futura importación legacy independiente)**, **D4 (posición vertical de huecos nativos: `sillHeightMm` relativo a `zBase` incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor `UNSET`; validación de límites y compatibilidad por el núcleo BIM, con rechazo de la operación o diagnóstico según el tipo de modificación; conservación de posición relativa y revalidación al cambiar el muro; sin modificaciones geométricas silenciosas; detalles de implementación pendientes)**, **D5 (extensión vertical de espacios: `LevelHeight` derivada, `Unconnected(heightMm)` opcional, independencia vertical entre muros y espacios, diagnósticos no bloqueantes y ausencia de ajustes geométricos automáticos; detalles técnicos pendientes)**, **D6 (separación entre elementos BIM y primitivas gráficas 2D: persistencia diferenciada, edición 2D, sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; detalles técnicos pendientes)**, D7 (componentes paramétricos declarativos, seguros y controlados transaccionalmente por el núcleo BIM, sin scripts ni mutación directa de topología), D8 (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9 (mantener inicialmente `:app` y `:geometry`; justificar cualquier módulo o dependencia nueva). **Pendientes:** D10 y D11; D12 resuelta solo en documentación desde v1.1. No se añade ninguna dependencia/módulo ni se modifica Gradle/código por estas aprobaciones; Filament requiere verificación/justificación previa de versión, licencia/avisos, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento.
+- **Decisiones BIM aprobadas (2026-12-22):** D1 (modelo BIM espacial 3D único; vistas 2D/3D editables sobre el mismo modelo; geometría independiente de Android, mm internos, topología compartida), **D2 (congelar y absorber: detener nuevas funcionalidades del legado; F6.6–F6.9 en BIM-5 y F6.10–F6.12 en BIM-7 con dependencias granulares; F6.5 parcialmente completada sin reabrir fases cerradas; mantener editor actual hasta paridad BIM-2)**, **D3 (formato BIM nativo propio desde cero, sin migración ni compatibilidad legacy; identificación de formato y versión; persistencia offline con guardado atómico, recuperación, backups e integridad; objetos paramétricos, parámetros, relaciones y versiones como datos persistentes; geometría derivada reconstruible; futura importación legacy independiente)**, **D4 (posición vertical de huecos nativos: `sillHeightMm` relativo a `zBase` incluyendo `baseOffsetMm`; puertas y pasos `Defined(0)`; ventanas con alféizar explícito; datos antiguos sin valor `UNSET`; validación de límites y compatibilidad por el núcleo BIM, con rechazo de la operación o diagnóstico según el tipo de modificación; conservación de posición relativa y revalidación al cambiar el muro; sin modificaciones geométricas silenciosas; detalles de implementación pendientes)**, **D5 (extensión vertical de espacios: `LevelHeight` derivada, `Unconnected(heightMm)` opcional, independencia vertical entre muros y espacios, diagnósticos no bloqueantes y ausencia de ajustes geométricos automáticos; detalles técnicos pendientes)**, **D6 (separación entre elementos BIM y primitivas gráficas 2D: persistencia diferenciada, edición 2D, sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; detalles técnicos pendientes)**, D7 (componentes paramétricos declarativos, seguros y controlados transaccionalmente por el núcleo BIM, sin scripts ni mutación directa de topología; capacidades cerradas v1 `HOST_ATTACH`/`HOST_OPENING`; piezas derivadas sin duplicar `Wall`/`Opening`; evaluador acotado; límites 4/32/128 propuestos pendientes de validación), D8 (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9 (mantener inicialmente `:app` y `:geometry`; justificar cualquier módulo o dependencia nueva). **Pendientes:** D10 y D11; D12 resuelta solo en documentación desde v1.1. No se añade ninguna dependencia/módulo ni se modifica Gradle/código por estas aprobaciones; Filament requiere verificación/justificación previa de versión, licencia/avisos, NDK/JDK, R8/16 KB, tamaño APK, CI y rendimiento.
 - El futuro 3D se genera desde el modelo geométrico compartido y se renderiza con **Filament** tras `SpatialRenderer` (SceneView no aprobado).
 - No introducir módulos ni dependencias hasta que exista una necesidad justificada; D9 exige justificación y aprobación antes de crear un módulo o añadir una dependencia.
 
@@ -1594,7 +1594,9 @@ compatible con AGP y Compose Compiler.
     2D: persistencia diferenciada, edición 2D, sin sólidos 3D, sin modificar
     topología y sin conversión automática a elementos BIM; detalles técnicos
     pendientes)**, D7 (componentes paramétricos declarativos, seguros
-    y controlados transaccionalmente por el núcleo BIM), D8 (**Filament** como
+    y controlados transaccionalmente por el núcleo BIM; capacidades v1
+    `HOST_ATTACH`/`HOST_OPENING`; sin duplicar elementos nativos; evaluador
+    acotado; límites 4/32/128 propuestos pendientes de validación), D8 (**Filament** como
     motor 3D manteniendo `SpatialRenderer`; **SceneView no aprobado**), D9
     (mantener inicialmente `:app` y `:geometry`; justificar
     módulos/dependencias nuevas).
@@ -1617,7 +1619,7 @@ compatible con AGP y Compose Compiler.
   núcleo BIM controla y valida todas las operaciones y los objetos no modifican
   directamente la topología. BIM-5 (absorción F6.6–F6.9) debe seguir este
   principio.
-- **Componentes paramétricos (D7 aprobada):** datos declarativos; composición
+- **Componentes paramétricos (D7 aprobada; precisión documental sin cambiar su alcance):** datos declarativos; composición
   jerárquica declarativa en DAG (`partSlots`, piezas derivadas) distinta de la
   relación de anfitrión (solo la definición raíz tiene anfitrión/capacidades;
   ningún componente es anfitrión de otro); reglas de anfitrión (detección
@@ -1626,6 +1628,33 @@ compatible con AGP y Compose Compiler.
   validadas/ejecutadas por el núcleo BIM con transacción atómica, determinismo,
   cierre transitivo versionado y relaciones asociativas; prohibidos scripts y
   manipulación directa de topología/geometría/modelo. Implementación sin iniciar.
+  **Precisiones D7 (decisiones aprobadas sin cambios):**
+  - **Elementos BIM nativos frente a componentes y piezas:** los muros (`Wall`)
+    y huecos (`Opening`) son elementos BIM nativos con contrato fijo y fuente
+    única de sus campos canónicos. El componente paramétrico es una entidad
+    declarativa separada; si solicita un hueco, el `Opening` nativo asociado
+    (`HostOpeningBinding`) sigue siendo el único hueco y fuente única. Las
+    piezas derivadas (p. ej. marcos, hojas y herrajes) son geometría/semántica
+    derivada de la instancia raíz, no entidades BIM nativas persistidas ni
+    copias; no duplican entidades ni geometría del `Wall` o del `Opening` y se
+    consumen en solo lectura.
+  - **Capacidades cerradas v1:** únicamente `HOST_ATTACH` y `HOST_OPENING`; no
+    hay otras capacidades en v1 y cualquier ampliación exige nueva aprobación
+    explícita y revisión de D7/esquema. Solo la definición raíz puede
+    declararlas; las piezas deben ser puras (sin `hostRules`/capacidades).
+  - **Evaluador declarativo acotado:** limita y valida explícitamente
+    complejidad (parámetros/expresiones/pasos), profundidad del DAG,
+    operaciones (tipo whitelisted y número), valores numéricos (finitos, rango y
+    unidades; sin NaN/Infinito/desbordamiento) y recursos (pasos/tiempo/memoria,
+    piezas/slots y tamaño de salida), rechazando de forma determinista y
+    *fail-closed* con diagnóstico cualquier exceso; sin evaluación
+    descontrolada, scripts, bucles, recursión no acotada, E/S ni red.
+  - **Límites propuestos no definitivos:** profundidad 4, 32 slots por
+    definición y 128 piezas derivadas por instancia son límites propuestos y
+    configurables pendientes de validación en BIM-0/BIM-6; no son decisiones
+    definitivas ni cifras aprobadas. Los valores concretos y el presupuesto del
+    evaluador quedan pendientes de validación. Se conservan el DAG, el control
+    transaccional del núcleo BIM, la seguridad offline y el versionado.
 - **Render 3D (D8 aprobada):** Filament tras `SpatialRenderer`; SceneView no
   aprobado; OpenGL ES propio no elegido. Versión/licencia/avisos/NDK/JDK/R8/
   16 KB/tamaño APK/CI/rendimiento permanecen pendientes de verificación y

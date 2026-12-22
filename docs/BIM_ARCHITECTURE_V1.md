@@ -1394,6 +1394,20 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
    los produce exclusivamente el núcleo BIM. Un componente nunca recibe handles
    mutables, referencias a mapas internos ni acceso global al proyecto.
 
+**Elementos BIM nativos frente a componentes y piezas derivadas (precisión D7):**
+los muros (`Wall`) y huecos (`Opening`) son **elementos BIM nativos** con
+contrato fijo y fuente única de sus campos canónicos. Un **componente
+paramétrico** (p. ej. puerta o ventana inteligente) es una definición/instancia
+declarativa separada; cuando solicita un hueco, el `Opening` nativo real asociado
+(`HostOpeningBinding`) sigue siendo el único hueco y la fuente única de sus
+campos. Las **piezas derivadas** de una definición ensamblada (p. ej. marcos,
+hojas y herrajes/manillas) son geometría/semántica derivada de la instancia raíz
+en v1: no son elementos BIM nativos, no se persisten como entidades hijas ni
+copias y no duplican el `Wall` ni el `Opening` ni sus campos canónicos. El
+componente y sus piezas consumen anfitrión/`Opening` en solo lectura y derivan su
+representación sin crear entidades ni geometría paralelas persistidas; evitar la
+duplicidad de entidades o geometría es una invariante de D7.
+
 **Esquema declarativo propuesto (`laserplan-component` v1, solo datos):**
 
 - Metadatos: `id`, `version`, `contentHash`, nombre, categoría, descripción,
@@ -1425,9 +1439,10 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
   anfitrión se referencia como pieza, la definición es inválida). El grafo de
   referencias de definiciones (`partSlots`) es un **DAG acíclico**: se rechazan
   autorreferencias y ciclos directos/indirectos, así como superar los límites
-  propuestos de profundidad/ancho (p. ej. profundidad máxima 4, 32 slots por
-  definición, 128 piezas derivadas por instancia; valores configurables del
-  esquema, no decisión aprobada). Las subdefiniciones pueden compartirse entre
+  propuestos de profundidad/ancho. Los valores concretos propuestos (p. ej.
+  profundidad máxima 4, 32 slots por definición, 128 piezas derivadas por
+  instancia) son límites configurables pendientes de validación en BIM-0/BIM-6,
+  no límites definitivos ni decisiones aprobadas. Las subdefiniciones pueden compartirse entre
   raíces; su evaluación es recursiva y determinista, sin recursión de datos en
   ciclo. Cada definición fija su `contentHash` incluyendo sus referencias
   directas; modificar una pieza crea nueva versión/hash de la pieza y **no**
@@ -1464,7 +1479,7 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
   - `hostBoundDerived`: parámetros derivados de solo lectura calculados desde
     propiedades del anfitrión para la geometría propia del componente. No
     modifican campos canónicos del anfitrión ni del `Opening`.
-- **Capacidades autorizadas (`capabilities`, lista cerrada):**
+- **Capacidades autorizadas (`capabilities`, lista cerrada en v1: únicamente `HOST_ATTACH` y `HOST_OPENING`):**
   - Solo pueden declararse en la **definición raíz** de una instancia; una
     definición referenciada desde `partSlots` debe ser pura (sin `hostRules` ni
     capacidades de anfitrión). Las piezas reciben únicamente parámetros enlazados
@@ -1490,8 +1505,11 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
     crear/eliminar/mover/redimensionar muros, nodos, espacios, niveles, capas,
     materiales ni otros elementos, ni abrir recortes arbitrarios, ni ejecutar
     comandos no declarados. La composición jerárquica de piezas es interna a la
-    definición y no amplía estas capacidades. Ampliar la lista cerrada exige
-    evolución de esquema y aprobación de diseño (D7).
+    definición y no amplía estas capacidades. En v1 la lista cerrada se limita
+    exactamente a `HOST_ATTACH` y `HOST_OPENING`; cualquier capacidad adicional o
+    ampliación de la lista requiere nueva aprobación explícita, nueva revisión de
+    D7 y evolución de esquema, y ninguna definición puede declararla por sí
+    misma.
 - **Receta geométrica**: primitivas y operaciones constructivas whitelisted en
   coordenadas locales: caja, prisma/extrusión de perfil 2D, cilindro, revolución,
   transformaciones rígidas, repetición/array y restas locales declaradas. Cada
@@ -1579,11 +1597,17 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
 
 **Seguridad, validación y determinismo:**
 
-- Validación de definiciones: rangos, unidades, ciclos en el grafo de
-  expresiones/parámetros y en referencias declaradas, complejidad máxima (nº de
-  parámetros/pasos/operaciones/solicitudes), límites de volúmenes/mallas y
-  ausencia de valores no finitos. Una definición inválida no se guarda ni se
-  instancia.
+- Validación de definiciones y presupuesto acotado de evaluación: rangos,
+  unidades, ciclos en el grafo de expresiones/parámetros y en referencias
+  declaradas; **límites y validación explícitos de complejidad** (nº de
+  parámetros/expresiones/pasos/solicitudes), **profundidad** del DAG,
+  **operaciones** (tipo whitelisted y número máximo), **valores numéricos**
+  (finitos, rango y unidades; rechazo de NaN/Infinito/desbordamiento o fuera de
+  rango) y **recursos** (presupuesto de pasos/tiempo/memoria, número de
+  piezas/slots y tamaño de geometría/salida). El evaluador rechaza de forma
+  determinista y *fail-closed* con diagnóstico antes/durante la evaluación si se
+  excede cualquier límite; no existe evaluación descontrolada ni efectos
+  laterales. Una definición inválida no se guarda ni se instancia.
 - **Prohibiciones explícitas:** sin scripts, Lua/JS, `eval`, reflexión, carga
   dinámica, E/S, red, bucles, recursión de datos/expresiones no acotada ni
   llamadas arbitrarias; sin mutar el modelo/topología; sin capacidades fuera de
@@ -1594,7 +1618,10 @@ arquitectónicos de v1 tienen geometría derivable de forma constructiva:
 - **Evaluación determinista:**
   `evaluate(definiciónRaíz, parámetros, hostContext, openingContext) → geometría
   derivada + parámetros derivados + solicitudes de operación + diagnósticos`,
-  resolviendo recursivamente las subdefiniciones de `partSlots` del DAG. Las
+  resolviendo recursivamente las subdefiniciones de `partSlots` del DAG. La
+  evaluación solo se ejecuta con presupuesto y límites validados de complejidad,
+  profundidad, operaciones, valores numéricos y recursos; superarlos aborta con
+  diagnóstico determinista. Las
   solicitudes de operación solo pueden provenir de la raíz. `hostContext`/
   `openingContext` son proyecciones inmutables de solo lectura construidas por
   el núcleo con los campos declarados; el evaluador de piezas no recibe el
@@ -3047,13 +3074,40 @@ D11. En particular:
 - **Decisión aprobada y alcance de desarrollo.** Alternativa 1 como alcance
   arquitectónico de componentes BIM; la especificación detallada siguiente es
   el contrato de referencia para BIM-6 (sin implementación en esta revisión):
+  - **Precisión documental (sin ampliar el alcance aprobado):**
+    - **Elementos BIM nativos frente a componentes y piezas derivadas:** los
+      muros (`Wall`) y huecos (`Opening`) son elementos BIM nativos con contrato
+      fijo y fuente única de sus campos canónicos. Un componente paramétrico es
+      una definición/instancia declarativa separada; si solicita un hueco, el
+      `Opening` nativo asociado (`HostOpeningBinding`) sigue siendo el único
+      hueco y fuente única de sus campos. Las piezas derivadas (p. ej. marcos,
+      hojas y herrajes) son geometría/semántica derivada de la instancia raíz,
+      no entidades BIM nativas persistidas ni copias; no duplican entidades ni
+      geometría del `Wall` o del `Opening` y se consumen en solo lectura.
+    - **Capacidades cerradas v1:** únicamente `HOST_ATTACH` y `HOST_OPENING`; no
+      existe ninguna otra capacidad en v1. Cualquier ampliación requiere nueva
+      aprobación explícita y nueva revisión de D7/esquema; solo la definición
+      raíz puede declararlas y las piezas deben ser puras.
+    - **Evaluador declarativo acotado:** debe limitar y validar de forma
+      explícita y determinista la complejidad (parámetros/expresiones/pasos),
+      la profundidad del DAG, las operaciones (tipo whitelisted y número), los
+      valores numéricos (finitos, rango, unidades; sin NaN/Infinito/
+      desbordamiento) y los recursos (pasos/tiempo/memoria, piezas/slots y
+      tamaño de salida), rechazando *fail-closed* con diagnóstico si se excede
+      un límite, sin evaluación descontrolada ni efectos laterales.
+    - **Límites propuestos no definitivos:** profundidad 4, 32 slots por
+      definición y 128 piezas derivadas por instancia son límites propuestos y
+      configurables pendientes de validación en BIM-0/BIM-6; no son decisiones
+      definitivas ni cifras aprobadas. Los valores concretos y el presupuesto
+      del evaluador quedan pendientes de validación.
   - **Composición v1 (definiciones):** `ComponentDefinition.partSlots` puede
     referenciar otras definiciones por `(definitionId, version, contentHash)` con
     `role` estable, `localPlacement` rígido y `parameterBindings` a parámetros o
     derivados del padre. El grafo de `partSlots` es un **DAG acíclico**; se
     rechazan autorreferencias/ciclos directos o indirectos, y se aplican límites
     configurables propuestos (profundidad 4, 32 slots/definición, 128 piezas
-    derivadas por instancia; sujetos a validación en BIM-0). Las piezas son
+    derivadas por instancia; propuestas pendientes de validación en BIM-0/BIM-6,
+    no límites definitivos ni decisiones aprobadas). Las piezas son
     **derivadas** de la instancia raíz en v1: no tienen `GeometryId` persistido,
     no son instancias hijas seleccionables/editables por separado ni tienen
     relación de anfitrión; su identidad semántica es el `role`/ruta de roles de
@@ -4229,6 +4283,15 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   auditoría independiente ni como verificación de código, CI o dispositivo. Las
   observaciones históricas anteriores siguen vigentes como deuda preexistente
   sin cambios.
+- **Precisión documental de D7 (sin nueva decisión):** aclara en §4.5 y §8.7 la
+  separación entre elementos BIM nativos (`Wall`/`Opening`) y componentes/piezas
+  derivadas sin duplicidad de entidades ni geometría; mantiene `HOST_ATTACH` y
+  `HOST_OPENING` como únicas capacidades cerradas v1 (ampliaciones sujetas a
+  nueva aprobación); exige evaluador declarativo acotado en
+  complejidad/profundidad/operaciones/valores numéricos/recursos con rechazo
+  determinista y *fail-closed*; y mantiene profundidad 4, 32 slots y 128 piezas
+  como límites propuestos configurables pendientes de validación, no definitivos.
+  No modifica las decisiones aprobadas ni autoriza implementación.
 
 ---
 
@@ -4298,6 +4361,10 @@ data class Opening(
 )
 
 // Componentes paramétricos: declaración de solo datos; no hay código ejecutable.
+// Elementos nativos (Wall/Opening) vs componentes y piezas derivadas (p. ej. marco/hoja/herrajes):
+// las piezas son derivadas y no duplican entidades ni geometría del Wall/Opening; capacidades v1: solo
+// HOST_ATTACH y HOST_OPENING; evaluador acotado (complejidad/profundidad/operaciones/valores/recursos);
+// límites 4/32/128 y presupuestos concretos son propuestas pendientes de validación, no decisiones.
 // Composición jerárquica (DAG de definiciones): piezas derivadas, no instancias hijas persistidas en v1.
 data class PartSlot(
     val role: String,
@@ -4365,7 +4432,7 @@ sealed interface CommandResult {
 | Modelo/validación | Invariantes por entidad, referencias rotas, verticalidad, capas bloqueadas/ocultas, determinismo por orden de IDs |
 | Topología 2D portada | Paridad con `WallJoinGeometry`, `WallCutGeometry`, habitaciones, símbolos, snapping/hit y cotas sobre corpus real |
 | Geometría 3D | Volúmenes/superficies de muros con huecos, losas, pilares, cubiertas, escaleras; uniones con alturas distintas; fallback diagnosticado; límites de tolerancia |
-| Componentes | Expresiones, unidades, ciclos, límites, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión/cierre; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto; **composición jerárquica**: DAG de `partSlots`, ciclos directos/indirectos, límites de profundidad/ancho/piezas, pieza pura sin capacidades de anfitrión, hashes/cierre transitivo, pieza cambiada exige nueva versión del ensamblaje, actualización atómica/fallo, copia/borrado de ensamblaje; ausencia de scripts y de mutación directa de topología |
+| Componentes (D7 aprobada; precisiones documentales) | Expresiones, unidades, ciclos, versión/hash, definición ausente/corrupta, caché por definición/parámetros/contexto de anfitrión/cierre; detección determinista de anfitrión, compatibilidad, solicitud de hueco real y relación asociativa, conflicto con huecos existentes, cambios/borrado de anfitrión, actualización de definición, Undo/Redo conjunto; **separación nativos/componentes/piezas**: sin duplicidad de `Wall`/`Opening` ni geometría persistida duplicada; **capacidades cerradas v1**: solo `HOST_ATTACH` y `HOST_OPENING`; **evaluador acotado**: complejidad, profundidad DAG, operaciones, valores numéricos finitos/rango/unidades y recursos con rechazo *fail-closed*; **composición jerárquica**: DAG de `partSlots`, ciclos directos/indirectos, límites de profundidad/ancho/piezas (4/32/128 como propuestas pendientes de validación, no definitivas), pieza pura sin capacidades de anfitrión, hashes/cierre transitivo, pieza cambiada exige nueva versión del ensamblaje, actualización atómica/fallo, copia/borrado de ensamblaje; ausencia de scripts y de mutación directa de topología |
 | Verticalidad de huecos (D4 aprobada; detalles de implementación pendientes) | Origen de `sillHeightMm` desde `zBase = elevación del nivel + baseOffsetMm`; `Defined(0)` en puertas/pasos; alféizar explícito en ventanas; datos antiguos `UNSET` con 2D operativo y sin alféizar inventado (tratamiento 3D propuesto y pendiente); validación de límites/compatibilidad por el núcleo BIM con rechazo de la operación o diagnóstico según el tipo de modificación; cambio de `baseOffsetMm` desplaza muro y huecos juntos conservando posición relativa; cambio de altura/extensión/nivel conectado revalida sin modificaciones silenciosas; diagnóstico/rechazo concreto pendiente |
 | Primitivas gráficas 2D (D6 aprobada; detalles técnicos pendientes) | Separación de elementos BIM mediante persistencia diferenciada; edición 2D; sin sólidos 3D, sin modificar topología y sin conversión automática a elementos BIM; tipo/campos/DTO/serialización, estilos/capas, UI/leyenda/listados/exportación, mapeo legacy futuro y pruebas pendientes |
 | Verticalidad de espacios (D5 aprobada; detalles técnicos pendientes) | `LevelHeight` derivada de la altura del nivel sin persistir altura artificial; `Unconnected(heightMm)` opcional; independencia vertical entre muros y espacios; diagnósticos derivados no bloqueantes ante desajustes (identificadores/tolerancias concretos pendientes); ausencia de ajustes geométricos automáticos; plano base/fórmulas, invalidez dura y volumen/convenciones pendientes |

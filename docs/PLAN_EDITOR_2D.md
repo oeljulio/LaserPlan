@@ -71,6 +71,22 @@
 > persistencia diferenciada (p. ej. `DraftingItem` propuesto), conjunto exacto
 > de primitivas, estilos/capas, render/selección/leyenda/listados/exportación,
 > mapeo de la futura importación legacy independiente y pruebas.
+> **D7 — precisión documental (sin cambiar las decisiones aprobadas):** los
+> muros (`Wall`) y huecos (`Opening`) son elementos BIM nativos con contrato
+> fijo y fuente única de sus campos canónicos; los componentes paramétricos y
+> sus piezas derivadas (p. ej. marcos, hojas y herrajes) son entidades/geometría
+> derivada, no entidades BIM nativas persistidas ni copias, y no duplican
+> entidades ni geometría del `Wall` o del `Opening`. En v1 las únicas
+> capacidades cerradas son `HOST_ATTACH` y `HOST_OPENING` (solo en la definición
+> raíz, piezas puras); cualquier ampliación exige nueva aprobación explícita. El
+> evaluador declarativo limita y valida complejidad, profundidad del DAG,
+> operaciones, valores numéricos (finitos, rango, unidades) y recursos
+> (pasos/tiempo/memoria, piezas/slots, salida), con rechazo determinista y
+> *fail-closed* y sin evaluación descontrolada. Profundidad 4, 32 slots por
+> definición y 128 piezas derivadas por instancia son límites propuestos
+> configurables pendientes de validación (BIM-0/BIM-6), no decisiones
+> definitivas. Se conservan la composición DAG, el control transaccional del
+> núcleo BIM, la seguridad offline y el versionado; sin implementación.
 > **Especificación gráfica arquitectónica 2D** actualizada en
 > `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` con el **diseño técnico de F6.5.1.1
 > aprobado con T1–T7 en §8 (Etapa A)** y el de F6.5.1.2 en §9.

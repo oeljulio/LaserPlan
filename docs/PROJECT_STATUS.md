@@ -75,7 +75,10 @@
   persistencia diferenciada, edición 2D, sin sólidos 3D, sin modificar topología
   y sin conversión automática a elementos BIM; detalles técnicos pendientes),
   **D7** (componentes paramétricos declarativos,
-  seguros y controlados transaccionalmente por el núcleo BIM), **D8**
+  seguros y controlados transaccionalmente por el núcleo BIM; separación entre
+  muros/`Opening` nativos y componentes/piezas derivadas sin duplicidad;
+  capacidades cerradas v1 `HOST_ATTACH`/`HOST_OPENING`; evaluador declarativo
+  acotado; límites 4/32/128 propuestos pendientes de validación), **D8**
   (**Filament** como motor 3D manteniendo `SpatialRenderer`; **SceneView no
   aprobado**) y **D9** (mantener inicialmente `:app` y `:geometry`; justificar
   cualquier módulo/dependencia nueva). **Decisiones pendientes (recomendaciones
@@ -3737,8 +3740,10 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   **D6 (separación entre elementos BIM y primitivas gráficas 2D: persistencia
   diferenciada, edición 2D, sin sólidos 3D, sin modificar topología y sin
   conversión automática a elementos BIM; detalles técnicos propuestos y no
-  aprobados)**, D7 (componentes declarativos, seguros y transaccionales por el
-  núcleo BIM), D8 (Filament tras `SpatialRenderer`; SceneView no aprobado) y D9
+  aprobados)**, **D7 (componentes declarativos, seguros y transaccionales por el
+  núcleo BIM; capacidades cerradas v1 `HOST_ATTACH`/`HOST_OPENING`; sin
+  duplicidad de elementos nativos; evaluador acotado; límites 4/32/128
+  propuestos pendientes de validación)**, D8 (Filament tras `SpatialRenderer`; SceneView no aprobado) y D9
   (`:app`/`:geometry`; justificar módulos/dependencias nuevas). **Pendientes:**
   D10 y D11. Ninguna aprobación autoriza por sí sola cambios de código,
   dependencias, Gradle, módulos, workflows, tags ni releases; la integración de
@@ -3765,6 +3770,23 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   **Principio de BIM de objetos paramétricos:** futuras entidades constructivas
   mediante parámetros, restricciones y reglas declarativas; núcleo BIM
   controla/valida; los objetos no modifican directamente la topología.
+- **Precisión documental D7 (sin cambiar las decisiones aprobadas):** los muros
+  (`Wall`) y huecos (`Opening`) son elementos BIM nativos con contrato fijo y
+  fuente única de sus campos canónicos; los componentes paramétricos y sus
+  piezas derivadas (p. ej. marcos, hojas y herrajes) son entidades/geometría
+  derivada que no duplican entidades ni geometría del `Wall` o del `Opening` y
+  consumen anfitrión/`Opening` en solo lectura. En v1 las únicas capacidades
+  cerradas son `HOST_ATTACH` y `HOST_OPENING` (solo en la definición raíz;
+  piezas puras); cualquier ampliación exige nueva aprobación explícita. El
+  evaluador declarativo debe limitar y validar complejidad, profundidad del DAG,
+  operaciones, valores numéricos (finitos, rango, unidades) y recursos
+  (pasos/tiempo/memoria, piezas/slots, salida), rechazando de forma determinista
+  y *fail-closed* con diagnóstico, sin evaluación descontrolada ni efectos
+  laterales. Profundidad 4, 32 slots por definición y 128 piezas derivadas por
+  instancia son límites propuestos configurables pendientes de validación
+  (BIM-0/BIM-6), no decisiones definitivas. Se conservan la composición DAG, el
+  control transaccional del núcleo BIM, la seguridad offline y el versionado;
+  sin implementación.
 - **Especificación gráfica arquitectónica 2D:**
   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` contiene el diseño técnico de
   F6.5.1.1 (Etapa A, §8, T1–T7) y el de F6.5.1.2 (§9), ambos cerrados y
