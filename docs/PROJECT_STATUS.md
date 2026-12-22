@@ -4096,6 +4096,11 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - **Especificación:** docs/BIM_0_GEOMETRY_CONTRACTS.md contiene G0.1–G0.6,
   matriz de aceptación, pruebas metamórficas, estados de validez y puerta de
   cierre. docs/BIM_ARCHITECTURE_V1.md §4.4, §6.2 y §8.11.1 enlaza el contrato.
+- **G0.1 — diseño del experimento documentado:** protocolo de corpus en
+  docs/BIM_0_GEOMETRY_CONTRACTS.md §2.4. Define escalas, traslaciones globales,
+  rasgos próximos, ángulos, bandas Z, métricas, comparación de precisión JTS y
+  criterio de selección de tolerancias. Audita los valores heredados y prohíbe
+  transferirlos automáticamente. Es diseño, no ejecución ni resultados.
 - **Pendiente:** validación de los contratos restantes, corpus de referencia,
   valores numéricos experimentales, modelo de precisión JTS, estrategia de
   coordenadas locales, semántica de diagnósticos, presupuestos de rendimiento
