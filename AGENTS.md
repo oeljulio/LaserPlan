@@ -953,11 +953,12 @@ compatible con AGP y Compose Compiler.
   iniciar en el legado (absorbidas por D2)**. **D2 aprobada (2026-12-22):**
   F6.5 queda parcialmente completada; se detienen nuevas funcionalidades del
   modelo heredado; F6.6–F6.9 se absorben en BIM-5 y F6.10–F6.12 en BIM-7 con
-  dependencias granulares; el editor actual se mantiene hasta superar la puerta
-  de paridad BIM-2. Las referencias históricas a
+  dependencias granulares; el editor heredado es opcional y solo se conserva
+  temporalmente por necesidad técnica u operativa demostrable, sin puerta de
+  paridad BIM-2. Las referencias históricas a
   «F6» como persistencia local equivalen a **F6.1**. Evidencia vigente en
   `docs/PROJECT_STATUS.md`; fases, contratos y aceptación en
-  `docs/PLAN_EDITOR_2D.md` §F6; arquitectura BIM v1.11
+  `docs/PLAN_EDITOR_2D.md` §F6; arquitectura BIM v1.12
   (D1–D11 aprobadas en su alcance arquitectónico; contratos y detalles técnicos
   no definidos pendientes de validación y desarrollo por fases; sin implementar)
   en `docs/BIM_ARCHITECTURE_V1.md`.
@@ -967,8 +968,9 @@ compatible con AGP y Compose Compiler.
 - **D2 aprobada (2026-12-22, congelar y absorber):** se detienen nuevas
   funcionalidades del modelo heredado; F6.5 queda parcialmente completada
   (F6.5.1.1/F6.5.1.2 cerradas, sin reabrir); F6.6–F6.9 se absorben en BIM-5 y
-  F6.10–F6.12 en BIM-7 con dependencias granulares; el editor/modelo actual se
-  el editor heredado solo se conserva temporalmente por necesidad demostrable, sin puerta de paridad BIM-2. El alcance F6 descrito
+  F6.10–F6.12 en BIM-7 con dependencias granulares; el editor/modelo heredado es
+  opcional y solo se conserva temporalmente por necesidad demostrable, sin puerta
+  de paridad BIM-2. El alcance F6 descrito
   abajo se conserva como registro del programa y de las fases cerradas; las
   fases F6.6–F6.12 no se implementan en el legado.
 - **Alcance aprobado:** F6 es el programa general F6.0–F6.12 hacia un editor
