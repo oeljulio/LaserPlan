@@ -4407,3 +4407,6 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 - BIM-3 permanece NO INICIADA. El diseño se limita a muros verticales, huecos y espacios. Puertas de entrada: aprobar contratos paramétricos/persistencia, cerrar topología y geometría (L/T/cruz/oblicuas, perfiles, bandas Z, terminaciones y huecos) y corpus de aceptación.
 - No se ha modificado código ni se han ejecutado pruebas/Actions. Publicación exclusivamente documental con `[skip ci]`.
 
+### Auditoría técnica del código y recomendaciones paramétricas — 2026-12-23
+
+La lectura directa de `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`, `BimNativeCodec.kt` y `BimDocumentSession.kt` confirma los límites reales de la implementación. Se documentan evidencias y recomendaciones R1–R9 en [BIM_PARAMETRIC_TECHNICAL_DECISIONS.md](BIM_PARAMETRIC_TECHNICAL_DECISIONS.md). En particular, el ChangeSet actual solo registra IDs de elementos modificados directamente; Orto/Polar son restricciones temporales de entrada; el codec v1 persiste campos nativos tipados, no un metamodelo paramétrico genérico. Se recomienda conservar tipado por categoría, no duplicar relaciones nativas, usar derivaciones específicas para objetos nativos y reservar el evaluador declarativo acotado para D7. Sin cambios de código ni inicio de BIM-3.
