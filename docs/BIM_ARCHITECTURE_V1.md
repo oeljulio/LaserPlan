@@ -22,8 +22,9 @@ siguen pendientes. No se altera el alcance arquitectónico D1–D11.
 
 **Límite esencial:** no existe todavía kernel geométrico BIM productivo ni
 conformidad demostrada. BIM-1/BIM-2 construyen el documento/sesión/editor;
-BIM-3 implementa y valida la geometría productiva contra estos contratos.
-La app no se declara BIM completa por el cierre de BIM-0.
+BIM-2.1 añade precisión de interacción 2D sobre el mismo documento; BIM-3
+implementará y validará la geometría constructiva productiva contra estos
+contratos. La app no se declara BIM completa por el cierre de BIM-0.
 
 
 

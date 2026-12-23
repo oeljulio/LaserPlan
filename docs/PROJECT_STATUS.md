@@ -18,12 +18,13 @@
 - El usuario instaló el APK BIM-2 y confirmó que funciona correctamente en
   términos generales. La revisión visual y la lista completa de aceptación
   física quedan pendientes; no se confunden con CI.
-- **BIM-2.1 EN CURSO**, PR #6 (`bim/2.1-precision-tools`), HEAD
-  `67fb2996a74f44a8d6749476928b2c3b12f07181`: motor de captura nativo BIM,
-  restricciones angulares y controles de precisión. CI `51376927944` en curso
-  sobre el HEAD anterior; pendiente ejecutar/verificar el HEAD actual y la
-  aceptación física. Diseño:
-  `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
+- **BIM-2.1 IMPLEMENTACIÓN LISTA PARA INTEGRAR**, PR #6
+  (`bim/2.1-precision-tools`), código HEAD `b59cea8c2bd697370efd9a4781d4d80ea3a78631`.
+  CI de PR run `51379201204`: **SUCCESS** sobre ese HEAD; `:geometry:test`
+  (551 pruebas, 60 suites, 0 fallos/errores/omitidas),
+  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug` completados.
+  PR aún no integrada; aceptación física pendiente. Evidencia y APK:
+  `docs/BIM_2_1_CLOSEOUT.md`; diseño: `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
 - No se añadieron módulos ni dependencias ni se modificó Gradle.
 
 ## Cierre BIM-0 — 2026-12-23
@@ -55,8 +56,9 @@
 - **BIM-2 IMPLEMENTACIÓN CERRADA:** PR #5 integrada en `main`; sesión,
   proyección y editor de planta sobre `BimDocument`. La evidencia, alcance y
   límites se documentan en `docs/BIM_2_CLOSEOUT.md`.
-- **Siguiente fase después de BIM-2:** BIM-3 (geometría constructiva productiva
-  y conformidad geométrica); Filament se evalúa en BIM-4.
+- **Secuencia prevista:** BIM-2.1 (precisión del editor 2D), BIM-2.2
+  (edición geométrica avanzada y cotas asociativas), BIM-3 (kernel constructivo
+  3D y conformidad geométrica); Filament se evalúa en BIM-4.
 
 ## Estado actual
 - **Rama oficial y sincronización:** `main` contiene la especificación

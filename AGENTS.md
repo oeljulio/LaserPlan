@@ -34,11 +34,14 @@ Funciones previstas:
 - BIM-0 es test-only/documental; no certifica el kernel constructivo 3D.
   BIM-1 no implementa sólidos constructivos. BIM-2 no debe crear un segundo
   modelo 2D editable ni sincronizarlo con el modelo BIM.
-- **BIM-2.1 EN CURSO**, PR #6 (`bim/2.1-precision-tools`): captura geométrica
-  específica de `BimDocument`, Orto 90°, rastreo polar, ajuste a rejilla y
-  entrada de longitud dinámica. No reutiliza `GeometryModel` como modelo
-  editable; el motor de captura solo consulta el documento BIM y sus
-  identidades. Diseño y criterios: `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
+- **BIM-2.1 IMPLEMENTACIÓN LISTA PARA INTEGRAR**, PR #6 (`bim/2.1-precision-tools`):
+  Snap sobre nodos BIM y primitivas gráficas (extremos, vértices, puntos medios,
+  centros, cuadrantes, intersecciones en planta, perpendicular, paralela y
+  extensión), Orto 90°, Polar 15°/30°/45°/90°, rejilla adaptativa y longitud
+  dinámica. CI #51379201204 SUCCESS sobre el código `b59cea8`; PR aún pendiente
+  de merge y aceptación física. No crea otro modelo editable ni muta topología
+  desde Snap. Diseño y evidencia: `docs/BIM_2_1_TECHNICAL_DESIGN.md` y
+  `docs/BIM_2_1_CLOSEOUT.md`.
 - Secuencia prevista tras BIM-2.1: BIM-2.2 (edición geométrica avanzada y
   cotas asociativas), BIM-3 (kernel constructivo 3D), BIM-4 (renderer Filament).
   No añadir módulos/dependencias ni modificar Gradle sin justificación técnica.
