@@ -58,7 +58,9 @@ Criterios de cierre:
 - huecos en extremos, encuentros y solapes;
 - espacios, contornos y extensión vertical D5;
 - corpus de geometría válida, degradada e inválida;
-- atribución exacta por ID y publicación atómica.
+- atribución exacta por ID y publicación atómica;
+- representación intermedia de regiones/celdas/cuerpos derivados y teselación efímera;
+- índice espacial por revisión, picking/snapping 3D y proyecciones deterministas.
 
 ### P3 — Frontera D7
 Documento:
