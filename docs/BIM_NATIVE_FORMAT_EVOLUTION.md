@@ -126,3 +126,7 @@ La matriz de campos fuente/derivados de objetos nativos se define en `BIM_NATIVE
 ## Puerta de aceptación
 
 Los criterios para cerrar el esquema, migración y compatibilidad se integran en `BIM_PARAMETRIC_ROADMAP.md` (P1). No se inicia un codec nuevo hasta cerrar esa puerta.
+
+## Revisión crítica del esquema conceptual
+
+La propuesta de organización se corrigió tras la revisión de `BIM_NATIVE_FORMAT_REVIEW.md`: no hay contenedor genérico obligatorio `types`, `relations` o `constraints`. Las relaciones nativas y D7 se persisten en sus objetos propietarios; las restricciones solo se incorporarán cuando exista un contrato persistente aprobado. El esquema v1 no se modifica.
