@@ -380,3 +380,19 @@ Fuentes oficiales:
 - [JTS 1.20.0 Polygonizer](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/polygonize/Polygonizer.html)
 - [JTS 1.20.0 STRtree](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/index/strtree/STRtree.html)
 - [JTS 1.20.0 UnaryUnionNG](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/UnaryUnionNG.html)
+
+## Addendum — invariantes de superficies y cuerpos derivados
+
+Para cerrar la salida geométrica sin introducir un B-rep general, se propone una representación limitada a parches planares derivados de celdas prismáticas:
+
+- **Cara analítica:** plano, contorno 2D con anillos interior/exterior, orientación, banda/intervalo y referencias de procedencia/roles. No contiene un índice de triángulo.
+- **Arista derivada:** segmento entre vértices geométricos canónicos, con referencias a caras incidentes y contribuyentes; no es una entidad BIM.
+- **Vértice derivado:** punto de intersección/cambio de contorno con referencias de aristas/caras adyacentes; no es un nodo BIM salvo que exista relación explícita.
+- **Cuerpo:** componente conectado por caras de área positiva. Contactos solo por arista o punto no fusionan cuerpos; se diagnostican como contacto no manifold si la finalidad requiere un sólido regular.
+- **Orientación:** las normales de las caras exteriores apuntan hacia fuera. En cada arista manifold de un cuerpo cerrado deben incidir exactamente dos caras con orientación coherente; no se aceptan T-junctions ni caras duplicadas.
+- **Interfaces:** caras entre celdas de bandas adyacentes se eliminan únicamente sobre el área de intersección XY; las diferencias simétricas forman escalones expuestos. Las fronteras de procedencia internas no se exponen como caras físicas.
+- **Agujeros/anillos interiores:** se conservan como contornos interiores y generan las superficies laterales correspondientes; no se rellenan por simplificación.
+- **Cantidades:** volumen analítico de celdas disjuntas, contado una sola vez; área de superficie calculada desde caras exteriores consolidadas. La suma de volúmenes de contribuyentes no sustituye al volumen físico de la unión.
+
+La teselación, si se necesita en BIM-4, se deriva de estas caras analíticas. La triangulación no puede cambiar volumen, contornos, orientación ni procedencia; tampoco puede definir identidad semántica.
+
