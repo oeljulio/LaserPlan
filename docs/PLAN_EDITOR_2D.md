@@ -3111,3 +3111,8 @@ La ejecución `51391297315` falló en compilación de pruebas Compose, no en la 
 ## Corrección CI #192 — selectores estables de propiedades
 
 Run `51393763482` ejecutó 440 pruebas y falló solo `wallPropertiesRemainEditableAndApplyThroughTheBimDocument` (línea 96). El test borraba `2000.0` y luego buscaba el campo mediante ese texto que ya no existía. Se añadieron tags estables `wall-length-field`, `wall-thickness-field` y `wall-height-field`; el test ahora usa dichos tags para limpiar y editar los valores. No se interpreta el fallo como defecto de la mutación BIM. Commits `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. CI posterior pendiente.
+
+
+## Ajuste de teclado y propiedades — CI #195
+
+La incidencia observada en el dispositivo se produce al tocar un campo y abrir el teclado, antes de aplicar el valor. La corrección de PR #7 elimina el `imePadding()` añadido a la raíz del editor porque ya existe `safeDrawingPadding()` como frontera raíz de insets; añade `android:windowSoftInputMode="adjustResize"` a `MainActivity` y conserva el scroll vertical del panel. Se incorpora una prueba de configuración `SOFT_INPUT_ADJUST_RESIZE`. CI #195 terminó SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; APK artefacto `17690319805`. La aceptación física sigue pendiente; CI no confirma que el cierre esté resuelto en el dispositivo.
