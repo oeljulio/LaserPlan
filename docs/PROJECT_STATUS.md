@@ -4457,3 +4457,12 @@ El validador actual compara exactamente con `Double` la base/coronación de muro
 ### Política propuesta de fallos geométricos y fallback BIM-3 — 2026-12-23
 
 Se añadió al diseño BIM-3 una propuesta explícita para estados VALID/DEGRADED/INVALID/STALE, fallback de prismas individuales no unidos, exclusión de fallback de cantidades/BVH, huecos próximos a uniones, oclusión por muros no anfitriones e interfaces entre bandas. La matriz incluye O-012/O-013, Z-008 y T-009–T-012. Son propuestas pendientes de ratificación técnica, no comportamiento implementado ni decisión aprobada.
+
+
+### Reconciliación G0.1 para BIM-3 — 2026-12-23
+
+La auditoría completa de §2.5.1–2.6 de `BIM_0_GEOMETRY_CONTRACTS.md` acota el requisito: entrada manual de 1 mm habitual y décimas explícitas (0,1 mm), sin redondeo; no se exige conservar texto literal/ceros finales. Valor y resolución realmente suministrados por importación/BLE se preservarán cuando esas vías se incorporen, pero quedan fuera de BIM-3. La procedencia histórica desconocida no se inventa. Esta corrección elimina el bloqueo artificial de migración/metadata antes de BIM-3; la evidencia de entrada manual y el corpus de tolerancias siguen pendientes.
+
+### Taxonomía G0.4 — dos ejes
+
+Se corrige la propuesta que mezclaba estados de calidad y de ciclo de vida: NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED describen disponibilidad/actualidad; VALID/DEGRADED/INVALID describen calidad de una derivación CURRENT para una finalidad. Véase `BIM_TRANSACTION_DERIVATION_CONTRACT.md`.
