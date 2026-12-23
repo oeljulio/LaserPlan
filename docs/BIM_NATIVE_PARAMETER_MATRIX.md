@@ -21,7 +21,7 @@ Los parámetros fuente viven una sola vez en la entidad nativa tipada. El sistem
 |---|---|---|---|
 | `name` | Fuente editable | Texto | Identidad descriptiva; no geométrica. |
 | `elevationMm` | Fuente editable | Longitud | Datum vertical del nivel. |
-| `heightMm` | Fuente opcional editable | Longitud | Si falta, LevelHeight no puede derivarse. |
+| `heightMm` | Fuente opcional editable | Longitud | Si falta, un espacio que use `LevelHeight` es rechazado por el validador actual (`SPACE_LEVEL_HEIGHT_UNDEFINED`); debe conservarse una altura válida o cambiarse explícitamente a `Unconnected(heightMm)`. |
 | `id` | Identidad | Referencia | Estable; no editable como parámetro ordinario. |
 
 Derivados: coronación cuando `heightMm` está definida; conjunto de objetos que referencian el nivel; diagnósticos de rango y referencias. Cambiar `elevationMm` desplaza verticalmente las derivaciones dependientes (base/coronación de muros, posición mundo de huecos y extensión vertical de espacios), pero no cambia las coordenadas XY de `BimNode`. No se copia una Z absoluta a cada objeto.
