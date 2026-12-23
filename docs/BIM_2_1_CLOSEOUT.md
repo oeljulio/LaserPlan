@@ -74,3 +74,12 @@ La corrección está implementada en PR #7 (rama `fix/mobile-bim-toolbar`), toda
 CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5304b6`; completó tests de geometría y app, lint, assembleDebug y publicación de artefactos. APK `LaserPlan-debug` ID `17685656882` (ZIP 14.446.376 bytes; digest SHA-256 `4ce8da506cb4854f59d480e5f6da36bade803fc9b5945ad943d565a85996df1c`). Informes geometry ID `17685482206`.
 
 **Aceptación pendiente:** instalar esta APK en el dispositivo y verificar que las herramientas se ven y se manejan cómodamente, que el lienzo conserva espacio suficiente, y que propiedades y teclado no ocultan acciones. No declarar resuelto el problema de usabilidad hasta esa comprobación física.
+
+
+## Corrección de edición de propiedades y dibujo por arrastre — 2026-12-23
+
+- **Creación interactiva:** el modo Muro ahora distingue el toque del primer punto del arrastre del extremo final. `detectDragGestures` actualiza la previsualización temporal del extremo y confirma la operación BIM al soltar; el toque simple del segundo punto se conserva. El detector de pan/zoom no compite con el arrastre en modo Muro; las transformaciones de cámara siguen disponibles en Selección.
+- **Integridad:** la previsualización sigue siendo estado temporal. La creación se confirma únicamente mediante `BimWallEditorCommands.create` y `BimDocumentSession`; no se persiste ni muta topología durante el arrastre.
+- **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
+- **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
+- **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.

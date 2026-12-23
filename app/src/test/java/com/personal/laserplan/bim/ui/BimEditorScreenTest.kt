@@ -3,14 +3,21 @@ package com.personal.laserplan.bim.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.geometry.bim.BimPoint2
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,6 +60,47 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("Paso 30°").assertIsDisplayed()
     }
 
+    @Test
+    fun wallCanBeCreatedByDraggingTheSecondEndpoint() {
+        val canvas = composeRule.onNodeWithTag("bim-plan-canvas")
+        canvas.performTouchInput { click(center) }
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(120f, 0f), durationMillis = 500)
+            up()
+        }
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            assertEquals(1, viewModel.state.document.walls().size)
+            assertFalse(composeRule.activity.isFinishing)
+        }
+    }
+
+    @Test
+    fun wallPropertiesRemainEditableAndApplyThroughTheBimDocument() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            val wall = viewModel.state.document.walls().single()
+            viewModel.selectWall(wall.id)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("2000.0").performTextClearance().performTextInput("3200")
+        composeRule.onNodeWithText("150.0").performTextClearance().performTextInput("200")
+        composeRule.onNodeWithText("2500.0").performTextClearance().performTextInput("2800")
+        composeRule.onNodeWithText("Aplicar propiedades").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            val wall = viewModel.state.document.walls().single()
+            assertEquals(3200.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)
+            assertEquals(200.0, wall.thicknessMm, 0.01)
+            assertEquals(2800.0, wall.heightMm, 0.01)
+            assertFalse(composeRule.activity.isFinishing)
+        }
+    }
     @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()

@@ -97,3 +97,12 @@ La implementación inicial colocaba todas las acciones y herramientas en una fil
 La prueba Compose usa ancho de referencia de 360 dp y verifica visibilidad inicial de todas las herramientas, estado de Snap, exclusión mutua Orto/Polar y ciclo de ángulos. La prueba automatizada no sustituye la validación en dispositivo: área útil del lienzo, legibilidad, interacción táctil, teclado y scroll vertical deben comprobarse físicamente.
 
 La corrección se entrega en PR #7, rama `fix/mobile-bim-toolbar`; CI run `51386230813` terminó SUCCESS sobre código `c526f9e3bbb2db7ec34fb772baa5651f6b5304b6`. La integración en `main` y la aceptación física permanecen pendientes.
+
+
+## Corrección de edición de propiedades y dibujo por arrastre — 2026-12-23
+
+- **Creación interactiva:** el modo Muro ahora distingue el toque del primer punto del arrastre del extremo final. `detectDragGestures` actualiza la previsualización temporal del extremo y confirma la operación BIM al soltar; el toque simple del segundo punto se conserva. El detector de pan/zoom no compite con el arrastre en modo Muro; las transformaciones de cámara siguen disponibles en Selección.
+- **Integridad:** la previsualización sigue siendo estado temporal. La creación se confirma únicamente mediante `BimWallEditorCommands.create` y `BimDocumentSession`; no se persiste ni muta topología durante el arrastre.
+- **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
+- **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
+- **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.
