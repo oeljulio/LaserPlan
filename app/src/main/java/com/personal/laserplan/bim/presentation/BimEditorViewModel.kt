@@ -21,7 +21,6 @@ import com.personal.laserplan.geometry.persistence.BimNativeLoadSource
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.max
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
