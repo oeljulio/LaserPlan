@@ -4379,3 +4379,10 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 - **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
 - La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
 - PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
+
+
+### Corrección en curso — aplicación de propiedades y precisión (2026-12-23)
+- En `BimEditorScreen`, el botón Aplicar limpia el foco y solicita ocultar el IME antes de actualizar el documento; se mantiene el modelo BIM como única fuente de verdad.
+- Los campos Longitud, Espesor y Altura Z muestran como máximo tres decimales. El redondeo es exclusivamente de presentación; la geometría conserva los valores Double completos. Se admiten coma y punto al introducir datos.
+- `BimWallEditorCommands.updateProperties` conserva el extremo compartido y redimensiona desde el extremo libre; rechaza únicamente cuando ambos extremos tienen referencias externas.
+- Pruebas añadidas para precisión visual y topología compartida. CI y prueba en dispositivo pendientes; no declarar corregido el síntoma hasta verificar ambos.
