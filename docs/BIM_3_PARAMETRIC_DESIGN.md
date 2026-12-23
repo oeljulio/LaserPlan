@@ -201,3 +201,10 @@ La operación se realiza sobre la contribución del muro anfitrión antes de la 
 Para bandas adyacentes con regiones XY Pᵢ y Pᵢ₊₁, la interfaz horizontal interna se elimina sobre la intersección Pᵢ ∩ Pᵢ₊₁; las zonas de diferencia simétrica Pᵢ △ Pᵢ₊₁ forman escalones expuestos. Las caras exteriores superior/inferior se conservan según límites del cuerpo. Esta regla debe verificarse con fixtures de bandas escalonadas, contactos exactos y regiones parcialmente solapadas.
 
 **Pendiente de decisión:** aceptar/revisar esta política de estados y fallback, definir si el estado DEGRADED se propaga al cuerpo completo o solo a la contribución/ámbito afectado, y fijar los códigos/severidades diagnósticos estables.
+
+
+## Addendum — reconciliación G0.1 y estados G0.4
+
+Para BIM-3 la entrada de parámetros es manual sobre los campos nativos existentes: conservar el valor Double en mm, admitir la entrada explícita de 0,1 mm y no redondear. No se exige guardar el texto literal ni ceros finales. Importación/BLE quedan fuera de BIM-3; su valor y resolución de origen deberán persistirse antes de introducir esas vías, con evolución de formato si v1 no basta. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
+
+Los estados G0.4 se modelan en dos ejes: ciclo de vida/actualidad (NOT_REQUESTED, PENDING, CURRENT, STALE, FAILED) y calidad de un resultado CURRENT (VALID, DEGRADED, INVALID). La calidad se asigna a una derivación y finalidad concreta, nunca al elemento BIM global. Véase `BIM_TRANSACTION_DERIVATION_CONTRACT.md`.
