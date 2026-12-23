@@ -1,9 +1,9 @@
-# BIM-0 — Diseño técnico integrado (propuesta para revisión)
+# BIM-0 — Diseño técnico integrado y ratificado
 
-> **Estado:** diseño técnico propuesto; no aprobado para implementación.  
-> **Fecha:** 2026-12-22.  
-> **Ámbito:** concretar la arquitectura y los contratos BIM-0 G0.1–G0.6 ratificados por el usuario.  
-> **Restricción:** no autoriza código de producción, cambios de Gradle/dependencias/workflows, creación de módulos ni inicio de BIM-1/BIM-3.
+> **Estado:** CERRADO el 2026-12-23 como contrato técnico y evidencia experimental. La ratificación final está en §14 y en `docs/BIM_0_CLOSEOUT.md`.  
+> **Fecha inicial del diseño:** 2026-12-22; ratificación técnica: 2026-12-23.  
+> **Ámbito:** G0.1–G0.6.  
+> **Límite:** no declara implementado el kernel BIM productivo ni sustituye la conformidad que debe demostrarse en BIM-1/BIM-3.
 
 ## 1. Objetivo
 
@@ -276,3 +276,36 @@ No autoriza código de producción, cambios de Gradle/dependencias/workflows, in
 Documentos de referencia: AGENTS.md; docs/PROJECT_STATUS.md; docs/BIM_ARCHITECTURE_V1.md §§4.1–4.10, 6.2, 8.0–8.13 y 8.11.1; docs/BIM_0_GEOMETRY_CONTRACTS.md §§1–9.
 
 Código legado inspeccionado en main: GeometryModel.kt, TransactionCandidate.kt, GeometryTolerances.kt, WallJoinGeometry.kt, jts/JtsOverlayAdapter.kt y el paquete persistence. El código citado describe el estado legado y no constituye una aprobación de reutilización directa para BIM.
+
+
+## 14. Ratificación técnica y cierre BIM-0 (2026-12-23)
+
+Este apartado sustituye cualquier indicación anterior de que el diseño
+continuaba siendo una propuesta pendiente de aprobación o que no podía
+implementarse por falta de autorización. El usuario ha autorizado expresamente
+la ejecución y cierre de BIM-0. Las decisiones ratificadas y sus límites son:
+
+1. **G0.1:** cálculo `Double` en mm; sin rejilla fija global; overlay JTS 2D
+   mediante `OverlayNGRobust`, validación de resultados y rechazo/diagnóstico
+   si se alteran invariantes; marcos locales solo con evidencia futura.
+   Los valores originales/resolución se conservan como metadatos de entrada.
+2. **G0.2:** bandas semiabiertas `[zᵢ,zᵢ₊₁)`, actividad por cobertura completa
+   del intervalo, perfiles rectangulares y unión física única. Cada hueco
+   recorta solo el perfil de su anfitrión; no modifica geometría de otros muros.
+3. **G0.3:** regiones con contribuyentes exactos, delimitación/fronteras
+   compartidas separadas e identidad derivada acotada a revisión/configuración.
+4. **G0.4:** estados `VALID/DEGRADED/INVALID` por derivación y finalidad,
+   ciclo de vida separado, dependencias mínimas y confirmación atómica por
+   revisión; fallbacks diagnósticos excluidos de mediciones.
+5. **G0.5:** corpus versionado y niveles de madurez separados; resultados
+   test-only no equivalen a conformidad del motor productivo.
+6. **G0.6:** modelo, geometría, persistencia, sesión y renderer desacoplados;
+   Filament permanece detrás de `SpatialRenderer` y su integración se valida
+   en BIM-4.
+
+El documento `docs/BIM_0_CLOSEOUT.md` contiene la especificación vinculante,
+los resultados medidos, las limitaciones, la matriz de salida y la secuencia
+BIM-1/BIM-2/BIM-3. Este diseño no autoriza ni implica añadir módulos o
+dependencias. El código de producción del kernel se implementará y validará
+en las fases correspondientes; BIM-0 queda cerrada sin afirmar esa
+conformidad.

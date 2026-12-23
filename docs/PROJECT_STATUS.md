@@ -1,5 +1,36 @@
 # LaserPlan — PROJECT STATUS
 
+## Cierre BIM-0 — 2026-12-23
+
+- **BIM-0 cerrada** como fase de contratos técnicos, diseño y evidencia
+  experimental G0.1–G0.6. Decisiones y límites: `docs/BIM_0_CLOSEOUT.md`.
+- **PR #3** (`bim-0/closure`) porta el harness de corpus y experimentos
+  sobre el HEAD actual de `main`. CI #138 / run `51206038360`: SUCCESS
+  (tests geometry/app, lint y assembleDebug). Informes ID `17610537311`:
+  495 tests, 0 fallos, 0 errores, 0 omitidos (48 BIM-0). APK ID
+  `17610557160`; SHA-256 del APK extraído
+  `64500ea634c28d447a43fbb01278b4bea4a89dcb1c3fd2cf981f8198fde04994`.
+  PR #3 sigue pendiente de integración en main; la CI de push se verificará
+  después del merge.
+- **Evidencia previa verificada:** CI #112 / run `51165476289`, sobre el
+  harness anterior, terminó SUCCESS; su artefacto de informes
+  `G0.1-geometry-test-reports` ID `17593481174` contiene 489 tests
+  totales, 0 fallos, 0 errores y 0 omitidos, incluidos 42 tests BIM-0.
+- **Decisión G0.1:** no usar rejilla fija global; `OverlayNGRobust` en el
+  adaptador JTS 2D, con validación de resultados y diagnóstico/rechazo ante
+  pérdida de invariantes; marcos locales solo si evidencia futura los justifica.
+  No existe tolerancia universal.
+- **G0.2–G0.4:** contratos de bandas Z, perfiles, huecos host-scoped,
+  contribución/regiones, estados de derivación y publicación transaccional
+  definidos en el documento de cierre. Los nuevos ensayos de PR #3 son
+  test-only, no código de producción.
+- **Kernel BIM productivo:** aún no implementado ni validado. La app actual
+  tampoco es todavía una aplicación BIM completa; PR #2 aporta una primera
+  rebanada de editor de muros, no espacios/huecos/3D/parametría.
+- **Siguiente fase:** BIM-1 (núcleo de documento, formato nativo, validadores,
+  comandos/transacciones y persistencia); BIM-2 (editor 2D sobre el mismo
+  modelo); BIM-3 (implementación y conformidad geométrica productiva).
+
 ## Estado actual
 - **Rama oficial y sincronización:** `main` contiene la especificación
   revisada G0.1–G0.6 (`9eeb3b8`, `56e5857`) y la actualización de este estado;

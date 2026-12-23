@@ -59,6 +59,17 @@ jobs:
             :app:assembleDebug \
             --stacktrace
 
+      - name: Upload G0.1 geometry test reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: G0.1-geometry-test-reports
+          path: |
+            geometry/build/test-results/test/*.xml
+            geometry/build/reports/tests/test/**
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
