@@ -166,3 +166,7 @@ Para aislar el cierre reportado al enfocar Longitud/Espesor/Altura Z, la PR #7 r
 - El usuario confirma que la aplicación funciona correctamente en el dispositivo.
 - **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`: **SUCCESS**. Job completo y todos sus pasos en verde, incluidas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
 - **Artefactos post-merge:** APK `LaserPlan-debug`, ID `17708770107` (ZIP 14.447.991 bytes); informes geometry ID `17706913037` (ZIP 211.365 bytes).
+
+## Addendum de continuidad paramétrica (2026-12-23)
+
+BIM-2.1 permanece cerrada. Snap/Orto/Polar/rejilla y edición de propiedades actuales son herramientas de interacción, no restricciones persistentes ni un evaluador paramétrico general. La evolución del inspector y los comandos deberá seguir `BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `BIM_NATIVE_PARAMETER_MATRIX.md`; no se reabre la fase.
