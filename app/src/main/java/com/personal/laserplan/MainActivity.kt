@@ -12,14 +12,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.editor.presentation.EditorViewModel
-import com.personal.laserplan.editor.ui.EditorRoute
-import com.personal.laserplan.project.AndroidProjectTaskScheduler
-import com.personal.laserplan.project.ProjectLibrary
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.ui.BimEditorRoute
 import java.io.File
 
+/** Activity raíz: inicia una única sesión documental BIM offline. */
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -27,20 +25,16 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
-        val projectLibrary = ProjectLibrary(File(filesDir, "projects"))
-
+        val documentDirectory = File(filesDir, "bim").toPath()
         val editorViewModel = ViewModelProvider(
             this,
             object : ViewModelProvider.Factory {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     @Suppress("UNCHECKED_CAST")
-                    return EditorViewModel(
-                        projectLibrary = projectLibrary,
-                        projectTaskScheduler = AndroidProjectTaskScheduler()
-                    ) as T
+                    return BimEditorViewModel(documentDirectory) as T
                 }
             }
-        )[EditorViewModel::class.java]
+        )[BimEditorViewModel::class.java]
 
         setContent {
             MaterialTheme {
@@ -48,7 +42,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    EditorRoute(editorViewModel)
+                    BimEditorRoute(editorViewModel)
                 }
             }
         }
