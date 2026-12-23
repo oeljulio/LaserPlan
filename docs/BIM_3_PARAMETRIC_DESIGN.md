@@ -169,7 +169,7 @@ Cada salida conserva revisión de origen, ámbito, finalidad, versión de algori
 
 ## Addendum — requisito G0.1 de procedencia numérica
 
-El kernel puede operar sobre `Double` en mm, pero el flujo completo no debe declarar cumplido G0.1 mientras no se resuelva la conservación de representación decimal, resolución y procedencia de los valores fuente. La auditoría es `BIM_NUMERIC_PROVENANCE_AUDIT.md`. Si BIM-3 incorpora o edita valores cuya fuente aporta esos metadatos, deben viajar con el comando, el historial y la persistencia; no se pueden reconstruir desde `Double`.
+BIM-3 usa entrada manual de los parámetros nativos actuales: preservar el valor Double en mm, incluyendo décimas explícitas, a través de comandos, historial y codec. No se exige texto literal ni metadatos de importación/BLE, que quedan fuera de alcance. Antes de introducir esas fuentes, conservar su valor/resolución reportados y evolucionar el formato si es necesario. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
 
 ## Addendum — tolerancia de diagnóstico vertical D5
 
