@@ -171,6 +171,25 @@ object BimNativeCodec {
         return JsonWriter().write(root)
     }
 
+    /**
+     * Convierte explícitamente un documento v1 a v2. Los parámetros históricos
+     * reciben origen MIGRATED_UNKNOWN; nunca se reconstruye el decimal desde Double.
+     */
+    fun migrateV1ToV2(text: String): String {
+        val root = objectValue(JsonParser(JsonLexer(text).tokenize()).parse(), "raíz")
+        exactKeys(root, setOf("format", "schemaVersion", "payload", "integrity"), "raíz")
+        if (string(root, "format", "raíz") != FORMAT_ID ||
+            integer(root, "schemaVersion", "raíz") != 1L
+        ) throw BimNativeFormatException("La migración explícita requiere un documento laserplan-bim v1.")
+        val document = decode(text)
+        val migrated = document.evolve(
+            revision = document.revision,
+            parameterProvenance = BimNumericParameterIds.migratedUnknown(document)
+                .associateBy { it.elementId to it.parameterId }
+        )
+        return encode(migrated)
+    }
+
     /** Lee v1/v2 con validación estricta; la escritura nueva siempre produce v2. */
     fun decode(text: String): BimDocument {
         try {
