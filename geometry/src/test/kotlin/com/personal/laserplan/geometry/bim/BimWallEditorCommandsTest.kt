@@ -68,23 +68,53 @@ class BimWallEditorCommandsTest {
     }
 
     @Test
-    fun lengthEditRejectsASharedEndpoint() {
+    fun lengthEditMovesUnsharedStartWhenEndIsShared() {
         val document = BimDocument.empty()
         val level = document.levels().single()
         val a = BimNode(BimNodeId.generate(), level.id, BimPoint2(0.0, 0.0))
         val b = BimNode(BimNodeId.generate(), level.id, BimPoint2(1000.0, 0.0))
         val c = BimNode(BimNodeId.generate(), level.id, BimPoint2(1000.0, 1000.0))
+        val firstWallId = BimWallId.generate()
         val setup = BimCommand.Batch(
             listOf(
                 BimCommand.PutNode(a), BimCommand.PutNode(b), BimCommand.PutNode(c),
-                BimCommand.PutWall(BimWall(BimWallId.generate(), a.id, b.id, level.id, 0.0, 150.0, 2500.0)),
+                BimCommand.PutWall(BimWall(firstWallId, a.id, b.id, level.id, 0.0, 150.0, 2500.0)),
                 BimCommand.PutWall(BimWall(BimWallId.generate(), b.id, c.id, level.id, 0.0, 150.0, 2500.0))
             )
         )
         val connected = BimCommandProcessor.execute(document, setup).document
-        val firstWall = connected.walls().first { it.startNodeId == a.id }
+        val updated = BimCommandProcessor.execute(
+            connected,
+            BimWallEditorCommands.updateProperties(connected, firstWallId, 1500.0, 175.0, 2600.0)
+        ).document
+
+        assertEquals(1500.0, updated.wallLengthMm(firstWallId), 0.001)
+        assertEquals(BimPoint2(1000.0, 0.0), updated.node(b.id)?.position)
+        assertEquals(BimPoint2(-500.0, 0.0), updated.node(a.id)?.position)
+        assertEquals(175.0, updated.wall(firstWallId)?.thicknessMm)
+        assertEquals(2600.0, updated.wall(firstWallId)?.heightMm)
+    }
+
+    @Test
+    fun lengthEditRejectsWhenBothEndpointsAreShared() {
+        val document = BimDocument.empty()
+        val level = document.levels().single()
+        val a = BimNode(BimNodeId.generate(), level.id, BimPoint2(0.0, 0.0))
+        val b = BimNode(BimNodeId.generate(), level.id, BimPoint2(1000.0, 0.0))
+        val c = BimNode(BimNodeId.generate(), level.id, BimPoint2(1000.0, 1000.0))
+        val d = BimNode(BimNodeId.generate(), level.id, BimPoint2(-1000.0, 0.0))
+        val firstWallId = BimWallId.generate()
+        val setup = BimCommand.Batch(
+            listOf(
+                BimCommand.PutNode(a), BimCommand.PutNode(b), BimCommand.PutNode(c), BimCommand.PutNode(d),
+                BimCommand.PutWall(BimWall(firstWallId, a.id, b.id, level.id, 0.0, 150.0, 2500.0)),
+                BimCommand.PutWall(BimWall(BimWallId.generate(), b.id, c.id, level.id, 0.0, 150.0, 2500.0)),
+                BimCommand.PutWall(BimWall(BimWallId.generate(), d.id, a.id, level.id, 0.0, 150.0, 2500.0))
+            )
+        )
+        val connected = BimCommandProcessor.execute(document, setup).document
         assertFailsWith<BimModelException> {
-            BimWallEditorCommands.updateProperties(connected, firstWall.id, 1500.0, 150.0, 2500.0)
+            BimWallEditorCommands.updateProperties(connected, firstWallId, 1500.0, 150.0, 2500.0)
         }
     }
 }

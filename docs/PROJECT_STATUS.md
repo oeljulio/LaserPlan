@@ -4296,3 +4296,103 @@ documentación oficial. La compilación se verifica en CI oficial (ver
   constructivo 3D productivo (BIM-3), renderer (BIM-4), ni aceptación
   física en dispositivo. No declarar la aplicación BIM completa.
 - Próximo paso: BIM-2 requiere planificación y autorización independientes.
+
+
+## Corrección de usabilidad móvil BIM-2.1 — 2026-12-23
+
+- **Estado:** corrección implementada en la rama `fix/mobile-bim-toolbar`, PR #7 abierta; no fusionada en `main`.
+- **Causa raíz:** la pantalla agrupaba Muro, Deshacer, Rehacer, Guardar, Snap, Orto, Rejilla, Polar, ángulo y Ajustar en una única `Row` con desplazamiento horizontal. En móviles estrechos, las herramientas de precisión quedaban fuera del área inicialmente visible.
+- **Corrección:** se elimina el desplazamiento horizontal como mecanismo para descubrir herramientas. Acciones principales y herramientas de precisión se distribuyen en filas visibles; Snap, Orto, Rejilla y Polar muestran su selección mediante `FilterChip`; el paso angular queda accesible junto a Polar. Los controles principales tienen altura mínima de 48 dp. El panel de propiedades distribuye Longitud y Espesor en una fila y Altura Z en otra para evitar comprimir tres campos en pantallas estrechas.
+- **Pruebas añadidas:** prueba Compose con ancho de referencia 360 dp para comprobar que Muro, Deshacer, Rehacer, Guardar, Ajustar, Snap, Orto, Rejilla, Polar y el paso angular están visibles; prueba de estado seleccionado de Snap, exclusión mutua Orto/Polar y avance del paso Polar.
+- **CI oficial:** run [51386230813](https://github.com/oeljulio/LaserPlan/actions/runs/51386230813), SUCCESS sobre el commit de código `c526f9e3bbb2db7ec34fb772baa5651f6b5304b6`. Pasaron `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y la publicación de artefactos.
+- **Artefactos:** APK `LaserPlan-debug`, ID `17685656882`, ZIP 14.446.376 bytes, digest `sha256:4ce8da506cb4854f59d480e5f6da36bade803fc9b5945ad943d565a85996df1c`. Informes de geometría ID `17685482206`, ZIP 210.578 bytes, digest `sha256:9f4131911fb0f4b9bf731d9d6e63667bf8b6e0b8d3549b648f2c886184ff6886`.
+- **Pendiente:** aceptación física de esta APK en un teléfono real, especialmente accesibilidad de todos los controles, legibilidad, área útil del lienzo, teclado/entrada de medidas y panel de propiedades. CI verde acredita compilación y pruebas automatizadas, no la ergonomía real. PR #7 debe revisarse antes de integrar; `main` permanece sin cambios.
+
+
+## Corrección de edición de propiedades y dibujo por arrastre — 2026-12-23
+
+- **Creación interactiva:** el modo Muro ahora distingue el toque del primer punto del arrastre del extremo final. `detectDragGestures` actualiza la previsualización temporal del extremo y confirma la operación BIM al soltar; el toque simple del segundo punto se conserva. El detector de pan/zoom no compite con el arrastre en modo Muro; las transformaciones de cámara siguen disponibles en Selección.
+- **Integridad:** la previsualización sigue siendo estado temporal. La creación se confirma únicamente mediante `BimWallEditorCommands.create` y `BimDocumentSession`; no se persiste ni muta topología durante el arrastre.
+- **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
+- **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
+- **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.
+
+## Corrección CI #191 — PR #7 (2026-12-23)
+
+- Run #191, ID `51391297315`, falló exclusivamente al compilar tests Android en `:app:compileDebugUnitTestKotlin`.
+- Errores confirmados en `BimEditorScreenTest.kt`: referencia no resuelta `click`; firma incorrecta de `moveTo` (usa `delayMillis`, no `durationMillis`); y encadenamiento inválido de `performTextClearance()` con `performTextInput()`, porque la primera devuelve `Unit`.
+- Corregido en commit `d3f20120efe378c888b5a8c877b80eb4fe208957`: test de arrastre activa modo Muro y simula primer toque/arrastre con APIs disponibles; las operaciones de texto se separan.
+- **Pendiente:** CI del nuevo HEAD y revisión de su resultado. Run #191 no produjo APK; no distribuir artefactos de esa ejecución. PR #7 permanece abierta, sin merge; `main` intacta.
+
+
+## CI #192 — prueba de propiedades (2026-12-23)
+
+- Run `51393763482`: 440 tests ejecutados, 1 fallo: `wallPropertiesRemainEditableAndApplyThroughTheBimDocument`, línea 96. La compilación de producción y la compilación de tests sí llegaron a completarse.
+- Causa: selector de prueba basado en el texto `2000.0` después de que `performTextClearance()` lo eliminara. El fallo es del selector inestable; no prueba un defecto del comando BIM.
+- Añadidos test tags estables a longitud, espesor y altura; test actualizado para localizar campos por tag antes y después de borrar/introducir texto.
+- Commits: `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d`, `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. CI nuevo pendiente; PR #7 sin merge, `main` intacta.
+
+
+## PR #7 — verificación CI #193 (2026-12-23)
+
+- Run 51396345388: SUCCESS sobre el commit de código f6408bb7927f8b4686b2f9c3bbfa026583f22764.
+- El job Build, tests and APK terminó correctamente; tests unitarios, lint, compilación Debug y publicación de artefactos completados.
+- APK LaserPlan-debug, artefacto 17688733588; informes de geometría 17690640656.
+- Los estados «CI pendiente» de los apartados #191/#192 quedan superados por esta ejecución. PR #7 sigue abierta y no fusionada; main intacta.
+- Pendiente: aceptación en el teléfono del usuario: edición de longitud/espesor/altura y creación por arrastre con previsualización. Si persiste el cierre, recopilar logcat/stack trace; no se ha confirmado todavía una causa de crash en dispositivo.
+
+
+## PR #7 — corrección de cierre al abrir el teclado (CI #195)
+
+El usuario confirmó que la aplicación se cerraba inmediatamente al tocar un campo de propiedades y abrir el teclado, antes de aplicar valores. La corrección elimina el `imePadding()` redundante de la raíz del editor y declara `windowSoftInputMode="adjustResize"` en `MainActivity`, manteniendo el `safeDrawingPadding()` existente como única gestión raíz de insets y el scroll vertical del panel. Se añadió test de configuración de ajuste de ventana. No se conoce aún la excepción exacta del dispositivo: la corrección debe aceptarse físicamente.
+
+CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`. El job completó tests, lint, `assembleDebug` y publicación. APK `LaserPlan-debug` artefacto `17690319805` (ZIP 14.447.292 bytes); informes de geometría `17692886043` (ZIP 210.648 bytes). PR #7 sigue abierta y `main` no se ha modificado. Pendiente instalar y probar la APK en el dispositivo, especialmente apertura del teclado en Longitud, Espesor y Altura Z, aplicación de valores y creación de muro por arrastre.
+
+
+### Evidencia materializada de CI #195
+
+- Informes JUnit geometry descargados e inspeccionados: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. ZIP `LaserPlan-CI195-geometry-reports.zip`, SHA-256 `c697310ad69a7a1d15d31293cb61e2b4c1f3b7e1a2c6bbada717d024b77e7721`.
+- APK extraída del artefacto oficial `LaserPlan-debug`: 15.198.340 bytes; SHA-256 `37886a0a0f4df5630221d3e0033bc27b47a25de3a749eac8e39e830cd81d4522`. ZIP del artefacto: 14.447.292 bytes; SHA-256 `de0d1dfb5a9c91b5c3aa60b3c225ae2c0a457a3c8e65b6b3ccc2132b1c03d76f`.
+
+
+## Revisión de regresión teclado — PR #7 (2026-12-23)
+
+- Ante el cierre persistente al abrir el teclado, se comparó la implementación de la PR #7 con CI #185, referencia que el usuario confirma funcional.
+- Se revirtieron en la rama `fix/mobile-bim-toolbar` dos diferencias relacionadas con ventana/panel: `adjustResize` en `MainActivity` y `verticalScroll()` en el contenedor interno de propiedades. Se conserva la distribución de campos en dos filas y la reorganización de herramientas móviles.
+- Se actualizó el test Compose para verificar que la actividad mantiene el modo soft-input predeterminado de la referencia #185.
+- **No es una causa raíz demostrada:** el cambio aísla las diferencias más directamente asociadas al ciclo de insets/IME sin logcat del dispositivo. Pendientes CI sobre el nuevo HEAD y nueva prueba de aceptación física. PR #7 abierta; `main` sin cambios.
+
+
+## Protección del lienzo durante la apertura del teclado — 2026-12-23
+
+- **Hallazgo de código:** el `Canvas` del editor calcula inmediatamente la escala de cámara mediante `BimViewportTransform.scaleFor(width, height)`, que exige dimensiones estrictamente positivas. La raíz usa un `Column` con un `Box(weight(1f))` para el lienzo; al abrir el IME, la altura disponible puede reducirse hasta dejar temporalmente el lienzo sin área medible. Si Compose entrega altura cero, la precondición de `scaleFor` lanza una excepción durante el dibujo. Es una ruta de fallo reproducible por contrato del código y coherente con el momento del cierre, pero no se dispone del stack trace del teléfono para afirmar que sea la excepción observada.
+- **Corrección defensiva:** antes de cualquier transformación geométrica, `BimEditorScreen` omite el frame si ancho o alto no son positivos o finitos. `BimViewportTransform.hasRenderableArea` centraliza esa condición; las transformaciones normales conservan su precondición estricta.
+- **Regresión:** prueba JVM para lienzo cero, ancho cero, dimensión no finita y dimensiones válidas. Pendiente CI del HEAD y nueva aceptación física en Android.
+- **Estado:** PR #7 abierta en `fix/mobile-bim-toolbar`; `main` intacta. Esta mitigación no se declara causa raíz confirmada hasta disponer de logcat o de una reproducción instrumentada equivalente.
+
+
+## CI #206 y aceptación física inicial — 2026-12-23
+
+- Run `51422885895` terminó `SUCCESS` sobre HEAD `afd535b0607ab675905a54697f038c4b7c47d122`. El job completo pasó configuración Android, tests, lint, `:app:assembleDebug` y publicación de artefactos.
+- Informes JUnit de `:geometry:test`: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. Artefacto `G0.1-geometry-test-reports` ID `17699713956`.
+- APK oficial `LaserPlan-debug`, artefacto ID `17701685667`. ZIP 14.447.309 bytes, SHA-256 `9116df04b9345a90d8e46790e17a905f96d8ad33298fa93d0ed6509f68a2798f`. APK extraída 15.198.308 bytes, SHA-256 `2e1b084c9bc15906765735406b06618771641993501a2e6b1d7d44b0d2204a24`.
+- **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
+- La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
+- PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
+
+
+### Corrección en curso — aplicación de propiedades y precisión (2026-12-23)
+- En `BimEditorScreen`, el botón Aplicar limpia el foco y solicita ocultar el IME antes de actualizar el documento; se mantiene el modelo BIM como única fuente de verdad.
+- Los campos Longitud, Espesor y Altura Z muestran como máximo tres decimales. El redondeo es exclusivamente de presentación; la geometría conserva los valores Double completos. Se admiten coma y punto al introducir datos.
+- `BimWallEditorCommands.updateProperties` conserva el extremo compartido y redimensiona desde el extremo libre; rechaza únicamente cuando ambos extremos tienen referencias externas.
+- Pruebas añadidas para precisión visual y topología compartida. CI y prueba en dispositivo pendientes; no declarar corregido el síntoma hasta verificar ambos.
+
+
+## Cierre de la corrección móvil BIM-2.1 — 2026-12-23
+
+- **Aceptación física:** el usuario confirma que la aplicación funciona correctamente en el dispositivo tras instalar la APK de la rama `fix/mobile-bim-toolbar`.
+- **CI oficial:** ejecución #213, run `51436782874`, SUCCESS sobre el HEAD exacto `9b249b6ef421fd117ff37af714b6d4b85436110e`. El job completo terminó correctamente: `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
+- **Artefactos:** APK `LaserPlan-debug`, ID `17707336226`; informes de geometría ID `17707646391`.
+- **Cambios aceptados:** herramientas de precisión accesibles en móvil; creación de muro mediante toque y arrastre con previsualización, conservando el segundo toque; protección del lienzo ante dimensiones no renderizables; edición de longitud/espesor/altura; presentación con máximo tres decimales; preservación de nodos compartidos al modificar longitud.
+- **Integridad:** previsualización temporal sin mutación del documento; confirmación por comandos BIM transaccionales. No se crea un modelo editable paralelo.
+- **Estado de integración en esta revisión documental:** PR #7 lista para integración, pendiente de merge y CI post-merge. No declarar esta rama integrada hasta verificar el commit y la ejecución sobre `main`.

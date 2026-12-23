@@ -2,11 +2,20 @@ package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.geometry.bim.BimPoint2
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Verifica transformaciones de cámara sin modificar coordenadas BIM. */
 class BimViewportTransformTest {
+    @Test
+    fun zeroSizedOrNonFiniteCanvasIsNotRenderable() {
+        assertFalse(BimViewportTransform.hasRenderableArea(360.0, 0.0))
+        assertFalse(BimViewportTransform.hasRenderableArea(0.0, 640.0))
+        assertFalse(BimViewportTransform.hasRenderableArea(Double.NaN, 640.0))
+        assertTrue(BimViewportTransform.hasRenderableArea(360.0, 640.0))
+    }
+
     @Test
     fun modelAndScreenConversionsAreInverse() {
         val camera = BimViewportTransform(zoom = 1.7, panXpx = 32.0, panYpx = -18.0)

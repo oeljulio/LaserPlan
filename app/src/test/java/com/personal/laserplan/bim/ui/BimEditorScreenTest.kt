@@ -1,14 +1,26 @@
 package com.personal.laserplan.bim.ui
 
+import android.view.WindowManager
+
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.geometry.bim.BimPoint2
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,12 +31,112 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Verifica la entrada principal y el flujo de herramientas del editor BIM nativo. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @GraphicsMode(GraphicsMode.Mode.LEGACY)
 class BimEditorScreenTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun editorKeepsDefaultSoftInputModeFromKnownWorkingBaseline() {
+        assertEquals(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED,
+            composeRule.activity.window.attributes.softInputMode and
+                WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+        )
+    }
+
+    @Test
+    fun mainActivityShowsAllPrecisionControlsOnCompactPhoneWidth() {
+        composeRule.onNodeWithText("Muro").assertIsDisplayed()
+        composeRule.onNodeWithText("Deshacer").assertIsDisplayed()
+        composeRule.onNodeWithText("Rehacer").assertIsDisplayed()
+        composeRule.onNodeWithText("Guardar").assertIsDisplayed()
+        composeRule.onNodeWithText("Ajustar").assertIsDisplayed()
+        composeRule.onNodeWithText("Snap").assertIsDisplayed()
+        composeRule.onNodeWithText("Orto").assertIsDisplayed()
+        composeRule.onNodeWithText("Rejilla").assertIsDisplayed()
+        composeRule.onNodeWithText("Polar").assertIsDisplayed()
+        composeRule.onNodeWithText("Paso 15°").assertIsDisplayed()
+    }
+
+    @Test
+    fun precisionControlsExposeSelectionAndKeepOrthoAndPolarExclusive() {
+        composeRule.onNodeWithText("Snap").assertIsSelected().performClick().assertIsNotSelected()
+        composeRule.onNodeWithText("Orto").performClick().assertIsSelected()
+        composeRule.onNodeWithText("Polar").performClick().assertIsSelected()
+        composeRule.onNodeWithText("Orto").assertIsNotSelected()
+
+        composeRule.onNodeWithText("Paso 15°").performClick()
+        composeRule.onNodeWithText("Paso 30°").assertIsDisplayed()
+    }
+
+    @Test
+    fun wallCanBeCreatedByDraggingTheSecondEndpoint() {
+        composeRule.onNodeWithText("Muro").performClick()
+        val canvas = composeRule.onNodeWithTag("bim-plan-canvas")
+        canvas.performTouchInput {
+            down(center)
+            up()
+        }
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(120f, 0f), delayMillis = 500)
+            up()
+        }
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            assertEquals(1, viewModel.state.document.walls().size)
+            assertFalse(composeRule.activity.isFinishing)
+        }
+    }
+
+    @Test
+    fun wallPropertiesRemainEditableAndApplyThroughTheBimDocument() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            val wall = viewModel.state.document.walls().single()
+            viewModel.selectWall(wall.id)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("wall-length-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-length-field").performTextInput("3200")
+        composeRule.onNodeWithTag("wall-thickness-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-thickness-field").performTextInput("200")
+        composeRule.onNodeWithTag("wall-height-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-height-field").performTextInput("2800")
+        composeRule.onNodeWithText("Aplicar propiedades").performClick()
+        composeRule.waitForIdle()
+        composeRule.runOnIdle {
+            val wall = viewModel.state.document.walls().single()
+            assertEquals(3200.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)
+            assertEquals(200.0, wall.thicknessMm, 0.01)
+            assertEquals(2800.0, wall.heightMm, 0.01)
+            assertFalse(composeRule.activity.isFinishing)
+        }
+    }
+    @Test
+    fun wallPropertiesDisplayAtMostThreeDecimalPlaces() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.123456, 0.0))
+            val wall = viewModel.state.document.walls().single()
+            viewModel.selectWall(wall.id)
+            viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("wall-length-field").assertTextContains("2000.123")
+        composeRule.onNodeWithTag("wall-thickness-field").assertTextContains("150.123")
+        composeRule.onNodeWithTag("wall-height-field").assertTextContains("2500.123")
+    }
 
     @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {

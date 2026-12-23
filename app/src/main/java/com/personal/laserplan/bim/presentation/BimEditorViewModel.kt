@@ -56,7 +56,7 @@ data class BimEditorUiState(
     val saveStatus: String = "Documento nuevo",
     val loadWarning: String? = null,
     val storageError: String? = null,
-    val message: String = "Activa Muro y toca dos puntos para crear un muro BIM."
+    val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 )
 
 /**
@@ -99,7 +99,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 ?: session.storageError?.let {
                     "La carga está bloqueada. No se sobrescribirán los archivos existentes."
                 }
-                ?: "Activa Muro y toca dos puntos para crear un muro BIM."
+                ?: "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
         )
     )
         private set
@@ -118,7 +118,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             snapCandidate = null,
             distanceInputMm = "",
             message = if (tool == BimEditorTool.WALL) {
-                "Toca el punto inicial del muro."
+                "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
             } else {
                 "Toca un muro para seleccionarlo."
             }
@@ -154,7 +154,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 previewPoint = resolvedStart,
                 snapCandidate = resolved.candidate,
                 selectedWallId = null,
-                message = "Punto inicial definido. Toca el punto final."
+                message = "Inicio definido. Arrastra el extremo y suelta para crear, o toca el punto final."
             )
             return
         }
