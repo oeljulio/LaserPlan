@@ -265,3 +265,10 @@ El orden y los entregables concretos deben acordarse en un roadmap actualizado s
 ## 9. Fuera de alcance de esta revisión
 
 Este catálogo no inicia la implementación de herramientas pendientes ni de componentes paramétricos, no modifica D11 ni aprueba BIM-2.2 como fase. Es una base de requisitos para priorizar y especificar el roadmap con el usuario.
+
+## Addendum — objetos nativos y contrato transversal (2026-12-23)
+
+El catálogo distingue expresamente dos niveles: (a) todo elemento semántico BIM nativo debe tener identidad, parámetros tipados, relaciones e invariantes propios de su categoría; (b) D7 permite crear componentes reutilizables personalizados sin programar. No todo muro, hueco o espacio debe convertirse en una familia D7, y una definición D7 no puede reemplazar ni duplicar las categorías nativas.
+
+El contrato técnico común se documenta en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`. La persistencia de definiciones, tipos, instancias y relaciones se diseña en `BIM_NATIVE_FORMAT_EVOLUTION.md`. Las capacidades D7 autorizadas en v1 permanecen limitadas por la decisión D7 (HOST_ATTACH/HOST_OPENING y composición declarativa acíclica); los límites numéricos aún no aprobados no se convierten en requisitos. Nada de este addendum autoriza scripts, mutación topológica directa ni implementación D7 dentro de BIM-3.
+
