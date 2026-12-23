@@ -1,6 +1,6 @@
 # BIM-2.1 — Cierre de implementación
 
-**Estado:** en curso. No declarar cerrada hasta que el código esté integrado, CI verde y los criterios de aceptación documentados.
+**Estado:** en curso. PR #6 abierta (`https://github.com/oeljulio/LaserPlan/pull/6`), HEAD actual `bc357aa4407c97b4d3d2add401442a3747fb7022`. No declarar cerrada hasta CI verde, integración y aceptación física.
 
 ## Alcance
 

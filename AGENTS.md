@@ -34,7 +34,7 @@ Funciones previstas:
 - BIM-0 es test-only/documental; no certifica el kernel constructivo 3D.
   BIM-1 no implementa sólidos constructivos. BIM-2 no debe crear un segundo
   modelo 2D editable ni sincronizarlo con el modelo BIM.
-- **BIM-2.1 EN CURSO** en `bim/2.1-precision-tools`: captura geométrica
+- **BIM-2.1 EN CURSO**, PR #6 (`bim/2.1-precision-tools`): captura geométrica
   específica de `BimDocument`, Orto 90°, rastreo polar, ajuste a rejilla y
   entrada de longitud dinámica. No reutiliza `GeometryModel` como modelo
   editable; el motor de captura solo consulta el documento BIM y sus

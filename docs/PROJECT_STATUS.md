@@ -18,9 +18,11 @@
 - El usuario instaló el APK BIM-2 y confirmó que funciona correctamente en
   términos generales. La revisión visual y la lista completa de aceptación
   física quedan pendientes; no se confunden con CI.
-- **BIM-2.1 EN CURSO** en `bim/2.1-precision-tools`: motor de captura nativo
-  BIM, restricciones angulares y controles de precisión. Código aún pendiente
-  de CI oficial y aceptación física. Diseño: `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
+- **BIM-2.1 EN CURSO**, PR #6 (`bim/2.1-precision-tools`), HEAD
+  `bc357aa4407c97b4d3d2add401442a3747fb7022`: motor de captura nativo BIM,
+  restricciones angulares y controles de precisión. CI oficial aún no ha
+  publicado una ejecución para esta PR; aceptación física pendiente. Diseño:
+  `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
 - No se añadieron módulos ni dependencias ni se modificó Gradle.
 
 ## Cierre BIM-0 — 2026-12-23

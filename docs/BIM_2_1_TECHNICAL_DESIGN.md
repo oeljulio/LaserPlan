@@ -61,3 +61,11 @@ La primera implementación utiliza barrido determinista de nodos y muros del niv
 ## 7. Fuera de alcance
 
 Offset, recortar, extender como operaciones de edición, chaflán, empalme, cotas asociativas completas, edición de primitivas, topología general L/T/cruz/oblicua, secciones/alzados, sólidos 3D y renderer. Estas capacidades se planifican para BIM-2.2, BIM-3 y BIM-4 según corresponda.
+
+## 8. Referencias de investigación
+
+- Autodesk, *Object Snap Tab*: catálogo y comportamiento de capturas a extremos, puntos medios, centros, intersecciones y perpendicularidad: https://help.autodesk.com/view/ACD/2027/ENU/?caas=caas%2Fdocumentation%2FCIV3D%2F2014%2FENU%2FfilesACD%2FGUID-50383F73-4F23-4F70-B4FC-52D5748D80AF-htm.html
+- Autodesk, *Object Snap Tracking*: adquisición de puntos de referencia y trayectorias de alineación para localizar puntos sin entidades coincidentes: https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-DidYouKnow/files/GUID-6FB309A8-2696-4383-8277-950E9E2756A8.htm
+- LocationTech JTS 1.20.0, *STRtree*: referencia para evaluar un índice espacial 2D si futuras mediciones demuestran que el barrido lineal no alcanza el presupuesto de interacción. No se integra ni se usa en esta fase: https://locationtech.github.io/jts/javadoc/org/locationtech/jts/index/strtree/STRtree.html
+
+Estas referencias documentan convenciones y opciones técnicas; no implican compatibilidad con AutoCAD ni incorporación de código de terceros.
