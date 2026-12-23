@@ -4316,3 +4316,10 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
 - **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
 - **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.
+
+## Corrección CI #191 — PR #7 (2026-12-23)
+
+- Run #191, ID `51391297315`, falló exclusivamente al compilar tests Android en `:app:compileDebugUnitTestKotlin`.
+- Errores confirmados en `BimEditorScreenTest.kt`: referencia no resuelta `click`; firma incorrecta de `moveTo` (usa `delayMillis`, no `durationMillis`); y encadenamiento inválido de `performTextClearance()` con `performTextInput()`, porque la primera devuelve `Unit`.
+- Corregido en commit `d3f20120efe378c888b5a8c877b80eb4fe208957`: test de arrastre activa modo Muro y simula primer toque/arrastre con APIs disponibles; las operaciones de texto se separan.
+- **Pendiente:** CI del nuevo HEAD y revisión de su resultado. Run #191 no produjo APK; no distribuir artefactos de esa ejecución. PR #7 permanece abierta, sin merge; `main` intacta.
