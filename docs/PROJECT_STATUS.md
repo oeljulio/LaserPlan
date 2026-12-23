@@ -5,13 +5,12 @@
 - **BIM-0 cerrada** como fase de contratos técnicos, diseño y evidencia
   experimental G0.1–G0.6. Decisiones y límites: `docs/BIM_0_CLOSEOUT.md`.
 - **PR #3** (`bim-0/closure`) porta el harness de corpus y experimentos
-  sobre el HEAD actual de `main`. CI #138 / run `51206038360`: SUCCESS
+  integrado en `main` mediante squash commit `9a75f35ee7cd75bc1ee12dc165e82ef4c9e59a82`. CI #139 / run `51207462272`: SUCCESS sobre el HEAD final del PR.
   (tests geometry/app, lint y assembleDebug). Informes ID `17610537311`:
   495 tests, 0 fallos, 0 errores, 0 omitidos (48 BIM-0). APK ID
   `17610557160`; SHA-256 del APK extraído
   `64500ea634c28d447a43fbb01278b4bea4a89dcb1c3fd2cf981f8198fde04994`.
-  PR #3 sigue pendiente de integración en main; la CI de push se verificará
-  después del merge.
+  CI de push posterior al merge #140 / run `51208734388`: pendiente de resultado en el momento de esta actualización.
 - **Evidencia previa verificada:** CI #112 / run `51165476289`, sobre el
   harness anterior, terminó SUCCESS; su artefacto de informes
   `G0.1-geometry-test-reports` ID `17593481174` contiene 489 tests
@@ -25,7 +24,7 @@
   definidos en el documento de cierre. Los nuevos ensayos de PR #3 son
   test-only, no código de producción.
 - **Kernel BIM productivo:** aún no implementado ni validado. La app actual
-  tampoco es todavía una aplicación BIM completa; PR #2 aporta una primera
+  tampoco es todavía una aplicación BIM completa; PR #2 aportó una primera
   rebanada de editor de muros, no espacios/huecos/3D/parametría.
 - **Siguiente fase:** BIM-1 (núcleo de documento, formato nativo, validadores,
   comandos/transacciones y persistencia); BIM-2 (editor 2D sobre el mismo
