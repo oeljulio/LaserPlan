@@ -166,3 +166,7 @@ P2 incluye el contrato de salida de perfiles/regiones/celdas prismáticas/cuerpo
 ### Bloqueo adicional P0/P1 — procedencia numérica G0.1
 
 `BIM_NUMERIC_PROVENANCE_AUDIT.md` documenta la diferencia entre el contrato G0.1 y el modelo/codec actual. P0 no puede declararse completo hasta resolver qué metadatos de origen deben conservarse por parámetro y su ciclo de vida en edición/Undo/Redo. Si se decide persistirlos, P1 deja de ser opcional para BIM-3: habrá que versionar el formato y migrar v1 sin inventar procedencia histórica. Si se limita formalmente el alcance de captura para BIM-3, esa limitación requiere decisión explícita y debe preservar todo dato que la fuente suministre.
+
+### Cierre adicional de P0 — matriz G0.4
+
+Debe aprobarse `BIM_COMMAND_DERIVATION_MATRIX.md`: invalidación y derivaciones obligatorias por comando, política VALID/DEGRADED/INVALID, fallback diagnóstico y efectos en Undo/Redo. El ChangeSet ampliado y el agregado de publicación no se consideran cerrados sin esta matriz.
