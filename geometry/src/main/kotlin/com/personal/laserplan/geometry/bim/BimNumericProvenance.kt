@@ -1,7 +1,6 @@
 package com.personal.laserplan.geometry.bim
 
 import java.math.BigDecimal
-import java.util.Collections
 
 /** Fuente declarada del valor numérico original. */
 enum class BimNumericOrigin { MANUAL, IMPORT, BLE, MIGRATED_UNKNOWN }
