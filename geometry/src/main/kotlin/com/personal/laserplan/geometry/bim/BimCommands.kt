@@ -204,8 +204,9 @@ object BimCommandProcessor {
         )
         val originalSources = BimNumericParameterIds.sourceValues(document)
         val invalidated = document.parameterProvenanceStore.values.filter { record ->
-            originalSources[record.elementId to record.parameterId] !=
-                currentSources[record.elementId to record.parameterId]
+            val key = record.elementId to record.parameterId
+            provenance[key] == record &&
+                originalSources[key] != currentSources[key]
         }
         for (record in invalidated) {
             provenance.remove(record.elementId to record.parameterId)
