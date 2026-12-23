@@ -4440,8 +4440,8 @@ Se detectó que el diseño BIM-3 detallaba sólidos pero no explicitaba todas la
 
 ### Auditoría de procedencia numérica G0.1 — 2026-12-23
 
-- Hallazgo: el modelo (`BimLevel`, `BimWall`, `BimOpening`, `BimSpace`, `BimPoint2`) y `BimNativeCodec` persisten valores numéricos como `Double`/JSON number, pero no representación decimal original, resolución declarada, incertidumbre ni procedencia.
-- La UI actual normaliza coma/punto, convierte a `Double` y vuelve a presentar con `DecimalFormat("0.###")`; no conserva si el usuario introdujo `200`, `200.0` o `200.00`.
+- Hallazgo: el modelo (`BimLevel`, `BimWall`, `BimOpening`, `BimSpace`, `BimPoint2`) y `BimNativeCodec` persisten valores numéricos como `Double`/JSON number, pero no metadatos de valor/representación de origen cuando deban conservarse, resolución declarada, incertidumbre ni procedencia.
+- La UI actual normaliza coma/punto, convierte a `Double` y vuelve a presentar con `DecimalFormat("0.###")`; normaliza la entrada; si la política de producto usa la escala decimal introducida para declarar resolución, esa información se pierde.
 - G0.1 separa valor recibido, Double de cálculo, resolución y exactitud/incertidumbre. La forma de conservar el dato de origen quedó pendiente en `BIM_0_GEOMETRY_CONTRACTS.md` §2.5.1. El nuevo `BIM_NUMERIC_PROVENANCE_AUDIT.md` registra evidencia, riesgo, contrato recomendado y pruebas.
 - Este hallazgo no reabre BIM-0/BIM-1/BIM-2, pero impide declarar P0 completamente cerrado hasta decidir alcance y persistencia. Si se incorpora metadata persistente, el formato nativo debe evolucionar; valores históricos migrados quedan con origen desconocido, nunca inventado.
 - No se ha modificado código, codec ni esquema. BIM-3 continúa sin iniciar.
