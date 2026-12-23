@@ -120,6 +120,9 @@ object BimNativeFileStore {
     /**
      * Sustituye el destino mediante un único rename atómico. El parámetro mover
      * permite verificar que un fallo del proveedor nunca elimina el destino previo.
+     *
+     * @throws BimNativeFileStoreException si el proveedor no soporta el movimiento
+     * atómico requerido o si el rename falla; el destino anterior no se borra aquí.
      */
     internal fun replaceAtomically(
         temporary: Path,
