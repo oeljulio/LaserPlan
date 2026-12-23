@@ -185,3 +185,9 @@ Un resultado derivado puede terminar después de publicar el documento semántic
 6. La UI nunca conserva visible una proyección anterior como si fuera de la revisión nueva: la marca pendiente/obsoleta o muestra un estado de cálculo.
 
 El comando semántico solo espera las derivaciones que consume directamente. Las demás pueden calcularse bajo demanda; el consumidor que las necesite debe solicitarlas y esperar CURRENT + VALID.
+
+## Addendum — controles asíncronos ya presentes en BIM-2.1
+
+La inspección de `BimEditorViewModel` confirma que `commitDocument` limpia la proyección anterior, publica el documento en el estado de UI y programa `scheduleProjection`. El resultado se acepta solo si coinciden generación, documentId, revisión y nivel activo; las respuestas obsoletas se descartan. Esto evita presentar la proyección anterior como actual en el flujo actual.
+
+La limitación no es ausencia de guardia de obsolescencia en el ViewModel, sino que documento/proyección/historial no forman aún un agregado único en la sesión, y que esa guardia solo cubre la proyección 2D. BIM-3 debe conservar el descarte por generación/revisión y ampliarlo a todos los derivados (perfiles, cuerpos, celdas, BVH y consultas) mediante el agregado común.
