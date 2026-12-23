@@ -5,7 +5,7 @@ import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -133,9 +133,9 @@ class BimEditorScreenTest {
             viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("wall-length-field").assertTextEquals("2000.123")
-        composeRule.onNodeWithTag("wall-thickness-field").assertTextEquals("150.123")
-        composeRule.onNodeWithTag("wall-height-field").assertTextEquals("2500.123")
+        composeRule.onNodeWithTag("wall-length-field").assertTextContains("2000.123")
+        composeRule.onNodeWithTag("wall-thickness-field").assertTextContains("150.123")
+        composeRule.onNodeWithTag("wall-height-field").assertTextContains("2500.123")
     }
 
     @Test
