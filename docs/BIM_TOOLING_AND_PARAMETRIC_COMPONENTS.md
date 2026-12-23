@@ -1,0 +1,248 @@
+# LaserPlan — Herramientas de trabajo y componentes paramétricos
+
+**Estado:** catálogo funcional preliminar y registro de requisitos, 2026-12-23. Consolida requisitos expresados por el usuario y propuestas de diseño. No declara aprobadas las herramientas o contratos que se identifican como pendientes. No autoriza implementación ni modifica D11.
+
+## 1. Principios obligatorios
+
+- Un único documento/modelo BIM espacial 3D es la fuente de verdad.
+- Las vistas geométricas 2D y 3D seleccionan entidades BIM por identidad estable y ejecutan operaciones mediante los mismos comandos/transacciones del núcleo.
+- Ninguna herramienta puede mantener una copia editable independiente de geometría BIM.
+- Las previsualizaciones son temporales; solo una operación validada puede publicar cambios.
+- Unidades internas en milímetros; geometría Kotlin/JVM independiente de Android.
+- Las operaciones preservan topología, relaciones y restricciones o se rechazan con diagnóstico. Nunca corrigen silenciosamente ni dejan mutaciones parciales.
+- Las herramientas gráficas auxiliares (líneas, arcos, textos, símbolos y anotaciones) deben distinguirse de los elementos constructivos. No generan sólidos ni conectividad BIM salvo que una operación explícita y validada las convierta en entidades BIM.
+- La interfaz no debe mostrar todas las operaciones simultáneamente: herramientas contextuales, comandos buscables y paneles de propiedades pueden organizar el catálogo sin limitar el modelo funcional.
+
+## 2. Catálogo funcional de herramientas
+
+El catálogo es una referencia de capacidades que debe cubrir la plataforma. No implica que todas deban implementarse en BIM-3 ni que todas estén aprobadas como entregables de una sola fase.
+
+### 2.1 Navegación y control de vistas
+
+- Seleccionar vista/orientación: superior, inferior, frontal, posterior, izquierda, derecha y orientación definida por usuario.
+- Proyección ortogonal y perspectiva en 3D.
+- Zoom, encuadre, paneo, órbita, foco en selección, vista anterior/siguiente y encuadre de todo.
+- Planos de trabajo, ejes, niveles, rejillas y referencias temporales.
+- Crear/editar planos de sección, cajas de recorte y rangos de vista.
+- Mostrar/ocultar categorías, niveles, elementos, referencias y geometría auxiliar.
+- Cambiar entre vista geométrica y representación técnica sin duplicar el modelo.
+
+### 2.2 Selección e inspección
+
+- Selección simple por toque/clic; selección múltiple.
+- Selección por ventana de inclusión/cruce, polígono o lazo.
+- Añadir/quitar de selección; invertir selección; seleccionar similares.
+- Filtros por categoría, tipo, nivel, disciplina, propiedades y estado.
+- Ciclar entre entidades solapadas; selección de anfitrión, componente, subelemento o relación.
+- Resaltar preselección, selección, restricciones y relaciones.
+- Inspeccionar propiedades, parámetros, conectores, anfitriones, dependencias e historial.
+- La selección debe resolver el ID BIM, no el triángulo, arista o primitiva de render.
+
+### 2.3 Creación de elementos constructivos
+
+Herramientas de creación guiada por parámetros, referencias y previsualización para las categorías previstas en D11:
+
+- Muros: por dos puntos, longitud/dirección, polilínea y encadenado; alineación por eje/cara; unión o terminación explícita.
+- Huecos: puerta, ventana y abertura genérica, alojados en anfitrión y con dimensiones/antepecho/altura de inserción.
+- Espacios: definición por límites y validación de cierre/contención.
+- Losas: contorno, espesor, nivel y desfase.
+- Pilares: perfil/sección, posición, orientación, altura y restricciones de nivel.
+- Cubiertas: contorno, pendientes, alturas y reglas de borde, sujeto a especificación.
+- Escaleras: niveles de inicio/fin, ancho, desarrollo, huellas/contrahuellas y reglas de configuración, sujeto a especificación.
+
+La lista refleja el alcance arquitectónico BIM v1 de D11; no significa que todas estas categorías deban entrar en el primer incremento de BIM-3. La secuencia exacta debe respetar el alcance aprobado de BIM-3 (muros verticales, huecos y espacios) y planificar los demás tipos en incrementos posteriores.
+
+### 2.4 Geometría auxiliar y documentación
+
+- Línea, polilínea, rectángulo, círculo, arco, elipse y curvas; puntos y ejes de referencia.
+- Texto, etiquetas, símbolos, llamadas, niveles, marcas y anotaciones.
+- Capas/categorías gráficas, estilos, patrones y agrupación de anotaciones.
+- Estas primitivas pertenecen a la capa de documentación/representación, no son elementos constructivos ni sustituyen la geometría BIM.
+
+### 2.5 Modificación geométrica y topológica
+
+- Mover, copiar, rotar, reflejar, alinear, distribuir, matriz/patrón y desplazar.
+- Cambiar dimensiones, espesor, altura, elevación, orientación, perfil y parámetros.
+- Offset, recortar (Trim), extender (Extend), dividir, fusionar y prolongar.
+- Empalme y chaflán cuando tengan semántica geométrica definida.
+- Reubicar, redimensionar y cambiar anfitrión de huecos.
+- Modificar contornos de losas, espacios y otros perfiles.
+- Edición de vértices, ejes y perfiles con restricciones y previsualización.
+- Operaciones entre elementos: unir, separar, conectar, desconectar, agrupar y desagrupar, siempre con semántica BIM explícita.
+
+**Regla:** no se permite que una operación visual mueva o fusione nodos compartidos sin resolver sus dependencias. El núcleo calcula el impacto, valida restricciones y relaciones, genera diagnóstico y publica un único cambio transaccional o rechaza toda la operación.
+
+### 2.6 Captura, alineación y precisión
+
+Capacidades existentes en BIM-2.1 que deben preservarse y ampliarse:
+
+- Snap a nodos, extremos, vértices, puntos medios, centros, cuadrantes e intersecciones.
+- Referencias perpendicular, paralela y extensión.
+- Orto horizontal/vertical; seguimiento polar configurable; rejilla adaptativa.
+- Entrada numérica exacta, unidades explícitas y precisión interna superior a la precisión de presentación.
+- Previsualización dinámica durante toque/arrastre y restricciones temporales.
+- Snap geométrico no equivale automáticamente a conectar topología: el usuario o una regla explícita debe confirmar la operación BIM correspondiente.
+
+### 2.7 Restricciones, relaciones y parámetros
+
+- Restricciones geométricas: coincidente, horizontal, vertical, paralela, perpendicular, colineal, tangente, concéntrica, igual, distancia, ángulo, radio, fija y simetría.
+- Restricciones dimensionales y relaciones entre elementos: alineación, separación, anfitrión-hueco, conexión, soporte, pertenencia a nivel/espacio y dependencia.
+- Cotas asociativas: lineal, alineada, angular, radial, diámetro, elevación y coordenada, según contexto.
+- Las cotas asociativas pueden medir y, cuando estén definidas como conductoras, modificar parámetros a través del núcleo; una cota de referencia no debe mutar geometría.
+- Resolver ciclos, grados de libertad, conflictos y sobre-restricción con diagnósticos explicables. No ocultar conflictos ni alterar valores sin autorización.
+
+### 2.8 Medición y análisis
+
+- Medición de distancia, longitud, ángulo, radio/diámetro, área, perímetro, altura, pendiente, desnivel y coordenadas.
+- Medición entre puntos, caras, ejes, elementos y referencias.
+- Propiedades derivadas: superficies, volúmenes y cantidades cuando la geometría válida permita calcularlas.
+- Resultados con unidades, precisión, referencias y estado de validez; no sustituir parámetros fuente por cantidades derivadas.
+- Integración futura de telémetro BLE: asignar una lectura a una referencia/medición seleccionada mediante flujo explícito, conservar historial y trazabilidad.
+
+### 2.9 Uniones, conectividad y anfitriones
+
+- Crear/resolver encuentros L, T, cruz y oblicuos.
+- Resolver terminaciones, uniones de varios muros, espesores distintos, alturas/bases distintas y cambios de nivel.
+- Dividir muros en intersecciones cuando lo exija la topología, manteniendo identidad/relaciones según contrato.
+- Gestionar huecos anfitrionados, límites cercanos a uniones, solapes y conflictos.
+- Diagnosticar desconexiones, huecos, autointersecciones, geometrías degeneradas y conflictos.
+- La unión topológica, el encuentro de volúmenes y la representación gráfica son operaciones distintas y coordinadas.
+
+### 2.10 Documentación y publicación
+
+- Vistas de planta documental, secciones, alzados, detalles y láminas.
+- Cotas, niveles, ejes, etiquetas, leyendas, símbolos, tablas y llamadas.
+- Escalas, grosores, tipos de línea, tramas, rellenos y estilos de anotación.
+- Perfiles de representación por disciplina, finalidad, jurisdicción y edición del estándar.
+- Exportación PDF y, si se aprueba su alcance/interoperabilidad, formatos de intercambio como DXF/IFC; no se presupone que estén incluidos en BIM-3.
+- Comprobaciones de conformidad separadas de estilos gráficos; cada comprobación identifica norma/edición, jurisdicción, alcance, entradas y diagnósticos.
+
+## 3. Componentes y objetos paramétricos
+
+### 3.1 Objetivo y principio
+
+El usuario debe poder crear y configurar componentes personalizados **sin programar**, mediante un editor visual de parámetros, tipos, geometría declarativa y reglas. El núcleo BIM ejecuta las operaciones geométricas y topológicas; la definición del componente no recibe acceso directo para editar nodos, aristas o sólidos.
+
+Un componente paramétrico no es un bloque gráfico ni una malla estática. Es una definición reutilizable que genera o configura una instancia BIM con identidad, categoría, parámetros, restricciones, relaciones y geometría derivada.
+
+### 3.2 Conceptos que deben distinguirse
+
+- **Categoría:** clasificación funcional (por ejemplo, puerta, ventana, mobiliario, equipo, elemento estructural o componente personalizado). Las categorías incorporadas y las personalizadas necesitan reglas de validación distintas.
+- **Definición/familia:** plantilla reutilizable que declara parámetros, geometría/reglas, conectores, restricciones y comportamiento permitido.
+- **Tipo:** conjunto nombrado de valores predefinidos de una definición (por ejemplo, ancho/alto/espesor/material).
+- **Instancia:** objeto colocado en el documento, con ID estable, tipo, valores propios permitidos, ubicación, orientación, anfitrión y relaciones.
+- **Parámetro:** propiedad tipada con nombre estable, unidad/dominio, valor, valor por defecto, límites y condición editable/derivada.
+- **Regla declarativa:** expresión o relación acotada que describe cómo dependen parámetros y geometría, sin scripts arbitrarios ni ejecución de código del usuario.
+- **Conector/referencia:** punto, eje, plano o interfaz tipada para alojar, conectar, orientar o relacionar componentes.
+- **Versión:** revisión inmutable de la definición; una actualización no debe cambiar silenciosamente instancias existentes.
+
+### 3.3 Parámetros y reglas
+
+El sistema debe estudiar y especificar, como mínimo:
+
+- Tipos: longitud, área, volumen, ángulo, entero, real, booleano, texto, material/referencia, enumeración y parámetros de identidad.
+- Alcance: tipo o instancia; entrada editable, calculado/derivado o de solo lectura.
+- Unidades explícitas y conversiones; internamente mm y unidades coherentes derivadas.
+- Valores por defecto, límites, precisión, visibilidad y agrupación en propiedades.
+- Fórmulas declarativas con conjunto de funciones limitado, tipado dimensional y detección de dependencias/ciclos.
+- Condiciones y restricciones (por ejemplo, ancho mínimo, altura, separación, orientación o compatibilidad de anfitrión).
+- Reglas de geometría que solicitan operaciones al núcleo BIM mediante una API de alto nivel; no mutación topológica directa.
+- Errores explicables cuando una regla no se puede satisfacer; rollback completo de la transacción.
+
+No se ha aprobado todavía el lenguaje/formato exacto de fórmulas, el catálogo definitivo de tipos de parámetro ni el modelo de conectores.
+
+### 3.4 Flujo de autoría y uso
+
+1. Crear definición y asignar categoría.
+2. Declarar parámetros, unidades, valores por defecto, límites y si son de tipo o instancia.
+3. Definir tipos reutilizables.
+4. Construir geometría mediante operaciones/plantillas declarativas disponibles, planos de referencia y conectores.
+5. Declarar restricciones y dependencias entre parámetros.
+6. Validar definición con casos de prueba y vistas previas sin afectar el documento.
+7. Publicar una versión local de la definición.
+8. Insertar instancias, elegir tipo, colocar/orientar y, si procede, alojar en muro/losas u otro anfitrión.
+9. Editar propiedades de instancia o cambiar tipo; el núcleo calcula impacto y valida.
+10. Actualizar definición mediante migración/versionado explícito, previsualizando el impacto en instancias existentes.
+
+### 3.5 Seguridad geométrica e integridad BIM
+
+- Definiciones no ejecutan Kotlin, Java, scripts ni código arbitrario.
+- No se permite acceso directo a la topología interna.
+- Las operaciones pasan por comandos del núcleo, transacciones y validación.
+- Dependencias deben formar un grafo acíclico o detectar/rechazar ciclos.
+- Instancias conservan identidad y referencias válidas ante cambios de tipo/definición.
+- Actualizaciones de definición son explícitas, versionadas y migrables; nunca silenciosas.
+- Las instancias inválidas o no resolubles no publican geometría parcial como válida.
+- Definiciones, tipos y bibliotecas se almacenan localmente y funcionan offline; importación/exportación de bibliotecas requiere validación y versionado.
+- Debe existir diagnóstico de parámetros incompatibles, conectores sin resolver, anfitriones inválidos, reglas en conflicto y dependencias circulares.
+
+### 3.6 Bibliotecas y ejemplos iniciales (propuesta)
+
+Se propone estudiar bibliotecas locales de puertas, ventanas, mobiliario, sanitarios, equipos, perfiles estructurales y componentes personalizados. Es una propuesta de producto, no una selección de categorías o biblioteca aprobada. Cada biblioteca deberá definir licencia, origen, unidades, metadatos, versión y compatibilidad.
+
+## 4. Estado: existente, requerido y pendiente
+
+| Capacidad | Estado |
+|---|---|
+| Documento BIM único, comandos, transacciones, Undo/Redo | Implementado en BIM-1/2 |
+| Editor de planta, selección básica, creación/edición de muros | Implementado en BIM-2 |
+| Snap, Orto, Polar, rejilla, entrada exacta | Implementado en BIM-2.1 |
+| Snap avanzado a intersecciones | Candidato de captura; no garantiza unión topológica automática |
+| Uniones constructivas 3D L/T/cruz/oblicuas | Pendiente de contratos e implementación BIM-3 |
+| Sólidos de muros y recorte real de huecos | Pendiente BIM-3 |
+| Losas, pilares, cubiertas y escaleras | Alcance arquitectónico BIM v1; fase/contratos de implementación pendientes |
+| Herramientas Offset/Trim/Extend y cotas asociativas | Propuestas previas BIM-2.2; alcance definitivo pendiente |
+| Transformaciones y edición topológica general | Pendiente de especificación por operación |
+| Restricciones y solucionador paramétrico general | Pendiente de diseño |
+| Editor de definiciones y objetos paramétricos sin código | Requisito objetivo; no implementado ni especificado al nivel de contratos |
+| Tipos, instancias, conectores, fórmulas, bibliotecas y migración | Pendientes de diseño y aprobación |
+| Vistas geométricas 2D generales y editor 3D | Pendientes de fases posteriores |
+| Motor de representación técnica/normativa 2D/3D | Separado; pendiente de diseño e implementación |
+
+## 5. Relación con las fases
+
+- **BIM-3:** kernel constructivo productivo según D11 (muros verticales, huecos y espacios), incluidos contratos de uniones y anfitriones. No se debe ampliar automáticamente a un sistema completo de componentes paramétricos.
+- **BIM-4:** renderer 3D y edición espacial sobre el mismo núcleo, según plan aprobado.
+- **Fases de herramientas/editor:** completar progresivamente selección avanzada, transformaciones, operaciones topológicas, restricciones, cotas asociativas, medición y herramientas de creación para las categorías BIM. BIM-2.2 propuesta no aprobada como bloqueo previo.
+- **Fase de componentes paramétricos:** requiere diseño propio de definiciones, tipos, instancias, parámetros, reglas declarativas, conectores, versionado, migraciones y biblioteca local. Debe apoyarse en APIs estables del núcleo, no anticiparse mediante scripts o topología paralela.
+- **Representación/documentación:** motor separado que consume vistas y modelo; no es dueño de la geometría ni de las reglas constructivas.
+
+El orden y los entregables concretos deben acordarse en un roadmap actualizado sin confundir alcance arquitectónico D11 con implementación inmediata.
+
+## 6. Decisiones y pendientes explícitos
+
+**Requisitos expresados por el usuario:**
+- Herramientas completas para trabajar sobre el modelo BIM desde sus vistas.
+- Componentes personalizados definibles sin programar.
+- Parámetros y reglas declarativas.
+- Núcleo BIM como único responsable de las operaciones geométricas/topológicas.
+- Evitar duplicidad, ciclos, inconsistencias y cambios geométricos silenciosos.
+
+**Decisiones de arquitectura ya aprobadas que condicionan el diseño:**
+- Modelo BIM único; geometría Kotlin/JVM independiente de Android; mm internos.
+- D11: alcance BIM v1 con muros, huecos, espacios, losas, pilares, cubiertas y escaleras.
+- Componentes no modifican directamente la topología.
+
+**Pendiente de aprobación/especificación:**
+- Catálogo y prioridades de herramientas por fase.
+- Contratos de cada operación de edición y selección avanzada.
+- Modelo de restricciones y solucionador.
+- Modelo de definiciones/familias, tipos, instancias y conectores.
+- Lenguaje declarativo, tipos de parámetros, expresiones y reglas.
+- Bibliotecas iniciales, licencias, distribución, actualización y migración.
+- Fase exacta de entrega de componentes paramétricos; no se asigna automáticamente a BIM-3.
+
+## 7. Criterios de aceptación global
+
+- Toda herramienta que cambia el modelo llama a comandos semánticos del núcleo y produce una transacción validada/undoable.
+- La misma entidad e ID se conserva al operar desde cualquier vista.
+- Una operación inválida no deja cambios parciales ni altera dependencias silenciosamente.
+- Snap, previsualización y anotaciones no crean conectividad/elementos BIM por accidente.
+- Parámetros con unidades y tipos verificables; dependencias y fórmulas sin ciclos.
+- Una definición paramétrica no ejecuta código arbitrario ni manipula topología.
+- Tipos/instancias/definiciones versionados; cambios con previsualización y migración explícita.
+- La aplicación y bibliotecas disponibles funcionan offline.
+
+## 8. Fuera de alcance de esta revisión
+
+Este catálogo no inicia la implementación de herramientas pendientes ni de componentes paramétricos, no modifica D11 ni aprueba BIM-2.2 como fase. Es una base de requisitos para priorizar y especificar el roadmap con el usuario.
