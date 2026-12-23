@@ -1,6 +1,6 @@
 # LaserPlan — Herramientas de trabajo y componentes paramétricos
 
-**Estado:** catálogo funcional preliminar y registro de requisitos, 2026-12-23. Consolida requisitos expresados por el usuario y propuestas de diseño. No declara aprobadas las herramientas o contratos que se identifican como pendientes. No autoriza implementación ni modifica D11.
+**Estado:** catálogo funcional preliminar y registro de requisitos. D7 (componentes paramétricos declarativos) está aprobada en su alcance arquitectónico; este documento no sustituye sus contratos vinculantes en docs/BIM_ARCHITECTURE_V1.md. Las herramientas y entregables que se identifican como pendientes siguen sin aprobación por fase. No autoriza implementación ni modifica D11.
 
 ## 1. Principios obligatorios
 
@@ -121,7 +121,7 @@ Capacidades existentes en BIM-2.1 que deben preservarse y ampliarse:
 
 ### 3.1 Objetivo y principio
 
-El usuario debe poder crear y configurar componentes personalizados **sin programar**, mediante un editor visual de parámetros, tipos, geometría declarativa y reglas. El núcleo BIM ejecuta las operaciones geométricas y topológicas; la definición del componente no recibe acceso directo para editar nodos, aristas o sólidos.
+El entorno BIM se fundamenta transversalmente en objetos nativos paramétricos: cada categoría constructiva debe tener identidad, propiedades/parámetros tipados, relaciones y reglas propias; su geometría se deriva de ese estado. Además, el usuario podrá crear y configurar componentes reutilizables **sin programar**, mediante definiciones, tipos, geometría declarativa y reglas. Este sistema de componentes personalizados es D7 y no sustituye ni duplica los objetos nativos (por ejemplo, Wall y Opening). El núcleo BIM ejecuta las operaciones geométricas y topológicas; ninguna definición recibe acceso directo para editar nodos, aristas o sólidos.
 
 Un componente paramétrico no es un bloque gráfico ni una malla estática. Es una definición reutilizable que genera o configura una instancia BIM con identidad, categoría, parámetros, restricciones, relaciones y geometría derivada.
 
@@ -211,7 +211,7 @@ La investigación respalda la separación definición/tipo/instancia, parámetro
 | Herramientas Offset/Trim/Extend y cotas asociativas | Propuestas previas BIM-2.2; alcance definitivo pendiente |
 | Transformaciones y edición topológica general | Pendiente de especificación por operación |
 | Restricciones y solucionador paramétrico general | Pendiente de diseño |
-| Editor de definiciones y objetos paramétricos sin código | Requisito objetivo; no implementado ni especificado al nivel de contratos |
+| Modelo paramétrico nativo transversal (parámetros específicos por categoría, geometría derivada) | Parcial: BimWall, BimOpening, BimSpace y BimLevel ya contienen propiedades/relaciones y derivaciones tipadas; falta contrato común de dependencias, restricciones persistentes y evaluación |\n| Componentes declarativos D7 (definiciones, tipos, instancias raíz, composición DAG, anfitriones autorizados) | Arquitectura aprobada; no implementado. Capacidades v1 cerradas: HOST_ATTACH y HOST_OPENING |\n| Editor visual de definiciones y bibliotecas offline | Requisito de producto; diseño de interacción y entregables pendientes |
 | Tipos, instancias, conectores, fórmulas, bibliotecas y migración | Pendientes de diseño y aprobación |
 | Vistas geométricas 2D generales y editor 3D | Pendientes de fases posteriores |
 | Motor de representación técnica/normativa 2D/3D | Separado; pendiente de diseño e implementación |
@@ -224,7 +224,7 @@ La investigación respalda la separación definición/tipo/instancia, parámetro
 - **Fase de componentes paramétricos:** requiere diseño propio de definiciones, tipos, instancias, parámetros, reglas declarativas, conectores, versionado, migraciones y biblioteca local. Debe apoyarse en APIs estables del núcleo, no anticiparse mediante scripts o topología paralela.
 - **Representación/documentación:** motor separado que consume vistas y modelo; no es dueño de la geometría ni de las reglas constructivas.
 
-El orden y los entregables concretos deben acordarse en un roadmap actualizado sin confundir alcance arquitectónico D11 con implementación inmediata.
+El orden y los entregables concretos deben acordarse en un roadmap actualizado sin confundir alcance arquitectónico D11 con implementación inmediata. Véase la auditoría transversal docs/BIM_PARAMETRIC_AUDIT.md: BIM-0/1/2/2.1 se conservan; el modelo y la persistencia nativa requieren ampliación planificada antes de depender del sistema paramétrico completo.
 
 ## 7. Decisiones y pendientes explícitos
 

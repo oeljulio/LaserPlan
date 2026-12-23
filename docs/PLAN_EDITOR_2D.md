@@ -18,7 +18,7 @@
 > documentación tienen semánticas distintas. Especificación y auditoría:
 > `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 >
-> **Herramientas y componentes paramétricos:** el catálogo global de creación, selección, modificación, medición, restricciones, cotas, relaciones, documentación y autoría de componentes sin código está en `docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md`. Este catálogo no convierte todas las herramientas en alcance de BIM-3 ni aprueba por sí mismo BIM-2.2.
+> **Modelo paramétrico transversal:** los elementos BIM nativos deben ser objetos semánticos con parámetros tipados, relaciones y geometría derivada. D7 define además componentes reutilizables declarativos; no son sustitutos de Wall/Opening. Auditoría de las fases cerradas: docs/BIM_PARAMETRIC_AUDIT.md; catálogo de herramientas y componentes: docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md. No implica que todas las herramientas o componentes entren en BIM-3.
 >
 > **Continuidad:** no es necesario completar todas las herramientas 2D
 > antes de BIM-3. Antes de implementar BIM-3 deben cerrarse sus contratos

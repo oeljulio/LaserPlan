@@ -42,3 +42,19 @@ La serialización de operaciones del store es dentro del proceso. La sesión deb
 Las pruebas JVM cubren modelo, validación, comandos, ChangeSet, Undo/Redo, proyección, codec, integridad, recuperación y almacenamiento. El corpus BIM-0 aplicable se ejecuta contra el modelo productivo BIM-1.
 
 El criterio de cierre se cumplió con CI #152 verde sobre el HEAD final de PR #4, informes y APK publicados, y merge squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. No se encontró una ejecución CI `push` posterior al merge. El éxito CI no certifica todavía geometría constructiva 3D, integración de sesión/editor Android, funcionamiento físico en dispositivo ni las fases BIM-2 a BIM-4.
+
+
+## 7. Auditoría paramétrica transversal (2026-12-23)
+
+La auditoría posterior de main confirma que BIM-1 implementa objetos nativos semánticos con propiedades tipadas y relaciones específicas, no un sistema paramétrico general:
+
+- BimWall deriva longitud, base Z y huella desde nodos, nivel, desfase, espesor y altura.
+- BimOpening conserva su muro anfitrión, offset, ancho y propiedades verticales.
+- BimSpace conserva referencias de límites y una extensión vertical declarada/derivada; contorno y área no se duplican como geometría fuente.
+- BimCommandProcessor valida el documento candidato completo y produce BimChangeSet, Undo/Redo y revisiones atómicas.
+
+No existen todavía definiciones/familias, tipos reutilizables, parámetros genéricos, fórmulas, dependencias paramétricas, restricciones persistentes ni evaluador declarativo. El modelo actual debe conservar sus clases tipadas por categoría; no se propone sustituirlas por un diccionario genérico de propiedades.
+
+**Persistencia:** BimNativeCodec.SCHEMA_VERSION = 1 solo serializa las entidades actuales. No incluye definiciones, tipos, instancias de componentes, parámetros genéricos, relaciones D7, hashes ni composición de piezas. Antes de persistir el sistema paramétrico completo habrá que diseñar una evolución explícita del formato nativo y migración controlada desde v1. Esto no reabre BIM-1 ni habilita migración del formato legacy laserplan-plan, excluida por D3.
+
+Dictamen: BIM-1 se conserva como base documental/transaccional y requiere ampliación planificada de modelo y persistencia. Detalle y matriz de impacto: docs/BIM_PARAMETRIC_AUDIT.md.

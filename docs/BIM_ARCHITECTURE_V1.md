@@ -5403,3 +5403,16 @@ derivada y persistencia nativa `laserplan-bim` v1 con digest y reemplazo
 atómico. No implica que estén implementados el editor/sesión Android de BIM-2,
 el kernel constructivo 3D de BIM-3 ni el renderer de BIM-4. La aplicación
 todavía no se declara BIM completa.
+
+
+## 12. Auditoría transversal del principio paramétrico (2026-12-23)
+
+La auditoría estática de main tras PR #7 se registra en docs/BIM_PARAMETRIC_AUDIT.md. Su conclusión vinculante para la planificación es:
+
+- El principio paramétrico es transversal a los objetos BIM nativos de todas las categorías constructivas; no se limita al editor de familias/componentes D7.
+- Los objetos nativos actuales (BimWall, BimOpening, BimSpace, BimLevel) ya tienen propiedades tipadas, relaciones y algunas geometrías derivadas. Esto constituye parametría específica de categoría, no un framework general.
+- D7 continúa siendo el mecanismo separado de componentes reutilizables definidos declarativamente, con capacidades v1 cerradas HOST_ATTACH y HOST_OPENING; no duplica entidades nativas ni concede acceso directo a topología.
+- El esquema laserplan-bim v1 aún no persiste el modelo completo de definiciones, tipos, instancias, parámetros, relaciones y versiones requerido por D3. La evolución del formato nativo debe diseñarse antes de depender de esa persistencia; no se reabre BIM-1 ni se habilita migración legacy.
+- BIM-0, BIM-1, BIM-2 y BIM-2.1 se conservan para sus alcances cerrados. No iniciar implementación BIM-3 hasta acordar el contrato paramétrico transversal y completar sus contratos geométricos/topológicos.
+
+Esta auditoría no modifica D1–D11, no amplía capacidades D7 y no autoriza código, Gradle, dependencias ni nuevas fases.

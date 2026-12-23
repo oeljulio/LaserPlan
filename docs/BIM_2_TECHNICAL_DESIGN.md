@@ -19,7 +19,7 @@ Incluye en esta primera entrega:
 - Guardado automático y explícito en almacenamiento privado, con escritor FIFO y el contrato atómico/backup/recuperación de BIM-1.
 - Presentación en planta de muros, huecos, espacios y primitivas que ya existan en el documento.
 
-No incluye todavía: creación/edición completa de huecos y espacios, edición de primitivas gráficas, cotas asociativas, herramientas generales de modificación topológica, secciones/alzados, sólidos constructivos 3D, componentes paramétricos, BLE, importación de proyectos `laserplan-plan` ni gestión multiproyecto. No se debe declarar BIM-2 cerrada hasta completar y verificar los criterios de aceptación definidos para la fase.
+No incluye todavía: creación/edición completa de huecos y espacios, edición de primitivas gráficas, cotas asociativas, herramientas generales de modificación topológica, secciones/alzados, sólidos constructivos 3D, sistema general de definiciones/tipos/instancias y editor de componentes D7, BLE, importación de proyectos `laserplan-plan` ni gestión multiproyecto. Los muros ya se editan mediante sus propiedades nativas tipadas; esto no equivale a un inspector paramétrico genérico. No se debe declarar BIM-2 cerrada hasta completar y verificar los criterios de aceptación definidos para la fase.
 
 ## 2. Fuente de verdad y fronteras
 
