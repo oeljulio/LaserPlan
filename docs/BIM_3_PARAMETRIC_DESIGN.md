@@ -141,3 +141,14 @@ La lista consolidada de criterios para cerrar geometría, topología, persistenc
 - **Espacios:** contorno planar simple cerrado, sin islas interiores, puentes ni booleanas 3D generales. Base en el datum del nivel; `LevelHeight` solo puede derivarse si `BimLevel.heightMm` está disponible y es válida; `Unconnected(heightMm)` mide desde el datum del nivel. Las discrepancias con muros son diagnósticos D5 no bloqueantes y no provocan ajustes automáticos.
 - **Atomicidad:** BIM-3 debe cumplir el pipeline de G0.4, concretado en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`; no basta con que el procesador de comandos valide el documento si la geometría obligatoria falla posteriormente.
 - **Corpus:** los casos concretos están enumerados en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. La evidencia test-only BIM-0 no se considera kernel productivo.
+
+## Addendum — consultas espaciales y proyecciones BIM-3 (D11)
+
+D11 incluye en BIM-3 las bases geométricas para proyección/representación y consultas 3D deterministas (BVH, picking y snapping), aunque el renderer y la edición 3D pulida pertenecen a BIM-4.
+
+- El índice espacial se construye solo desde derivaciones geométricas válidas y se etiqueta con documento/revisión, versión del kernel y finalidad. Es una caché derivada descartable, nunca autoridad ni identidad.
+- Las hojas del índice referencian IDs BIM y roles/subregiones semánticas estables. No se exponen índices de triángulo/cara de malla como identidad persistente.
+- Picking y snapping 3D deben producir candidatos deterministas en milímetros; desempates por distancia/tolerancia y reglas semánticas explícitas, nunca por orden incidental de mapas o buffers. El contrato concreto de prioridades/tolerancias debe derivarse de G0.1 y quedar probado antes de implementación.
+- Un índice asociado a otra revisión/versión se marca STALE y no puede alimentar selección, medición ni edición actual.
+- La proyección ortogonal, la sección geométrica real y la planta documental conservan semánticas distintas según `BIM_VIEWS_AND_REPRESENTATION.md`. BIM-3 proporciona geometría/proyección consultable; no implementa estilos, anotación documental completa ni renderer Filament.
+- Las consultas no mutan el documento. Una operación de edición convierte el candidato seleccionado en un comando BIM común y transaccional.
