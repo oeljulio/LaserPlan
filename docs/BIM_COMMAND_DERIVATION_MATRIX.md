@@ -66,3 +66,7 @@ Los comandos actuales son Put/Remove/Batch; el validador semántico del document
 - Undo/Redo de cada familia geométrica con regeneración.
 - Ningún comando no geométrico invalida innecesariamente sólidos.
 - Consultas no aceptan resultados STALE ni de revisión/algoritmo diferente.
+
+## Addendum — precisión de diagnósticos D5
+
+El validador actual compara las bases/coronaciones de muro y espacio con igualdad exacta de `Double` al emitir `SPACE_WALL_VERTICAL_MISMATCH`. D5 aprueba que el diagnóstico sea no bloqueante, pero no fija tolerancia. La política de comparación (exacta o tolerancia vertical específica) debe resolverse con G0.1 antes de implementar el evaluador/kernel; no usar epsilon universal.
