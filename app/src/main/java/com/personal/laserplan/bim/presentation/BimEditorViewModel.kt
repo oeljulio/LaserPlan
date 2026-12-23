@@ -200,13 +200,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         toleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        if (state.activeTool != BimEditorTool.WALL || state.pendingWallStart == null) return
+        val start = state.pendingWallStart
+        if (state.activeTool != BimEditorTool.WALL || start == null) return
         if (point == null) {
             state = state.copy(previewPoint = null, snapCandidate = null)
             return
         }
         val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
-        val preview = applyDistanceInput(state.pendingWallStart, resolved.point)
+        val preview = applyDistanceInput(start, resolved.point)
         val marker = resolved.candidate.takeIf { preview == resolved.point }
         if (state.previewPoint != preview || state.snapCandidate != marker) {
             state = state.copy(previewPoint = preview, snapCandidate = marker)
