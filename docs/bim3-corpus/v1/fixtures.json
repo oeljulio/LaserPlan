@@ -666,6 +666,248 @@
         "editingFromGeometry": false
       },
       "oracle": "G0.4 state/quality contract"
+    },
+    {
+      "id": "D5-VERTICAL-001",
+      "kind": "space-wall-vertical-diagnostic",
+      "input": {
+        "verticalMatchToleranceMm": "0.0001",
+        "cases": [
+          {
+            "baseOffset": "0",
+            "wallHeight": "3000",
+            "spaceHeight": "3000"
+          },
+          {
+            "baseOffset": "0.00005",
+            "wallHeight": "3000",
+            "spaceHeight": "3000"
+          },
+          {
+            "baseOffset": "0",
+            "wallHeight": "3000.00005",
+            "spaceHeight": "3000"
+          },
+          {
+            "baseOffset": "0",
+            "wallHeight": "3000.0001",
+            "spaceHeight": "3000"
+          },
+          {
+            "baseOffset": "0",
+            "wallHeight": "3000.0001001",
+            "spaceHeight": "3000"
+          }
+        ]
+      },
+      "expected": {
+        "diagnosticOnly": true,
+        "autoAdjust": false,
+        "warningCases": [
+          4
+        ],
+        "noWarningCases": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "comparison": "relative parameters to level datum; abs(delta) > 0.0001 mm"
+      },
+      "oracle": "exact decimal comparison; tolerance applies only to D5 warning, not geometry or bands"
+    },
+    {
+      "id": "OCCLUSION-001",
+      "kind": "opening-occluded-by-non-host-wall",
+      "input": {
+        "hostProfile": [
+          0,
+          0,
+          1000,
+          100
+        ],
+        "opening": [
+          400,
+          0,
+          600,
+          100
+        ],
+        "nonHostProfile": [
+          450,
+          0,
+          550,
+          1000
+        ]
+      },
+      "expected": {
+        "hostRemainingAreaMm2": "80000",
+        "nonHostAreaMm2": "50000",
+        "physicalUnionAreaAfterOpeningMm2": "130000",
+        "nonHostContributionPreserved": true,
+        "openingSubtractsOnlyHost": true,
+        "occlusionDiagnostic": true
+      },
+      "oracle": "exact rectangle partition and union area"
+    },
+    {
+      "id": "SPACE-AREA-VOLUME-001",
+      "kind": "space-analytic-volume",
+      "input": {
+        "boundary": [
+          0,
+          0,
+          4000,
+          3000
+        ],
+        "verticalExtentMm": "3000"
+      },
+      "expected": {
+        "areaMm2": "12000000",
+        "volumeMm3": "36000000000",
+        "baseDatum": "LEVEL_ELEVATION"
+      },
+      "oracle": "exact rectangle area multiplied by explicit vertical extent"
+    },
+    {
+      "id": "SPACE-SELF-INTERSECT-001",
+      "kind": "invalid-space-boundary",
+      "input": {
+        "boundary": [
+          [
+            0,
+            0
+          ],
+          [
+            4000,
+            3000
+          ],
+          [
+            0,
+            3000
+          ],
+          [
+            4000,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      },
+      "expected": {
+        "boundaryQuality": "INVALID",
+        "solidPublished": false,
+        "quantitiesAllowed": false
+      },
+      "oracle": "exact segment intersection/bow-tie polygon validity"
+    },
+    {
+      "id": "TOPOLOGY-DISCONNECTED-001",
+      "kind": "crossing-without-shared-node",
+      "input": {
+        "wallA": {
+          "id": "WA",
+          "nodes": [
+            "A0",
+            "A1"
+          ],
+          "axis": [
+            [
+              0,
+              0
+            ],
+            [
+              4000,
+              0
+            ]
+          ]
+        },
+        "wallB": {
+          "id": "WB",
+          "nodes": [
+            "B0",
+            "B1"
+          ],
+          "axis": [
+            [
+              2000,
+              -2000
+            ],
+            [
+              2000,
+              2000
+            ]
+          ]
+        },
+        "sharedNodeIds": []
+      },
+      "expected": {
+        "topologicalConnection": false,
+        "profileUnionNotPerformedAsConnectedJoin": true,
+        "diagnostic": "GEOMETRIC_CROSSING_WITHOUT_TOPOLOGY"
+      },
+      "oracle": "identity graph reachability; coordinates do not create adjacency"
+    },
+    {
+      "id": "CACHE-STALE-001",
+      "kind": "stale-derivation-result",
+      "input": {
+        "currentRevision": 43,
+        "resultRevision": 42,
+        "documentIdMatches": true,
+        "dependencyFingerprintMatches": false
+      },
+      "expected": {
+        "resultAccepted": false,
+        "resultState": "STALE",
+        "semanticRevisionUnchanged": true,
+        "historyUnchanged": true
+      },
+      "oracle": "revision and fingerprint equality contract"
+    },
+    {
+      "id": "SAVE-MONOTONIC-001",
+      "kind": "monotonic-persistence-queue",
+      "input": {
+        "queued": [
+          {
+            "revision": 4,
+            "digest": "A"
+          },
+          {
+            "revision": 5,
+            "digest": "B"
+          },
+          {
+            "revision": 3,
+            "digest": "C"
+          },
+          {
+            "revision": 5,
+            "digest": "B"
+          },
+          {
+            "revision": 5,
+            "digest": "X"
+          }
+        ]
+      },
+      "expected": {
+        "accepted": [
+          "4:A",
+          "5:B",
+          "5:B"
+        ],
+        "rejected": [
+          "3:C",
+          "5:X"
+        ],
+        "sameRevisionSameDigest": "IDEMPOTENT",
+        "sameRevisionDifferentDigest": "CONFLICT",
+        "diskRevisionNeverDecreases": true
+      },
+      "oracle": "monotonic revision and digest state machine"
     }
   ]
 }
