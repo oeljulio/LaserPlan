@@ -195,3 +195,7 @@ Las puertas de entrada, pruebas de aceptación y secuencia propuesta de implemen
 ## Aclaración de autoridad de parámetros y relaciones
 
 La matriz describe únicamente campos de las entidades tipadas que existen en el modelo actual. `id` es identidad, `levelId`/`hostWallId`/`startNodeId`/`endNodeId` y límites son relaciones tipadas, no parámetros escalares. `BimSpaceVerticalExtent` es una variante semántica (`LevelHeight` o `Unconnected`) conforme a D5. La matriz no crea un registro genérico paralelo. Los detalles de publicación transaccional se encuentran en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`.
+
+## Procedencia numérica de parámetros fuente
+
+La matriz identifica el valor geométrico canónico, pero no implica que la procedencia numérica esté resuelta. G0.1 distingue valor recibido, representación `Double`, resolución declarada y exactitud/incertidumbre proporcionada por la fuente. El modelo/codec actuales no persisten esos metadatos; el contrato y el riesgo se documentan en `BIM_NUMERIC_PROVENANCE_AUDIT.md`. No inferirlos desde el valor ni desde su formato visual.
