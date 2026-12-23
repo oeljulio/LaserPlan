@@ -1,0 +1,134 @@
+# Matriz de aceptación geométrica BIM-3
+
+**Estado:** especificación del corpus requerido, no evidencia de implementación. Alineada con D11 y G0.1–G0.5 de BIM-0. Un caso solo se considera aprobado cuando existe fixture versionado, ejecución reproducible y oráculo adecuado.
+
+## 1. Niveles de evidencia
+
+Conservar la clasificación de BIM-0:
+- `DECLARED`: caso inventariado.
+- `MATERIALIZED`: fixture versionado y ejecutable.
+- `EXECUTED`: ejecutado con versiones/configuración registradas.
+- `ORACLE_VERIFIED`: comparado con oráculo independiente, analítico o metamórfico.
+- `APPROVED`: satisface resultado esperado y criterio cuantitativo/semántico.
+- `BLOCKED`/`FAILED`: contrato o evidencia ausente, o resultado incorrecto.
+
+Las pruebas experimentales BIM-0 de JTS son test-only. No se etiquetan como ejecución del kernel productivo.
+
+## 2. Contratos geométricos base
+
+- Perfil en planta de muro recto: banda rectangular de espesor centrada en el eje, con extremos perpendiculares al eje.
+- Participan en encuentros solo muros conectados por IDs topológicos explícitos. Coincidencia de coordenadas o cruce geométrico no crea conectividad.
+- En cada banda Z se unen físicamente perfiles activos; no se suman volúmenes superpuestos ni se asigna propietario exclusivo a una unión.
+- Cada región física conserva conjunto exacto, ordenado y sin duplicados de contribuyentes `wallId`, banda Z, revisión y versión de derivación.
+- Los huecos recortan solo la contribución del muro anfitrión; no eliminan material aportado por otros muros.
+- Geometría inválida/degradada nunca alimenta mediciones ni cantidades que exijan validez.
+- Sin mitras/biseles, prioridad de muros, rejilla semántica global ni ajustes automáticos no aprobados.
+
+## 3. Matriz de muros y topología
+
+| ID | Escenario | Variantes obligatorias | Oráculo/resultado esperado |
+|---|---|---|---|
+| W-001 | Muro aislado | horizontal, vertical, diagonal; longitud corta/larga | Prisma cerrado, volumen = área de perfil × altura; eje y espesor fuente intactos. |
+| W-002 | Orientación | invertir start/end y permutar orden de entrada | Geometría equivalente; offset/huecos se interpretan desde el nuevo start solo si el comando de reversión transforma offsets explícitamente. |
+| W-003 | Unión L | 90°, distintas longitudes | Unión física sin doble volumen; procedencia exacta. |
+| W-004 | Unión T | rama llega a interior del muro | Contribuyentes exactos; una sola región física. |
+| W-005 | Unión cruz | cuatro brazos | Sin duplicación de área/volumen ni superficies internas. |
+| W-006 | Unión oblicua | ángulo agudo/obtuso y permutaciones | Equivalencia geométrica por permutación; sin slivers no diagnosticados. |
+| W-007 | No conectividad | cruce XY sin ID compartido; extremos coincidentes con IDs distintos | No se fusionan ni se atribuye encuentro. |
+| W-008 | Espesores distintos | cada brazo con diferente espesor | Perfiles centrados en eje; unión física determinista. |
+| W-009 | Bases distintas | baseOffset positivo/negativo si dominio permite; elevaciones diferentes | Partición en bandas; sin conexión volumétrica inventada. |
+| W-010 | Alturas distintas | coronaciones coincidentes/no coincidentes | Bandas Z correctas y continuidad de caras exteriores. |
+| W-011 | Terminaciones | extremos libres, contacto, solape, final contra lateral | Terminación según contrato; no alterar ejes ni espesor fuente. |
+| W-012 | Degeneraciones | longitud cero, espesor/altura no positiva, valores no finitos | Rechazo semántico o diagnóstico según contrato; nunca sólido válido. |
+| W-013 | Slivers | separaciones y solapes próximos a tolerancias medidas | Clasificación reproducible; sin fusión por epsilon global arbitraria. |
+| W-014 | Entrada determinista | orden de muros, nodos y colecciones permutado | Mismo resultado canónico, atribución y diagnósticos. |
+
+## 4. Bandas Z
+
+| ID | Escenario | Variantes | Oráculo/resultado esperado |
+|---|---|---|---|
+| Z-001 | Una banda | todos los muros con mismo rango | Una banda no degenerada. |
+| Z-002 | Bases escalonadas | dos o más cotas de base | Partición en cotas críticas exactas. |
+| Z-003 | Coronaciones escalonadas | alturas distintas | Partición y activación correcta por intervalo completo. |
+| Z-004 | Contacto vertical | coronación = base de otro muro | Interfaz compartida sin volumen cero. |
+| Z-005 | Bandas disjuntas | cruce XY con rangos Z sin solape | No hay unión volumétrica; ambos sólidos independientes. |
+| Z-006 | Bandas estrechas | diferencia menor/cercana a tolerancias | Política G0.1 aplicada; no generar banda no positiva. |
+| Z-007 | Tres o más niveles | varias bases/coronaciones | Orden estable, ninguna banda omitida/duplicada. |
+
+## 5. Huecos y anfitrión
+
+| ID | Escenario | Variantes | Oráculo/resultado esperado |
+|---|---|---|---|
+| O-001 | Puerta | Defined(0), distintos anchos/alturas | Corte desde base real del muro. |
+| O-002 | Paso | Defined(0) | Corte de paso sin alféizar inventado. |
+| O-003 | Ventana | sill definido y varios niveles | Corte según rango local D4 y zBase real. |
+| O-004 | UNSET heredado | ventana sin alféizar | Conserva entidad/símbolo 2D; no genera corte/volumen 3D y emite diagnóstico. |
+| O-005 | Límites horizontales | inicio, final, justo dentro/fuera | No clamp; rechazo/diagnóstico según contrato aprobado. |
+| O-006 | Límites verticales | sill=0, coronación exacta, excede por tolerancia | Cumplimiento D4; decisión de rechazo/diagnóstico explícita. |
+| O-007 | Cerca de unión | hueco termina antes, coincide o atraviesa zona de encuentro | Resolver política de hueco próximo; no modificar silenciosamente otros muros. |
+| O-008 | Solape hueco-hueco | separado, tangente, solapado | Validación de anfitrión, diagnósticos estables; no doble corte. |
+| O-009 | Muro anfitrión compartido | muro contribuye a unión con otros muros | El corte afecta solo contribución del anfitrión; los otros contribuyentes permanecen. |
+| O-010 | Reversión/división anfitrión | reverseWall/splitWall | IDs, offsets, binding y huecos conservados/reasignados por comandos explícitos. |
+| O-011 | Cambio de muro | base, altura, espesor, nodo | Revalidación de huecos; nunca desplazamiento/recorte silencioso. |
+
+## 6. Espacios D5 y sólidos
+
+| ID | Escenario | Variantes | Oráculo/resultado esperado |
+|---|---|---|---|
+| S-001 | Contorno simple | rectángulo, polígono convexo/concavo | Extrusión vertical cerrada; área y volumen analíticos. |
+| S-002 | Orientación | anillo horario/antihorario y punto inicial rotado | Misma geometría/área/volumen canónicos. |
+| S-003 | VerticalExtent LevelHeight | nivel con altura válida | Base en datum del nivel; coronación derivada de elevación + altura. |
+| S-004 | LevelHeight sin altura | heightMm null | No inventar altura/volumen; diagnóstico y estado de derivación no válido para cantidades. |
+| S-005 | Unconnected | altura positiva explícita | Altura medida desde datum del nivel, no desde base de muro. |
+| S-006 | Diferencia con muros | espacio más alto/bajo que muros | Diagnóstico D5 no bloqueante; sin autoajuste. |
+| S-007 | Contorno abierto/auto-intersectado | borde abierto, autointersección, área cero | Rechazo o INVALID; no sólido degradado utilizable en mediciones. |
+| S-008 | Islas/puentes | huecos interiores, múltiples contornos, puente | Fuera del contrato D11 v1; rechazo/diagnóstico explícito. |
+| S-009 | Límites | nodo/muro ausente, repetido, orden inconsistente | Validación de referencias/topología antes de extruir. |
+| S-010 | Volumen | dimensiones pequeñas/grandes dentro del dominio | Finito, positivo y coherente con área × altura. |
+
+## 7. Procedencia, regiones y superficies
+
+- Cada celda/región lleva exactamente los `wallId` que contribuyen a su interior; el conjunto no contiene duplicados y se ordena determinísticamente.
+- Delimitación y contribución son relaciones diferentes.
+- Una frontera entre regiones no recibe propietario artificial.
+- No usar índices de caras/malla como identidad.
+- El área/volumen físico se cuenta una sola vez aunque existan múltiples contribuyentes.
+- Si no se puede resolver procedencia exacta, el resultado se degrada/invalida con diagnóstico y no se utiliza para cantidades.
+- Verificar superficies externas, interfaces internas eliminadas y orientación/cierre de cada sólido.
+
+## 8. Transacciones y estado de derivación
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| T-001 | Cambio de parámetro válido | Solo dependencias transitivas afectadas se recalculan/invalidadas. |
+| T-002 | Cambio que invalida hueco | No publica si el comando requiere geometría válida; si no la consume, aplica política G0.4 con diagnóstico explícito. |
+| T-003 | Error booleano/overlay | Ningún resultado parcial se publica como válido. |
+| T-004 | Revisión obsoleta | Se descarta o recalcula; nunca sobrescribe revisión nueva. |
+| T-005 | Undo/Redo | Nuevas revisiones; geometría reevaluada, no caché histórica ciega. |
+| T-006 | Fallo de persistencia | Snapshot en memoria coherente y dirty; archivo anterior/backup íntegro. |
+| T-007 | Derivación no solicitada | Estado NOT_REQUESTED; no se presenta como VALID. |
+| T-008 | Derivación obsoleta/fallida | STALE/FAILED separado de VALIDITY; mediciones bloqueadas si requieren validez. |
+
+## 9. Metamorfismos y oráculos
+
+- Permutar orden de elementos sin cambiar resultado.
+- Invertir orientación de contornos y normalizar.
+- Trasladar todos los puntos XY y elevar cotas por constante: medidas/volúmenes invariantes y coordenadas trasladadas.
+- Escalar geometría por factor permitido: áreas por factor² y volúmenes por factor³, dentro del dominio numérico.
+- Comparar casos rectangulares con fórmulas analíticas independientes.
+- Contrastar overlay JTS con un oráculo independiente (compresión de coordenadas/analítico) donde aplique.
+- Validar sólidos por cierre, orientación, volumen y ausencia de autointersecciones según el contrato, no solo por que la operación booleana termine sin excepción.
+
+## 10. Evidencia y cobertura
+
+La matriz inventaría casos requeridos; no afirma que estén todos materializados. El corpus actual BIM-0 tiene experimentos test-only y cobertura parcial. Antes de cerrar P2:
+- convertir cada fila en fixture parametrizado versionado;
+- registrar parámetros, resultado esperado, tolerancia, versión JTS/algoritmo y configuración;
+- ejecutar pruebas metamórficas y oráculos independientes;
+- registrar cobertura y estado de evidencia por ID;
+- conservar regresiones de cada fallo;
+- no marcar APPROVED por compilación o CI verde si el oráculo del caso no se ejecutó.
+
+## 11. Puerta de cierre
+
+BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfiles, bandas Z, huecos, espacios, procedencia y atomicidad estén materializados, ejecutados y revisados. La revisión especializada se registra como ejecutada o no disponible; nunca se presume.
