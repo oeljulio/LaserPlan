@@ -82,7 +82,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     val primaryColor = MaterialTheme.colorScheme.primary
 
     Column(
-        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(8.dp),
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Column(
