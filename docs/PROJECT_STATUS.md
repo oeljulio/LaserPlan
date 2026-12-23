@@ -4483,3 +4483,7 @@ Se documentó una propuesta para BIM-3: BVH/picking/snapping sobre superficies a
 ### Auditoría de conectividad desde la herramienta de muro — 2026-12-23
 
 Código inspeccionado: BimSnapEngine ofrece intersecciones entre ejes existentes, pero no candidato de proyección a punto interior de un muro; BimWallEditorCommands.create reutiliza nodos explícitos o crea nodos nuevos, sin dividir anfitriones. Un T/cruz creado por coincidencia visual no queda topológicamente conectado. Se documentó la solución propuesta: snap tipado a wallId/estación, preview explícito y transacción atómica SplitWall + nodo compartido + nueva rama, con remapeo de huecos y Undo/Redo. Pendiente de diseño aprobado e implementación futura; no se modificó código.
+
+### Auditoría de identidades topológicas coincidentes — 2026-12-23
+
+Además de dividir muros para T/cruz, dos extremos con coordenadas iguales pero IDs distintos permanecen desconectados. Se documentó `JoinNodes` explícito, sin desplazamiento, con ID superviviente y reescritura transaccional de referencias de muros/espacios. Añadidos T-023–T-027. No hay comando implementado actualmente.
