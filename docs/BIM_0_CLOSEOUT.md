@@ -220,3 +220,48 @@ No se debe trasladar al nuevo núcleo tolerancias/topología del editor heredado
 5. Continuar BIM-5 a BIM-8 conforme al roadmap y dependencias ya aprobadas.
 
 **Conclusión:** BIM-0 queda cerrada como fase de contratos, diseño y evidencia experimental. No significa que la aplicación BIM completa esté entregada ni que el kernel productivo esté conforme. La siguiente entrega funcional es BIM-1/BIM-2; la conformidad geométrica real se demuestra en BIM-3.
+
+
+## 11. Verificación oficial final de la integración (2026-12-23)
+
+**CI GitHub Actions #138 — SUCCESS**, run ID `51206038360`, ejecutada sobre
+el HEAD `1efc2e6a572bea0e723657019d36b0167eb0a653` de
+`bim-0/closure`. Pasaron `:geometry:test`, `:app:testDebugUnitTest`,
+`:app:lintDebug` y `:app:assembleDebug`; también terminaron correctamente
+las subidas de ambos artefactos.
+
+- Informes `G0.1-geometry-test-reports`: artefacto ID `17610537311`,
+  196.355 bytes, SHA-256
+  `c29d738a62d72a0d242911a40d704a3b380b2724f13bc6569d9e3545604731fc`.
+  El ZIP contiene 118 archivos; los XML suman **495 tests, 0 fallos,
+  0 errores y 0 omitidos**, de los cuales **48 son tests BIM-0**.
+- APK `LaserPlan-debug`: artefacto ZIP ID `17610557160`, 14.250.281 bytes,
+  SHA-256 del ZIP
+  `a88a6b2bf5d565c0aa852785194fb04213ee09ca482ded500c8f78e89a35e555`.
+  Contiene `app-debug.apk` de 15.001.605 bytes, SHA-256
+  `64500ea634c28d447a43fbb01278b4bea4a89dcb1c3fd2cf981f8198fde04994`.
+- Artefactos disponibles hasta el 2027-01-06. La compilación no equivale a
+  instalación/aceptación física; esta APK no se declara probada en dispositivo.
+- La CI #138 valida el código de pruebas y la configuración en ese HEAD. Los
+  cambios documentales posteriores no alteran ese código; la CI del HEAD final
+  del PR se vuelve a verificar antes de integrar.
+
+### Referencias técnicas externas (JTS 1.20.0)
+
+- [OverlayNGRobust — Javadoc oficial](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/OverlayNGRobust.html):
+  secuencia de noding desde precisión flotante, snapping con tolerancia
+  creciente y snap-rounding final; si no logra overlay válido, propaga
+  `TopologyException`.
+- [OverlayNG — Javadoc oficial](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/OverlayNG.html):
+  distingue el overlay flotante (no plenamente robusto) del fixed precision
+  con snap-rounding.
+- [GeometryPrecisionReducer — Javadoc oficial](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/precision/GeometryPrecisionReducer.html):
+  documenta que la reducción topológicamente válida puede fusionar polígonos
+  separados por una distancia inferior al grid.
+- [PrecisionModel — Javadoc oficial](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/geom/PrecisionModel.html):
+  define el grid de coordenadas permitidas para modelos fixed y el
+  comportamiento de precisión flotante.
+
+Estas referencias fundamentan la elección del modo robusto sin rejilla
+semántica global; no sustituyen los experimentos LaserPlan ni convierten la
+precisión en una garantía universal.
