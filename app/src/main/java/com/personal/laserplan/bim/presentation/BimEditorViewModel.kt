@@ -116,6 +116,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             pendingWallStartNodeId = null,
             previewPoint = null,
             snapCandidate = null,
+            distanceInputMm = "",
             message = if (tool == BimEditorTool.WALL) {
                 "Toca el punto inicial del muro."
             } else {
