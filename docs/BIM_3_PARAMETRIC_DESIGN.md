@@ -166,3 +166,7 @@ La salida intermedia debe mantener la descomposición aprobada en BIM-0, sin int
 Cada salida conserva revisión de origen, ámbito, finalidad, versión de algoritmo/configuración, estado de validez y diagnósticos. Las identidades derivadas son deterministas dentro de la revisión/configuración y se basan en geometría canónica, banda y contribuyentes; no son IDs persistentes de documento. Caras, aristas o piezas se refieren mediante ID BIM + rol/referencia derivada estable, nunca por índice de buffer.
 
 **Pendiente de cerrar antes de código:** representación exacta de anillos/celdas, canonicalización, continuidad de caras entre bandas, orientación/cierre de superficies, unión de celdas en cuerpos, clasificación de caras exteriores/interiores y teselación determinista. Estas decisiones deben demostrarse con el corpus y no pueden ampliar el alcance a booleanas 3D generales.
+
+## Addendum — requisito G0.1 de procedencia numérica
+
+El kernel puede operar sobre `Double` en mm, pero el flujo completo no debe declarar cumplido G0.1 mientras no se resuelva la conservación de representación decimal, resolución y procedencia de los valores fuente. La auditoría es `BIM_NUMERIC_PROVENANCE_AUDIT.md`. Si BIM-3 incorpora o edita valores cuya fuente aporta esos metadatos, deben viajar con el comando, el historial y la persistencia; no se pueden reconstruir desde `Double`.
