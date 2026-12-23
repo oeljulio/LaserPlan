@@ -104,16 +104,20 @@ class BimNativeCodecTest {
     }
 
     private fun legacyV1(document: BimDocument): String {
-        val encoded = BimNativeCodec.encode(document)
-        val payloadStart = encoded.indexOf("\"payload\":") + "\"payload\":".length
-        val integrityKey = encoded.lastIndexOf("\"integrity\"")
-        val integrityStart = encoded.lastIndexOf(',', integrityKey)
-        var payload = encoded.substring(payloadStart, integrityStart)
-        payload = payload.replace(Regex(",\"parameterProvenance\":\\[.*?\\](?=})"), "")
+        val encodedV2 = BimNativeCodec.encode(document)
+        val root = JsonParser(JsonLexer(encodedV2).tokenize()).parse() as MutableMap<String, Any?>
+        val payloadV2 = root["payload"] as MutableMap<String, Any?>
+        val payloadV1 = payloadV2.toMutableMap().apply { remove("parameterProvenance") }
+        val canonicalPayload = JsonWriter().write(payloadV1)
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest(payload.toByteArray(StandardCharsets.UTF_8))
+            .digest(canonicalPayload.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-        return "{\"format\":\"laserplan-bim\",\"schemaVersion\":1,\"payload\":$payload,\"integrity\":\"$digest\"}"
+        return JsonWriter().write(linkedMapOf(
+            "format" to "laserplan-bim",
+            "schemaVersion" to 1,
+            "payload" to payloadV1,
+            "integrity" to digest
+        ))
     }
 
     @Test
