@@ -4479,3 +4479,7 @@ La inspección confirma que `BimWall` representa un segmento recto entre dos nod
 ### Separación consultas espaciales y teselación
 
 Se documentó una propuesta para BIM-3: BVH/picking/snapping sobre superficies analíticas de celdas prismáticas; teselación para Filament queda en BIM-4. No se requiere malla como fuente ni como identidad para cumplir las consultas D11. Casos Q-009–Q-014 añadidos a la matriz, pendientes de materializar.
+
+### Auditoría de conectividad desde la herramienta de muro — 2026-12-23
+
+Código inspeccionado: BimSnapEngine ofrece intersecciones entre ejes existentes, pero no candidato de proyección a punto interior de un muro; BimWallEditorCommands.create reutiliza nodos explícitos o crea nodos nuevos, sin dividir anfitriones. Un T/cruz creado por coincidencia visual no queda topológicamente conectado. Se documentó la solución propuesta: snap tipado a wallId/estación, preview explícito y transacción atómica SplitWall + nodo compartido + nueva rama, con remapeo de huecos y Undo/Redo. Pendiente de diseño aprobado e implementación futura; no se modificó código.
