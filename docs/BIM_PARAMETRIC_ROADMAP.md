@@ -196,3 +196,7 @@ Se propone que las consultas espaciales de BIM-3 indexen caras/regiones analíti
 ### P2 — operación JoinNodes
 
 La aceptación de topología requiere un comando explícito para fusionar nodos coincidentes con IDs distintos, sin mover geometría. Véase `BIM_3_PARAMETRIC_DESIGN.md` y T-023–T-027. La operación debe quedar definida antes de iniciar la implementación de conectividad T/cruz.
+
+### P0/P2 — comandos topológicos tipados
+
+Antes del kernel, cerrar el contrato de ReverseWall/SplitWall/JoinNodes/RehostOpening y limitar los upserts genéricos que puedan cambiar relaciones sin remapear huecos. La evidencia de riesgo actual y pruebas T-028–T-033 está en BIM-3 y la matriz de aceptación.
