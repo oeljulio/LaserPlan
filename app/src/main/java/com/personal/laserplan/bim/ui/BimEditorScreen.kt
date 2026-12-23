@@ -40,6 +40,8 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
@@ -59,6 +61,9 @@ import com.personal.laserplan.geometry.bim.BimWall
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
@@ -426,9 +431,11 @@ private fun WallPropertiesPanel(
     viewModel: BimEditorViewModel
 ) {
     val length = runCatching { state.document.wallLengthMm(wall.id) }.getOrDefault(0.0)
-    var lengthText by remember(wall.id, length) { mutableStateOf(length.toString()) }
-    var thicknessText by remember(wall.id, wall.thicknessMm) { mutableStateOf(wall.thicknessMm.toString()) }
-    var heightText by remember(wall.id, wall.heightMm) { mutableStateOf(wall.heightMm.toString()) }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    var lengthText by remember(wall.id, length) { mutableStateOf(formatMillimeters(length)) }
+    var thicknessText by remember(wall.id, wall.thicknessMm) { mutableStateOf(formatMillimeters(wall.thicknessMm)) }
+    var heightText by remember(wall.id, wall.heightMm) { mutableStateOf(formatMillimeters(wall.heightMm)) }
 
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -470,6 +477,10 @@ private fun WallPropertiesPanel(
                     val thicknessValue = thicknessText.toDoubleFlexible()
                     val heightValue = heightText.toDoubleFlexible()
                     if (lengthValue != null && thicknessValue != null && heightValue != null) {
+                        // Evita que el IME conserve una sesión de edición mientras el modelo
+                        // actualiza externamente los valores controlados de los TextField.
+                        focusManager.clearFocus(force = true)
+                        keyboardController?.hide()
                         viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue)
                     } else {
                         viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
@@ -480,6 +491,9 @@ private fun WallPropertiesPanel(
         }
     }
 }
+
+private fun formatMillimeters(value: Double): String =
+    DecimalFormat("0.###", DecimalFormatSymbols(Locale.US)).format(value)
 
 private fun String.toDoubleFlexible(): Double? = trim().replace(',', '.').toDoubleOrNull()
 
