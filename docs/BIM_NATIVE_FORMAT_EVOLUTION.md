@@ -1,0 +1,117 @@
+# Evolución del formato nativo BIM — diseño de persistencia paramétrica
+
+**Estado:** diseño técnico propuesto. Desarrolla D3 y el contrato de objetos paramétricos; no cambia el esquema v1 ni autoriza código, migraciones o cambios de dependencias. La versión objetivo y los detalles de serialización requieren aprobación antes de implementarse.
+
+## 1. Situación verificada
+
+BIM-1 implementó `laserplan-bim` con esquema v1, JSON UTF-8 determinista, digest SHA-256 del payload canónico, codec estricto y almacenamiento local con temporal, backup, recuperación y reemplazo atómico. El esquema v1 representa niveles, nodos, muros, huecos, espacios, documentación y dibujo; no representa definiciones/tipos/instancias paramétricas generales, parámetros declarativos, restricciones persistentes ni definiciones D7 versionadas.
+
+El cierre BIM-1 sigue siendo válido para ese alcance. No se debe cambiar el lector v1 ni reinterpretar campos antiguos para introducir semánticas nuevas.
+
+## 2. Objetivos del formato evolucionado
+
+El formato futuro debe persistir el estado semántico suficiente para reconstruir el modelo y sus derivaciones:
+- documento, unidades, niveles y referencias espaciales;
+- objetos nativos tipados por categoría y sus parámetros fuente;
+- definiciones/tipos/instancias cuando corresponda;
+- overrides de instancia;
+- relaciones semánticas y restricciones persistentes;
+- definiciones D7 y referencias inmutables a versiones concretas;
+- versiones de esquema de categoría, definición y reglas/evaluador;
+- metadatos de migración y procedencia necesarios para diagnósticos.
+
+No debe persistir como verdad autoritativa mallas, sólidos, triangulaciones, huellas, contornos, cantidades ni cachés de representación. Se pueden añadir cachés descartables en el futuro solo si se identifican como no autoritativas, versionadas y verificables.
+
+## 3. Versionado separado
+
+No colapsar versiones independientes:
+1. **Versión de formato/contenedor:** estructura exterior, codificación e integridad.
+2. **Versión de esquema documental:** estructura de colecciones y metadatos.
+3. **Versión de esquema por categoría:** campos/invariantes de Wall, Opening, Space, etc.
+4. **Versión de definición D7:** revisión inmutable de cada definición.
+5. **Versión de reglas/evaluador:** semántica del lenguaje declarativo y algoritmo de evaluación.
+6. **Versión de derivación geométrica:** algoritmo que genera perfiles/sólidos y resultados derivados.
+
+La compatibilidad debe declararse por versión y capacidad, no inferirse por similitud de campos.
+
+## 4. Organización lógica propuesta
+
+El contenedor debe mantener un encabezado identificable con:
+- identificador estable del formato y versión del contenedor;
+- versión del esquema documental;
+- ID del documento y revisión;
+- unidad interna y convenciones dimensionales;
+- digest criptográfico del payload canónico;
+- lista de capacidades/características requeridas para leer el documento.
+
+El payload debe separar lógicamente:
+- `nativeObjects`: entidades tipadas nativas y sus parámetros fuente;
+- `definitions`: definiciones versionadas reutilizables, principalmente D7;
+- `types`: configuraciones de tipo;
+- `instances`: instancias y overrides;
+- `relations`: relaciones semánticas tipadas;
+- `constraints`: restricciones persistentes;
+- `extensions`: datos opcionales identificados por namespace/versionado.
+
+Esta organización es conceptual; no fija todavía nombres JSON, DTOs, orden físico ni clases Kotlin. Los objetos nativos actuales pueden seguir codificándose mediante sus DTO tipados y evolucionar con migradores por versión de categoría, sin convertir sus parámetros en un mapa de texto/valor.
+
+## 5. Canonicalización e integridad
+
+Conservar la estrategia de JSON UTF-8 determinista y digest SHA-256 salvo que una prueba justifique cambiarla. La canonicalización debe especificar orden estable de objetos/colecciones, representación numérica, escapes, ausencia/null, enums y normalización de identificadores. No se permite que la integridad dependa del orden incidental de mapas.
+
+El digest cubre el contenido semántico persistido y las versiones necesarias para interpretarlo. Una caché derivada, si existe, debe quedar fuera del estado semántico o llevar integridad/versionado independiente; nunca puede ocultar un cambio en parámetros fuente.
+
+Los lectores deben fallar de forma cerrada ante formato/esquema requerido desconocido, campos críticos desconocidos, duplicados, referencias colgantes, valores no finitos o digest inválido. Las extensiones opcionales solo pueden ignorarse si el contrato declara explícitamente que son seguras de ignorar.
+
+## 6. Migración nativa v1 → versión futura
+
+Se propone una migración nativa explícita, pura y determinista:
+1. leer y validar íntegramente v1 con el codec existente;
+2. construir el modelo semántico de destino preservando IDs, relaciones y valores;
+3. añadir únicamente defaults definidos por contrato; no inventar tipos, restricciones ni parámetros ausentes;
+4. ejecutar validación completa del destino y regenerar derivaciones desde el estado semántico;
+5. producir un nuevo documento/candidato y verificar digest;
+6. escribirlo mediante el store atómico existente y conservar backup recuperable;
+7. no reemplazar ni borrar el original si la conversión, validación o escritura falla.
+
+Debe decidirse si la migración se ofrece como operación explícita del usuario o como upgrade al guardar. La recomendación es migración explícita/confirmada, con copia de seguridad y reporte, sin alterar el archivo al abrirlo. La política final necesita aprobación.
+
+No existe migración automática desde `laserplan-plan` v1–v5: la exclusión de D3 permanece intacta. La importación legacy, si se diseña, es un flujo separado.
+
+## 7. Compatibilidad y recuperación
+
+- Mantener lector v1 de solo lectura/migración; no degradar documentos futuros a v1 perdiendo información.
+- Si una versión requerida no está soportada, rechazar la apertura con diagnóstico útil; no descartar silenciosamente secciones.
+- Mantener temporal en mismo directorio, sincronización, backup y reemplazo atómico; no eliminar previamente el destino.
+- Un fallo de migración no modifica documento original, backup ni estado abierto.
+- La recuperación debe informar qué copia/version se abrió y no modificar archivos durante la lectura.
+- Las escrituras siguen serializadas por una única sesión/escritor lógico; no se pretende resolver concurrencia multi-proceso o multi-dispositivo.
+
+## 8. Pruebas obligatorias
+
+- round-trip y canonicalización byte-a-byte;
+- digest correcto y detección de alteración;
+- v1 fixtures válidos/invalidos y preservación de IDs/valores;
+- migración determinista e idempotente;
+- rechazo de esquema/feature desconocidos;
+- referencias y relaciones huérfanas;
+- valores dimensionalmente inválidos/no finitos;
+- fallo antes/durante escritura sin pérdida del original;
+- backup válido y recuperación desde principal corrupto;
+- crash/fallo en cada frontera de migración;
+- apertura de documentos antiguos sin modificación;
+- regeneración de geometría desde estado semántico sin depender de cachés;
+- compatibilidad de revisiones de definiciones D7 y diagnóstico cuando falta una versión requerida.
+
+## 9. Decisiones pendientes antes de implementar
+
+- número/nombre de la versión futura (v2 es una opción, no decisión);
+- esquema JSON exacto y DTOs;
+- si se almacenan definiciones D7 embebidas o en biblioteca local referenciada, y cómo se garantiza portabilidad offline;
+- política de migración explícita y UX;
+- algoritmo exacto de canonicalización y alcance del digest;
+- política de versiones desconocidas/extensiones;
+- manejo de archivos grandes, límites y validación defensiva;
+- compatibilidad de definiciones D7 entre documentos y biblioteca.
+
+No modificar el esquema v1 hasta que estos puntos estén resueltos, documentados y probados.
