@@ -172,3 +172,7 @@ No iniciar implementación hasta revisar estas propuestas, cerrar las decisiones
 ## Addendum de contraste con el código actual
 
 La matriz de evidencia, recomendaciones de implementación y límites exactos D7 están en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`. En particular, los campos nativos `hostWallId`, `startNodeId`, `endNodeId`, `levelId` y límites de espacio ya expresan relaciones y no deben duplicarse en una tabla genérica; `BimChangeSet` aún solo contiene `changedElementIds`; Orto/Polar son temporales. D7 conserva composición declarativa DAG, definición/versionado y embebido transitivo, instancia raíz anfitrionada, piezas sin capacidad de anfitrión, `HOST_ATTACH`/`HOST_OPENING` y sin instancias hijas en v1.
+
+## Descomposición por categoría y evaluación incremental
+
+La matriz de campos fuente/derivados de Level, Node, Wall, Opening y Space, junto con el grafo reconstruible de dependencias y el ChangeSet objetivo, se concreta en `BIM_NATIVE_PARAMETER_MATRIX.md`. La frontera con D7 y las capacidades de hosting v1 se concreta en `BIM_D7_NATIVE_INTEGRATION.md`.
