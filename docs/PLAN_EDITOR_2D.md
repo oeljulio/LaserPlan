@@ -1,25 +1,29 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
-> **Estado BIM-2 — 2026-12-23:** implementación integrada en `main` mediante
-> PR #5, squash `3a252855421948c1627443d351e862b044913016`. CI de PR #5
-> SUCCESS sobre el HEAD final; evidencia y límites en
-> `docs/BIM_2_CLOSEOUT.md`. El nuevo punto de entrada usa `BimDocument`,
-> comandos BIM y una proyección de planta derivada; el editor heredado no es
-> fuente editable de esta ruta. La aceptación física del APK en dispositivo
-> real queda pendiente y no se confunde con CI. Las secciones históricas de
-> este documento describen el editor CAD heredado y no son requisitos de
-> paridad BIM-2.
+> **Estado vigente (2026-12-23):** BIM-2 y BIM-2.1 están cerradas e
+> integradas en `main`. PR #7 (corrección móvil) fue fusionada mediante
+> squash `642e8421c29f01a42791662963a8a5f962cc88c5`; CI post-merge #214
+> (`51438967454`) terminó SUCCESS sobre ese commit y el usuario confirmó
+> que la aplicación funciona correctamente en el dispositivo.
 >
-> **BIM-2.1 (2026-12-23):** integrada en `main` mediante PR #6. La corrección posterior de accesibilidad móvil está en PR #7, pendiente de merge y aceptación física. Incluye Snap
-> BIM (nodos, extremos, vértices, puntos medios, centros, cuadrantes,
-> intersecciones en planta, perpendicular, paralela y extensión), Orto, Polar,
-> rejilla adaptativa y longitud dinámica. El motor consulta `BimDocument`, no
-> modifica topología y deja mutaciones bajo comandos/validación transaccional.
-> CI PR y post-merge SUCCESS; aceptación física de esta APK pendiente.
-> Diseño/evidencia: `docs/BIM_2_1_TECHNICAL_DESIGN.md` y
-> `docs/BIM_2_1_CLOSEOUT.md`.
+> **Alcance actual del editor BIM:** la ruta activa es un editor de planta
+> sobre `BimDocument`, con proyección 2D derivada y comandos transaccionales.
+> No es todavía un motor genérico de proyecciones ortogonales, secciones,
+> alzados ni una vista 3D. No existe aún geometría constructiva sólida 3D.
 >
-> **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
+> **Arquitectura de vistas aclarada:** un único modelo BIM 3D; vistas
+> geométricas 2D/3D derivadas y editables mediante comandos comunes; motor
+> separado de representación técnica/documentación para reglas gráficas y
+> perfiles normativos. Proyección ortogonal, sección real y planta de
+> documentación tienen semánticas distintas. Especificación y auditoría:
+> `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
+>
+> **Continuidad:** no es necesario completar todas las herramientas 2D
+> antes de BIM-3. Antes de implementar BIM-3 deben cerrarse sus contratos
+> geométricos/topológicos, en particular uniones L/T/cruz/oblicuas, perfiles,
+> bandas Z y huecos. BIM-2.2 no es un bloqueo automático para BIM-3.
+> La especificación de vistas no inicia código ni altera D1–D11.
+>> **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
 > conserva el diagnóstico y el historial del editor heredado, pero no establece
 > una obligación de mantenerlo durante BIM. La construcción del nuevo núcleo
 > BIM y de su vista 2D se valida por sus propios contratos; no se exige paridad
