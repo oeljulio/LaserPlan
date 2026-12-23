@@ -4471,3 +4471,7 @@ Se corrige la propuesta que mezclaba estados de calidad y de ciclo de vida: NOT_
 ### Revisión D4 — compatibilidad WINDOW/UNSET
 
 Confirmado en código: una ventana nueva con UNSET es rechazada por `BimCommandProcessor`; un dato preexistente puede conservar UNSET, el validador lo diagnostica como warning y el codec v1 serializa el estado. BIM-3 debe preservar esa compatibilidad, no generar corte ni cantidades completas desde ese anfitrión, y mantener el diagnóstico. La matriz de aceptación ahora distingue creación nueva de datos heredados.
+
+### Revisión topológica BIM-3 — división explícita de muros
+
+La inspección confirma que `BimWall` representa un segmento recto entre dos nodos; un cruce geométrico con el interior de otro muro no crea un nodo ni una relación. Para T/cruz, el modelo debe dividir el muro principal y compartir el ID del nodo de encuentro. Se documentó una propuesta SplitWall/ReverseWall con preservación de IDs y remapeo de huecos, además de casos de solape desconectado y bandas Z límite. No se implementó código.
