@@ -286,3 +286,32 @@ Para el alcance BIM-3 (muros rectos, huecos y espacios de contorno lineal), se r
 - La teselación determinista para Filament se deja a BIM-4. Si BIM-3 necesita triangulación para un algoritmo concreto, debe justificarse como representación temporal y no como requisito del modelo ni del índice.
 
 Esta separación evita adelantar el renderer y reduce el riesgo de usar índices de malla como identidad. Las tolerancias de ray picking/snap y reglas de desempate siguen pendientes de corpus y configuración por finalidad.
+
+## Addendum — auditoría de la captura de encuentros desde el editor
+
+La inspección de `BimSnapEngine`, `BimSnapCandidate` y `BimWallEditorCommands.create` confirma una limitación funcional relevante:
+
+- El snap actual calcula intersecciones entre ejes de muros existentes, pero no ofrece un candidato de proyección a un punto interior de un único muro.
+- `BimSnapCandidate` conserva `kind` y `sourceIds`, pero no una referencia tipada/estación lineal de anfitrión.
+- La fábrica de creación reutiliza IDs de nodo explícitamente seleccionados o crea nodos nuevos; no divide un muro existente ni comparte automáticamente un nodo interior.
+- Por tanto, una intersección visual o una coordenada coincidente no basta para construir un T/cross topológicamente conectado desde el editor actual. Esto es coherente con la regla de no inferir conectividad, pero deja pendiente la herramienta explícita de conexión.
+
+### Contrato recomendado de snap topológico
+
+1. Añadir candidatos semánticos diferenciados para punto sobre eje de muro e intersección de ejes, con referencias tipadas a `wallId` y estación `offsetFromStartMm`; para una intersección, conservar todas las referencias de muros implicados.
+2. El candidato es solo una sugerencia hasta que el usuario lo acepta como extremo de la nueva pared. La previsualización debe identificar visualmente que la operación conectará/dividirá los muros referenciados.
+3. Al aceptar un extremo sobre el interior de un muro, emitir una única transacción que divide ese muro y crea la rama usando el mismo nodo.
+4. Si el punto aceptado es una intersección interior de dos o más muros, dividir cada segmento implicado en ese punto y compartir un único nodo entre todos los tramos y la nueva rama.
+5. Si el candidato coincide con un nodo BIM existente, reutilizar ese nodo sin dividir de nuevo.
+6. Si el usuario solo cruza visualmente un muro sin aceptar un candidato de conexión, no dividir ni conectar.
+7. Si la operación no puede remapear todos los huecos/relaciones sin ambigüedad, rechazarla completa y explicar qué referencia impide la división.
+
+Este contrato hace explícita la diferencia entre snap geométrico y unión topológica. El flujo de arrastre ya existente puede conservarse; debe ampliar su candidato/preview y su comando final para expresar la intención de conexión.
+
+### Aceptación de la herramienta
+
+- El marcador de preview identifica muro(s) anfitrión(es), punto y operación de división.
+- Cancelar el gesto no muta documento ni IDs.
+- Confirmar crea un nodo compartido, divide los anfitriones y crea la rama en un único Batch transaccional.
+- Undo restaura muros originales, huecos, espacios, IDs y offsets; Redo reproduce exactamente la unión.
+- Una intersección no aceptada como snap sigue sin conexión.
