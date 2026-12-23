@@ -50,39 +50,40 @@ No es necesario completar todo el catálogo de herramientas 2D antes de BIM-3. S
 9. **Consultas:** BVH XYZ sobre caras/celdas analíticas para picking/snapping; STRtree 2D no basta. La teselación para Filament se deja a BIM-4.
 10. **Tolerancias:** ninguna cifra ni rejilla se adopta por intuición. OverlayNG flotante, OverlayNGRobust y precisión fija se comparan con el corpus y oráculos independientes.
 
-## 4. Puerta de entrada
+## 4. Estado de la puerta de diseño
 
-BIM-3 no debe empezar código hasta que se cumpla todo lo siguiente:
+- [x] Matriz por intención de derivaciones obligatorias y política de cálculos diferidos: `BIM_3_CONTRACTS_RESOLVED.md` §2.
+- [x] Agregado de publicación, historial, resultados obsoletos y guardado monotónico: §§2.1 y 2.4.
+- [x] SplitWall/ReverseWall/JoinNodes/RehostOpening y protección de anfitrión/offset: §3.
+- [x] Snap tipado, preview y conexión transaccional desde el editor: §4.
+- [x] Solape de huecos, límites, UNSET y oclusión: §5.
+- [x] Bandas Z, interfaces, cuerpos y fallback: §6.
+- [x] Estrategia de precisión/tolerancias sin rejilla global ni epsilon universal: §7.
+- [x] Corpus semilla materializado: 20 fixtures, 14 oráculos matemáticos y 6 verificaciones contractuales.
+- [ ] Ejecutar JTS 1.20.0 y el kernel productivo contra el corpus completo; calibrar tolerancias métricas y declarar soporte de rasgo 1 mm por operación. Esto requiere implementación y pertenece a aceptación, no a esta revisión.
+- [x] Revisión especializada Nemotron: no disponible en esta sesión; no se atribuye revisión.
 
-- [ ] Ratificar la matriz por intención de derivaciones obligatorias y la política de diferir cálculos no consumidos.
-- [ ] Cerrar el agregado de publicación, estado de historial, descarte de revisiones obsoletas y guardia de guardado monotónico.
-- [ ] Aprobar comandos topológicos y protección contra cambios silenciosos de anfitrión/offset.
-- [ ] Resolver la semántica de solape de huecos, incluyendo datos UNSET heredados.
-- [ ] Ratificar bandas Z, interfaces, contactos, fallback y oclusión.
-- [ ] Elegir estrategia de partición/procedencia tras comparar alternativas con fixtures.
-- [ ] Definir representación analítica de caras/celdas y BVH XYZ.
-- [ ] Materializar los casos bloqueantes de la matriz de aceptación con oráculos y niveles de evidencia G0.5.
-- [ ] Verificar entrada manual sin redondeo y las tolerancias G0.1/G0.5 dentro del dominio aprobado.
-- [ ] Registrar revisión técnica independiente de OpenCode y Nemotron si está disponible; si no, declarar la indisponibilidad.
+**Resultado:** la puerta de diseño contractual está cerrada. La puerta de conformidad geométrica productiva solo puede cerrarse después de implementar y ejecutar el kernel.
 
-## 5. Secuencia de implementación, solo después de cerrar la puerta
+## 5. Secuencia de implementación, cuando se autorice
 
-1. Fundamento transaccional: agregado inmutable, ChangeSet, dependencias, historial y guardado ordenado.
-2. Comandos topológicos tipados y captura explícita de conexiones.
-3. Perfiles de muros, huecos, partición por bandas y atribución exacta.
-4. Espacios, celdas prismáticas, cuerpos y superficies con validación de cierre.
-5. Consultas espaciales BVH XYZ, picking y snapping.
-6. Pruebas JVM, corpus, oráculos, CI y documentación de cierre.
+1. P1 — schema nativo v2, metadatos numéricos tipados y migración explícita v1→v2.
+2. Agregado transaccional, ChangeSet, historial y guardado monotónico.
+3. Comandos topológicos y conexión explícita desde el editor.
+4. Perfiles, bandas, huecos, atribución, fallback y espacios.
+5. Caras/cuerpos analíticos, BVH XYZ, picking y snapping.
+6. Ampliar corpus al sobre completo, ejecutar JTS/kernel, calibrar tolerancias y verificar rasgos de 1 mm.
+7. Revisión independiente, CI y aceptación.
 
-Cada incremento tendrá límites y criterios de aceptación propios. No crear módulos ni dependencias sin ADR y justificación. No cambiar el formato nativo v1 si BIM-3 no añade campos semánticos persistentes.
+No migrar `laserplan-plan` legacy. No reabrir BIM-1 como fase ni introducir módulos/dependencias sin ADR y justificación.
 
-## 6. Gobierno
+## 6. Gobierno y parada
 
-- BIM-0, BIM-1, BIM-2 y BIM-2.1 permanecen cerradas; los hallazgos son requisitos de evolución, no reapertura retroactiva.
+- BIM-0, BIM-1, BIM-2 y BIM-2.1 permanecen cerradas.
 - D7/BIM-6 permanece separada y no bloquea el kernel nativo.
-- No se ha modificado código, dependencias, configuración, workflows ni pruebas en esta revisión.
-- Las publicaciones documentales usan [skip ci]; no equivalen a CI ni aceptación de código.
-- No se inicia implementación hasta que las decisiones fundamentales pendientes estén ratificadas.
+- Esta revisión solo ha modificado documentación y datos del corpus; no código, dependencias, configuración, workflows ni pruebas Kotlin.
+- Publicaciones documentales con [skip ci] no equivalen a CI ni aceptación del kernel.
+- **BIM-3 sigue NO INICIADA.** La revisión se detiene antes de schema v2, código de producción, pruebas Kotlin o rama de implementación.
 
 ### Salida geométrica — invariantes adicionales
 
@@ -102,3 +103,6 @@ Los seis bloques identificados como pendientes quedan resueltos a nivel de contr
 La evolución nativa v1→v2 para procedencia numérica G0.1 es un prerrequisito P1 obligatorio, no una opción. Los umbrales de overlay/área/volumen/Hausdorff no se inventan: quedan deliberadamente sin valor hasta su calibración con el kernel y el corpus completo. El corpus semilla tiene 20 fixtures, 14 oráculos matemáticos y 6 verificaciones contractuales; no se ha ejecutado JTS ni código productivo.
 
 **Dictamen:** diseño contractual de los seis puntos resuelto; BIM-3 sigue NO INICIADA. La siguiente actividad, cuando se autorice implementación, comienza por P1 (schema nativo v2 y migración), no por el kernel geométrico. Esta revisión se detiene antes de crear código, tests Kotlin o rama de implementación.
+
+
+La resolución normativa de los seis puntos y el estado exacto de evidencia se consolidan en `BIM_3_CONTRACTS_RESOLVED.md`.
