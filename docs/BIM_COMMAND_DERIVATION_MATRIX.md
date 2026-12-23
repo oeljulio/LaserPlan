@@ -117,3 +117,11 @@ La proyección 2D activa no tiene que bloquear siempre el commit semántico. La 
 - Si solo es una vista que se actualizará después del comando, se puede publicar el documento con esa proyección PENDING/STALE; la UI debe retirar la proyección anterior y mostrar estado pendiente, nunca presentarla como correspondiente al documento nuevo.
 - Cuando llega el resultado asíncrono, se incorpora al agregado publicado solo si coinciden documentId, revisión, fingerprint de dependencias, finalidad y versión de algoritmo. Esta actualización derivada no incrementa la revisión semántica ni modifica Undo/Redo.
 - El mismo principio aplica a cuerpos 3D y BVH: se calculan bajo demanda; consultas que los necesitan esperan o solicitan cálculo y solo consumen CURRENT + VALID.
+
+## Resolución normativa — BIM_3_CONTRACTS_RESOLVED
+
+La matriz de obligatoriedad deja de ser propuesta. La tabla definitiva por intención, las derivaciones obligatorias, la publicación asíncrona, la calidad DEGRADED y la política de historial/guardado están en `BIM_3_CONTRACTS_RESOLVED.md` §2. Esa sección prevalece sobre las columnas históricas que marcaban decisiones pendientes.
+
+Regla definitiva: solo se exige antes de publicar la derivación consumida por la intención. El resto queda PENDING/STALE y nunca se presenta como actual. Consultas de cantidades, volumen, picking y snapping 3D requieren CURRENT + VALID. El fallback DEGRADED es diagnóstico únicamente.
+
+D5: el warning compara parámetros relativos al datum del nivel con `VERTICAL_MATCH_MM = 0.0001 mm`; warning solo por diferencia estrictamente superior. No comparar cotas Z globales ni reutilizar este umbral para geometría.
