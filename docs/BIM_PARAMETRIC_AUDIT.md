@@ -132,3 +132,14 @@ Esta secuencia es una propuesta para revisión del usuario, no una aprobación d
 **No iniciar aún código de BIM-3.** Primero acordar el contrato paramétrico transversal y su impacto en persistencia. Con esos contratos definidos se podrá decidir si el siguiente trabajo es una especificación transversal previa, una extensión técnica de BIM-1 o el diseño de BIM-3 integrado con esa arquitectura.
 
 La auditoría es estática y documental sobre main; no ejecuta pruebas ni certifica comportamientos adicionales a los ya acreditados por CI #214 y la aceptación física comunicada por el usuario.
+
+## Addendum — especificación técnica posterior a la auditoría (2026-12-23)
+
+La secuencia propuesta en la auditoría se desarrolló en tres documentos:
+
+1. `BIM_PARAMETRIC_OBJECT_CONTRACT.md`: contrato conceptual/técnico para objetos nativos, parámetros, relaciones, restricciones, evaluación, transacciones e identidad.
+2. `BIM_NATIVE_FORMAT_EVOLUTION.md`: diseño de persistencia paramétrica y migración nativa desde v1. La versión futura (v2) es solo una opción, no una decisión aprobada.
+3. `BIM_3_PARAMETRIC_DESIGN.md`: adaptación de BIM-3 al modelo paramétrico, limitada a muros verticales, huecos y espacios.
+
+Estos documentos concretan propuestas para revisión y no constituyen aprobación automática de DTOs, DSL, solver, esquema, migración ni código. BIM-0/1/2/2.1 siguen cerradas; BIM-3 sigue NO INICIADA. D7 sigue siendo un sistema separado de componentes personalizados declarativos.
+
