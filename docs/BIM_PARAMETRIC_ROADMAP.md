@@ -13,6 +13,8 @@ Documentos:
 - `BIM_PARAMETRIC_OBJECT_CONTRACT.md`
 - `BIM_NATIVE_PARAMETER_MATRIX.md`
 - `BIM_TRANSACTION_DERIVATION_CONTRACT.md`
+- `BIM_COMMAND_DERIVATION_MATRIX.md`
+- `BIM_NUMERIC_PROVENANCE_AUDIT.md`
 - `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`
 
 Criterios de cierre:
@@ -21,7 +23,8 @@ Criterios de cierre:
 - ningún campo fuente duplicado en un registro paralelo;
 - dependencias reconstruibles y deterministas;
 - responsabilidades del ChangeSet e historial acordadas;
-- diagnóstico y rollback definidos.
+- diagnóstico y rollback definidos;
+- procedencia numérica G0.1 resuelta para entrada manual/importada/instrumental, con ciclo de vida en comandos e historial.
 
 ### P1 — Evolución de persistencia nativa (condicional)
 Documento:
