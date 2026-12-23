@@ -62,8 +62,8 @@ object BimWallEditorCommands {
 
     /**
      * Construye un comando para editar longitud, espesor y altura.
-     * La longitud solo puede alterar un extremo sin otras referencias; si el
-     * extremo está compartido, se rechaza para no desplazar otros elementos.
+     * La longitud mueve un extremo libre, conservando cualquier extremo
+     * compartido; si ambos están compartidos, se rechaza para preservar topología.
      */
     fun updateProperties(
         document: BimDocument,
