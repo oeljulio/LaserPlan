@@ -46,6 +46,19 @@ object BimAngularConstraint {
         return BimPoint2(reference.xMm + exactX, reference.yMm + exactY)
     }
 
+    /** Conserva la dirección resuelta y aplica una longitud exacta en mm. */
+    fun withLength(reference: BimPoint2, target: BimPoint2, lengthMm: Double): BimPoint2 {
+        require(lengthMm.isFinite() && lengthMm > 0.0) { "La longitud debe ser positiva y finita." }
+        val dx = target.xMm - reference.xMm
+        val dy = target.yMm - reference.yMm
+        val length = kotlin.math.hypot(dx, dy)
+        if (!length.isFinite() || length <= EPS) return target
+        return BimPoint2(
+            reference.xMm + dx / length * lengthMm,
+            reference.yMm + dy / length * lengthMm
+        )
+    }
+
     /**
      * Una referencia geométrica explícita prevalece sobre Orto/Polar.
      * Rejilla y alineación son referencias auxiliares y sí se restringen.

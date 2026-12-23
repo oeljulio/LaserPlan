@@ -94,6 +94,11 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             TextButton(onClick = viewModel::undo, enabled = state.canUndo) { Text("Deshacer") }
             TextButton(onClick = viewModel::redo, enabled = state.canRedo) { Text("Rehacer") }
             TextButton(onClick = viewModel::saveNow, enabled = state.storageError == null) { Text("Guardar") }
+            TextButton(onClick = viewModel::toggleSnap) { Text(if (state.snapEnabled) "Snap ✓" else "Snap") }
+            TextButton(onClick = viewModel::toggleOrtho) { Text(if (state.orthoEnabled) "Orto ✓" else "Orto") }
+            TextButton(onClick = viewModel::toggleGridSnap) { Text(if (state.gridSnapEnabled) "Rejilla ✓" else "Rejilla") }
+            TextButton(onClick = viewModel::togglePolar) { Text(if (state.polarEnabled) "Polar ✓" else "Polar") }
+            TextButton(onClick = viewModel::cyclePolarStep) { Text("Ángulo ${state.polarStepDegrees.toInt()}°") }
             TextButton(
                 onClick = {
                     if (canvasSize.width > 0 && canvasSize.height > 0) {
@@ -130,20 +135,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                             )
                             val hitToleranceMm = (snapTolerancePx /
                                 currentState.viewport.scaleFor(width, height)).coerceIn(1.0, 1000.0)
-                            val snappedNode = currentState.document.nodes()
-                                .filter { it.levelId == currentState.activeLevelId }
-                                .map { node ->
-                                    val screen = currentState.viewport.modelToScreen(node.position, width, height)
-                                    val distance = hypot(
-                                        screen.xPx - offset.x.toDouble(),
-                                        screen.yPx - offset.y.toDouble()
-                                    )
-                                    node to distance
-                                }
-                                .filter { it.second <= snapTolerancePx }
-                                .minByOrNull { it.second }
-                                ?.first
-                            viewModel.onCanvasTap(point, snappedNode?.id, hitToleranceMm)
+                            viewModel.onCanvasTap(point, null, hitToleranceMm)
                         }
                     }
                     .pointerInput(state.activeTool, state.pendingWallStart) {
@@ -162,7 +154,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                                             size.width.toDouble(),
                                             size.height.toDouble()
                                         )
-                                        viewModel.updatePreviewPoint(preview)
+                                        val tolerance = (snapTolerancePx /
+                                            currentState.viewport.scaleFor(size.width.toDouble(), size.height.toDouble()))
+                                            .coerceIn(1.0, 1000.0)
+                                        viewModel.updatePreviewPoint(preview, tolerance)
                                     } else {
                                         viewModel.updatePreviewPoint(null)
                                     }
@@ -262,6 +257,14 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     drawCircle(Color(0xFF344054), 3.5f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                 }
 
+                state.snapCandidate?.let { candidate ->
+                    val marker = camera.modelToScreen(candidate.point, width, height)
+                    val center = Offset(marker.xPx.toFloat(), marker.yPx.toFloat())
+                    drawCircle(primaryColor, 8f, center, style = Stroke(width = 2f))
+                    drawLine(primaryColor, Offset(center.x - 11f, center.y), Offset(center.x + 11f, center.y), 1.5f)
+                    drawLine(primaryColor, Offset(center.x, center.y - 11f), Offset(center.x, center.y + 11f), 1.5f)
+                }
+
                 state.pendingWallStart?.let { pending ->
                     val p = camera.modelToScreen(pending, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
@@ -286,6 +289,20 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             }
         }
 
+        if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Longitud fija (mm)", style = MaterialTheme.typography.labelSmall)
+                OutlinedTextField(
+                    value = state.distanceInputMm,
+                    onValueChange = viewModel::setDistanceInput,
+                    modifier = Modifier.weight(1f).height(54.dp),
+                    singleLine = true,
+                    placeholder = { Text("Opcional") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+        }
+
         state.selectedWallId?.let { id ->
             val wall = state.document.wall(id)
             if (wall != null) WallPropertiesPanel(state, wall, viewModel)
@@ -306,7 +323,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             style = MaterialTheme.typography.labelSmall
         )
         Text(
-            "Unidades: mm · La planta se deriva del documento BIM. Pellizca para zoom y arrastra para desplazar.",
+            "Unidades: mm · Snap captura referencias BIM; Orto restringe a 90°; Polar usa incrementos angulares.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelSmall
         )
