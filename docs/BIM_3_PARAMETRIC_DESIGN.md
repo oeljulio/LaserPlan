@@ -173,7 +173,7 @@ BIM-3 usa entrada manual de los parámetros nativos actuales: preservar el valor
 
 ## Addendum — tolerancia de diagnóstico vertical D5
 
-El código actual emite `SPACE_WALL_VERTICAL_MISMATCH` comparando exactamente las cotas `Double`. D5 define la naturaleza no bloqueante del diagnóstico, pero su tolerancia concreta está pendiente. BIM-3 no debe copiar esa igualdad como criterio geométrico sin justificarla; debe definir y probar una comparación vertical tipada conforme a G0.1, sin epsilon universal.
+El código actual compara cotas Z absolutas con igualdad Double. La propuesta refinada es comparar los parámetros relativos al datum del nivel (`baseOffsetMm == 0` y `heightMm == spaceHeightMm`), porque el diagnóstico expresa igualdad semántica de intervalos y no una proximidad geométrica. Está documentada en `BIM_NATIVE_PARAMETER_MATRIX.md`; falta revisión/ratificación y pruebas de invariancia ante traslación Z. No introducir epsilon universal.
 
 ## Addendum — política propuesta de validez, fallos y fallback
 
