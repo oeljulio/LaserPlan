@@ -4487,3 +4487,7 @@ Código inspeccionado: BimSnapEngine ofrece intersecciones entre ejes existentes
 ### Auditoría de identidades topológicas coincidentes — 2026-12-23
 
 Además de dividir muros para T/cruz, dos extremos con coordenadas iguales pero IDs distintos permanecen desconectados. Se documentó `JoinNodes` explícito, sin desplazamiento, con ID superviviente y reescritura transaccional de referencias de muros/espacios. Añadidos T-023–T-027. No hay comando implementado actualmente.
+
+### Auditoría de upsert y preservación de huecos — 2026-12-23
+
+`BimCommandProcessor.PutWall` sustituye el muro completo por ID y no transforma offsets cuando se invierten start/end. La operación puede pasar validación y desplazar físicamente huecos. Se documentó la restricción propuesta: cambios de orientación/topología solo mediante ReverseWall/SplitWall/JoinNodes tipados; upsert existente no cambia extremos/nivel. Se añadieron T-028–T-033. No se modificó código.
