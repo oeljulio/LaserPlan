@@ -72,6 +72,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     val state = viewModel.state
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val primaryColor = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -156,7 +158,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                         }
                     }
             ) {
-                drawRect(MaterialTheme.colorScheme.surface)
+                drawRect(surfaceColor)
                 val width = size.width.toDouble()
                 val height = size.height.toDouble()
                 val camera = state.viewport
@@ -218,7 +220,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     drawPath(path, Color(0xFFB8C6D9))
                     val selected = state.selectedWallId?.let { it in region.contributingWallIds } == true
                     if (selected) {
-                        drawPath(path, MaterialTheme.colorScheme.primary, style = Stroke(width = 3f))
+                        drawPath(path, primaryColor, style = Stroke(width = 3f))
                     }
                 }
 
@@ -238,7 +240,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
 
                 state.pendingWallStart?.let { pending ->
                     val p = camera.modelToScreen(pending, width, height)
-                    drawCircle(MaterialTheme.colorScheme.primary, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                    drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                 }
             }
             if (state.projection == null && state.projectionError == null) {
