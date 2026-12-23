@@ -179,3 +179,8 @@ Debe aprobarse `BIM_COMMAND_DERIVATION_MATRIX.md`: invalidación y derivaciones 
 ### Cierre adicional de P2 — validez y fallback
 
 La política propuesta de VALID/DEGRADED/INVALID/STALE, fallback diagnóstico, oclusión de huecos por contribuciones no anfitrionas e interfaces entre bandas está en `BIM_3_PARAMETRIC_DESIGN.md`, con casos O-012/O-013, Z-008 y T-009–T-012 en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. Debe ratificarse y materializarse en pruebas antes de implementar el kernel.
+
+
+### Reconciliación G0.1 — no bloquear BIM-3 por importación/BLE futura
+
+La entrada manual de BIM-3 se rige por el dominio aprobado: incremento habitual de 1 mm y valor explícito de 0,1 mm, sin redondeo geométrico silencioso. No se exige conservar texto literal ni ceros finales. La preservación tipada de valor/resolución de fuentes importadas o BLE se convierte en puerta previa a la primera implementación de esas vías, no en bloqueo artificial de BIM-3. Véase la reconciliación normativa en `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
