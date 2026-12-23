@@ -199,3 +199,7 @@ La matriz describe únicamente campos de las entidades tipadas que existen en el
 ## Procedencia numérica de parámetros fuente
 
 La matriz identifica el valor geométrico canónico, pero no implica que la procedencia numérica esté resuelta. G0.1 distingue valor recibido, representación `Double`, resolución declarada y exactitud/incertidumbre proporcionada por la fuente. El modelo/codec actuales no persisten esos metadatos; el contrato y el riesgo se documentan en `BIM_NUMERIC_PROVENANCE_AUDIT.md`. No inferirlos desde el valor ni desde su formato visual.
+
+## Addendum — diagnóstico vertical D5 y comparación numérica
+
+La auditoría del validador actual encontró que `SPACE_WALL_VERTICAL_MISMATCH` compara `wallBase != expectedBase` y `wallTop != expectedTop` mediante igualdad exacta de `Double`. El diagnóstico es no bloqueante conforme a D5, pero la tolerancia de coincidencia vertical no está definida. No trasladar esa comparación exacta al kernel como política definitiva: cerrar una tolerancia dimensional específica (o justificar igualdad exacta) con el contrato G0.1 y pruebas alrededor del umbral.
