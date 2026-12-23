@@ -92,3 +92,7 @@ El contrato paramétrico general admite el concepto de tipo cuando una categorí
 ## Addendum — dependencia respecto a BIM-3
 
 El codec v1 ya persiste los campos fuente y relaciones de las categorías nativas actuales. El kernel BIM-3, según D11, puede derivar geometría sin persistir sólidos ni cambiar el estado semántico. Por tanto, la migración de formato no es requisito previo de BIM-3 salvo que se introduzcan nuevos campos fuente persistentes. La ampliación para definiciones/instancias D7 sí debe estar cerrada antes de BIM-6.
+
+## Addendum — metadatos de origen numérico G0.1
+
+La auditoría `BIM_NUMERIC_PROVENANCE_AUDIT.md` detecta que el codec v1 conserva el valor numérico `Double`, pero no la representación decimal recibida, resolución ni procedencia. Si se decide persistir esos metadatos, la evolución del formato será necesaria antes de introducirlos; la migración v1 debe asignar origen desconocido, nunca inventar metadatos. Este punto es distinto de persistir geometría derivada.
