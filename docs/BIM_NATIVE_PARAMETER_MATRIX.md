@@ -215,3 +215,14 @@ Propuesta para cerrar el warning sin inventar una tolerancia geométrica: compar
 Esto expresa igualdad exacta de los parámetros fuente que definen los dos intervalos verticales en el mismo nivel; no es una tolerancia para overlay, coplanariedad o proximidad. Evita que una elevación global grande oculte un offset pequeño al sumar valores en Double. No modifica ni autoajusta geometría. Si el producto quisiera ignorar diferencias pequeñas, eso sería otra regla dimensional aprobable y necesitaría evidencia; no debe añadirse como epsilon implícito.
 
 Pruebas: mismo offset/altura a elevaciones Z distintas produce el mismo diagnóstico; offset no nulo siempre advierte; base alineada y altura igual no advierte; diferencia de altura advierte; no hay mutación ni rechazo del documento.
+
+## Resolución D5 — tolerancia diagnóstica
+
+La comparación de `SPACE_WALL_VERTICAL_MISMATCH` queda definida respecto al datum del nivel, sin sumar cotas Z globales:
+
+- Base alineada: `abs(wall.baseOffsetMm) <= 0.0001 mm`.
+- Coronación alineada: `abs(wall.heightMm - spaceHeightMm) <= 0.0001 mm`.
+- Emitir warning no bloqueante si cualquiera de las diferencias supera estrictamente `0.0001 mm`.
+- No autoajustar muro ni espacio. El umbral solo clasifica el diagnóstico D5; no se utiliza para bandas Z, coplanariedad, identidad, solape ni overlay.
+
+El fixture `D5-VERTICAL-001` y su oráculo exacto están en `docs/bim3-corpus/v1/`. Esta decisión sustituye la propuesta histórica de comparación exacta sin tolerancia.
