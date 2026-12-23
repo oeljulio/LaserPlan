@@ -4361,3 +4361,11 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 - Se revirtieron en la rama `fix/mobile-bim-toolbar` dos diferencias relacionadas con ventana/panel: `adjustResize` en `MainActivity` y `verticalScroll()` en el contenedor interno de propiedades. Se conserva la distribución de campos en dos filas y la reorganización de herramientas móviles.
 - Se actualizó el test Compose para verificar que la actividad mantiene el modo soft-input predeterminado de la referencia #185.
 - **No es una causa raíz demostrada:** el cambio aísla las diferencias más directamente asociadas al ciclo de insets/IME sin logcat del dispositivo. Pendientes CI sobre el nuevo HEAD y nueva prueba de aceptación física. PR #7 abierta; `main` sin cambios.
+
+
+## Protección del lienzo durante la apertura del teclado — 2026-12-23
+
+- **Hallazgo de código:** el `Canvas` del editor calcula inmediatamente la escala de cámara mediante `BimViewportTransform.scaleFor(width, height)`, que exige dimensiones estrictamente positivas. La raíz usa un `Column` con un `Box(weight(1f))` para el lienzo; al abrir el IME, la altura disponible puede reducirse hasta dejar temporalmente el lienzo sin área medible. Si Compose entrega altura cero, la precondición de `scaleFor` lanza una excepción durante el dibujo. Es una ruta de fallo reproducible por contrato del código y coherente con el momento del cierre, pero no se dispone del stack trace del teléfono para afirmar que sea la excepción observada.
+- **Corrección defensiva:** antes de cualquier transformación geométrica, `BimEditorScreen` omite el frame si ancho o alto no son positivos o finitos. `BimViewportTransform.hasRenderableArea` centraliza esa condición; las transformaciones normales conservan su precondición estricta.
+- **Regresión:** prueba JVM para lienzo cero, ancho cero, dimensión no finita y dimensiones válidas. Pendiente CI del HEAD y nueva aceptación física en Android.
+- **Estado:** PR #7 abierta en `fix/mobile-bim-toolbar`; `main` intacta. Esta mitigación no se declara causa raíz confirmada hasta disponer de logcat o de una reproducción instrumentada equivalente.
