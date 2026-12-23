@@ -1,14 +1,10 @@
 package com.personal.laserplan.geometry.bim
 
-import org.locationtech.jts.geom.Coordinate
-import org.locationtech.jts.geom.Geometry
-import org.locationtech.jts.geom.GeometryFactory
-import org.locationtech.jts.geom.Polygon
-import org.locationtech.jts.operation.overlayng.OverlayNG
-import org.locationtech.jts.operation.overlayng.OverlayNGRobust
-import org.locationtech.jts.operation.valid.IsValidOp
+import com.personal.laserplan.geometry.jts.BimJtsWallProfile
+import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
+import java.util.Collections
 
-/** Región física de planta; owner IDs identifican todos los muros que contribuyen a su interior. */
+/** Región física de planta con todos los muros que contribuyen a su interior. */
 data class BimPlanRegion(
     val outerRing: List<BimPoint2>,
     val holes: List<List<BimPoint2>>,
@@ -23,6 +19,16 @@ data class BimPlanSpaceOutline(
     val areaMm2: Double
 )
 
+/** Marca derivada de hueco sobre el eje anfitrión; conserva el estado explícito del alféizar. */
+data class BimPlanOpeningMark(
+    val openingId: BimOpeningId,
+    val hostWallId: BimWallId,
+    val type: BimOpeningType,
+    val start: BimPoint2,
+    val end: BimPoint2,
+    val sillHeightMm: BimSillHeight
+)
+
 /**
  * Proyección de planta inmutable, identificada por la revisión de origen y
  * versión del algoritmo. No es un modelo editable ni se persiste.
@@ -33,7 +39,7 @@ data class BimPlanProjection(
     val levelId: BimLevelId,
     val algorithmVersion: Int,
     val wallRegions: List<BimPlanRegion>,
-    val openings: List<BimOpening>,
+    val openings: List<BimPlanOpeningMark>,
     val spaces: List<BimPlanSpaceOutline>,
     val documentation: List<BimDocumentationItem>,
     val drafting: List<BimDraftingItem>
@@ -42,6 +48,7 @@ data class BimPlanProjection(
 /** Fallo explícito de derivación; nunca devuelve geometría parcial como válida. */
 data class BimProjectionFailure(val code: String, val message: String, val elementIds: List<String> = emptyList())
 
+/** Resultado tipado de una derivación de planta. */
 sealed interface BimProjectionOutcome {
     data class Success(val projection: BimPlanProjection) : BimProjectionOutcome
     data class Failure(val diagnostic: BimProjectionFailure) : BimProjectionOutcome
@@ -52,15 +59,14 @@ sealed interface BimProjectionOutcome {
  * por conjuntos exactos de contribuyentes; el área física se contabiliza una
  * sola vez incluso cuando varios muros se solapan.
  *
- * JTS queda encapsulado aquí como implementación 2D. Se usa OverlayNGRobust
- * sin rejilla fija global y se valida cada resultado antes de publicarlo.
+ * Toda operación JTS reside en geometry.jts; este contrato no expone tipos JTS.
+ * Los huecos se publican como marcas semánticas 2D; el corte constructivo del
+ * sólido anfitrión pertenece a BIM-3 y no se simula en esta fase.
  */
 object BimPlanProjector {
     const val ALGORITHM_VERSION: Int = 1
-    private val factory = GeometryFactory()
 
-    private data class Cell(val geometry: Geometry, val owners: Set<BimWallId>)
-
+    /** Proyecta un nivel concreto desde un snapshot validado. */
     fun project(document: BimDocument, levelId: BimLevelId): BimProjectionOutcome {
         if (document.level(levelId) == null) {
             return BimProjectionOutcome.Failure(
@@ -71,71 +77,55 @@ object BimPlanProjector {
             val profiles = document.walls()
                 .filter { it.levelId == levelId }
                 .sortedBy { it.id.value }
-                .map { wall -> wall.id to profile(document, wall) }
-
-            var cells = emptyList<Cell>()
-            for ((wallId, profile) in profiles) {
-                var remaining: Geometry = profile
-                val next = ArrayList<Cell>()
-                for (cell in cells) {
-                    val intersection = overlay(cell.geometry, profile, OverlayNG.INTERSECTION)
-                    val difference = overlay(cell.geometry, profile, OverlayNG.DIFFERENCE)
-                    if (!intersection.isEmpty && intersection.area > 0.0) {
-                        validatePolygonal(intersection, listOf(wallId.value))
-                        next += Cell(intersection, cell.owners + wallId)
-                    }
-                    if (!difference.isEmpty && difference.area > 0.0) {
-                        validatePolygonal(difference, cell.owners.map { it.value })
-                        next += Cell(difference, cell.owners)
-                    }
-                    remaining = overlay(remaining, cell.geometry, OverlayNG.DIFFERENCE)
-                }
-                if (!remaining.isEmpty && remaining.area > 0.0) {
-                    validatePolygonal(remaining, listOf(wallId.value))
-                    next += Cell(remaining, setOf(wallId))
-                }
-                cells = next
+                .map { wall -> BimJtsWallProfile(wall.id, document.wallFootprint(wall.id)) }
+            val regions = BimPlanarOverlayAdapter.partition(profiles).map { region ->
+                BimPlanRegion(
+                    region.outerRing,
+                    region.holes,
+                    region.contributingWallIds,
+                    region.areaMm2
+                )
             }
 
-            val regions = cells.flatMap { cell ->
-                polygons(cell.geometry).map { polygon ->
-                    val normalized = polygon.copy() as Polygon
-                    normalized.normalize()
-                    BimPlanRegion(
-                        outerRing = ring(normalized.exteriorRing.coordinates),
-                        holes = (0 until normalized.numInteriorRing).map { index ->
-                            ring(normalized.getInteriorRingN(index).coordinates)
-                        },
-                        contributingWallIds = cell.owners.sortedBy { it.value },
-                        areaMm2 = normalized.area
+            val spaces = document.spaces()
+                .filter { it.levelId == levelId }
+                .sortedBy { it.id.value }
+                .map { space ->
+                    val points = space.boundaryNodeIds.map { nodeId ->
+                        document.node(nodeId)?.position
+                            ?: throw IllegalStateException("Falta un nodo del contorno del espacio " + space.id.value + ".")
+                    }
+                    val area = BimPlanarOverlayAdapter.validateSimplePolygon(points)
+                    BimPlanSpaceOutline(space.id, immutableList(points), area)
+                }
+
+            val openings = document.openings()
+                .filter { document.wall(it.hostWallId)?.levelId == levelId }
+                .sortedBy { it.id.value }
+                .map { opening ->
+                    val wall = document.wall(opening.hostWallId)
+                        ?: throw IllegalStateException("Falta el muro anfitrión del hueco " + opening.id.value + ".")
+                    val start = document.node(wall.startNodeId)?.position
+                        ?: throw IllegalStateException("Falta el nodo inicial del muro anfitrión.")
+                    val end = document.node(wall.endNodeId)?.position
+                        ?: throw IllegalStateException("Falta el nodo final del muro anfitrión.")
+                    val length = start.distanceTo(end)
+                    if (!length.isFinite() || length <= 0.0) {
+                        throw IllegalStateException("El eje del muro anfitrión no es válido.")
+                    }
+                    val ux = (end.xMm - start.xMm) / length
+                    val uy = (end.yMm - start.yMm) / length
+                    val from = opening.offsetFromStartMm
+                    val to = from + opening.widthMm
+                    BimPlanOpeningMark(
+                        opening.id,
+                        opening.hostWallId,
+                        opening.type,
+                        BimPoint2(start.xMm + ux * from, start.yMm + uy * from),
+                        BimPoint2(start.xMm + ux * to, start.yMm + uy * to),
+                        opening.sillHeightMm
                     )
                 }
-            }.sortedWith(
-                compareBy<BimPlanRegion>({ it.contributingWallIds.joinToString("|") { id -> id.value } },
-                    { it.outerRing.minOfOrNull(BimPoint2::xMm) ?: 0.0 },
-                    { it.outerRing.minOfOrNull(BimPoint2::yMm) ?: 0.0 },
-                    { it.areaMm2 })
-            )
-
-            val expectedUnion = if (profiles.isEmpty()) factory.createPolygon()
-                else OverlayNGRobust.union(profiles.map { it.second })
-            val actualUnion = if (cells.isEmpty()) factory.createPolygon()
-                else OverlayNGRobust.union(cells.map { it.geometry })
-            validatePolygonal(expectedUnion, emptyList())
-            validatePolygonal(actualUnion, emptyList())
-            if (!expectedUnion.equalsTopo(actualUnion)) {
-                throw ProjectionException("La partición física no conserva la unión de perfiles.")
-            }
-
-            val spaces = document.spaces().filter { it.levelId == levelId }.sortedBy { it.id.value }.map { space ->
-                val points = space.boundaryNodeIds.map { nodeId ->
-                    document.node(nodeId)?.position
-                        ?: throw ProjectionException("Falta un nodo del contorno del espacio " + space.id.value + ".")
-                }
-                val polygon = polygon(points)
-                validatePolygonal(polygon, listOf(space.id.value))
-                BimPlanSpaceOutline(space.id, points, polygon.area)
-            }
 
             BimProjectionOutcome.Success(
                 BimPlanProjection(
@@ -143,11 +133,13 @@ object BimPlanProjector {
                     sourceRevision = document.revision,
                     levelId = levelId,
                     algorithmVersion = ALGORITHM_VERSION,
-                    wallRegions = regions,
-                    openings = document.openings().filter { document.wall(it.hostWallId)?.levelId == levelId },
-                    spaces = spaces,
-                    documentation = document.documentation().filter { it.levelId == levelId },
-                    drafting = document.draftingItems().filter { it.levelId == levelId }
+                    wallRegions = immutableList(regions),
+                    openings = immutableList(openings),
+                    spaces = immutableList(spaces),
+                    documentation = immutableList(document.documentation()
+                        .filter { it.levelId == levelId }.sortedBy { it.id.value }),
+                    drafting = immutableList(document.draftingItems()
+                        .filter { it.levelId == levelId }.sortedBy { it.id.value })
                 )
             )
         } catch (error: Exception) {
@@ -160,47 +152,6 @@ object BimPlanProjector {
         }
     }
 
-    private fun profile(document: BimDocument, wall: BimWall): Polygon {
-        val points = document.wallFootprint(wall.id)
-        return polygon(points)
-    }
-
-    private fun polygon(points: List<BimPoint2>): Polygon {
-        if (points.size < 3) throw ProjectionException("Un contorno necesita al menos tres puntos.")
-        val coordinates = points.map { Coordinate(it.xMm, it.yMm) }.toMutableList()
-        coordinates += Coordinate(coordinates.first())
-        val ring = factory.createLinearRing(coordinates.toTypedArray())
-        val polygon = factory.createPolygon(ring)
-        validatePolygonal(polygon, emptyList())
-        return polygon
-    }
-
-    private fun overlay(left: Geometry, right: Geometry, operation: Int): Geometry =
-        OverlayNGRobust.overlay(left, right, operation)
-
-    private fun validatePolygonal(geometry: Geometry, ids: List<String>) {
-        if (!geometry.isValid || !IsValidOp(geometry).isValid) {
-            throw ProjectionException("JTS devolvió una geometría inválida para " + ids.joinToString(",") + ".")
-        }
-        if (!geometry.area.isFinite() || geometry.area < 0.0) {
-            throw ProjectionException("La derivación produjo un área no finita o negativa.")
-        }
-    }
-
-    private fun polygons(geometry: Geometry): List<Polygon> {
-        if (geometry.isEmpty) return emptyList()
-        if (geometry is Polygon) return listOf(geometry)
-        val result = ArrayList<Polygon>()
-        for (index in 0 until geometry.numGeometries) {
-            val child = geometry.getGeometryN(index)
-            if (child is Polygon) result += child
-            else if (!child.isEmpty) result += polygons(child)
-        }
-        return result
-    }
-
-    private fun ring(coordinates: Array<Coordinate>): List<BimPoint2> =
-        coordinates.dropLast(1).map { BimPoint2(it.x, it.y) }
-
-    private class ProjectionException(message: String) : IllegalStateException(message)
+    private fun <T> immutableList(values: Collection<T>): List<T> =
+        Collections.unmodifiableList(ArrayList(values))
 }

@@ -6,20 +6,37 @@ package com.personal.laserplan.geometry.bim
  */
 sealed interface BimCommand {
     /** Agrupa cambios relacionados para validarlos y publicarlos como una sola revisión. */
-    data class Batch(val commands: List<BimCommand>) : BimCommand
+    /** Lote de comandos que se valida y publica como una sola revisión. */
+    class Batch(commands: List<BimCommand>) : BimCommand {
+        val commands: List<BimCommand> = Collections.unmodifiableList(ArrayList(commands))
+    }
+    /** Crea o sustituye un nivel identificado. */
     data class PutLevel(val value: BimLevel) : BimCommand
+    /** Elimina un nivel si ninguna entidad conserva referencias a él. */
     data class RemoveLevel(val id: BimLevelId) : BimCommand
+    /** Crea o mueve un nodo topológico; las referencias conectadas permanecen explícitas. */
     data class PutNode(val value: BimNode) : BimCommand
+    /** Elimina un nodo si no está referenciado por muros o espacios. */
     data class RemoveNode(val id: BimNodeId) : BimCommand
+    /** Crea o sustituye un segmento muro con sus nodos compartidos. */
     data class PutWall(val value: BimWall) : BimCommand
+    /** Elimina un muro si antes se resuelven huecos y espacios dependientes. */
     data class RemoveWall(val id: BimWallId) : BimCommand
+    /** Crea o sustituye un hueco asociado a un único muro anfitrión. */
     data class PutOpening(val value: BimOpening) : BimCommand
+    /** Elimina un hueco. */
     data class RemoveOpening(val id: BimOpeningId) : BimCommand
+    /** Crea o sustituye un espacio delimitado por nodos y muros existentes. */
     data class PutSpace(val value: BimSpace) : BimCommand
+    /** Elimina un espacio. */
     data class RemoveSpace(val id: BimSpaceId) : BimCommand
+    /** Crea o sustituye una anotación documental. */
     data class PutDocumentation(val value: BimDocumentationItem) : BimCommand
+    /** Elimina una anotación documental. */
     data class RemoveDocumentation(val id: BimDocumentationId) : BimCommand
+    /** Crea o sustituye una primitiva gráfica independiente del modelo. */
     data class PutDrafting(val value: BimDraftingItem) : BimCommand
+    /** Elimina una primitiva gráfica. */
     data class RemoveDrafting(val id: BimDraftingId) : BimCommand
 }
 
@@ -27,20 +44,24 @@ sealed interface BimCommand {
  * ChangeSet confirmado. Undo y Redo aplican el comando inverso/directo como
  * una revisión nueva; nunca rebobinan ni reescriben el historial del documento.
  */
-data class BimChangeSet(
+class BimChangeSet(
     val sourceRevision: Long,
     val committedRevision: Long,
     val forwardCommand: BimCommand,
     val inverseCommand: BimCommand,
-    val changedElementIds: List<String>
-)
+    changedElementIds: List<String>
+) {
+    val changedElementIds: List<String> = Collections.unmodifiableList(ArrayList(changedElementIds))
+}
 
 /** Resultado atómico de un comando. */
-data class BimCommandResult(
+class BimCommandResult(
     val document: BimDocument,
     val changeSet: BimChangeSet,
-    val diagnostics: List<BimDiagnostic>
-)
+    diagnostics: List<BimDiagnostic>
+) {
+    val diagnostics: List<BimDiagnostic> = Collections.unmodifiableList(ArrayList(diagnostics))
+}
 
 /**
  * Motor único de comandos BIM. Construye un candidato aislado, valida el
@@ -48,6 +69,7 @@ data class BimCommandResult(
  * del lote son válidas y la revisión de origen sigue siendo la esperada.
  */
 object BimCommandProcessor {
+    /** Ejecuta un comando si la revisión esperada coincide y publica un snapshot válido. */
     fun execute(
         document: BimDocument,
         command: BimCommand,
@@ -168,8 +190,8 @@ object BimCommandProcessor {
         val errors = diagnostics.filter { it.severity == BimDiagnosticSeverity.ERROR }
         if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.code + ": " + it.message })
 
-        val forward = if (command is BimCommand.Batch) BimCommand.Batch(commands) else command
-        val inverseOrdered = inverses.asReversed()
+        val forward = freezeCommand(command)
+        val inverseOrdered = inverses.asReversed().map(::freezeCommand)
         val inverse = if (inverseOrdered.size == 1) inverseOrdered.single() else BimCommand.Batch(inverseOrdered)
         return BimCommandResult(
             candidate,
@@ -185,6 +207,7 @@ object BimCommandProcessor {
     }
 
     /** Aplica Undo como una revisión compensatoria nueva. */
+    /** Revierte un ChangeSet como una revisión compensatoria nueva. */
     fun undo(document: BimDocument, changeSet: BimChangeSet): BimCommandResult {
         if (document.revision != changeSet.committedRevision) {
             throw BimModelException("Undo rechazado: el ChangeSet no corresponde a la revisión vigente.")
@@ -193,6 +216,7 @@ object BimCommandProcessor {
     }
 
     /** Aplica Redo como una revisión nueva posterior al Undo. */
+    /** Reaplica el comando original como una revisión compensatoria nueva. */
     fun redo(document: BimDocument, undoChangeSet: BimChangeSet): BimCommandResult {
         if (document.revision != undoChangeSet.committedRevision) {
             throw BimModelException("Redo rechazado: el ChangeSet de Undo no corresponde a la revisión vigente.")
@@ -205,6 +229,24 @@ object BimCommandProcessor {
             is BimCommand.Batch -> command.commands.flatMap(::flatten)
             else -> listOf(command)
         }
+
+    /** Congela los contenedores mutables para que Undo/Redo no dependan del llamador. */
+    private fun freezeCommand(command: BimCommand): BimCommand = when (command) {
+        is BimCommand.Batch -> BimCommand.Batch(command.commands.map(::freezeCommand))
+        is BimCommand.PutSpace -> BimCommand.PutSpace(
+            command.value.copy(
+                boundaryNodeIds = Collections.unmodifiableList(ArrayList(command.value.boundaryNodeIds)),
+                boundaryWallIds = Collections.unmodifiableList(ArrayList(command.value.boundaryWallIds))
+            )
+        )
+        is BimCommand.PutDrafting -> {
+            val value = command.value
+            if (value is BimDraftingPolyline) {
+                BimCommand.PutDrafting(value.copy(points = Collections.unmodifiableList(ArrayList(value.points))))
+            } else command
+        }
+        else -> command
+    }
 }
 
 /**
@@ -215,6 +257,7 @@ class BimCommandHistory(
     initialDocument: BimDocument,
     private val maxDepth: Int = 100
 ) {
+    @Volatile
     var document: BimDocument = initialDocument
         private set
     private val undoStack = ArrayList<BimChangeSet>()
@@ -222,6 +265,7 @@ class BimCommandHistory(
 
     init { require(maxDepth > 0) }
 
+    /** Ejecuta y registra un comando; una nueva edición invalida la pila Redo. */
     @Synchronized
     fun execute(command: BimCommand): BimCommandResult {
         val result = BimCommandProcessor.execute(document, command)
@@ -232,24 +276,30 @@ class BimCommandHistory(
         return result
     }
 
+    /** Deshace la última operación disponible o devuelve null. */
     @Synchronized
     fun undo(): BimCommandResult? {
-        val previous = undoStack.removeLastOrNull() ?: return null
+        val previous = undoStack.lastOrNull() ?: return null
         val result = BimCommandProcessor.undo(document, previous)
+        undoStack.removeAt(undoStack.lastIndex)
         document = result.document
         redoStack.add(result.changeSet)
         return result
     }
 
+    /** Rehace la última operación deshecha o devuelve null. */
     @Synchronized
     fun redo(): BimCommandResult? {
-        val previousUndo = redoStack.removeLastOrNull() ?: return null
+        val previousUndo = redoStack.lastOrNull() ?: return null
         val result = BimCommandProcessor.redo(document, previousUndo)
+        redoStack.removeAt(redoStack.lastIndex)
         document = result.document
         undoStack.add(result.changeSet)
         return result
     }
 
+    /** Indica si existe una operación que pueda deshacerse. */
     @Synchronized fun canUndo(): Boolean = undoStack.isNotEmpty()
+    /** Indica si existe una operación que pueda rehacerse. */
     @Synchronized fun canRedo(): Boolean = redoStack.isNotEmpty()
 }

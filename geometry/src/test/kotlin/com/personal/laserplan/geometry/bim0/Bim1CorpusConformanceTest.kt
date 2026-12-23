@@ -115,7 +115,7 @@ class Bim1CorpusConformanceTest {
         ).document
 
         val a = assertIsSuccess(BimPlanProjector.project(first, sourceLevel))
-        val b = assertIsSuccess(BimPlanProjector.project(second, translatedLevel))
+        val b = assertIsSuccess(BimPlanProjector.project(second, translatedLevel.id))
         assertEquals(a.wallRegions.sumOf { it.areaMm2 }, b.wallRegions.sumOf { it.areaMm2 }, 1e-8)
         assertEquals(a.wallRegions.single().contributingWallIds, b.wallRegions.single().contributingWallIds)
     }

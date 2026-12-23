@@ -30,8 +30,8 @@ class BimNativeFileStoreTest {
             val backup = BimNativeCodec.decode(
                 Files.readAllBytes(directory.resolve(BimNativeFileStore.BACKUP_FILE_NAME)).toString(Charsets.UTF_8)
             )
-            assertEquals(first.name, backup.name)
-            assertEquals(second.name, BimNativeFileStore.load(directory).document.name)
+            assertEquals(first.revision, backup.revision)
+            assertEquals(second.revision, BimNativeFileStore.load(directory).document.revision)
         } finally {
             deleteTree(directory)
         }
@@ -58,6 +58,7 @@ class BimNativeFileStoreTest {
             val loaded = BimNativeFileStore.load(directory)
             assertEquals(BimNativeLoadSource.BACKUP, loaded.source)
             assertEquals(first.name, loaded.document.name)
+            assertEquals(first.revision, loaded.document.revision)
             assertTrue(loaded.warning!!.isNotBlank())
             assertTrue(mainBefore.contentEquals(Files.readAllBytes(main)))
             assertTrue(backupBefore.contentEquals(Files.readAllBytes(backup)))
@@ -103,7 +104,9 @@ class BimNativeFileStoreTest {
     private fun deleteTree(directory: java.nio.file.Path) {
         if (!Files.exists(directory)) return
         Files.walk(directory).use { paths ->
-            paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+            paths.sorted(Comparator.reverseOrder<java.nio.file.Path>()).forEach { path ->
+                Files.deleteIfExists(path)
+            }
         }
     }
 }

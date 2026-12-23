@@ -1,0 +1,214 @@
+package com.personal.laserplan.geometry.jts
+
+import com.personal.laserplan.geometry.bim.BimLevelId
+import com.personal.laserplan.geometry.bim.BimNodeId
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimWallId
+import org.locationtech.jts.algorithm.RobustLineIntersector
+import org.locationtech.jts.geom.Coordinate
+import org.locationtech.jts.geom.Geometry
+import org.locationtech.jts.geom.GeometryFactory
+import org.locationtech.jts.geom.Polygon
+import org.locationtech.jts.operation.overlayng.OverlayNG
+import org.locationtech.jts.operation.overlayng.OverlayNGRobust
+import org.locationtech.jts.operation.valid.IsValidOp
+import java.util.Collections
+
+/** Perfil 2D de muro que entra en el adaptador; no contiene ni expone tipos JTS. */
+internal data class BimJtsWallProfile(val wallId: BimWallId, val outline: List<BimPoint2>)
+
+/** Eje topológico de muro y su intervalo vertical para validar encuentros. */
+internal data class BimJtsWallAxis(
+    val wallId: BimWallId,
+    val levelId: BimLevelId,
+    val startNodeId: BimNodeId,
+    val endNodeId: BimNodeId,
+    val start: BimPoint2,
+    val end: BimPoint2,
+    val zBaseMm: Double,
+    val zTopMm: Double
+)
+
+/** Par de muros que se intersectan sin compartir el nodo topológico del encuentro. */
+internal data class BimUnsharedWallIntersection(val firstWallId: BimWallId, val secondWallId: BimWallId)
+
+/** Región 2D derivada con la atribución completa de muros contribuyentes. */
+internal data class BimJtsRegion(
+    val outerRing: List<BimPoint2>,
+    val holes: List<List<BimPoint2>>,
+    val contributingWallIds: List<BimWallId>,
+    val areaMm2: Double
+)
+
+/**
+ * Frontera exclusiva de JTS para la proyección BIM 2D.
+ *
+ * Usa OverlayNGRobust sin rejilla fija global. JTS puede recurrir internamente
+ * a estrategias de snapping de robustez; todos los resultados se validan y
+ * cualquier fallo se propaga al núcleo como fallo de derivación.
+ */
+internal object BimPlanarOverlayAdapter {
+    private val factory = GeometryFactory()
+
+    private data class Cell(val geometry: Geometry, val owners: Set<BimWallId>)
+
+    /** Particiona perfiles por conjunto exacto de propietarios, sin doble área. */
+    fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
+        val ordered = profiles.sortedBy { it.wallId.value }
+        if (ordered.map { it.wallId }.distinct().size != ordered.size) {
+            throw IllegalArgumentException("La proyección contiene wallId duplicados.")
+        }
+        val geometries = ordered.map { it.wallId to polygon(it.outline) }
+        var cells = emptyList<Cell>()
+
+        for ((wallId, profile) in geometries) {
+            var remaining: Geometry = profile
+            val next = ArrayList<Cell>()
+            for (cell in cells) {
+                val intersection = overlay(cell.geometry, profile, OverlayNG.INTERSECTION)
+                val difference = overlay(cell.geometry, profile, OverlayNG.DIFFERENCE)
+                if (!intersection.isEmpty && intersection.area > 0.0) {
+                    validatePolygonal(intersection)
+                    next += Cell(intersection, cell.owners + wallId)
+                }
+                if (!difference.isEmpty && difference.area > 0.0) {
+                    validatePolygonal(difference)
+                    next += Cell(difference, cell.owners)
+                }
+                remaining = overlay(remaining, cell.geometry, OverlayNG.DIFFERENCE)
+            }
+            if (!remaining.isEmpty && remaining.area > 0.0) {
+                validatePolygonal(remaining)
+                next += Cell(remaining, setOf(wallId))
+            }
+            cells = next
+        }
+
+        val expectedUnion = if (geometries.isEmpty()) factory.createPolygon()
+            else OverlayNGRobust.union(geometries.map { it.second })
+        val actualUnion = if (cells.isEmpty()) factory.createPolygon()
+            else OverlayNGRobust.union(cells.map { it.geometry })
+        validatePolygonal(expectedUnion)
+        validatePolygonal(actualUnion)
+        if (!expectedUnion.equalsTopo(actualUnion)) {
+            throw IllegalStateException("La partición física no conserva la unión de perfiles.")
+        }
+
+        data class OrderedRegion(val canonicalKey: String, val region: BimJtsRegion)
+        val result = cells.flatMap { cell ->
+            polygons(cell.geometry).map { polygon ->
+                val normalized = polygon.copy() as Polygon
+                normalized.normalize()
+                val region = BimJtsRegion(
+                    outerRing = immutableList(ring(normalized.exteriorRing.coordinates)),
+                    holes = immutableList((0 until normalized.numInteriorRing).map { index ->
+                        immutableList(ring(normalized.getInteriorRingN(index).coordinates))
+                    }),
+                    contributingWallIds = immutableList(cell.owners.sortedBy { it.value }),
+                    areaMm2 = normalized.area
+                )
+                OrderedRegion(normalized.toText(), region)
+            }
+        }
+        return immutableList(result.sortedBy { it.canonicalKey }.map { it.region })
+    }
+
+    /**
+     * Detecta cruces de ejes con solape vertical que no estén representados
+     * por un nodo compartido en ambos segmentos. Los muros no conectados por
+     * un mismo ID no se enlazan por mera proximidad o coincidencia XY.
+     */
+    fun findUnsharedIntersections(axes: List<BimJtsWallAxis>): List<BimUnsharedWallIntersection> {
+        val result = LinkedHashMap<Pair<String, String>, BimUnsharedWallIntersection>()
+        for (i in axes.indices) {
+            val first = axes[i]
+            for (j in i + 1 until axes.size) {
+                val second = axes[j]
+                if (first.levelId != second.levelId) continue
+                if (first.zBaseMm >= second.zTopMm || second.zBaseMm >= first.zTopMm) continue
+                val intersector = RobustLineIntersector()
+                intersector.computeIntersection(
+                    Coordinate(first.start.xMm, first.start.yMm),
+                    Coordinate(first.end.xMm, first.end.yMm),
+                    Coordinate(second.start.xMm, second.start.yMm),
+                    Coordinate(second.end.xMm, second.end.yMm)
+                )
+                if (!intersector.hasIntersection()) continue
+                var shared = true
+                for (index in 0 until intersector.intersectionNum) {
+                    val point = intersector.getIntersection(index)
+                    val firstNode = endpointAt(first, point)
+                    val secondNode = endpointAt(second, point)
+                    if (firstNode == null || secondNode == null || firstNode != secondNode) {
+                        shared = false
+                        break
+                    }
+                }
+                if (!shared) {
+                    val ids = listOf(first.wallId.value, second.wallId.value).sorted()
+                    result[ids[0] to ids[1]] = BimUnsharedWallIntersection(
+                        if (first.wallId.value <= second.wallId.value) first.wallId else second.wallId,
+                        if (first.wallId.value <= second.wallId.value) second.wallId else first.wallId
+                    )
+                }
+            }
+        }
+        return immutableList(result.values)
+    }
+
+    /** Devuelve el ID del nodo extremo que coincide con la intersección. */
+    private fun endpointAt(axis: BimJtsWallAxis, point: Coordinate): BimNodeId? =
+        when {
+            axis.start.xMm == point.x && axis.start.yMm == point.y -> axis.startNodeId
+            axis.end.xMm == point.x && axis.end.yMm == point.y -> axis.endNodeId
+            else -> null
+        }
+
+    /** Valida un anillo simple de espacio y devuelve su área derivada en mm². */
+    fun validateSimplePolygon(points: List<BimPoint2>): Double {
+        val polygon = polygon(points)
+        validatePolygonal(polygon)
+        if (polygon.area <= 0.0) throw IllegalArgumentException("El contorno del espacio tiene área nula.")
+        return polygon.area
+    }
+
+    private fun polygon(points: List<BimPoint2>): Polygon {
+        if (points.size < 3) throw IllegalArgumentException("Un contorno necesita al menos tres puntos.")
+        val coordinates = points.map { Coordinate(it.xMm, it.yMm) }.toMutableList()
+        coordinates += Coordinate(coordinates.first())
+        val ring = factory.createLinearRing(coordinates.toTypedArray())
+        val polygon = factory.createPolygon(ring)
+        validatePolygonal(polygon)
+        return polygon
+    }
+
+    private fun overlay(left: Geometry, right: Geometry, operation: Int): Geometry =
+        OverlayNGRobust.overlay(left, right, operation)
+
+    private fun validatePolygonal(geometry: Geometry) {
+        if (!geometry.isValid || !IsValidOp(geometry).isValid) {
+            throw IllegalArgumentException("JTS devolvió una geometría poligonal inválida.")
+        }
+        if (!geometry.area.isFinite() || geometry.area < 0.0) {
+            throw IllegalArgumentException("La derivación produjo un área no finita o negativa.")
+        }
+    }
+
+    private fun polygons(geometry: Geometry): List<Polygon> {
+        if (geometry.isEmpty) return emptyList()
+        if (geometry is Polygon) return listOf(geometry)
+        val result = ArrayList<Polygon>()
+        for (index in 0 until geometry.numGeometries) {
+            val child = geometry.getGeometryN(index)
+            if (child is Polygon) result += child
+            else if (!child.isEmpty) result += polygons(child)
+        }
+        return result
+    }
+
+    private fun ring(coordinates: Array<Coordinate>): List<BimPoint2> =
+        coordinates.dropLast(1).map { BimPoint2(it.x, it.y) }
+
+    private fun <T> immutableList(values: Collection<T>): List<T> =
+        Collections.unmodifiableList(ArrayList(values))
+}

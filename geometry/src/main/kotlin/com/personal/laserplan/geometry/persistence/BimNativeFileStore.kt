@@ -7,7 +7,6 @@ import java.nio.channels.FileChannel
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.UUID
 
@@ -41,8 +40,8 @@ object BimNativeFileStore {
     fun load(directory: Path): BimNativeLoad {
         val main = directory.resolve(MAIN_FILE_NAME)
         val backup = directory.resolve(BACKUP_FILE_NAME)
-        val mainExists = Files.exists(main)
-        val backupExists = Files.exists(backup)
+        val mainExists = existsState(main)
+        val backupExists = existsState(backup)
         if (!mainExists && !backupExists) {
             return BimNativeLoad(BimDocument.empty(), BimNativeLoadSource.EMPTY)
         }
@@ -90,8 +89,8 @@ object BimNativeFileStore {
             Files.createDirectories(directory)
             val main = directory.resolve(MAIN_FILE_NAME)
             val backup = directory.resolve(BACKUP_FILE_NAME)
-            val mainExists = Files.exists(main)
-            val backupExists = Files.exists(backup)
+            val mainExists = existsState(main)
+            val backupExists = existsState(backup)
             val mainValid = if (mainExists) isValid(main) else null
             val backupValid = if (backupExists) isValid(backup) else null
 
@@ -118,6 +117,17 @@ object BimNativeFileStore {
         }
     }
 
+    private fun existsState(path: Path): Boolean = when {
+        Files.exists(path) -> true
+        Files.notExists(path) -> false
+        else -> throw BimNativeFileStoreException("No se pudo determinar de forma segura si existe " + path.fileName + ".")
+    }
+
+    /** Sincroniza metadatos del directorio después del rename atómico. */
+    private fun forceDirectory(directory: Path) {
+        FileChannel.open(directory, StandardOpenOption.READ).use { channel -> channel.force(true) }
+    }
+
     private fun decode(path: Path): BimDocument =
         BimNativeCodec.decode(Files.readAllBytes(path).toString(Charsets.UTF_8))
 
@@ -140,16 +150,15 @@ object BimNativeFileStore {
                 while (buffer.hasRemaining()) channel.write(buffer)
                 channel.force(true)
             }
+            // El destino se elimina solo después de escribir y sincronizar el temporal.
+            // Para model.bim, save() ya ha confirmado antes un backup válido cuando existía un principal.
+            Files.deleteIfExists(target)
             try {
-                Files.move(
-                    temporary,
-                    target,
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING
-                )
+                Files.move(temporary, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                target.parent?.let(::forceDirectory)
             } catch (error: AtomicMoveNotSupportedException) {
                 throw BimNativeFileStoreException(
-                    "El sistema de archivos no garantiza el reemplazo atómico requerido.",
+                    "El sistema de archivos no garantiza el movimiento atómico requerido.",
                     error
                 )
             }

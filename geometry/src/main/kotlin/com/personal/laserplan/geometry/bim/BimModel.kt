@@ -1,5 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.jts.BimJtsWallAxis
+import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import java.util.Collections
 import java.util.UUID
 import kotlin.math.hypot
@@ -203,6 +205,22 @@ data class BimDraftingCircle(
     val radiusMm: Double
 ) : BimDraftingItem
 
+/** Punto gráfico libre; no crea un nodo ni conectividad BIM. */
+data class BimDraftingPoint(
+    override val id: BimDraftingId,
+    override val levelId: BimLevelId,
+    val position: BimPoint2
+) : BimDraftingItem
+
+/** Rectángulo gráfico libre alineado con los ejes locales XY. */
+data class BimDraftingRectangle(
+    override val id: BimDraftingId,
+    override val levelId: BimLevelId,
+    val origin: BimPoint2,
+    val widthMm: Double,
+    val heightMm: Double
+) : BimDraftingItem
+
 /** Texto gráfico libre en planta. */
 data class BimDraftingText(
     override val id: BimDraftingId,
@@ -220,9 +238,11 @@ data class BimDiagnostic(
     val elementIds: List<String> = emptyList()
 )
 
+/** Severidad de un diagnóstico del modelo o de una derivación. */
 enum class BimDiagnosticSeverity { INFO, WARNING, ERROR }
 
 /** Excepción de dominio para documentos o comandos BIM inválidos. */
+/** Rechazo explícito de una operación que produciría un documento BIM inválido. */
 class BimModelException(message: String) : IllegalArgumentException(message)
 
 /**
@@ -270,13 +290,13 @@ class BimDocument internal constructor(
         if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.message })
     }
 
-    fun levels(): List<BimLevel> = immutableList(levelStore.values)
-    fun nodes(): List<BimNode> = immutableList(nodeStore.values)
-    fun walls(): List<BimWall> = immutableList(wallStore.values)
-    fun openings(): List<BimOpening> = immutableList(openingStore.values)
-    fun spaces(): List<BimSpace> = immutableList(spaceStore.values)
-    fun documentation(): List<BimDocumentationItem> = immutableList(documentationStore.values)
-    fun draftingItems(): List<BimDraftingItem> = immutableList(draftingStore.values)
+    fun levels(): List<BimLevel> = immutableList(levelStore.values.sortedBy { it.id.value })
+    fun nodes(): List<BimNode> = immutableList(nodeStore.values.sortedBy { it.id.value })
+    fun walls(): List<BimWall> = immutableList(wallStore.values.sortedBy { it.id.value })
+    fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
+    fun spaces(): List<BimSpace> = immutableList(spaceStore.values.sortedBy { it.id.value })
+    fun documentation(): List<BimDocumentationItem> = immutableList(documentationStore.values.sortedBy { it.id.value })
+    fun draftingItems(): List<BimDraftingItem> = immutableList(draftingStore.values.sortedBy { it.id.value })
 
     fun level(id: BimLevelId): BimLevel? = levelStore[id]
     fun node(id: BimNodeId): BimNode? = nodeStore[id]
@@ -285,6 +305,7 @@ class BimDocument internal constructor(
     fun space(id: BimSpaceId): BimSpace? = spaceStore[id]
 
     /** Longitud derivada del eje topológico del muro. */
+    /** Devuelve la longitud derivada del eje topológico del muro en milímetros. */
     fun wallLengthMm(id: BimWallId): Double {
         val wall = wallStore[id] ?: throw BimModelException("No existe el muro " + id.value + ".")
         val start = nodeStore[wall.startNodeId] ?: throw BimModelException("Falta el nodo inicial del muro.")
@@ -293,6 +314,7 @@ class BimDocument internal constructor(
     }
 
     /** Cota absoluta de base del muro; no se persiste Z absoluta. */
+    /** Devuelve la cota absoluta de base del muro derivada de su nivel y desfase. */
     fun wallBaseZMm(id: BimWallId): Double {
         val wall = wallStore[id] ?: throw BimModelException("No existe el muro " + id.value + ".")
         val level = levelStore[wall.levelId] ?: throw BimModelException("Falta el nivel del muro.")
@@ -300,6 +322,7 @@ class BimDocument internal constructor(
     }
 
     /** Contorno rectangular simple de la huella de un muro aislado, como derivación de planta. */
+    /** Deriva el rectángulo de huella de un muro aislado sin persistir geometría duplicada. */
     fun wallFootprint(id: BimWallId): List<BimPoint2> {
         val wall = wallStore[id] ?: throw BimModelException("No existe el muro " + id.value + ".")
         val start = nodeStore[wall.startNodeId]?.position ?: throw BimModelException("Falta el nodo inicial.")
@@ -379,6 +402,7 @@ class BimDocument internal constructor(
 
 /** Validador estructural y semántico del documento; no corrige ni normaliza datos. */
 object BimDocumentValidator {
+    /** Valida referencias, dominios y relaciones sin reparar ni normalizar el documento. */
     fun validate(document: BimDocument): List<BimDiagnostic> {
         val out = ArrayList<BimDiagnostic>()
         fun error(code: String, message: String, vararg ids: String) {
@@ -393,7 +417,7 @@ object BimDocumentValidator {
         val walls = document.wallStore
         val openings = document.openingStore
 
-        for (level in levels.values) {
+        for (level in levels.values.sortedBy { it.id.value }) {
             if (level.elevationMm !in BimDomainLimits.MIN_Z_MM..BimDomainLimits.MAX_Z_MM) {
                 error("LEVEL_ELEVATION_OUT_OF_RANGE", "La elevación del nivel excede el dominio Z.", level.id.value)
             }
@@ -402,7 +426,7 @@ object BimDocumentValidator {
             }
         }
 
-        for (node in nodes.values) {
+        for (node in nodes.values.sortedBy { it.id.value }) {
             if (node.levelId !in levels) error("NODE_LEVEL_MISSING", "El nodo referencia un nivel inexistente.", node.id.value)
             val p = node.position
             if (p.xMm !in BimDomainLimits.MIN_XY_MM..BimDomainLimits.MAX_XY_MM ||
@@ -410,7 +434,7 @@ object BimDocumentValidator {
             ) error("NODE_OUT_OF_RANGE", "El nodo excede el dominio local X/Y.", node.id.value)
         }
 
-        for (wall in walls.values) {
+        for (wall in walls.values.sortedBy { it.id.value }) {
             val start = nodes[wall.startNodeId]
             val end = nodes[wall.endNodeId]
             val level = levels[wall.levelId]
@@ -445,7 +469,47 @@ object BimDocumentValidator {
             }
         }
 
-        for (opening in openings.values) {
+        val wallAxes = walls.values.mapNotNull { wall ->
+            val start = nodes[wall.startNodeId]
+            val end = nodes[wall.endNodeId]
+            val level = levels[wall.levelId]
+            if (start == null || end == null || level == null ||
+                !wall.baseOffsetMm.isFinite() || !wall.heightMm.isFinite()
+            ) null else {
+                val zBase = level.elevationMm + wall.baseOffsetMm
+                val zTop = zBase + wall.heightMm
+                if (!zBase.isFinite() || !zTop.isFinite() || start.id == end.id) null
+                else BimJtsWallAxis(
+                    wall.id, wall.levelId, start.id, end.id,
+                    start.position, end.position, zBase, zTop
+                )
+            }
+        }.sortedBy { it.wallId.value }
+        for (intersection in BimPlanarOverlayAdapter.findUnsharedIntersections(wallAxes)) {
+            error(
+                "WALL_INTERSECTION_NOT_SHARED",
+                "Los ejes de muros con solape vertical deben dividirse en el encuentro y compartir el mismo nodo.",
+                intersection.firstWallId.value, intersection.secondWallId.value
+            )
+        }
+        for (i in wallAxes.indices) {
+            val first = wallAxes[i]
+            for (j in i + 1 until wallAxes.size) {
+                val second = wallAxes[j]
+                val sameAxis = (first.startNodeId == second.startNodeId && first.endNodeId == second.endNodeId) ||
+                    (first.startNodeId == second.endNodeId && first.endNodeId == second.startNodeId)
+                val verticalOverlap = first.zBaseMm < second.zTopMm && second.zBaseMm < first.zTopMm
+                if (sameAxis && verticalOverlap) {
+                    error(
+                        "WALL_AXIS_DUPLICATED",
+                        "Dos entidades muro duplican el mismo eje topológico con solape vertical; las estancias deben referenciar un único wallId compartido.",
+                        first.wallId.value, second.wallId.value
+                    )
+                }
+            }
+        }
+
+        for (opening in openings.values.sortedBy { it.id.value }) {
             val wall = walls[opening.hostWallId]
             if (wall == null) {
                 error("OPENING_HOST_MISSING", "El hueco referencia un muro anfitrión inexistente.", opening.id.value)
@@ -464,7 +528,13 @@ object BimDocumentValidator {
                 error("OPENING_OUTSIDE_HOST", "El hueco excede el eje de su muro anfitrión.", opening.id.value, wall.id.value)
             }
             when (val sill = opening.sillHeightMm) {
-                BimSillHeight.Unset -> warning("OPENING_SILL_UNSET", "El hueco no tiene alféizar definido y no puede derivarse verticalmente.", opening.id.value)
+                BimSillHeight.Unset -> {
+                    if (opening.type == BimOpeningType.WINDOW) {
+                        warning("OPENING_SILL_UNSET", "La ventana no tiene alféizar definido y no puede derivarse verticalmente.", opening.id.value)
+                    } else {
+                        error("OPENING_SILL_REQUIRED_ZERO", "Puertas y pasos requieren alféizar explícito en 0 mm.", opening.id.value)
+                    }
+                }
                 is BimSillHeight.Defined -> {
                     if (!sill.valueMm.isFinite() || sill.valueMm < 0.0) {
                         error("OPENING_SILL_INVALID", "El alféizar debe ser finito y no negativo.", opening.id.value)
@@ -478,7 +548,20 @@ object BimDocumentValidator {
             }
         }
 
-        for (space in document.spaceStore.values) {
+        for ((hostWallId, hostOpenings) in openings.values.groupBy { it.hostWallId }) {
+            val ordered = hostOpenings
+                .filter { it.offsetFromStartMm.isFinite() && it.widthMm.isFinite() && it.widthMm > 0.0 }
+                .sortedBy { it.offsetFromStartMm }
+            for (index in 1 until ordered.size) {
+                val previous = ordered[index - 1]
+                val current = ordered[index]
+                if (previous.offsetFromStartMm + previous.widthMm > current.offsetFromStartMm) {
+                    error("OPENINGS_OVERLAP", "Dos huecos se solapan sobre el mismo muro anfitrión.", previous.id.value, current.id.value, hostWallId.value)
+                }
+            }
+        }
+
+        for (space in document.spaceStore.values.sortedBy { it.id.value }) {
             if (space.name.isBlank()) error("SPACE_NAME_EMPTY", "El espacio necesita un nombre.", space.id.value)
             if (space.levelId !in levels) error("SPACE_LEVEL_MISSING", "El espacio referencia un nivel inexistente.", space.id.value)
             if (space.boundaryNodeIds.size < 3 || space.boundaryNodeIds.distinct().size != space.boundaryNodeIds.size) {
@@ -489,6 +572,12 @@ object BimDocumentValidator {
                 error("SPACE_NODE_MISSING", "El espacio referencia nodos inexistentes.", space.id.value)
             } else if (boundaryNodes.any { it.levelId != space.levelId }) {
                 error("SPACE_NODE_LEVEL_MISMATCH", "Todos los nodos del espacio deben pertenecer al mismo nivel.", space.id.value)
+            } else if (boundaryNodes.size >= 3) {
+                try {
+                    BimPlanarOverlayAdapter.validateSimplePolygon(boundaryNodes.map { it.position })
+                } catch (failure: Exception) {
+                    error("SPACE_CONTOUR_INVALID", failure.message ?: "El contorno del espacio no es un polígono simple.", space.id.value)
+                }
             }
             if (space.boundaryWallIds.distinct().size != space.boundaryWallIds.size) {
                 error("SPACE_WALL_DUPLICATE", "El espacio contiene referencias de muro duplicadas.", space.id.value)
@@ -511,9 +600,9 @@ object BimDocumentValidator {
                 if (wall == null) error("SPACE_WALL_MISSING", "El espacio referencia un muro inexistente.", space.id.value, wallId.value)
                 else if (wall.levelId != space.levelId) error("SPACE_WALL_LEVEL_MISMATCH", "El muro delimitador pertenece a otro nivel.", space.id.value, wallId.value)
             }
+            val level = levels[space.levelId]
             when (val extent = space.verticalExtent) {
                 BimSpaceVerticalExtent.LevelHeight -> {
-                    val level = levels[space.levelId]
                     if (level?.heightMm == null) error("SPACE_LEVEL_HEIGHT_UNDEFINED", "LevelHeight requiere una altura declarada en el nivel.", space.id.value)
                 }
                 is BimSpaceVerticalExtent.Unconnected -> {
@@ -522,9 +611,29 @@ object BimDocumentValidator {
                     }
                 }
             }
+            val spaceHeight = when (val extent = space.verticalExtent) {
+                BimSpaceVerticalExtent.LevelHeight -> level?.heightMm
+                is BimSpaceVerticalExtent.Unconnected -> extent.heightMm
+            }
+            if (level != null && spaceHeight != null && spaceHeight.isFinite()) {
+                val expectedBase = level.elevationMm
+                val expectedTop = expectedBase + spaceHeight
+                for (wallId in space.boundaryWallIds) {
+                    val wall = walls[wallId] ?: continue
+                    val wallBase = level.elevationMm + wall.baseOffsetMm
+                    val wallTop = wallBase + wall.heightMm
+                    if (wallBase != expectedBase || wallTop != expectedTop) {
+                        warning(
+                            "SPACE_WALL_VERTICAL_MISMATCH",
+                            "La extensión vertical del espacio no coincide exactamente con la del muro delimitador; no se ha ajustado ninguna geometría.",
+                            space.id.value, wall.id.value
+                        )
+                    }
+                }
+            }
         }
 
-        for (item in document.documentationStore.values) {
+        for (item in document.documentationStore.values.sortedBy { it.id.value }) {
             if (item.levelId !in levels) error("DOCUMENTATION_LEVEL_MISSING", "La anotación referencia un nivel inexistente.", item.id.value)
             if (item.text.isBlank()) error("DOCUMENTATION_TEXT_EMPTY", "La anotación no puede estar vacía.", item.id.value)
             if (!item.textHeightMm.isFinite() || item.textHeightMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
@@ -532,7 +641,7 @@ object BimDocumentValidator {
             }
         }
 
-        for (item in document.draftingStore.values) {
+        for (item in document.draftingStore.values.sortedBy { it.id.value }) {
             if (item.levelId !in levels) error("DRAFTING_LEVEL_MISSING", "La primitiva gráfica referencia un nivel inexistente.", item.id.value)
             when (item) {
                 is BimDraftingLine -> if (item.start.distanceTo(item.end) < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
@@ -541,8 +650,24 @@ object BimDocumentValidator {
                 is BimDraftingPolyline -> if (item.points.size < 2 || item.points.zipWithNext().any { it.first.distanceTo(it.second) < BimDomainLimits.MIN_LINEAR_FEATURE_MM }) {
                     error("DRAFTING_POLYLINE_INVALID", "La polilínea necesita segmentos de al menos 1 mm.", item.id.value)
                 }
-                is BimDraftingCircle -> if (!item.radiusMm.isFinite() || item.radiusMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM / 2.0) {
-                    error("DRAFTING_CIRCLE_INVALID", "El radio del círculo debe ser positivo y finito.", item.id.value)
+                is BimDraftingCircle -> {
+                    val bounds = listOf(
+                        item.center.xMm - item.radiusMm, item.center.xMm + item.radiusMm,
+                        item.center.yMm - item.radiusMm, item.center.yMm + item.radiusMm
+                    )
+                    if (!item.radiusMm.isFinite() || item.radiusMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM / 2.0 ||
+                        bounds.any { !it.isFinite() }
+                    ) error("DRAFTING_CIRCLE_INVALID", "El radio y la extensión del círculo deben ser finitos y positivos.", item.id.value)
+                }
+                is BimDraftingPoint -> Unit
+                is BimDraftingRectangle -> {
+                    val right = item.origin.xMm + item.widthMm
+                    val top = item.origin.yMm + item.heightMm
+                    if (!item.widthMm.isFinite() || !item.heightMm.isFinite() ||
+                        item.widthMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM ||
+                        item.heightMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM ||
+                        !right.isFinite() || !top.isFinite()
+                    ) error("DRAFTING_RECTANGLE_INVALID", "El rectángulo gráfico requiere dimensiones finitas de al menos 1 mm.", item.id.value)
                 }
                 is BimDraftingText -> if (item.text.isBlank() || !item.heightMm.isFinite() || item.heightMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
                     error("DRAFTING_TEXT_INVALID", "El texto gráfico y su altura deben ser válidos.", item.id.value)
@@ -558,10 +683,22 @@ object BimDocumentValidator {
                 when (item) {
                     is BimDraftingLine -> listOf(item.start, item.end)
                     is BimDraftingPolyline -> item.points
-                    is BimDraftingCircle -> listOf(
-                        BimPoint2(item.center.xMm - item.radiusMm, item.center.yMm - item.radiusMm),
-                        BimPoint2(item.center.xMm + item.radiusMm, item.center.yMm + item.radiusMm)
-                    )
+                    is BimDraftingCircle -> {
+                        val minX = item.center.xMm - item.radiusMm
+                        val maxX = item.center.xMm + item.radiusMm
+                        val minY = item.center.yMm - item.radiusMm
+                        val maxY = item.center.yMm + item.radiusMm
+                        if (listOf(minX, maxX, minY, maxY).all { it.isFinite() }) {
+                            listOf(BimPoint2(minX, minY), BimPoint2(maxX, maxY))
+                        } else listOf(item.center)
+                    }
+                    is BimDraftingPoint -> listOf(item.position)
+                    is BimDraftingRectangle -> {
+                        val right = item.origin.xMm + item.widthMm
+                        val top = item.origin.yMm + item.heightMm
+                        if (right.isFinite() && top.isFinite()) listOf(item.origin, BimPoint2(right, top))
+                        else listOf(item.origin)
+                    }
                     is BimDraftingText -> listOf(item.anchor)
                 }
             } +

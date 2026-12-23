@@ -26,12 +26,18 @@ class BimNativeCodecTest {
             BimSpaceId("space-1"), "Estancia", levelId, nodes.map { it.id },
             walls.map { it.id }, BimSpaceVerticalExtent.LevelHeight
         )
+        val unconnectedSpace = BimSpace(
+            BimSpaceId("space-2"), "Altura libre", levelId, nodes.map { it.id },
+            walls.map { it.id }, BimSpaceVerticalExtent.Unconnected(2_500.0)
+        )
         val items = listOf<BimDraftingItem>(
             BimDraftingLine(BimDraftingId("d-line"), levelId, BimPoint2(20.0, 30.0), BimPoint2(120.0, 30.0)),
             BimDraftingPolyline(BimDraftingId("d-poly"), levelId, listOf(
                 BimPoint2(10.0, 10.0), BimPoint2(20.0, 20.0), BimPoint2(40.0, 10.0)
             )),
             BimDraftingCircle(BimDraftingId("d-circle"), levelId, BimPoint2(200.0, 200.0), 25.0),
+            BimDraftingPoint(BimDraftingId("d-point"), levelId, BimPoint2(225.0, 225.0)),
+            BimDraftingRectangle(BimDraftingId("d-rect"), levelId, BimPoint2(300.0, 300.0), 80.0, 60.0),
             BimDraftingText(BimDraftingId("d-text"), levelId, BimPoint2(250.0, 250.0), "Nota", 20.0)
         )
         val commands = listOf(BimCommand.PutLevel(level)) +
@@ -47,6 +53,7 @@ class BimNativeCodecTest {
                     1_800.0, 1_000.0, BimSillHeight.Defined(900.0), 1_200.0
                 )),
                 BimCommand.PutSpace(space),
+                BimCommand.PutSpace(unconnectedSpace),
                 BimCommand.PutDocumentation(BimDocumentationItem(
                     BimDocumentationId("note-1"), levelId, BimPoint2(300.0, 400.0), "Eje A", 18.0
                 ))

@@ -1,6 +1,5 @@
 package com.personal.laserplan.geometry.persistence
 
-import com.personal.laserplan.geometry.bim.BimDiagnosticSeverity
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDocumentId
 import com.personal.laserplan.geometry.bim.BimLevel
@@ -24,6 +23,8 @@ import com.personal.laserplan.geometry.bim.BimDraftingItem
 import com.personal.laserplan.geometry.bim.BimDraftingLine
 import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
+import com.personal.laserplan.geometry.bim.BimDraftingPoint
+import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimModelException
 import java.nio.charset.StandardCharsets
@@ -43,6 +44,7 @@ object BimNativeCodec {
     const val FORMAT_ID = "laserplan-bim"
     const val SCHEMA_VERSION = 1
 
+    /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
         val payload = linkedMapOf<String, Any?>(
             "documentId" to document.id.value,
@@ -130,6 +132,15 @@ object BimNativeCodec {
                         "centerXmm" to item.center.xMm, "centerYmm" to item.center.yMm,
                         "radiusMm" to item.radiusMm
                     )
+                    is BimDraftingPoint -> linkedMapOf<String, Any?>(
+                        "kind" to "point", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "xMm" to item.position.xMm, "yMm" to item.position.yMm
+                    )
+                    is BimDraftingRectangle -> linkedMapOf<String, Any?>(
+                        "kind" to "rectangle", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "xMm" to item.origin.xMm, "yMm" to item.origin.yMm,
+                        "widthMm" to item.widthMm, "heightMm" to item.heightMm
+                    )
                     is BimDraftingText -> linkedMapOf<String, Any?>(
                         "kind" to "text", "id" to item.id.value, "levelId" to item.levelId.value,
                         "xMm" to item.anchor.xMm, "yMm" to item.anchor.yMm,
@@ -148,6 +159,7 @@ object BimNativeCodec {
         return JsonWriter().write(root)
     }
 
+    /** Decodifica solo laserplan-bim v1; rechaza formato, esquema, campos o integridad no válidos. */
     fun decode(text: String): BimDocument {
         try {
             if (text.isBlank()) throw BimNativeFormatException("El documento nativo está vacío.")
@@ -314,6 +326,17 @@ object BimNativeCodec {
                             BimPoint2(number(item, "centerXmm", path), number(item, "centerYmm", path)),
                             number(item, "radiusMm", path))
                     }
+                    "point" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "xMm", "yMm"), path)
+                        BimDraftingPoint(draftId, levelId,
+                            BimPoint2(number(item, "xMm", path), number(item, "yMm", path)))
+                    }
+                    "rectangle" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "xMm", "yMm", "widthMm", "heightMm"), path)
+                        BimDraftingRectangle(draftId, levelId,
+                            BimPoint2(number(item, "xMm", path), number(item, "yMm", path)),
+                            number(item, "widthMm", path), number(item, "heightMm", path))
+                    }
                     "text" -> {
                         exactKeys(item, setOf("kind", "id", "levelId", "xMm", "yMm", "text", "heightMm"), path)
                         BimDraftingText(draftId, levelId,
@@ -382,5 +405,5 @@ object BimNativeCodec {
     private fun sha256(value: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(StandardCharsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
