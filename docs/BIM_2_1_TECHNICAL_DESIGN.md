@@ -88,3 +88,12 @@ Offset, recortar, extender como operaciones de edición, chaflán, empalme, cota
 - LocationTech JTS 1.20.0, *STRtree*: referencia para evaluar un índice espacial 2D si futuras mediciones demuestran que el barrido lineal no alcanza el presupuesto de interacción. No se integra ni se usa en esta fase: https://locationtech.github.io/jts/javadoc/org/locationtech/jts/index/strtree/STRtree.html
 
 Estas referencias documentan convenciones y opciones técnicas; no implican compatibilidad con AutoCAD ni incorporación de código de terceros.
+
+
+## 9. Accesibilidad de herramientas en pantalla móvil — corrección 2026-12-23
+
+La implementación inicial colocaba todas las acciones y herramientas en una fila horizontal desplazable. Aunque las acciones existían, en anchos móviles reducidos las opciones Snap, Orto, Rejilla y Polar no quedaban visibles de inmediato. La corrección de PR #7 sustituye esa fila por una composición vertical de filas: acciones de edición/archivo y controles de precisión agrupados en dos filas de chips, con estado seleccionado explícito. El paso Polar se presenta como acción accesible junto al chip Polar. Los controles principales reservan al menos 48 dp de altura. En propiedades de muro, Longitud y Espesor comparten una fila y Altura Z ocupa otra para preservar anchura de entrada.
+
+La prueba Compose usa ancho de referencia de 360 dp y verifica visibilidad inicial de todas las herramientas, estado de Snap, exclusión mutua Orto/Polar y ciclo de ángulos. La prueba automatizada no sustituye la validación en dispositivo: área útil del lienzo, legibilidad, interacción táctil, teclado y scroll vertical deben comprobarse físicamente.
+
+La corrección se entrega en PR #7, rama `fix/mobile-bim-toolbar`; CI run `51386230813` terminó SUCCESS sobre código `c526f9e3bbb2db7ec34fb772baa5651f6b5304b6`. La integración en `main` y la aceptación física permanecen pendientes.

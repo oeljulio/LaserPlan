@@ -10,7 +10,7 @@
 > este documento describen el editor CAD heredado y no son requisitos de
 > paridad BIM-2.
 >
-> **BIM-2.1 (2026-12-23):** integrada en `main` mediante PR #6. Incluye Snap
+> **BIM-2.1 (2026-12-23):** integrada en `main` mediante PR #6. La corrección posterior de accesibilidad móvil está en PR #7, pendiente de merge y aceptación física. Incluye Snap
 > BIM (nodos, extremos, vértices, puntos medios, centros, cuadrantes,
 > intersecciones en planta, perpendicular, paralela y extensión), Orto, Polar,
 > rejilla adaptativa y longitud dinámica. El motor consulta `BimDocument`, no
@@ -3082,3 +3082,14 @@ ni dispositivo).
   Diametral; sin dependencias nuevas, NOMINAL_SUM, ingletes constructivos ni 3D.
   El commit documental posterior que registra esta evidencia no fue probado
   por la ejecución CI de `540c182`.
+
+
+## Corrección de usabilidad móvil BIM-2.1 — 2026-12-23
+
+- **Estado:** corrección implementada en la rama `fix/mobile-bim-toolbar`, PR #7 abierta; no fusionada en `main`.
+- **Causa raíz:** la pantalla agrupaba Muro, Deshacer, Rehacer, Guardar, Snap, Orto, Rejilla, Polar, ángulo y Ajustar en una única `Row` con desplazamiento horizontal. En móviles estrechos, las herramientas de precisión quedaban fuera del área inicialmente visible.
+- **Corrección:** se elimina el desplazamiento horizontal como mecanismo para descubrir herramientas. Acciones principales y herramientas de precisión se distribuyen en filas visibles; Snap, Orto, Rejilla y Polar muestran su selección mediante `FilterChip`; el paso angular queda accesible junto a Polar. Los controles principales tienen altura mínima de 48 dp. El panel de propiedades distribuye Longitud y Espesor en una fila y Altura Z en otra para evitar comprimir tres campos en pantallas estrechas.
+- **Pruebas añadidas:** prueba Compose con ancho de referencia 360 dp para comprobar que Muro, Deshacer, Rehacer, Guardar, Ajustar, Snap, Orto, Rejilla, Polar y el paso angular están visibles; prueba de estado seleccionado de Snap, exclusión mutua Orto/Polar y avance del paso Polar.
+- **CI oficial:** run [51386230813](https://github.com/oeljulio/LaserPlan/actions/runs/51386230813), SUCCESS sobre el commit de código `c526f9e3bbb2db7ec34fb772baa5651f6b5304b6`. Pasaron `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y la publicación de artefactos.
+- **Artefactos:** APK `LaserPlan-debug`, ID `17685656882`, ZIP 14.446.376 bytes, digest `sha256:4ce8da506cb4854f59d480e5f6da36bade803fc9b5945ad943d565a85996df1c`. Informes de geometría ID `17685482206`, ZIP 210.578 bytes, digest `sha256:9f4131911fb0f4b9bf731d9d6e63667bf8b6e0b8d3549b648f2c886184ff6886`.
+- **Pendiente:** aceptación física de esta APK en un teléfono real, especialmente accesibilidad de todos los controles, legibilidad, área útil del lienzo, teclado/entrada de medidas y panel de propiedades. CI verde acredita compilación y pruebas automatizadas, no la ergonomía real. PR #7 debe revisarse antes de integrar; `main` permanece sin cambios.

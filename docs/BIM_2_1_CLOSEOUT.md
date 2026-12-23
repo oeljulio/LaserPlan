@@ -63,3 +63,14 @@ No implementa operaciones topológicas generales, cotas asociativas,
 Offset/Trim/Extend como operaciones de edición, chaflán, empalme, secciones,
 alzado, sólidos 3D ni renderer. No modifica la fuente de verdad, el formato
 nativo, los contratos de persistencia ni introduce módulos/dependencias.
+
+
+## Addendum — accesibilidad móvil de herramientas (2026-12-23)
+
+La aceptación inicial de BIM-2.1 quedó bloqueada por una limitación de presentación: las herramientas estaban dentro de una fila horizontal desplazable, por lo que el usuario no encontraba los controles de precisión en pantalla. La causa fue de composición UI, no de ausencia de los estados o métodos del ViewModel.
+
+La corrección está implementada en PR #7 (rama `fix/mobile-bim-toolbar`), todavía abierta y sin merge. Se reemplaza la fila horizontal por filas visibles, controles de precisión con estado seleccionado, selector del paso Polar accesible y objetivos táctiles de al menos 48 dp. Los campos Longitud/Espesor/Altura Z se redistribuyen para móviles estrechos.
+
+CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5304b6`; completó tests de geometría y app, lint, assembleDebug y publicación de artefactos. APK `LaserPlan-debug` ID `17685656882` (ZIP 14.446.376 bytes; digest SHA-256 `4ce8da506cb4854f59d480e5f6da36bade803fc9b5945ad943d565a85996df1c`). Informes geometry ID `17685482206`.
+
+**Aceptación pendiente:** instalar esta APK en el dispositivo y verificar que las herramientas se ven y se manejan cómodamente, que el lienzo conserva espacio suficiente, y que propiedades y teclado no ocultan acciones. No declarar resuelto el problema de usabilidad hasta esa comprobación física.
