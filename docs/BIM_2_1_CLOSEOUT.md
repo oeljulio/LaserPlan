@@ -107,3 +107,12 @@ CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5
 - Artefactos: APK LaserPlan-debug ID 17688733588; informes de geometría ID 17690640656.
 - Esta ejecución reemplaza el estado pendiente de #192. La PR #7 sigue abierta, sin integrar en main.
 - Aceptación física pendiente: verificar en el teléfono que longitud, espesor y altura se editan/aplican sin cierre y que el muro se crea arrastrando el extremo con previsualización. El éxito CI no sustituye esta comprobación.
+
+
+## Corrección de teclado Android — CI #195 (2026-12-23)
+
+- Disparador confirmado por el usuario: cierre al tocar un campo de propiedades y abrir el teclado, antes de aplicar el valor.
+- Se elimina `imePadding()` de la raíz del editor, que ya usa `safeDrawingPadding()` para gestionar los insets, y se añade `android:windowSoftInputMode="adjustResize"` a `MainActivity`. El panel mantiene su scroll vertical.
+- Se añade test de configuración de ventana `SOFT_INPUT_ADJUST_RESIZE`. Esto verifica la configuración declarada, no sustituye la prueba del teclado real ni demuestra por sí solo que el crash del dispositivo esté resuelto.
+- CI #195 (`51401418936`) SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; job completo con tests, lint, `assembleDebug` y artefactos. APK `LaserPlan-debug` ID `17690319805`, ZIP 14.447.292 bytes; informes geometry ID `17692886043`, ZIP 210.648 bytes.
+- PR #7 sigue abierta y sin merge; `main` intacta. Aceptación física pendiente: probar apertura del teclado en Longitud, Espesor y Altura Z, edición/aplicación y creación de muro por arrastre. Si vuelve a cerrarse, obtener logcat/stack trace.
