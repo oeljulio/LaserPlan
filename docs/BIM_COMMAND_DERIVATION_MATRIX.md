@@ -69,7 +69,7 @@ Los comandos actuales son Put/Remove/Batch; el validador semántico del document
 
 ## Addendum — precisión de diagnósticos D5
 
-El validador actual compara las bases/coronaciones de muro y espacio con igualdad exacta de `Double` al emitir `SPACE_WALL_VERTICAL_MISMATCH`. D5 aprueba que el diagnóstico sea no bloqueante, pero no fija tolerancia. La política de comparación (exacta o tolerancia vertical específica) debe resolverse con G0.1 antes de implementar el evaluador/kernel; no usar epsilon universal.
+El validador actual compara cotas Z absolutas con igualdad Double. La propuesta refinada compara los parámetros relativos al datum (`baseOffsetMm == 0` y `heightMm == spaceHeightMm`): es igualdad semántica de intervalos, no tolerancia geométrica. Véase `BIM_NATIVE_PARAMETER_MATRIX.md`; requiere revisión y pruebas de invariancia ante traslación Z.
 
 
 ## Addendum — ventana UNSET: comando nuevo frente a dato heredado
