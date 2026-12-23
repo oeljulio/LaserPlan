@@ -172,3 +172,16 @@ Contrato requerido para el coordinador BIM-3:
 5. Un fallo de guardado no revierte la publicación en memoria; mantiene dirty y no sustituye un archivo de revisión superior por otro inferior.
 
 Pruebas: encolado concurrente fuera de orden, mismo revision/digest, mismo revision/digest distinto, documentId distinto, fallo de escritura y recuperación. La ausencia actual de guardia de monotonía es una limitación del contrato público `saveAsync`; no se ha observado que el flujo secuencial del ViewModel la active hoy.
+
+## Addendum — incorporación de derivaciones asíncronas al agregado
+
+Un resultado derivado puede terminar después de publicar el documento semántico. Su incorporación es una actualización del agregado, no una nueva revisión BIM:
+
+1. El resultado incluye `documentId`, `sourceRevision`, fingerprint determinista de dependencias, finalidad y versiones de reglas/kernel/configuración.
+2. Al completarse, el coordinador compara esos campos con el estado publicado vigente.
+3. Si coinciden, publica un nuevo snapshot agregado con la derivación CURRENT y su calidad/diagnósticos; documento, ChangeSet e historial permanecen idénticos.
+4. Si no coinciden, descarta el resultado como STALE. No se permite que un callback antiguo reponga una proyección/cuerpo/BVH de revisión previa.
+5. Cada actualización derivada usa comparación atómica de la generación del agregado, para no perder otra derivación que haya terminado concurrentemente.
+6. La UI nunca conserva visible una proyección anterior como si fuera de la revisión nueva: la marca pendiente/obsoleta o muestra un estado de cálculo.
+
+El comando semántico solo espera las derivaciones que consume directamente. Las demás pueden calcularse bajo demanda; el consumidor que las necesite debe solicitarlas y esperar CURRENT + VALID.
