@@ -5432,3 +5432,9 @@ La matriz de parámetros fuente/derivados y dependencias de las categorías nati
 ## Addendum — cierre de revisión de preparación BIM-3 (2026-12-23)
 
 La preparación técnica se detalla en `docs/BIM_PARAMETRIC_ROADMAP.md`. La publicación atómica de documento y derivaciones se especifica en `docs/BIM_TRANSACTION_DERIVATION_CONTRACT.md`; el formato nativo y sus límites se revisan en `docs/BIM_NATIVE_FORMAT_REVIEW.md`; la matriz de casos geométricos/consultas/proyecciones está en `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. El codec v1 puede mantenerse para BIM-3 si no se añaden campos semánticos persistentes. La migración de formato no debe imponerse como trabajo previo sin necesidad. D7/BIM-6 mantiene su propia puerta de persistencia versionada.
+
+## Addendum técnico D5/G0.1 — cierre previo a BIM-3 (2026-12-23)
+
+- El warning vertical espacio-muro compara magnitudes relativas al datum del nivel: `abs(baseOffsetMm)` y `abs(wall.heightMm - spaceHeightMm)`. `VERTICAL_MATCH_MM = 0.0001 mm`; solo se emite warning si la diferencia supera estrictamente el umbral. Es diagnóstico no bloqueante y no ajusta geometría. No reutilizar como tolerancia de bandas u overlay.
+- G0.1 requiere preservar el valor decimal numérico de origen, procedencia y resolución/exactitud cuando la fuente las suministre. La evolución `laserplan-bim` v1→v2 con metadatos tipados y migración que marque datos históricos como desconocidos queda como prerrequisito P1 antes de BIM-3. No se infiere procedencia desde Double ni se migra `laserplan-plan`.
+- Contrato operativo y fixtures: `docs/BIM_3_CONTRACTS_RESOLVED.md` y `docs/bim3-corpus/v1/`.
