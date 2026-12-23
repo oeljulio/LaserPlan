@@ -156,13 +156,15 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             return
         }
         try {
+            val finalPoint = applyDistanceInput(start, resolved.point)
+            val finalNodeId = resolvedNodeId.takeIf { finalPoint == resolved.point }
             val creation = BimWallEditorCommands.create(
                 document = state.document,
                 levelId = state.activeLevelId,
                 start = start,
-                end = applyDistanceInput(start, resolved.point),
+                end = finalPoint,
                 startNodeId = state.pendingWallStartNodeId,
-                endNodeId = resolvedNodeId
+                endNodeId = finalNodeId
             )
             val result = session.dispatch(creation.command)
             commitDocument(
@@ -190,8 +192,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         }
         val resolved = resolveDrawingPoint(point, toleranceMm)
         val preview = applyDistanceInput(state.pendingWallStart, resolved.point)
-        if (state.previewPoint != preview || state.snapCandidate != resolved.candidate) {
-            state = state.copy(previewPoint = preview, snapCandidate = resolved.candidate)
+        val marker = resolved.candidate.takeIf { preview == resolved.point }
+        if (state.previewPoint != preview || state.snapCandidate != marker) {
+            state = state.copy(previewPoint = preview, snapCandidate = marker)
         }
     }
 
@@ -365,6 +368,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             pendingWallStartNodeId = null,
             previewPoint = null,
             snapCandidate = null,
+            distanceInputMm = "",
             canUndo = session.canUndo(),
             canRedo = session.canRedo(),
             hasUnsavedChanges = true,
