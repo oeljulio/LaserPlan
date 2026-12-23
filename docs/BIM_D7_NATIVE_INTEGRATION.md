@@ -39,8 +39,10 @@ No se permite guardar código ejecutable, bytecode, scripts, funciones de usuari
 ## 4. Capacidades v1 cerradas
 
 Únicamente:
-- `HOST_ATTACH`: asociar instancia raíz a anfitrión nativo y leer propiedades declaradas de solo lectura.
-- `HOST_OPENING`: solicitar como máximo un hueco nativo real por instancia raíz en el muro anfitrión, mediante solicitud tipada y validación del núcleo.
+- `HOST_ATTACH`: asociar instancia raíz a un anfitrión nativo admitido por D7 (`WALL`, `LEVEL`, `SLAB` o `ROOF`, según `hostRules`) y leer propiedades declaradas de solo lectura. No muta al anfitrión.
+- `HOST_OPENING`: solicitar como máximo un hueco nativo real por instancia raíz, exclusivamente en un muro anfitrión, mediante solicitud tipada y validación del núcleo.
+
+La instancia raíz admite como máximo una relación de anfitrión en v1 (`HostAttachment` o `HostOpeningBinding`). `HostOpeningBinding` vincula instancia, muro y `BimOpening` canónico; no se crea un segundo hueco ni se duplican sus campos.
 
 El núcleo procesa la solicitud dentro de una transacción común. El hueco resultante es entidad `BimOpening` canónica; sus campos se persisten en el hueco, no duplicados en la definición o instancia. La relación de propiedad/ciclo de vida con el componente debe ser explícita y consistente con D7. La actualización del hueco utiliza comandos comunes y revalida el componente.
 
@@ -62,7 +64,7 @@ No se autorizan otras operaciones: componentes no pueden crear, borrar, mover ni
 - Actualizar una subdefinición no altera ensamblajes existentes silenciosamente.
 - Instancias de proyecto fijan la revisión/hash que las creó.
 - Actualizar instancia a nueva definición es una migración explícita, transaccional, validada y reversible.
-- La eliminación de instancia gestiona el hueco que posee según reglas D7; la eliminación individual de ese hueco se rechaza mientras exista el vínculo de propiedad.
+- La eliminación de instancia gestiona el hueco que posee según reglas D7; la eliminación individual de ese hueco se rechaza mientras exista el vínculo de propiedad. El núcleo aplica el ciclo de vida mediante una sola transacción reversible.
 - La carga falla cerrada ante definición ausente, hash incorrecto, ciclo, capacidad desconocida o esquema incompatible.
 
 ## 7. Dependencia respecto al contrato paramétrico nativo
