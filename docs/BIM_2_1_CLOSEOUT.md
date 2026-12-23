@@ -164,3 +164,7 @@ Esta corrección es una reversión controlada para reducir el área de regresió
 - El usuario confirma que la aplicación funciona correctamente en el dispositivo.
 - **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`: **SUCCESS**. Job completo y todos sus pasos en verde, incluidas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
 - **Artefactos post-merge:** APK `LaserPlan-debug`, ID `17708770107` (ZIP 14.447.991 bytes); informes geometry ID `17706913037` (ZIP 211.365 bytes).
+
+## Addendum de continuidad paramétrica (2026-12-23)
+
+El cierre BIM-2.1 no se reabre. La evolución futura del inspector de propiedades y de los comandos debe consumir el contrato paramétrico nativo y ChangeSet ampliado, sin trasladar reglas o dependencias a la UI. Referencias: `BIM_PARAMETRIC_OBJECT_CONTRACT.md`, `BIM_NATIVE_PARAMETER_MATRIX.md` y `BIM_PARAMETRIC_ROADMAP.md`.
