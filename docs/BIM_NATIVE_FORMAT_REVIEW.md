@@ -83,4 +83,12 @@ No cambiar el algoritmo v1 ni su canonicalización retroactivamente.
 
 ## 9. Dictamen
 
-La dirección de persistencia es válida, pero el esquema conceptual inicial necesita las correcciones anteriores antes de aprobarse: eliminar el contenedor genérico obligatorio `relations`, no inventar `types`, y aplazar `constraints` hasta disponer de semántica persistente aprobada. Mantener el formato v1 sin cambios. No implementar ni fijar número de versión futura todavía.
+La dirección de persistencia es válida, pero el esquema conceptual inicial necesita las correcciones anteriores antes de aprobarse: eliminar el contenedor genérico obligatorio `relations`, no imponer un contenedor `types` universal y aplazar `constraints` hasta disponer de semántica persistente aprobada. Mantener el formato v1 sin cambios. No implementar ni fijar número de versión futura todavía.
+
+## Addendum — alcance de tipos reutilizables
+
+El contrato paramétrico general admite el concepto de tipo cuando una categoría lo necesite. La corrección no prohíbe esa capacidad: evita imponer un contenedor `types` universal o afirmar que D7 v1 ya define una entidad `ComponentType`. Si se incorpora una categoría con tipos reutilizables, su persistencia será tipada/versionada y se decidirá explícitamente.
+
+## Addendum — dependencia respecto a BIM-3
+
+El codec v1 ya persiste los campos fuente y relaciones de las categorías nativas actuales. El kernel BIM-3, según D11, puede derivar geometría sin persistir sólidos ni cambiar el estado semántico. Por tanto, la migración de formato no es requisito previo de BIM-3 salvo que se introduzcan nuevos campos fuente persistentes. La ampliación para definiciones/instancias D7 sí debe estar cerrada antes de BIM-6.
