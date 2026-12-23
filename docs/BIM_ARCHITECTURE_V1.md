@@ -1,4 +1,31 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.12, D1–D11 aprobadas en su alcance arquitectónico)
+# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.13, D1–D11 aprobadas; BIM-0 cerrada)
+
+## Addendum vinculante — cierre BIM-0 (2026-12-23)
+
+BIM-0 queda cerrada como fase de contratos técnicos, diseño y evidencia
+experimental G0.1–G0.6. Este addendum y `docs/BIM_0_CLOSEOUT.md` prevalecen
+sobre los estados históricos de esta revisión que indiquen que esos detalles
+siguen pendientes. No se altera el alcance arquitectónico D1–D11.
+
+- G0.1: sin rejilla fija global; JTS 1.20.0 `OverlayNGRobust` encapsulado
+  para overlay 2D, con validación posterior; marcos locales solo por evidencia.
+  No hay epsilon universal.
+- G0.2: perfiles rectangulares por muro, bandas `[zᵢ,zᵢ₊₁)`, unión física
+  única y huecos limitados a la contribución de su muro anfitrión.
+- G0.3: contribuyentes exactos por región, fronteras compartidas separadas e
+  identidad de región derivada por revisión/configuración.
+- G0.4: `VALID/DEGRADED/INVALID` por derivación/finalidad y publicación
+  transaccional atómica por revisión.
+- G0.5: corpus y niveles de evidencia definidos; harness test-only no certifica
+  el kernel productivo.
+- G0.6: fronteras modelo/geometría/persistencia/sesión/renderer ratificadas.
+
+**Límite esencial:** no existe todavía kernel geométrico BIM productivo ni
+conformidad demostrada. BIM-1/BIM-2 construyen el documento/sesión/editor;
+BIM-3 implementa y valida la geometría productiva contra estos contratos.
+La app no se declara BIM completa por el cierre de BIM-0.
+
+
 
 > **Estado:** documento de auditoría, diseño y decisiones arquitectónicas;
 > **sin implementación**.
