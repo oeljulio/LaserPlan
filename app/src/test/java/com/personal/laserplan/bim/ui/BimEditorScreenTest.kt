@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -119,6 +120,24 @@ class BimEditorScreenTest {
             assertFalse(composeRule.activity.isFinishing)
         }
     }
+    @Test
+    fun wallPropertiesDisplayAtMostThreeDecimalPlaces() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.123456, 0.0))
+            val wall = viewModel.state.document.walls().single()
+            viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456)
+            viewModel.selectWall(wall.id)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("wall-length-field").assertTextEquals("2000.123")
+        composeRule.onNodeWithTag("wall-thickness-field").assertTextEquals("150.123")
+        composeRule.onNodeWithTag("wall-height-field").assertTextEquals("2500.123")
+    }
+
     @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
