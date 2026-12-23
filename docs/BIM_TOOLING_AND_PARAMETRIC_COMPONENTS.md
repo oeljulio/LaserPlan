@@ -275,3 +275,16 @@ El contrato técnico común se documenta en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`.
 ## Addendum — frontera normativa entre objetos nativos y D7
 
 La matriz de parámetros nativos está en `BIM_NATIVE_PARAMETER_MATRIX.md`; la integración D7 se detalla en `BIM_D7_NATIVE_INTEGRATION.md`. Los campos tipados de nativos siguen siendo fuente única; D7 conserva definiciones versionadas, composición DAG y solo las capacidades v1 aprobadas. BIM-3 no absorbe BIM-6.
+
+## Addendum — conexión topológica explícita al dibujar muros
+
+El catálogo de herramientas debe distinguir la captura geométrica de la creación de conectividad BIM. El editor actual no divide muros al aceptar un punto interior y no ofrece un candidato de proyección a su eje. Se requiere completar el flujo de creación con:
+
+- Snap explícito a punto interior de eje, con referencia al muro anfitrión y distancia desde su nodo inicial.
+- Snap a intersección de ejes con referencias a todos los muros participantes.
+- Previsualización diferenciada de una conexión topológica (no solo una cruz de cursor).
+- Confirmación que genera una transacción única: SplitWall de anfitriones necesarios + nodo compartido + muro nuevo.
+- Cancelación sin mutación; Undo/Redo restaura identidades y huecos.
+- Sin auto-conexión por proximidad, cruce visual o igualdad de coordenadas no aceptada.
+
+Esto es requisito funcional para poder crear encuentros T/cruz desde la herramienta de muro. La captura candidata no es una unión por sí misma; la operación BIM confirmada es la que divide y comparte topología.
