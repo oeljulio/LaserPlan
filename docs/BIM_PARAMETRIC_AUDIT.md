@@ -143,3 +143,6 @@ La secuencia propuesta en la auditoría se desarrolló en tres documentos:
 
 Estos documentos concretan propuestas para revisión y no constituyen aprobación automática de DTOs, DSL, solver, esquema, migración ni código. BIM-0/1/2/2.1 siguen cerradas; BIM-3 sigue NO INICIADA. D7 sigue siendo un sistema separado de componentes personalizados declarativos.
 
+## Resultado de la inspección directa del código
+
+La auditoría se contrastó con `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`, `BimNativeCodec.kt` y `BimDocumentSession.kt`. El detalle verificable y las recomendaciones R1–R9 se encuentran en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`. Este contraste precisa que el `ChangeSet` actual no contiene dependencias derivadas ni IDs de parámetros; el codec v1 conserva entidades nativas tipadas; las restricciones Orto/Polar son temporales y no persistentes. No se halló un evaluador paramétrico general ni DSL/solver.
