@@ -5416,3 +5416,12 @@ La auditoría estática de main tras PR #7 se registra en docs/BIM_PARAMETRIC_AU
 - BIM-0, BIM-1, BIM-2 y BIM-2.1 se conservan para sus alcances cerrados. No iniciar implementación BIM-3 hasta acordar el contrato paramétrico transversal y completar sus contratos geométricos/topológicos.
 
 Esta auditoría no modifica D1–D11, no amplía capacidades D7 y no autoriza código, Gradle, dependencias ni nuevas fases.
+
+## Addendum — contrato paramétrico y continuidad (2026-12-23)
+
+El principio paramétrico se aplica a todos los objetos semánticos BIM nativos: identidad estable, parámetros fuente tipados, relaciones explícitas, invariantes de categoría y geometría derivada. Las clases tipadas de BIM-1 se conservan; no se fuerza una familia D7 para cada entidad ni un mapa genérico de propiedades. El contrato técnico propuesto está en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`.
+
+D3 exige persistir el estado paramétrico y permitir reconstruir geometría. El esquema actual `laserplan-bim` v1 cubre el alcance de BIM-1; su evolución y migración nativa propuesta se documentan en `BIM_NATIVE_FORMAT_EVOLUTION.md`. La versión futura, organización exacta y política de migración requieren aprobación antes de código. La exclusión de migración/importación legacy se mantiene.
+
+D7 sigue siendo un sistema adicional de componentes personalizados declarativos, no el metamodelo obligatorio de todos los objetos nativos. BIM-3 se diseña sobre objetos nativos paramétricos y mantiene su alcance inicial de muros verticales, huecos y espacios; ver `BIM_3_PARAMETRIC_DESIGN.md`. Estos documentos no modifican el alcance aprobado de D1–D11 ni autorizan implementación.
+
