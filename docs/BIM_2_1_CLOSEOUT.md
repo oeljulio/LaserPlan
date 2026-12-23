@@ -129,3 +129,13 @@ CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5
 La comparación de la PR #7 con CI #185 encontró dos cambios nuevos en el camino de ventana/panel: `windowSoftInputMode="adjustResize"` y `verticalScroll()` en el contenedor interno de propiedades. La PR retira ambos y restaura el modo soft-input predeterminado y el panel sin scroll interno de CI #185. Se conserva la distribución de los tres campos en dos filas para evitar compresión horizontal. El test de ventana se actualiza para comprobar el modo predeterminado.
 
 Esta corrección es una reversión controlada para reducir el área de regresión; no constituye prueba de que el cierre esté resuelto. Pendientes CI sobre el nuevo HEAD y aceptación física al abrir el teclado. PR #7 sigue abierta y `main` permanece intacta.
+
+
+## CI #206 y aceptación física inicial — 2026-12-23
+
+- Run `51422885895` terminó `SUCCESS` sobre HEAD `afd535b0607ab675905a54697f038c4b7c47d122`. El job completo pasó configuración Android, tests, lint, `:app:assembleDebug` y publicación de artefactos.
+- Informes JUnit de `:geometry:test`: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. Artefacto `G0.1-geometry-test-reports` ID `17699713956`.
+- APK oficial `LaserPlan-debug`, artefacto ID `17701685667`. ZIP 14.447.309 bytes, SHA-256 `9116df04b9345a90d8e46790e17a905f96d8ad33298fa93d0ed6509f68a2798f`. APK extraída 15.198.308 bytes, SHA-256 `2e1b084c9bc15906765735406b06618771641993501a2e6b1d7d44b0d2204a24`.
+- **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
+- La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
+- PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
