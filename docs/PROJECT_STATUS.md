@@ -10,7 +10,7 @@
   495 tests, 0 fallos, 0 errores, 0 omitidos (48 BIM-0). APK ID
   `17610557160`; SHA-256 del APK extraído
   `64500ea634c28d447a43fbb01278b4bea4a89dcb1c3fd2cf981f8198fde04994`.
-  CI de push posterior al merge #140 / run `51208734388`: pendiente de resultado en el momento de esta actualización.
+  CI de push posterior al merge #140 / run `51208734388`: en ejecución al registrar este snapshot; su resultado debe comprobarse antes de dar por finalizada la verificación de `main`.
 - **Evidencia previa verificada:** CI #112 / run `51165476289`, sobre el
   harness anterior, terminó SUCCESS; su artefacto de informes
   `G0.1-geometry-test-reports` ID `17593481174` contiene 489 tests
