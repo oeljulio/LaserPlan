@@ -85,10 +85,6 @@ No migrar `laserplan-plan` legacy. No reabrir BIM-1 como fase ni introducir mód
 - Publicaciones documentales con [skip ci] no equivalen a CI ni aceptación del kernel.
 - **BIM-3 sigue NO INICIADA.** La revisión se detiene antes de schema v2, código de producción, pruebas Kotlin o rama de implementación.
 
-### Salida geométrica — invariantes adicionales
-
-Antes de implementar deben ratificarse las invariantes de caras analíticas, cuerpos cerrados, orientación exterior, anillos interiores, conectividad por cara y ausencia de T-junctions/caras duplicadas. La matriz SOL-001–SOL-008 cubre estos casos. La teselación continúa en BIM-4.
-
 ## Resolución final de la puerta — 2026-12-23
 
 Los seis bloques identificados como pendientes quedan resueltos a nivel de contrato en `BIM_3_CONTRACTS_RESOLVED.md`:
