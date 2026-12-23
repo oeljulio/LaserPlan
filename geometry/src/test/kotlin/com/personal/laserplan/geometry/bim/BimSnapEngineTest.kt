@@ -167,4 +167,42 @@ class BimSnapEngineTest {
         assertEquals(BimSnapKind.VERTEX, vertex.candidate?.kind)
         assertEquals(BimPoint2(2_500.0, 500.0), vertex.point)
     }
+
+    @Test fun draftingEndpointsAndPointsHaveTheirOwnSnapKinds() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().id
+        val line = BimDraftingLine(
+            BimDraftingId("line"), level, BimPoint2(0.0, 0.0), BimPoint2(1_000.0, 0.0)
+        )
+        val point = BimDraftingPoint(BimDraftingId("point"), level, BimPoint2(2_000.0, 0.0))
+        val doc = BimCommandProcessor.execute(
+            empty, BimCommand.Batch(listOf(BimCommand.PutDrafting(line), BimCommand.PutDrafting(point)))
+        ).document
+        val endpoint = BimSnapEngine.snap(
+            doc, level, BimPoint2(2.0, 1.0), 10.0,
+            BimSnapContext(enabledKinds = setOf(BimSnapKind.ENDPOINT))
+        )
+        assertEquals(BimSnapKind.ENDPOINT, endpoint.candidate?.kind)
+        assertEquals(BimPoint2(0.0, 0.0), endpoint.point)
+        val draftingPoint = BimSnapEngine.snap(
+            doc, level, BimPoint2(2_002.0, 1.0), 10.0,
+            BimSnapContext(enabledKinds = setOf(BimSnapKind.DRAFTING_POINT))
+        )
+        assertEquals(BimSnapKind.DRAFTING_POINT, draftingPoint.candidate?.kind)
+        assertEquals(BimPoint2(2_000.0, 0.0), draftingPoint.point)
+    }
+
+    @Test fun extensionCaptureIsLimitedToTheConfiguredDistance() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val level = doc.levels().single().id
+        val context = BimSnapContext(
+            enabledKinds = setOf(BimSnapKind.EXTENSION),
+            extensionLimitMm = 100.0
+        )
+        val result = BimSnapEngine.snap(doc, level, BimPoint2(1_002.0, 1.0), 10.0, context)
+        assertEquals(BimSnapKind.EXTENSION, result.candidate?.kind)
+        assertEquals(BimPoint2(1_002.0, 0.0), result.point)
+        val outside = BimSnapEngine.snap(doc, level, BimPoint2(1_200.0, 1.0), 10.0, context)
+        assertNull(outside.candidate)
+    }
 }
