@@ -230,3 +230,13 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-020 | Cruce visual sin aceptar candidato | No se divide ni conecta ningún muro. |
 | T-021 | Cancelar preview de conexión | Sin cambios de documento, IDs, huecos, historial ni persistencia. |
 | T-022 | Snap/creación con hueco atravesando el punto de división | La operación se rechaza atómicamente; no divide ni desplaza el hueco. |
+
+## Addendum — unión explícita de nodos
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| T-023 | JoinNodes de dos nodos mismo nivel/coordenadas exactas | Todas las referencias migran al ID superviviente; no cambia ninguna coordenada. |
+| T-024 | JoinNodes de nodos con coordenadas distintas | Rechazo sin mover nodos ni alterar referencias. |
+| T-025 | JoinNodes produce eje duplicado o muro degenerado | Rechazo atómico y diagnóstico estable. |
+| T-026 | JoinNodes afecta límites de varios espacios | Todos conservan el anillo válido y el mismo ID compartido; Undo/Redo restaura referencias exactas. |
+| T-027 | Snap ambiguo a nodos coincidentes con IDs distintos | Preview muestra conflicto; no elige ni une nodos sin confirmación. |
