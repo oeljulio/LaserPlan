@@ -2010,4 +2010,5 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - PR #7 fusionada mediante squash el 2026-12-23; commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`.
 - La revisión de código fue validada por GitHub Actions #213 (`51436782874`), SUCCESS sobre el código `9b249b6ef421fd117ff37af714b6d4b85436110e`; los commits documentales posteriores usan `[skip ci]`.
 - El usuario confirma que la aplicación funciona correctamente en el dispositivo.
-- **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración, todavía en curso al registrar esta actualización. No declarar la verificación post-merge terminada hasta comprobar su resultado.
+- **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`: **SUCCESS**. Job completo y todos sus pasos en verde, incluidas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
+- **Artefactos post-merge:** APK `LaserPlan-debug`, ID `17708770107` (ZIP 14.447.991 bytes); informes geometry ID `17706913037` (ZIP 211.365 bytes).
