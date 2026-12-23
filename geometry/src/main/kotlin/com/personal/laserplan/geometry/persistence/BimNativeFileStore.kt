@@ -83,6 +83,16 @@ object BimNativeFileStore {
      */
     @Synchronized
     fun save(directory: Path, document: BimDocument) {
+        val existingMain = directory.resolve(MAIN_FILE_NAME)
+        if (existsState(existingMain)) {
+            val existingText = Files.readAllBytes(existingMain).toString(Charsets.UTF_8)
+            BimNativeCodec.decode(existingText)
+            if (BimNativeCodec.schemaVersionOf(existingText) == 1) {
+                throw BimNativeFileStoreException(
+                    "El documento está en v1; ejecute migrateToV2 explícitamente antes de guardar."
+                )
+            }
+        }
         val encoded = BimNativeCodec.encode(document)
         BimNativeCodec.decode(encoded)
         try {
@@ -114,6 +124,39 @@ object BimNativeFileStore {
             throw error
         } catch (error: Exception) {
             throw BimNativeFileStoreException("No se pudo guardar el documento BIM de forma atómica.", error)
+        }
+    }
+
+    /**
+     * Migra explícitamente model.bim de v1 a v2. La copia v1 íntegra se conserva
+     * como backup antes del reemplazo; cualquier fallo previo al rename deja
+     * intacto el principal original. Devuelve false si ya estaba en v2.
+     */
+    @Synchronized
+    fun migrateToV2(directory: Path): Boolean {
+        val main = directory.resolve(MAIN_FILE_NAME)
+        if (!existsState(main)) {
+            throw BimNativeFileStoreException("No existe un documento principal que migrar.")
+        }
+        try {
+            val original = Files.readAllBytes(main)
+            val text = original.toString(Charsets.UTF_8)
+            BimNativeCodec.decode(text)
+            val version = BimNativeCodec.schemaVersionOf(text)
+            if (version == BimNativeCodec.SCHEMA_VERSION) return false
+            if (version != 1) {
+                throw BimNativeFileStoreException("Versión nativa no migrable: " + version + ".")
+            }
+            val migrated = BimNativeCodec.migrateV1ToV2(text)
+            BimNativeCodec.decode(migrated)
+            val backup = directory.resolve(BACKUP_FILE_NAME)
+            writeAtomic(backup, original)
+            writeAtomic(main, migrated.toByteArray(Charsets.UTF_8))
+            return true
+        } catch (error: BimNativeFileStoreException) {
+            throw error
+        } catch (error: Exception) {
+            throw BimNativeFileStoreException("No se pudo completar la migración nativa v1 a v2.", error)
         }
     }
 
