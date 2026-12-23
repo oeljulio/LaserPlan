@@ -75,7 +75,7 @@ La revisión de herramientas BIM confirma la separación conceptual:
   https://help.autodesk.com/view/RVT/2026/ENU/?guid=GUID-C3B5FB82-3247-48F6-82F0-73011A0F8027
 - **Graphisoft Archicad — Model Views / Navigator:** los puntos de vista definen posición, dirección y tipo de proyección; planta, sección, alzado y 3D son distintas aproximaciones al mismo edificio virtual. Las capacidades de edición dependen del tipo de vista.  
   https://support.graphisoft.com/hc/en-us/articles/52110708938897-Archicad-Basic-Concepts-The-Navigator  
-  https://help.graphisoft.com/AC/19/INT/?s=Model+Views
+  https://support.graphisoft.com/hc/en-us/articles/52110708938897-Archicad-Basic-Concepts-The-Navigator
 - **buildingSMART — IfcGeometricProjectionEnum:** distingue representaciones semánticas como GRAPH_VIEW, MODEL_VIEW y ELEVATION_VIEW, con distintos niveles de abstracción geométrica.  
   https://standards.buildingsmart.org/IFC/DEV/IFC4_4/HTML/lexical/IfcGeometricProjectionEnum.html
 - **buildingSMART — Model View Definitions:** una MVD define subconjuntos de datos, relaciones y conceptos necesarios para un caso de intercambio; no es simplemente un filtro visual ni equivale por sí misma a una normativa nacional de construcción.  
@@ -89,6 +89,7 @@ La inspección de los archivos fuente confirma que la base actual es coherente c
 
 - `geometry.bim.BimModel`: `BimWall` conserva IDs de nodos inicial/final, nivel, desplazamiento de base, espesor y altura. La geometría de planta se calcula desde el eje y el espesor. El documento contiene entidades semánticas, pero aún no geometría sólida 3D productiva.
 - `BimPlanProjector`: deriva regiones de planta mediante perfiles 2D/JTS, marcas semánticas de huecos y contornos de espacios. Los huecos se publican como marcas 2D; el corte del sólido anfitrión se reserva expresamente a BIM-3.
+- `BimWallEditorCommands.create`: reutiliza nodos solo cuando sus IDs se seleccionan explícitamente; la coincidencia/proximidad de coordenadas no crea conectividad y esta fábrica no implementa por sí sola el split/trim de intersecciones. Snap de intersección es un candidato de captura, no una unión topológica automática.
 - `BimPlanProjectionCache`: cachea derivaciones inmutables por documento, revisión, nivel y versión del algoritmo.
 - `BimDocumentSession`: mantiene documento único, comandos, historial Undo/Redo y persistencia serializada.
 - `BimEditorViewModel` y `BimEditorScreen`: la ruta activa es un editor de planta con selección de muros, creación por toque/arrastre, Snap y edición de propiedades. El Canvas dibuja la proyección; no es un editor 2D autónomo.
