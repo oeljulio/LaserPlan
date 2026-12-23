@@ -1,6 +1,6 @@
 # BIM-2 — Sesión documental y editor de planta
 
-**Estado:** implementación en curso; no se declara cerrada hasta revisar el diff completo y obtener CI verde sobre el HEAD final de la PR, merge y verificación post-merge cuando Actions la genere.
+**Estado:** implementación integrada en `main` mediante PR #5. La verificación CI de la PR fue SUCCESS sobre su HEAD final. El cierre y sus límites se documentan en `docs/BIM_2_CLOSEOUT.md`; la aceptación física en dispositivo se registra por separado.
 
 **Base:** BIM-1 integrado en `main` mediante PR #4, squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.
 

@@ -2,19 +2,21 @@
 
 ## Estado BIM vigente — 2026-12-23
 
-- `main` está en `9a6a771db84e85850b4f65c859566fd5cbd1f069`; BIM-0 y BIM-1
-  están cerradas. BIM-1 se integró mediante PR #4 y squash
-  `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.
-- BIM-2 se está implementando en `bim/2-document-session-editor`.
-  Último commit de esta rama al registrar el estado:
-  `efc8d4475df680ca407aed95e4bff28ca22cf4e5`. La PR/CI de BIM-2 aún no
-  se consideran verificadas. No se ha modificado `main`.
-- Alcance actual: sesión nativa offline, edición de muros con comandos BIM,
-  selección, propiedades, Undo/Redo, cámara desacoplada, proyección por
-  revisión y guardado FIFO con `BimNativeFileStore`. Los límites de topología
-  y las exclusiones se describen en `docs/BIM_2_TECHNICAL_DESIGN.md`.
-- No hay cambios de Gradle, dependencias ni módulos. No se declara BIM-2
-  cerrada ni se atribuye aceptación física del dispositivo.
+- `main` integra BIM-0, BIM-1 y BIM-2. HEAD de integración BIM-2:
+  `3a252855421948c1627443d351e862b044913016` (PR #5, squash).
+- **BIM-2 IMPLEMENTACIÓN CERRADA:** sesión documental offline y editor de
+  planta sobre `BimDocument`, con comandos BIM, selección, propiedades de
+  muros, Undo/Redo, cámara desacoplada, proyección versionada y guardado FIFO.
+  Evidencia y límites: `docs/BIM_2_CLOSEOUT.md`.
+- CI de PR #5: run `51353472762`, SUCCESS sobre HEAD
+  `fe39cc4ecb3857f12649e434a655d97c26f921ea`; incluye
+  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
+  `:app:assembleDebug`. Informes: 536 pruebas de geometría, 59 suites,
+  cero fallos/errores/omitidas. Artefactos y SHA en el cierre BIM-2.
+- La ejecución post-merge `51356381489` sobre el commit de integración está
+  pendiente de completar al actualizar este registro. La aceptación física
+  del APK en dispositivo real también permanece pendiente y separada de CI.
+- No se añadieron módulos ni dependencias ni se modificó Gradle.
 
 ## Cierre BIM-0 — 2026-12-23
 
@@ -42,10 +44,9 @@
 - **BIM-1 CERRADA:** el núcleo documental y formato nativo están integrados;
   ver el cierre BIM-1 al final de este documento. No equivale al kernel
   constructivo 3D productivo de BIM-3.
-- **BIM-2 EN DESARROLLO:** rama `bim/2-document-session-editor`; integra
-  sesión, proyección y editor de planta sobre `BimDocument`. El alcance,
-  contratos y límites se documentan en `docs/BIM_2_TECHNICAL_DESIGN.md`.
-  La implementación actual aún requiere CI y revisión antes de cualquier cierre.
+- **BIM-2 IMPLEMENTACIÓN CERRADA:** PR #5 integrada en `main`; sesión,
+  proyección y editor de planta sobre `BimDocument`. La evidencia, alcance y
+  límites se documentan en `docs/BIM_2_CLOSEOUT.md`.
 - **Siguiente fase después de BIM-2:** BIM-3 (geometría constructiva productiva
   y conformidad geométrica); Filament se evalúa en BIM-4.
 

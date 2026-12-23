@@ -1,14 +1,14 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
-> **Estado BIM-2 — 2026-12-23:** la fase está en desarrollo en la rama
-> `bim/2-document-session-editor`, sobre el núcleo BIM-1 ya integrado en
-> `main`. El nuevo punto de entrada usa `BimDocument`, comandos BIM y una
-> proyección de planta derivada; el editor heredado no es la fuente editable
-> de esta ruta. El alcance técnico, los límites y los criterios de aceptación
-> se registran en `docs/BIM_2_TECHNICAL_DESIGN.md`. La implementación no está
-> cerrada ni verificada por Actions todavía. Las secciones históricas de este
-> documento describen el editor CAD heredado y no deben interpretarse como
-> requisitos de paridad BIM-2.
+> **Estado BIM-2 — 2026-12-23:** implementación integrada en `main` mediante
+> PR #5, squash `3a252855421948c1627443d351e862b044913016`. CI de PR #5
+> SUCCESS sobre el HEAD final; evidencia y límites en
+> `docs/BIM_2_CLOSEOUT.md`. El nuevo punto de entrada usa `BimDocument`,
+> comandos BIM y una proyección de planta derivada; el editor heredado no es
+> fuente editable de esta ruta. La aceptación física del APK en dispositivo
+> real queda pendiente y no se confunde con CI. Las secciones históricas de
+> este documento describen el editor CAD heredado y no son requisitos de
+> paridad BIM-2.
 >
 > **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
 > conserva el diagnóstico y el historial del editor heredado, pero no establece

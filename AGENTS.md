@@ -25,10 +25,12 @@ Funciones previstas:
   `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. CI #152 validó el HEAD final
   de la PR (531 pruebas, lint y assembleDebug); no se encontró CI post-merge.
   Ver `docs/BIM_1_TECHNICAL_DESIGN.md`.
-- **BIM-2 EN DESARROLLO**: sesión documental y editor 2D sobre el documento
-  único. Rama `bim/2-document-session-editor`; diseño y límites en
-  `docs/BIM_2_TECHNICAL_DESIGN.md`. El estado de CI/PR debe comprobarse
-  antes de declarar cualquier resultado verificado.
+- **BIM-2 IMPLEMENTACIÓN CERRADA**: sesión documental y editor 2D sobre el
+  documento único integrados por PR #5, squash
+  `3a252855421948c1627443d351e862b044913016`. CI de PR #5 SUCCESS
+  (`51353472762`) sobre el HEAD final; 536 pruebas de geometría, lint,
+  unit tests Android y APK. Evidencia: `docs/BIM_2_CLOSEOUT.md`.
+  La aceptación física del APK en dispositivo real sigue pendiente.
 - BIM-0 es test-only/documental; no certifica el kernel constructivo 3D.
   BIM-1 no implementa sólidos constructivos. BIM-2 no debe crear un segundo
   modelo 2D editable ni sincronizarlo con el modelo BIM.
