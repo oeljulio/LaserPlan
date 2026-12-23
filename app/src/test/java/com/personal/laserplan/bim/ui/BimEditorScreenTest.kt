@@ -92,12 +92,12 @@ class BimEditorScreenTest {
             viewModel.selectWall(wall.id)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("2000.0").performTextClearance()
-        composeRule.onNodeWithText("2000.0").performTextInput("3200")
-        composeRule.onNodeWithText("150.0").performTextClearance()
-        composeRule.onNodeWithText("150.0").performTextInput("200")
-        composeRule.onNodeWithText("2500.0").performTextClearance()
-        composeRule.onNodeWithText("2500.0").performTextInput("2800")
+        composeRule.onNodeWithTag("wall-length-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-length-field").performTextInput("3200")
+        composeRule.onNodeWithTag("wall-thickness-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-thickness-field").performTextInput("200")
+        composeRule.onNodeWithTag("wall-height-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-height-field").performTextInput("2800")
         composeRule.onNodeWithText("Aplicar propiedades").performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
