@@ -4386,3 +4386,13 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 - Los campos Longitud, Espesor y Altura Z muestran como máximo tres decimales. El redondeo es exclusivamente de presentación; la geometría conserva los valores Double completos. Se admiten coma y punto al introducir datos.
 - `BimWallEditorCommands.updateProperties` conserva el extremo compartido y redimensiona desde el extremo libre; rechaza únicamente cuando ambos extremos tienen referencias externas.
 - Pruebas añadidas para precisión visual y topología compartida. CI y prueba en dispositivo pendientes; no declarar corregido el síntoma hasta verificar ambos.
+
+
+## Cierre de la corrección móvil BIM-2.1 — 2026-12-23
+
+- **Aceptación física:** el usuario confirma que la aplicación funciona correctamente en el dispositivo tras instalar la APK de la rama `fix/mobile-bim-toolbar`.
+- **CI oficial:** ejecución #213, run `51436782874`, SUCCESS sobre el HEAD exacto `9b249b6ef421fd117ff37af714b6d4b85436110e`. El job completo terminó correctamente: `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
+- **Artefactos:** APK `LaserPlan-debug`, ID `17707336226`; informes de geometría ID `17707646391`.
+- **Cambios aceptados:** herramientas de precisión accesibles en móvil; creación de muro mediante toque y arrastre con previsualización, conservando el segundo toque; protección del lienzo ante dimensiones no renderizables; edición de longitud/espesor/altura; presentación con máximo tres decimales; preservación de nodos compartidos al modificar longitud.
+- **Integridad:** previsualización temporal sin mutación del documento; confirmación por comandos BIM transaccionales. No se crea un modelo editable paralelo.
+- **Estado de integración en esta revisión documental:** PR #7 lista para integración, pendiente de merge y CI post-merge. No declarar esta rama integrada hasta verificar el commit y la ejecución sobre `main`.
