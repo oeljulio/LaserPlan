@@ -14,21 +14,30 @@ class BimNativeCodecTest {
             BimNode(BimNodeId("n1"), levelId, BimPoint2(0.125, 0.25)),
             BimNode(BimNodeId("n2"), levelId, BimPoint2(4_000.125, 0.25)),
             BimNode(BimNodeId("n3"), levelId, BimPoint2(4_000.125, 3_000.25)),
-            BimNode(BimNodeId("n4"), levelId, BimPoint2(0.125, 3_000.25))
+            BimNode(BimNodeId("n4"), levelId, BimPoint2(0.125, 3_000.25)),
+            BimNode(BimNodeId("n5"), levelId, BimPoint2(8_000.125, 0.25)),
+            BimNode(BimNodeId("n6"), levelId, BimPoint2(8_000.125, 3_000.25))
         )
         val walls = listOf(
             BimWall(BimWallId("w1"), nodes[0].id, nodes[1].id, levelId, 0.0, 150.0, 2_700.0),
             BimWall(BimWallId("w2"), nodes[1].id, nodes[2].id, levelId, 0.0, 150.0, 2_700.0),
             BimWall(BimWallId("w3"), nodes[2].id, nodes[3].id, levelId, 0.0, 150.0, 2_700.0),
-            BimWall(BimWallId("w4"), nodes[3].id, nodes[0].id, levelId, 0.0, 150.0, 2_700.0)
+            BimWall(BimWallId("w4"), nodes[3].id, nodes[0].id, levelId, 0.0, 150.0, 2_700.0),
+            BimWall(BimWallId("w5"), nodes[1].id, nodes[4].id, levelId, 0.0, 150.0, 2_700.0),
+            BimWall(BimWallId("w6"), nodes[4].id, nodes[5].id, levelId, 0.0, 150.0, 2_700.0),
+            BimWall(BimWallId("w7"), nodes[5].id, nodes[2].id, levelId, 0.0, 150.0, 2_700.0)
         )
         val space = BimSpace(
-            BimSpaceId("space-1"), "Estancia", levelId, nodes.map { it.id },
-            walls.map { it.id }, BimSpaceVerticalExtent.LevelHeight
+            BimSpaceId("space-1"), "Estancia izquierda", levelId,
+            listOf(nodes[0].id, nodes[1].id, nodes[2].id, nodes[3].id),
+            listOf(walls[0].id, walls[1].id, walls[2].id, walls[3].id),
+            BimSpaceVerticalExtent.LevelHeight
         )
         val unconnectedSpace = BimSpace(
-            BimSpaceId("space-2"), "Altura libre", levelId, nodes.map { it.id },
-            walls.map { it.id }, BimSpaceVerticalExtent.Unconnected(2_500.0)
+            BimSpaceId("space-2"), "Estancia derecha", levelId,
+            listOf(nodes[1].id, nodes[4].id, nodes[5].id, nodes[2].id),
+            listOf(walls[4].id, walls[5].id, walls[6].id, walls[1].id),
+            BimSpaceVerticalExtent.Unconnected(2_500.0)
         )
         val items = listOf<BimDraftingItem>(
             BimDraftingLine(BimDraftingId("d-line"), levelId, BimPoint2(20.0, 30.0), BimPoint2(120.0, 30.0)),

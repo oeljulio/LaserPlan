@@ -52,8 +52,12 @@ class BimPlanProjectorTest {
     }
 
     private fun successfulProjection(document: BimDocument): BimPlanProjection =
-        (BimPlanProjector.project(document, document.levels().single().id) as? BimProjectionOutcome.Success)
-            ?.projection ?: throw AssertionError("La proyección debía ser válida.")
+        when (val outcome = BimPlanProjector.project(document, document.levels().single().id)) {
+            is BimProjectionOutcome.Success -> outcome.projection
+            is BimProjectionOutcome.Failure -> throw AssertionError(
+                "La proyección debía ser válida: " + outcome.diagnostic.code + ": " + outcome.diagnostic.message
+            )
+        }
 
     private fun projectArea(document: BimDocument): Double =
         successfulProjection(document).wallRegions.sumOf { it.areaMm2 }

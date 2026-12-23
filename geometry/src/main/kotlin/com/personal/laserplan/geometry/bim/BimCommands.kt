@@ -45,7 +45,6 @@ sealed interface BimCommand {
  * ChangeSet confirmado. Undo y Redo aplican el comando inverso/directo como
  * una revisión nueva; nunca rebobinan ni reescriben el historial del documento.
  */
-/** Registro inmutable de una edición y su comando compensatorio. */
 class BimChangeSet(
     val sourceRevision: Long,
     val committedRevision: Long,
@@ -56,8 +55,7 @@ class BimChangeSet(
     val changedElementIds: List<String> = Collections.unmodifiableList(ArrayList(changedElementIds))
 }
 
-/** Resultado atómico de un comando. */
-/** Resultado de una edición validada, con el nuevo snapshot y sus diagnósticos. */
+/** Resultado atómico de una edición validada, con el nuevo snapshot y sus diagnósticos. */
 class BimCommandResult(
     val document: BimDocument,
     val changeSet: BimChangeSet,
@@ -209,7 +207,6 @@ object BimCommandProcessor {
         )
     }
 
-    /** Aplica Undo como una revisión compensatoria nueva. */
     /** Revierte un ChangeSet como una revisión compensatoria nueva. */
     fun undo(document: BimDocument, changeSet: BimChangeSet): BimCommandResult {
         if (document.revision != changeSet.committedRevision) {
@@ -218,7 +215,6 @@ object BimCommandProcessor {
         return execute(document, changeSet.inverseCommand, document.revision)
     }
 
-    /** Aplica Redo como una revisión nueva posterior al Undo. */
     /** Reaplica el comando original como una revisión compensatoria nueva. */
     fun redo(document: BimDocument, undoChangeSet: BimChangeSet): BimCommandResult {
         if (document.revision != undoChangeSet.committedRevision) {
@@ -256,7 +252,6 @@ object BimCommandProcessor {
  * Historial JVM mínimo y serializado para BIM-1. Limita la retención de cambios;
  * las operaciones deshacen/rehacen mediante comandos compensatorios.
  */
-/** Historial acotado de Undo/Redo basado en comandos compensatorios. */
 class BimCommandHistory(
     initialDocument: BimDocument,
     private val maxDepth: Int = 100
