@@ -4517,3 +4517,12 @@ Corpus v1 materializado: 20 fixtures; 14 oráculos matemáticos exactos y 6 veri
 G0.1 obliga a preservar procedencia numérica; por ello la migración nativa `laserplan-bim` v1→v2 es prerrequisito P1 obligatorio antes de BIM-3. No afecta al formato legacy `laserplan-plan`.
 
 **Estado:** BIM-3 NO INICIADA. Se detiene la revisión antes de implementar código, pruebas Kotlin o cambios de dependencias/configuración. Próxima entrega de implementación, cuando se autorice: P1 schema v2 y migración.
+
+
+## BIM-3 P1 — implementación en revisión (2026-12-23)
+
+PR #8 (`bim/3-native-v2-migration`) desarrolla el formato nativo `laserplan-bim` v2 y su migración explícita desde v1. La implementación añade metadatos numéricos tipados por `elementId + parameterId` al snapshot BIM y a los comandos transaccionales; el valor fuente efectivo continúa en el campo tipado de cada entidad. Cambiar un parámetro invalida su procedencia y Undo/Redo restaura el estado anterior.
+
+El codec escribe v2 y mantiene lectura estricta v1. Abrir v1 es de solo lectura; el guardado ordinario no migra silenciosamente. `migrateToV2` valida, crea backup con el original y reemplaza atómicamente. Los datos históricos reciben `MIGRATED_UNKNOWN`, sin inferir decimales, resolución ni exactitud. No existe migración desde `laserplan-plan`.
+
+**Estado de verificación:** PR abierta en borrador; GitHub Actions run #215 (51463493899) iniciado para el SHA de la rama. Resultado pendiente. No afirmar compilación ni tests hasta leer la conclusión y sus informes. Kernel geométrico BIM-3 aún no iniciado.
