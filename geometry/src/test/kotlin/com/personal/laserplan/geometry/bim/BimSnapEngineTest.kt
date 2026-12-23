@@ -7,7 +7,8 @@ import kotlin.test.assertNull
 class BimSnapEngineTest {
     private fun document(axes: List<Pair<BimPoint2, BimPoint2>>): BimDocument {
         val empty = BimDocument.empty()
-        val levelId = empty.levels().single().id
+        val level = empty.levels().single().copy(heightMm = 6_000.0)
+        val levelId = level.id
         val nodes = LinkedHashMap<Pair<Double, Double>, BimNode>()
         fun node(point: BimPoint2): BimNode = nodes.getOrPut(point.xMm to point.yMm) {
             BimNode(BimNodeId("n-${nodes.size}"), levelId, point)
@@ -15,13 +16,13 @@ class BimSnapEngineTest {
         val walls = axes.mapIndexed { index, axis ->
             BimWall(
                 BimWallId("w-$index"), node(axis.first).id, node(axis.second).id,
-                levelId, 0.0, 100.0, 2_700.0
+                levelId, index * 3_000.0, 100.0, 2_700.0
             )
         }
         return BimCommandProcessor.execute(
             empty,
-            BimCommand.Batch(nodes.values.map { BimCommand.PutNode(it) } +
-                walls.map { BimCommand.PutWall(it) })
+            BimCommand.Batch(listOf(BimCommand.PutLevel(level)) +
+                nodes.values.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
         ).document
     }
 
