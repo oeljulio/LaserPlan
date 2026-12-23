@@ -184,3 +184,7 @@ La política propuesta de VALID/DEGRADED/INVALID/STALE, fallback diagnóstico, o
 ### Reconciliación G0.1 — no bloquear BIM-3 por importación/BLE futura
 
 La entrada manual de BIM-3 se rige por el dominio aprobado: incremento habitual de 1 mm y valor explícito de 0,1 mm, sin redondeo geométrico silencioso. No se exige conservar texto literal ni ceros finales. La preservación tipada de valor/resolución de fuentes importadas o BLE se convierte en puerta previa a la primera implementación de esas vías, no en bloqueo artificial de BIM-3. Véase la reconciliación normativa en `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
+
+### Cobertura adicional de P2 — conectividad y división
+
+La especificación BIM-3 añade la necesidad de expresar T/cruz mediante nodos compartidos explícitos. El kernel debe definir SplitWall/ReverseWall y remapeo de huecos antes de implementar encuentros; no puede inferir nodos interiores por cruce XY. La partición por contribuyentes y las bandas Z límite están descritas como propuestas en `BIM_3_PARAMETRIC_DESIGN.md`, con nuevos casos W-015–W-018, T-013–T-016, Z-009–Z-011 y SRC-008/009. Deben ratificarse y materializarse.
