@@ -132,3 +132,7 @@ Las herramientas de creación, selección, modificación, medición, restriccion
 ## 9. Fuera de alcance de esta aclaración
 
 No inicia BIM-3, no implementa sólidos, vistas 3D, cotas, documentación, normativa, IFC ni exportación; no modifica Gradle, dependencias, módulos, formato nativo ni workflows. D1–D11 y la secuencia de fases se mantienen. Esta aclaración precisa D1/D10 y orienta el diseño técnico de las fases correspondientes.
+
+## Addendum — relación con BIM-3 y consultas espaciales
+
+BIM-3 proporciona geometría constructiva validada, proyecciones y consultas espaciales 3D deterministas (picking/snapping) sobre el mismo modelo BIM. Sus índices son derivados y versionados, no identidad ni fuente de verdad. La distinción entre proyección ortogonal, sección real y planta documental definida en este documento se mantiene; el renderer/estilos y la edición 3D de usuario pertenecen a BIM-4.
