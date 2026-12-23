@@ -870,3 +870,32 @@ G0.1–G0.5 ni autoriza implementación.
 - Esta especificación registra decisiones arquitectónicas y no autoriza por sí
   misma implementación de geometría de producción, cambios de Gradle,
   dependencias, módulos o workflows. BIM-0 continúa abierta.
+
+
+## 10. Cierre técnico ratificado (2026-12-23)
+
+El cierre vinculante de G0.1–G0.6 se registra en
+`docs/BIM_0_CLOSEOUT.md`. Sus decisiones técnicas y límites de evidencia
+prevalecen sobre los estados de trabajo históricos de §§2–9.
+
+- G0.1: sin rejilla fija global; overlay 2D con `OverlayNGRobust`, validación
+  posterior y rechazo/diagnóstico cuando se alteren invariantes; marcos locales
+  solo como optimización demostrada. No hay epsilon universal.
+- G0.2: bandas Z `[zᵢ,zᵢ₊₁)`, perfiles rectangulares por muro, unión física
+  única, huecos recortan solo la contribución del anfitrión y no desplazan
+  material de otros muros; ningún ajuste geométrico silencioso.
+- G0.3: conjunto exacto de contribuyentes separado de delimitación/frontera;
+  identidad de región derivada, determinista dentro de revisión/configuración.
+- G0.4: `VALID/DEGRADED/INVALID` por derivación/finalidad; estados de ciclo de
+  vida separados; precondiciones y derivaciones obligatorias por comando;
+  publicación atómica por revisión.
+- G0.5: corpus y niveles de evidencia definidos; pruebas test-only no certifican
+  el kernel productivo.
+- G0.6: fronteras modelo/geometría/persistencia/sesión/renderer ratificadas;
+  Filament queda para su puerta BIM-4.
+
+**BIM-0 queda cerrada como contratos, diseño y evidencia experimental.** No se
+declara implementado ni conforme el kernel geométrico BIM productivo. Esa
+conformidad es puerta de BIM-3 y debe probarse con el corpus. La integración
+vigente de los fixtures y el nuevo experimento de bandas está en PR #3;
+consultar `docs/BIM_0_CLOSEOUT.md` para evidencia, cifras y límites exactos.
