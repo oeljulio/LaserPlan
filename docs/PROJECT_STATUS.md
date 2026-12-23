@@ -4453,3 +4453,7 @@ La implementación actual sí aplica los límites de dominio aprobados (coordena
 ### Auditoría de comparación vertical D5 — 2026-12-23
 
 El validador actual compara exactamente con `Double` la base/coronación de muros frente al espacio al emitir `SPACE_WALL_VERTICAL_MISMATCH`. D5 hace el aviso no bloqueante, pero la tolerancia de comparación sigue pendiente. Se registra en la matriz paramétrica, matriz de comandos y diseño BIM-3; no se cambia código. Debe resolverse con G0.1 antes del kernel.
+
+### Política propuesta de fallos geométricos y fallback BIM-3 — 2026-12-23
+
+Se añadió al diseño BIM-3 una propuesta explícita para estados VALID/DEGRADED/INVALID/STALE, fallback de prismas individuales no unidos, exclusión de fallback de cantidades/BVH, huecos próximos a uniones, oclusión por muros no anfitriones e interfaces entre bandas. La matriz incluye O-012/O-013, Z-008 y T-009–T-012. Son propuestas pendientes de ratificación técnica, no comportamiento implementado ni decisión aprobada.
