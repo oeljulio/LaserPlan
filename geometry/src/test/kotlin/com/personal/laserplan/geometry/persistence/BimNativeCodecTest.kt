@@ -4,6 +4,10 @@ import com.personal.laserplan.geometry.bim.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 
 class BimNativeCodecTest {
     private fun completeDocument(): BimDocument {
@@ -95,8 +99,84 @@ class BimNativeCodecTest {
             BimNativeCodec.decode(encoded.replace("laserplan-bim", "laserplan-plan"))
         }
         assertFailsWith<BimNativeFormatException> {
-            BimNativeCodec.decode(encoded.replace("\"schemaVersion\":1", "\"schemaVersion\":2"))
+            BimNativeCodec.decode(encoded.replace("\"schemaVersion\":2", "\"schemaVersion\":99"))
         }
+    }
+
+    private fun legacyV1(document: BimDocument): String {
+        val encoded = BimNativeCodec.encode(document)
+        val payloadStart = encoded.indexOf("\"payload\":") + "\"payload\":".length
+        val integrityStart = encoded.lastIndexOf(",\"integrity\":")
+        var payload = encoded.substring(payloadStart, integrityStart)
+        payload = payload.replace(Regex(",\"parameterProvenance\":\\[.*?\\](?=})"), "")
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(payload.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return "{\"format\":\"laserplan-bim\",\"schemaVersion\":1,\"payload\":$payload,\"integrity\":\"$digest\"}"
+    }
+
+    @Test
+    fun v2RoundTripPreservesTypedNumericProvenance() {
+        val source = completeDocument()
+        val wall = source.walls().first()
+        val withProvenance = BimCommandProcessor.execute(
+            source,
+            BimCommand.PutParameterProvenance(
+                BimParameterProvenance(
+                    wall.id.value,
+                    BimNumericParameterIds.WALL_THICKNESS,
+                    BimNumericOrigin.MANUAL,
+                    "150.00",
+                    resolutionMm = 0.1,
+                    accuracyMm = 0.5
+                )
+            )
+        ).document
+        val encoded = BimNativeCodec.encode(withProvenance)
+        val decoded = BimNativeCodec.decode(encoded)
+        assertEquals(2, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(withProvenance.parameterProvenance(), decoded.parameterProvenance())
+        assertEquals(encoded, BimNativeCodec.encode(decoded))
+    }
+
+    @Test
+    fun changedSourceInvalidatesProvenanceAndUndoRestoresIt() {
+        val source = completeDocument()
+        val wall = source.walls().first()
+        val tagged = BimCommandProcessor.execute(
+            source,
+            BimCommand.PutParameterProvenance(
+                BimParameterProvenance(
+                    wall.id.value, BimNumericParameterIds.WALL_THICKNESS,
+                    BimNumericOrigin.MANUAL, "150.0"
+                )
+            )
+        ).document
+        val edit = BimCommandProcessor.execute(tagged, BimCommand.PutWall(wall.copy(thicknessMm = 175.0)))
+        assertTrue(edit.document.parameterProvenance().isEmpty())
+        val undone = BimCommandProcessor.undo(edit.document, edit.changeSet)
+        assertEquals(tagged.parameterProvenance(), undone.document.parameterProvenance())
+        assertEquals(150.0, undone.document.wall(wall.id)?.thicknessMm)
+    }
+
+    @Test
+    fun explicitV1MigrationPreservesValuesAndMarksProvenanceUnknown() {
+        val source = completeDocument()
+        val legacy = legacyV1(source)
+        val opened = BimNativeCodec.decode(legacy)
+        assertTrue(opened.parameterProvenance().isEmpty())
+        val migratedText = BimNativeCodec.migrateV1ToV2(legacy)
+        val migrated = BimNativeCodec.decode(migratedText)
+        assertEquals(2, BimNativeCodec.schemaVersionOf(migratedText))
+        assertEquals(source.id, migrated.id)
+        assertEquals(source.revision, migrated.revision)
+        assertEquals(source.walls(), migrated.walls())
+        assertFalse(migrated.parameterProvenance().isEmpty())
+        assertTrue(migrated.parameterProvenance().all {
+            it.origin == BimNumericOrigin.MIGRATED_UNKNOWN &&
+                it.sourceDecimal == null && it.resolutionMm == null && it.accuracyMm == null
+        })
+        assertEquals(migratedText, BimNativeCodec.migrateV1ToV2(legacy))
     }
 
     @Test
