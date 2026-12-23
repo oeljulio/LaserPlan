@@ -14,6 +14,20 @@ Funciones previstas:
 - Modelo BIM espacial 3D único como fuente de verdad, con vistas 2D y 3D editables sobre el mismo modelo (el entorno 3D se deriva del modelo geométrico compartido).
 - Hardware láser BLE propio como evolución futura.
 
+## Estado de fase BIM (2026-12-23)
+
+- **BIM-0 CERRADA**: contratos G0.1–G0.6, diseño y evidencia experimental
+  integrados en `main` por PR #3, squash
+  `9a75f35ee7cd75bc1ee12dc165e82ef4c9e59a82`. Ver
+  `docs/BIM_0_CLOSEOUT.md` y `docs/PROJECT_STATUS.md`.
+- El cierre BIM-0 es test-only/documental: **no significa que el kernel BIM
+  productivo ni la aplicación BIM completa estén implementados o conformes**.
+  No usar fixtures/harness como sustituto de pruebas del kernel real.
+- Siguiente secuencia: BIM-1 (núcleo espacial y formato nativo), BIM-2
+  (sesión/editor 2D sobre el modelo único), BIM-3 (geometría constructiva
+  productiva y demostración de conformidad contra el corpus). Filament se
+  evalúa en BIM-4, no bloquea el cierre BIM-0.
+
 ## Tecnología
 - Kotlin y Jetpack Compose.
 - Material 3.
