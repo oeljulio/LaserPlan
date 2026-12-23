@@ -132,6 +132,16 @@ Las pruebas experimentales BIM-0 de JTS son test-only. No se etiquetan como ejec
 | Q-007 | Permutación de entrada | Mismo conjunto y orden de candidatos con el mismo snapshot y configuración. |
 | Q-008 | Undo/Redo | Índice anterior no se restaura ciegamente; se regenera o valida contra nueva revisión. |
 
+### Proyecciones geométricas
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| P-001 | Proyección ortogonal de sólidos | Resultado 2D determinista desde geometría 3D, con referencias a IDs BIM/roles. |
+| P-002 | Sección real | Intersección con plano de corte produce contornos de corte; no se confunde con proyección ortogonal. |
+| P-003 | Planta documental | Respeta plano/rango de corte y reglas de vista; no se equipara automáticamente a cualquier proyección XY. |
+| P-004 | Cambio de plano/altura de corte | Solo invalida proyecciones/secciones dependientes; no altera modelo ni sólidos fuente. |
+| P-005 | Proyección sobre geometría inválida/degradada | Conserva estado/diagnóstico; no alimenta cantidades que exijan geometría VALID. |
+
 Los detalles de estructura BVH, heurística de partición, prioridades de empate y tolerancias siguen propuestas técnicas; deben justificarse con perfiles de consulta y corpus, sin añadir dependencias ni abstraer un kernel no aprobado.
 
 
