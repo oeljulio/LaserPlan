@@ -288,3 +288,7 @@ El catálogo de herramientas debe distinguir la captura geométrica de la creaci
 - Sin auto-conexión por proximidad, cruce visual o igualdad de coordenadas no aceptada.
 
 Esto es requisito funcional para poder crear encuentros T/cruz desde la herramienta de muro. La captura candidata no es una unión por sí misma; la operación BIM confirmada es la que divide y comparte topología.
+
+### Unir nodos coincidentes
+
+Añadir herramienta explícita de conexión de nodos para extremos coincidentes con IDs distintos. La operación selecciona nodos, exige mismo nivel y coordenadas iguales (o un movimiento explícito previo), permite elegir el ID superviviente y reescribe todas las referencias en una transacción. No fusionar por proximidad ni mover extremos silenciosamente. La validación rechaza ejes duplicados, muros degenerados y espacios/relaciones inválidos.
