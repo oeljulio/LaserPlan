@@ -1963,3 +1963,8 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 
 - Informes JUnit geometry descargados e inspeccionados: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. ZIP `LaserPlan-CI195-geometry-reports.zip`, SHA-256 `c697310ad69a7a1d15d31293cb61e2b4c1f3b7e1a2c6bbada717d024b77e7721`.
 - APK extraída del artefacto oficial `LaserPlan-debug`: 15.198.340 bytes; SHA-256 `37886a0a0f4df5630221d3e0033bc27b47a25de3a749eac8e39e830cd81d4522`. ZIP del artefacto: 14.447.292 bytes; SHA-256 `de0d1dfb5a9c91b5c3aa60b3c225ae2c0a457a3c8e65b6b3ccc2132b1c03d76f`.
+
+
+### Incidencia de cierre al abrir el teclado — revisión posterior a CI #195
+
+La PR #7 revierte dos diferencias de gestión de ventana respecto a la referencia funcional CI #185: elimina `android:windowSoftInputMode="adjustResize"` de `MainActivity` y retira `verticalScroll()` del contenedor interno de propiedades. Se conserva `safeDrawingPadding()` en la raíz y se mantienen los campos Longitud/Espesor y Altura Z en filas separadas para móviles. La prueba de configuración vuelve a exigir el modo soft-input predeterminado de la referencia. Esta reversión es una hipótesis de aislamiento basada en la comparación de revisiones; no demuestra por sí sola que el cierre del dispositivo esté resuelto. CI y aceptación en dispositivo pendientes.
