@@ -4495,3 +4495,7 @@ Además de dividir muros para T/cruz, dos extremos con coordenadas iguales pero 
 ### Auditoría de solape de huecos — 2026-12-23
 
 `BimDocumentValidator` detecta `OPENINGS_OVERLAP` solo con intervalos longitudinales y no considera alféizar/altura. Esto puede rechazar huecos separados verticalmente. Se propone definir solape por intersección de área positiva en el plano local del muro; los UNSET heredados requieren tratamiento conservador. Casos O-014–O-019 añadidos. No se modificó código; decisión pendiente D4/BIM-3.
+
+### Investigación oficial JTS 1.20.0 — 2026-12-23
+
+Se contrastaron OverlayNGRobust, OverlayNG, Polygonizer y STRtree en Javadoc oficial. OverlayNGRobust aplica estrategias de snapping automáticas como fallback; Polygonizer reporta errores si linework no está correctamente noded; STRtree es 2D y query-only. La documentación BIM-3 registra implicaciones y pruebas NUM-001–003/SRC-010/011/Q-015. No se añadió dependencia ni se cambió código.
