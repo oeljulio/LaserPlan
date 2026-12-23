@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.MainActivity
+import com.personal.laserplan.LegacyEditorActivity
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.presentation.EditorIntent
@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 class ProjectManagementUiTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<LegacyEditorActivity>()
 
     private val viewModel: EditorViewModel
         get() = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]

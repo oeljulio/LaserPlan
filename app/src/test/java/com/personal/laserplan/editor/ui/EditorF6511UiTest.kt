@@ -17,7 +17,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.MainActivity
+import com.personal.laserplan.LegacyEditorActivity
 import com.personal.laserplan.R
 import com.personal.laserplan.editor.EditorMode
 import com.personal.laserplan.editor.presentation.EditorIntent
@@ -53,7 +53,7 @@ import org.robolectric.annotation.GraphicsMode
 class EditorF6511UiTest {
 
     @get:Rule
-    val composeRule = createAndroidComposeRule<MainActivity>()
+    val composeRule = createAndroidComposeRule<LegacyEditorActivity>()
 
     private val viewModel: EditorViewModel
         get() = ViewModelProvider(composeRule.activity)[EditorViewModel::class.java]
