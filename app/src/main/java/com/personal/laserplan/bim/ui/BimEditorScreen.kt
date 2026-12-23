@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +73,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     val state = viewModel.state
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx().toDouble() }
+    val latestState = rememberUpdatedState(state)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val primaryColor = MaterialTheme.colorScheme.primary
 
@@ -125,15 +127,18 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     .onSizeChanged { canvasSize = it }
                     .pointerInput(state.activeTool, state.document.revision, state.activeLevelId) {
                         detectTapGestures { offset ->
+                            val currentState = latestState.value
                             val width = size.width.toDouble()
                             val height = size.height.toDouble()
-                            val point = state.viewport.screenToModel(
+                            val point = currentState.viewport.screenToModel(
                                 offset.x.toDouble(), offset.y.toDouble(), width, height
                             )
-                            val snappedNode = state.document.nodes()
-                                .filter { it.levelId == state.activeLevelId }
+                            val hitToleranceMm = (snapTolerancePx /
+                                currentState.viewport.scaleFor(width, height)).coerceIn(1.0, 1000.0)
+                            val snappedNode = currentState.document.nodes()
+                                .filter { it.levelId == currentState.activeLevelId }
                                 .map { node ->
-                                    val screen = state.viewport.modelToScreen(node.position, width, height)
+                                    val screen = currentState.viewport.modelToScreen(node.position, width, height)
                                     val distance = hypot(
                                         screen.xPx - offset.x.toDouble(),
                                         screen.yPx - offset.y.toDouble()
@@ -143,7 +148,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                                 .filter { it.second <= snapTolerancePx }
                                 .minByOrNull { it.second }
                                 ?.first
-                            viewModel.onCanvasTap(point, snappedNode?.id)
+                            viewModel.onCanvasTap(point, snappedNode?.id, hitToleranceMm)
                         }
                     }
                     .pointerInput(Unit) {

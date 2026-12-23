@@ -124,10 +124,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
      * Recibe un punto convertido desde el viewport. nodeId solo se informa
      * cuando el usuario ha tocado explícitamente un nodo existente.
      */
-    fun onCanvasTap(point: BimPoint2, nodeId: BimNodeId? = null) {
+    fun onCanvasTap(
+        point: BimPoint2,
+        nodeId: BimNodeId? = null,
+        hitToleranceMm: Double = 250.0
+    ) {
         if (state.storageError != null) return
         if (state.activeTool == BimEditorTool.SELECT) {
-            selectWallAt(point)
+            selectWallAt(point, hitToleranceMm)
             return
         }
         val start = state.pendingWallStart
@@ -246,7 +250,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         )
     }
 
-    private fun selectWallAt(point: BimPoint2) {
+    private fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
         val candidate = state.document.walls()
             .filter { it.levelId == state.activeLevelId }
             .mapNotNull { wall ->
@@ -255,7 +259,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 val distance = distanceToSegment(point, start, end)
                 wall to distance
             }
-            .filter { (wall, distance) -> distance <= max(250.0, wall.thicknessMm / 2.0 + 100.0) }
+            .filter { (wall, distance) -> distance <= wall.thicknessMm / 2.0 + hitToleranceMm }
             .minByOrNull { it.second }
             ?.first
         selectWall(candidate?.id)
