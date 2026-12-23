@@ -83,4 +83,35 @@ class BimSnapEngineTest {
         )
         assertEquals(snap.point, result.point)
     }
+
+    @Test fun perpendicularCaptureUsesTheActiveWallSegment() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val context = BimSnapContext(
+            enabledKinds = setOf(BimSnapKind.PERPENDICULAR),
+            referencePoint = BimPoint2(300.0, 500.0)
+        )
+        val result = BimSnapEngine.snap(doc, doc.levels().single().id, BimPoint2(303.0, 2.0), 20.0, context)
+        assertEquals(BimSnapKind.PERPENDICULAR, result.candidate?.kind)
+        assertEquals(BimPoint2(300.0, 0.0), result.point)
+    }
+
+    @Test fun gridIsOnlyUsedWhenExplicitlyEnabled() {
+        val doc = BimDocument.empty()
+        val level = doc.levels().single().id
+        val cursor = BimPoint2(123.0, 456.0)
+        val off = BimSnapEngine.snap(doc, level, cursor, 10.0)
+        assertNull(off.candidate)
+        val on = BimSnapEngine.snap(
+            doc, level, cursor, 10.0,
+            BimSnapContext(enabledKinds = emptySet(), gridEnabled = true, gridMm = 100.0)
+        )
+        assertEquals(BimSnapKind.GRID, on.candidate?.kind)
+        assertEquals(BimPoint2(100.0, 500.0), on.point)
+    }
+
+    @Test fun fixedLengthPreservesResolvedDirection() {
+        val point = BimAngularConstraint.withLength(BimPoint2(0.0, 0.0), BimPoint2(3.0, 4.0), 1_000.0)
+        assertEquals(600.0, point.xMm, 1e-9)
+        assertEquals(800.0, point.yMm, 1e-9)
+    }
 }
