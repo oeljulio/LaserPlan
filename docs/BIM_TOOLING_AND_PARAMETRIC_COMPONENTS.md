@@ -292,3 +292,7 @@ Esto es requisito funcional para poder crear encuentros T/cruz desde la herramie
 ### Unir nodos coincidentes
 
 Añadir herramienta explícita de conexión de nodos para extremos coincidentes con IDs distintos. La operación selecciona nodos, exige mismo nivel y coordenadas iguales (o un movimiento explícito previo), permite elegir el ID superviviente y reescribe todas las referencias en una transacción. No fusionar por proximidad ni mover extremos silenciosamente. La validación rechaza ejes duplicados, muros degenerados y espacios/relaciones inválidos.
+
+## Contrato definitivo de conexión de muro desde el editor
+
+La conexión a puntos interiores de eje e intersecciones se concreta en `BIM_3_CONTRACTS_RESOLVED.md` §3–§4. El snap es un candidato temporal ligado a revisión y referencias semánticas; su radio de pantalla no es tolerancia geométrica. Confirmar compone SplitWall(s) y CreateWall en una única transacción. No hay división ni conectividad por proximidad sin aceptar explícitamente el candidato.
