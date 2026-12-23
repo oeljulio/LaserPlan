@@ -215,3 +215,61 @@ Los estados G0.4 se modelan en dos ejes: ciclo de vida/actualidad (NOT_REQUESTED
 La auditoría del comando confirma la distinción de D4: una ventana nueva requiere `Defined`; una ventana preexistente puede conservar `Unset` al cargar/reemplazar datos antiguos. El validador del documento lo conserva como warning `OPENING_SILL_UNSET`, y el codec v1 puede serializarlo. No tratar UNSET como una vía normal de creación nueva ni como error que obligue a eliminar el elemento heredado.
 
 Para derivación: UNSET no aporta cotas Z ni corte. La entidad y símbolo 2D permanecen. La geometría del anfitrión sin ese corte no es una representación física completa para cantidades; su resultado de derivación debe ser DEGRADED para la finalidad de cantidades, aunque pueda ofrecerse una representación diagnóstica. No propagar un estado global al elemento BIM ni degradar muros no relacionados. La política de estado pertenece al resultado/alcance derivado y su finalidad.
+
+## Addendum — propuesta algorítmica de topología, bandas y procedencia (pendiente de ratificación)
+
+Esta propuesta concreta los contratos sin fijar todavía tolerancias numéricas ni una implementación JTS específica.
+
+### A. Componentes topológicos
+
+1. Construir el grafo de muros usando exclusivamente `startNodeId`/`endNodeId`; una arista representa un `BimWallId` y los nodos compartidos definen conectividad.
+2. Formar componentes conexos por IDs. No agrupar por proximidad, intersección XY ni igualdad de coordenadas.
+3. Un encuentro T o cruz sobre el interior de un muro recto requiere que ese muro esté dividido en segmentos que referencien el nodo de encuentro. Un segmento recto no contiene nodos topológicos interiores.
+4. Si perfiles de componentes topológicamente desconectados se solapan en XY/Z, no unirlos como un encuentro. Emitir diagnóstico de conflicto geométrico no conectado; las cantidades físicas agregadas no pueden declararse VALID mientras el solape no se resuelva. Las cantidades por elemento deben identificarse como brutas y no sumarse como volumen físico neto.
+
+### B. Operaciones topológicas mínimas para T/cruz
+
+El kernel necesita que el modelo pueda expresar la división semántica que exige el grafo. Se recomienda incorporar al contrato de comandos geométricos (aunque la UI pueda llegar en una entrega posterior):
+
+- `SplitWall` en un nodo existente o punto explícito del eje; el punto debe estar dentro del segmento y ambos segmentos resultantes respetan el mínimo de longitud del dominio.
+- Conservar el ID original para el tramo desde el start original hasta el nodo de división; el segundo tramo recibe un ID nuevo explícito. Ambos heredan nivel, base, espesor y altura.
+- Remapear huecos por intervalo completo: si `offset + width <= splitDistance`, permanecen en el tramo original; si `offset >= splitDistance`, pasan al segundo con `offset' = offset - splitDistance`; si atraviesan la división, rechazar la operación. No dividir ni desplazar huecos automáticamente.
+- `ReverseWall` conserva el ID, intercambia start/end y transforma cada offset mediante `offset' = wallLength - (offset + width)`. El valor sill/altura no cambia.
+- El ChangeSet registra IDs creados/eliminados y correspondencias; Undo/Redo restaura IDs, anfitriones y offsets exactos.
+- No se permite eliminar un nodo de grado superior a los segmentos que se están modificando ni fusionar a través de una rama T/cruz.
+
+La fusión de segmentos se deja fuera del kernel BIM-3 mínimo salvo necesidad demostrada; si se añade, solo puede fusionar segmentos contiguos compatibles sin ramas y con remapeo explícito de huecos.
+
+### C. Partición por bandas Z
+
+1. Obtener cotas críticas finitas de bases/coronaciones de muros y límites verticales de huecos definidos, usando fórmulas D4 y un orden de cálculo único.
+2. Ordenar las cotas y colapsar solo valores Double exactamente iguales. No aplicar epsilon global ni rejilla semántica para fusionar cotas.
+3. Formar intervalos positivos consecutivos. Clasificar elementos por un punto interior de cada intervalo; las bandas se tratan como semiabiertas para clasificación, mientras las celdas sólidas resultantes conservan caras de cierre compartidas.
+4. Un muro está activo si el punto interior cae estrictamente dentro de su rango Z; un hueco definido recorta su anfitrión en las bandas estrictamente interiores a su rango vertical. Los límites exactos no crean volumen.
+5. Una banda positiva menor de 1 mm queda fuera del objetivo de rasgo mínimo G0.1: no se colapsa ni redondea silenciosamente; produce resultado DEGRADED/INVALID según pueda conservarse fielmente y según finalidad.
+6. Si dos cotas distintas no admiten un punto interior representable en Double, la banda no se declara válida; se emite diagnóstico numérico.
+
+La política de bandas semiabiertas y el tratamiento de bandas submilimétricas deben ratificarse contra los casos Z del corpus; no son una tolerancia geométrica aprobada.
+
+### D. Procedencia por celdas de contribución
+
+La unión física por sí sola pierde la atribución por muro. Se propone una partición XY por conjuntos constantes de contribuyentes:
+
+- Primero construir la contribución efectiva de cada muro en la banda, restando únicamente los huecos definidos de ese anfitrión.
+- Dividir la unión en celdas cuyas regiones interiores tengan exactamente el mismo conjunto ordenado de `wallId`.
+- Una vía candidata es construir el arreglo de límites/nodos de los perfiles con operaciones robustas 2D y clasificar cada cara interior contra los perfiles efectivos; otra es una partición incremental por intersección/diferencia en orden estable de wallId. Elegir entre ambas con el corpus y perfil de rendimiento, no por intuición.
+- Agrupar celdas disjuntas con igual conjunto de contribuyentes solo si la estructura conserva su separación y límites.
+- El sólido físico se construye a partir de la unión de las celdas, sin contar dos veces su interior. Las fronteras entre celdas con distinta procedencia no se convierten en caras exteriores del sólido.
+- Un hueco recorta la contribución anfitriona antes de la unión. Si otro muro ocupa esa zona, su contribución permanece y se informa oclusión parcial/total; no se ejecuta una sustracción global.
+- Las referencias de región/celda son derivadas, ligadas a revisión/banda/algoritmo; nunca sustituyen IDs BIM ni se persisten como autoridad. No se exige identidad de región entre revisiones distintas.
+
+### E. Consecuencia para cantidades
+
+- Volumen físico del conjunto conectado: medir la unión una sola vez.
+- Volumen atribuido por contribuyente: no repartir arbitrariamente una zona solapada entre muros; informar conjuntos de contribuyentes o cantidades brutas separadas según contrato.
+- Componentes desconectados que se solapan: conflicto, no unión topológica. El total físico agregado se degrada hasta resolver el conflicto.
+- Cualquier pérdida de atribución, celda solapada, cara interna expuesta o volumen doble invalida la salida para cantidades.
+
+### F. Pruebas que deben materializarse
+
+T-013 splitWall conserva huecos antes/después/atravesando el corte; T-014 reverseWall preserva ubicación física de huecos; T-015 Undo/Redo de split/reverse conserva IDs y offsets; W-015 T con muro principal no dividido no se conecta por cruce XY; W-016 T/cross después de split explícito se conecta; W-017 dos componentes desconectados con solape físico generan conflicto sin unión; Z-009 bandas menores de 1 mm no se colapsan; Z-010 cotas exactamente iguales se deduplican; Z-011 cotas distintas no representables generan diagnóstico; SRC-008 dos celdas con conjuntos de contribuyentes distintos no se fusionan semánticamente.
