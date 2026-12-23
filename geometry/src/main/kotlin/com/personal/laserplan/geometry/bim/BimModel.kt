@@ -447,6 +447,35 @@ object BimDocumentValidator {
         val walls = document.wallStore
         val openings = document.openingStore
 
+        val numericSources = BimNumericParameterIds.sourceValues(document)
+        for ((key, provenance) in document.parameterProvenanceStore.entries.sortedWith(
+            compareBy<Map.Entry<Pair<String, String>, BimParameterProvenance>>(
+                { it.key.first }, { it.key.second }
+            )
+        )) {
+            val sourceValue = numericSources[key]
+            if (sourceValue == null) {
+                error("PARAMETER_PROVENANCE_TARGET_MISSING",
+                    "La procedencia numérica no referencia un parámetro fuente existente.",
+                    provenance.elementId, provenance.parameterId)
+                continue
+            }
+            if (key.first != provenance.elementId || key.second != provenance.parameterId) {
+                error("PARAMETER_PROVENANCE_KEY_MISMATCH",
+                    "La clave de procedencia no coincide con su identidad.",
+                    provenance.elementId, provenance.parameterId)
+            }
+            val sourceDecimal = provenance.sourceDecimal
+            if (sourceDecimal != null) {
+                val parsed = try { java.math.BigDecimal(sourceDecimal).toDouble() } catch (_: Exception) { Double.NaN }
+                if (!parsed.isFinite() || parsed != sourceValue) {
+                    error("PARAMETER_PROVENANCE_VALUE_MISMATCH",
+                        "El decimal de origen no representa el valor fuente BIM vigente.",
+                        provenance.elementId, provenance.parameterId)
+                }
+            }
+        }
+
         for (level in levels.values.sortedBy { it.id.value }) {
             if (level.elevationMm !in BimDomainLimits.MIN_Z_MM..BimDomainLimits.MAX_Z_MM) {
                 error("LEVEL_ELEVATION_OUT_OF_RANGE", "La elevación del nivel excede el dominio Z.", level.id.value)
