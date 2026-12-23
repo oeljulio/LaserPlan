@@ -170,3 +170,7 @@ Cada salida conserva revisión de origen, ámbito, finalidad, versión de algori
 ## Addendum — requisito G0.1 de procedencia numérica
 
 El kernel puede operar sobre `Double` en mm, pero el flujo completo no debe declarar cumplido G0.1 mientras no se resuelva la conservación de representación decimal, resolución y procedencia de los valores fuente. La auditoría es `BIM_NUMERIC_PROVENANCE_AUDIT.md`. Si BIM-3 incorpora o edita valores cuya fuente aporta esos metadatos, deben viajar con el comando, el historial y la persistencia; no se pueden reconstruir desde `Double`.
+
+## Addendum — tolerancia de diagnóstico vertical D5
+
+El código actual emite `SPACE_WALL_VERTICAL_MISMATCH` comparando exactamente las cotas `Double`. D5 define la naturaleza no bloqueante del diagnóstico, pero su tolerancia concreta está pendiente. BIM-3 no debe copiar esa igualdad como criterio geométrico sin justificarla; debe definir y probar una comparación vertical tipada conforme a G0.1, sin epsilon universal.
