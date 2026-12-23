@@ -240,3 +240,14 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-025 | JoinNodes produce eje duplicado o muro degenerado | Rechazo atómico y diagnóstico estable. |
 | T-026 | JoinNodes afecta límites de varios espacios | Todos conservan el anillo válido y el mismo ID compartido; Undo/Redo restaura referencias exactas. |
 | T-027 | Snap ambiguo a nodos coincidentes con IDs distintos | Preview muestra conflicto; no elige ni une nodos sin confirmación. |
+
+## Addendum — integridad de anfitrión y orientación de muro
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| T-028 | PutWall sustituye muro existente intercambiando start/end | Rechazo del upsert genérico; se exige ReverseWall explícito. |
+| T-029 | ReverseWall con varios huecos | Cada offset se transforma con L-(offset+width); coordenadas físicas, IDs y anfitrión se conservan. |
+| T-030 | PutWall cambia startNodeId/endNodeId de muro existente | Rechazo; usar SplitWall/JoinNodes u operación topológica tipada. |
+| T-031 | PutWall cambia nivel de muro existente | Rechazo salvo operación explícita de reasignación que migre nodos y dependencias en un lote. |
+| T-032 | RehostOpening explícito | Requiere muro destino y ubicación destino explícitos; no se infiere ni se transforma silenciosamente. |
+| T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
