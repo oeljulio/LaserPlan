@@ -4353,3 +4353,11 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 
 - Informes JUnit geometry descargados e inspeccionados: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. ZIP `LaserPlan-CI195-geometry-reports.zip`, SHA-256 `c697310ad69a7a1d15d31293cb61e2b4c1f3b7e1a2c6bbada717d024b77e7721`.
 - APK extraída del artefacto oficial `LaserPlan-debug`: 15.198.340 bytes; SHA-256 `37886a0a0f4df5630221d3e0033bc27b47a25de3a749eac8e39e830cd81d4522`. ZIP del artefacto: 14.447.292 bytes; SHA-256 `de0d1dfb5a9c91b5c3aa60b3c225ae2c0a457a3c8e65b6b3ccc2132b1c03d76f`.
+
+
+## Revisión de regresión teclado — PR #7 (2026-12-23)
+
+- Ante el cierre persistente al abrir el teclado, se comparó la implementación de la PR #7 con CI #185, referencia que el usuario confirma funcional.
+- Se revirtieron en la rama `fix/mobile-bim-toolbar` dos diferencias relacionadas con ventana/panel: `adjustResize` en `MainActivity` y `verticalScroll()` en el contenedor interno de propiedades. Se conserva la distribución de campos en dos filas y la reorganización de herramientas móviles.
+- Se actualizó el test Compose para verificar que la actividad mantiene el modo soft-input predeterminado de la referencia #185.
+- **No es una causa raíz demostrada:** el cambio aísla las diferencias más directamente asociadas al ciclo de insets/IME sin logcat del dispositivo. Pendientes CI sobre el nuevo HEAD y nueva prueba de aceptación física. PR #7 abierta; `main` sin cambios.
