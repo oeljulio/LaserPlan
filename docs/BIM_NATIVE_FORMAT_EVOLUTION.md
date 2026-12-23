@@ -134,3 +134,11 @@ La propuesta de organización se corrigió tras la revisión de `BIM_NATIVE_FORM
 ## Metadatos de origen numérico
 
 El codec v1 no conserva metadatos de valor/representación de origen cuando sean necesarios, resolución ni procedencia de los parámetros. Si el contrato G0.1 exige persistirlos, deben añadirse en una versión futura mediante migración explícita desde v1, preservando los valores existentes y dejando la procedencia histórica como desconocida. No inferirla ni cambiar v1. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
+
+## Decisión de alcance P1 — metadatos numéricos G0.1
+
+La evolución del formato nativo v1→v2 se convierte en prerrequisito obligatorio antes de BIM-3 para conservar el valor decimal de origen, procedencia y resolución/exactitud cuando la fuente las suministre.
+
+La v2 añadirá registros tipados de procedencia ligados a `elementId + parameterId`; el valor fuente canónico seguirá en el campo tipado de la entidad y no se duplicará en un almacén genérico. La migración v1→v2 conserva los Double existentes y marca origen/resolución/exactitud como desconocidos; no infiere metadatos. La migración legacy `laserplan-plan` continúa excluida.
+
+El contrato vinculante de esta revisión está en `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
