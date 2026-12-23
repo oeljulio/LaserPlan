@@ -70,3 +70,8 @@ Los comandos actuales son Put/Remove/Batch; el validador semántico del document
 ## Addendum — precisión de diagnósticos D5
 
 El validador actual compara las bases/coronaciones de muro y espacio con igualdad exacta de `Double` al emitir `SPACE_WALL_VERTICAL_MISMATCH`. D5 aprueba que el diagnóstico sea no bloqueante, pero no fija tolerancia. La política de comparación (exacta o tolerancia vertical específica) debe resolverse con G0.1 antes de implementar el evaluador/kernel; no usar epsilon universal.
+
+
+## Addendum — ventana UNSET: comando nuevo frente a dato heredado
+
+El comando actual rechaza una ventana nueva con alféizar UNSET, pero permite conservar/reemplazar una ventana preexistente con UNSET; el validador emite warning y el codec v1 representa el estado. Por tanto, la fila de edición de hueco debe distinguir creación nueva (Defined obligatorio) de compatibilidad de datos existentes (preservar UNSET, sin corte 3D y con derivación de cantidades DEGRADED). No normalizar ni inventar el alféizar.
