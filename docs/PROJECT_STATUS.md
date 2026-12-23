@@ -4507,3 +4507,13 @@ Creado `BIM_3_ENTRY_REVIEW.md` como resumen normativo de hallazgos de código, c
 ### Auditoría de cuerpos derivados — 2026-12-23
 
 Se completó la propuesta de salida analítica con invariantes de orientación de caras, aristas manifold, anillos interiores, cuerpos conectados por cara y eliminación de interfaces entre bandas. Casos SOL-001–SOL-008 añadidos. No se implementó geometría ni malla.
+
+### Resolución de contratos BIM-3 — 2026-12-23
+
+Los seis bloques de diseño pendientes quedan resueltos documentalmente en `docs/BIM_3_CONTRACTS_RESOLVED.md`: matriz comando-derivación, operaciones topológicas y conexión del editor, solape/UNSET/oclusión de huecos, bandas Z/interfaces/fallback, precisión/tolerancias y corpus independiente.
+
+Corpus v1 materializado: 20 fixtures; 14 oráculos matemáticos exactos y 6 verificaciones contractuales. No se ejecutó JTS ni código productivo; no afirmar conformidad del kernel. La política no adopta rejilla fija ni epsilon universal; D5 usa 0,0001 mm solo como warning. Los umbrales métricos de overlay quedan pendientes de calibración en ejecución futura.
+
+G0.1 obliga a preservar procedencia numérica; por ello la migración nativa `laserplan-bim` v1→v2 es prerrequisito P1 obligatorio antes de BIM-3. No afecta al formato legacy `laserplan-plan`.
+
+**Estado:** BIM-3 NO INICIADA. Se detiene la revisión antes de implementar código, pruebas Kotlin o cambios de dependencias/configuración. Próxima entrega de implementación, cuando se autorice: P1 schema v2 y migración.
