@@ -83,3 +83,7 @@ Cada incremento tendrá límites y criterios de aceptación propios. No crear m�
 - No se ha modificado código, dependencias, configuración, workflows ni pruebas en esta revisión.
 - Las publicaciones documentales usan [skip ci]; no equivalen a CI ni aceptación de código.
 - No se inicia implementación hasta que las decisiones fundamentales pendientes estén ratificadas.
+
+### Salida geométrica — invariantes adicionales
+
+Antes de implementar deben ratificarse las invariantes de caras analíticas, cuerpos cerrados, orientación exterior, anillos interiores, conectividad por cara y ausencia de T-junctions/caras duplicadas. La matriz SOL-001–SOL-008 cubre estos casos. La teselación continúa en BIM-4.
