@@ -94,14 +94,11 @@ object BimSnapEngine {
 
         document.nodes().asSequence()
             .filter { it.levelId == levelId }
-            .sortedBy { it.id.value }
             .forEach { node ->
                 consider(node.position, BimSnapKind.NODE, NODE_PRIORITY, listOf(node.id.value))
             }
 
-        val walls = document.walls()
-            .filter { it.levelId == levelId }
-            .sortedBy { it.id.value }
+        val walls = document.walls().filter { it.levelId == levelId }
         val nearWalls = ArrayList<WallAxis>()
         for (wall in walls) {
             val start = document.node(wall.startNodeId)?.position ?: continue
