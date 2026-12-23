@@ -119,3 +119,7 @@ No modificar el esquema v1 hasta que estos puntos estén resueltos, documentados
 ## Aclaración de compatibilidad con D3
 
 La migración descrita aquí es exclusivamente una evolución entre versiones del formato nativo `laserplan-bim` (por ejemplo, v1 a una futura versión), no una cadena de migración desde el formato legacy `laserplan-plan`. La exclusión legacy de D3 permanece intacta. El codec actual v1 persiste las entidades y campos tipados existentes; no incluye aún metamodelo genérico, definiciones D7, tipos ni restricciones persistentes. La auditoría y recomendaciones están en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`.
+
+## Relación con la matriz de parámetros y D7
+
+La matriz de campos fuente/derivados de objetos nativos se define en `BIM_NATIVE_PARAMETER_MATRIX.md`. La persistencia futura deberá almacenar los valores fuente tipados y las referencias/versiones necesarias, no copiar parámetros calculados ni relaciones ya representadas por campos nativos. Las definiciones D7 y su cierre transitivo versionado se integran conforme a `BIM_D7_NATIVE_INTEGRATION.md`; no se confunden con los objetos nativos.
