@@ -1,0 +1,409 @@
+package com.personal.laserplan.geometry.persistence
+
+import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimDocumentId
+import com.personal.laserplan.geometry.bim.BimLevel
+import com.personal.laserplan.geometry.bim.BimLevelId
+import com.personal.laserplan.geometry.bim.BimNode
+import com.personal.laserplan.geometry.bim.BimNodeId
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimWall
+import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.BimOpening
+import com.personal.laserplan.geometry.bim.BimOpeningId
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimSillHeight
+import com.personal.laserplan.geometry.bim.BimSpace
+import com.personal.laserplan.geometry.bim.BimSpaceId
+import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
+import com.personal.laserplan.geometry.bim.BimDocumentationId
+import com.personal.laserplan.geometry.bim.BimDocumentationItem
+import com.personal.laserplan.geometry.bim.BimDraftingId
+import com.personal.laserplan.geometry.bim.BimDraftingItem
+import com.personal.laserplan.geometry.bim.BimDraftingLine
+import com.personal.laserplan.geometry.bim.BimDraftingPolyline
+import com.personal.laserplan.geometry.bim.BimDraftingCircle
+import com.personal.laserplan.geometry.bim.BimDraftingPoint
+import com.personal.laserplan.geometry.bim.BimDraftingRectangle
+import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimModelException
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+
+/** Error fail-closed del formato nativo BIM. */
+class BimNativeFormatException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
+
+/**
+ * Codec determinista del formato nativo laserplan-bim v1.
+ *
+ * Persiste entidades, parámetros, relaciones e identidades. Nunca serializa
+ * escenas, huellas, sólidos, mallas ni otras geometrías derivadas.
+ * No acepta ni migra el formato legacy laserplan-plan.
+ */
+object BimNativeCodec {
+    const val FORMAT_ID = "laserplan-bim"
+    const val SCHEMA_VERSION = 1
+
+    /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
+    fun encode(document: BimDocument): String {
+        val payload = linkedMapOf<String, Any?>(
+            "documentId" to document.id.value,
+            "name" to document.name,
+            "revision" to document.revision,
+            "levels" to document.levels().sortedBy { it.id.value }.map {
+                linkedMapOf<String, Any?>(
+                    "id" to it.id.value,
+                    "name" to it.name,
+                    "elevationMm" to it.elevationMm,
+                    "heightMm" to it.heightMm
+                )
+            },
+            "nodes" to document.nodes().sortedBy { it.id.value }.map {
+                linkedMapOf<String, Any?>(
+                    "id" to it.id.value,
+                    "levelId" to it.levelId.value,
+                    "xMm" to it.position.xMm,
+                    "yMm" to it.position.yMm
+                )
+            },
+            "walls" to document.walls().sortedBy { it.id.value }.map {
+                linkedMapOf<String, Any?>(
+                    "id" to it.id.value,
+                    "startNodeId" to it.startNodeId.value,
+                    "endNodeId" to it.endNodeId.value,
+                    "levelId" to it.levelId.value,
+                    "baseOffsetMm" to it.baseOffsetMm,
+                    "thicknessMm" to it.thicknessMm,
+                    "heightMm" to it.heightMm
+                )
+            },
+            "openings" to document.openings().sortedBy { it.id.value }.map {
+                val sill = when (val value = it.sillHeightMm) {
+                    BimSillHeight.Unset -> mapOf("kind" to "unset")
+                    is BimSillHeight.Defined -> mapOf("kind" to "defined", "valueMm" to value.valueMm)
+                }
+                linkedMapOf<String, Any?>(
+                    "id" to it.id.value,
+                    "hostWallId" to it.hostWallId.value,
+                    "type" to it.type.name,
+                    "offsetFromStartMm" to it.offsetFromStartMm,
+                    "widthMm" to it.widthMm,
+                    "sillHeight" to sill,
+                    "heightMm" to it.heightMm
+                )
+            },
+            "spaces" to document.spaces().sortedBy { it.id.value }.map {
+                val extent = when (val value = it.verticalExtent) {
+                    BimSpaceVerticalExtent.LevelHeight -> mapOf("kind" to "level-height")
+                    is BimSpaceVerticalExtent.Unconnected -> mapOf("kind" to "unconnected", "heightMm" to value.heightMm)
+                }
+                linkedMapOf<String, Any?>(
+                    "id" to it.id.value,
+                    "name" to it.name,
+                    "levelId" to it.levelId.value,
+                    "boundaryNodeIds" to it.boundaryNodeIds.map { id -> id.value },
+                    "boundaryWallIds" to it.boundaryWallIds.map { id -> id.value },
+                    "verticalExtent" to extent
+                )
+            },
+            "documentation" to document.documentation().sortedBy { it.id.value }.map {
+                linkedMapOf<String, Any?>(
+                    "id" to it.id.value,
+                    "levelId" to it.levelId.value,
+                    "xMm" to it.anchor.xMm,
+                    "yMm" to it.anchor.yMm,
+                    "text" to it.text,
+                    "textHeightMm" to it.textHeightMm
+                )
+            },
+            "drafting" to document.draftingItems().sortedBy { it.id.value }.map { item ->
+                when (item) {
+                    is BimDraftingLine -> linkedMapOf<String, Any?>(
+                        "kind" to "line", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "startXmm" to item.start.xMm, "startYmm" to item.start.yMm,
+                        "endXmm" to item.end.xMm, "endYmm" to item.end.yMm
+                    )
+                    is BimDraftingPolyline -> linkedMapOf<String, Any?>(
+                        "kind" to "polyline", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "points" to item.points.map { point -> listOf(point.xMm, point.yMm) }
+                    )
+                    is BimDraftingCircle -> linkedMapOf<String, Any?>(
+                        "kind" to "circle", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "centerXmm" to item.center.xMm, "centerYmm" to item.center.yMm,
+                        "radiusMm" to item.radiusMm
+                    )
+                    is BimDraftingPoint -> linkedMapOf<String, Any?>(
+                        "kind" to "point", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "xMm" to item.position.xMm, "yMm" to item.position.yMm
+                    )
+                    is BimDraftingRectangle -> linkedMapOf<String, Any?>(
+                        "kind" to "rectangle", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "xMm" to item.origin.xMm, "yMm" to item.origin.yMm,
+                        "widthMm" to item.widthMm, "heightMm" to item.heightMm
+                    )
+                    is BimDraftingText -> linkedMapOf<String, Any?>(
+                        "kind" to "text", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "xMm" to item.anchor.xMm, "yMm" to item.anchor.yMm,
+                        "text" to item.text, "heightMm" to item.heightMm
+                    )
+                }
+            }
+        )
+        val canonicalPayload = JsonWriter().write(payload)
+        val root = linkedMapOf<String, Any?>(
+            "format" to FORMAT_ID,
+            "schemaVersion" to SCHEMA_VERSION,
+            "payload" to payload,
+            "integrity" to sha256(canonicalPayload)
+        )
+        return JsonWriter().write(root)
+    }
+
+    /** Decodifica solo laserplan-bim v1; rechaza formato, esquema, campos o integridad no válidos. */
+    fun decode(text: String): BimDocument {
+        try {
+            if (text.isBlank()) throw BimNativeFormatException("El documento nativo está vacío.")
+            val root = objectValue(JsonParser(JsonLexer(text).tokenize()).parse(), "raíz")
+            exactKeys(root, setOf("format", "schemaVersion", "payload", "integrity"), "raíz")
+            if (string(root, "format", "raíz") != FORMAT_ID) {
+                throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
+            }
+            val version = integer(root, "schemaVersion", "raíz")
+            if (version != SCHEMA_VERSION.toLong()) {
+                throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
+            }
+            val payload = objectValue(root["payload"], "payload")
+            val integrity = string(root, "integrity", "raíz")
+            if (!integrity.matches(Regex("[0-9a-f]{64}"))) {
+                throw BimNativeFormatException("El campo de integridad no tiene formato SHA-256.")
+            }
+            val canonicalPayload = JsonWriter().write(payload)
+            if (!MessageDigest.isEqual(
+                    integrity.toByteArray(StandardCharsets.US_ASCII),
+                    sha256(canonicalPayload).toByteArray(StandardCharsets.US_ASCII)
+                )
+            ) throw BimNativeFormatException("La integridad SHA-256 del payload no coincide.")
+
+            exactKeys(
+                payload,
+                setOf("documentId", "name", "revision", "levels", "nodes", "walls",
+                    "openings", "spaces", "documentation", "drafting"),
+                "payload"
+            )
+            val id = BimDocumentId(string(payload, "documentId", "payload"))
+            val name = string(payload, "name", "payload")
+            val revision = integer(payload, "revision", "payload")
+            if (revision < 0L) throw BimNativeFormatException("La revisión no puede ser negativa.")
+
+            val levels = array(payload, "levels", "payload").mapIndexed { index, raw ->
+                val path = "payload.levels[" + index + "]"
+                val item = objectValue(raw, path)
+                exactKeys(item, setOf("id", "name", "elevationMm", "heightMm"), path)
+                BimLevel(
+                    BimLevelId(string(item, "id", path)),
+                    string(item, "name", path),
+                    number(item, "elevationMm", path),
+                    nullableNumber(item["heightMm"], path + ".heightMm")
+                )
+            }
+            val nodes = array(payload, "nodes", "payload").mapIndexed { index, raw ->
+                val path = "payload.nodes[" + index + "]"
+                val item = objectValue(raw, path)
+                exactKeys(item, setOf("id", "levelId", "xMm", "yMm"), path)
+                BimNode(
+                    BimNodeId(string(item, "id", path)),
+                    BimLevelId(string(item, "levelId", path)),
+                    BimPoint2(number(item, "xMm", path), number(item, "yMm", path))
+                )
+            }
+            val walls = array(payload, "walls", "payload").mapIndexed { index, raw ->
+                val path = "payload.walls[" + index + "]"
+                val item = objectValue(raw, path)
+                exactKeys(item, setOf("id", "startNodeId", "endNodeId", "levelId",
+                    "baseOffsetMm", "thicknessMm", "heightMm"), path)
+                BimWall(
+                    BimWallId(string(item, "id", path)),
+                    BimNodeId(string(item, "startNodeId", path)),
+                    BimNodeId(string(item, "endNodeId", path)),
+                    BimLevelId(string(item, "levelId", path)),
+                    number(item, "baseOffsetMm", path),
+                    number(item, "thicknessMm", path),
+                    number(item, "heightMm", path)
+                )
+            }
+            val openings = array(payload, "openings", "payload").mapIndexed { index, raw ->
+                val path = "payload.openings[" + index + "]"
+                val item = objectValue(raw, path)
+                exactKeys(item, setOf("id", "hostWallId", "type", "offsetFromStartMm",
+                    "widthMm", "sillHeight", "heightMm"), path)
+                val sillObject = objectValue(item["sillHeight"], path + ".sillHeight")
+                val sillKind = string(sillObject, "kind", path + ".sillHeight")
+                val sill = when (sillKind) {
+                    "unset" -> {
+                        exactKeys(sillObject, setOf("kind"), path + ".sillHeight")
+                        BimSillHeight.Unset
+                    }
+                    "defined" -> {
+                        exactKeys(sillObject, setOf("kind", "valueMm"), path + ".sillHeight")
+                        BimSillHeight.Defined(number(sillObject, "valueMm", path + ".sillHeight"))
+                    }
+                    else -> throw BimNativeFormatException(path + ".sillHeight.kind no reconocido.")
+                }
+                BimOpening(
+                    BimOpeningId(string(item, "id", path)),
+                    BimWallId(string(item, "hostWallId", path)),
+                    enumValue(string(item, "type", path), BimOpeningType.values(), path + ".type"),
+                    number(item, "offsetFromStartMm", path),
+                    number(item, "widthMm", path),
+                    sill,
+                    number(item, "heightMm", path)
+                )
+            }
+            val spaces = array(payload, "spaces", "payload").mapIndexed { index, raw ->
+                val path = "payload.spaces[" + index + "]"
+                val item = objectValue(raw, path)
+                exactKeys(item, setOf("id", "name", "levelId", "boundaryNodeIds",
+                    "boundaryWallIds", "verticalExtent"), path)
+                val extentObject = objectValue(item["verticalExtent"], path + ".verticalExtent")
+                val extentKind = string(extentObject, "kind", path + ".verticalExtent")
+                val extent = when (extentKind) {
+                    "level-height" -> {
+                        exactKeys(extentObject, setOf("kind"), path + ".verticalExtent")
+                        BimSpaceVerticalExtent.LevelHeight
+                    }
+                    "unconnected" -> {
+                        exactKeys(extentObject, setOf("kind", "heightMm"), path + ".verticalExtent")
+                        BimSpaceVerticalExtent.Unconnected(number(extentObject, "heightMm", path + ".verticalExtent"))
+                    }
+                    else -> throw BimNativeFormatException(path + ".verticalExtent.kind no reconocido.")
+                }
+                BimSpace(
+                    BimSpaceId(string(item, "id", path)),
+                    string(item, "name", path),
+                    BimLevelId(string(item, "levelId", path)),
+                    stringArray(item["boundaryNodeIds"], path + ".boundaryNodeIds").map(::BimNodeId),
+                    stringArray(item["boundaryWallIds"], path + ".boundaryWallIds").map(::BimWallId),
+                    extent
+                )
+            }
+            val documentation = array(payload, "documentation", "payload").mapIndexed { index, raw ->
+                val path = "payload.documentation[" + index + "]"
+                val item = objectValue(raw, path)
+                exactKeys(item, setOf("id", "levelId", "xMm", "yMm", "text", "textHeightMm"), path)
+                BimDocumentationItem(
+                    BimDocumentationId(string(item, "id", path)),
+                    BimLevelId(string(item, "levelId", path)),
+                    BimPoint2(number(item, "xMm", path), number(item, "yMm", path)),
+                    string(item, "text", path),
+                    number(item, "textHeightMm", path)
+                )
+            }
+            val drafting = array(payload, "drafting", "payload").mapIndexed { index, raw ->
+                val path = "payload.drafting[" + index + "]"
+                val item = objectValue(raw, path)
+                val kind = string(item, "kind", path)
+                val draftId = BimDraftingId(string(item, "id", path))
+                val levelId = BimLevelId(string(item, "levelId", path))
+                when (kind) {
+                    "line" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "startXmm", "startYmm", "endXmm", "endYmm"), path)
+                        BimDraftingLine(draftId, levelId,
+                            BimPoint2(number(item, "startXmm", path), number(item, "startYmm", path)),
+                            BimPoint2(number(item, "endXmm", path), number(item, "endYmm", path)))
+                    }
+                    "polyline" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "points"), path)
+                        val points = array(item, "points", path).mapIndexed { pointIndex, pointRaw ->
+                            val pair = pointRaw as? List<*> ?: throw BimNativeFormatException(path + ".points[" + pointIndex + "] debe ser una pareja.")
+                            if (pair.size != 2) throw BimNativeFormatException(path + ".points[" + pointIndex + "] debe tener dos valores.")
+                            BimPoint2(numberValue(pair[0], path), numberValue(pair[1], path))
+                        }
+                        BimDraftingPolyline(draftId, levelId, points)
+                    }
+                    "circle" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "centerXmm", "centerYmm", "radiusMm"), path)
+                        BimDraftingCircle(draftId, levelId,
+                            BimPoint2(number(item, "centerXmm", path), number(item, "centerYmm", path)),
+                            number(item, "radiusMm", path))
+                    }
+                    "point" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "xMm", "yMm"), path)
+                        BimDraftingPoint(draftId, levelId,
+                            BimPoint2(number(item, "xMm", path), number(item, "yMm", path)))
+                    }
+                    "rectangle" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "xMm", "yMm", "widthMm", "heightMm"), path)
+                        BimDraftingRectangle(draftId, levelId,
+                            BimPoint2(number(item, "xMm", path), number(item, "yMm", path)),
+                            number(item, "widthMm", path), number(item, "heightMm", path))
+                    }
+                    "text" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "xMm", "yMm", "text", "heightMm"), path)
+                        BimDraftingText(draftId, levelId,
+                            BimPoint2(number(item, "xMm", path), number(item, "yMm", path)),
+                            string(item, "text", path), number(item, "heightMm", path))
+                    }
+                    else -> throw BimNativeFormatException(path + ".kind no reconocido.")
+                }
+            }
+            return BimDocument.restore(id, name, revision, levels, nodes, walls, openings,
+                spaces, documentation, drafting)
+        } catch (error: BimNativeFormatException) {
+            throw error
+        } catch (error: BimModelException) {
+            throw BimNativeFormatException("El documento BIM no supera la validación del modelo: " + error.message, error)
+        } catch (error: Exception) {
+            throw BimNativeFormatException("No se pudo decodificar el documento BIM: " + error.message, error)
+        }
+    }
+
+    private fun objectValue(value: Any?, path: String): Map<String, Any?> =
+        value as? Map<String, Any?> ?: throw BimNativeFormatException(path + " debe ser un objeto JSON.")
+
+    private fun exactKeys(value: Map<String, Any?>, expected: Set<String>, path: String) {
+        if (value.keys != expected) {
+            throw BimNativeFormatException(path + " contiene campos ausentes o desconocidos.")
+        }
+    }
+
+    private fun string(value: Map<String, Any?>, key: String, path: String): String =
+        value[key] as? String ?: throw BimNativeFormatException(path + "." + key + " debe ser texto.")
+
+    private fun integer(value: Map<String, Any?>, key: String, path: String): Long =
+        (value[key] as? Long) ?: (value[key] as? Int)?.toLong()
+        ?: throw BimNativeFormatException(path + "." + key + " debe ser entero.")
+
+    private fun number(value: Map<String, Any?>, key: String, path: String): Double =
+        numberValue(value[key], path + "." + key)
+
+    private fun numberValue(value: Any?, path: String): Double {
+        val result = when (value) {
+            is Double -> value
+            is Long -> value.toDouble()
+            is Int -> value.toDouble()
+            else -> throw BimNativeFormatException(path + " debe ser numérico.")
+        }
+        if (!result.isFinite()) throw BimNativeFormatException(path + " debe ser finito.")
+        return result
+    }
+
+    private fun nullableNumber(value: Any?, path: String): Double? =
+        if (value == null) null else numberValue(value, path)
+
+    private fun array(value: Map<String, Any?>, key: String, path: String): List<Any?> =
+        value[key] as? List<Any?> ?: throw BimNativeFormatException(path + "." + key + " debe ser una lista.")
+
+    private fun stringArray(value: Any?, path: String): List<String> =
+        (value as? List<*>)?.mapIndexed { index, item ->
+            item as? String ?: throw BimNativeFormatException(path + "[" + index + "] debe ser texto.")
+        } ?: throw BimNativeFormatException(path + " debe ser una lista.")
+
+    private fun <T> enumValue(value: String, values: Array<T>, path: String): T =
+        values.firstOrNull { it.toString() == value }
+            ?: throw BimNativeFormatException(path + " contiene un valor no soportado.")
+
+    private fun sha256(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+}

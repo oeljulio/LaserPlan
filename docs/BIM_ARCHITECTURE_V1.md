@@ -5333,3 +5333,35 @@ sealed interface CommandResult {
 | Vistas | Gestos 2D/3D → mismo comando, selección compartida, cancelación, accesibilidad/i18n, políticas de paneles/teclado |
 | Render Android | Pruebas de humo/instrumentadas y capturas/golden en dispositivo/emulador; medición de frame time/memoria en API 36 gama media Release; no sustituible por benchmark JVM |
 | Exportación | Determinismo y no mutación del modelo, estructura DXF/SVG/PDF, interoperabilidad manual documentada |
+
+
+## BIM-1 — decisiones técnicas ratificadas para la fase (2026-12-23)
+
+La autorización expresa del propietario para cerrar BIM-1 ratifica los detalles
+técnicos de implementación de esta fase, sin ampliar D1–D11 ni anticipar fases
+posteriores. La especificación operativa completa está en
+`docs/BIM_1_TECHNICAL_DESIGN.md`.
+
+- Documento inmutable JVM con niveles, nodos, muros, huecos, espacios,
+  anotaciones y primitivas de dibujo separadas. Uniones de muros solo mediante
+  nodos compartidos explícitos; sin inferencia por proximidad ni división
+  silenciosa. Los espacios refieren anillo ordenado y muros de borde.
+- Huecos referidos a un muro anfitrión; puertas/pasos con alféizar 0 mm,
+  ventanas nuevas con alféizar definido y datos legacy ausentes preservados
+  como `Unset`. Extensión vertical de espacios `LevelHeight` derivada o
+  `Unconnected(heightMm)`, sin ajuste automático de geometría.
+- Comandos atómicos sobre candidato aislado, validación integral, ChangeSet y
+  Undo/Redo compensatorio como revisiones nuevas. Proyección 2D inmutable y
+  derivada; JTS 1.20.0 encapsulado, propietarios exactos por `wallId`, sin
+  rejilla global ni epsilon universal.
+- Formato `laserplan-bim` v1, JSON UTF-8 determinista, digest SHA-256 del
+  payload canónico y rechazo fail-closed de formatos/esquemas/claves no
+  admitidos o contenido alterado; sin migración legacy implícita.
+- Persistencia `model.bim` / `model.bim.bak`: temporal en mismo directorio,
+  force de bytes, backup del principal íntegro y reemplazo obligatorio con
+  `ATOMIC_MOVE + REPLACE_EXISTING`; nunca eliminar el destino antes del rename.
+  Si el proveedor no soporta atomicidad, falla preservando el destino previo.
+  Recuperación desde backup no muta archivos automáticamente.
+- Esto define solo BIM-1. UI/sesión Android pertenece a BIM-2; geometría
+  constructiva 3D productiva a BIM-3; renderer 3D a BIM-4. El cierre exige CI
+  verde en HEAD final, merge y verificación post-merge.

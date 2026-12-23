@@ -1,0 +1,229 @@
+package com.personal.laserplan.geometry.bim
+
+import kotlin.math.sin
+import kotlin.math.sqrt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class BimPlanProjectorTest {
+    private data class Axis(val startX: Double, val startY: Double, val endX: Double, val endY: Double)
+
+    private fun crossDocument(reverseInsertion: Boolean = false): BimDocument {
+        val document = BimDocument.empty()
+        val levelId = document.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("h-start"), levelId, BimPoint2(-500.0, 0.0)),
+            BimNode(BimNodeId("center"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("h-end"), levelId, BimPoint2(500.0, 0.0)),
+            BimNode(BimNodeId("v-start"), levelId, BimPoint2(0.0, -500.0)),
+            BimNode(BimNodeId("v-end"), levelId, BimPoint2(0.0, 500.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("wall-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("wall-b"), nodes[1].id, nodes[2].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("wall-c"), nodes[3].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("wall-d"), nodes[1].id, nodes[4].id, levelId, 0.0, 100.0, 2_700.0)
+        )
+        val orderedWalls = if (reverseInsertion) walls.reversed() else walls
+        return BimCommandProcessor.execute(
+            document,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + orderedWalls.map { BimCommand.PutWall(it) })
+        ).document
+    }
+
+    private fun documentForAxes(axes: List<Axis>): BimDocument {
+        val document = BimDocument.empty()
+        val levelId = document.levels().single().id
+        val nodesByPoint = LinkedHashMap<Pair<Double, Double>, BimNode>()
+        fun node(x: Double, y: Double): BimNode = nodesByPoint.getOrPut(x to y) {
+            BimNode(BimNodeId("axis-node-" + nodesByPoint.size), levelId, BimPoint2(x, y))
+        }
+        val walls = axes.mapIndexed { index, axis ->
+            val start = node(axis.startX, axis.startY)
+            val end = node(axis.endX, axis.endY)
+            BimWall(BimWallId("axis-wall-" + index), start.id, end.id, levelId, 0.0, 100.0, 2_700.0)
+        }
+        val commands = nodesByPoint.values.map { BimCommand.PutNode(it) } +
+            walls.map { BimCommand.PutWall(it) }
+        return BimCommandProcessor.execute(document, BimCommand.Batch(commands)).document
+    }
+
+    private fun successfulProjection(document: BimDocument): BimPlanProjection =
+        when (val outcome = BimPlanProjector.project(document, document.levels().single().id)) {
+            is BimProjectionOutcome.Success -> outcome.projection
+            is BimProjectionOutcome.Failure -> throw AssertionError(
+                "La proyección debía ser válida: " + outcome.diagnostic.code + ": " + outcome.diagnostic.message
+            )
+        }
+
+    private fun projectArea(document: BimDocument): Double =
+        successfulProjection(document).wallRegions.sumOf { it.areaMm2 }
+
+    @Test
+    fun crossingWallsArePartitionedWithExactContributorsAndNoDoubleArea() {
+        val document = crossDocument()
+        val result = successfulProjection(document)
+
+        assertEquals(document.revision, result.sourceRevision)
+        assertEquals(190_000.0, result.wallRegions.sumOf { it.areaMm2 }, 1e-6)
+        val shared = result.wallRegions.filter { it.contributingWallIds.size == 2 }
+        assertEquals(4, shared.size)
+        assertEquals(10_000.0, shared.sumOf { it.areaMm2 }, 1e-6)
+        assertEquals(
+            setOf(
+                setOf(BimWallId("wall-a"), BimWallId("wall-c")),
+                setOf(BimWallId("wall-a"), BimWallId("wall-d")),
+                setOf(BimWallId("wall-b"), BimWallId("wall-c")),
+                setOf(BimWallId("wall-b"), BimWallId("wall-d"))
+            ),
+            shared.map { it.contributingWallIds.toSet() }.toSet()
+        )
+    }
+
+    @Test
+    fun projectionIsStableWhenWallInsertionOrderChanges() {
+        val first = crossDocument()
+        val second = crossDocument(reverseInsertion = true)
+        val a = successfulProjection(first)
+        val b = successfulProjection(second)
+        assertEquals(a.wallRegions.size, b.wallRegions.size)
+        assertEquals(
+            a.wallRegions.map { it.contributingWallIds to it.areaMm2 },
+            b.wallRegions.map { it.contributingWallIds to it.areaMm2 }
+        )
+    }
+
+    @Test
+    fun invalidSpaceContourIsRejectedBeforeDocumentPublication() {
+        val document = BimDocument.empty()
+        val levelId = document.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("a"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("b"), levelId, BimPoint2(1_000.0, 1_000.0)),
+            BimNode(BimNodeId("c"), levelId, BimPoint2(0.0, 1_000.0)),
+            BimNode(BimNodeId("d"), levelId, BimPoint2(1_000.0, 0.0))
+        )
+        val walls = nodes.indices.map { index ->
+            BimWall(
+                BimWallId("edge-" + index), nodes[index].id,
+                nodes[(index + 1) % nodes.size].id, levelId, 0.0, 100.0, 2_500.0
+            )
+        }
+        val space = BimSpace(
+            BimSpaceId("bowtie"), "Contorno inválido", levelId,
+            nodes.map { it.id }, walls.map { it.id }, BimSpaceVerticalExtent.Unconnected(2_500.0)
+        )
+        val failure = assertFailsWith<BimModelException> {
+            BimCommandProcessor.execute(
+                document,
+                BimCommand.Batch(
+                    nodes.map { BimCommand.PutNode(it) } +
+                        walls.map { BimCommand.PutWall(it) } +
+                        BimCommand.PutSpace(space)
+                )
+            )
+        }
+        assertTrue(failure.message.orEmpty().contains("SPACE_CONTOUR_INVALID"))
+    }
+
+    @Test
+    fun unsplitCrossingAxesAreRejectedInsteadOfInferringConnectivity() {
+        val document = BimDocument.empty()
+        val levelId = document.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("h-a"), levelId, BimPoint2(-500.0, 0.0)),
+            BimNode(BimNodeId("h-b"), levelId, BimPoint2(500.0, 0.0)),
+            BimNode(BimNodeId("v-a"), levelId, BimPoint2(0.0, -500.0)),
+            BimNode(BimNodeId("v-b"), levelId, BimPoint2(0.0, 500.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("unsplit-h"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("unsplit-v"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_700.0)
+        )
+        assertFailsWith<BimModelException> {
+            BimCommandProcessor.execute(
+                document,
+                BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+            )
+        }
+    }
+
+    @Test
+    fun lAndTJunctionsMatchIndependentRectangleAreaOracles() {
+        val l = documentForAxes(listOf(
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(1_000.0, 0.0, 1_000.0, 1_000.0)
+        ))
+        val t = documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(0.0, 0.0, 0.0, 1_000.0)
+        ))
+        assertEquals(197_500.0, projectArea(l), 1e-6)
+        assertEquals(295_000.0, projectArea(t), 1e-6)
+    }
+
+    @Test
+    fun obliqueIntersectionMatchesAnalyticStripOracle() {
+        val halfDiagonal = 707.1067811865476
+        val document = documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(-halfDiagonal, -halfDiagonal, 0.0, 0.0),
+            Axis(0.0, 0.0, halfDiagonal, halfDiagonal)
+        ))
+        val projection = successfulProjection(document)
+        val expectedOverlap = 10_000.0 / sin(Math.PI / 4.0)
+        assertEquals(400_000.0 - expectedOverlap, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+        assertEquals(
+            expectedOverlap,
+            projection.wallRegions.filter { it.contributingWallIds.size == 2 }.sumOf { it.areaMm2 },
+            1e-4
+        )
+    }
+
+    @Test
+    fun threeWayJunctionRetainsExactThreeWallOwnership() {
+        val diagonalY = 866.0254037844386
+        val document = documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(-500.0, -diagonalY, 0.0, 0.0),
+            Axis(0.0, 0.0, 500.0, diagonalY),
+            Axis(-500.0, diagonalY, 0.0, 0.0),
+            Axis(0.0, 0.0, 500.0, -diagonalY)
+        ))
+        val projection = successfulProjection(document)
+        val tripleArea = projection.wallRegions
+            .filter { it.contributingWallIds.size == 3 }
+            .sumOf { it.areaMm2 }
+        val expectedTripleArea = 2.0 * sqrt(3.0) * 2_500.0
+        val pairArea = 10_000.0 / sin(Math.PI / 3.0)
+        val expectedUnion = 600_000.0 - 3.0 * pairArea + expectedTripleArea
+        assertEquals(expectedTripleArea, tripleArea, 1e-4)
+        assertEquals(expectedUnion, projection.wallRegions.sumOf { it.areaMm2 }, 1e-3)
+    }
+
+    @Test
+    fun openingIsProjectedAsAHostRelativeMark() {
+        val source = crossDocument()
+        val opening = BimOpening(
+            BimOpeningId("door-mark"), BimWallId("wall-a"), BimOpeningType.DOOR,
+            100.0, 200.0, BimSillHeight.Defined(0.0), 2_100.0
+        )
+        val document = BimCommandProcessor.execute(source, BimCommand.PutOpening(opening)).document
+        val mark = successfulProjection(document).openings.single()
+        assertEquals(BimPoint2(-400.0, 0.0), mark.start)
+        assertEquals(BimPoint2(-200.0, 0.0), mark.end)
+    }
+
+    @Test
+    fun missingLevelProducesTypedFailure() {
+        val outcome = BimPlanProjector.project(BimDocument.empty(), BimLevelId("missing"))
+        assertIs<BimProjectionOutcome.Failure>(outcome)
+        assertEquals("PLAN_LEVEL_MISSING", (outcome as BimProjectionOutcome.Failure).diagnostic.code)
+    }
+}
