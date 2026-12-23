@@ -83,3 +83,10 @@ CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5
 - **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
 - **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
 - **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.
+
+## Incidencia de verificación posterior — CI #191 (2026-12-23)
+
+- Run `51391297315` terminó FAILURE en `:app:compileDebugUnitTestKotlin`; no se generó APK.
+- El log identifica errores exclusivamente en el nuevo test Compose: `click` no resuelto, `moveTo` llamado con `durationMillis` en vez de `delayMillis`, y llamadas de entrada de texto encadenadas sobre el resultado Unit de `performTextClearance`.
+- Corregido en commit `d3f20120efe378c888b5a8c877b80eb4fe208957`; test de arrastre activa modo Muro y utiliza secuencia `down/up` + movimiento. Entrada de propiedades usa llamadas independientes.
+- **Estado de cierre:** bloqueado hasta CI verde sobre el nuevo HEAD y aceptación física. PR #7 abierta; sin integración en `main`.
