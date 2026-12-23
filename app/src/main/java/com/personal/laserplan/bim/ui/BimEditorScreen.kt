@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorTool
+import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
@@ -262,6 +263,9 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     }
 }
             ) {
+                // The IME can temporarily collapse the weighted canvas to zero height.
+                // Do not call scaleFor/modelToScreen until the viewport is measurable.
+                if (!BimViewportTransform.hasRenderableArea(size.width.toDouble(), size.height.toDouble())) return@Canvas
                 drawRect(surfaceColor)
                 val width = size.width.toDouble()
                 val height = size.height.toDouble()
