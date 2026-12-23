@@ -65,9 +65,10 @@ class BimEditorViewModelTest {
 
         viewModel.updateSelectedWall(4200.0, 200.0, 2700.0)
 
-        assertEquals(4200.0, viewModel.state.document.wallLengthMm(wallId))
-        assertEquals(200.0, viewModel.state.document.wall(wallId)?.thicknessMm)
-        assertEquals(2700.0, viewModel.state.document.wall(wallId)?.heightMm)
+        assertEquals(2L, viewModel.state.document.revision)
+        assertEquals(4200.0, viewModel.state.document.wallLengthMm(wallId), 0.001)
+        assertEquals(200.0, viewModel.state.document.wall(wallId)!!.thicknessMm, 0.0)
+        assertEquals(2700.0, viewModel.state.document.wall(wallId)!!.heightMm, 0.0)
     }
 
     @Test
