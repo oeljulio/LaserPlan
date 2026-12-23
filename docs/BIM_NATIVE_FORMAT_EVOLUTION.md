@@ -142,3 +142,19 @@ La evolución del formato nativo v1→v2 se convierte en prerrequisito obligator
 La v2 añadirá registros tipados de procedencia ligados a `elementId + parameterId`; el valor fuente canónico seguirá en el campo tipado de la entidad y no se duplicará en un almacén genérico. La migración v1→v2 conserva los Double existentes y marca origen/resolución/exactitud como desconocidos; no infiere metadatos. La migración legacy `laserplan-plan` continúa excluida.
 
 El contrato vinculante de esta revisión está en `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
+
+
+## Implementación P1 — schema v2 y migración explícita (2026-12-23)
+
+La decisión de formato queda materializada en la PR #8:
+
+- `schemaVersion: 2`; el payload v2 añade `parameterProvenance`, una colección ordenada de registros tipados con `elementId`, `parameterId`, `origin`, `sourceDecimal`, `resolutionMm` y `accuracyMm`.
+- Los valores fuente efectivos continúan exclusivamente en los campos tipados de Level, Node, Wall, Opening y Space. `sourceDecimal` conserva el literal decimal original de entrada; no es una segunda fuente de valor. Se valida que su conversión a Double coincide con el valor fuente vigente.
+- Los IDs de parámetro son estables y específicos de categoría. No se usa un mapa String→Any ni se duplican relaciones o parámetros derivados.
+- `MANUAL`, `IMPORT` y `BLE` requieren decimal de origen. Resolución y exactitud son opcionales, positivas y finitas; solo se conservan cuando se declaran. `MIGRATED_UNKNOWN` exige decimal/resolución/exactitud nulos.
+- El codec escribe v2, lee v1 y v2 con claves exactas y SHA-256. La lectura v1 no escribe ni inventa procedencia.
+- `migrateV1ToV2` es pura, determinista e idempotente. Genera registros MIGRATED_UNKNOWN para cada parámetro numérico fuente presente en v1.
+- `BimNativeFileStore.migrateToV2` conserva los bytes v1 en backup antes del reemplazo atómico. La operación normal de apertura no migra; `save` rechaza un principal v1 hasta la migración explícita.
+- Los comandos Put/Remove de procedencia forman parte del mismo flujo transaccional. Un cambio de valor invalida el registro y el comando inverso restaura la procedencia al deshacer.
+
+La implementación y sus pruebas están pendientes de aceptación por GitHub Actions sobre el SHA final de PR #8. Esta entrega no inicia el kernel geométrico, no añade dependencias y no modifica el formato legacy `laserplan-plan`.
