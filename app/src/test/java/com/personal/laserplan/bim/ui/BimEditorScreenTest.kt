@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import android.view.WindowManager
+
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -37,7 +39,11 @@ class BimEditorScreenTest {
 
     @Test
     fun editorKeepsDefaultSoftInputModeFromKnownWorkingBaseline() {
-        assertEquals(0, composeRule.activity.window.attributes.softInputMode and 0xF0)
+        assertEquals(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED,
+            composeRule.activity.window.attributes.softInputMode and
+                WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+        )
     }
 
     @Test
