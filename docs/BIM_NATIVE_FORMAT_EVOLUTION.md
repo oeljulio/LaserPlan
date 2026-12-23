@@ -130,3 +130,7 @@ Los criterios para cerrar el esquema, migración y compatibilidad se integran en
 ## Revisión crítica del esquema conceptual
 
 La propuesta de organización se corrigió tras la revisión de `BIM_NATIVE_FORMAT_REVIEW.md`: no hay contenedor genérico obligatorio `types`, `relations` o `constraints`. Las relaciones nativas y D7 se persisten en sus objetos propietarios; las restricciones solo se incorporarán cuando exista un contrato persistente aprobado. El esquema v1 no se modifica.
+
+## Metadatos de origen numérico
+
+El codec v1 no conserva la representación decimal original, resolución ni procedencia de los parámetros. Si el contrato G0.1 exige persistirlos, deben añadirse en una versión futura mediante migración explícita desde v1, preservando los valores existentes y dejando la procedencia histórica como desconocida. No inferirla ni cambiar v1. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
