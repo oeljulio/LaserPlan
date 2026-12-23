@@ -208,3 +208,10 @@ Para bandas adyacentes con regiones XY Pᵢ y Pᵢ₊₁, la interfaz horizontal
 Para BIM-3 la entrada de parámetros es manual sobre los campos nativos existentes: conservar el valor Double en mm, admitir la entrada explícita de 0,1 mm y no redondear. No se exige guardar el texto literal ni ceros finales. Importación/BLE quedan fuera de BIM-3; su valor y resolución de origen deberán persistirse antes de introducir esas vías, con evolución de formato si v1 no basta. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
 
 Los estados G0.4 se modelan en dos ejes: ciclo de vida/actualidad (NOT_REQUESTED, PENDING, CURRENT, STALE, FAILED) y calidad de un resultado CURRENT (VALID, DEGRADED, INVALID). La calidad se asigna a una derivación y finalidad concreta, nunca al elemento BIM global. Véase `BIM_TRANSACTION_DERIVATION_CONTRACT.md`.
+
+
+## Addendum — alcance exacto de WINDOW/UNSET (D4)
+
+La auditoría del comando confirma la distinción de D4: una ventana nueva requiere `Defined`; una ventana preexistente puede conservar `Unset` al cargar/reemplazar datos antiguos. El validador del documento lo conserva como warning `OPENING_SILL_UNSET`, y el codec v1 puede serializarlo. No tratar UNSET como una vía normal de creación nueva ni como error que obligue a eliminar el elemento heredado.
+
+Para derivación: UNSET no aporta cotas Z ni corte. La entidad y símbolo 2D permanecen. La geometría del anfitrión sin ese corte no es una representación física completa para cantidades; su resultado de derivación debe ser DEGRADED para la finalidad de cantidades, aunque pueda ofrecerse una representación diagnóstica. No propagar un estado global al elemento BIM ni degradar muros no relacionados. La política de estado pertenece al resultado/alcance derivado y su finalidad.
