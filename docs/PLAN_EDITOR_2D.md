@@ -3102,3 +3102,7 @@ ni dispositivo).
 - **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
 - **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
 - **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.
+
+## Incidencia CI #191 — corrección de pruebas (2026-12-23)
+
+La ejecución `51391297315` falló en compilación de pruebas Compose, no en la compilación del código de producción. El test nuevo utilizaba una operación táctil `click` no disponible en el scope, el argumento `durationMillis` en lugar de `delayMillis`, y encadenaba `performTextInput` después de `performTextClearance` aunque esta última devuelve `Unit`. Se corrigió el test para usar `down/up`, la firma real de `moveTo`, activar explícitamente Muro antes del gesto y separar las operaciones de entrada de texto. Commit: `d3f20120efe378c888b5a8c877b80eb4fe208957`. CI nueva pendiente; no existe APK de run #191.
