@@ -140,3 +140,10 @@ Para aislar el cierre reportado al enfocar Longitud/Espesor/Altura Z, la PR #7 r
 - **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
 - La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
 - PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
+
+
+### Actualización de propiedades y formato de presentación (2026-12-23)
+- La interfaz libera foco y oculta el IME antes de ejecutar la transacción de actualización del muro.
+- Longitud, espesor y altura se formatean con hasta tres decimales solo en la UI. La persistencia y geometría conservan la precisión numérica original; el parser admite coma y punto.
+- El comando de longitud selecciona el extremo libre para el desplazamiento y preserva el nodo compartido. Cuando ambos extremos están referenciados por otros elementos, la operación se rechaza sin mutación.
+- Esta corrección está pendiente de CI y validación física; no hay evidencia de aceptación todavía.
