@@ -110,3 +110,8 @@ La corrección se entrega en PR #7, rama `fix/mobile-bim-toolbar`; CI run `51386
 ## Corrección de CI #191 — pruebas de interacción Compose (2026-12-23)
 
 El run `51391297315` detectó errores de compilación en el test UI, no en la implementación productiva: símbolo `click` inexistente, parámetro `durationMillis` incompatible con `moveTo` (la API expone `delayMillis`) y encadenamiento de `performTextClearance` con `performTextInput` pese a que la primera operación devuelve `Unit`. La prueba ahora activa la herramienta Muro, usa `down/up` para el punto inicial, arrastra el extremo con `delayMillis` y separa limpieza e introducción de cada campo. Commit correctivo: `d3f20120efe378c888b5a8c877b80eb4fe208957`. La CI del nuevo HEAD sigue pendiente; no se considera validada esta revisión.
+
+
+## CI #192 — estabilidad de pruebas de propiedades
+
+El run `51393763482` completó compilación y 440 pruebas, con un único fallo en `wallPropertiesRemainEditableAndApplyThroughTheBimDocument`, línea 96. La prueba buscaba el valor `2000.0` tras borrarlo, por lo que el selector no podía resolver el nodo. Se incorporaron tags explícitos para longitud, espesor y altura y se cambió la prueba para usar identificadores estables. Commits `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. Verificación posterior pendiente.
