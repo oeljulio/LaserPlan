@@ -175,3 +175,7 @@ P2 incluye el contrato de salida de perfiles/regiones/celdas prismáticas/cuerpo
 ### Cierre adicional de P0 — matriz G0.4
 
 Debe aprobarse `BIM_COMMAND_DERIVATION_MATRIX.md`: invalidación y derivaciones obligatorias por comando, política VALID/DEGRADED/INVALID, fallback diagnóstico y efectos en Undo/Redo. El ChangeSet ampliado y el agregado de publicación no se consideran cerrados sin esta matriz.
+
+### Cierre adicional de P2 — validez y fallback
+
+La política propuesta de VALID/DEGRADED/INVALID/STALE, fallback diagnóstico, oclusión de huecos por contribuciones no anfitrionas e interfaces entre bandas está en `BIM_3_PARAMETRIC_DESIGN.md`, con casos O-012/O-013, Z-008 y T-009–T-012 en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. Debe ratificarse y materializarse en pruebas antes de implementar el kernel.
