@@ -88,3 +88,7 @@ La integración con BIM-3 se limita a consumir anfitriones/huecos nativos y a va
 ## 9. Estado
 
 D7 está aprobada arquitectónicamente en su alcance, pero no implementada. Este documento concreta la frontera de integración con el modelo nativo; no reabre ni amplía la decisión. BIM-6 sigue siendo su fase objetivo. Los límites numéricos pendientes no se fijan aquí.
+
+## Puerta de aceptación
+
+Los criterios de cierre de la frontera D7 antes de BIM-6 están incluidos en `BIM_PARAMETRIC_ROADMAP.md` (P3). No se implementa D7 dentro de BIM-3.
