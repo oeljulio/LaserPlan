@@ -1924,3 +1924,10 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 - **Edición de propiedades/teclado:** se añade `imePadding` a la pantalla y desplazamiento vertical al panel de propiedades para que el teclado no tape los campos ni la acción Aplicar. Se añaden pruebas Compose para introducir y aplicar longitud, espesor y altura, y para crear un muro arrastrando el segundo extremo.
 - **Cierre inesperado reportado en dispositivo:** el repositorio no contiene el logcat/stack trace del teléfono, por lo que no se atribuye una causa de crash que no se haya reproducido. La prueba automatizada cubre la ruta de edición; si la nueva APK siguiera cerrándose, el stack trace será necesario para identificar la excepción exacta del dispositivo.
 - **Estado:** cambios en PR #7, rama `fix/mobile-bim-toolbar`; CI oficial de esta revisión pendiente. No integrado en `main`.
+
+## Corrección de pruebas Compose tras CI #191 — 2026-12-23
+
+- Run #191 (`51391297315`) falló en `:app:compileDebugUnitTestKotlin`, no en código de producción. Causas confirmadas por log: uso inexistente de `click` en `performTouchInput`, parámetro incorrecto `durationMillis` (la API usa `delayMillis`) y encadenamiento de `performTextClearance()` (devuelve `Unit`) con `performTextInput()`.
+- Corrección en PR #7: el test activa primero la herramienta Muro, simula el primer toque con `down/up`, arrastra el segundo extremo usando `delayMillis` y separa limpieza e introducción de texto en llamadas distintas.
+- Commit de corrección: `d3f20120efe378c888b5a8c877b80eb4fe208957`.
+- Estado: nueva CI disparada por el commit pendiente; no hay APK válida de esta revisión hasta CI verde. PR #7 sigue abierta y `main` no se modifica.
