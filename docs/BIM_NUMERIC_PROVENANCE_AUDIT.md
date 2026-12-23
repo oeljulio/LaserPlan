@@ -87,3 +87,9 @@ La elección impacta P0/P1 de `BIM_PARAMETRIC_ROADMAP.md`; no se debe asumir una
 ## 8. Dictamen
 
 **Bloqueo de decisión documental antes de declarar P0 completo:** resolver el alcance y la persistencia de procedencia numérica. No es un fallo del kernel (todavía no existe); es una laguna entre el contrato G0.1 ratificado y el modelo/codec actuales. No implementar ni cambiar el formato hasta cerrar este contrato.
+
+## 2.1 Evidencia de pruebas existente
+
+- `Bim0CorpusTest` conserva coordenadas de fixtures como cadenas decimales (`BigDecimal`) y comprueba que la resolución desconocida permanece `null`; también verifica límites de dominio y declaraciones exactas de los fixtures.
+- `BimModelTest` cubre reglas semánticas del documento y `BimNativeCodecTest` cubre round-trip numérico/determinismo.
+- Estas pruebas no demuestran que un `BimDocument` persistido conserve el texto decimal introducido por el usuario, la resolución de cada parámetro ni su procedencia. La evidencia de fixtures es independiente del modelo/codec de producción.
