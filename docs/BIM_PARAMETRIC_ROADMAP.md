@@ -138,3 +138,7 @@ BIM-3 podrá iniciar código cuando:
 5. exista un plan incremental con límites de alcance y rollback.
 
 Hasta entonces, solo especificación, auditoría y revisión documental.
+
+## Revisión de dependencias de publicación y corpus
+
+P0 debe cerrar el pipeline de publicación agregado descrito en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`, no solo los campos del ChangeSet. P2 debe convertir la matriz `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` en fixtures con niveles de evidencia G0.5. El perfil centrado en eje y los límites de espacio simples son contratos ya ratificados en BIM-0/D11; no deben reabrirse como decisiones pendientes.
