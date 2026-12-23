@@ -146,3 +146,7 @@ Estos documentos concretan propuestas para revisión y no constituyen aprobació
 ## Resultado de la inspección directa del código
 
 La auditoría se contrastó con `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`, `BimNativeCodec.kt` y `BimDocumentSession.kt`. El detalle verificable y las recomendaciones R1–R9 se encuentran en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`. Este contraste precisa que el `ChangeSet` actual no contiene dependencias derivadas ni IDs de parámetros; el codec v1 conserva entidades nativas tipadas; las restricciones Orto/Polar son temporales y no persistentes. No se halló un evaluador paramétrico general ni DSL/solver.
+
+## Addendum — auditoría de publicación y dependencias de fase
+
+La revisión posterior de `BimCommandProcessor`, `BimCommandHistory`, `BimDocumentSession` y `BimNativeCodec` se documenta en `BIM_TRANSACTION_DERIVATION_CONTRACT.md` y `BIM_NATIVE_FORMAT_REVIEW.md`. BIM-3 necesita publicación atómica documento+derivaciones obligatorias; la migración del formato no es bloqueo si se conserva v1 sin nuevos campos semánticos. D7/BIM-6 sí requiere persistencia versionada de definiciones e instancias. El corpus BIM-3 y las consultas espaciales D11 están enumerados en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`.
