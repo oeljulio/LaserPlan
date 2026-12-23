@@ -115,3 +115,8 @@ El run `51391297315` detectó errores de compilación en el test UI, no en la im
 ## CI #192 — estabilidad de pruebas de propiedades
 
 El run `51393763482` completó compilación y 440 pruebas, con un único fallo en `wallPropertiesRemainEditableAndApplyThroughTheBimDocument`, línea 96. La prueba buscaba el valor `2000.0` tras borrarlo, por lo que el selector no podía resolver el nodo. Se incorporaron tags explícitos para longitud, espesor y altura y se cambió la prueba para usar identificadores estables. Commits `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. Verificación posterior pendiente.
+
+
+## Verificación de la corrección — CI #193 (2026-12-23)
+
+La ejecución 51396345388 terminó SUCCESS sobre el commit de código f6408bb7927f8b4686b2f9c3bbfa026583f22764. El job Build, tests and APK completó correctamente las pruebas unitarias, lint, compilación Debug y publicación de artefactos. APK LaserPlan-debug ID 17688733588; informes geometry ID 17690640656. Este resultado supera el estado pendiente de CI #192. La aceptación en dispositivo sigue pendiente: probar edición de longitud/espesor/altura y creación por arrastre con previsualización; si el cierre persiste, hace falta logcat/stack trace para determinar su causa.
