@@ -1995,3 +1995,12 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - El usuario confirma que la aplicación funciona correctamente en el dispositivo.
 - **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`: **SUCCESS**. Job completo y todos sus pasos en verde, incluidas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
 - **Artefactos post-merge:** APK `LaserPlan-debug`, ID `17708770107` (ZIP 14.447.991 bytes); informes geometry ID `17706913037` (ZIP 211.365 bytes).
+
+## Especificación paramétrica y preparación BIM-3 (2026-12-23)
+
+- Se publicaron tres diseños técnicos previos a implementación: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, `docs/BIM_NATIVE_FORMAT_EVOLUTION.md` y `docs/BIM_3_PARAMETRIC_DESIGN.md`.
+- El contrato paramétrico distingue objetos nativos tipados, definiciones/tipos/instancias cuando proceda, parámetros fuente/derivados, relaciones, restricciones, evaluación determinista y geometría reconstruible. No se fuerza a todos los objetos nativos a ser familias D7 ni se sustituye el tipado por mapas genéricos.
+- La persistencia actual `laserplan-bim` v1 se conserva. La evolución futura (posible v2, aún no aprobada) debe preservar lectura y migración controlada de documentos nativos v1; la exclusión de importación legacy `laserplan-plan` permanece.
+- BIM-3 sigue NO INICIADA. Su propuesta se limita al kernel constructivo paramétrico de muros verticales, huecos y espacios. No incluye implementar D7, BIM-4 ni todas las categorías D11.
+- **No iniciar código** hasta revisar/aprobar los contratos técnicos, política de migración, uniones/topología/perfiles/bandas Z/huecos y corpus de aceptación. Esta publicación es documental; no modifica código, dependencias, módulos, Gradle ni workflows.
+
