@@ -1,0 +1,224 @@
+{
+  "corpus": "laserplan-bim3-reference",
+  "version": 1,
+  "verification": {
+    "method": "Independent analytical oracle using exact rational arithmetic (Python fractions.Fraction), interval algebra and coordinate-compression polygon union. No JTS or LaserPlan production code was executed.",
+    "executedAt": "2026-12-23",
+    "productionKernelExecuted": false,
+    "statusLegend": {
+      "ORACLE_VERIFIED": "Fixture expectation independently checked against exact mathematical oracle.",
+      "CONTRACT_VERIFIED": "Expected result checked against the written semantic/transaction contract; not a numeric geometry test.",
+      "NOT_EXECUTED": "Must still be run against the future production kernel."
+    }
+  },
+  "results": [
+    {
+      "id": "TOP-SPLIT-001",
+      "status": "ORACLE_VERIFIED",
+      "openingAssignments": {
+        "O-left": [
+          "W0",
+          "500"
+        ],
+        "O-right": [
+          "W1",
+          "500"
+        ],
+        "O-cross": [
+          "REJECT_ATOMICALLY"
+        ],
+        "O-end-left": [
+          "W0",
+          "1300"
+        ],
+        "O-start-right": [
+          "W1",
+          "0"
+        ]
+      }
+    },
+    {
+      "id": "TOP-REVERSE-001",
+      "status": "ORACLE_VERIFIED",
+      "offsets": {
+        "O1": "4700",
+        "O2": "2600"
+      },
+      "formula": "L - (offset + width)"
+    },
+    {
+      "id": "TOP-JOIN-001",
+      "status": "CONTRACT_VERIFIED",
+      "assertions": [
+        "same level",
+        "exact XY equality",
+        "all references rewritten to explicit survivor",
+        "no coordinate movement",
+        "reject degenerate/duplicate walls"
+      ]
+    },
+    {
+      "id": "Z-BANDS-001",
+      "status": "ORACLE_VERIFIED",
+      "bands": [
+        [
+          "0",
+          "900"
+        ],
+        [
+          "900",
+          "1000"
+        ],
+        [
+          "1000",
+          "2100"
+        ],
+        [
+          "2100",
+          "2500"
+        ],
+        [
+          "2500",
+          "3000"
+        ]
+      ],
+      "activeWalls": [
+        [
+          "WA"
+        ],
+        [
+          "WA"
+        ],
+        [
+          "WA",
+          "WB"
+        ],
+        [
+          "WA",
+          "WB"
+        ],
+        [
+          "WA"
+        ]
+      ],
+      "cutHostByBand": [
+        [],
+        [
+          "WA"
+        ],
+        [
+          "WA"
+        ],
+        [],
+        []
+      ]
+    },
+    {
+      "id": "OPEN-OVERLAP-001",
+      "status": "ORACLE_VERIFIED",
+      "intersectionAreasMm2": {
+        "A_B": "0",
+        "A_C": "60000",
+        "A_D": "0"
+      },
+      "decisions": {
+        "A_B": "ACCEPT_EDGE_CONTACT_ONLY",
+        "A_C": "REJECT_POSITIVE_AREA_OVERLAP",
+        "A_D": "ACCEPT_DISJOINT_VERTICAL"
+      }
+    },
+    {
+      "id": "OPEN-UNSET-001",
+      "status": "CONTRACT_VERIFIED",
+      "decision": "Preserve UNSET; no cut; horizontal overlap with a defined opening is unresolved; reject new conflicting opening; host quantity quality DEGRADED."
+    },
+    {
+      "id": "PROFILE-UNION-001",
+      "status": "ORACLE_VERIFIED",
+      "unionAreasMm2": {
+        "L": "697500",
+        "T": "695000",
+        "CROSS": "690000"
+      },
+      "LRegionAreasMm2": [
+        "395000",
+        "2500",
+        "2500",
+        "295000",
+        "2500"
+      ],
+      "sumLRegionsMm2": "697500",
+      "contributorSets": [
+        [
+          "WH"
+        ],
+        [
+          "WH"
+        ],
+        [
+          "WH",
+          "WV"
+        ],
+        [
+          "WV"
+        ],
+        [
+          "WV"
+        ]
+      ]
+    },
+    {
+      "id": "NUM-PRECISION-001",
+      "status": "ORACLE_VERIFIED",
+      "gapMm": "0.1",
+      "unionAreaMm2": "200000",
+      "featureWidthMm": "1",
+      "featureAreaMm2": "1",
+      "components": 2
+    },
+    {
+      "id": "NUM-OBLIQUE-001",
+      "status": "ORACLE_VERIFIED",
+      "exactIntersection": [
+        "2",
+        "2/3"
+      ],
+      "method": "Exact rational solution of the two segment equations."
+    },
+    {
+      "id": "BODY-INTERFACE-001",
+      "status": "ORACLE_VERIFIED",
+      "sharedInterfaceAreaMm2": "5000",
+      "totalVolumeMm3": "200000",
+      "connectedBody": true
+    },
+    {
+      "id": "Z-NARROW-001",
+      "status": "ORACLE_VERIFIED",
+      "positiveBandHeightMm": "0.1",
+      "epsilonMerge": false
+    },
+    {
+      "id": "BODY-EDGE-001",
+      "status": "ORACLE_VERIFIED",
+      "sharedInterfaceAreaMm2": "0",
+      "bodyCount": 2
+    },
+    {
+      "id": "FALLBACK-001",
+      "status": "CONTRACT_VERIFIED",
+      "quality": "DEGRADED",
+      "displayOnly": true,
+      "quantities": false,
+      "picking": false,
+      "snap": false,
+      "editingFromGeometry": false
+    }
+  ],
+  "remainingEvidence": [
+    "The fixture corpus has not been run against the future LaserPlan BIM-3 kernel.",
+    "JTS 1.20.0 OverlayNGRobust has not been run against this materialized corpus in this session.",
+    "No numeric tolerances for overlay residuals, coplanarity or geometric equivalence are approved by this oracle alone.",
+    "The 1 mm feature support claim remains per operation and requires production-kernel execution over the full declared domain."
+  ]
+}
