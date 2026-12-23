@@ -1,12 +1,13 @@
 package com.personal.laserplan.geometry.bim
 
+import java.util.Collections
+
 /**
  * Comandos declarativos del documento. Los comandos describen cambios semánticos;
  * nunca mutan directamente una escena, huella o estructura JTS.
  */
 sealed interface BimCommand {
     /** Agrupa cambios relacionados para validarlos y publicarlos como una sola revisión. */
-    /** Lote de comandos que se valida y publica como una sola revisión. */
     class Batch(commands: List<BimCommand>) : BimCommand {
         val commands: List<BimCommand> = Collections.unmodifiableList(ArrayList(commands))
     }
@@ -44,6 +45,7 @@ sealed interface BimCommand {
  * ChangeSet confirmado. Undo y Redo aplican el comando inverso/directo como
  * una revisión nueva; nunca rebobinan ni reescriben el historial del documento.
  */
+/** Registro inmutable de una edición y su comando compensatorio. */
 class BimChangeSet(
     val sourceRevision: Long,
     val committedRevision: Long,
@@ -55,6 +57,7 @@ class BimChangeSet(
 }
 
 /** Resultado atómico de un comando. */
+/** Resultado de una edición validada, con el nuevo snapshot y sus diagnósticos. */
 class BimCommandResult(
     val document: BimDocument,
     val changeSet: BimChangeSet,
@@ -253,6 +256,7 @@ object BimCommandProcessor {
  * Historial JVM mínimo y serializado para BIM-1. Limita la retención de cambios;
  * las operaciones deshacen/rehacen mediante comandos compensatorios.
  */
+/** Historial acotado de Undo/Redo basado en comandos compensatorios. */
 class BimCommandHistory(
     initialDocument: BimDocument,
     private val maxDepth: Int = 100

@@ -241,7 +241,6 @@ data class BimDiagnostic(
 /** Severidad de un diagnóstico del modelo o de una derivación. */
 enum class BimDiagnosticSeverity { INFO, WARNING, ERROR }
 
-/** Excepción de dominio para documentos o comandos BIM inválidos. */
 /** Rechazo explícito de una operación que produciría un documento BIM inválido. */
 class BimModelException(message: String) : IllegalArgumentException(message)
 
@@ -287,24 +286,35 @@ class BimDocument internal constructor(
         if (revision < 0L) throw BimModelException("La revisión no puede ser negativa.")
         val diagnostics = BimDocumentValidator.validate(this)
         val errors = diagnostics.filter { it.severity == BimDiagnosticSeverity.ERROR }
-        if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.message })
+        if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.code + ": " + it.message })
     }
 
+    /** Devuelve niveles en orden estable por ID. */
     fun levels(): List<BimLevel> = immutableList(levelStore.values.sortedBy { it.id.value })
+    /** Devuelve nodos topológicos en orden estable por ID. */
     fun nodes(): List<BimNode> = immutableList(nodeStore.values.sortedBy { it.id.value })
+    /** Devuelve segmentos muro en orden estable por ID. */
     fun walls(): List<BimWall> = immutableList(wallStore.values.sortedBy { it.id.value })
+    /** Devuelve huecos en orden estable por ID. */
     fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
+    /** Devuelve espacios en orden estable por ID. */
     fun spaces(): List<BimSpace> = immutableList(spaceStore.values.sortedBy { it.id.value })
+    /** Devuelve anotaciones documentales en orden estable por ID. */
     fun documentation(): List<BimDocumentationItem> = immutableList(documentationStore.values.sortedBy { it.id.value })
+    /** Devuelve primitivas gráficas en orden estable por ID. */
     fun draftingItems(): List<BimDraftingItem> = immutableList(draftingStore.values.sortedBy { it.id.value })
 
+    /** Busca un nivel por su identidad. */
     fun level(id: BimLevelId): BimLevel? = levelStore[id]
+    /** Busca un nodo topológico por su identidad. */
     fun node(id: BimNodeId): BimNode? = nodeStore[id]
+    /** Busca un muro por su identidad. */
     fun wall(id: BimWallId): BimWall? = wallStore[id]
+    /** Busca un hueco por su identidad. */
     fun opening(id: BimOpeningId): BimOpening? = openingStore[id]
+    /** Busca un espacio por su identidad. */
     fun space(id: BimSpaceId): BimSpace? = spaceStore[id]
 
-    /** Longitud derivada del eje topológico del muro. */
     /** Devuelve la longitud derivada del eje topológico del muro en milímetros. */
     fun wallLengthMm(id: BimWallId): Double {
         val wall = wallStore[id] ?: throw BimModelException("No existe el muro " + id.value + ".")
@@ -313,7 +323,6 @@ class BimDocument internal constructor(
         return start.position.distanceTo(end.position)
     }
 
-    /** Cota absoluta de base del muro; no se persiste Z absoluta. */
     /** Devuelve la cota absoluta de base del muro derivada de su nivel y desfase. */
     fun wallBaseZMm(id: BimWallId): Double {
         val wall = wallStore[id] ?: throw BimModelException("No existe el muro " + id.value + ".")
@@ -321,7 +330,6 @@ class BimDocument internal constructor(
         return level.elevationMm + wall.baseOffsetMm
     }
 
-    /** Contorno rectangular simple de la huella de un muro aislado, como derivación de planta. */
     /** Deriva el rectángulo de huella de un muro aislado sin persistir geometría duplicada. */
     fun wallFootprint(id: BimWallId): List<BimPoint2> {
         val wall = wallStore[id] ?: throw BimModelException("No existe el muro " + id.value + ".")
@@ -478,8 +486,10 @@ object BimDocumentValidator {
             ) null else {
                 val zBase = level.elevationMm + wall.baseOffsetMm
                 val zTop = zBase + wall.heightMm
-                if (!zBase.isFinite() || !zTop.isFinite() || start.id == end.id) null
-                else BimJtsWallAxis(
+                val axisLength = start.position.distanceTo(end.position)
+                if (!zBase.isFinite() || !zTop.isFinite() || !axisLength.isFinite() ||
+                    axisLength < BimDomainLimits.MIN_LINEAR_FEATURE_MM || start.id == end.id
+                ) null else BimJtsWallAxis(
                     wall.id, wall.levelId, start.id, end.id,
                     start.position, end.position, zBase, zTop
                 )
@@ -548,7 +558,9 @@ object BimDocumentValidator {
             }
         }
 
-        for ((hostWallId, hostOpenings) in openings.values.groupBy { it.hostWallId }) {
+        val openingHosts = openings.values.map { it.hostWallId }.distinct().sortedBy { it.value }
+        for (hostWallId in openingHosts) {
+            val hostOpenings = openings.values.filter { it.hostWallId == hostWallId }
             val ordered = hostOpenings
                 .filter { it.offsetFromStartMm.isFinite() && it.widthMm.isFinite() && it.widthMm > 0.0 }
                 .sortedBy { it.offsetFromStartMm }

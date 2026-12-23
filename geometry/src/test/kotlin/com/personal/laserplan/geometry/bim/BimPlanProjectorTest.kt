@@ -1,11 +1,38 @@
 package com.personal.laserplan.geometry.bim
 
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class BimPlanProjectorTest {
     private data class Axis(val startX: Double, val startY: Double, val endX: Double, val endY: Double)
+
+    private fun crossDocument(reverseInsertion: Boolean = false): BimDocument {
+        val document = BimDocument.empty()
+        val levelId = document.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("h-start"), levelId, BimPoint2(-500.0, 0.0)),
+            BimNode(BimNodeId("center"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("h-end"), levelId, BimPoint2(500.0, 0.0)),
+            BimNode(BimNodeId("v-start"), levelId, BimPoint2(0.0, -500.0)),
+            BimNode(BimNodeId("v-end"), levelId, BimPoint2(0.0, 500.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("wall-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("wall-b"), nodes[1].id, nodes[2].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("wall-c"), nodes[3].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("wall-d"), nodes[1].id, nodes[4].id, levelId, 0.0, 100.0, 2_700.0)
+        )
+        val orderedWalls = if (reverseInsertion) walls.reversed() else walls
+        return BimCommandProcessor.execute(
+            document,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + orderedWalls.map { BimCommand.PutWall(it) })
+        ).document
+    }
 
     private fun documentForAxes(axes: List<Axis>): BimDocument {
         val document = BimDocument.empty()
@@ -31,35 +58,10 @@ class BimPlanProjectorTest {
     private fun projectArea(document: BimDocument): Double =
         successfulProjection(document).wallRegions.sumOf { it.areaMm2 }
 
-    private fun crossDocument(reverseInsertion: Boolean = false): BimDocument {
-        val document = BimDocument.empty()
-        val levelId = document.levels().single().id
-        val nodes = listOf(
-            BimNode(BimNodeId("h-start"), levelId, BimPoint2(-500.0, 0.0)),
-            BimNode(BimNodeId("center"), levelId, BimPoint2(0.0, 0.0)),
-            BimNode(BimNodeId("h-end"), levelId, BimPoint2(500.0, 0.0)),
-            BimNode(BimNodeId("v-start"), levelId, BimPoint2(0.0, -500.0)),
-            BimNode(BimNodeId("v-end"), levelId, BimPoint2(0.0, 500.0))
-        )
-        val walls = listOf(
-            BimWall(BimWallId("wall-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("wall-b"), nodes[1].id, nodes[2].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("wall-c"), nodes[3].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("wall-d"), nodes[1].id, nodes[4].id, levelId, 0.0, 100.0, 2_700.0)
-        )
-        val ordered = if (reverseInsertion) walls.reversed() else walls
-        return BimCommandProcessor.execute(
-            document,
-            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + ordered.map { BimCommand.PutWall(it) })
-        ).document
-    }
-
     @Test
     fun crossingWallsArePartitionedWithExactContributorsAndNoDoubleArea() {
         val document = crossDocument()
-        val result = assertIs<BimProjectionOutcome.Success>(
-            BimPlanProjector.project(document, document.levels().single().id)
-        ).projection
+        val result = successfulProjection(document)
 
         assertEquals(document.revision, result.sourceRevision)
         assertEquals(190_000.0, result.wallRegions.sumOf { it.areaMm2 }, 1e-6)
@@ -81,16 +83,13 @@ class BimPlanProjectorTest {
     fun projectionIsStableWhenWallInsertionOrderChanges() {
         val first = crossDocument()
         val second = crossDocument(reverseInsertion = true)
-        val a = assertIs<BimProjectionOutcome.Success>(
-            BimPlanProjector.project(first, first.levels().single().id)
-        ).projection
-        val b = assertIs<BimProjectionOutcome.Success>(
-            BimPlanProjector.project(second, second.levels().single().id)
-        ).projection
-
+        val a = successfulProjection(first)
+        val b = successfulProjection(second)
         assertEquals(a.wallRegions.size, b.wallRegions.size)
-        assertEquals(a.wallRegions.map { it.contributingWallIds to it.areaMm2 },
-            b.wallRegions.map { it.contributingWallIds to it.areaMm2 })
+        assertEquals(
+            a.wallRegions.map { it.contributingWallIds to it.areaMm2 },
+            b.wallRegions.map { it.contributingWallIds to it.areaMm2 }
+        )
     }
 
     @Test
@@ -105,10 +104,8 @@ class BimPlanProjectorTest {
         )
         val walls = nodes.indices.map { index ->
             BimWall(
-                BimWallId("edge-" + index),
-                nodes[index].id,
-                nodes[(index + 1) % nodes.size].id,
-                levelId, 0.0, 100.0, 2_500.0
+                BimWallId("edge-" + index), nodes[index].id,
+                nodes[(index + 1) % nodes.size].id, levelId, 0.0, 100.0, 2_500.0
             )
         }
         val space = BimSpace(
@@ -126,6 +123,97 @@ class BimPlanProjectorTest {
             )
         }
         assertTrue(failure.message.orEmpty().contains("SPACE_CONTOUR_INVALID"))
+    }
+
+    @Test
+    fun unsplitCrossingAxesAreRejectedInsteadOfInferringConnectivity() {
+        val document = BimDocument.empty()
+        val levelId = document.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("h-a"), levelId, BimPoint2(-500.0, 0.0)),
+            BimNode(BimNodeId("h-b"), levelId, BimPoint2(500.0, 0.0)),
+            BimNode(BimNodeId("v-a"), levelId, BimPoint2(0.0, -500.0)),
+            BimNode(BimNodeId("v-b"), levelId, BimPoint2(0.0, 500.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("unsplit-h"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
+            BimWall(BimWallId("unsplit-v"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_700.0)
+        )
+        assertFailsWith<BimModelException> {
+            BimCommandProcessor.execute(
+                document,
+                BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+            )
+        }
+    }
+
+    @Test
+    fun lAndTJunctionsMatchIndependentRectangleAreaOracles() {
+        val l = documentForAxes(listOf(
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(1_000.0, 0.0, 1_000.0, 1_000.0)
+        ))
+        val t = documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(0.0, 0.0, 0.0, 1_000.0)
+        ))
+        assertEquals(197_500.0, projectArea(l), 1e-6)
+        assertEquals(295_000.0, projectArea(t), 1e-6)
+    }
+
+    @Test
+    fun obliqueIntersectionMatchesAnalyticStripOracle() {
+        val halfDiagonal = 707.1067811865476
+        val document = documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(-halfDiagonal, -halfDiagonal, 0.0, 0.0),
+            Axis(0.0, 0.0, halfDiagonal, halfDiagonal)
+        ))
+        val projection = successfulProjection(document)
+        val expectedOverlap = 10_000.0 / sin(Math.PI / 4.0)
+        assertEquals(400_000.0 - expectedOverlap, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+        assertEquals(
+            expectedOverlap,
+            projection.wallRegions.filter { it.contributingWallIds.size == 2 }.sumOf { it.areaMm2 },
+            1e-4
+        )
+    }
+
+    @Test
+    fun threeWayJunctionRetainsExactThreeWallOwnership() {
+        val diagonalY = 866.0254037844386
+        val document = documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0),
+            Axis(-500.0, -diagonalY, 0.0, 0.0),
+            Axis(0.0, 0.0, 500.0, diagonalY),
+            Axis(-500.0, diagonalY, 0.0, 0.0),
+            Axis(0.0, 0.0, 500.0, -diagonalY)
+        ))
+        val projection = successfulProjection(document)
+        val tripleArea = projection.wallRegions
+            .filter { it.contributingWallIds.size == 3 }
+            .sumOf { it.areaMm2 }
+        val expectedTripleArea = 2.0 * sqrt(3.0) * 2_500.0
+        val pairArea = 10_000.0 / sin(Math.PI / 3.0)
+        val expectedUnion = 600_000.0 - 3.0 * pairArea + expectedTripleArea
+        assertEquals(expectedTripleArea, tripleArea, 1e-4)
+        assertEquals(expectedUnion, projection.wallRegions.sumOf { it.areaMm2 }, 1e-3)
+    }
+
+    @Test
+    fun openingIsProjectedAsAHostRelativeMark() {
+        val source = crossDocument()
+        val opening = BimOpening(
+            BimOpeningId("door-mark"), BimWallId("wall-a"), BimOpeningType.DOOR,
+            100.0, 200.0, BimSillHeight.Defined(0.0), 2_100.0
+        )
+        val document = BimCommandProcessor.execute(source, BimCommand.PutOpening(opening)).document
+        val mark = successfulProjection(document).openings.single()
+        assertEquals(BimPoint2(-400.0, 0.0), mark.start)
+        assertEquals(BimPoint2(-200.0, 0.0), mark.end)
     }
 
     @Test

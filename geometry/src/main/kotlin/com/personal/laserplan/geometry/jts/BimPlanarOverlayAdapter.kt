@@ -119,11 +119,12 @@ internal object BimPlanarOverlayAdapter {
      * un mismo ID no se enlazan por mera proximidad o coincidencia XY.
      */
     fun findUnsharedIntersections(axes: List<BimJtsWallAxis>): List<BimUnsharedWallIntersection> {
+        val orderedAxes = axes.sortedBy { it.wallId.value }
         val result = LinkedHashMap<Pair<String, String>, BimUnsharedWallIntersection>()
-        for (i in axes.indices) {
-            val first = axes[i]
-            for (j in i + 1 until axes.size) {
-                val second = axes[j]
+        for (i in orderedAxes.indices) {
+            val first = orderedAxes[i]
+            for (j in i + 1 until orderedAxes.size) {
+                val second = orderedAxes[j]
                 if (first.levelId != second.levelId) continue
                 if (first.zBaseMm >= second.zTopMm || second.zBaseMm >= first.zTopMm) continue
                 val intersector = RobustLineIntersector()
