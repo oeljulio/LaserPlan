@@ -152,3 +152,17 @@ D11 incluye en BIM-3 las bases geométricas para proyección/representación y c
 - Un índice asociado a otra revisión/versión se marca STALE y no puede alimentar selección, medición ni edición actual.
 - La proyección ortogonal, la sección geométrica real y la planta documental conservan semánticas distintas según `BIM_VIEWS_AND_REPRESENTATION.md`. BIM-3 proporciona geometría/proyección consultable; no implementa estilos, anotación documental completa ni renderer Filament.
 - Las consultas no mutan el documento. Una operación de edición convierte el candidato seleccionado en un comando BIM común y transaccional.
+
+## Addendum — contrato de salida geométrica constructiva
+
+La salida intermedia debe mantener la descomposición aprobada en BIM-0, sin introducir B-rep general ni una malla como fuente de verdad:
+
+1. **Perfil 2D por muro y banda:** polígono(s) resultantes del perfil centrado en eje y de los huecos válidos que afectan a la contribución de ese muro.
+2. **Región física por banda Z:** celda/región planar disjunta con conjunto exacto de `wallId` contribuyentes, relaciones de delimitación y fronteras compartidas.
+3. **Celda prismática:** región planar + intervalo Z semiabierto con tratamiento explícito de tapa superior; volumen analítico y caras de frontera derivables.
+4. **Cuerpo derivado:** agrupación de celdas conectadas con interfaces internas consolidadas; volumen/superficies computables sin doble contabilización.
+5. **Representación de consumo:** proyección, consulta espacial y, cuando BIM-4 lo solicite, teselación/escena para renderer. La teselación es efímera y no aporta identidad BIM.
+
+Cada salida conserva revisión de origen, ámbito, finalidad, versión de algoritmo/configuración, estado de validez y diagnósticos. Las identidades derivadas son deterministas dentro de la revisión/configuración y se basan en geometría canónica, banda y contribuyentes; no son IDs persistentes de documento. Caras, aristas o piezas se refieren mediante ID BIM + rol/referencia derivada estable, nunca por índice de buffer.
+
+**Pendiente de cerrar antes de código:** representación exacta de anillos/celdas, canonicalización, continuidad de caras entre bandas, orientación/cierre de superficies, unión de celdas en cuerpos, clasificación de caras exteriores/interiores y teselación determinista. Estas decisiones deben demostrarse con el corpus y no pueden ampliar el alcance a booleanas 3D generales.
