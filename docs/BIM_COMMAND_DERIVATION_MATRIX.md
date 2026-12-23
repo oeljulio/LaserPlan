@@ -75,3 +75,36 @@ El validador actual compara las bases/coronaciones de muro y espacio con igualda
 ## Addendum — ventana UNSET: comando nuevo frente a dato heredado
 
 El comando actual rechaza una ventana nueva con alféizar UNSET, pero permite conservar/reemplazar una ventana preexistente con UNSET; el validador emite warning y el codec v1 representa el estado. Por tanto, la fila de edición de hueco debe distinguir creación nueva (Defined obligatorio) de compatibilidad de datos existentes (preservar UNSET, sin corte 3D y con derivación de cantidades DEGRADED). No normalizar ni inventar el alféizar.
+
+## Propuesta de cierre — qué debe ser obligatorio para confirmar cada comando
+
+**Estado:** recomendación técnica para revisión; no se declara decisión aprobada. Se aplica el principio G0.4: solo se calculan sincrónicamente las derivaciones que la intención realmente consume. No hacer que cada edición reconstruya todos los sólidos del proyecto.
+
+| Familia de intención | Validación/derivación obligatoria antes de publicar | Derivaciones 3D afectadas no consumidas por la intención |
+|---|---|---|
+| Cambiar nombre/metadata de nivel, muro o espacio | Validador semántico; no recalcular geometría. Rebasar/reutilizar resultados solo si se demuestra que el conjunto de dependencias geométricas no cambió. | Mantener resultado CURRENT únicamente con nueva procedencia de revisión/fingerprint validado; si no se puede demostrar, STALE. |
+| Mover nodo o cambiar geometría XY de muro | Validación topológica completa; proyección 2D activa/consumida debe quedar CURRENT. Si el comando solicita vista previa o consulta 3D, derivación constructiva del grupo afectado debe quedar CURRENT y VALID/DEGRADED según finalidad. | Marcar STALE y reconstruir bajo demanda; nunca mostrar como actual ni permitir picking/cantidades. |
+| Cambiar espesor, base, altura o perfil de muro | Validador de dominio y relaciones; derivación 3D del muro/grupo solo es obligatoria si el comando consume preview/medición/consulta 3D. La proyección 2D se recalcula solo si ese parámetro afecta la representación activa. | STALE bajo demanda, con dependencias de huecos y bandas Z identificadas. |
+| Crear/editar/eliminar hueco | Validación D4 y relación anfitrión; proyección 2D activa actualizada. Si la intención pide cuerpo/preview/medición 3D, recalcular el anfitrión y su grupo. | 3D STALE hasta solicitud. UNSET heredado se conserva y no produce corte; resultado de cantidades DEGRADED. |
+| Crear/editar/eliminar espacio | Validación D5/contorno; actualizar proyección de planta y cantidades 2D/área que consuma la intención. Si solicita volumen/sólido, el sólido del espacio debe ser CURRENT y VALID. | Volumen 3D STALE bajo demanda. |
+| Cambiar elevación de nivel | Validación de dominio/referencias; actualizar proyecciones verticales activas. La proyección XY pura puede rebasarse si su dependencia excluye Z y se verifica. | Cuerpos, bandas Z y consultas 3D STALE hasta consumo. |
+| Cambiar altura de nivel | Validación D5; espacios LevelHeight dependientes deben reevaluarse semánticamente. Si la intención consume volumen de esos espacios, sus sólidos deben ser CURRENT y VALID. | Otros sólidos no dependientes se rebasan solo con fingerprint demostrado; resto STALE. |
+| Dividir/revertir/fusionar/recortar/offset (cuando se incorporen) | La operación consume geometría y topología; todas sus derivaciones geométricas de entrada/salida son obligatorias y deben cumplir el contrato de esa operación. | No hay fallback silencioso ni publicación parcial. |
+| Editar dibujo/documentación D6 | Validación documental y proyección documental afectada. | Geometría constructiva no se invalida. |
+| Undo/Redo | El comando compensatorio sigue la misma matriz de la intención original; no mover pilas hasta publicar el agregado. | Derivaciones no consumidas quedan STALE o se rebasan con fingerprint probado. |
+| Medición/cantidad/volumen/consulta espacial/picking/snap 3D | Exigir derivación CURRENT + VALID, misma revisión/fingerprint, finalidad y versión de algoritmo. | DEGRADED/INVALID/STALE/FAILED no participan; devolver diagnóstico explícito. |
+
+### Regla de publicación recomendada
+
+1. Toda mutación pasa validación semántica/topológica antes de publicación.
+2. Una proyección que la propia intención o viewport activo consume debe estar CURRENT antes de publicar ese resultado visible. Si se permite diferirla, la vista se marca pendiente y no reutiliza la anterior como actual.
+3. Los sólidos/celdas 3D pueden calcularse bajo demanda cuando el comando no los consume. La revisión nueva publica esos resultados como STALE/NOT_REQUESTED; no se permite consultar el snapshot anterior como si perteneciera a la nueva revisión.
+4. Si el comando consume una derivación 3D, debe producir resultado CURRENT. VALID se exige para mediciones/cantidades/consultas. DEGRADED solo es admisible para presentación diagnóstica explícita y nunca para cantidades. INVALID o FAILED sin fallback seguro aborta esa intención.
+5. Una edición semántica que no consume 3D no debe bloquearse porque una derivación 3D no solicitada no se haya calculado. El usuario debe poder corregir un modelo que hoy tenga derivaciones inválidas.
+6. La caché solo se reetiqueta a la nueva revisión si un fingerprint determinista demuestra que todas sus dependencias, reglas, finalidad y versión de kernel siguen idénticas. Si no, STALE.
+
+### Consecuencia arquitectónica
+
+La atomicidad no significa «recalcular todos los sólidos por cada pulsación». Significa que no se publica una salida que la intención consumió si esa salida no es coherente con la revisión. El agregado puede contener derivaciones no solicitadas/obsoletas claramente etiquetadas, mientras las consultas que las necesitan las calculan o esperan.
+
+La matriz debe convertirse en pruebas de commit/rechazo, publicación con derivaciones diferidas, rebase de cachés sin dependencias cambiadas y consultas que rechazan resultados no actuales.
