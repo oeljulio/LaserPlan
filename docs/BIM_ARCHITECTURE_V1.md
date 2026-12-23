@@ -14,6 +14,8 @@ Esta aclaración acordada por el usuario precisa D1/D10 y prevalece sobre cualqu
 
 Especificación completa, auditoría de código, referencias oficiales y criterios de aceptación: `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 
+El catálogo de herramientas de trabajo, el estado de cada capacidad y los requisitos de componentes paramétricos sin programación se especifican en `docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md`. Este documento distingue requisitos de usuario, capacidades existentes, propuestas y decisiones pendientes; no amplía D11 ni inicia una fase nueva.
+
 ---
 
 
