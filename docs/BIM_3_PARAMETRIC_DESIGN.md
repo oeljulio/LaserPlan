@@ -36,7 +36,7 @@ Fuente semántica actual: `BimWall`, nodos inicial/final compartibles, nivel, `b
 
 Debe derivarse:
 - eje espacial 3D desde nodos XY y base Z real;
-- perfil transversal según el contrato de orientación/justificación que se apruebe;
+- perfil transversal rectangular centrado en el eje y extremos perpendiculares, conforme al contrato G0.2 ratificado en BIM-0; no introducir justificaciones excéntricas ni mitras/biseles en v1 sin nueva decisión;
 - volumen vertical con límites explícitos;
 - terminaciones y encuentros coordinados con muros conectados;
 - contribución geométrica con propietario `wallId` y subregiones atribuibles.
