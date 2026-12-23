@@ -100,3 +100,16 @@ Antes de incorporar una vía importada o BLE, se deberá definir y persistir un 
 - La matriz de precisión/tolerancias geométricas permanece separada y requiere su corpus propio; no se sustituye por pruebas de entrada.
 
 **Dictamen revisado:** la laguna de metadatos de procedencia es un requisito futuro condicionado a importación/BLE, no un bloqueo P0 de BIM-3. La cuestión pendiente para BIM-3 es materializar evidencia de que los valores manuales permitidos no se redondean y definir las tolerancias geométricas por corpus, no conservar el texto literal del usuario.
+
+## Resolución G0.1 — procedencia numérica y prerrequisito de persistencia
+
+El cierre G0.1 de `BIM_0_CLOSEOUT.md` exige conservar valor decimal de origen, resolución declarada y procedencia cuando existan. La política manual Double-only descrita en addenda previos no es suficiente como contrato final.
+
+Se adopta:
+- valor fuente nativo tipado sigue siendo la autoridad del modelo;
+- metadatos tipados por parámetro conservan valor decimal canónico de origen, procedencia y resolución/exactitud solo si la fuente los declara;
+- no se conserva formato cosmético ni se infiere exactitud por cantidad de decimales;
+- migración nativa v1→v2 asigna origen/resolución/exactitud desconocidos a los datos históricos;
+- la evolución es prerrequisito P1 obligatorio antes de BIM-3.
+
+El contrato normativo está en `BIM_3_CONTRACTS_RESOLVED.md` §7.3 y el diseño de formato en `BIM_NATIVE_FORMAT_EVOLUTION.md`. No se modifica el formato legacy `laserplan-plan`.
