@@ -76,7 +76,7 @@ La revisión de herramientas BIM confirma la separación conceptual:
 - **Graphisoft Archicad — Model Views / Navigator:** los puntos de vista definen posición, dirección y tipo de proyección; planta, sección, alzado y 3D son distintas aproximaciones al mismo edificio virtual. Las capacidades de edición dependen del tipo de vista.  
   https://support.graphisoft.com/hc/en-us/articles/52110708938897-Archicad-Basic-Concepts-The-Navigator  
   https://support.graphisoft.com/hc/en-us/articles/52110708938897-Archicad-Basic-Concepts-The-Navigator
-- **buildingSMART — IfcGeometricProjectionEnum:** distingue representaciones semánticas como GRAPH_VIEW, MODEL_VIEW y ELEVATION_VIEW, con distintos niveles de abstracción geométrica.  
+- **buildingSMART — IfcGeometricProjectionEnum:** distingue representaciones semánticas como GRAPH_VIEW, MODEL_VIEW y ELEVATION_VIEW, con distintos niveles de abstracción geométrica. La URL consultada corresponde a la documentación de desarrollo IFC 4.4 (working draft); se utiliza solo como referencia conceptual, no como declaración de una edición normativa estable.  
   https://standards.buildingsmart.org/IFC/DEV/IFC4_4/HTML/lexical/IfcGeometricProjectionEnum.html
 - **buildingSMART — Model View Definitions:** una MVD define subconjuntos de datos, relaciones y conceptos necesarios para un caso de intercambio; no es simplemente un filtro visual ni equivale por sí misma a una normativa nacional de construcción.  
   https://technical.buildingsmart.org/standards/ifc/mvd/
