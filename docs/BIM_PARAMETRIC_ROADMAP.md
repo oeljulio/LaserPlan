@@ -158,3 +158,7 @@ Secuencia ajustada:
 3. Diseñar y aprobar la evolución de formato antes de introducir el primer dato semántico nuevo que la necesite; obligatoria para D7/BIM-6.
 4. Preparar e implementar D7/BIM-6 conforme a P3 y su esquema versionado.
 5. Mantener BIM-4/BIM-5 conforme a dependencias aprobadas, sin absorber D7 en BIM-3.
+
+### Cobertura adicional de P2
+
+P2 incluye el contrato de salida de perfiles/regiones/celdas prismáticas/cuerpos derivados en `BIM_3_PARAMETRIC_DESIGN.md`, además del índice espacial, picking/snapping 3D y proyecciones. Los casos Q/P de `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` deben materializarse y ejecutarse; no basta con los tests de booleanas de muros.
