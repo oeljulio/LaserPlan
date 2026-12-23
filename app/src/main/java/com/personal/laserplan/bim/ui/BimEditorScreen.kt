@@ -57,7 +57,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** Entrada Compose del editor BIM-2. */
+/** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
 fun BimEditorRoute(viewModel: BimEditorViewModel) {
     BimEditorScreen(viewModel)

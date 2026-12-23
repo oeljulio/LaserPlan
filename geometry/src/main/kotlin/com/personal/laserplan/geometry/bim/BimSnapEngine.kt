@@ -54,6 +54,10 @@ object BimSnapEngine {
     private const val ALIGNMENT_PRIORITY = 25
     private const val GRID_PRIORITY = 20
 
+    /**
+     * Devuelve el candidato BIM de mayor prioridad dentro de la tolerancia.
+     * La consulta no modifica el documento; la tolerancia se expresa en mm.
+     */
     fun snap(
         document: BimDocument,
         levelId: BimLevelId,

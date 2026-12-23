@@ -125,8 +125,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     /**
-     * Recibe un punto convertido desde el viewport. nodeId solo se informa
-     * cuando el usuario ha tocado explícitamente un nodo existente.
+     * Resuelve un toque de pantalla contra el documento BIM y confirma el punto
+     * mediante un comando. nodeId es una identidad explícita opcional; Snap
+     * puede resolverla de forma determinista desde el propio documento.
      */
     fun onCanvasTap(
         point: BimPoint2,
@@ -211,10 +212,19 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         }
     }
 
+    /** Activa/desactiva las capturas geométricas del documento BIM. */
     fun toggleSnap() { state = state.copy(snapEnabled = !state.snapEnabled, snapCandidate = null) }
+
+    /** Activa/desactiva la restricción ortogonal de 90° y desactiva Polar. */
     fun toggleOrtho() { state = state.copy(orthoEnabled = !state.orthoEnabled, polarEnabled = false, snapCandidate = null) }
+
+    /** Activa/desactiva la captura a la rejilla visible del viewport. */
     fun toggleGridSnap() { state = state.copy(gridSnapEnabled = !state.gridSnapEnabled, snapCandidate = null) }
+
+    /** Activa/desactiva el rastreo polar y desactiva Orto. */
     fun togglePolar() { state = state.copy(polarEnabled = !state.polarEnabled, orthoEnabled = false, snapCandidate = null) }
+
+    /** Rota el incremento polar por 15°, 30°, 45° y 90°. */
     fun cyclePolarStep() {
         val next = when (state.polarStepDegrees) {
             15.0 -> 30.0
@@ -224,6 +234,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         }
         state = state.copy(polarStepDegrees = next, polarEnabled = true, orthoEnabled = false)
     }
+    /** Actualiza la longitud fija temporal expresada en milímetros. */
     fun setDistanceInput(value: String) { state = state.copy(distanceInputMm = value) }
 
     private fun resolveDrawingPoint(
