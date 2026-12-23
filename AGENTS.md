@@ -1940,3 +1940,11 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 - Corrección: tags semánticos estables `wall-length-field`, `wall-thickness-field` y `wall-height-field` en los tres `OutlinedTextField`; la prueba localiza por tag y ya no depende del valor transitorio.
 - Commits de corrección: `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`.
 - CI del nuevo HEAD pendiente. No hay APK validada de run #192; PR #7 abierta y `main` intacta.
+
+
+## CI #193 — corrección de propiedades y arrastre (2026-12-23)
+
+- Run 51396345388 terminó SUCCESS. El job completo pasó checkout, JDK/SDK, verificación de entorno, tests geometry/app, lint, assembleDebug y publicación de artefactos.
+- Código probado: commit f6408bb7927f8b4686b2f9c3bbfa026583f22764. APK LaserPlan-debug, artefacto ID 17688733588; informes de geometría ID 17690640656.
+- Este resultado sustituye el estado «CI pendiente» registrado tras #192. PR #7 continúa abierta, sin merge; main no se ha modificado.
+- Pendiente de aceptación física: instalar esta APK y comprobar edición/aplicación de longitud, espesor y altura sin cierre, además del arrastre con previsualización dinámica. El CI verde no acredita por sí solo el comportamiento en el dispositivo.
