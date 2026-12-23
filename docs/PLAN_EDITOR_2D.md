@@ -18,6 +18,8 @@
 > documentación tienen semánticas distintas. Especificación y auditoría:
 > `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 >
+> **Herramientas y componentes paramétricos:** el catálogo global de creación, selección, modificación, medición, restricciones, cotas, relaciones, documentación y autoría de componentes sin código está en `docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md`. Este catálogo no convierte todas las herramientas en alcance de BIM-3 ni aprueba por sí mismo BIM-2.2.
+>
 > **Continuidad:** no es necesario completar todas las herramientas 2D
 > antes de BIM-3. Antes de implementar BIM-3 deben cerrarse sus contratos
 > geométricos/topológicos, en particular uniones L/T/cruz/oblicuas, perfiles,
