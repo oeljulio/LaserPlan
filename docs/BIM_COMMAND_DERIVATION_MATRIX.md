@@ -108,3 +108,12 @@ El comando actual rechaza una ventana nueva con alféizar UNSET, pero permite co
 La atomicidad no significa «recalcular todos los sólidos por cada pulsación». Significa que no se publica una salida que la intención consumió si esa salida no es coherente con la revisión. El agregado puede contener derivaciones no solicitadas/obsoletas claramente etiquetadas, mientras las consultas que las necesitan las calculan o esperan.
 
 La matriz debe convertirse en pruebas de commit/rechazo, publicación con derivaciones diferidas, rebase de cachés sin dependencias cambiadas y consultas que rechazan resultados no actuales.
+
+### Aclaración — publicación de proyecciones asíncronas
+
+La proyección 2D activa no tiene que bloquear siempre el commit semántico. La regla recomendada es:
+
+- Si la propia intención consume la proyección (por ejemplo, una operación de edición que necesita validar una previsualización), debe estar CURRENT antes de confirmar.
+- Si solo es una vista que se actualizará después del comando, se puede publicar el documento con esa proyección PENDING/STALE; la UI debe retirar la proyección anterior y mostrar estado pendiente, nunca presentarla como correspondiente al documento nuevo.
+- Cuando llega el resultado asíncrono, se incorpora al agregado publicado solo si coinciden documentId, revisión, fingerprint de dependencias, finalidad y versión de algoritmo. Esta actualización derivada no incrementa la revisión semántica ni modifica Undo/Redo.
+- El mismo principio aplica a cuerpos 3D y BVH: se calculan bajo demanda; consultas que los necesitan esperan o solicitan cálculo y solo consumen CURRENT + VALID.
