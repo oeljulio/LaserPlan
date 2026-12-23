@@ -1948,3 +1948,12 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 - Código probado: commit f6408bb7927f8b4686b2f9c3bbfa026583f22764. APK LaserPlan-debug, artefacto ID 17688733588; informes de geometría ID 17690640656.
 - Este resultado sustituye el estado «CI pendiente» registrado tras #192. PR #7 continúa abierta, sin merge; main no se ha modificado.
 - Pendiente de aceptación física: instalar esta APK y comprobar edición/aplicación de longitud, espesor y altura sin cierre, además del arrastre con previsualización dinámica. El CI verde no acredita por sí solo el comportamiento en el dispositivo.
+
+
+## Corrección de teclado Android — CI #195 (2026-12-23)
+
+- El usuario reprodujo el cierre al tocar un campo y abrir el teclado, antes de aplicar cambios. Se acotó la incidencia a la ruta de apertura/gestión del IME; no se atribuye una excepción concreta porque no hay logcat del dispositivo.
+- Corrección en PR #7: `MainActivity` declara `android:windowSoftInputMode="adjustResize"`; se elimina el `imePadding()` añadido en la raíz del editor, manteniendo `safeDrawingPadding()` como frontera única de insets y el scroll del panel. Se evita combinar dos mecanismos de ajuste del IME.
+- Test Compose añadido para comprobar `SOFT_INPUT_ADJUST_RESIZE` en la ventana de la actividad. No demuestra por sí solo ausencia de crash en el teléfono.
+- CI #195 (`51401418936`) SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; tests, lint, `assembleDebug` y publicación de artefactos completados. APK `LaserPlan-debug` artefacto `17690319805` (ZIP 14.447.292 bytes); informes de geometría artefacto `17692886043` (210.648 bytes).
+- PR #7 continúa abierta y sin merge. Aceptación física pendiente: instalar esta APK y abrir cada campo con el teclado, editar/aplicar los tres valores y comprobar el arrastre con previsualización. Si persiste el cierre, recopilar logcat/stack trace.
