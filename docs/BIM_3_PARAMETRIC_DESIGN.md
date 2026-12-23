@@ -396,3 +396,8 @@ Para cerrar la salida geométrica sin introducir un B-rep general, se propone un
 
 La teselación, si se necesita en BIM-4, se deriva de estas caras analíticas. La triangulación no puede cambiar volumen, contornos, orientación ni procedencia; tampoco puede definir identidad semántica.
 
+## Autoridad de contratos resueltos
+
+Los addenda históricos que identificaban pendientes de matriz de derivaciones, SplitWall/ReverseWall/JoinNodes, conexión del editor, solape de huecos, bandas Z, interfaces, fallback y tolerancias quedan resueltos por `docs/BIM_3_CONTRACTS_RESOLVED.md`. Ese documento es la referencia normativa de entrada a BIM-3 y prevalece sobre propuestas previas en este diseño.
+
+El corpus semilla ejecutable como datos (no código) está en `docs/bim3-corpus/v1/`. Sus oráculos se validaron independientemente, pero JTS y el kernel productivo aún no se han ejecutado.
