@@ -3116,3 +3116,8 @@ Run `51393763482` ejecutó 440 pruebas y falló solo `wallPropertiesRemainEditab
 ## Ajuste de teclado y propiedades — CI #195
 
 La incidencia observada en el dispositivo se produce al tocar un campo y abrir el teclado, antes de aplicar el valor. La corrección de PR #7 elimina el `imePadding()` añadido a la raíz del editor porque ya existe `safeDrawingPadding()` como frontera raíz de insets; añade `android:windowSoftInputMode="adjustResize"` a `MainActivity` y conserva el scroll vertical del panel. Se incorpora una prueba de configuración `SOFT_INPUT_ADJUST_RESIZE`. CI #195 terminó SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; APK artefacto `17690319805`. La aceptación física sigue pendiente; CI no confirma que el cierre esté resuelto en el dispositivo.
+
+
+### Regresión de teclado en PR #7 — 2026-12-23
+
+La comparación con CI #185 identificó que la rama de corrección había añadido `adjustResize` a `MainActivity` y `verticalScroll()` al panel interno de propiedades, ausentes en la revisión funcional. Ambos cambios se retiran para volver al comportamiento base de ventana y panel, conservando el diseño de controles móviles y la entrada de propiedades en dos filas. El test automatizado comprueba el modo soft-input predeterminado. No se considera resuelta la incidencia hasta CI verde y prueba real de apertura del teclado.
