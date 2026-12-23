@@ -90,3 +90,11 @@ CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5
 - El log identifica errores exclusivamente en el nuevo test Compose: `click` no resuelto, `moveTo` llamado con `durationMillis` en vez de `delayMillis`, y llamadas de entrada de texto encadenadas sobre el resultado Unit de `performTextClearance`.
 - Corregido en commit `d3f20120efe378c888b5a8c877b80eb4fe208957`; test de arrastre activa modo Muro y utiliza secuencia `down/up` + movimiento. Entrada de propiedades usa llamadas independientes.
 - **Estado de cierre:** bloqueado hasta CI verde sobre el nuevo HEAD y aceptación física. PR #7 abierta; sin integración en `main`.
+
+
+## Incidencia CI #192 — corrección de test (2026-12-23)
+
+- Run `51393763482` ejecutó 440 tests y falló solo el test de propiedades, línea 96: el selector buscaba el texto `2000.0` después de eliminarlo.
+- Se añadieron tags estables a los tres campos de propiedades y el test ahora los utiliza para entrada de texto.
+- Commits correctivos `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`.
+- Cierre bloqueado hasta CI verde y aceptación física. PR #7 abierta; sin merge.
