@@ -200,3 +200,7 @@ La aceptación de topología requiere un comando explícito para fusionar nodos 
 ### P0/P2 — comandos topológicos tipados
 
 Antes del kernel, cerrar el contrato de ReverseWall/SplitWall/JoinNodes/RehostOpening y limitar los upserts genéricos que puedan cambiar relaciones sin remapear huecos. La evidencia de riesgo actual y pruebas T-028–T-033 está en BIM-3 y la matriz de aceptación.
+
+### P2 — solape de huecos en plano local
+
+Cerrar si la prohibición actual de solape horizontal es una restricción de producto o si el solape debe evaluarse como intersección de rectángulos longitudinal × vertical. La auditoría detectó que el validador ignora la cota vertical; casos O-014–O-019 están en la matriz. Decisión pendiente antes de BIM-3.
