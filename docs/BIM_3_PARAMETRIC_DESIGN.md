@@ -174,3 +174,30 @@ El kernel puede operar sobre `Double` en mm, pero el flujo completo no debe decl
 ## Addendum — tolerancia de diagnóstico vertical D5
 
 El código actual emite `SPACE_WALL_VERTICAL_MISMATCH` comparando exactamente las cotas `Double`. D5 define la naturaleza no bloqueante del diagnóstico, pero su tolerancia concreta está pendiente. BIM-3 no debe copiar esa igualdad como criterio geométrico sin justificarla; debe definir y probar una comparación vertical tipada conforme a G0.1, sin epsilon universal.
+
+## Addendum — política propuesta de validez, fallos y fallback
+
+Esta política concreta G0.1/G0.2/G0.4 para revisión; no se marca como aprobada hasta cerrar el corpus:
+
+- **VALID:** todas las derivaciones exigidas por la finalidad están completas, cerradas y validadas. Puede alimentar cantidades, mediciones, picking/snapping y representación.
+- **DEGRADED:** el documento semántico es válido, pero una derivación constructiva no pudo resolverse o existe un dato geométrico requerido sin definir. Puede mostrarse solo como referencia diagnóstica; queda excluida de cantidades, mediciones y consultas espaciales que exigen geometría válida.
+- **INVALID:** el dato fuente/contorno/topología no admite una representación segura y no existe fallback geométrico fiel. No se publica como geometría consumible.
+- **STALE:** resultado de otra revisión o versión de algoritmo; nunca se presenta como vigente.
+
+### Fallback recomendado
+
+1. Si falla el overlay de una unión pero los perfiles individuales son válidos, mostrar prismas individuales no unidos del grupo afectado, con diagnóstico visible y estado DEGRADED. No presentarlos como unión resuelta ni introducirlos en BVH/cantidades.
+2. Si falla el corte de un hueco por conflicto geométrico, mantener sin recortar la contribución del muro anfitrión como fallback diagnóstico; no sustraer material de otros muros. Si ni el perfil anfitrión es válido, no producir fallback 3D.
+3. Un hueco WINDOW con alféizar UNSET conserva la entidad/símbolo 2D y no genera corte. Se recomienda marcar como DEGRADED el cuerpo anfitrión para cantidades mientras ese hueco no pueda ubicarse; no interpretar el prisma completo como volumen real medible.
+4. Un espacio con contorno inválido se rechaza por validación semántica. `LevelHeight` sin altura declarada se rechaza (`SPACE_LEVEL_HEIGHT_UNDEFINED`); cambiarlo a `Unconnected` exige comando explícito. Un `SPACE_WALL_VERTICAL_MISMATCH` D5 es warning no bloqueante y no autoajusta geometría.
+5. Un fallback nunca modifica parámetros, IDs, topología ni valores fuente. No se persiste ni se confunde con un resultado válido.
+
+### Huecos próximos a uniones
+
+La operación se realiza sobre la contribución del muro anfitrión antes de la unión física por banda. Las contribuciones de otros muros permanecen; si ocupan parte del vacío del hueco, se conserva esa materia y se emite diagnóstico de oclusión (propuesta: `OPENING_PARTIALLY_OCCLUDED` o `OPENING_FULLY_OCCLUDED`). La oclusión no es por sí misma una boolean 3D fallida. Solo si la partición 2D no conserva los invariantes se degrada al fallback anterior. No usar una distancia arbitraria a la unión; cualquier umbral adicional requiere tolerancia G0.1 y evidencia.
+
+### Interfaces entre bandas
+
+Para bandas adyacentes con regiones XY Pᵢ y Pᵢ₊₁, la interfaz horizontal interna se elimina sobre la intersección Pᵢ ∩ Pᵢ₊₁; las zonas de diferencia simétrica Pᵢ △ Pᵢ₊₁ forman escalones expuestos. Las caras exteriores superior/inferior se conservan según límites del cuerpo. Esta regla debe verificarse con fixtures de bandas escalonadas, contactos exactos y regiones parcialmente solapadas.
+
+**Pendiente de decisión:** aceptar/revisar esta política de estados y fallback, definir si el estado DEGRADED se propaga al cuerpo completo o solo a la contribución/ámbito afectado, y fijar los códigos/severidades diagnósticos estables.
