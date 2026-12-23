@@ -87,3 +87,6 @@ Criterios de cierre de BIM-2:
 8. Se actualizan `AGENTS.md`, `docs/PROJECT_STATUS.md` y `docs/PLAN_EDITOR_2D.md`; el cierre no se confunde con BIM-3 ni BIM-4.
 9. Se verifica el APK en un dispositivo Android real; la aceptación física se registra separada de CI/Robolectric.
 
+## Addendum de continuidad paramétrica (2026-12-23)
+
+BIM-2 permanece cerrada. La sesión/editor actuales deben seguir siendo clientes de comandos semánticos; la parametría, dependencias, restricciones persistentes y geometría derivada pertenecen al núcleo. La evolución se especifica en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`, `BIM_NATIVE_PARAMETER_MATRIX.md` y `BIM_PARAMETRIC_ROADMAP.md`; no se reabre BIM-2.
