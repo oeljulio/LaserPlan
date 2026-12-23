@@ -4499,3 +4499,7 @@ Además de dividir muros para T/cruz, dos extremos con coordenadas iguales pero 
 ### Investigación oficial JTS 1.20.0 — 2026-12-23
 
 Se contrastaron OverlayNGRobust, OverlayNG, Polygonizer y STRtree en Javadoc oficial. OverlayNGRobust aplica estrategias de snapping automáticas como fallback; Polygonizer reporta errores si linework no está correctamente noded; STRtree es 2D y query-only. La documentación BIM-3 registra implicaciones y pruebas NUM-001–003/SRC-010/011/Q-015. No se añadió dependencia ni se cambió código.
+
+### Revisión consolidada de entrada a BIM-3 — 2026-12-23
+
+Creado `BIM_3_ENTRY_REVIEW.md` como resumen normativo de hallazgos de código, contratos P0/P2, decisiones pendientes y puerta de implementación. Dictamen: BIM-3 NO INICIADA y NO LISTA para código; las fases cerradas no se reabren. No se modificó código.
