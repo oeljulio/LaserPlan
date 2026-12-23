@@ -98,3 +98,12 @@ CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5
 - Se añadieron tags estables a los tres campos de propiedades y el test ahora los utiliza para entrada de texto.
 - Commits correctivos `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`.
 - Cierre bloqueado hasta CI verde y aceptación física. PR #7 abierta; sin merge.
+
+
+## Cierre de verificación — CI #193 (2026-12-23)
+
+- Run 51396345388 terminó SUCCESS. El job Build, tests and APK y todos sus pasos concluyeron correctamente, incluidos tests, lint, assembleDebug y publicación de artefactos.
+- Commit de código probado: f6408bb7927f8b4686b2f9c3bbfa026583f22764.
+- Artefactos: APK LaserPlan-debug ID 17688733588; informes de geometría ID 17690640656.
+- Esta ejecución reemplaza el estado pendiente de #192. La PR #7 sigue abierta, sin integrar en main.
+- Aceptación física pendiente: verificar en el teléfono que longitud, espesor y altura se editan/aplican sin cierre y que el muro se crea arrastrando el extremo con previsualización. El éxito CI no sustituye esta comprobación.
