@@ -220,3 +220,13 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | Q-013 | Cambio de revisión | BVH anterior STALE; no se usa para selección/snapping. |
 | Q-014 | Teselación para renderer | Pertenece a BIM-4; no altera IDs, procedencia ni resultados analíticos BIM-3. |
 
+## Addendum — captura explícita de conectividad en el editor
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| T-017 | Snap a punto interior de un muro | Candidato tipado contiene wallId/estación; no muta documento antes de confirmar. |
+| T-018 | Confirmar rama T desde preview | SplitWall + nodo compartido + muro nuevo en una única transacción y revisión. |
+| T-019 | Snap a intersección interior de dos muros | La confirmación divide ambos anfitriones y crea un nodo compartido único. |
+| T-020 | Cruce visual sin aceptar candidato | No se divide ni conecta ningún muro. |
+| T-021 | Cancelar preview de conexión | Sin cambios de documento, IDs, huecos, historial ni persistencia. |
+| T-022 | Snap/creación con hueco atravesando el punto de división | La operación se rechaza atómicamente; no divide ni desplaza el hueco. |
