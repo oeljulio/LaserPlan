@@ -125,3 +125,8 @@ La ejecución 51396345388 terminó SUCCESS sobre el commit de código f6408bb792
 ## Incidencia de teclado — corrección CI #195 (2026-12-23)
 
 El usuario precisó que el cierre sucede al tocar un campo y abrir el teclado, no al aplicar la propiedad. En PR #7 se elimina el `imePadding()` redundante de la raíz, se mantiene `safeDrawingPadding()` como única frontera raíz de insets, se declara `windowSoftInputMode="adjustResize"` en `MainActivity` y se conserva el scroll del panel. Se añade test Compose que verifica `SOFT_INPUT_ADJUST_RESIZE`. CI #195 `51401418936` terminó SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; tests, lint y APK completados. La corrección requiere aceptación física antes de cerrar la incidencia.
+
+
+### Gestión IME del editor — regresión investigada el 2026-12-23
+
+Para aislar el cierre reportado al enfocar Longitud/Espesor/Altura Z, la PR #7 restaura respecto a CI #185 el modo soft-input predeterminado de `MainActivity` y elimina el `verticalScroll()` interno del panel de propiedades. No se modifica `BimEditorViewModel.updateSelectedWall`, los comandos BIM ni la persistencia. El test verifica el modo de ventana esperado. Esta medida reduce diferencias frente a la base conocida, pero no identifica la excepción del dispositivo ni sustituye la aceptación física.
