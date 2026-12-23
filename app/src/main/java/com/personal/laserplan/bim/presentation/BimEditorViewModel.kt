@@ -33,6 +33,7 @@ data class BimEditorUiState(
     val activeTool: BimEditorTool = BimEditorTool.SELECT,
     val pendingWallStart: BimPoint2? = null,
     val pendingWallStartNodeId: BimNodeId? = null,
+    val previewPoint: BimPoint2? = null,
     val selectedWallId: BimWallId? = null,
     val viewport: BimViewportTransform = BimViewportTransform(),
     val canUndo: Boolean = false,
@@ -99,6 +100,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             activeTool = tool,
             pendingWallStart = null,
             pendingWallStartNodeId = null,
+            previewPoint = null,
             message = if (tool == BimEditorTool.WALL) {
                 "Toca el punto inicial del muro."
             } else {
@@ -126,6 +128,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             state = state.copy(
                 pendingWallStart = point,
                 pendingWallStartNodeId = nodeId,
+                previewPoint = point,
                 selectedWallId = null,
                 message = "Punto inicial definido. Toca el punto final."
             )
@@ -155,6 +158,12 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     /** Publica un mensaje de validación de la interfaz sin tocar el documento. */
     fun showMessage(message: String) {
         state = state.copy(message = message)
+    }
+
+    /** Actualiza la previsualización temporal del extremo del muro en construcción. */
+    fun updatePreviewPoint(point: BimPoint2?) {
+        if (state.activeTool != BimEditorTool.WALL || state.pendingWallStart == null) return
+        if (state.previewPoint != point) state = state.copy(previewPoint = point)
     }
 
     /** Selecciona o deselecciona un muro por identidad BIM. */
@@ -276,6 +285,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             selectedWallId = selectedWallId?.takeIf { document.wall(it) != null },
             pendingWallStart = null,
             pendingWallStartNodeId = null,
+            previewPoint = null,
             canUndo = session.canUndo(),
             canRedo = session.canRedo(),
             hasUnsavedChanges = true,

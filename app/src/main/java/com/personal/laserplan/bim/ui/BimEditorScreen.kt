@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -151,6 +152,30 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                             viewModel.onCanvasTap(point, snappedNode?.id, hitToleranceMm)
                         }
                     }
+                    .pointerInput(state.activeTool, state.pendingWallStart) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull()
+                                val currentState = latestState.value
+                                if (currentState.activeTool == BimEditorTool.WALL &&
+                                    currentState.pendingWallStart != null
+                                ) {
+                                    if (change?.pressed == true) {
+                                        val preview = currentState.viewport.screenToModel(
+                                            change.position.x.toDouble(),
+                                            change.position.y.toDouble(),
+                                            size.width.toDouble(),
+                                            size.height.toDouble()
+                                        )
+                                        viewModel.updatePreviewPoint(preview)
+                                    } else {
+                                        viewModel.updatePreviewPoint(null)
+                                    }
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(Unit) {
                         detectTransformGestures { centroid, pan, zoom, _ ->
                             viewModel.transformViewport(
@@ -246,6 +271,16 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                 state.pendingWallStart?.let { pending ->
                     val p = camera.modelToScreen(pending, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                    state.previewPoint?.let { preview ->
+                        val end = camera.modelToScreen(preview, width, height)
+                        drawLine(
+                            primaryColor,
+                            Offset(p.xPx.toFloat(), p.yPx.toFloat()),
+                            Offset(end.xPx.toFloat(), end.yPx.toFloat()),
+                            strokeWidth = 2f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+                        )
+                    }
                 }
             }
             if (state.projection == null && state.projectionError == null) {
