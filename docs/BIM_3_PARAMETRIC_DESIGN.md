@@ -133,3 +133,11 @@ BIM-3 debe consumir el contrato nativo y la matriz de dependencias de `BIM_PARAM
 ## Puertas de entrada y pruebas
 
 La lista consolidada de criterios para cerrar geometría, topología, persistencia, evaluación y corpus de aceptación está en `BIM_PARAMETRIC_ROADMAP.md` (P0–P2 y puerta final BIM-3).
+
+## Addendum de precisión contractual tras revisión G0.2/D4/D5 (2026-12-23)
+
+- **Perfil de muro:** no queda pendiente decidir si se centra en el eje. G0.2 ya ratificó perfil rectangular centrado en el eje y extremos perpendiculares; BIM-3 debe implementarlo tal cual. Justificaciones excéntricas, mitras y biseles no entran en v1.
+- **Huecos `UNSET`:** conservar entidad y representación 2D; no generar corte ni volumen 3D hasta resolver el alféizar y emitir diagnóstico. `Defined(v)` se mide desde `zBase = level.elevationMm + wall.baseOffsetMm`. Puertas/pasos son `Defined(0)` y ventanas nuevas requieren valor definido, según D4.
+- **Espacios:** contorno planar simple cerrado, sin islas interiores, puentes ni booleanas 3D generales. Base en el datum del nivel; `LevelHeight` solo puede derivarse si `BimLevel.heightMm` está disponible y es válida; `Unconnected(heightMm)` mide desde el datum del nivel. Las discrepancias con muros son diagnósticos D5 no bloqueantes y no provocan ajustes automáticos.
+- **Atomicidad:** BIM-3 debe cumplir el pipeline de G0.4, concretado en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`; no basta con que el procesador de comandos valide el documento si la geometría obligatoria falla posteriormente.
+- **Corpus:** los casos concretos están enumerados en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. La evidencia test-only BIM-0 no se considera kernel productivo.
