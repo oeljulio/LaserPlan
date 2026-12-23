@@ -272,3 +272,10 @@ Antes de escribir código, el orden será:
 Los contratos de diseño de los seis puntos solicitados quedan especificados. La estrategia de tolerancias está cerrada sin inventar umbrales no demostrados; D5 tiene umbral explícito y probado por oráculo. El corpus semilla está materializado y validado independientemente. La ejecución contra JTS/kernel y la calibración métrica pertenecen a la fase de implementación/aceptación y no se han simulado.
 
 **BIM-3 sigue NO INICIADA. Detenerse aquí: no crear ni modificar código de producción o pruebas Kotlin, no cambiar dependencias/Gradle/módulos y no abrir una rama de implementación.**
+
+## 10. Referencias técnicas
+
+- JTS 1.20.0 [OverlayNGRobust](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/OverlayNGRobust.html): secuencia de noding flotante, snapping y snap-rounding; el resultado sigue sujeto a validación contractual.
+- JTS 1.20.0 [RobustLineIntersector](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/algorithm/RobustLineIntersector.html) y [Orientation](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/algorithm/Orientation.html): predicados robustos para clasificación de intersecciones de segmentos.
+- JTS 1.20.0 [Polygonizer](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/polygonize/Polygonizer.html): requiere linework correctamente noded y expone dangles/cut edges.
+- JTS 1.20.0 [OverlayNG](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/OverlayNG.html) y [PrecisionModel](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/geom/PrecisionModel.html): precisión explícita y efecto de rejillas fijas.
