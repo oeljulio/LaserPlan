@@ -10,7 +10,7 @@ BIM-2 integra una sesión documental Android y una vista de planta editable sobr
 
 Incluye en esta primera entrega:
 - Inicio/carga offline del documento nativo `laserplan-bim`.
-- Una única sesión por Activity, basada en `BimCommandHistory`.
+- Una única `BimDocumentSession` por Activity; el historial y el escritor de persistencia pertenecen a la sesión.
 - Creación de muros verticales desde dos puntos, selección por toque y edición numérica de longitud, espesor y altura.
 - Undo/Redo mediante `BimChangeSet` y revisiones compensatorias.
 - Previsualización temporal del eje de muro antes de confirmar el comando.
@@ -28,7 +28,7 @@ No incluye todavía: creación/edición completa de huecos y espacios, edición 
 - `BimDocumentSession` es la frontera de sesión: posee `BimCommandHistory`, despacha comandos sincronizados, Undo/Redo y el único escritor FIFO de persistencia. No depende de Android ni contiene estado de vista.
 - `BimPlanProjector` produce `BimPlanProjection` inmutable etiquetada con `sourceDocumentId`, `sourceRevision`, `levelId` y versión de algoritmo.
 - El Canvas consume la proyección y emite gestos/intenciones. No conserva entidades ni ejecuta mutaciones.
-- `MainActivity` inicia `BimEditorRoute`; el editor heredado deja de ser la ruta de entrada. Su código permanece temporalmente, sin sincronización ni doble modelo. No se promete abrir archivos legacy.
+- `MainActivity` inicia `BimEditorRoute`; la selección se realiza tocando el elemento, sin una herramienta Seleccionar separada. El editor heredado queda aislado en `LegacyEditorActivity`, compilada solo en Debug para compatibilidad/pruebas; no es una ruta de producción ni se sincroniza con BIM.
 
 ## 3. Contratos técnicos de edición
 
@@ -38,7 +38,7 @@ No incluye todavía: creación/edición completa de huecos y espacios, edición 
 
 Un nodo existente solo se reutiliza si la interacción identifica expresamente su `BimNodeId`. La detección táctil de un nodo es una ayuda de presentación; la proximidad de coordenadas no crea conectividad en el modelo. Si el usuario no selecciona un nodo, se genera una identidad nueva.
 
-El lote se ejecuta mediante `BimCommandHistory.execute`. El validador BIM rechaza cruces de ejes con solape vertical que no compartan topología, ejes duplicados y cualquier otra inconsistencia. La UI presenta el rechazo; no repara ni divide geometría silenciosamente. Las operaciones generales L/T/cruz/oblicuas y la división de muros quedan sujetas al kernel/contratos de geometría constructiva de BIM-3.
+El lote se despacha mediante `BimDocumentSession.dispatch`. El validador BIM rechaza cruces de ejes con solape vertical que no compartan topología, ejes duplicados y cualquier otra inconsistencia. La UI presenta el rechazo; no repara ni divide geometría silenciosamente. Las operaciones generales L/T/cruz/oblicuas y la división de muros quedan sujetas al kernel/contratos de geometría constructiva de BIM-3.
 
 ### 3.2 Edición de propiedades
 
@@ -46,7 +46,7 @@ La longitud, el espesor y la altura se envían como un único comando. La longit
 
 ### 3.3 Sesión, concurrencia y guardado
 
-- La instancia de `BimEditorViewModel` posee una sola instancia de `BimCommandHistory`; las operaciones de UI llegan por el hilo principal y el historial sincroniza sus métodos.
+- `BimDocumentSession` posee `BimCommandHistory` y serializa `dispatch`, Undo y Redo; `BimEditorViewModel` mantiene únicamente el estado de presentación y delega las mutaciones a la sesión.
 - La derivación de planta usa `BimPlanProjectionCache` LRU, indexada por documento/revisión/nivel/versión de algoritmo, y un ejecutor dedicado. Cada solicitud recibe una generación; la publicación exige que generación, documento, revisión y nivel sigan vigentes.
 - El guardado usa un ejecutor FIFO único. Cada tarea captura un snapshot inmutable; al terminar solo actualiza el estado visual si corresponde a la revisión vigente. La cola evita que un snapshot antiguo termine sobrescribiendo una revisión más nueva.
 - `BimNativeFileStore` conserva la garantía BIM-1: temporal, sincronización de bytes, `ATOMIC_MOVE + REPLACE_EXISTING`, backup y recuperación. Si la carga detecta que principal y backup son inválidos, la sesión bloquea la edición y no sobrescribe la evidencia dañada.
@@ -71,7 +71,10 @@ Pruebas incorporadas en esta implementación:
 - edición de longitud solo con extremo no compartido;
 - conversión modelo/pantalla inversa, zoom anclado y encuadre;
 - sesión de creación + Undo/Redo;
-- bloqueo de edición cuando principal y backup están dañados, preservando los archivos.
+- bloqueo de edición cuando principal y backup están dañados, preservando los archivos;
+- caché LRU por revisión y descarte de proyecciones obsoletas;
+- previsualización temporal sin avance de revisión;
+- prueba Compose/Robolectric de la entrada BIM principal.
 
 Criterios de cierre de BIM-2:
 1. El editor arranca sobre el documento BIM y ninguna ruta de UI usa el modelo legado como fuente editable.
@@ -81,5 +84,6 @@ Criterios de cierre de BIM-2:
 5. Resultados de proyección obsoletos no se publican.
 6. Los límites de topología no soportada se rechazan con mensajes claros y sin cambios parciales.
 7. Pruebas JVM/Android, lint y assembleDebug pasan en GitHub Actions sobre el HEAD final de la PR; se inspeccionan informes y APK reales.
-8. Se actualizan `AGENTS.md`, `docs/PROJECT_STATUS.md` y `docs/PLAN_EDITOR_2D.md`; el cierre no se confunde con BIM-3, BIM-4 ni aceptación física del dispositivo.
+8. Se actualizan `AGENTS.md`, `docs/PROJECT_STATUS.md` y `docs/PLAN_EDITOR_2D.md`; el cierre no se confunde con BIM-3 ni BIM-4.
+9. Se verifica el APK en un dispositivo Android real; la aceptación física se registra separada de CI/Robolectric.
 
