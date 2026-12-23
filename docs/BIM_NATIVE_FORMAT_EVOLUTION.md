@@ -45,15 +45,14 @@ El contenedor debe mantener un encabezado identificable con:
 - lista de capacidades/características requeridas para leer el documento.
 
 El payload debe separar lógicamente:
-- `nativeObjects`: entidades tipadas nativas y sus parámetros fuente;
-- `definitions`: definiciones versionadas reutilizables, principalmente D7;
-- `types`: configuraciones de tipo;
-- `instances`: instancias y overrides;
-- `relations`: relaciones semánticas tipadas;
-- `constraints`: restricciones persistentes;
-- `extensions`: datos opcionales identificados por namespace/versionado.
+- `nativeObjects`: entidades tipadas nativas y sus parámetros fuente; cada relación nativa permanece en el campo tipado de su entidad propietaria;
+- `definitions`: definiciones D7 versionadas, con `partSlots` y cierre transitivo;
+- `instances`: instancias raíz D7, overrides `LOCAL`, placement y `hostRelations` tipadas;
+- `extensions`: extensiones con namespace, versión y clasificación crítica/opcional.
 
-Esta organización es conceptual; no fija todavía nombres JSON, DTOs, orden físico ni clases Kotlin. Los objetos nativos actuales pueden seguir codificándose mediante sus DTO tipados y evolucionar con migradores por versión de categoría, sin convertir sus parámetros en un mapa de texto/valor.
+No se fija un contenedor `types`: D7 v1 no define una entidad `ComponentType` separada de definiciones/instancias. No se crea una colección genérica `relations` que duplique `hostWallId`, `boundaryWallIds`, `hostRelations` o `partSlots`. Solo se añadirá una relación persistente nueva si no puede representarse en el objeto propietario y su contrato de autoridad/cardinalidad/ciclo de vida está aprobado. No se crea una colección `constraints` hasta que exista semántica de restricciones persistentes aprobada; Orto/Polar temporales no se serializan como restricciones.
+
+Esta organización es conceptual; no fija todavía nombres JSON, DTOs, orden físico ni clases Kotlin. Los objetos nativos actuales pueden seguir codificándose mediante sus DTO tipados y evolucionar con migradores por versión de categoría, sin convertir sus parámetros en un mapa de texto/valor. Las relaciones ya expresadas por campos se conservan una sola vez; esta corrección se desarrolla en `BIM_NATIVE_FORMAT_REVIEW.md`.
 
 ## 5. Canonicalización e integridad
 
