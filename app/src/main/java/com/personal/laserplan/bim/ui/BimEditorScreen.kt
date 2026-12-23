@@ -225,7 +225,9 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     }
                     .pointerInput(state.activeTool, state.pendingWallStart) {
     if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null) {
+        var lastPointerPosition: Offset? = null
         fun updatePreview(position: Offset) {
+            lastPointerPosition = position
             val currentState = latestState.value
             val width = size.width.toDouble()
             val height = size.height.toDouble()
@@ -240,13 +242,14 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             onDrag = { change, _ -> change.consume(); updatePreview(change.position) },
             onDragEnd = {
                 val currentState = latestState.value
-                val preview = currentState.previewPoint
-                if (preview != null) {
+                val position = lastPointerPosition
+                if (position != null) {
                     val width = size.width.toDouble(); val height = size.height.toDouble()
+                    val point = currentState.viewport.screenToModel(position.x.toDouble(), position.y.toDouble(), width, height)
                     val scale = currentState.viewport.scaleFor(width, height)
                     val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
                     val gridMm = when { scale * 100.0 < 12.0 -> 1000.0; scale * 100.0 < 28.0 -> 500.0; else -> 100.0 }
-                    viewModel.onCanvasTap(preview, null, tolerance, gridMm)
+                    viewModel.onCanvasTap(point, null, tolerance, gridMm)
                 }
             },
             onDragCancel = { viewModel.updatePreviewPoint(null) }
