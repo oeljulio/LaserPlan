@@ -1862,3 +1862,13 @@ Actualizar ambos cuando corresponda.
   Los comandos confirman atómicamente o no publican cambios.
 - El corpus test-only no certifica el kernel. BIM-1/BIM-3 deben demostrar
   conformidad del código productivo con los mismos contratos.
+
+ 
+## BIM-1 — estado de cierre y evidencia (2026-12-23)
+
+- BIM-1 está en la PR #4 (`bim/1-spatial-document-core`); no marcar cerrada hasta merge y CI post-merge satisfactorio.
+- El núcleo incluye documento espacial JVM, entidades/topología compartida, validación, comandos transaccionales, ChangeSet, Undo/Redo, proyección 2D derivada y formato nativo `laserplan-bim` v1 con digest SHA-256.
+- Persistencia: `model.bim` + `model.bim.bak`; temporal en mismo directorio, force de bytes y reemplazo obligatorio `ATOMIC_MOVE + REPLACE_EXISTING`, sin borrar previamente el destino. Un fallo de atomic move debe preservar el archivo previo. Recuperación desde backup no modifica silenciosamente los archivos.
+- Diseño técnico detallado: `docs/BIM_1_TECHNICAL_DESIGN.md`.
+- BIM-1 no incluye UI/sesión Android (BIM-2), kernel constructivo 3D (BIM-3) ni renderer 3D (BIM-4).
+- Criterio de cierre: revisión del diff y corpus/oráculos, pruebas JVM de geometría y app, lint, assembleDebug y artefactos; CI verde sobre el HEAD final de PR #4, merge y verificación post-merge. El run #148 verde sobre `9573313c` es evidencia histórica de ese SHA, no valida commits posteriores.
