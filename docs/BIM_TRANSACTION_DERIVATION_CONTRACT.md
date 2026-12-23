@@ -148,3 +148,27 @@ La taxonomía no debe mezclar disponibilidad de un resultado con su validez geom
 - **FAILED:** el cálculo terminó sin resultado publicable; debe conservar diagnóstico. No se convierte automáticamente en DEGRADED si no existe fallback seguro.
 
 Solo un resultado CURRENT tiene calidad geométrica. Las políticas por finalidad determinan si VALID es obligatorio; DEGRADED solo puede mostrarse como diagnóstico y nunca alimentar cantidades. INVALID no es consumible como geometría. NOT_REQUESTED/PENDING/STALE/FAILED no son estados de validez y no deben mezclarse en enums o diagnósticos como si fueran equivalentes.
+
+## Addendum — punto único de publicación y propiedad del historial
+
+La propuesta de agregado debe ser implementable sin dos fuentes mutables de historial:
+
+- La sesión/coordinador será el único propietario del estado publicado.
+- El estado transaccional inmutable incluirá el documento, derivaciones (con ciclo de vida y calidad), ChangeSet confirmado y una instantánea inmutable de las pilas Undo/Redo (o una referencia versionada equivalente).
+- La preparación del comando y del historial será pura respecto al estado R. No modificar las pilas actuales antes de que el kernel termine las derivaciones exigidas.
+- El punto de linealización será un único intercambio/publicación del nuevo agregado R+1 bajo comparación de revisión base. Documento, ChangeSet, pilas y derivaciones obligatorias cambian juntos.
+- Si se conserva internamente `BimCommandHistory`, debe refactorizarse para preparar una transición sin mutar y confirmar solo dentro del mismo punto de publicación; no mantener su `document`/pilas mutables como segunda autoridad.
+- Un comando calculado desde R que llega cuando la revisión actual ya es R+1 se descarta o re-prepara desde R+1. No se combinan inversas, pilas ni derivaciones de bases distintas.
+
+## Addendum — guardia de snapshots persistidos
+
+La inspección de `BimNativeFileStore.save` confirma escritura atómica y validación del contenido, pero no compara la revisión entrante con la revisión actual del archivo. `BimDocumentSession` usa un escritor de un solo hilo FIFO, y el ViewModel actual encola snapshots secuencialmente después de cada commit; ese flujo actual conserva el orden. Sin embargo, `saveAsync` acepta snapshots arbitrarios y no verifica identidad de documento ni monotonía de revisión.
+
+Contrato requerido para el coordinador BIM-3:
+1. Encolar el snapshot semántico como parte del commit exitoso, con orden monotónico de revisión.
+2. Rechazar snapshots de otro `documentId`, de revisión menor que la última aceptada o con el mismo número de revisión pero contenido distinto.
+3. Permitir reintento idempotente de la misma revisión solo si su digest canónico coincide.
+4. Mantener el único escritor lógico por documento; el rename atómico protege el archivo frente a escrituras parciales, no frente a una secuencia lógica fuera de orden.
+5. Un fallo de guardado no revierte la publicación en memoria; mantiene dirty y no sustituye un archivo de revisión superior por otro inferior.
+
+Pruebas: encolado concurrente fuera de orden, mismo revision/digest, mismo revision/digest distinto, documentId distinto, fallo de escritura y recuperación. La ausencia actual de guardia de monotonía es una limitación del contrato público `saveAsync`; no se ha observado que el flujo secuencial del ViewModel la active hoy.
