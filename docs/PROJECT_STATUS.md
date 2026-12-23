@@ -13,9 +13,14 @@
   `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
   `:app:assembleDebug`. Informes: 536 pruebas de geometría, 59 suites,
   cero fallos/errores/omitidas. Artefactos y SHA en el cierre BIM-2.
-- La ejecución post-merge `51356381489` sobre el commit de integración está
-  pendiente de completar al actualizar este registro. La aceptación física
-  del APK en dispositivo real también permanece pendiente y separada de CI.
+- CI post-merge `51356381489`: **SUCCESS** sobre el commit de integración
+  `3a252855421948c1627443d351e862b044913016`.
+- El usuario instaló el APK BIM-2 y confirmó que funciona correctamente en
+  términos generales. La revisión visual y la lista completa de aceptación
+  física quedan pendientes; no se confunden con CI.
+- **BIM-2.1 EN CURSO** en `bim/2.1-precision-tools`: motor de captura nativo
+  BIM, restricciones angulares y controles de precisión. Código aún pendiente
+  de CI oficial y aceptación física. Diseño: `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
 - No se añadieron módulos ni dependencias ni se modificó Gradle.
 
 ## Cierre BIM-0 — 2026-12-23

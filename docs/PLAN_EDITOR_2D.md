@@ -10,6 +10,12 @@
 > este documento describen el editor CAD heredado y no son requisitos de
 > paridad BIM-2.
 >
+> **BIM-2.1 (2026-12-23):** la evolución de precisión se desarrolla sobre la
+> ruta BIM y `BimDocument`; no se reactivan funcionalidades del editor CAD
+> heredado. El motor de captura BIM es de solo consulta, conserva IDs
+> semánticos y deja toda mutación bajo comandos/validación transaccional.
+> Alcance, prioridades y aceptación: `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
+>
 > **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
 > conserva el diagnóstico y el historial del editor heredado, pero no establece
 > una obligación de mantenerlo durante BIM. La construcción del nuevo núcleo
