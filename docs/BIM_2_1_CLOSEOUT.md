@@ -145,3 +145,13 @@ Esta corrección es una reversión controlada para reducir el área de regresió
 - Se añadió cierre de foco/IME previo a aplicar cambios de propiedades, formato de hasta tres decimales solo para presentación y preservación de precisión interna.
 - El cambio de longitud ahora puede mover el extremo libre alternativo cuando el extremo final está compartido; rechaza solo si ambos extremos están compartidos.
 - Pruebas de regresión añadidas para formato y topología. Pendiente CI y aceptación en dispositivo. Este seguimiento no modifica el estado de cierre histórico de BIM-2.1 ni autoriza merge.
+
+
+## Cierre de la corrección móvil BIM-2.1 — 2026-12-23
+
+- **Aceptación física:** el usuario confirma que la aplicación funciona correctamente en el dispositivo tras instalar la APK de la rama `fix/mobile-bim-toolbar`.
+- **CI oficial:** ejecución #213, run `51436782874`, SUCCESS sobre el HEAD exacto `9b249b6ef421fd117ff37af714b6d4b85436110e`. El job completo terminó correctamente: `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
+- **Artefactos:** APK `LaserPlan-debug`, ID `17707336226`; informes de geometría ID `17707646391`.
+- **Cambios aceptados:** herramientas de precisión accesibles en móvil; creación de muro mediante toque y arrastre con previsualización, conservando el segundo toque; protección del lienzo ante dimensiones no renderizables; edición de longitud/espesor/altura; presentación con máximo tres decimales; preservación de nodos compartidos al modificar longitud.
+- **Integridad:** previsualización temporal sin mutación del documento; confirmación por comandos BIM transaccionales. No se crea un modelo editable paralelo.
+- **Estado de integración en esta revisión documental:** PR #7 lista para integración, pendiente de merge y CI post-merge. No declarar esta rama integrada hasta verificar el commit y la ejecución sobre `main`.
