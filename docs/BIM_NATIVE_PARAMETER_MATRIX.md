@@ -24,7 +24,7 @@ Los parámetros fuente viven una sola vez en la entidad nativa tipada. El sistem
 | `heightMm` | Fuente opcional editable | Longitud | Si falta, LevelHeight no puede derivarse. |
 | `id` | Identidad | Referencia | Estable; no editable como parámetro ordinario. |
 
-Derivados: coronación cuando `heightMm` está definida; conjunto de objetos que referencian el nivel; diagnósticos de rango y referencias. La elevación afecta a nodos asociados semánticamente al nivel y a la base absoluta de muros; no se copia una Z absoluta a cada objeto.
+Derivados: coronación cuando `heightMm` está definida; conjunto de objetos que referencian el nivel; diagnósticos de rango y referencias. Cambiar `elevationMm` desplaza verticalmente las derivaciones dependientes (base/coronación de muros, posición mundo de huecos y extensión vertical de espacios), pero no cambia las coordenadas XY de `BimNode`. No se copia una Z absoluta a cada objeto.
 
 ### 2.2 Nodo — `BimNode`
 
@@ -64,7 +64,7 @@ No introducir `lengthMm` como fuente duplicada: la longitud se deriva de los nod
 | `heightMm` | Fuente editable | Longitud | Altura del hueco. |
 | `id` | Identidad | Referencia | No cambia al recalcular el corte. |
 
-Derivados futuros: posición 3D, perfil de corte, volumen sustraído, distancia a extremos y encuentros, estado de validez. El hueco no persiste una Z absoluta redundante ni geometría de recorte. Cambios del anfitrión requieren comando explícito.
+Derivados futuros: posición 3D, perfil de corte, volumen sustraído, distancia a extremos y encuentros, estado de validez. `Unset` conserva la entidad y su representación 2D, pero conforme a D4 no produce corte/volumen 3D hasta resolverse; debe generar diagnóstico. `Defined(v)` se mide desde la base real del muro (`zBase = level.elevationMm + baseOffsetMm`). El hueco no persiste una Z absoluta ni geometría de recorte. Cambios del anfitrión requieren comando explícito.
 
 ### 2.5 Espacio — `BimSpace`
 
@@ -77,7 +77,7 @@ Derivados futuros: posición 3D, perfil de corte, volumen sustraído, distancia 
 | `verticalExtent` | Fuente semántica | Variante tipada | LevelHeight o Unconnected(heightMm), conforme D5. |
 | `id` | Identidad | Referencia | Persistente. |
 
-Derivados existentes/futuros: contorno, área, perímetro, altura efectiva, volumen, superficies y diagnósticos de cierre/validez. El área y volumen no son parámetros fuente. El espacio no fuerza cambios de altura o geometría en los muros.
+Derivados existentes/futuros: contorno, área, perímetro, altura efectiva, volumen, superficies y diagnósticos de cierre/validez. La base vertical del espacio deriva del datum del nivel (`level.elevationMm`); `LevelHeight` deriva la coronación de `level.heightMm`, que debe existir y ser válida, mientras `Unconnected(heightMm)` mide altura desde ese mismo datum. El área y volumen no son parámetros fuente. El espacio no fuerza cambios de altura o geometría en los muros.
 
 ## 3. Tipos que no deben confundirse
 
@@ -96,7 +96,7 @@ No persistir un segundo grafo si sus aristas pueden reconstruirse sin ambigüeda
 
 | Cambio fuente | Dependientes a reevaluar |
 |---|---|
-| `BimLevel.elevationMm` | Nodos/objetos del nivel; bases Z de muros; huecos y espacios derivados; geometría del nivel. |
+| `BimLevel.elevationMm` | Bases/coronaciones mundo de muros; posición vertical mundo de huecos; base/coronación y diagnósticos de espacios; derivaciones espaciales dependientes. XY de nodos permanece inalterado. |
 | `BimLevel.heightMm` | Espacios LevelHeight; diagnósticos y geometría derivada dependiente. |
 | `BimNode.position` | Muros incidentes; huecos de esos muros; espacios que referencian nodo/muros; topología y geometría constructiva afectada. |
 | `BimNode.levelId` | Validación de nodos y muros incidentes; cambio puede rechazarse si rompe invariantes. |
@@ -115,7 +115,7 @@ La tabla es un mapa inicial, no afirma que todas estas derivaciones existan hoy.
 ### 5.1 Índice inverso de dependencias
 
 Construir un índice inverso en memoria por revisión del documento a partir de los campos tipados:
-- nivel → nodos, muros y espacios;
+- nivel → muros y espacios (y nodos solo para comprobar pertenencia/relación, no para mutar su XY);
 - nodo → muros incidentes y espacios que lo referencian;
 - muro → huecos anfitrionados y espacios que lo referencian;
 - espacio → sus referencias de límites.
