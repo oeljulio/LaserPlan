@@ -198,7 +198,7 @@ La matriz describe únicamente campos de las entidades tipadas que existen en el
 
 ## Procedencia numérica de parámetros fuente
 
-La matriz identifica el valor geométrico canónico. Para BIM-3, la entrada manual usa Double en mm y debe preservar el valor aceptado, incluidas décimas; no exige texto literal ni metadatos de procedencia. La preservación tipada de valor/resolución de importación/BLE es futura y obligatoria antes de incorporar esas vías. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
+La matriz identifica el valor geométrico canónico en los campos nativos tipados. G0.1 exige conservar además el valor decimal canónico de origen, procedencia y resolución/exactitud cuando la fuente las declare; no se conserva formato cosmético ni se infiere exactitud. La persistencia tipada v2 es prerrequisito P1 obligatorio antes de BIM-3; véase `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
 
 ## Addendum — diagnóstico vertical D5 y comparación numérica
 
@@ -226,3 +226,6 @@ La comparación de `SPACE_WALL_VERTICAL_MISMATCH` queda definida respecto al dat
 - No autoajustar muro ni espacio. El umbral solo clasifica el diagnóstico D5; no se utiliza para bandas Z, coplanariedad, identidad, solape ni overlay.
 
 El fixture `D5-VERTICAL-001` y su oráculo exacto están en `docs/bim3-corpus/v1/`. Esta decisión sustituye la propuesta histórica de comparación exacta sin tolerancia.
+
+
+Referencia normativa: `BIM_3_CONTRACTS_RESOLVED.md` §7.3 resuelve la procedencia numérica y §2 la invalidación/reevaluación de dependencias por comando.
