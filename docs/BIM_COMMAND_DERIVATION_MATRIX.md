@@ -8,7 +8,7 @@ Cada comando semántico debe declarar:
 - qué invariantes semánticos/topológicos valida;
 - qué derivaciones invalida;
 - qué derivaciones necesita válidas para poder confirmarse;
-- cuáles puede dejar NOT_REQUESTED, STALE, DEGRADED o FAILED sin usarlas para mediciones/cantidades;
+- cuáles pueden estar NOT_REQUESTED/PENDING/STALE/FAILED y qué calidad (VALID/DEGRADED/INVALID) tiene cada resultado CURRENT;
 - qué diagnósticos son bloqueantes y cuáles no.
 
 No basta con invalidar una caché después de publicar. Si una derivación obligatoria falla, el candidato no se publica. La matriz conserva las reglas aprobadas D4/D5 y el contrato G0.4.
