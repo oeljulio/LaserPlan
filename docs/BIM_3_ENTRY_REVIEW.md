@@ -87,3 +87,18 @@ Cada incremento tendrá límites y criterios de aceptación propios. No crear m�
 ### Salida geométrica — invariantes adicionales
 
 Antes de implementar deben ratificarse las invariantes de caras analíticas, cuerpos cerrados, orientación exterior, anillos interiores, conectividad por cara y ausencia de T-junctions/caras duplicadas. La matriz SOL-001–SOL-008 cubre estos casos. La teselación continúa en BIM-4.
+
+## Resolución final de la puerta — 2026-12-23
+
+Los seis bloques identificados como pendientes quedan resueltos a nivel de contrato en `BIM_3_CONTRACTS_RESOLVED.md`:
+
+1. Matriz definitiva de derivaciones por intención: §2.
+2. SplitWall, ReverseWall, JoinNodes, RehostOpening y conexión desde editor: §§3–4.
+3. Solapamiento/UNSET/oclusión de huecos: §5.
+4. Bandas Z, interfaces, cuerpos y fallback: §6.
+5. Precisión y política de tolerancias: §7.
+6. Corpus v1 materializado y oráculos independientes: §8 y `docs/bim3-corpus/v1/`.
+
+La evolución nativa v1→v2 para procedencia numérica G0.1 es un prerrequisito P1 obligatorio, no una opción. Los umbrales de overlay/área/volumen/Hausdorff no se inventan: quedan deliberadamente sin valor hasta su calibración con el kernel y el corpus completo. El corpus semilla tiene 20 fixtures, 14 oráculos matemáticos y 6 verificaciones contractuales; no se ha ejecutado JTS ni código productivo.
+
+**Dictamen:** diseño contractual de los seis puntos resuelto; BIM-3 sigue NO INICIADA. La siguiente actividad, cuando se autorice implementación, comienza por P1 (schema nativo v2 y migración), no por el kernel geométrico. Esta revisión se detiene antes de crear código, tests Kotlin o rama de implementación.
