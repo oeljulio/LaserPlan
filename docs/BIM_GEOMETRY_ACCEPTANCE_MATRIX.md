@@ -158,3 +158,7 @@ La matriz inventaría casos requeridos; no afirma que estén todos materializado
 ## 12. Puerta de cierre
 
 BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfiles, bandas Z, huecos, espacios, procedencia y atomicidad estén materializados, ejecutados y revisados. La revisión especializada se registra como ejecutada o no disponible; nunca se presume.
+
+## Addendum — pruebas de matriz comando × derivación
+
+La aceptación de G0.4 debe cubrir cada fila de `BIM_COMMAND_DERIVATION_MATRIX.md`: derivaciones invalidadas exactas, derivaciones obligatorias, casos de commit/rechazo y estados VALID/DEGRADED/INVALID. El corpus geométrico no debe probar solo resultados booleanos aislados; debe probar la interacción con el historial y la publicación.
