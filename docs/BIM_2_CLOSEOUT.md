@@ -26,8 +26,8 @@
   SHA-256 `9c0aac710bbf0eda61942d068450a9dad412d49eceb1af516f620f5500cc0fad`.
   APK extraída: 15.165.540 bytes, SHA-256
   `7e40f6aee7d72206addd279e93d50baf4d674add09582ae4f709b9dc843fbd14`.
-- La ejecución de push post-merge `51356381489` sobre el commit de integración
-  se encontraba en curso al preparar este cierre; no se presenta como verde.
+- La ejecución de push post-merge `51356381489` terminó **SUCCESS** sobre el
+  commit de integración `3a252855421948c1627443d351e862b044913016`.
 
 ## Resultado técnico
 
@@ -53,6 +53,8 @@ secciones/alzados, sólidos constructivos 3D, componentes paramétricos, BLE,
 importación legacy ni gestión multiproyecto. No se atribuyen a esta fase:
 BIM-3 (kernel constructivo), BIM-4 (renderer 3D) ni aceptación de producto.
 
-**Pendiente:** instalar y verificar el APK en un dispositivo Android real.
-La aceptación física se mantiene separada de la evidencia CI/Robolectric y
-debe registrarse tras la prueba real.
+**Aceptación física parcial:** el usuario instaló el APK BIM-2 y confirmó que
+la aplicación está funcionando correctamente en términos generales. Queda
+pendiente la revisión visual y la lista completa de operaciones de aceptación
+(Undo/Redo, persistencia tras reinicio y demás casos); CI/Robolectric no sustituye
+esa comprobación.

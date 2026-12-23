@@ -1008,8 +1008,10 @@ autorización posterior del usuario.
 - **Preferencias de usuario** (tema, colores, grosor, visibilidad de etiquetas,
   unidades de presentación): diseño posterior; no se añaden ahora pantallas ni
   persistencia de ajustes.
-- **SNAP configurable:** el comportamiento actual de SNAP/GRID/ORTO no cambia;
-  cualquier configuración de snapping se diseñará aparte.
+- **SNAP configurable:** el comportamiento del editor heredado dentro de F6.5
+  no cambia. La ruta BIM independiente desarrolla Snap/GRID/ORTO en BIM-2.1
+  sobre `BimDocument`; no implica que las primitivas gráficas heredadas se
+  conviertan en elementos constructivos ni reabre los contratos F6.5.
 - **Línea de ubicación de paredes** (eje/cara izquierda/cara derecha): el
   modelo actual usa eje central y caras derivadas; no se modifica ni se elige
   aquí la futura ubicación de trazado.

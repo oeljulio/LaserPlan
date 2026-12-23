@@ -10,6 +10,15 @@
 > este documento describen el editor CAD heredado y no son requisitos de
 > paridad BIM-2.
 >
+> **BIM-2.1 (2026-12-23):** PR #6 implementa Snap BIM (nodos, extremos,
+> vértices, puntos medios, centros, cuadrantes, intersecciones en planta,
+> perpendicular, paralela y extensión), Orto, Polar, rejilla adaptativa y
+> longitud dinámica. El motor consulta `BimDocument`, conserva IDs semánticos
+> y no modifica topología; toda mutación sigue bajo comandos/validación
+> transaccional. CI PR #6 `51379201204` SUCCESS sobre el código. Merge y
+> aceptación física de esta versión pendientes. Diseño/evidencia:
+> `docs/BIM_2_1_TECHNICAL_DESIGN.md` y `docs/BIM_2_1_CLOSEOUT.md`.
+>
 > **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
 > conserva el diagnóstico y el historial del editor heredado, pero no establece
 > una obligación de mantenerlo durante BIM. La construcción del nuevo núcleo

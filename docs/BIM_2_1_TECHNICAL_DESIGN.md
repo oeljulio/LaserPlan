@@ -1,0 +1,90 @@
+# BIM-2.1 — Herramientas de precisión del editor de planta
+
+**Estado:** implementación completa en PR #6, código HEAD `b59cea8c2bd697370efd9a4781d4d80ea3a78631`; CI `51379201204` SUCCESS. Integración y aceptación física aún pendientes.
+
+## 1. Objetivo
+
+Añadir herramientas de captura y restricciones de dirección al editor BIM-2 sin reactivar el editor CAD heredado ni introducir una segunda geometría editable. Toda coordenada resuelta procede de `BimDocument`; los cambios confirmados siguen entrando por `BimWallEditorCommands` y `BimDocumentSession`.
+
+## 2. Alcance
+
+- Snap a nodos BIM y primitivas gráficas del documento: extremos, vértices,
+  puntos medios, centros, cuadrantes, puntos de dibujo, intersecciones en planta,
+  perpendicular, paralela y extensión.
+- Orto horizontal/vertical (incrementos de 90°).
+- Rastreo polar configurable en incrementos 15°, 30°, 45° y 90°.
+- Snap a rejilla con tamaño inicial de 100 mm; la rejilla visible sigue siendo adaptativa al zoom.
+- Tolerancia de captura expresada en píxeles de pantalla y convertida a mm mediante la escala vigente del viewport.
+- Indicador visual del candidato capturado.
+- Entrada opcional de longitud exacta en mm durante la creación de muros.
+- Controles independientes para Snap, Orto, rejilla y Polar.
+
+## 3. Fronteras e invariantes
+
+- `BimSnapEngine` vive en `:geometry`, consulta nodos, muros y primitivas
+  gráficas de `BimDocument`; no depende de Android, Compose, JTS ni
+  `GeometryModel`.
+- Candidatos y ajustes son estado temporal de interacción: no se persisten ni crean entidades.
+- Los candidatos conservan los IDs BIM de origen. Solo un candidato de tipo nodo puede reutilizar un `BimNodeId`.
+- La intersección es una referencia de proyección en planta: no afirma contacto
+  3D ni divide muros. Capturar una intersección interior no crea conectividad;
+  si el comando no es topológicamente válido, el núcleo BIM lo rechaza
+  atómicamente. La división general de muros pertenece a una fase posterior.
+- Prioridad determinista: nodo/punto de referencia, vértice, extremo, intersección,
+  punto medio, centro, cuadrante, perpendicular, extensión y paralela; después
+  alineación polar y rejilla. Dentro de prioridad: menor distancia y, en empate,
+  IDs ordenados; el orden de evaluación de pares de muros se normaliza por ID.
+- Snap geométrico explícito prevalece sobre Orto/Polar; los fallbacks de alineación/rejilla sí se proyectan sobre la dirección restringida.
+- Orto y Polar son mutuamente excluyentes en la interfaz. Orto fija 90°; Polar utiliza el paso seleccionado.
+- La longitud dinámica modifica únicamente la previsualización y el punto enviado al comando. Si la longitud cambia el punto capturado, no se reutiliza el ID del nodo capturado.
+- No se redondean coordenadas BIM ni se aplica tolerancia global a la geometría persistida.
+
+## 4. Contrato de interacción
+
+1. El viewport convierte el puntero de pantalla a XY en mm.
+2. La tolerancia de pantalla se convierte a mm con `toleranceMm = tolerancePx / scaleForViewport`.
+3. `BimSnapEngine` consulta candidatos del nivel activo.
+4. `BimAngularConstraint` aplica Orto/Polar respetando la prioridad de las referencias explícitas.
+5. La previsualización muestra el punto resultante y el marcador del candidato.
+6. Al confirmar, el ViewModel crea un comando BIM; la sesión y el validador deciden si la operación es válida.
+7. El Undo/Redo y el guardado permanecen bajo la sesión BIM-2 existente.
+
+## 5. Rendimiento y determinismo
+
+La primera implementación utiliza barrido determinista de nodos y muros del nivel activo; las intersecciones se buscan únicamente entre ejes próximos al puntero. No se añade índice espacial ni dependencia adicional sin evidencia de que el coste real lo requiera. Las pruebas deben cubrir empates, orden de inserción, segmentos finitos y límites de tolerancia.
+
+## 6. Pruebas y aceptación
+
+- Captura de nodo y conservación de identidad BIM.
+- Extremos y puntos de dibujo; vértices, puntos medios, centros y cuadrantes
+  de primitivas gráficas; intersección en planta y rechazo de rectas infinitas.
+- Perpendicular y paralela respecto del punto de referencia.
+- Rejilla apagada/encendida y fallback correcto.
+- Orto 90° y pasos polares configurables, incluidos empates angulares.
+- Precedencia de Snap explícito frente a Orto/Polar.
+- Longitud dinámica, coma decimal y valores inválidos sin mutación.
+- Conversión px↔mm estable con zoom y pan.
+- Previsualización sin incrementar la revisión; confirmación por comando; Undo/Redo y persistencia sin cambios de contrato.
+- Compose/UI: toggles, marcador y campo numérico utilizables en dispositivo.
+- CI PR #6 run `51379201204` SUCCESS: `:geometry:test` (551 pruebas/60 suites),
+  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`.
+  Informes y APK inspeccionados; hashes en `docs/BIM_2_1_CLOSEOUT.md`.
+- Actualización de `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`, diseño y cierre BIM-2.1.
+
+## 7. Fuera de alcance
+
+Offset, recortar, extender como operaciones de edición, chaflán, empalme, cotas asociativas completas, edición de primitivas, topología general L/T/cruz/oblicua, secciones/alzados, sólidos 3D y renderer. Estas capacidades se planifican para BIM-2.2, BIM-3 y BIM-4 según corresponda.
+
+## 8. Referencias de investigación
+
+- Autodesk, *Object Snaps*: extremos, puntos medios, centros, cuadrantes,
+  intersecciones, extensiones, perpendicular y paralela:
+  https://help.autodesk.com/cloudhelp/ENU/AutoCAD-Web-Help/files/Drafting-and-Creating/AutoCAD_Web_Help_Drafting_and_Creating_Osnap_html.html
+- Autodesk, *Object Snap Tracking*: puntos de referencia y trayectorias de
+  alineación: https://help.autodesk.com/cloudhelp/2025/ENU/AutoCAD-DidYouKnow/files/GUID-6FB309A8-2696-4383-8277-950E9E2756A8.htm
+- Autodesk, *Create Objects with Precision and Accuracy*: Polar, entrada directa
+  de distancia, Orto y ajuste a rejilla:
+  https://help.autodesk.com/view/ACD/2027/ENU/?guid=ACD_FOUNDATIONS_MAIN6
+- LocationTech JTS 1.20.0, *STRtree*: referencia para evaluar un índice espacial 2D si futuras mediciones demuestran que el barrido lineal no alcanza el presupuesto de interacción. No se integra ni se usa en esta fase: https://locationtech.github.io/jts/javadoc/org/locationtech/jts/index/strtree/STRtree.html
+
+Estas referencias documentan convenciones y opciones técnicas; no implican compatibilidad con AutoCAD ni incorporación de código de terceros.

@@ -1,6 +1,6 @@
 # BIM-2 — Sesión documental y editor de planta
 
-**Estado:** implementación integrada en `main` mediante PR #5. La verificación CI de la PR fue SUCCESS sobre su HEAD final. El cierre y sus límites se documentan en `docs/BIM_2_CLOSEOUT.md`; la aceptación física en dispositivo se registra por separado.
+**Estado:** BIM-2 base integrada en `main` mediante PR #5. La ampliación de precisión se implementa en PR #6 y ya tiene CI SUCCESS (`51379201204`); no reabre ni altera los contratos base de sesión, persistencia o fuente única. Evidencia BIM-2: `docs/BIM_2_CLOSEOUT.md`; diseño y cierre BIM-2.1: `docs/BIM_2_1_TECHNICAL_DESIGN.md` y `docs/BIM_2_1_CLOSEOUT.md`.
 
 **Base:** BIM-1 integrado en `main` mediante PR #4, squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.
 
