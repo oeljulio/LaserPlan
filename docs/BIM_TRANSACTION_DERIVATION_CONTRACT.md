@@ -125,3 +125,7 @@ El ChangeSet no duplica el valor completo de cada parámetro ni almacena mallas/
 - UX de guardado pendiente/fallido y regeneración al abrir.
 
 Estas decisiones deben cerrarse antes de modificar `BimCommandHistory`, `BimDocumentSession` o crear el kernel. No introducir una capa de abstracción genérica sin consumidores reales.
+
+## Matriz de obligatoriedad por comando
+
+La lista de dependencias y la decisión pendiente de qué derivaciones deben ser válidas para confirmar cada intención se desarrolla en `BIM_COMMAND_DERIVATION_MATRIX.md`. No codificar una política uniforme de «recalcular todo» ni permitir que la UI decida unilateralmente si una geometría inválida bloquea el comando.
