@@ -13,6 +13,7 @@ Incluye en esta primera entrega:
 - Una única sesión por Activity, basada en `BimCommandHistory`.
 - Creación de muros verticales desde dos puntos, selección por toque y edición numérica de longitud, espesor y altura.
 - Undo/Redo mediante `BimChangeSet` y revisiones compensatorias.
+- Previsualización temporal del eje de muro antes de confirmar el comando.
 - Proyección de planta fuera del hilo UI, con descarte de resultados obsoletos.
 - Cámara 2D independiente: pan, zoom y encuadre; la cámara no modifica ni persiste geometría BIM.
 - Guardado automático y explícito en almacenamiento privado, con escritor FIFO y el contrato atómico/backup/recuperación de BIM-1.
@@ -24,7 +25,7 @@ No incluye todavía: creación/edición completa de huecos y espacios, edición 
 
 - `BimDocument` es el único estado editable y persistente.
 - `BimCommandProcessor` valida el candidato completo y publica una revisión nueva o rechaza toda la operación.
-- `BimCommandHistory` mantiene Undo/Redo sobre `BimChangeSet`; la sesión no replica entidades ni mantiene deltas propios.
+- `BimDocumentSession` es la frontera de sesión: posee `BimCommandHistory`, despacha comandos sincronizados, Undo/Redo y el único escritor FIFO de persistencia. No depende de Android ni contiene estado de vista.
 - `BimPlanProjector` produce `BimPlanProjection` inmutable etiquetada con `sourceDocumentId`, `sourceRevision`, `levelId` y versión de algoritmo.
 - El Canvas consume la proyección y emite gestos/intenciones. No conserva entidades ni ejecuta mutaciones.
 - `MainActivity` inicia `BimEditorRoute`; el editor heredado deja de ser la ruta de entrada. Su código permanece temporalmente, sin sincronización ni doble modelo. No se promete abrir archivos legacy.
@@ -46,10 +47,10 @@ La longitud, el espesor y la altura se envían como un único comando. La longit
 ### 3.3 Sesión, concurrencia y guardado
 
 - La instancia de `BimEditorViewModel` posee una sola instancia de `BimCommandHistory`; las operaciones de UI llegan por el hilo principal y el historial sincroniza sus métodos.
-- La derivación de planta usa un ejecutor dedicado. Cada solicitud recibe una generación; la publicación exige que generación, documento, revisión y nivel sigan vigentes.
+- La derivación de planta usa `BimPlanProjectionCache` LRU, indexada por documento/revisión/nivel/versión de algoritmo, y un ejecutor dedicado. Cada solicitud recibe una generación; la publicación exige que generación, documento, revisión y nivel sigan vigentes.
 - El guardado usa un ejecutor FIFO único. Cada tarea captura un snapshot inmutable; al terminar solo actualiza el estado visual si corresponde a la revisión vigente. La cola evita que un snapshot antiguo termine sobrescribiendo una revisión más nueva.
 - `BimNativeFileStore` conserva la garantía BIM-1: temporal, sincronización de bytes, `ATOMIC_MOVE + REPLACE_EXISTING`, backup y recuperación. Si la carga detecta que principal y backup son inválidos, la sesión bloquea la edición y no sobrescribe la evidencia dañada.
-- La cámara, herramienta, selección y previsualización son estado de vista; no se serializan dentro de `BimDocument`.
+- La cámara, herramienta, selección y previsualización temporal (eje provisional de muro) son estado de vista; no se serializan dentro de `BimDocument`.
 
 ## 4. Cámara y render de planta
 
