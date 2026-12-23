@@ -272,3 +272,6 @@ El catálogo distingue expresamente dos niveles: (a) todo elemento semántico BI
 
 El contrato técnico común se documenta en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`. La persistencia de definiciones, tipos, instancias y relaciones se diseña en `BIM_NATIVE_FORMAT_EVOLUTION.md`. Las capacidades D7 autorizadas en v1 permanecen limitadas por la decisión D7 (HOST_ATTACH/HOST_OPENING y composición declarativa acíclica); los límites numéricos aún no aprobados no se convierten en requisitos. Nada de este addendum autoriza scripts, mutación topológica directa ni implementación D7 dentro de BIM-3.
 
+## Addendum — frontera normativa entre objetos nativos y D7
+
+La matriz de parámetros nativos está en `BIM_NATIVE_PARAMETER_MATRIX.md`; la integración D7 se detalla en `BIM_D7_NATIVE_INTEGRATION.md`. Los campos tipados de nativos siguen siendo fuente única; D7 conserva definiciones versionadas, composición DAG y solo las capacidades v1 aprobadas. BIM-3 no absorbe BIM-6.
