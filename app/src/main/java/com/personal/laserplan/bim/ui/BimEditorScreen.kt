@@ -446,15 +446,15 @@ private fun WallPropertiesPanel(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
+                OutlinedTextField(
+                    value = heightText,
+                    onValueChange = { heightText = it },
+                    modifier = Modifier.weight(1f).testTag("wall-height-field"),
+                    label = { Text("Altura Z") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
             }
-            OutlinedTextField(
-                value = heightText,
-                onValueChange = { heightText = it },
-                modifier = Modifier.fillMaxWidth().testTag("wall-height-field"),
-                label = { Text("Altura Z") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-            )
             Text(
                 "La altura es una propiedad vertical; no se representa como altura en planta.",
                 style = MaterialTheme.typography.labelSmall,
