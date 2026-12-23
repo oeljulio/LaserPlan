@@ -4,12 +4,15 @@
 
 ## 1. Contrato G0.1 que debe respetarse
 
-G0.1 separa obligatoriamente:
-- valor numérico recibido;
-- representación usada para calcular (`Double` en mm);
+G0.1 exige distinguir:
+- valor de modelo utilizado por el dominio BIM;
+- representación de cálculo (`Double` en mm);
+- valor/representación de origen, cuando sea necesario conservar lo recibido;
 - resolución declarada por la fuente;
 - exactitud/incertidumbre, solo cuando la fuente la proporciona;
 - procedencia del dato.
+
+No se ha decidido que toda entrada deba conservar su texto literal ni que los ceros finales sean siempre semánticos. Sí debe preservarse cualquier valor de origen, resolución o contexto que la fuente declare y que el contrato de entrada necesite conservar.
 
 No se infiere exactitud a partir de resolución, no se redondea el valor de modelo y la resolución de entrada no se convierte en tolerancia geométrica. El dominio manual admite incremento habitual de 1 mm y valores explícitos con décimas de milímetro; importación/BLE debe conservar lo realmente suministrado.
 
@@ -24,13 +27,13 @@ Inspección de `main`:
 - `BimEditorScreen` convierte los campos a `Double` con `toDoubleOrNull` tras normalizar coma/punto. Al presentar el valor usa `DecimalFormat("0.###")`, que elimina ceros finales y no puede recuperar si el usuario introdujo, por ejemplo, `200`, `200.0` o `200.00`.
 - No se encontró metadato de resolución/procedencia en el modelo, codec ni contrato paramétrico actual.
 
-Esto no invalida BIM-1/BIM-2 para sus alcances cerrados, pero no demuestra cumplimiento completo del contrato numérico G0.1.
+Esto no invalida BIM-1/BIM-2 para sus alcances cerrados, pero no demuestra cumplimiento completo del contrato numérico G0.1. La pérdida de ceros finales solo es relevante si la política de entrada los utiliza para declarar resolución; esa relación aún debe especificarse.
 
 ## 3. Riesgo
 
-El valor binario puede conservarse en un round-trip numérico sin conservar la forma decimal recibida ni la resolución declarada. Por tanto, tras editar y guardar no es posible distinguir un valor escrito como `200` de `200.0` ni reconstruir la resolución original. Para datos importados o de instrumento también se perdería el contexto que la fuente haya suministrado.
+El valor numérico puede conservarse en un round-trip de `Double` sin conservar el valor/representación de origen cuando esta sea distinta o más precisa, la resolución declarada ni el contexto de la fuente. La UI también normaliza la entrada al convertirla a `Double`; por ello, si la política define la resolución manual a partir de la escala decimal introducida, esa información se pierde al confirmar.
 
-No se debe intentar reconstruir esos metadatos desde el `Double`, desde el número de decimales mostrado o desde la precisión del instrumento supuesta.
+No se debe intentar reconstruir un valor de origen, resolución o incertidumbre desde el `Double`, desde el número de decimales presentado después de formatear ni desde la precisión del instrumento supuesta.
 
 ## 4. Contrato recomendado
 
@@ -44,9 +47,9 @@ Mantener el valor geométrico canónico tipado como `Double` en mm y separar met
 - **Transformación:** si un comando cambia el valor, la procedencia se actualiza con el nuevo origen; no se conserva metadato antiguo como si describiera el valor nuevo.
 - **Derivados:** no heredan resolución ni exactitud de origen como si fueran mediciones; registran versión de regla/kernel y dependencias.
 
-El metadato se asocia a una referencia tipada y estable del parámetro (objeto + parámetro), no a un nombre traducible ni a la posición en una lista. La representación concreta (wrapper tipado por campo, descriptor tipado más mapa de metadatos, o DTO específico por categoría) requiere comparar complejidad, tamaño, compatibilidad y ergonomía Kotlin antes de elegir. No usar `String → Any`.
+El valor de origen y sus metadatos se asocian a una referencia tipada y estable del parámetro (objeto + parámetro), no a un nombre traducible ni a la posición en una lista. Debe decidirse si el valor de modelo conserva una representación decimal independiente y `Double` es solo cálculo, o si el `Double` sigue siendo el valor de modelo y se guarda únicamente la información de origen necesaria. La representación concreta (wrapper tipado por campo, descriptor tipado más metadatos tipados, o DTO específico por categoría) requiere comparar complejidad, tamaño, compatibilidad y ergonomía Kotlin antes de elegir. No usar `String → Any`.
 
-Para entrada manual, conservar el texto decimal introducido hasta confirmar y persistir la representación original y resolución declarada según una regla explícita. Para BLE/importación, conservar únicamente los campos efectivamente reportados por el adaptador; ausencia significa desconocido, nunca valor inventado.
+Para entrada manual, conservar el valor decimal de origen y la resolución que la UI declare conforme a una regla explícita; conservar también el texto literal solo si forma parte de esa declaración. Para BLE/importación, conservar únicamente el valor y metadatos efectivamente reportados por el adaptador; ausencia significa desconocido, nunca valor inventado.
 
 ## 5. Persistencia y compatibilidad
 
@@ -75,7 +78,7 @@ La elección impacta P0/P1 de `BIM_PARAMETRIC_ROADMAP.md`; no se debe asumir una
 
 ## 7. Pruebas necesarias
 
-- Entradas manuales `200`, `200.0`, `200.00`, `0.1`, `0,1`: mismo valor numérico cuando corresponda, representación original y resolución según regla declarada.
+- Entradas manuales `200`, `200.0`, `200.00`, `0.1`, `0,1`: mismo valor numérico cuando corresponda; comprobar la política explícita sobre escala/resolución y preservar solo la representación de origen que el contrato declare significativa.
 - Guardar/cargar conserva metadatos exactamente sin alterar valor geométrico.
 - Fuente sin resolución o incertidumbre: campos ausentes, sin inferencia.
 - Fuente instrumental/importada: conservar solo precisión/contexto reportados.
