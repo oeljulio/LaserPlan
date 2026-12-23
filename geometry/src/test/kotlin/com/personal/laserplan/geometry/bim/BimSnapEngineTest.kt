@@ -1,0 +1,86 @@
+package com.personal.laserplan.geometry.bim
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class BimSnapEngineTest {
+    private fun document(axes: List<Pair<BimPoint2, BimPoint2>>): BimDocument {
+        val empty = BimDocument.empty()
+        val levelId = empty.levels().single().id
+        val nodes = LinkedHashMap<Pair<Double, Double>, BimNode>()
+        fun node(point: BimPoint2): BimNode = nodes.getOrPut(point.xMm to point.yMm) {
+            BimNode(BimNodeId("n-${nodes.size}"), levelId, point)
+        }
+        val walls = axes.mapIndexed { index, axis ->
+            BimWall(
+                BimWallId("w-$index"), node(axis.first).id, node(axis.second).id,
+                levelId, 0.0, 100.0, 2_700.0
+            )
+        }
+        return BimCommandProcessor.execute(
+            empty,
+            BimCommand.Batch(nodes.values.map { BimCommand.PutNode(it) } +
+                walls.map { BimCommand.PutWall(it) })
+        ).document
+    }
+
+    @Test fun nodeHasPriorityAndPreservesBimIdentity() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val level = doc.levels().single().id
+        val result = BimSnapEngine.snap(doc, level, BimPoint2(3.0, 2.0), 20.0)
+        assertEquals(BimSnapKind.NODE, result.candidate?.kind)
+        assertEquals("n-0", result.candidate?.sourceIds?.single())
+        assertEquals(BimPoint2(0.0, 0.0), result.point)
+    }
+
+    @Test fun midpointIsCapturedWithinScreenDerivedTolerance() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val result = BimSnapEngine.snap(doc, doc.levels().single().id, BimPoint2(503.0, 5.0), 20.0)
+        assertEquals(BimSnapKind.MIDPOINT, result.candidate?.kind)
+        assertEquals(BimPoint2(500.0, 0.0), result.point)
+    }
+
+    @Test fun intersectionIsDeterministicAndUsesBothWallIds() {
+        val doc = document(listOf(
+            BimPoint2(-500.0, 0.0) to BimPoint2(500.0, 0.0),
+            BimPoint2(0.0, -500.0) to BimPoint2(0.0, 500.0)
+        ))
+        val result = BimSnapEngine.snap(doc, doc.levels().single().id, BimPoint2(2.0, 2.0), 20.0)
+        assertEquals(BimSnapKind.INTERSECTION, result.candidate?.kind)
+        assertEquals(listOf("w-0", "w-1"), result.candidate?.sourceIds)
+        assertEquals(BimPoint2(0.0, 0.0), result.point)
+    }
+
+    @Test fun infiniteLineIntersectionOutsideSegmentsIsNotCaptured() {
+        val doc = document(listOf(
+            BimPoint2(0.0, 0.0) to BimPoint2(100.0, 0.0),
+            BimPoint2(200.0, 50.0) to BimPoint2(200.0, 150.0)
+        ))
+        val result = BimSnapEngine.snap(
+            doc, doc.levels().single().id, BimPoint2(200.0, 2.0), 10.0,
+            BimSnapContext(enabledKinds = setOf(BimSnapKind.INTERSECTION))
+        )
+        assertNull(result.candidate)
+    }
+
+    @Test fun orthoAndPolarUseDeterministicDirections() {
+        val origin = BimPoint2(0.0, 0.0)
+        assertEquals(BimPoint2(100.0, 0.0), BimAngularConstraint.ortho(origin, BimPoint2(100.0, 12.0)))
+        val polar = BimAngularConstraint.polar(origin, BimPoint2(100.0, 90.0), 45.0)
+        assertEquals(95.0, polar.xMm, 1e-6)
+        assertEquals(95.0, polar.yMm, 1e-6)
+    }
+
+    @Test fun explicitNodeSnapTakesPrecedenceOverOrtho() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val level = doc.levels().single().id
+        val snap = BimSnapEngine.snap(doc, level, BimPoint2(3.0, 2.0), 20.0)
+        val result = BimAngularConstraint.applyToSnap(
+            BimPoint2(0.0, 500.0), snap, orthoEnabled = true,
+            polarEnabled = false, polarStepDegrees = 15.0
+        )
+        assertEquals(snap.point, result.point)
+    }
+}

@@ -1,0 +1,228 @@
+package com.personal.laserplan.geometry.bim
+
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/** Tipos de referencia disponibles al capturar puntos del documento BIM. */
+enum class BimSnapKind {
+    NODE, MIDPOINT, INTERSECTION, PERPENDICULAR, EXTENSION, PARALLEL, ALIGNMENT, GRID
+}
+
+/** Candidato de captura derivado del documento; nunca crea conectividad por sí mismo. */
+data class BimSnapCandidate(
+    val point: BimPoint2,
+    val kind: BimSnapKind,
+    val sourceIds: List<String>,
+    val distanceMm: Double,
+    val priority: Int
+)
+
+/** Configuración inmutable de una consulta de captura. */
+data class BimSnapContext(
+    val enabledKinds: Set<BimSnapKind> = setOf(
+        BimSnapKind.NODE, BimSnapKind.MIDPOINT, BimSnapKind.INTERSECTION,
+        BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
+    ),
+    val referencePoint: BimPoint2? = null,
+    val gridEnabled: Boolean = false,
+    val gridMm: Double = 100.0,
+    val extensionLimitMm: Double = 500.0,
+    val alignmentAnglesDeg: List<Double> = emptyList()
+)
+
+/** Punto resuelto y candidato visual opcional. */
+data class BimSnapResult(val point: BimPoint2, val candidate: BimSnapCandidate?) {
+    val isSnapped: Boolean get() = candidate != null
+}
+
+/**
+ * Captura determinista sobre entidades BIM del nivel activo.
+ *
+ * Las consultas leen nodos y ejes semánticos del documento; no crean un
+ * GeometryModel/FloorPlan paralelo ni mutan el documento. Una captura geométrica
+ * tampoco implica que la operación topológica correspondiente esté permitida:
+ * la validación transaccional BIM sigue siendo la autoridad.
+ */
+object BimSnapEngine {
+    private const val EPS = 1e-10
+    private const val NODE_PRIORITY = 100
+    private const val INTERSECTION_PRIORITY = 95
+    private const val MIDPOINT_PRIORITY = 90
+    private const val PERPENDICULAR_PRIORITY = 80
+    private const val EXTENSION_PRIORITY = 70
+    private const val PARALLEL_PRIORITY = 60
+    private const val ALIGNMENT_PRIORITY = 25
+    private const val GRID_PRIORITY = 20
+
+    fun snap(
+        document: BimDocument,
+        levelId: BimLevelId,
+        cursor: BimPoint2,
+        toleranceMm: Double,
+        context: BimSnapContext = BimSnapContext()
+    ): BimSnapResult {
+        require(toleranceMm.isFinite() && toleranceMm > 0.0) {
+            "La tolerancia de captura debe ser positiva y finita."
+        }
+        var best: BimSnapCandidate? = null
+
+        fun consider(
+            point: BimPoint2,
+            kind: BimSnapKind,
+            priority: Int,
+            ids: List<String> = emptyList(),
+            force: Boolean = false
+        ) {
+            if (kind !in context.enabledKinds && kind != BimSnapKind.GRID) return
+            val distance = cursor.distanceTo(point)
+            if (!distance.isFinite() || (!force && distance > toleranceMm)) return
+            val candidate = BimSnapCandidate(point, kind, ids.sorted(), distance, priority)
+            val previous = best
+            val better = previous == null ||
+                priority > previous.priority ||
+                (priority == previous.priority && distance < previous.distanceMm) ||
+                (priority == previous.priority && distance == previous.distanceMm &&
+                    compareIds(candidate.sourceIds, previous.sourceIds) < 0) ||
+                (priority == previous.priority && distance == previous.distanceMm &&
+                    candidate.sourceIds == previous.sourceIds && kind.ordinal < previous.kind.ordinal)
+            if (better) best = candidate
+        }
+
+        document.nodes().asSequence()
+            .filter { it.levelId == levelId }
+            .sortedBy { it.id.value }
+            .forEach { node ->
+                consider(node.position, BimSnapKind.NODE, NODE_PRIORITY, listOf(node.id.value))
+            }
+
+        val walls = document.walls()
+            .filter { it.levelId == levelId }
+            .sortedBy { it.id.value }
+        val nearWalls = ArrayList<WallAxis>()
+        for (wall in walls) {
+            val start = document.node(wall.startNodeId)?.position ?: continue
+            val end = document.node(wall.endNodeId)?.position ?: continue
+            val axis = WallAxis(wall.id.value, start, end)
+            val length = start.distanceTo(end)
+            if (!length.isFinite() || length <= EPS) continue
+            val midpoint = BimPoint2((start.xMm + end.xMm) / 2.0, (start.yMm + end.yMm) / 2.0)
+            consider(midpoint, BimSnapKind.MIDPOINT, MIDPOINT_PRIORITY, listOf(wall.id.value))
+            val projected = projectSegment(cursor, start, end)
+            if (cursor.distanceTo(projected) <= toleranceMm + EPS) nearWalls.add(axis)
+
+            context.referencePoint?.let { reference ->
+                val foot = projectSegment(reference, start, end)
+                if (foot.distanceTo(reference) > EPS &&
+                    abs(distanceToLine(reference, start, end)) > EPS
+                ) {
+                    consider(foot, BimSnapKind.PERPENDICULAR, PERPENDICULAR_PRIORITY, listOf(wall.id.value))
+                }
+                val ux = (end.xMm - start.xMm) / length
+                val uy = (end.yMm - start.yMm) / length
+                val along = (cursor.xMm - reference.xMm) * ux + (cursor.yMm - reference.yMm) * uy
+                val parallelPoint = BimPoint2(reference.xMm + ux * along, reference.yMm + uy * along)
+                consider(parallelPoint, BimSnapKind.PARALLEL, PARALLEL_PRIORITY, listOf(wall.id.value))
+            }
+
+            val ux = (end.xMm - start.xMm) / length
+            val uy = (end.yMm - start.yMm) / length
+            val along = (cursor.xMm - start.xMm) * ux + (cursor.yMm - start.yMm) * uy
+            if (along < 0.0 || along > length) {
+                val extensionDistance = if (along < 0.0) -along else along - length
+                if (extensionDistance <= context.extensionLimitMm) {
+                    consider(
+                        BimPoint2(start.xMm + ux * along, start.yMm + uy * along),
+                        BimSnapKind.EXTENSION, EXTENSION_PRIORITY, listOf(wall.id.value)
+                    )
+                }
+            }
+        }
+
+        for (i in nearWalls.indices) {
+            for (j in i + 1 until nearWalls.size) {
+                val a = nearWalls[i]
+                val b = nearWalls[j]
+                segmentIntersection(a.start, a.end, b.start, b.end)?.let { intersection ->
+                    consider(intersection, BimSnapKind.INTERSECTION, INTERSECTION_PRIORITY,
+                        listOf(a.id, b.id))
+                }
+            }
+        }
+
+        val reference = context.referencePoint
+        if (reference != null) {
+            context.alignmentAnglesDeg.filter { it.isFinite() }.forEach { angle ->
+                val radians = Math.toRadians(angle)
+                val ux = cos(radians)
+                val uy = sin(radians)
+                val along = (cursor.xMm - reference.xMm) * ux + (cursor.yMm - reference.yMm) * uy
+                consider(
+                    BimPoint2(reference.xMm + ux * along, reference.yMm + uy * along),
+                    BimSnapKind.ALIGNMENT, ALIGNMENT_PRIORITY, force = true
+                )
+            }
+        }
+
+        if (context.gridEnabled && context.gridMm.isFinite() && context.gridMm > 0.0) {
+            consider(
+                BimPoint2(
+                    kotlin.math.round(cursor.xMm / context.gridMm) * context.gridMm,
+                    kotlin.math.round(cursor.yMm / context.gridMm) * context.gridMm
+                ),
+                BimSnapKind.GRID, GRID_PRIORITY, force = true
+            )
+        }
+
+        val selected = best ?: return BimSnapResult(cursor, null)
+        return BimSnapResult(selected.point, selected)
+    }
+
+    private data class WallAxis(val id: String, val start: BimPoint2, val end: BimPoint2)
+
+    private fun compareIds(a: List<String>, b: List<String>): Int {
+        for (i in 0 until minOf(a.size, b.size)) {
+            val compared = a[i].compareTo(b[i])
+            if (compared != 0) return compared
+        }
+        return a.size.compareTo(b.size)
+    }
+
+    private fun projectSegment(point: BimPoint2, start: BimPoint2, end: BimPoint2): BimPoint2 {
+        val dx = end.xMm - start.xMm
+        val dy = end.yMm - start.yMm
+        val lengthSquared = dx * dx + dy * dy
+        if (!lengthSquared.isFinite() || lengthSquared <= EPS) return start
+        val t = (((point.xMm - start.xMm) * dx + (point.yMm - start.yMm) * dy) /
+            lengthSquared).coerceIn(0.0, 1.0)
+        return BimPoint2(start.xMm + t * dx, start.yMm + t * dy)
+    }
+
+    private fun distanceToLine(point: BimPoint2, start: BimPoint2, end: BimPoint2): Double {
+        val length = start.distanceTo(end)
+        if (length <= EPS) return point.distanceTo(start)
+        return abs((end.xMm - start.xMm) * (start.yMm - point.yMm) -
+            (start.xMm - point.xMm) * (end.yMm - start.yMm)) / length
+    }
+
+    private fun segmentIntersection(
+        a: BimPoint2, b: BimPoint2, c: BimPoint2, d: BimPoint2
+    ): BimPoint2? {
+        val rx = b.xMm - a.xMm
+        val ry = b.yMm - a.yMm
+        val sx = d.xMm - c.xMm
+        val sy = d.yMm - c.yMm
+        val denominator = rx * sy - ry * sx
+        if (!denominator.isFinite() || abs(denominator) <= EPS) return null
+        val qpx = c.xMm - a.xMm
+        val qpy = c.yMm - a.yMm
+        val t = (qpx * sy - qpy * sx) / denominator
+        val u = (qpx * ry - qpy * rx) / denominator
+        if (t < -EPS || t > 1.0 + EPS || u < -EPS || u > 1.0 + EPS) return null
+        val x = a.xMm + t * rx
+        val y = a.yMm + t * ry
+        if (!x.isFinite() || !y.isFinite()) return null
+        return BimPoint2(x, y)
+    }
+}
