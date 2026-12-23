@@ -58,3 +58,10 @@ No existen todavía definiciones/familias, tipos reutilizables, parámetros gen�
 **Persistencia:** BimNativeCodec.SCHEMA_VERSION = 1 solo serializa las entidades actuales. No incluye definiciones, tipos, instancias de componentes, parámetros genéricos, relaciones D7, hashes ni composición de piezas. Antes de persistir el sistema paramétrico completo habrá que diseñar una evolución explícita del formato nativo y migración controlada desde v1. Esto no reabre BIM-1 ni habilita migración del formato legacy laserplan-plan, excluida por D3.
 
 Dictamen: BIM-1 se conserva como base documental/transaccional y requiere ampliación planificada de modelo y persistencia. Detalle y matriz de impacto: docs/BIM_PARAMETRIC_AUDIT.md.
+
+## Addendum — evolución paramétrica transversal (2026-12-23)
+
+BIM-1 permanece cerrada y sus contratos/implementación actuales se conservan. La auditoría confirma que sus entidades nativas ya tienen propiedades tipadas, relaciones específicas y geometría derivada, pero todavía no existe un evaluador paramétrico general ni persistencia para definiciones/tipos/instancias y restricciones generales.
+
+La evolución se especifica en `BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `BIM_NATIVE_FORMAT_EVOLUTION.md`. No se propone sustituir las clases tipadas por un diccionario genérico. El codec `laserplan-bim` v1 permanece válido para el alcance BIM-1; no debe alterarse hasta aprobar una migración nativa explícita y sus pruebas. Esta ampliación no reabre ni invalida el cierre BIM-1.
+
