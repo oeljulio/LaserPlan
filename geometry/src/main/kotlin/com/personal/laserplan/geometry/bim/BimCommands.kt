@@ -200,10 +200,10 @@ object BimCommandProcessor {
 
         val currentSources = BimNumericParameterIds.sourceValues(
             document.evolve(levels = levels, nodes = nodes, walls = walls, openings = openings,
-                spaces = spaces, documentation = documentation, drafting = drafting, parameterProvenance = provenance)
+                spaces = spaces, documentation = documentation, drafting = drafting, parameterProvenance = emptyMap())
         )
         val originalSources = BimNumericParameterIds.sourceValues(document)
-        val invalidated = provenance.values.filter { record ->
+        val invalidated = document.parameterProvenanceStore.values.filter { record ->
             originalSources[record.elementId to record.parameterId] !=
                 currentSources[record.elementId to record.parameterId]
         }
