@@ -29,6 +29,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimModelException
 import com.personal.laserplan.geometry.bim.BimParameterProvenance
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
@@ -169,6 +170,16 @@ object BimNativeCodec {
             "integrity" to sha256(canonicalPayload)
         )
         return JsonWriter().write(root)
+    }
+
+    /** Devuelve la versión declarada del envelope tras validar su estructura básica. */
+    fun schemaVersionOf(text: String): Int {
+        val root = objectValue(JsonParser(JsonLexer(text).tokenize()).parse(), "raíz")
+        exactKeys(root, setOf("format", "schemaVersion", "payload", "integrity"), "raíz")
+        if (string(root, "format", "raíz") != FORMAT_ID) {
+            throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
+        }
+        return integer(root, "schemaVersion", "raíz").toInt()
     }
 
     /**
