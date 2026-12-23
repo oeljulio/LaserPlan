@@ -4449,3 +4449,7 @@ Se detectó que el diseño BIM-3 detallaba sólidos pero no explicitaba todas la
 ### Revisión del contrato numérico y del ChangeSet
 
 La implementación actual sí aplica los límites de dominio aprobados (coordenadas XY/Z, extensión y rasgo lineal mínimo) mediante `BimDomainLimits`/`BimDocumentValidator`; las pruebas BIM-0 declaran límites y fixtures exactos. La laguna identificada no son esos límites, sino la conservación en el documento de la representación decimal/resolución/procedencia del valor fuente.
+
+### Auditoría de comparación vertical D5 — 2026-12-23
+
+El validador actual compara exactamente con `Double` la base/coronación de muros frente al espacio al emitir `SPACE_WALL_VERTICAL_MISMATCH`. D5 hace el aviso no bloqueante, pero la tolerancia de comparación sigue pendiente. Se registra en la matriz paramétrica, matriz de comandos y diseño BIM-3; no se cambia código. Debe resolverse con G0.1 antes del kernel.
