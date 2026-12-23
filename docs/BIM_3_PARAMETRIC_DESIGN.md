@@ -273,3 +273,16 @@ La unión física por sí sola pierde la atribución por muro. Se propone una pa
 ### F. Pruebas que deben materializarse
 
 T-013 splitWall conserva huecos antes/después/atravesando el corte; T-014 reverseWall preserva ubicación física de huecos; T-015 Undo/Redo de split/reverse conserva IDs y offsets; W-015 T con muro principal no dividido no se conecta por cruce XY; W-016 T/cross después de split explícito se conecta; W-017 dos componentes desconectados con solape físico generan conflicto sin unión; Z-009 bandas menores de 1 mm no se colapsan; Z-010 cotas exactamente iguales se deduplican; Z-011 cotas distintas no representables generan diagnóstico; SRC-008 dos celdas con conjuntos de contribuyentes distintos no se fusionan semánticamente.
+
+## Addendum — consultas 3D sin convertir la malla en requisito de BIM-3
+
+Para el alcance BIM-3 (muros rectos, huecos y espacios de contorno lineal), se recomienda que picking/snapping/BVH operen sobre las superficies analíticas derivadas de celdas prismáticas, no sobre una teselación obligatoria:
+
+- Cada cara exterior es una región planar acotada con plano, contorno 2D, rango y referencias semánticas/roles; aristas y vértices se derivan de sus límites.
+- El BVH indexa bounds de caras/regiones/elementos, etiquetados con revisión, kernel y finalidad. La intersección exacta se resuelve contra la representación analítica del objeto candidato.
+- Caras internas entre celdas se eliminan del conjunto de superficies físicas consultables. Una frontera de procedencia interna no se convierte en superficie seleccionable.
+- Una cara/edge/vertex derivada referencia conjunto de contribuyentes y roles, no un wallId propietario arbitrario ni un índice de triángulo.
+- Picking devuelve candidatos semánticos; la UI aplica selección. Snapping devuelve referencias candidatas y nunca crea conectividad.
+- La teselación determinista para Filament se deja a BIM-4. Si BIM-3 necesita triangulación para un algoritmo concreto, debe justificarse como representación temporal y no como requisito del modelo ni del índice.
+
+Esta separación evita adelantar el renderer y reduce el riesgo de usar índices de malla como identidad. Las tolerancias de ray picking/snap y reglas de desempate siguen pendientes de corpus y configuración por finalidad.
