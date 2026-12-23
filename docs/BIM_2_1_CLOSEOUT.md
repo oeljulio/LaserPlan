@@ -139,3 +139,9 @@ Esta corrección es una reversión controlada para reducir el área de regresió
 - **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
 - La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
 - PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
+
+
+### Seguimiento posterior — aplicación de propiedades (2026-12-23)
+- Se añadió cierre de foco/IME previo a aplicar cambios de propiedades, formato de hasta tres decimales solo para presentación y preservación de precisión interna.
+- El cambio de longitud ahora puede mover el extremo libre alternativo cuando el extremo final está compartido; rechaza solo si ambos extremos están compartidos.
+- Pruebas de regresión añadidas para formato y topología. Pendiente CI y aceptación en dispositivo. Este seguimiento no modifica el estado de cierre histórico de BIM-2.1 ni autoriza merge.
