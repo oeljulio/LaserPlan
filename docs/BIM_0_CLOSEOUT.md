@@ -269,3 +269,7 @@ las subidas de ambos artefactos.
 Estas referencias fundamentan la elección del modo robusto sin rejilla
 semántica global; no sustituyen los experimentos LaserPlan ni convierten la
 precisión en una garantía universal.
+
+## Addendum posterior al cierre — procedencia numérica G0.1 (2026-12-23)
+
+Una auditoría posterior del modelo/codec encontró que los parámetros se persisten como `Double`, sin representación decimal original, resolución ni procedencia. G0.1 distingue esos conceptos y la forma de conservar el dato de origen quedó pendiente en `BIM_0_GEOMETRY_CONTRACTS.md` §2.5.1. El hallazgo se registra en `BIM_NUMERIC_PROVENANCE_AUDIT.md`; no reabre el alcance cerrado de BIM-0 ni invalida sus pruebas experimentales, pero mantiene pendiente la decisión técnica de captura/persistencia antes de declarar P0 completo o implementar un flujo que deba preservar esos metadatos. No se modificó código ni formato.
