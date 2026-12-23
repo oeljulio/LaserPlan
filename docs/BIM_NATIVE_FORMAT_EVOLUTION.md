@@ -133,7 +133,7 @@ La propuesta de organización se corrigió tras la revisión de `BIM_NATIVE_FORM
 
 ## Metadatos de origen numérico
 
-El codec v1 no conserva metadatos de valor/representación de origen cuando sean necesarios, resolución ni procedencia de los parámetros. Si el contrato G0.1 exige persistirlos, deben añadirse en una versión futura mediante migración explícita desde v1, preservando los valores existentes y dejando la procedencia histórica como desconocida. No inferirla ni cambiar v1. Véase `BIM_NUMERIC_PROVENANCE_AUDIT.md`.
+El codec v1 no conserva metadatos de valor decimal de origen, resolución ni procedencia. G0.1 exige conservarlos cuando existan; por tanto la evolución v1→v2 es P1 obligatoria antes de BIM-3. La migración preserva los Double existentes y marca la procedencia histórica como desconocida, sin inferirla. Contrato: `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
 
 ## Decisión de alcance P1 — metadatos numéricos G0.1
 
