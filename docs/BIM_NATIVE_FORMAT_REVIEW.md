@@ -96,3 +96,7 @@ El codec v1 ya persiste los campos fuente y relaciones de las categorías nativa
 ## Addendum — metadatos de origen numérico G0.1
 
 La auditoría `BIM_NUMERIC_PROVENANCE_AUDIT.md` detecta que el codec v1 conserva el valor numérico `Double`, pero no los metadatos de valor/representación de origen cuando sean necesarios, resolución ni procedencia. Si se decide persistir esos metadatos, la evolución del formato será necesaria antes de introducirlos; la migración v1 debe asignar origen desconocido, nunca inventar metadatos. Este punto es distinto de persistir geometría derivada.
+
+## Resolución de prerrequisito G0.1
+
+La revisión inicial indicaba que el formato v2 no era prerrequisito automático para BIM-3 si no se añadían campos. La auditoría consolidada de G0.1 confirma que sí deben persistirse metadatos de origen numérico cuando existan. Se establece por ello la evolución nativa v1→v2 como P1 obligatorio antes de BIM-3. No se añade `relations` genérico ni se duplican valores fuente; se añade solo procedencia numérica tipada. Véase `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
