@@ -1968,3 +1968,11 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 ### Incidencia de cierre al abrir el teclado — revisión posterior a CI #195
 
 La PR #7 revierte dos diferencias de gestión de ventana respecto a la referencia funcional CI #185: elimina `android:windowSoftInputMode="adjustResize"` de `MainActivity` y retira `verticalScroll()` del contenedor interno de propiedades. Se conserva `safeDrawingPadding()` en la raíz y se mantienen los campos Longitud/Espesor y Altura Z en filas separadas para móviles. La prueba de configuración vuelve a exigir el modo soft-input predeterminado de la referencia. Esta reversión es una hipótesis de aislamiento basada en la comparación de revisiones; no demuestra por sí sola que el cierre del dispositivo esté resuelto. CI y aceptación en dispositivo pendientes.
+
+
+## Protección del lienzo durante la apertura del teclado — 2026-12-23
+
+- **Hallazgo de código:** el `Canvas` del editor calcula inmediatamente la escala de cámara mediante `BimViewportTransform.scaleFor(width, height)`, que exige dimensiones estrictamente positivas. La raíz usa un `Column` con un `Box(weight(1f))` para el lienzo; al abrir el IME, la altura disponible puede reducirse hasta dejar temporalmente el lienzo sin área medible. Si Compose entrega altura cero, la precondición de `scaleFor` lanza una excepción durante el dibujo. Es una ruta de fallo reproducible por contrato del código y coherente con el momento del cierre, pero no se dispone del stack trace del teléfono para afirmar que sea la excepción observada.
+- **Corrección defensiva:** antes de cualquier transformación geométrica, `BimEditorScreen` omite el frame si ancho o alto no son positivos o finitos. `BimViewportTransform.hasRenderableArea` centraliza esa condición; las transformaciones normales conservan su precondición estricta.
+- **Regresión:** prueba JVM para lienzo cero, ancho cero, dimensión no finita y dimensiones válidas. Pendiente CI del HEAD y nueva aceptación física en Android.
+- **Estado:** PR #7 abierta en `fix/mobile-bim-toolbar`; `main` intacta. Esta mitigación no se declara causa raíz confirmada hasta disponer de logcat o de una reproducción instrumentada equivalente.
