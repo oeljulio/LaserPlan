@@ -192,3 +192,7 @@ La especificación BIM-3 añade la necesidad de expresar T/cruz mediante nodos c
 ### Simplificación BIM-3 — BVH sin malla de render
 
 Se propone que las consultas espaciales de BIM-3 indexen caras/regiones analíticas de celdas prismáticas; la teselación para Filament se deja a BIM-4. Así se cumple la base de BVH/picking/snapping de D11 sin introducir malla como autoridad ni adelantar renderer. La propuesta y casos Q-009–Q-014 están en los documentos BIM-3 y matriz de aceptación.
+
+### P2 — operación JoinNodes
+
+La aceptación de topología requiere un comando explícito para fusionar nodos coincidentes con IDs distintos, sin mover geometría. Véase `BIM_3_PARAMETRIC_DESIGN.md` y T-023–T-027. La operación debe quedar definida antes de iniciar la implementación de conectividad T/cruz.
