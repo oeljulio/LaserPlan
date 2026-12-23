@@ -25,7 +25,7 @@ La propuesta inicial de organización lógica listaba `nativeObjects` y una cole
 
 La propuesta inicial incluía una sección conceptual `types`, pero D7 v1 define definiciones versionadas, parámetros, instancias y overrides; no establece una entidad `ComponentType` independiente.
 
-**Corrección recomendada:** retirar `types` como contenedor obligatorio. Si una necesidad futura exige tipos reutilizables distintos de definiciones D7, se diseñará y aprobará por separado. No crear un contenedor vacío por anticipación.
+**Corrección recomendada:** retirar `types` como contenedor obligatorio. El contrato paramétrico general admite tipos reutilizables cuando una categoría los necesite, pero D7 v1 no define una entidad `ComponentType` independiente. Si una categoría futura requiere tipos, se diseñarán como datos tipados/versionados y se incorporarán de forma explícita; no crear un contenedor universal vacío por anticipación.
 
 ## 4. Hallazgo: restricciones persistentes no son una capacidad ya implementada
 
