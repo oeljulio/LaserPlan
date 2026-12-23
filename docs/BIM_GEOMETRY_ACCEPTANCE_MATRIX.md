@@ -273,3 +273,16 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | SRC-010 | Polygonizer con linework no noded | Dangles/cut edges/invalid rings se detectan y diagnostican; no aceptar polígonos parciales silenciosamente. |
 | SRC-011 | Polygonizer de arreglo de perfiles correctamente noded | Caras disjuntas, cobertura completa y atribución exacta por wallId frente a oráculo independiente. |
 | Q-015 | STRtree usado para consultas 3D | No se acepta como BVH 3D por sí solo; el filtro Z/índice XYZ debe demostrar ray picking correcto. |
+
+## Addendum — cierre, orientación y conectividad de cuerpos
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| SOL-001 | Cuerpo prismático simple | Caras orientadas hacia fuera; aristas manifold con exactamente dos caras incidentes; volumen analítico correcto. |
+| SOL-002 | Cuerpo con anillo interior | Se conserva el hueco; caras laterales interiores orientadas hacia el vacío; no se rellena el anillo. |
+| SOL-003 | Celdas adyacentes con solape XY de área positiva | Interfaz horizontal interna eliminada solo en la intersección; cuerpo cerrado y volumen sin doble conteo. |
+| SOL-004 | Celdas que solo contactan por arista/punto | Cuerpos separados; diagnóstico no manifold si la finalidad solicita un sólido regular. |
+| SOL-005 | T-junction entre parches | Resultado no VALID; se detecta y diagnostica, sin parchear topología. |
+| SOL-006 | Cara duplicada/invertida | Rechazo o INVALID; no se publica cuerpo cerrado falso. |
+| SOL-007 | Permutar orden de caras/celdas | Misma geometría canónica, orientación, volumen y procedencia. |
+| SOL-008 | Teselación de cara analítica | Malla temporal conserva contorno, volumen, orientación y roles; no cambia identidad ni cantidades. |
