@@ -3146,3 +3146,13 @@ La comparación con CI #185 identificó que la rama de corrección había añadi
 - Mostrar máximo tres decimales sin redondear ni degradar la precisión interna del modelo. La entrada admite coma o punto.
 - Al cambiar longitud, mover un extremo no compartido; mantener fijo el compartido. Si ambos extremos están compartidos, rechazar explícitamente la operación por integridad topológica.
 - Pendiente CI y aceptación en dispositivo real.
+
+
+## Cierre de la corrección móvil BIM-2.1 — 2026-12-23
+
+- **Aceptación física:** el usuario confirma que la aplicación funciona correctamente en el dispositivo tras instalar la APK de la rama `fix/mobile-bim-toolbar`.
+- **CI oficial:** ejecución #213, run `51436782874`, SUCCESS sobre el HEAD exacto `9b249b6ef421fd117ff37af714b6d4b85436110e`. El job completo terminó correctamente: `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
+- **Artefactos:** APK `LaserPlan-debug`, ID `17707336226`; informes de geometría ID `17707646391`.
+- **Cambios aceptados:** herramientas de precisión accesibles en móvil; creación de muro mediante toque y arrastre con previsualización, conservando el segundo toque; protección del lienzo ante dimensiones no renderizables; edición de longitud/espesor/altura; presentación con máximo tres decimales; preservación de nodos compartidos al modificar longitud.
+- **Integridad:** previsualización temporal sin mutación del documento; confirmación por comandos BIM transaccionales. No se crea un modelo editable paralelo.
+- **Estado de integración en esta revisión documental:** PR #7 lista para integración, pendiente de merge y CI post-merge. No declarar esta rama integrada hasta verificar el commit y la ejecución sobre `main`.
