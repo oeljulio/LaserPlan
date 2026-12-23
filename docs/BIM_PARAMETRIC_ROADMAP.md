@@ -155,7 +155,7 @@ P0 debe cerrar el pipeline de publicación agregado descrito en `BIM_TRANSACTION
 
 ## Secuencia revisada para evitar trabajo prematuro
 
-La fundación nativa (descriptores específicos, dependencias, invalidación y ChangeSet) no debe convertirse en un framework genérico ni en una fase separada artificial: se integra en BIM-3 donde la necesite el kernel, sobre los parámetros tipados existentes. La evolución del formato es condicional: BIM-3 mantiene v1 si no añade parámetros semánticos persistentes; D7/BIM-6 deberá resolver el esquema de definiciones/instancias y la migración correspondiente. P3 es independiente de BIM-3 y prepara BIM-6.
+La fundación nativa (descriptores específicos, dependencias, invalidación y ChangeSet) se integra sin framework genérico. Nota histórica sustituida: la evolución del formato no es condicional, porque G0.1 requiere persistir metadatos de procedencia numérica; P1 v1→v2 es obligatorio antes de BIM-3. P3/D7 sigue independiente y prepara BIM-6.
 
 Secuencia ajustada:
 1. Cerrar P0 + contratos geométricos P2 + publicación transaccional.
