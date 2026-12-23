@@ -12,6 +12,7 @@ Llegar a una base técnica verificable en la que los objetos BIM nativos sean pa
 Documentos:
 - `BIM_PARAMETRIC_OBJECT_CONTRACT.md`
 - `BIM_NATIVE_PARAMETER_MATRIX.md`
+- `BIM_TRANSACTION_DERIVATION_CONTRACT.md`
 - `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`
 
 Criterios de cierre:
@@ -25,6 +26,7 @@ Criterios de cierre:
 ### P1 — Persistencia nativa evolucionada
 Documento:
 - `BIM_NATIVE_FORMAT_EVOLUTION.md`
+- `BIM_NATIVE_FORMAT_REVIEW.md`
 
 Criterios de cierre:
 - versión de contenedor/esquema separadas de versiones de categorías, reglas y derivación;
@@ -40,6 +42,7 @@ Recomendación de migración: herramienta explícita de conversión con backup y
 ### P2 — Contratos geométricos de BIM-3
 Documento:
 - `BIM_3_PARAMETRIC_DESIGN.md`
+- `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`
 
 Criterios de cierre:
 - perfiles y orientación de muro;
