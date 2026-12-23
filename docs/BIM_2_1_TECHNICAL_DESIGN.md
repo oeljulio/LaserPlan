@@ -120,3 +120,8 @@ El run `51393763482` completó compilación y 440 pruebas, con un único fallo e
 ## Verificación de la corrección — CI #193 (2026-12-23)
 
 La ejecución 51396345388 terminó SUCCESS sobre el commit de código f6408bb7927f8b4686b2f9c3bbfa026583f22764. El job Build, tests and APK completó correctamente las pruebas unitarias, lint, compilación Debug y publicación de artefactos. APK LaserPlan-debug ID 17688733588; informes geometry ID 17690640656. Este resultado supera el estado pendiente de CI #192. La aceptación en dispositivo sigue pendiente: probar edición de longitud/espesor/altura y creación por arrastre con previsualización; si el cierre persiste, hace falta logcat/stack trace para determinar su causa.
+
+
+## Incidencia de teclado — corrección CI #195 (2026-12-23)
+
+El usuario precisó que el cierre sucede al tocar un campo y abrir el teclado, no al aplicar la propiedad. En PR #7 se elimina el `imePadding()` redundante de la raíz, se mantiene `safeDrawingPadding()` como única frontera raíz de insets, se declara `windowSoftInputMode="adjustResize"` en `MainActivity` y se conserva el scroll del panel. Se añade test Compose que verifica `SOFT_INPUT_ADJUST_RESIZE`. CI #195 `51401418936` terminó SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; tests, lint y APK completados. La corrección requiere aceptación física antes de cerrar la incidencia.
