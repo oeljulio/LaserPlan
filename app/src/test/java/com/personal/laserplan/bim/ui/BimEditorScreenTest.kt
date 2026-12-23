@@ -44,7 +44,7 @@ class BimEditorScreenTest {
 
     @Test
     fun precisionControlsExposeSelectionAndKeepOrthoAndPolarExclusive() {
-        composeRule.onNodeWithText("Snap").assertIsNotSelected().performClick().assertIsSelected()
+        composeRule.onNodeWithText("Snap").assertIsSelected().performClick().assertIsNotSelected()
         composeRule.onNodeWithText("Orto").performClick().assertIsSelected()
         composeRule.onNodeWithText("Polar").performClick().assertIsSelected()
         composeRule.onNodeWithText("Orto").assertIsNotSelected()
