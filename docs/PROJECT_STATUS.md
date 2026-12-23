@@ -4452,7 +4452,7 @@ La implementación actual sí aplica los límites de dominio aprobados (coordena
 
 ### Auditoría de comparación vertical D5 — 2026-12-23
 
-El validador actual compara exactamente con `Double` la base/coronación de muros frente al espacio al emitir `SPACE_WALL_VERTICAL_MISMATCH`. D5 hace el aviso no bloqueante, pero la tolerancia de comparación sigue pendiente. Se registra en la matriz paramétrica, matriz de comandos y diseño BIM-3; no se cambia código. Debe resolverse con G0.1 antes del kernel.
+El validador actual compara cotas absolutas con igualdad Double. Se propuso comparar los parámetros relativos al datum del nivel (`baseOffsetMm == 0` y `heightMm == spaceHeightMm`), sin epsilon geométrico; la propuesta está en `BIM_NATIVE_PARAMETER_MATRIX.md` y requiere ratificación/pruebas de traslación Z. No se cambia código.
 
 ### Política propuesta de fallos geométricos y fallback BIM-3 — 2026-12-23
 
