@@ -212,3 +212,7 @@ La documentación oficial JTS 1.20 confirma que OverlayNGRobust puede recurrir a
 ## Revisión consolidada de entrada
 
 El estado de cada puerta y la lista de bloqueos técnicos se consolidan en `BIM_3_ENTRY_REVIEW.md`. Este documento debe ser la referencia de continuidad antes de pasar de diseño a implementación.
+
+### P2 — topología de superficies y cuerpos cerrados
+
+La representación analítica limitada debe cerrar orientación de caras, aristas manifold, anillos interiores, cuerpos por conectividad de cara y eliminación de interfaces entre bandas. Casos SOL-001–SOL-008 añadidos; ver BIM_3_PARAMETRIC_DESIGN.md y BIM_GEOMETRY_ACCEPTANCE_MATRIX.md.
