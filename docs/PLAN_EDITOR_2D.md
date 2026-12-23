@@ -3178,3 +3178,6 @@ El panel actual de propiedades de muro es una interfaz específica de BIM-2.1, n
 
 La especificación del contrato se encuentra en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`. Esta evolución no reabre BIM-2/BIM-2.1 ni implica modificar ahora el editor.
 
+## Auditoría de conectividad de muros — pendiente funcional
+
+El editor permite capturar intersecciones entre ejes, pero el snap actual no ofrece punto interior de eje de un muro como candidato explícito y la fábrica de creación no divide anfitriones. Por ello, un T/cruz dibujado sobre un muro existente no queda conectado solo por el cruce visual. Antes de declarar completa la herramienta de muro, incorporar snap topológico tipado (wallId + estación), preview de conexión y una transacción SplitWall + nodo compartido + muro nuevo. No auto-conectar por proximidad; la confirmación del candidato es la intención explícita. El contrato se detalla en BIM_3_PARAMETRIC_DESIGN.md y BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md.
