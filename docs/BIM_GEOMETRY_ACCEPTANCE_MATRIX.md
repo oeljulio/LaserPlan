@@ -251,3 +251,14 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-031 | PutWall cambia nivel de muro existente | Rechazo salvo operación explícita de reasignación que migre nodos y dependencias en un lote. |
 | T-032 | RehostOpening explícito | Requiere muro destino y ubicación destino explícitos; no se infiere ni se transforma silenciosamente. |
 | T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
+
+## Addendum — solape bidimensional de huecos
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| O-014 | Huecos con intervalos X/Y solapados positivamente | Rechazo o diagnóstico de solape; ninguna mutación parcial. |
+| O-015 | Intervalos longitudinales solapados, intervalos verticales disjuntos | Aceptar ambos huecos si D4/host permite; dos recortes independientes sin intersección. |
+| O-016 | Intervalos longitudinales disjuntos, intervalos verticales solapados | Aceptar; no hay solape de área en el plano local. |
+| O-017 | Huecos que solo comparten borde horizontal o vertical | No clasificar como solape de área positiva; conservar contacto exacto sin epsilon implícito. |
+| O-018 | Hueco WINDOW/UNSET heredado con proyección horizontal coincidente | Preservar el dato y diagnosticar conflicto vertical no resoluble; no inventar sill ni usar cantidades del anfitrión como completas. |
+| O-019 | Nuevo hueco sobre intervalo horizontal ocupado por WINDOW/UNSET | Rechazo hasta resolver el hueco heredado; no asumir que están separados en Z. |
