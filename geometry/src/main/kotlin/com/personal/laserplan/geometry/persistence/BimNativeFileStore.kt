@@ -117,6 +117,33 @@ object BimNativeFileStore {
         }
     }
 
+    /**
+     * Sustituye el destino mediante un único rename atómico. El parámetro mover
+     * permite verificar que un fallo del proveedor nunca elimina el destino previo.
+     */
+    internal fun replaceAtomically(
+        temporary: Path,
+        target: Path,
+        mover: (Path, Path) -> Path = { source, destination ->
+            Files.move(
+                source,
+                destination,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING
+            )
+        }
+    ) {
+        try {
+            mover(temporary, target)
+            target.parent?.let(::forceDirectory)
+        } catch (error: AtomicMoveNotSupportedException) {
+            throw BimNativeFileStoreException(
+                "El sistema de archivos no garantiza el movimiento atómico requerido.",
+                error
+            )
+        }
+    }
+
     private fun existsState(path: Path): Boolean = when {
         Files.exists(path) -> true
         Files.notExists(path) -> false
@@ -150,22 +177,7 @@ object BimNativeFileStore {
                 while (buffer.hasRemaining()) channel.write(buffer)
                 channel.force(true)
             }
-            // ATOMIC_MOVE sustituye el destino en una sola operación del proveedor.
-            // Nunca borrar antes: si el rename falla, el principal anterior debe seguir intacto.
-            try {
-                Files.move(
-                    temporary,
-                    target,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                )
-                target.parent?.let(::forceDirectory)
-            } catch (error: AtomicMoveNotSupportedException) {
-                throw BimNativeFileStoreException(
-                    "El sistema de archivos no garantiza el movimiento atómico requerido.",
-                    error
-                )
-            }
+            replaceAtomically(temporary, target)
         } finally {
             Files.deleteIfExists(temporary)
         }
