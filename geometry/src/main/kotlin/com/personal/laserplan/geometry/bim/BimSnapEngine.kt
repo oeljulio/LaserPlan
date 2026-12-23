@@ -137,6 +137,7 @@ object BimSnapEngine {
             }
         }
 
+        nearWalls.sortBy { it.id }
         for (i in nearWalls.indices) {
             for (j in i + 1 until nearWalls.size) {
                 val a = nearWalls[i]
