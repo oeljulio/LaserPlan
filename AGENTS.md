@@ -2003,3 +2003,11 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - **Cambios aceptados:** herramientas de precisión accesibles en móvil; creación de muro mediante toque y arrastre con previsualización, conservando el segundo toque; protección del lienzo ante dimensiones no renderizables; edición de longitud/espesor/altura; presentación con máximo tres decimales; preservación de nodos compartidos al modificar longitud.
 - **Integridad:** previsualización temporal sin mutación del documento; confirmación por comandos BIM transaccionales. No se crea un modelo editable paralelo.
 - **Estado de integración en esta revisión documental:** PR #7 lista para integración, pendiente de merge y CI post-merge. No declarar esta rama integrada hasta verificar el commit y la ejecución sobre `main`.
+
+
+## Integración en main — PR #7 (2026-12-23)
+
+- PR #7 fusionada mediante squash el 2026-12-23; commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`.
+- La revisión de código fue validada por GitHub Actions #213 (`51436782874`), SUCCESS sobre el código `9b249b6ef421fd117ff37af714b6d4b85436110e`; los commits documentales posteriores usan `[skip ci]`.
+- El usuario confirma que la aplicación funciona correctamente en el dispositivo.
+- **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración, todavía en curso al registrar esta actualización. No declarar la verificación post-merge terminada hasta comprobar su resultado.
