@@ -3,7 +3,6 @@ package com.personal.laserplan.bim.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,11 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -80,41 +80,117 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (state.activeTool == BimEditorTool.WALL) {
-                OutlinedButton(onClick = { viewModel.setTool(BimEditorTool.SELECT) }) { Text("Cancelar") }
-            } else {
-                Button(onClick = { viewModel.setTool(BimEditorTool.WALL) }) { Text("Muro") }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (state.activeTool == BimEditorTool.WALL) {
+                    OutlinedButton(
+                        onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Cancelar") }
+                } else {
+                    Button(
+                        onClick = { viewModel.setTool(BimEditorTool.WALL) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    ) { Text("Muro") }
+                }
+                TextButton(
+                    onClick = viewModel::undo,
+                    enabled = state.canUndo,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Deshacer") }
+                TextButton(
+                    onClick = viewModel::redo,
+                    enabled = state.canRedo,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Rehacer") }
             }
-            TextButton(onClick = viewModel::undo, enabled = state.canUndo) { Text("Deshacer") }
-            TextButton(onClick = viewModel::redo, enabled = state.canRedo) { Text("Rehacer") }
-            TextButton(onClick = viewModel::saveNow, enabled = state.storageError == null) { Text("Guardar") }
-            TextButton(onClick = viewModel::toggleSnap) { Text(if (state.snapEnabled) "Snap ✓" else "Snap") }
-            TextButton(onClick = viewModel::toggleOrtho) { Text(if (state.orthoEnabled) "Orto ✓" else "Orto") }
-            TextButton(onClick = viewModel::toggleGridSnap) { Text(if (state.gridSnapEnabled) "Rejilla ✓" else "Rejilla") }
-            TextButton(onClick = viewModel::togglePolar) { Text(if (state.polarEnabled) "Polar ✓" else "Polar") }
-            TextButton(onClick = viewModel::cyclePolarStep) { Text("Ángulo ${state.polarStepDegrees.toInt()}°") }
-            TextButton(
-                onClick = {
-                    if (canvasSize.width > 0 && canvasSize.height > 0) {
-                        viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), 48.0)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                TextButton(
+                    onClick = viewModel::saveNow,
+                    enabled = state.storageError == null,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Guardar") }
+                TextButton(
+                    onClick = {
+                        if (canvasSize.width > 0 && canvasSize.height > 0) {
+                            viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), 48.0)
+                        }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Ajustar") }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 1.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.snapEnabled,
+                            onClick = viewModel::toggleSnap,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Snap") }
+                        )
+                        FilterChip(
+                            selected = state.orthoEnabled,
+                            onClick = viewModel::toggleOrtho,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Orto") }
+                        )
+                        FilterChip(
+                            selected = state.gridSnapEnabled,
+                            onClick = viewModel::toggleGridSnap,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Rejilla") }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.polarEnabled,
+                            onClick = viewModel::togglePolar,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Polar") }
+                        )
+                        OutlinedButton(
+                            onClick = viewModel::cyclePolarStep,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Paso ${state.polarStepDegrees.toInt()}°") }
                     }
                 }
-            ) { Text("Ajustar") }
+            }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
             Text(
                 text = state.document.name + " · " +
                     (state.document.level(state.activeLevelId)?.name ?: "Nivel"),
                 style = MaterialTheme.typography.titleSmall
             )
             Text(
-                text = "  Rev. " + state.document.revision,
+                text = "Rev. " + state.document.revision,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -369,15 +445,15 @@ private fun WallPropertiesPanel(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
-                OutlinedTextField(
-                    value = heightText,
-                    onValueChange = { heightText = it },
-                    modifier = Modifier.weight(1f),
-                    label = { Text("Altura Z") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
             }
+            OutlinedTextField(
+                value = heightText,
+                onValueChange = { heightText = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Altura Z") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
             Text(
                 "La altura es una propiedad vertical; no se representa como altura en planta.",
                 style = MaterialTheme.typography.labelSmall,
