@@ -330,3 +330,18 @@ La topología por ID también exige resolver el caso de extremos coincidentes co
 ### Resolución de punto de encuentro con varios anfitriones
 
 Al confirmar una intersección interior de varios muros, la operación compuesta debe resolver una única posición común, validar el residuo respecto a cada eje con la tolerancia de coordenadas aprobada y dividir todos los anfitriones en el mismo nodo. Si uno ya tiene un nodo endpoint, se reutiliza como superviviente; si existen varios nodos endpoint coincidentes, se unen explícitamente primero. Si no puede demostrarse la coincidencia dentro de la tolerancia aprobada, se rechaza la conexión sin modificar ningún eje.
+
+## Addendum — proteger la topología frente a upserts genéricos
+
+La inspección de `BimCommandProcessor` muestra que `PutWall` sustituye el muro completo por ID y valida el documento resultante, pero no transforma offsets de huecos si se intercambian `startNodeId`/`endNodeId`. Una reversión puede ser semánticamente válida para el validador y, aun así, mover físicamente los huecos porque `offsetFromStartMm` permanece igual. El mismo upsert permite cambiar relaciones topológicas sin un comando que exprese la intención.
+
+Contrato recomendado para BIM-3:
+
+- Para un muro existente, el upsert genérico no puede cambiar `startNodeId`, `endNodeId` ni `levelId`. Esas operaciones requieren comandos semánticos dedicados.
+- `ReverseWall` intercambia extremos y transforma todos los offsets de huecos con `L - (offset + width)`; conserva sus posiciones físicas, anfitrión e IDs.
+- `SplitWall` transforma anfitriones/offsets conforme al contrato anterior y rechaza huecos atravesados.
+- Cualquier reasignación de anfitrión de hueco requiere una operación explícita con muro destino y nueva ubicación; no se realiza como efecto lateral de `PutWall`.
+- Cambios de base/espesor/altura mantienen el eje y relaciones; el núcleo revalida límites de huecos y emite diagnósticos sin corregirlos.
+- Los comandos inversos de Reverse/Split/Join deben ser operaciones tipadas que restauren exactamente topología, IDs y offsets. No depender de un `PutWall(previous)` genérico que eluda las precondiciones.
+
+Esto no reabre BIM-1: define una restricción de evolución para que BIM-3 no herede una API de sustitución que puede alterar relaciones sin expresar su semántica. Antes de implementar debe decidirse si `PutWall` queda limitado a creación/restauración interna o si se divide en comandos de creación y actualización.
