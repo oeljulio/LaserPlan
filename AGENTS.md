@@ -2016,3 +2016,4 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - La conectividad BIM requiere también `JoinNodes` explícito para identidades coincidentes distintas; no fusionar por coordenadas/proximidad. Contrato y pruebas en `docs/BIM_3_PARAMETRIC_DESIGN.md` y `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`.
 - No permitir que `PutWall` genérico cambie extremos/orientación/nivel de un muro existente; BIM-3 requiere comandos tipados ReverseWall/SplitWall/JoinNodes y remapeo explícito de huecos.
 - Antes de BIM-3, resolver la semántica de `OPENINGS_OVERLAP`: el validador actual compara solo offsets/anchos; revisar la propuesta de solape 2D local y los casos O-014–O-019 en la documentación BIM-3.
+- JTS 1.20: `OverlayNGRobust` no garantiza por sí solo preservar rasgos G0.1; Polygonizer requiere linework noded; `STRtree` es 2D, no BVH 3D. Consultar BIM_3_PARAMETRIC_DESIGN.md y la matriz de aceptación antes de seleccionar estrategia.
