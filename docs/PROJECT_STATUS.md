@@ -4475,3 +4475,7 @@ Confirmado en código: una ventana nueva con UNSET es rechazada por `BimCommandP
 ### Revisión topológica BIM-3 — división explícita de muros
 
 La inspección confirma que `BimWall` representa un segmento recto entre dos nodos; un cruce geométrico con el interior de otro muro no crea un nodo ni una relación. Para T/cruz, el modelo debe dividir el muro principal y compartir el ID del nodo de encuentro. Se documentó una propuesta SplitWall/ReverseWall con preservación de IDs y remapeo de huecos, además de casos de solape desconectado y bandas Z límite. No se implementó código.
+
+### Separación consultas espaciales y teselación
+
+Se documentó una propuesta para BIM-3: BVH/picking/snapping sobre superficies analíticas de celdas prismáticas; teselación para Filament queda en BIM-4. No se requiere malla como fuente ni como identidad para cumplir las consultas D11. Casos Q-009–Q-014 añadidos a la matriz, pendientes de materializar.
