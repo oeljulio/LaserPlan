@@ -24,7 +24,7 @@ Criterios de cierre:
 - dependencias reconstruibles y deterministas;
 - responsabilidades del ChangeSet e historial acordadas;
 - diagnóstico y rollback definidos;
-- procedencia numérica G0.1 resuelta para entrada manual/importada/instrumental, con ciclo de vida en comandos e historial.
+- preservación del valor manual aceptado (1 mm habitual y décimas explícitas) a través de comandos, Undo/Redo y codec; importación/BLE quedan fuera de BIM-3 y deberán conservar valor/resolución de origen antes de incorporarse.
 
 ### P1 — Evolución de persistencia nativa (condicional)
 Documento:
@@ -168,9 +168,9 @@ Secuencia ajustada:
 
 P2 incluye el contrato de salida de perfiles/regiones/celdas prismáticas/cuerpos derivados en `BIM_3_PARAMETRIC_DESIGN.md`, además del índice espacial, picking/snapping 3D y proyecciones. Los casos Q/P de `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` deben materializarse y ejecutarse; no basta con los tests de booleanas de muros.
 
-### Bloqueo adicional P0/P1 — procedencia numérica G0.1
+### Alcance G0.1 para BIM-3
 
-`BIM_NUMERIC_PROVENANCE_AUDIT.md` documenta la diferencia entre el contrato G0.1 y el modelo/codec actual. P0 no puede declararse completo hasta resolver qué metadatos de origen deben conservarse por parámetro y su ciclo de vida en edición/Undo/Redo. Si se decide persistirlos, P1 deja de ser opcional para BIM-3: habrá que versionar el formato y migrar v1 sin inventar procedencia histórica. Si se limita formalmente el alcance de captura para BIM-3, esa limitación requiere decisión explícita y debe preservar todo dato que la fuente suministre.
+La ausencia de metadatos de procedencia por parámetro no bloquea BIM-3: el alcance se limita a entrada manual y el codec v1 conserva los valores Double. Debe probarse la preservación de valores enteros y décimas por editor, comandos, Undo/Redo y round-trip. Importación/BLE quedan fuera de BIM-3; su valor y resolución de origen deberán persistirse antes de introducir esas vías, con evolución de formato si v1 no basta.
 
 ### Cierre adicional de P0 — matriz G0.4
 
