@@ -122,3 +122,10 @@ CI run `51386230813` terminó SUCCESS sobre `c526f9e3bbb2db7ec34fb772baa5651f6b5
 
 - Informes JUnit geometry descargados e inspeccionados: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. ZIP `LaserPlan-CI195-geometry-reports.zip`, SHA-256 `c697310ad69a7a1d15d31293cb61e2b4c1f3b7e1a2c6bbada717d024b77e7721`.
 - APK extraída del artefacto oficial `LaserPlan-debug`: 15.198.340 bytes; SHA-256 `37886a0a0f4df5630221d3e0033bc27b47a25de3a749eac8e39e830cd81d4522`. ZIP del artefacto: 14.447.292 bytes; SHA-256 `de0d1dfb5a9c91b5c3aa60b3c225ae2c0a457a3c8e65b6b3ccc2132b1c03d76f`.
+
+
+## Investigación de cierre al abrir el teclado — revisión posterior a CI #195
+
+La comparación de la PR #7 con CI #185 encontró dos cambios nuevos en el camino de ventana/panel: `windowSoftInputMode="adjustResize"` y `verticalScroll()` en el contenedor interno de propiedades. La PR retira ambos y restaura el modo soft-input predeterminado y el panel sin scroll interno de CI #185. Se conserva la distribución de los tres campos en dos filas para evitar compresión horizontal. El test de ventana se actualiza para comprobar el modo predeterminado.
+
+Esta corrección es una reversión controlada para reducir el área de regresión; no constituye prueba de que el cierre esté resuelto. Pendientes CI sobre el nuevo HEAD y aceptación física al abrir el teclado. PR #7 sigue abierta y `main` permanece intacta.
