@@ -188,3 +188,7 @@ La entrada manual de BIM-3 se rige por el dominio aprobado: incremento habitual 
 ### Cobertura adicional de P2 — conectividad y división
 
 La especificación BIM-3 añade la necesidad de expresar T/cruz mediante nodos compartidos explícitos. El kernel debe definir SplitWall/ReverseWall y remapeo de huecos antes de implementar encuentros; no puede inferir nodos interiores por cruce XY. La partición por contribuyentes y las bandas Z límite están descritas como propuestas en `BIM_3_PARAMETRIC_DESIGN.md`, con nuevos casos W-015–W-018, T-013–T-016, Z-009–Z-011 y SRC-008/009. Deben ratificarse y materializarse.
+
+### Simplificación BIM-3 — BVH sin malla de render
+
+Se propone que las consultas espaciales de BIM-3 indexen caras/regiones analíticas de celdas prismáticas; la teselación para Filament se deja a BIM-4. Así se cumple la base de BVH/picking/snapping de D11 sin introducir malla como autoridad ni adelantar renderer. La propuesta y casos Q-009–Q-014 están en los documentos BIM-3 y matriz de aceptación.
