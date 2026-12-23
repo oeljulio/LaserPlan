@@ -23,12 +23,12 @@ Criterios de cierre:
 - responsabilidades del ChangeSet e historial acordadas;
 - diagnóstico y rollback definidos.
 
-### P1 — Persistencia nativa evolucionada
+### P1 — Evolución de persistencia nativa (condicional)
 Documento:
 - `BIM_NATIVE_FORMAT_EVOLUTION.md`
 - `BIM_NATIVE_FORMAT_REVIEW.md`
 
-Criterios de cierre:
+Criterios de cierre cuando se necesite ampliar el estado semántico persistido:
 - versión de contenedor/esquema separadas de versiones de categorías, reglas y derivación;
 - esquema destino y canonicalización definidos;
 - compatibilidad de lectura v1 y estrategia de conversión nativa probada con fixtures;
@@ -37,7 +37,9 @@ Criterios de cierre:
 - sin migración desde el formato legacy excluido por D3;
 - D7 embebido/versionado de forma portable offline, sin referencias externas obligatorias.
 
-Recomendación de migración: herramienta explícita de conversión con backup y reporte; abrir un documento v1 nunca lo modifica. El número de versión destino no se fija hasta cerrar el esquema.
+**No es una puerta automática de BIM-3:** el codec v1 ya persiste los parámetros fuente y relaciones de `BimLevel`, `BimNode`, `BimWall`, `BimOpening` y `BimSpace`; BIM-3 debe derivar geometría sin persistir sólidos. Si BIM-3 no añade nuevos campos semánticos persistentes, no necesita migrar el formato antes de empezar. Cualquier nuevo parámetro fuente exige cerrar su persistencia/migración antes de incorporarlo. La evolución completa para definiciones/instancias D7 sí será necesaria antes de BIM-6.
+
+Recomendación de migración cuando sea necesaria: herramienta explícita de conversión con backup y reporte; abrir un documento v1 nunca lo modifica. El número de versión destino no se fija hasta cerrar el esquema.
 
 ### P2 — Contratos geométricos de BIM-3
 Documento:
@@ -131,13 +133,16 @@ La ubicación exacta de la fundación paramétrica y la persistencia en el roadm
 ## 6. Puerta final de entrada a BIM-3
 
 BIM-3 podrá iniciar código cuando:
-1. P0–P3 estén revisados y sus decisiones críticas resueltas;
-2. el esquema y estrategia de persistencia estén cerrados;
-3. el corpus de aceptación tenga casos y resultados esperados;
-4. la revisión técnica independiente esté registrada o su indisponibilidad esté explícitamente documentada;
-5. exista un plan incremental con límites de alcance y rollback.
+1. P0 y P2 estén revisados y sus decisiones críticas resueltas;
+2. P1 esté cerrado solo si se incorporan nuevos campos semánticos persistentes; en caso contrario se mantiene el codec v1 sin cambios;
+3. el corpus de aceptación tenga fixtures, oráculos y niveles de evidencia definidos para los casos bloqueantes;
+4. el contrato de publicación documento/derivaciones esté cerrado;
+5. exista plan incremental con límites de alcance, rollback y criterios de validez;
+6. la revisión técnica independiente esté registrada o su indisponibilidad esté explícitamente documentada.
 
-Hasta entonces, solo especificación, auditoría y revisión documental.
+P3 (D7) no bloquea BIM-3: es puerta de preparación de BIM-6 y se mantiene separada. No implementar D7 dentro del kernel BIM-3.
+
+Hasta cumplir las puertas BIM-3, solo especificación, auditoría y revisión documental.
 
 ## Revisión de dependencias de publicación y corpus
 
