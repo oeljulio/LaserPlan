@@ -436,7 +436,7 @@ private fun WallPropertiesPanel(
                 OutlinedTextField(
                     value = lengthText,
                     onValueChange = { lengthText = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("wall-length-field"),
                     label = { Text("Longitud") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -444,7 +444,7 @@ private fun WallPropertiesPanel(
                 OutlinedTextField(
                     value = thicknessText,
                     onValueChange = { thicknessText = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).testTag("wall-thickness-field"),
                     label = { Text("Espesor") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -453,7 +453,7 @@ private fun WallPropertiesPanel(
             OutlinedTextField(
                 value = heightText,
                 onValueChange = { heightText = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("wall-height-field"),
                 label = { Text("Altura Z") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
