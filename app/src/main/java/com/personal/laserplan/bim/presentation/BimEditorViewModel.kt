@@ -69,7 +69,11 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     private val loadResult = runCatching { BimNativeFileStore.load(directory) }
     private val initialDocument = loadResult.getOrNull()?.document ?: BimDocument.empty()
     private var history = BimCommandHistory(initialDocument)
-    private val initialLevelId = initialDocument.levels().first().id
+    private val initialLevelError = if (initialDocument.levels().isEmpty()) {
+        "El documento BIM no contiene niveles; la edición queda bloqueada."
+    } else null
+    private val initialLevelId = initialDocument.levels().firstOrNull()?.id
+        ?: BimLevelId("unavailable")
 
     /** Estado observado directamente por Compose. */
     var state by mutableStateOf(
@@ -79,17 +83,20 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             loadWarning = loadResult.getOrNull()?.warning,
             storageError = loadResult.exceptionOrNull()?.let {
                 it.message ?: "No se pudo abrir el documento BIM."
-            },
-            saveStatus = when (loadResult.getOrNull()?.source) {
+            } ?: initialLevelError,
+            saveStatus = if (loadResult.isFailure || initialLevelError != null) {
+                "Edición bloqueada"
+            } else when (loadResult.getOrNull()?.source) {
                 BimNativeLoadSource.MAIN -> "Documento cargado"
                 BimNativeLoadSource.BACKUP -> "Documento recuperado desde backup"
                 BimNativeLoadSource.EMPTY -> "Documento nuevo"
-                null -> "Almacenamiento bloqueado"
+                null -> "Edición bloqueada"
             },
             message = loadResult.getOrNull()?.warning
                 ?: loadResult.exceptionOrNull()?.let {
                     "La carga falló. No se sobrescribirán los archivos existentes."
                 }
+                ?: initialLevelError
                 ?: "Activa Muro y toca dos puntos para crear un muro BIM."
         )
     )

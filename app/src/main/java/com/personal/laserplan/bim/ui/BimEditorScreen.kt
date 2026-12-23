@@ -71,7 +71,7 @@ fun BimEditorRoute(viewModel: BimEditorViewModel) {
 fun BimEditorScreen(viewModel: BimEditorViewModel) {
     val state = viewModel.state
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
-    val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+    val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx().toDouble() }
     val surfaceColor = MaterialTheme.colorScheme.surface
     val primaryColor = MaterialTheme.colorScheme.primary
 
@@ -258,7 +258,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         }
 
         state.storageError?.let {
-            Text("Almacenamiento bloqueado: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text("Edición bloqueada: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
         state.loadWarning?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
