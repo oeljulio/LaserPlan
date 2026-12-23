@@ -21,7 +21,7 @@ Funciones previstas:
 - **BIM-2 CERRADA:** sesión documental Android y editor de planta sobre el documento BIM único.
 - **BIM-2.1 CERRADA:** Snap, Orto, Polar, rejilla y precisión; corrección móvil integrada por PR #7.
 - **PR #7 integrada en main:** squash `642e8421c29f01a42791662963a8a5f962cc88c5`. CI post-merge #214 (`51438967454`) SUCCESS sobre ese SHA. El usuario confirmó que la aplicación funciona correctamente en el dispositivo.
-- **BIM-3 NO INICIADA:** kernel constructivo 3D productivo para muros verticales, huecos y espacios. Antes de código deben cerrarse sus contratos geométricos/topológicos y el contrato paramétrico transversal; los objetos nativos deben ser fuente de parámetros y relaciones, con geometría derivada.
+- **BIM-3 — P1 EN CURSO (PR #8):** formato nativo `laserplan-bim` v2, procedencia numérica tipada y migración explícita desde v1. El kernel constructivo 3D todavía no se ha iniciado; no declarar BIM-3 funcional hasta superar las puertas y verificaciones de su kernel.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
 - **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Principio paramétrico transversal:** los elementos BIM nativos son objetos semánticos con parámetros/propiedades tipadas, relaciones y geometría derivada; no todos son instancias de familias personalizadas. D7 (componentes reutilizables declarativos) es un sistema adicional, con capacidades v1 HOST_ATTACH/HOST_OPENING, sin duplicar Wall/Opening ni mutar topología directamente. No está implementado. Auditoría: docs/BIM_PARAMETRIC_AUDIT.md; catálogo: docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md.
@@ -2026,3 +2026,14 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - P1 de persistencia nativa v1→v2 para metadatos de procedencia numérica G0.1 es obligatorio antes de BIM-3. Migración legacy `laserplan-plan` continúa excluida.
 - BIM-3 permanece NO INICIADA. No empezar código hasta autorización de implementación; la primera entrega será schema v2/migración, seguida de agregado transaccional y comandos topológicos.
 - No inventar tolerancias métricas: sin rejilla fija global ni epsilon universal. D5 usa `VERTICAL_MATCH_MM = 0.0001 mm` exclusivamente para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibran con corpus completo y ejecución del kernel.
+
+
+## Evolución nativa BIM-3 — P1 en curso (2026-12-23)
+
+- PR #8, rama `bim/3-native-v2-migration`: implementación de `laserplan-bim` schema v2 y migración explícita v1→v2.
+- v2 conserva los campos fuente tipados en las entidades y añade únicamente metadatos de procedencia por `elementId + parameterId`; no duplica el valor BIM efectivo.
+- Lectura v1 permanece disponible y no modifica archivos. Guardar un documento v1 exige ejecutar primero la migración explícita.
+- La migración conserva IDs y Double históricos, asigna `MIGRATED_UNKNOWN` sin inferir decimal/resolución/exactitud y conserva el original como backup atómico.
+- Las modificaciones de un parámetro invalidan su procedencia en la misma transacción; Undo/Redo debe restaurarla coherentemente.
+- La aceptación depende de GitHub Actions sobre el SHA exacto. No se requiere OpenCode para compilar ni probar. No se utiliza Nemotron.
+- No se ha iniciado todavía el kernel geométrico BIM-3 ni se han añadido módulos/dependencias.
