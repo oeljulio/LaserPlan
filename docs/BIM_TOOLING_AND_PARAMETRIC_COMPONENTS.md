@@ -211,8 +211,10 @@ La investigación respalda la separación definición/tipo/instancia, parámetro
 | Herramientas Offset/Trim/Extend y cotas asociativas | Propuestas previas BIM-2.2; alcance definitivo pendiente |
 | Transformaciones y edición topológica general | Pendiente de especificación por operación |
 | Restricciones y solucionador paramétrico general | Pendiente de diseño |
-| Modelo paramétrico nativo transversal (parámetros específicos por categoría, geometría derivada) | Parcial: BimWall, BimOpening, BimSpace y BimLevel ya contienen propiedades/relaciones y derivaciones tipadas; falta contrato común de dependencias, restricciones persistentes y evaluación |\n| Componentes declarativos D7 (definiciones, tipos, instancias raíz, composición DAG, anfitriones autorizados) | Arquitectura aprobada; no implementado. Capacidades v1 cerradas: HOST_ATTACH y HOST_OPENING |\n| Editor visual de definiciones y bibliotecas offline | Requisito de producto; diseño de interacción y entregables pendientes |
-| Tipos, instancias, conectores, fórmulas, bibliotecas y migración | Pendientes de diseño y aprobación |
+| Modelo paramétrico nativo transversal (parámetros específicos por categoría, geometría derivada) | Parcial: BimWall, BimOpening, BimSpace y BimLevel ya contienen propiedades/relaciones y derivaciones tipadas; falta contrato común de dependencias, restricciones persistentes y evaluación |
+| Componentes declarativos D7 (definiciones, tipos, instancias raíz, composición DAG, anfitriones autorizados) | Arquitectura aprobada; no implementado. Capacidades v1 cerradas: HOST_ATTACH y HOST_OPENING |
+| Editor visual de definiciones y bibliotecas offline | Requisito de producto; diseño de interacción y entregables pendientes |
+| Detalles técnicos restantes (lenguaje exacto de expresiones, límites de evaluación, UI, bibliotecas y migraciones) | Pendientes de especificación/validación; el alcance arquitectónico D7 ya está aprobado |
 | Vistas geométricas 2D generales y editor 3D | Pendientes de fases posteriores |
 | Motor de representación técnica/normativa 2D/3D | Separado; pendiente de diseño e implementación |
 
