@@ -1,0 +1,123 @@
+# BIM-3 — Diseño técnico propuesto del kernel constructivo paramétrico
+
+**Estado:** propuesta de diseño previa a implementación. BIM-3 continúa NO INICIADA. Este documento adapta su diseño al contrato transversal paramétrico y desarrolla el alcance arquitectónico D11; no aprueba código, dependencias, módulos, cambios de Gradle ni amplía BIM-3 a todas las categorías D11.
+
+## 1. Objetivo y límites
+
+BIM-3 debe producir geometría constructiva 3D válida para **muros verticales, huecos y espacios**, desde los objetos BIM nativos existentes y sus parámetros/relaciones. No será un generador de sólidos anónimos ni una biblioteca de primitivas desconectada del documento.
+
+Se conserva:
+- Kotlin/JVM puro en `:geometry`, unidades internas mm y JTS 1.20.0 encapsulado para 2D según D11.
+- Documento BIM único, identidades semánticas, comandos, transacciones, ChangeSet, Undo/Redo y persistencia local.
+- Contratos G0.1–G0.6 de BIM-0: precisión, robustez, bandas Z, perfiles, atribución, validez y publicación atómica.
+- Separación entre modelo semántico, derivación geométrica, persistencia, UI y representación.
+
+Fuera del primer alcance BIM-3: losas, pilares, cubiertas y escaleras como categorías productivas completas; renderer/edición 3D Filament de BIM-4; editor paramétrico visual D7; motor genérico de restricciones; representación normativa/documentación; importación legacy e intercambio IFC.
+
+## 2. Arquitectura de ejecución
+
+Flujo propuesto:
+
+1. El usuario o herramienta emite una intención/comando semántico.
+2. El procesador crea un candidato inmutable del documento.
+3. El evaluador paramétrico determina parámetros y relaciones dependientes afectados.
+4. Los validadores de categoría comprueban invariantes de muro, hueco y espacio.
+5. El kernel constructivo recibe objetos y referencias semánticas validadas; calcula perfiles, uniones, recortes y sólidos.
+6. Los resultados se validan geométrica y topológicamente, con atribución a IDs BIM y diagnósticos.
+7. El procesador publica documento y resultado derivado como una única revisión coherente, o descarta íntegramente el candidato.
+
+Los algoritmos geométricos no escriben parámetros fuente ni editan el documento. La geometría derivada es inmutable, versionada y reconstruible. Un fallo no deja sólidos parciales visibles como válidos.
+
+## 3. Contratos por categoría del primer alcance
+
+### 3.1 Muro vertical nativo
+
+Fuente semántica actual: `BimWall`, nodos inicial/final compartibles, nivel, `baseOffsetMm`, `thicknessMm` y `heightMm`.
+
+Debe derivarse:
+- eje espacial 3D desde nodos XY y base Z real;
+- perfil transversal según el contrato de orientación/justificación que se apruebe;
+- volumen vertical con límites explícitos;
+- terminaciones y encuentros coordinados con muros conectados;
+- contribución geométrica con propietario `wallId` y subregiones atribuibles.
+
+La longitud es derivada del eje, no un segundo parámetro fuente independiente mientras no se defina una restricción de longitud conductora. El cambio de posición de nodo, nivel, desfase, espesor o altura invalida las derivaciones dependientes.
+
+No asumir que compartir una coordenada crea conectividad. La topología procede de IDs y comandos semánticos; cualquier split/merge necesario conserva correspondencias de identidad y relaciones según contrato explícito.
+
+### 3.2 Hueco nativo anfitrionado
+
+Fuente semántica actual: `BimOpening`, `hostWallId`, tipo, offset longitudinal, ancho, altura y estado de alféizar.
+
+El hueco conserva su identidad y relación con el muro. Su posición vertical se interpreta conforme a D4: `sillHeightMm` respecto de la base real del muro (`level.elevationMm + baseOffsetMm`); no se persiste Z absoluta. Puertas/pasos y ventanas respetan los estados definidos por D4, incluido UNSET en datos antiguos.
+
+Debe derivarse un perfil de corte y un recorte real del volumen anfitrión. Cambiar eje, longitud, base, altura o espesor del muro obliga a reevaluar todos sus huecos. Cambiar anfitrión o posición es una operación semántica explícita, nunca una reasignación implícita.
+
+Huecos fuera de límites, incompatibles, solapados o próximos a un encuentro sin resolución definida se rechazan o diagnostican conforme a política que se cierre. No producir recortes parciales.
+
+### 3.3 Espacio nativo
+
+Fuente semántica actual: `BimSpace`, secuencia ordenada de nodos y muros límite, nivel y extensión vertical D5.
+
+El contorno, área, volumen y superficies son derivados. La extensión vertical LevelHeight o Unconnected sigue D5; la altura del espacio es independiente de la de los muros delimitadores. Las discrepancias producen diagnósticos derivados; no se recortan ni estiran automáticamente los muros o el espacio.
+
+La derivación debe validar cierre, orientación, autointersecciones, referencias y consistencia de límites, y preservar los IDs de los muros/nodos que contribuyen al contorno.
+
+## 4. Topología, uniones y bandas Z
+
+Antes de implementar deben definirse y probarse:
+- conectividad explícita por identidad topológica;
+- encuentros L, T, cruz y oblicuos;
+- muros con espesores, alturas, bases y niveles diferentes;
+- solapes verticales, contactos y cruces XY con bandas Z disjuntas;
+- terminaciones libres y compartidas;
+- división de eje/muro, atribución y preservación de IDs;
+- huecos en extremos y próximos a uniones;
+- casos degenerados, tolerancias y diagnósticos.
+
+Unión topológica, unión de volúmenes y representación gráfica son conceptos coordinados pero distintos. No utilizar sumas nominales de áreas ni uniones 2D como sustituto de la geometría 3D. No introducir mitras/biseles ni reglas de prioridad sin especificación y pruebas.
+
+## 5. Evaluación paramétrica y ChangeSet
+
+El contrato transversal de `BIM_PARAMETRIC_OBJECT_CONTRACT.md` gobierna las mutaciones. Para BIM-3, como mínimo:
+- cambio de nodo → muros incidentes → huecos de esos muros → espacios dependientes → geometría afectada;
+- cambio de nivel/elevación → muros, huecos y espacios referidos;
+- cambio de muro → sus derivaciones y huecos anfitrionados;
+- cambio de límite de espacio → contorno y cantidades derivadas;
+- eliminación de anfitrión o límite → rechazo o comando explícito de reasignación/eliminación dependiente.
+
+El ChangeSet debe identificar cambios fuente, dependencias reevaluadas, relaciones afectadas, entidades topológicas creadas/eliminadas y derivaciones invalidadas. El Undo/Redo opera sobre el estado semántico y regenera geometría.
+
+## 6. Versionado y cachés
+
+Cada resultado derivado debe identificar documento/revisión, versión de categoría/reglas y versión del algoritmo geométrico. Las cachés son descartables; nunca se guardan como fuente de verdad ni se utilizan si sus claves no coinciden. La persistencia evolucionada se especifica en `BIM_NATIVE_FORMAT_EVOLUTION.md`; BIM-3 no debe crear su propio formato paralelo.
+
+## 7. Corpus y aceptación
+
+El plan de pruebas debe incluir:
+- muros aislados y conectados, perfiles y bandas Z;
+- uniones L/T/cruz/oblicuas y variantes de espesor/altura/base;
+- huecos de cada tipo, límites, alféizares D4, extremos y encuentros;
+- espacios cerrados, inválidos, dependencias de límites y D5;
+- cambio paramétrico que propaga a múltiples objetos;
+- preservación de IDs, relaciones y atribución;
+- rechazo transaccional y rollback sin geometría parcial;
+- determinismo de regeneración entre ejecuciones;
+- invalidación de caché por revisión/algoritmo;
+- Undo/Redo con reevaluación;
+- regresión del corpus BIM-0;
+- independencia JVM/Android y ejecución offline.
+
+Los criterios numéricos de tolerancia deben derivarse de los contratos BIM-0 y de los casos de prueba; no se establece una epsilon universal.
+
+## 8. Puertas de entrada antes de código
+
+BIM-3 no debe iniciar implementación hasta que:
+1. el contrato transversal paramétrico esté revisado y sus decisiones técnicas críticas aprobadas;
+2. la evolución del formato nativo y migración v1 estén diseñadas y aprobadas;
+3. se cierre el diseño de topología, perfiles, bandas Z, uniones, terminaciones y huecos;
+4. exista corpus de aceptación con invariantes y resultados esperados;
+5. se confirme el alcance incremental de BIM-3 sin incluir D7 ni BIM-4;
+6. la revisión independiente (Nemotron, si está disponible) haya examinado contratos, casos límite y estrategia de pruebas sin sustituir al agente principal.
+
+Hasta cumplir estas puertas, el trabajo permitido es investigación, especificación, auditoría y revisión documental; no cambios de código.
