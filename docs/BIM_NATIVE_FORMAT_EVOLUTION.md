@@ -123,3 +123,7 @@ La migración descrita aquí es exclusivamente una evolución entre versiones de
 ## Relación con la matriz de parámetros y D7
 
 La matriz de campos fuente/derivados de objetos nativos se define en `BIM_NATIVE_PARAMETER_MATRIX.md`. La persistencia futura deberá almacenar los valores fuente tipados y las referencias/versiones necesarias, no copiar parámetros calculados ni relaciones ya representadas por campos nativos. Las definiciones D7 y su cierre transitivo versionado se integran conforme a `BIM_D7_NATIVE_INTEGRATION.md`; no se confunden con los objetos nativos.
+
+## Puerta de aceptación
+
+Los criterios para cerrar el esquema, migración y compatibilidad se integran en `BIM_PARAMETRIC_ROADMAP.md` (P1). No se inicia un codec nuevo hasta cerrar esa puerta.
