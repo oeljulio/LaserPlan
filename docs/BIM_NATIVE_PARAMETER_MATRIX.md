@@ -35,7 +35,7 @@ Derivados: coronación cuando `heightMm` está definida; conjunto de objetos que
 | `levelId` | Relación tipada | Referencia a nivel | No es texto ni parámetro numérico. |
 | `id` | Identidad | Referencia | Su cambio requiere operación topológica explícita. |
 
-El nodo es topología semántica compartida, no una familia D7. Su posición XY no deriva de la elevación del nivel. Sus dependientes se obtienen por referencias `startNodeId`/`endNodeId` de muros y límites de espacios. Moverlo afecta a todos sus dependientes; el sistema no crea conectividad por proximidad.
+El nodo es topología semántica compartida, no una familia D7. Su posición XY no deriva de la elevación del nivel. Sus dependientes se obtienen por referencias `startNodeId`/`endNodeId` de muros y `boundaryNodeIds` de espacios. Moverlo afecta e invalida ambos contornos; el sistema no crea conectividad por proximidad.
 
 ### 2.3 Muro — `BimWall`
 
@@ -97,12 +97,12 @@ No persistir un segundo grafo si sus aristas pueden reconstruirse sin ambigüeda
 | Cambio fuente | Dependientes a reevaluar |
 |---|---|
 | `BimLevel.elevationMm` | Bases/coronaciones mundo de muros; posición vertical mundo de huecos; base/coronación y diagnósticos de espacios; derivaciones espaciales dependientes. XY de nodos permanece inalterado. |
-| `BimLevel.heightMm` | Espacios LevelHeight; diagnósticos y geometría derivada dependiente. |
+| `BimLevel.heightMm` | Espacios LevelHeight y sus cuerpos/volúmenes; warning D5. No cambia geometría de muros. |
 | `BimNode.position` | Muros incidentes; huecos de esos muros; espacios que referencian nodo/muros; topología y geometría constructiva afectada. |
 | `BimNode.levelId` | Validación de nodos y muros incidentes; cambio puede rechazarse si rompe invariantes. |
-| `BimWall.baseOffsetMm` | Z base, huecos anfitrionados, bandas Z, perfiles, volúmenes y espacios/diagnósticos afectados. |
-| `BimWall.thicknessMm` | Perfil, uniones, terminaciones, recortes de huecos y sólidos; espacios y diagnósticos que dependan del límite real. |
-| `BimWall.heightMm` | Banda Z, sólidos, huecos, encuentros y diagnósticos de espacios. |
+| `BimWall.baseOffsetMm` | Z base, huecos anfitrionados, bandas Z, perfil/cuerpo y warning D5. No desplaza ni cambia el volumen del espacio, cuyo datum es el nivel. |
+| `BimWall.thicknessMm` | Perfil XY del muro, uniones, terminaciones, recortes de huecos y cuerpo 3D del grupo. No cambia el contorno de espacio actual, que se deriva de `boundaryNodeIds`. |
+| `BimWall.heightMm` | Banda Z/cuerpo de muro, validación vertical de huecos y warning D5 de espacios delimitados. No cambia la extrusión del espacio, cuya altura procede de `verticalExtent`. |
 | `BimWall.startNodeId/endNodeId` | Relaciones topológicas, huecos por orientación/offset, espacios y geometría; operación topológica explícita. |
 | `BimOpening.*` | Perfil/corte del muro anfitrión y geometría atribuida; validar otros huecos cercanos/solapados. |
 | `BimSpace.boundary*` | Contorno, área, perímetro, volumen y diagnósticos del espacio. |
