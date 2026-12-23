@@ -4410,3 +4410,9 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 ### Auditoría técnica del código y recomendaciones paramétricas — 2026-12-23
 
 La lectura directa de `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`, `BimNativeCodec.kt` y `BimDocumentSession.kt` confirma los límites reales de la implementación. Se documentan evidencias y recomendaciones R1–R9 en [BIM_PARAMETRIC_TECHNICAL_DECISIONS.md](BIM_PARAMETRIC_TECHNICAL_DECISIONS.md). En particular, el ChangeSet actual solo registra IDs de elementos modificados directamente; Orto/Polar son restricciones temporales de entrada; el codec v1 persiste campos nativos tipados, no un metamodelo paramétrico genérico. Se recomienda conservar tipado por categoría, no duplicar relaciones nativas, usar derivaciones específicas para objetos nativos y reservar el evaluador declarativo acotado para D7. Sin cambios de código ni inicio de BIM-3.
+
+### Contratos paramétricos detallados y frontera D7 — 2026-12-23
+
+- Publicada [matriz de parámetros nativos](BIM_NATIVE_PARAMETER_MATRIX.md), contrastada con `BimModel.kt`: Level, Node, Wall, Opening y Space mantienen sus campos tipados; identifica parámetros fuente, relaciones y derivados, sin duplicar datos. Propone índice inverso reconstruible, evaluación incremental y ChangeSet ampliado.
+- Publicada [integración D7 con el modelo nativo](BIM_D7_NATIVE_INTEGRATION.md): D7 es un sistema separado de definiciones personalizadas; composición interna DAG no equivale a hosting; las únicas capacidades v1 siguen siendo `HOST_ATTACH` y `HOST_OPENING`, solo en la raíz. BIM-3 no implementa D7.
+- Se mantiene pendiente aprobación técnica de los detalles y del plan de fases. No hay código ni pruebas nuevas; solo documentación `[skip ci]`.
