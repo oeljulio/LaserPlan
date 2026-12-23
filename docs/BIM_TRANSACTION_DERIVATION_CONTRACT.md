@@ -37,7 +37,7 @@ Propuesta conceptual, sin fijar todavía nombres de clases:
 
 La sesión expone un único estado agregado, no varios campos mutables independientes. UI, mediciones y picking consumen el mismo snapshot. Un resultado derivado con revisión distinta nunca se presenta como actual.
 
-No es obligatorio que todas las derivaciones estén calculadas: G0.4 permite `NOT_REQUESTED`, `STALE`, `FAILED`, `DEGRADED` e `INVALID` según ciclo de vida/finalidad. Solo las derivaciones obligatorias que consume el comando deben alcanzar el estado válido exigido por ese comando.
+No es obligatorio que todas las derivaciones estén calculadas. El ciclo de vida (NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED) se separa de la calidad G0.4 (VALID/DEGRADED/INVALID), tal como se define en el addendum de §12. Solo las derivaciones obligatorias que consume el comando deben alcanzar la calidad exigida por su finalidad.
 
 ## 4. Pipeline de preparación y publicación
 
