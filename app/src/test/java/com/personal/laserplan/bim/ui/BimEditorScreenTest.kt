@@ -62,11 +62,15 @@ class BimEditorScreenTest {
 
     @Test
     fun wallCanBeCreatedByDraggingTheSecondEndpoint() {
+        composeRule.onNodeWithText("Muro").performClick()
         val canvas = composeRule.onNodeWithTag("bim-plan-canvas")
-        canvas.performTouchInput { click(center) }
         canvas.performTouchInput {
             down(center)
-            moveTo(center + Offset(120f, 0f), durationMillis = 500)
+            up()
+        }
+        canvas.performTouchInput {
+            down(center)
+            moveTo(center + Offset(120f, 0f), delayMillis = 500)
             up()
         }
         composeRule.runOnIdle {
@@ -88,9 +92,12 @@ class BimEditorScreenTest {
             viewModel.selectWall(wall.id)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("2000.0").performTextClearance().performTextInput("3200")
-        composeRule.onNodeWithText("150.0").performTextClearance().performTextInput("200")
-        composeRule.onNodeWithText("2500.0").performTextClearance().performTextInput("2800")
+        composeRule.onNodeWithText("2000.0").performTextClearance()
+        composeRule.onNodeWithText("2000.0").performTextInput("3200")
+        composeRule.onNodeWithText("150.0").performTextClearance()
+        composeRule.onNodeWithText("150.0").performTextInput("200")
+        composeRule.onNodeWithText("2500.0").performTextClearance()
+        composeRule.onNodeWithText("2500.0").performTextInput("2800")
         composeRule.onNodeWithText("Aplicar propiedades").performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
