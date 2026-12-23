@@ -64,7 +64,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         Thread(runnable, "LaserPlan-BIM-save").apply { isDaemon = true }
     }
     private val projectionGeneration = AtomicLong(0L)
-    private var closed = false
+    @Volatile private var closed = false
 
     private val loadResult = runCatching { BimNativeFileStore.load(directory) }
     private val initialDocument = loadResult.getOrNull()?.document ?: BimDocument.empty()
@@ -152,6 +152,11 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo crear el muro.")
         }
+    }
+
+    /** Publica un mensaje de validación de la interfaz sin tocar el documento. */
+    fun showMessage(message: String) {
+        state = state.copy(message = message)
     }
 
     /** Selecciona o deselecciona un muro por identidad BIM. */
