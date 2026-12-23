@@ -2,14 +2,17 @@
   "corpus": "laserplan-bim3-reference",
   "version": 1,
   "verification": {
-    "method": "Independent analytical oracle using exact rational arithmetic (Python fractions.Fraction), interval algebra and coordinate-compression polygon union. No JTS or LaserPlan production code was executed.",
+    "method": "Independent analytical oracle using exact rational arithmetic (Python fractions.Fraction), interval algebra, coordinate-compression polygon union and exact state-machine checks. No JTS or LaserPlan production code was executed.",
     "executedAt": "2026-12-23",
     "productionKernelExecuted": false,
     "statusLegend": {
       "ORACLE_VERIFIED": "Fixture expectation independently checked against exact mathematical oracle.",
       "CONTRACT_VERIFIED": "Expected result checked against the written semantic/transaction contract; not a numeric geometry test.",
       "NOT_EXECUTED": "Must still be run against the future production kernel."
-    }
+    },
+    "fixtureCount": 20,
+    "oracleVerifiedCount": 14,
+    "contractVerifiedCount": 6
   },
   "results": [
     {
@@ -213,6 +216,68 @@
       "picking": false,
       "snap": false,
       "editingFromGeometry": false
+    },
+    {
+      "id": "D5-VERTICAL-001",
+      "status": "ORACLE_VERIFIED",
+      "toleranceMm": "0.0001",
+      "warningCases": [
+        4
+      ],
+      "noWarningCases": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "comparison": "absolute local baseOffset and wallHeight-spaceHeight differences; warning iff > tolerance"
+    },
+    {
+      "id": "OCCLUSION-001",
+      "status": "ORACLE_VERIFIED",
+      "hostRemainingAreaMm2": "80000",
+      "nonHostAreaMm2": "50000",
+      "physicalUnionAreaAfterOpeningMm2": "130000"
+    },
+    {
+      "id": "SPACE-AREA-VOLUME-001",
+      "status": "ORACLE_VERIFIED",
+      "areaMm2": "12000000",
+      "volumeMm3": "36000000000"
+    },
+    {
+      "id": "SPACE-SELF-INTERSECT-001",
+      "status": "ORACLE_VERIFIED",
+      "crossingPointMm": [
+        "2000",
+        "1500"
+      ],
+      "quality": "INVALID"
+    },
+    {
+      "id": "TOPOLOGY-DISCONNECTED-001",
+      "status": "CONTRACT_VERIFIED",
+      "decision": "No shared IDs means no topological join, regardless of axis intersection."
+    },
+    {
+      "id": "CACHE-STALE-001",
+      "status": "CONTRACT_VERIFIED",
+      "decision": "Revision/fingerprint mismatch discards result as STALE."
+    },
+    {
+      "id": "SAVE-MONOTONIC-001",
+      "status": "CONTRACT_VERIFIED",
+      "accepted": [
+        "4:A",
+        "5:B"
+      ],
+      "idempotent": [
+        "5:B"
+      ],
+      "rejected": [
+        "3:C:STALE",
+        "5:X:CONFLICT"
+      ]
     }
   ],
   "remainingEvidence": [
