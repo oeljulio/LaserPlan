@@ -216,3 +216,13 @@ El estado de cada puerta y la lista de bloqueos técnicos se consolidan en `BIM_
 ### P2 — topología de superficies y cuerpos cerrados
 
 La representación analítica limitada debe cerrar orientación de caras, aristas manifold, anillos interiores, cuerpos por conectividad de cara y eliminación de interfaces entre bandas. Casos SOL-001–SOL-008 añadidos; ver BIM_3_PARAMETRIC_DESIGN.md y BIM_GEOMETRY_ACCEPTANCE_MATRIX.md.
+
+## Resolución de contratos BIM-3 — 2026-12-23
+
+Los seis bloques pendientes quedan concretados en `BIM_3_CONTRACTS_RESOLVED.md`. El corpus semilla v1 está materializado en `docs/bim3-corpus/v1/` con 20 fixtures, 14 oráculos matemáticos independientes y 6 verificaciones contractuales.
+
+**Cambio de dependencia:** P1 deja de ser condicional. G0.1 exige conservar valor decimal de origen, resolución declarada y procedencia cuando existan; por tanto la evolución nativa v1→v2 y su migración explícita son prerrequisito de BIM-3. Documentos v1 migran con metadatos de origen desconocidos; nunca inferirlos.
+
+La estrategia numérica queda cerrada: Double/mm, sin rejilla fija, OverlayNGRobust encapsulado y validación posterior; sin epsilon universal. Solo D5 fija 0,0001 mm para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibrarán con la ejecución completa del corpus y no se inventan antes.
+
+BIM-3 continúa NO INICIADA. La ejecución contra JTS/kernel, expansión del corpus al sobre completo y revisión de implementación pertenecen a la siguiente fase y no se han realizado.
