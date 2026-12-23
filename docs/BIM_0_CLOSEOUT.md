@@ -158,9 +158,9 @@ El corpus distingue estrictamente:
 - `APPROVED`: satisface criterio cuantitativo/semántico del caso;
 - `FAILED`/`BLOCKED`: incumplimiento o ausencia de contrato/evidencia.
 
-El harness de PR #1 (portado a PR #3 sobre el HEAD actual de main) materializa fixtures NUM/DOM y oráculos independientes, experimentos de precisión, marcos/fase de rejilla y procedencia. El inventario JOIN/OPN/VAL/META que no tiene entrada/oráculo geométrico completo continúa DECLARED/BLOCKED, no aprobado. La nueva prueba de bandas añade casos ejecutables de referencia para una parte de JOIN/OPN.
+El harness experimental de PR #1 (portado a PR #3 sobre la base de main) materializa fixtures NUM/DOM y oráculos independientes, experimentos de precisión, marcos/fase de rejilla y procedencia. El inventario JOIN/OPN/VAL/META que no tiene entrada/oráculo geométrico completo continúa DECLARED/BLOCKED, no aprobado. La nueva prueba de bandas añade casos ejecutables de referencia para una parte de JOIN/OPN.
 
-La CI #112 sobre el HEAD anterior del harness acredita 489 tests totales y 42 BIM-0 sin fallos. La CI del PR #3 es la evidencia de integración vigente; su artefacto XML/HTML deberá conservarse como referencia final. Ninguna CI de test-only certifica conformidad del kernel productivo.
+Como antecedente, la CI #112 sobre el harness anterior acreditó 489 tests totales y 42 BIM-0 sin fallos. La evidencia final integrada es CI #139 (PR #3, HEAD final del PR): SUCCESS en tests, lint y assembleDebug. Sus informes XML/HTML de CI #138 se conservaron como artefacto verificable (495 tests totales, 48 BIM-0). Ninguna CI de test-only certifica conformidad del kernel productivo.
 
 Criterios para marcar APROBADO en fases de implementación:
 - fixture versionado, entrada y transformación reproducibles;
@@ -226,7 +226,10 @@ No se debe trasladar al nuevo núcleo tolerancias/topología del editor heredado
 
 **CI GitHub Actions #138 — SUCCESS**, run ID `51206038360`, ejecutada sobre
 el HEAD `1efc2e6a572bea0e723657019d36b0167eb0a653` de
-`bim-0/closure`. Pasaron `:geometry:test`, `:app:testDebugUnitTest`,
+`bim-0/closure`. La CI #139 / run `51207462272` también terminó SUCCESS sobre
+el HEAD final del PR (`696f83aa28337d1227fe0881829a2f7af1fd2cca`), incluyendo
+los cambios documentales finales. El PR #3 se integró en `main` mediante squash
+commit `9a75f35ee7cd75bc1ee12dc165e82ef4c9e59a82`. Pasaron `:geometry:test`, `:app:testDebugUnitTest`,
 `:app:lintDebug` y `:app:assembleDebug`; también terminaron correctamente
 las subidas de ambos artefactos.
 
@@ -243,8 +246,9 @@ las subidas de ambos artefactos.
 - Artefactos disponibles hasta el 2027-01-06. La compilación no equivale a
   instalación/aceptación física; esta APK no se declara probada en dispositivo.
 - La CI #138 valida el código de pruebas y la configuración en ese HEAD. Los
-  cambios documentales posteriores no alteran ese código; la CI del HEAD final
-  del PR se vuelve a verificar antes de integrar.
+  CI #139 verificó el HEAD final del PR antes de integrarlo. La CI de push #140
+  (`51208734388`) se ejecuta sobre el commit de integración y su resultado se
+  registra en el estado del proyecto.
 
 ### Referencias técnicas externas (JTS 1.20.0)
 
