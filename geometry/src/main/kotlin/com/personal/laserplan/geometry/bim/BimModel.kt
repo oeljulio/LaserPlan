@@ -260,7 +260,8 @@ class BimDocument internal constructor(
     openings: Map<BimOpeningId, BimOpening>,
     spaces: Map<BimSpaceId, BimSpace>,
     documentation: Map<BimDocumentationId, BimDocumentationItem>,
-    drafting: Map<BimDraftingId, BimDraftingItem>
+    drafting: Map<BimDraftingId, BimDraftingItem>,
+    parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = emptyMap()
 ) {
     internal val levelStore: Map<BimLevelId, BimLevel> = immutableMap(levels)
     internal val nodeStore: Map<BimNodeId, BimNode> = immutableMap(nodes)
@@ -280,6 +281,8 @@ class BimDocument internal constructor(
             if (value is BimDraftingPolyline) value.copy(points = immutableList(value.points)) else value
         }
     )
+    internal val parameterProvenanceStore: Map<Pair<String, String>, BimParameterProvenance> =
+        immutableMap(parameterProvenance)
 
     init {
         if (name.isBlank()) throw BimModelException("El nombre del documento no puede estar vacío.")
@@ -303,6 +306,11 @@ class BimDocument internal constructor(
     fun documentation(): List<BimDocumentationItem> = immutableList(documentationStore.values.sortedBy { it.id.value })
     /** Devuelve primitivas gráficas en orden estable por ID. */
     fun draftingItems(): List<BimDraftingItem> = immutableList(draftingStore.values.sortedBy { it.id.value })
+    /** Devuelve procedencia numérica tipada en orden estable por elemento y parámetro. */
+    fun parameterProvenance(): List<BimParameterProvenance> =
+        immutableList(parameterProvenanceStore.values.sortedWith(
+            compareBy<BimParameterProvenance>({ it.elementId }, { it.parameterId })
+        ))
 
     /** Busca un nivel por su identidad. */
     fun level(id: BimLevelId): BimLevel? = levelStore[id]
@@ -358,8 +366,11 @@ class BimDocument internal constructor(
         openings: Map<BimOpeningId, BimOpening> = openingStore,
         spaces: Map<BimSpaceId, BimSpace> = spaceStore,
         documentation: Map<BimDocumentationId, BimDocumentationItem> = documentationStore,
-        drafting: Map<BimDraftingId, BimDraftingItem> = draftingStore
-    ): BimDocument = BimDocument(id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting)
+        drafting: Map<BimDraftingId, BimDraftingItem> = draftingStore,
+        parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = parameterProvenanceStore
+    ): BimDocument = BimDocument(
+        id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance
+    )
 
     internal fun nextRevision(): Long {
         if (revision == Long.MAX_VALUE) throw BimModelException("Se agotó el contador de revisiones.")
@@ -385,17 +396,28 @@ class BimDocument internal constructor(
             openings: List<BimOpening>,
             spaces: List<BimSpace>,
             documentation: List<BimDocumentationItem>,
-            drafting: List<BimDraftingItem>
-        ): BimDocument = BimDocument(
-            id, name, revision,
-            uniqueMap(levels, { it.id }, "nivel"),
-            uniqueMap(nodes, { it.id }, "nodo"),
-            uniqueMap(walls, { it.id }, "muro"),
-            uniqueMap(openings, { it.id }, "hueco"),
-            uniqueMap(spaces, { it.id }, "espacio"),
-            uniqueMap(documentation, { it.id }, "anotación"),
-            uniqueMap(drafting, { it.id }, "primitiva gráfica")
-        )
+            drafting: List<BimDraftingItem>,
+            parameterProvenance: List<BimParameterProvenance> = emptyList()
+        ): BimDocument {
+            val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
+            for (item in parameterProvenance) {
+                val key = item.elementId to item.parameterId
+                if (provenance.put(key, item) != null) {
+                    throw BimModelException("Procedencia numérica duplicada: " + item.elementId + "/" + item.parameterId)
+                }
+            }
+            return BimDocument(
+                id, name, revision,
+                uniqueMap(levels, { it.id }, "nivel"),
+                uniqueMap(nodes, { it.id }, "nodo"),
+                uniqueMap(walls, { it.id }, "muro"),
+                uniqueMap(openings, { it.id }, "hueco"),
+                uniqueMap(spaces, { it.id }, "espacio"),
+                uniqueMap(documentation, { it.id }, "anotación"),
+                uniqueMap(drafting, { it.id }, "primitiva gráfica"),
+                provenance
+            )
+        }
 
         private fun <K, V> uniqueMap(values: List<V>, key: (V) -> K, label: String): Map<K, V> {
             val result = LinkedHashMap<K, V>()
