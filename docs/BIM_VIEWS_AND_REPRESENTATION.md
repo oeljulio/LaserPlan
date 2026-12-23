@@ -125,6 +125,10 @@ El motor de representación técnica y los perfiles normativos se diseñarán co
 - Los perfiles y resultados de conformidad identifican su versión y ámbito; no se declara cumplimiento sin comprobaciones verificables.
 - Fallos de derivación no publican resultados parciales como geometría válida.
 
-## 8. Fuera de alcance de esta aclaración
+## 8. Relación con herramientas y componentes paramétricos
+
+Las herramientas de creación, selección, modificación, medición, restricciones, cotas, relaciones y documentación, así como el sistema de componentes configurables sin código, se detallan por separado en `docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md`. El motor de representación no sustituye esas herramientas ni es propietario de los parámetros o la geometría. Las definiciones paramétricas generan operaciones solicitadas al núcleo BIM mediante reglas declarativas validadas.
+
+## 9. Fuera de alcance de esta aclaración
 
 No inicia BIM-3, no implementa sólidos, vistas 3D, cotas, documentación, normativa, IFC ni exportación; no modifica Gradle, dependencias, módulos, formato nativo ni workflows. D1–D11 y la secuencia de fases se mantienen. Esta aclaración precisa D1/D10 y orienta el diseño técnico de las fases correspondientes.
