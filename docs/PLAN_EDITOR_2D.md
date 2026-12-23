@@ -3139,3 +3139,10 @@ La comparación con CI #185 identificó que la rama de corrección había añadi
 - **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
 - La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
 - PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
+
+
+### Propiedades de muro — corrección en curso (2026-12-23)
+- Antes de aplicar Longitud/Espesor/Altura Z, el editor libera el foco y oculta el teclado para evitar conflictos entre el IME y la actualización externa del valor del campo.
+- Mostrar máximo tres decimales sin redondear ni degradar la precisión interna del modelo. La entrada admite coma o punto.
+- Al cambiar longitud, mover un extremo no compartido; mantener fijo el compartido. Si ambos extremos están compartidos, rechazar explícitamente la operación por integridad topológica.
+- Pendiente CI y aceptación en dispositivo real.
