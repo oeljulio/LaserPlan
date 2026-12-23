@@ -4503,3 +4503,7 @@ Se contrastaron OverlayNGRobust, OverlayNG, Polygonizer y STRtree en Javadoc ofi
 ### Revisión consolidada de entrada a BIM-3 — 2026-12-23
 
 Creado `BIM_3_ENTRY_REVIEW.md` como resumen normativo de hallazgos de código, contratos P0/P2, decisiones pendientes y puerta de implementación. Dictamen: BIM-3 NO INICIADA y NO LISTA para código; las fases cerradas no se reabren. No se modificó código.
+
+### Auditoría de cuerpos derivados — 2026-12-23
+
+Se completó la propuesta de salida analítica con invariantes de orientación de caras, aristas manifold, anillos interiores, cuerpos conectados por cara y eliminación de interfaces entre bandas. Casos SOL-001–SOL-008 añadidos. No se implementó geometría ni malla.
