@@ -4331,3 +4331,12 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Causa: selector de prueba basado en el texto `2000.0` después de que `performTextClearance()` lo eliminara. El fallo es del selector inestable; no prueba un defecto del comando BIM.
 - Añadidos test tags estables a longitud, espesor y altura; test actualizado para localizar campos por tag antes y después de borrar/introducir texto.
 - Commits: `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d`, `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. CI nuevo pendiente; PR #7 sin merge, `main` intacta.
+
+
+## PR #7 — verificación CI #193 (2026-12-23)
+
+- Run 51396345388: SUCCESS sobre el commit de código f6408bb7927f8b4686b2f9c3bbfa026583f22764.
+- El job Build, tests and APK terminó correctamente; tests unitarios, lint, compilación Debug y publicación de artefactos completados.
+- APK LaserPlan-debug, artefacto 17688733588; informes de geometría 17690640656.
+- Los estados «CI pendiente» de los apartados #191/#192 quedan superados por esta ejecución. PR #7 sigue abierta y no fusionada; main intacta.
+- Pendiente: aceptación en el teléfono del usuario: edición de longitud/espesor/altura y creación por arrastre con previsualización. Si persiste el cierre, recopilar logcat/stack trace; no se ha confirmado todavía una causa de crash en dispositivo.
