@@ -23,7 +23,7 @@
 > geométricos/topológicos, en particular uniones L/T/cruz/oblicuas, perfiles,
 > bandas Z y huecos. BIM-2.2 no es un bloqueo automático para BIM-3.
 > La especificación de vistas no inicia código ni altera D1–D11.
->> **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
+> **Precisión vigente de transición (2026-12-22, v1.12 BIM):** este documento
 > conserva el diagnóstico y el historial del editor heredado, pero no establece
 > una obligación de mantenerlo durante BIM. La construcción del nuevo núcleo
 > BIM y de su vista 2D se valida por sus propios contratos; no se exige paridad
