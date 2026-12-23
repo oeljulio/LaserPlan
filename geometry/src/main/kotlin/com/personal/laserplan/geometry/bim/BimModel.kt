@@ -579,7 +579,10 @@ object BimDocumentValidator {
         }
 
         val zValues = ArrayList<Double>()
-        zValues += levels.values.map { it.elevationMm }
+        for (level in levels.values) {
+            zValues += level.elevationMm
+            if (level.heightMm != null) zValues += level.elevationMm + level.heightMm
+        }
         for (wall in walls.values) {
             val level = levels[wall.levelId] ?: continue
             val base = level.elevationMm + wall.baseOffsetMm
