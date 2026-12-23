@@ -1,6 +1,6 @@
 # BIM-2.1 — Herramientas de precisión del editor de planta
 
-**Estado:** implementación completa en PR #6, código HEAD `b59cea8c2bd697370efd9a4781d4d80ea3a78631`; CI `51379201204` SUCCESS. Integración y aceptación física aún pendientes.
+**Estado:** integrada en `main` por PR #6, squash `7a0f3cff18bf666dad40e257fe7f202761c86c56`. CI PR `51379201204` y post-merge `51380765893` SUCCESS. Aceptación física pendiente.
 
 ## 1. Objetivo
 

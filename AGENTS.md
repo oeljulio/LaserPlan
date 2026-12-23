@@ -34,13 +34,13 @@ Funciones previstas:
 - BIM-0 es test-only/documental; no certifica el kernel constructivo 3D.
   BIM-1 no implementa sólidos constructivos. BIM-2 no debe crear un segundo
   modelo 2D editable ni sincronizarlo con el modelo BIM.
-- **BIM-2.1 IMPLEMENTACIÓN LISTA PARA INTEGRAR**, PR #6 (`bim/2.1-precision-tools`):
-  Snap sobre nodos BIM y primitivas gráficas (extremos, vértices, puntos medios,
-  centros, cuadrantes, intersecciones en planta, perpendicular, paralela y
-  extensión), Orto 90°, Polar 15°/30°/45°/90°, rejilla adaptativa y longitud
-  dinámica. CI #51379201204 SUCCESS sobre el código `b59cea8`; PR aún pendiente
-  de merge y aceptación física. No crea otro modelo editable ni muta topología
-  desde Snap. Diseño y evidencia: `docs/BIM_2_1_TECHNICAL_DESIGN.md` y
+- **BIM-2.1 CERRADA (implementación e integración)**: PR #6 fusionada por squash
+  en `main`, commit `7a0f3cff18bf666dad40e257fe7f202761c86c56`. Incluye Snap BIM
+  (nodos, extremos, vértices, puntos medios, centros, cuadrantes, puntos de
+  dibujo, intersecciones en planta, perpendicular, paralela y extensión), Orto,
+  Polar, rejilla adaptativa y longitud dinámica. CI PR #6 `51379201204` SUCCESS;
+  CI post-merge `51380765893` SUCCESS sobre el commit integrado. 551 pruebas
+  geométricas, sin fallos. Aceptación física de esta APK pendiente. Evidencia:
   `docs/BIM_2_1_CLOSEOUT.md`.
 - Secuencia prevista tras BIM-2.1: BIM-2.2 (edición geométrica avanzada y
   cotas asociativas), BIM-3 (kernel constructivo 3D), BIM-4 (renderer Filament).

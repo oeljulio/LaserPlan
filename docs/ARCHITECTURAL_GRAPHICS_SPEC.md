@@ -1009,7 +1009,7 @@ autorización posterior del usuario.
   unidades de presentación): diseño posterior; no se añaden ahora pantallas ni
   persistencia de ajustes.
 - **SNAP configurable:** el comportamiento del editor heredado dentro de F6.5
-  no cambia. La ruta BIM independiente desarrolla Snap/GRID/ORTO en BIM-2.1
+  no cambia. La ruta BIM independiente implementó Snap/GRID/ORTO en BIM-2.1
   sobre `BimDocument`; no implica que las primitivas gráficas heredadas se
   conviertan en elementos constructivos ni reabre los contratos F6.5.
 - **Línea de ubicación de paredes** (eje/cara izquierda/cara derecha): el

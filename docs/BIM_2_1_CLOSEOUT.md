@@ -1,8 +1,7 @@
-# BIM-2.1 — Cierre de implementación
+# BIM-2.1 — Cierre de implementación e integración
 
-**Estado:** implementación completa y validada por CI en PR #6. Código HEAD
-`b59cea8c2bd697370efd9a4781d4d80ea3a78631`. PR pendiente de integración en
-`main`; aceptación física pendiente.
+**Estado:** CERRADA a nivel de implementación e integración. La aceptación
+física de esta versión permanece pendiente.
 
 ## Alcance entregado
 
@@ -22,39 +21,41 @@ Las mutaciones siguen bajo comandos BIM y validación transaccional.
 
 - PR #6: https://github.com/oeljulio/LaserPlan/pull/6
 - Rama: `bim/2.1-precision-tools`
-- Código HEAD validado: `b59cea8c2bd697370efd9a4781d4d80ea3a78631`
-- Pendiente: merge de PR #6 y verificación de CI post-merge sobre el commit
-  integrado.
+- Código HEAD validado por CI PR: `b59cea8c2bd697370efd9a4781d4d80ea3a78631`
+- Commit de integración squash en `main`:
+  `7a0f3cff18bf666dad40e257fe7f202761c86c56`.
 
 ## Verificación CI
 
-- GitHub Actions PR run: `51379201204` — **SUCCESS** sobre el código HEAD.
-- Tareas completadas: `:geometry:test`, `:app:testDebugUnitTest`,
+- CI PR #6 run `51379201204`: **SUCCESS** sobre el código HEAD.
+- CI post-merge run `51380765893`: **SUCCESS** sobre el commit integrado.
+- Tareas completadas en ambos: `:geometry:test`, `:app:testDebugUnitTest`,
   `:app:lintDebug`, `:app:assembleDebug`.
-- Informes JUnit de geometría: 60 suites, 551 pruebas, 0 fallos, 0 errores,
-  0 omitidas. `BimSnapEngineTest`: 15 pruebas, todas correctas.
-- La tarea `:app:testDebugUnitTest` terminó SUCCESS; el workflow no publica
-  sus XML en el artefacto de informes de geometría, por lo que no se atribuye
-  un recuento no verificado de pruebas Android.
+- Informes JUnit de geometría post-merge: 60 suites, 551 pruebas, 0 fallos,
+  0 errores, 0 omitidas. `BimSnapEngineTest`: 15 pruebas, todas correctas.
+- `:app:testDebugUnitTest` terminó SUCCESS; el workflow no publica sus XML
+  en el artefacto de informes de geometría, por lo que no se atribuye un
+  recuento no verificado de pruebas Android.
 
-## Artefactos verificados
+## APK oficial post-merge
 
-- APK Debug, artefacto `LaserPlan-debug` ID `17682581688`, ZIP 14.439.698
-  bytes, SHA-256 ZIP:
-  `07f11ee71cc4b36facb9f12e99e65dde870e999dff0c2ad494bf67654a50e1d7`.
+- GitHub Actions run: https://github.com/oeljulio/LaserPlan/actions/runs/51380765893
+- Artefacto `LaserPlan-debug` ID `17683657065`, ZIP 14.439.702 bytes,
+  SHA-256 ZIP:
+  `954c96803ed75ae6b4ebce0e9ac76bd8b6799f69aeb4b0cb170ea15f9adc2164`.
 - APK extraída: 15.181.924 bytes, SHA-256:
-  `ff020072c52701931861a2d1b204382af38b4815d4c580f9a81ce4119f359612`.
-- Informes de geometría, artefacto ID `17680779235`, ZIP 210.333 bytes,
+  `d7f700786d64f3d696dd8231bc920bf661d7bc1c72cb5670ce75c823d9e06337`.
+- Informes post-merge, artefacto ID `17683243289`, ZIP 210.590 bytes,
   SHA-256:
-  `5365e996e1746b17d1fd59d73afbf32ac8e70264bdbac398266a3990467d478b`.
+  `15029d4e9e685c0b12d33c4ac1c64b164baed8de050ea1ebdea830bf6877b895`.
 
 ## Aceptación física
 
 Pendiente: instalar esta APK en un dispositivo Android real y comprobar
 visualmente el marcador Snap, captura de primitivas, Orto/Polar, rejilla,
-longitud dinámica, persistencia y Undo/Redo. El usuario ya confirmó que la
-APK BIM-2 base funciona en su dispositivo; eso no sustituye la aceptación
-física de esta nueva versión.
+longitud dinámica, persistencia y Undo/Redo. El usuario confirmó que la APK
+BIM-2 base funciona en su dispositivo; eso no sustituye la aceptación física
+de esta nueva versión.
 
 ## Límites
 
