@@ -1,31 +1,22 @@
-# LaserPlan — PROJECT STATUS
+# LaserPlan — Estado del proyecto
 
-## Estado BIM vigente — 2026-12-23
+## Estado vigente — 2026-12-23
 
-- `main` integra BIM-0, BIM-1, BIM-2 y BIM-2.1. HEAD de integración BIM-2.1:
-  `7a0f3cff18bf666dad40e257fe7f202761c86c56` (PR #6, squash).
-- **BIM-2 IMPLEMENTACIÓN CERRADA:** sesión documental offline y editor de
-  planta sobre `BimDocument`, con comandos BIM, selección, propiedades de
-  muros, Undo/Redo, cámara desacoplada, proyección versionada y guardado FIFO.
-  Evidencia y límites: `docs/BIM_2_CLOSEOUT.md`.
-- CI de PR #5: run `51353472762`, SUCCESS sobre HEAD
-  `fe39cc4ecb3857f12649e434a655d97c26f921ea`; incluye
-  `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug` y
-  `:app:assembleDebug`. Informes: 536 pruebas de geometría, 59 suites,
-  cero fallos/errores/omitidas. Artefactos y SHA en el cierre BIM-2.
-- CI post-merge `51356381489`: **SUCCESS** sobre el commit de integración
-  `3a252855421948c1627443d351e862b044913016`.
-- El usuario instaló el APK BIM-2 y confirmó que funciona correctamente en
-  términos generales. La revisión visual y la lista completa de aceptación
-  física quedan pendientes; no se confunden con CI.
-- **BIM-2.1 CERRADA (implementación e integración)**: PR #6 fusionada por
-  squash, commit `7a0f3cff18bf666dad40e257fe7f202761c86c56`. CI de PR
-  `51379201204` SUCCESS sobre el código `b59cea8`; CI post-merge
-  `51380765893` SUCCESS sobre el commit de integración. `:geometry:test`:
-  551 pruebas/60 suites, 0 fallos, errores u omitidas; también SUCCESS
-  `:app:testDebugUnitTest`, `:app:lintDebug` y `:app:assembleDebug`.
-  Aceptación física de esta APK pendiente. Evidencia: `docs/BIM_2_1_CLOSEOUT.md`.
-- No se añadieron módulos ni dependencias ni se modificó Gradle.
+- `main` integra BIM-0, BIM-1, BIM-2 y BIM-2.1, incluida la corrección móvil PR #7. Commit de integración PR #7: `642e8421c29f01a42791662963a8a5f962cc88c5`.
+- CI post-merge #214 (`51438967454`): SUCCESS sobre el commit exacto `642e8421c29f01a42791662963a8a5f962cc88c5`; pasó tests JVM/Android, lint, `assembleDebug` y publicación de artefactos.
+- Aceptación física: el usuario confirmó que la aplicación funciona correctamente en el dispositivo tras la corrección móvil.
+- **BIM-0, BIM-1, BIM-2 y BIM-2.1: CERRADAS.** Sus alcances y límites históricos se detallan en las secciones inferiores y documentos de cierre.
+- **BIM-3: NO INICIADA.** Su objetivo es implementar el kernel constructivo 3D productivo para muros verticales, huecos y espacios conforme a D11 y a los contratos G0.1–G0.6 de BIM-0. No existe aún una implementación de sólidos BIM 3D.
+- **BIM-4: NO INICIADA.** Renderer Filament y edición 3D, sujetos a las verificaciones técnicas ya establecidas en D8/D9.
+- **Arquitectura de vistas aclarada el 2026-12-23:** modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables por comandos comunes; representación técnica/documentación separada. Especificación: `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
+- La vista de planta actual es una derivación 2D especializada. No es todavía un motor genérico de proyecciones ortogonales, secciones ni alzados. La representación normativa 2D/3D tampoco está implementada.
+- No es necesario completar todas las herramientas 2D antes de BIM-3. Antes de código sí deben cerrarse los contratos técnicos de geometría constructiva, topología, uniones L/T/cruz/oblicuas, bandas Z, perfiles y huecos. BIM-2.2 no es un bloqueo automático para BIM-3.
+- La revisión de código no encontró una corrección necesaria en BIM-2.1 para esta aclaración: el estado actual coincide con el alcance implementado. No se modificó código, Gradle, dependencias, módulos ni workflows.
+- D1–D11 están aprobadas en su alcance arquitectónico; D12 está resuelta documentalmente. Los detalles técnicos no definidos siguen sujetos a especificación y validación por fase. Esta actualización documental no inicia la implementación de BIM-3.
+
+## Historial y evidencia de fases
+
+Las secciones siguientes conservan el registro histórico de decisiones, commits, pruebas y fases. Cuando un estado fechado antiguo contradiga el bloque «Estado vigente», prevalece el estado vigente y los cierres posteriores documentados.
 
 ## Cierre BIM-0 — 2026-12-23
 
