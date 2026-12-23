@@ -204,3 +204,7 @@ Antes del kernel, cerrar el contrato de ReverseWall/SplitWall/JoinNodes/RehostOp
 ### P2 — solape de huecos en plano local
 
 Cerrar si la prohibición actual de solape horizontal es una restricción de producto o si el solape debe evaluarse como intersección de rectángulos longitudinal × vertical. La auditoría detectó que el validador ignora la cota vertical; casos O-014–O-019 están en la matriz. Decisión pendiente antes de BIM-3.
+
+### Investigación JTS y consultas espaciales
+
+La documentación oficial JTS 1.20 confirma que OverlayNGRobust puede recurrir a snapping con tolerancia automática y snap-rounding, Polygonizer exige linework noded y reporta errores, y STRtree es 2D/query-only. No asumir preservación de rasgos por usar OverlayNGRobust ni llamar BVH 3D a STRtree. Casos NUM-001–003, SRC-010/011 y Q-015 añadidos; contraste técnico en BIM_3_PARAMETRIC_DESIGN.md.
