@@ -5425,3 +5425,6 @@ D3 exige persistir el estado paramétrico y permitir reconstruir geometría. El 
 
 D7 sigue siendo un sistema adicional de componentes personalizados declarativos, no el metamodelo obligatorio de todos los objetos nativos. BIM-3 se diseña sobre objetos nativos paramétricos y mantiene su alcance inicial de muros verticales, huecos y espacios; ver `BIM_3_PARAMETRIC_DESIGN.md`. Estos documentos no modifican el alcance aprobado de D1–D11 ni autorizan implementación.
 
+## Addendum — contratos paramétricos desglosados (2026-12-23)
+
+La matriz de parámetros fuente/derivados y dependencias de las categorías nativas actuales se documenta en `docs/BIM_NATIVE_PARAMETER_MATRIX.md`. La frontera entre objetos nativos y componentes personalizados D7 se especifica en `docs/BIM_D7_NATIVE_INTEGRATION.md`. Estos documentos desarrollan la arquitectura aprobada sin modificar D1–D11: los nativos conservan tipos/campos/relaciones; D7 conserva su sistema declarativo separado; BIM-3 no implementa BIM-6. Detalles técnicos y límites numéricos aún pendientes no se convierten en decisiones aprobadas por esta publicación.
