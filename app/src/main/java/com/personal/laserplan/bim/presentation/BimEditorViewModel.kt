@@ -155,6 +155,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             )
             return
         }
+        val distanceText = state.distanceInputMm.trim()
+        if (distanceText.isNotEmpty()) {
+            val distance = distanceText.replace(',', '.').toDoubleOrNull()
+            if (distance == null || !distance.isFinite() || distance <= 0.0) {
+                state = state.copy(message = "La longitud fija debe ser un número positivo y finito en mm.")
+                return
+            }
+        }
         try {
             val finalPoint = applyDistanceInput(start, resolved.point)
             val finalNodeId = resolvedNodeId.takeIf { finalPoint == resolved.point }
