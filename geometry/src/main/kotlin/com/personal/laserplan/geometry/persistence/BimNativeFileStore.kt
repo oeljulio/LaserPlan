@@ -150,11 +150,15 @@ object BimNativeFileStore {
                 while (buffer.hasRemaining()) channel.write(buffer)
                 channel.force(true)
             }
-            // El destino se elimina solo después de escribir y sincronizar el temporal.
-            // Para model.bim, save() ya ha confirmado antes un backup válido cuando existía un principal.
-            Files.deleteIfExists(target)
+            // ATOMIC_MOVE sustituye el destino en una sola operación del proveedor.
+            // Nunca borrar antes: si el rename falla, el principal anterior debe seguir intacto.
             try {
-                Files.move(temporary, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                Files.move(
+                    temporary,
+                    target,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
                 target.parent?.let(::forceDirectory)
             } catch (error: AtomicMoveNotSupportedException) {
                 throw BimNativeFileStoreException(
