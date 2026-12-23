@@ -1829,3 +1829,22 @@ compatible con AGP y Compose Compiler.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
 - docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.11 (D1–D11 aprobadas en su alcance arquitectónico, D11 el 22/12/2026; contratos y detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 pendientes de validación y desarrollo por fases; la aprobación no autoriza implementación/código/dependencias/Gradle; KDoc obligatorio en código Kotlin BIM nuevo; D12 resuelta documentalmente; deuda KDoc heredada como tarea técnica independiente no bloqueante; sin implementar).
 Actualizar ambos cuando corresponda.
+
+
+## Cierre BIM-0 — baseline técnico (2026-12-23)
+
+- BIM-0 está cerrada como contratos/diseño/evidencia, no como kernel productivo.
+  Fuente vinculante: `docs/BIM_0_CLOSEOUT.md`.
+- Precisión: no rejilla fija global; usar `OverlayNGRobust` tras el adaptador
+  JTS 2D y validar sus resultados. Ninguna tolerancia universal; conectividad
+  solo por IDs/relaciones explícitas.
+- Bandas Z: intervalos `[zᵢ,zᵢ₊₁)`; muros activos cubren el intervalo entero;
+  unión física única. Huecos recortan solo la contribución de su muro anfitrión,
+  sin mover ni recortar silenciosamente otros elementos.
+- Regiones conservan contribuyentes exactos; fronteras compartidas y muros
+  delimitadores se representan por separado.
+- Derivaciones etiquetadas por revisión/finalidad: `VALID`, `DEGRADED`,
+  `INVALID`; una representación degradada nunca alimenta mediciones.
+  Los comandos confirman atómicamente o no publican cambios.
+- El corpus test-only no certifica el kernel. BIM-1/BIM-3 deben demostrar
+  conformidad del código productivo con los mismos contratos.
