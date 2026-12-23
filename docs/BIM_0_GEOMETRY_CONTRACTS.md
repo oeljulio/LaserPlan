@@ -869,7 +869,8 @@ G0.1–G0.5 ni autoriza implementación.
   código de producción, Gradle, dependencias, módulos ni workflows.
 - Esta especificación registra decisiones arquitectónicas y no autoriza por sí
   misma implementación de geometría de producción, cambios de Gradle,
-  dependencias, módulos o workflows. BIM-0 continúa abierta.
+  dependencias, módulos o workflows. BIM-0 quedó cerrada el 2026-12-23;
+consultar §10 y `docs/BIM_0_CLOSEOUT.md`.
 
 
 ## 10. Cierre técnico ratificado (2026-12-23)
@@ -896,6 +897,6 @@ prevalecen sobre los estados de trabajo históricos de §§2–9.
 
 **BIM-0 queda cerrada como contratos, diseño y evidencia experimental.** No se
 declara implementado ni conforme el kernel geométrico BIM productivo. Esa
-conformidad es puerta de BIM-3 y debe probarse con el corpus. La integración
-vigente de los fixtures y el nuevo experimento de bandas está en PR #3;
-consultar `docs/BIM_0_CLOSEOUT.md` para evidencia, cifras y límites exactos.
+conformidad es puerta de BIM-3 y debe probarse con el corpus. Los fixtures y experimentos quedaron integrados en `main` mediante PR #3
+(squash `9a75f35ee7cd75bc1ee12dc165e82ef4c9e59a82`). Consultar
+`docs/BIM_0_CLOSEOUT.md` para evidencia, cifras y límites exactos.
