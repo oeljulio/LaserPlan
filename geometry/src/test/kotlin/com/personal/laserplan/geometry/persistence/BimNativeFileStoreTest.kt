@@ -4,6 +4,8 @@ import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimCommandProcessor
 import com.personal.laserplan.geometry.bim.BimDocument
 import java.nio.file.Files
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.nio.file.AtomicMoveNotSupportedException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -124,6 +126,47 @@ class BimNativeFileStoreTest {
             assertEquals(BimNativeLoadSource.EMPTY, loaded.source)
             assertEquals(0L, loaded.document.revision)
             assertFalse(Files.exists(directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)))
+        } finally {
+            deleteTree(directory)
+        }
+    }
+
+    @Test
+    fun explicitMigrationKeepsV1BackupAndNormalLoadDoesNotRewrite() {
+        val directory = Files.createTempDirectory("laserplan-bim-migration")
+        try {
+            val source = BimDocument.empty("Documento v1")
+            val encodedV2 = BimNativeCodec.encode(source)
+            val payloadStart = encodedV2.indexOf("\"payload\":") + "\"payload\":".length
+            val integrityStart = encodedV2.lastIndexOf(",\"integrity\":")
+            val payload = encodedV2.substring(payloadStart, integrityStart)
+                .replace(Regex(",\"parameterProvenance\":\\[.*?\\](?=})"), "")
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest(payload.toByteArray(StandardCharsets.UTF_8))
+                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+            val legacy = "{\"format\":\"laserplan-bim\",\"schemaVersion\":1,\"payload\":$payload,\"integrity\":\"$digest\"}"
+            val main = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
+            Files.writeString(main, legacy)
+            val original = Files.readAllBytes(main)
+
+            val loaded = BimNativeFileStore.load(directory)
+            assertEquals(BimNativeLoadSource.MAIN, loaded.source)
+            assertTrue(original.contentEquals(Files.readAllBytes(main)))
+            assertFailsWith<BimNativeFileStoreException> {
+                BimNativeFileStore.save(directory, loaded.document)
+            }
+
+            assertTrue(BimNativeFileStore.migrateToV2(directory))
+            val backup = directory.resolve(BimNativeFileStore.BACKUP_FILE_NAME)
+            assertTrue(original.contentEquals(Files.readAllBytes(backup)))
+            val migratedText = Files.readString(main)
+            assertEquals(2, BimNativeCodec.schemaVersionOf(migratedText))
+            val migrated = BimNativeCodec.decode(migratedText)
+            assertEquals(source.id, migrated.id)
+            assertTrue(migrated.parameterProvenance().all {
+                it.origin == com.personal.laserplan.geometry.bim.BimNumericOrigin.MIGRATED_UNKNOWN
+            })
+            assertFalse(BimNativeFileStore.migrateToV2(directory))
         } finally {
             deleteTree(directory)
         }
