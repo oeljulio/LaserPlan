@@ -1,4 +1,21 @@
-# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.13, D1–D11 aprobadas; BIM-0 cerrada)
+# LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.14, D1–D11 aprobadas; vistas geométricas y representación separadas)
+
+## Addendum vinculante — vistas geométricas y representación técnica (2026-12-23)
+
+Esta aclaración acordada por el usuario precisa D1/D10 y prevalece sobre cualquier texto histórico que trate la vista de planta actual como el único tipo de vista 2D o mezcle proyección geométrica con documentación técnica. No modifica D11, no inicia BIM-3 y no autoriza código.
+
+1. **Modelo:** un único modelo BIM espacial 3D es la fuente de verdad.
+2. **Vistas geométricas:** las vistas 2D y 3D son derivaciones inmutables del modelo/revisión, asociadas a IDs BIM y editables mediante comandos comunes sobre el modelo. Se distinguen proyección ortogonal 2D, sección/corte real y vista 3D; una planta documental con rango y plano de corte es una vista especializada, no una proyección superior simple.
+3. **Edición:** la selección desde cualquier vista resuelve el ID semántico BIM. Los gestos se convierten en comandos transaccionales. Las operaciones ambiguas desde 2D requieren plano de trabajo/restricción explícita o se rechazan; no se infieren cambios 3D silenciosos.
+4. **Representación:** un subsistema separado aplica estilos y reglas técnicas a vistas 2D y 3D: disciplina, finalidad, escala, visibilidad, corte/proyección, grosores, tramas, símbolos, anotaciones, materiales y estilos visuales. Cambiar la representación no altera la geometría ni crea una revisión BIM.
+5. **Normativa:** los perfiles deben versionar jurisdicción, disciplina, finalidad y edición de estándar. Las reglas gráficas, requisitos técnicos del modelo y comprobaciones de conformidad son categorías distintas. Aplicar un estilo no demuestra cumplimiento normativo.
+6. **Implementación:** BIM-3 sigue centrada en geometría constructiva productiva de muros verticales, huecos y espacios. Las vistas genéricas consumen esa geometría; su asignación exacta entre BIM-3/BIM-4/fases posteriores se concretará sin ampliar BIM-3. BIM-4 mantiene Filament y edición 3D. El motor de representación normativa se especificará separadamente y no se incrusta en el kernel.
+7. **Auditoría de código:** `BimPlanProjector` produce regiones de planta 2D, marcas de huecos y contornos de espacios; `BimEditorScreen` es un editor de planta con cámara XY; no existen todavía sólidos BIM 3D productivos ni renderer/vistas geométricas 3D. Este estado es coherente con BIM-2.1 y no requiere parche previo a BIM-3.
+
+Especificación completa, auditoría de código, referencias oficiales y criterios de aceptación: `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
+
+---
+
 
 ## Addendum vinculante — cierre BIM-0 (2026-12-23)
 
