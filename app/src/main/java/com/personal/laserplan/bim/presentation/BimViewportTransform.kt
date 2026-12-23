@@ -66,6 +66,10 @@ data class BimViewportTransform(
     }
 
     companion object {
+        /** True only while a Canvas has measurable dimensions for camera transforms. */
+        fun hasRenderableArea(widthPx: Double, heightPx: Double): Boolean =
+            widthPx.isFinite() && heightPx.isFinite() && widthPx > 0.0 && heightPx > 0.0
+
         const val MIN_ZOOM = 0.2
         const val MAX_ZOOM = 12.0
         private const val BASE_WIDTH_MM = 10_000.0
