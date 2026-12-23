@@ -106,7 +106,8 @@ class BimNativeCodecTest {
     private fun legacyV1(document: BimDocument): String {
         val encoded = BimNativeCodec.encode(document)
         val payloadStart = encoded.indexOf("\"payload\":") + "\"payload\":".length
-        val integrityStart = encoded.lastIndexOf(",\"integrity\":")
+        val integrityKey = encoded.lastIndexOf("\"integrity\"")
+        val integrityStart = encoded.lastIndexOf(',', integrityKey)
         var payload = encoded.substring(payloadStart, integrityStart)
         payload = payload.replace(Regex(",\"parameterProvenance\":\\[.*?\\](?=})"), "")
         val digest = MessageDigest.getInstance("SHA-256")
