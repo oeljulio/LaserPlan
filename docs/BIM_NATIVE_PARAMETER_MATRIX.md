@@ -191,3 +191,7 @@ Este documento es especificación propuesta. La matriz describe el modelo actual
 ## Roadmap y aceptación
 
 Las puertas de entrada, pruebas de aceptación y secuencia propuesta de implementación se consolidan en `BIM_PARAMETRIC_ROADMAP.md`.
+
+## Aclaración de autoridad de parámetros y relaciones
+
+La matriz describe únicamente campos de las entidades tipadas que existen en el modelo actual. `id` es identidad, `levelId`/`hostWallId`/`startNodeId`/`endNodeId` y límites son relaciones tipadas, no parámetros escalares. `BimSpaceVerticalExtent` es una variante semántica (`LevelHeight` o `Unconnected`) conforme a D5. La matriz no crea un registro genérico paralelo. Los detalles de publicación transaccional se encuentran en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`.
