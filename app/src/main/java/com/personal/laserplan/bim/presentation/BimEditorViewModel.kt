@@ -6,18 +6,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.personal.laserplan.geometry.bim.BimCommandHistory
+import com.personal.laserplan.bim.session.BimDocumentSession
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPlanProjection
-import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimWallEditorCommands
 import com.personal.laserplan.geometry.bim.BimWallId
-import com.personal.laserplan.geometry.persistence.BimNativeFileStore
-import com.personal.laserplan.geometry.persistence.BimNativeLoadSource
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
@@ -59,18 +56,12 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     private val projectionExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "LaserPlan-BIM-projection").apply { isDaemon = true }
     }
-    private val saveExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "LaserPlan-BIM-save").apply { isDaemon = true }
-    }
     private val projectionGeneration = AtomicLong(0L)
+    private val projectionCache = BimPlanProjectionCache()
     @Volatile private var closed = false
 
-    private val loadResult = runCatching { BimNativeFileStore.load(directory) }
-    private val initialDocument = loadResult.getOrNull()?.document ?: BimDocument.empty()
-    private var history = BimCommandHistory(initialDocument)
-    private val initialLevelError = if (initialDocument.levels().isEmpty()) {
-        "El documento BIM no contiene niveles; la edición queda bloqueada."
-    } else null
+    private val session = BimDocumentSession.open(directory)
+    private val initialDocument = session.initialDocument
     private val initialLevelId = initialDocument.levels().firstOrNull()?.id
         ?: BimLevelId("unavailable")
 
@@ -79,23 +70,20 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         BimEditorUiState(
             document = initialDocument,
             activeLevelId = initialLevelId,
-            loadWarning = loadResult.getOrNull()?.warning,
-            storageError = loadResult.exceptionOrNull()?.let {
-                it.message ?: "No se pudo abrir el documento BIM."
-            } ?: initialLevelError,
-            saveStatus = if (loadResult.isFailure || initialLevelError != null) {
+            loadWarning = session.loadWarning,
+            storageError = session.storageError,
+            saveStatus = if (session.storageError != null) {
                 "Edición bloqueada"
-            } else when (loadResult.getOrNull()?.source) {
-                BimNativeLoadSource.MAIN -> "Documento cargado"
-                BimNativeLoadSource.BACKUP -> "Documento recuperado desde backup"
-                BimNativeLoadSource.EMPTY -> "Documento nuevo"
+            } else when (session.loadSource) {
+                com.personal.laserplan.geometry.persistence.BimNativeLoadSource.MAIN -> "Documento cargado"
+                com.personal.laserplan.geometry.persistence.BimNativeLoadSource.BACKUP -> "Documento recuperado desde backup"
+                com.personal.laserplan.geometry.persistence.BimNativeLoadSource.EMPTY -> "Documento nuevo"
                 null -> "Edición bloqueada"
             },
-            message = loadResult.getOrNull()?.warning
-                ?: loadResult.exceptionOrNull()?.let {
-                    "La carga falló. No se sobrescribirán los archivos existentes."
+            message = session.loadWarning
+                ?: session.storageError?.let {
+                    "La carga está bloqueada. No se sobrescribirán los archivos existentes."
                 }
-                ?: initialLevelError
                 ?: "Activa Muro y toca dos puntos para crear un muro BIM."
         )
     )
@@ -152,7 +140,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 startNodeId = state.pendingWallStartNodeId,
                 endNodeId = nodeId
             )
-            val result = history.execute(creation.command)
+            val result = session.dispatch(creation.command)
             commitDocument(
                 result.document,
                 selectedWallId = creation.wallId,
@@ -185,7 +173,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             val command = BimWallEditorCommands.updateProperties(
                 state.document, selected, lengthMm, thicknessMm, heightMm
             )
-            val result = history.execute(command)
+            val result = session.dispatch(command)
             commitDocument(
                 result.document,
                 selectedWallId = selected,
@@ -199,14 +187,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
         if (state.storageError != null) return
-        val result = history.undo() ?: return
+        val result = session.undo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio deshecho.")
     }
 
     /** Rehace la última operación deshecha. */
     fun redo() {
         if (state.storageError != null) return
-        val result = history.redo() ?: return
+        val result = session.redo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
     }
 
@@ -288,8 +276,8 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             selectedWallId = selectedWallId?.takeIf { document.wall(it) != null },
             pendingWallStart = null,
             pendingWallStartNodeId = null,
-            canUndo = history.canUndo(),
-            canRedo = history.canRedo(),
+            canUndo = session.canUndo(),
+            canRedo = session.canRedo(),
             hasUnsavedChanges = true,
             saveStatus = "Cambios pendientes · revisión " + document.revision,
             message = message,
@@ -305,7 +293,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     private fun scheduleProjection(document: BimDocument, levelId: BimLevelId) {
         val generation = projectionGeneration.incrementAndGet()
         projectionExecutor.execute {
-            val outcome = BimPlanProjector.project(document, levelId)
+            val outcome = projectionCache.project(document, levelId)
             mainHandler.post {
                 if (closed || generation != projectionGeneration.get()) return@post
                 if (state.document.id != document.id ||
@@ -328,24 +316,23 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         }
     }
 
-    /** Un único escritor FIFO evita que una revisión antigua sobrescriba otra posterior. */
+    /** Encola el snapshot en el escritor FIFO propiedad de la sesión documental. */
     private fun enqueueSave(document: BimDocument) {
         state = state.copy(saveStatus = "Guardando · revisión " + document.revision)
-        saveExecutor.execute {
-            val failure = runCatching { BimNativeFileStore.save(directory, document) }.exceptionOrNull()
+        session.saveAsync(document) { revision, failure ->
             mainHandler.post {
                 if (closed || state.document.id != document.id) return@post
                 if (failure == null) {
-                    if (state.document.revision == document.revision) {
+                    if (state.document.revision == revision) {
                         state = state.copy(
                             hasUnsavedChanges = false,
-                            saveStatus = "Guardado · revisión " + document.revision
+                            saveStatus = "Guardado · revisión " + revision
                         )
                     }
-                } else if (state.document.revision == document.revision) {
+                } else if (state.document.revision == revision) {
                     state = state.copy(
                         hasUnsavedChanges = true,
-                        saveStatus = "Error al guardar · revisión " + document.revision + ": " +
+                        saveStatus = "Error al guardar · revisión " + revision + ": " +
                             (failure.message ?: "error desconocido")
                     )
                 }
@@ -357,7 +344,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         closed = true
         projectionGeneration.incrementAndGet()
         projectionExecutor.shutdown()
-        saveExecutor.shutdown()
+        session.close()
         super.onCleared()
     }
 }

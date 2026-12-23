@@ -8,6 +8,7 @@ import com.personal.laserplan.geometry.bim.BimModelException
 import com.personal.laserplan.geometry.persistence.BimNativeFileStore
 import com.personal.laserplan.geometry.persistence.BimNativeFileStoreException
 import com.personal.laserplan.geometry.persistence.BimNativeLoad
+import com.personal.laserplan.geometry.persistence.BimNativeLoadSource
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,6 +31,9 @@ class BimDocumentSession private constructor(
 
     /** Snapshot inicial cargado; si la carga falla, se conserva un placeholder bloqueado. */
     val initialDocument: BimDocument = loadResult.getOrNull()?.document ?: BimDocument.empty()
+
+    /** Procedencia de la carga nativa, si el almacenamiento era válido. */
+    val loadSource: BimNativeLoadSource? = loadResult.getOrNull()?.source
 
     /** Advertencia no destructiva, por ejemplo recuperación desde backup. */
     val loadWarning: String? = loadResult.getOrNull()?.warning
