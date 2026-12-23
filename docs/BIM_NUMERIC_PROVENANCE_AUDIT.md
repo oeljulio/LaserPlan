@@ -96,3 +96,28 @@ La elección impacta P0/P1 de `BIM_PARAMETRIC_ROADMAP.md`; no se debe asumir una
 - `Bim0CorpusTest` conserva coordenadas de fixtures como cadenas decimales (`BigDecimal`) y comprueba que la resolución desconocida permanece `null`; también verifica límites de dominio y declaraciones exactas de los fixtures.
 - `BimModelTest` cubre reglas semánticas del documento y `BimNativeCodecTest` cubre round-trip numérico/determinismo.
 - Estas pruebas no demuestran que un `BimDocument` persistido conserve el texto decimal introducido por el usuario, la resolución de cada parámetro ni su procedencia. La evidencia de fixtures es independiente del modelo/codec de producción.
+
+
+## Reconciliación normativa G0.1 — alcance correcto para BIM-3
+
+La lectura completa de `BIM_0_GEOMETRY_CONTRACTS.md` §§2.5.1–2.6 corrige cualquier interpretación más amplia de esta auditoría:
+
+- G0.1 no exige conservar el texto literal tecleado ni los ceros finales de cada entrada. Esa decisión no está aprobada.
+- Para entrada manual, el contrato de producto admite incremento habitual de 1 mm y valores explícitos con décimas de mm (0,1 mm). Se conserva el valor numérico sin redondeo geométrico silencioso; la resolución de entrada no se convierte en tolerancia geométrica ni en exactitud física.
+- Para importación/BLE, cuando esas vías se incorporen, se debe conservar el valor y la resolución realmente suministrados por la fuente. Incertidumbre/exactitud física solo se conserva si la fuente la declara.
+- La representación de cálculo sigue siendo `Double` en mm. No se debe reconstruir resolución o incertidumbre desde el número de decimales formateado.
+
+### Alcance de cierre para BIM-3
+
+BIM-3 trabaja sobre los parámetros nativos actuales y las entradas manuales del editor. No introduce importación geométrica ni lectura BLE. Por tanto, la ausencia actual de un contenedor de procedencia por parámetro no bloquea el kernel BIM-3 ni obliga a migrar `laserplan-bim` v1, siempre que los comandos y el codec preserven los valores numéricos aceptados sin redondearlos.
+
+Antes de incorporar una vía importada o BLE, se deberá definir y persistir un metadato tipado de origen/resolución (y solo la incertidumbre declarada por la fuente), junto con el valor. La evolución del formato se cierra antes de activar esa vía si v1 no puede representarlo. Los documentos v1 existentes tendrán procedencia desconocida; nunca se inferirá.
+
+### Pruebas G0.1 aplicables a BIM-3
+
+- Entrada manual entera y con décimas, incluyendo 0,1 mm: el valor numérico atraviesa comando, Undo/Redo y round-trip nativo sin redondeo.
+- No inferir exactitud física desde la resolución introducida ni desde el formato visual de tres decimales.
+- Round-trip de Double y pruebas de finitud/rango dentro del dominio aprobado.
+- La matriz de precisión/tolerancias geométricas permanece separada y requiere su corpus propio; no se sustituye por pruebas de entrada.
+
+**Dictamen revisado:** la laguna de metadatos de procedencia es un requisito futuro condicionado a importación/BLE, no un bloqueo P0 de BIM-3. La cuestión pendiente para BIM-3 es materializar evidencia de que los valores manuales permitidos no se redondean y definir las tolerancias geométricas por corpus, no conservar el texto literal del usuario.
