@@ -35,7 +35,7 @@ Derivados: coronación cuando `heightMm` está definida; conjunto de objetos que
 | `levelId` | Relación tipada | Referencia a nivel | No es texto ni parámetro numérico. |
 | `id` | Identidad | Referencia | Su cambio requiere operación topológica explícita. |
 
-El nodo es topología semántica compartida, no una familia D7. Sus dependientes se obtienen por referencias `startNodeId`/`endNodeId` de muros y límites de espacios. Moverlo afecta a todos sus dependientes; el sistema no crea conectividad por proximidad.
+El nodo es topología semántica compartida, no una familia D7. Su posición XY no deriva de la elevación del nivel. Sus dependientes se obtienen por referencias `startNodeId`/`endNodeId` de muros y límites de espacios. Moverlo afecta a todos sus dependientes; el sistema no crea conectividad por proximidad.
 
 ### 2.3 Muro — `BimWall`
 
