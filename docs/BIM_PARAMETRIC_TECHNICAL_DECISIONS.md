@@ -102,3 +102,7 @@ Esta revisión es una recomendación técnica derivada del código actual. No mo
 
 - `BIM_NATIVE_PARAMETER_MATRIX.md` desarrolla la matriz de parámetros por categoría, el mapa de dependencias y el algoritmo de evaluación incremental/ChangeSet. Debe leerse junto con las recomendaciones R1–R9.
 - `BIM_D7_NATIVE_INTEGRATION.md` concreta la frontera de D7 y sus capacidades v1 sin ampliar D7 ni mezclar su DSL con los objetos nativos.
+
+## Roadmap y puertas de aceptación
+
+La secuencia recomendada, los criterios de cierre P0–P3 y el corpus de pruebas están en `BIM_PARAMETRIC_ROADMAP.md`. La matriz de parámetros nativos se encuentra en `BIM_NATIVE_PARAMETER_MATRIX.md`; la frontera D7 en `BIM_D7_NATIVE_INTEGRATION.md`.
