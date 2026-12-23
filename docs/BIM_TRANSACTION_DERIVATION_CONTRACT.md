@@ -129,3 +129,9 @@ Estas decisiones deben cerrarse antes de modificar `BimCommandHistory`, `BimDocu
 ## Matriz de obligatoriedad por comando
 
 La lista de dependencias y la decisión pendiente de qué derivaciones deben ser válidas para confirmar cada intención se desarrolla en `BIM_COMMAND_DERIVATION_MATRIX.md`. No codificar una política uniforme de «recalcular todo» ni permitir que la UI decida unilateralmente si una geometría inválida bloquea el comando.
+
+## Addendum — orden de guardado y snapshots obsoletos
+
+La inspección de `BimDocumentSession.saveAsync` confirma que el escritor es FIFO por orden de encolado, pero el método no valida que las revisiones se encolen en orden monotónico. El uso actual desde `BimEditorViewModel.commitDocument` encola después de cada publicación secuencial de la UI; eso no constituye una garantía del contrato de sesión para futuros productores concurrentes.
+
+Antes de admitir comandos/derivaciones asíncronos, el coordinador debe garantizar orden monotónico por revisión o el escritor debe rechazar snapshots inferiores a la última revisión encolada/persistida. Un snapshot viejo nunca puede sobrescribir en disco uno más reciente. Añadir prueba con encolado deliberadamente fuera de orden y fallo entre escrituras; mantener el último archivo válido y el estado dirty coherente.
