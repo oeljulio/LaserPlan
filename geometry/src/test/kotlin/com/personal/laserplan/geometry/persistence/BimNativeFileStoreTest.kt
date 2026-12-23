@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimCommandProcessor
 import com.personal.laserplan.geometry.bim.BimDocument
 import java.nio.file.Files
+import java.nio.file.AtomicMoveNotSupportedException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -83,6 +84,33 @@ class BimNativeFileStoreTest {
             }
             assertTrue(mainBefore.contentEquals(Files.readAllBytes(main)))
             assertTrue(backupBefore.contentEquals(Files.readAllBytes(backup)))
+        } finally {
+            deleteTree(directory)
+        }
+    }
+
+    @Test
+    fun failedAtomicReplacementLeavesPreviousDestinationUntouched() {
+        val directory = Files.createTempDirectory("laserplan-bim-atomic-failure")
+        try {
+            val target = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
+            val temporary = directory.resolve("model.bim.tmp-test")
+            val previous = "documento anterior íntegro".toByteArray(Charsets.UTF_8)
+            Files.write(target, previous)
+            Files.writeString(temporary, "documento nuevo")
+
+            assertFailsWith<BimNativeFileStoreException> {
+                BimNativeFileStore.replaceAtomically(temporary, target) { _, _ ->
+                    throw AtomicMoveNotSupportedException(
+                        temporary.toString(),
+                        target.toString(),
+                        "fallo simulado del proveedor"
+                    )
+                }
+            }
+
+            assertTrue(previous.contentEquals(Files.readAllBytes(target)))
+            assertTrue(Files.exists(temporary))
         } finally {
             deleteTree(directory)
         }
