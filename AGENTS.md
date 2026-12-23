@@ -1957,3 +1957,9 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 - Test Compose añadido para comprobar `SOFT_INPUT_ADJUST_RESIZE` en la ventana de la actividad. No demuestra por sí solo ausencia de crash en el teléfono.
 - CI #195 (`51401418936`) SUCCESS sobre `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`; tests, lint, `assembleDebug` y publicación de artefactos completados. APK `LaserPlan-debug` artefacto `17690319805` (ZIP 14.447.292 bytes); informes de geometría artefacto `17692886043` (210.648 bytes).
 - PR #7 continúa abierta y sin merge. Aceptación física pendiente: instalar esta APK y abrir cada campo con el teclado, editar/aplicar los tres valores y comprobar el arrastre con previsualización. Si persiste el cierre, recopilar logcat/stack trace.
+
+
+### Evidencia materializada de CI #195
+
+- Informes JUnit geometry descargados e inspeccionados: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. ZIP `LaserPlan-CI195-geometry-reports.zip`, SHA-256 `c697310ad69a7a1d15d31293cb61e2b4c1f3b7e1a2c6bbada717d024b77e7721`.
+- APK extraída del artefacto oficial `LaserPlan-debug`: 15.198.340 bytes; SHA-256 `37886a0a0f4df5630221d3e0033bc27b47a25de3a749eac8e39e830cd81d4522`. ZIP del artefacto: 14.447.292 bytes; SHA-256 `de0d1dfb5a9c91b5c3aa60b3c225ae2c0a457a3c8e65b6b3ccc2132b1c03d76f`.
