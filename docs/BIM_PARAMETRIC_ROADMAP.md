@@ -26,7 +26,7 @@ Criterios de cierre:
 - diagnóstico y rollback definidos;
 - preservación del valor manual aceptado (1 mm habitual y décimas explícitas) a través de comandos, Undo/Redo y codec; importación/BLE quedan fuera de BIM-3 y deberán conservar valor/resolución de origen antes de incorporarse.
 
-### P1 — Evolución de persistencia nativa (condicional)
+### P1 — Evolución de persistencia nativa (OBLIGATORIA antes de BIM-3)
 Documento:
 - `BIM_NATIVE_FORMAT_EVOLUTION.md`
 - `BIM_NATIVE_FORMAT_REVIEW.md`
@@ -40,9 +40,9 @@ Criterios de cierre cuando se necesite ampliar el estado semántico persistido:
 - sin migración desde el formato legacy excluido por D3;
 - D7 embebido/versionado de forma portable offline, sin referencias externas obligatorias.
 
-**No es una puerta automática de BIM-3:** el codec v1 ya persiste los parámetros fuente y relaciones de `BimLevel`, `BimNode`, `BimWall`, `BimOpening` y `BimSpace`; BIM-3 debe derivar geometría sin persistir sólidos. Si BIM-3 no añade nuevos campos semánticos persistentes, no necesita migrar el formato antes de empezar. Cualquier nuevo parámetro fuente exige cerrar su persistencia/migración antes de incorporarlo. La evolución completa para definiciones/instancias D7 sí será necesaria antes de BIM-6.
+**Es puerta obligatoria de BIM-3:** el cierre G0.1 exige conservar valor decimal de origen, resolución declarada y procedencia cuando existan; el codec v1 no persiste estos metadatos. La v2 añade metadatos tipados sin duplicar los campos fuente. La migración v1→v2 marca el origen histórico como desconocido y no infiere precisión. No se migra el formato legacy.
 
-Recomendación de migración cuando sea necesaria: herramienta explícita de conversión con backup y reporte; abrir un documento v1 nunca lo modifica. El número de versión destino no se fija hasta cerrar el esquema.
+La migración v1→v2 será explícita, con backup, reporte, validación y operación atómica; abrir un documento v1 nunca lo modifica. El esquema destino y la representación tipada se concretan en `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
 
 ### P2 — Contratos geométricos de BIM-3
 Documento:
@@ -118,12 +118,12 @@ Criterios de cierre:
 ## 4. Secuencia de implementación propuesta, después de aprobación
 
 1. **BIM-3 — fundación nativa y kernel constructivo juntos:** evaluación específica de categoría, índice inverso, invalidación, ChangeSet ampliado y geometría de muros/huecos/espacios. Sin DSL universal ni solver.
-2. **Persistencia nativa evolucionada (condicional):** solo antes de añadir campos semánticos que v1 no pueda representar; obligatoria para definiciones/instancias D7 en BIM-6, no por el mero cálculo de sólidos BIM-3.
+2. **P1 — persistencia nativa v2:** migración explícita v1→v2 y pruebas de procedencia numérica antes del kernel BIM-3.
 3. **BIM-4:** renderer/edición 3D sobre geometría BIM-3, según su alcance.
 4. **BIM-5:** losas/suelos, pilares, cubiertas y escaleras paramétricas conforme D11.
 5. **BIM-6:** definición visual, tipos cuando correspondan, instancias, composición, AST y biblioteca offline D7.
 
-No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 consume el modelo tipado existente y mantiene el codec v1 si no necesita nuevos datos persistentes.
+No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comienza por P1 de persistencia nativa v2, porque G0.1 exige metadatos de origen numérico; después consume el modelo tipado y deriva geometría sin persistir sólidos.
 
 ## 5. Gobierno, verificación y publicación
 
@@ -226,3 +226,8 @@ Los seis bloques pendientes quedan concretados en `BIM_3_CONTRACTS_RESOLVED.md`.
 La estrategia numérica queda cerrada: Double/mm, sin rejilla fija, OverlayNGRobust encapsulado y validación posterior; sin epsilon universal. Solo D5 fija 0,0001 mm para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibrarán con la ejecución completa del corpus y no se inventan antes.
 
 BIM-3 continúa NO INICIADA. La ejecución contra JTS/kernel, expansión del corpus al sobre completo y revisión de implementación pertenecen a la siguiente fase y no se han realizado.
+
+
+## Estado final de resolución — 2026-12-23
+
+Los contratos de derivaciones, topología, huecos, bandas, fallback, precisión y corpus están cerrados en `BIM_3_CONTRACTS_RESOLVED.md`. El corpus semilla v1 contiene 20 fixtures, 14 oráculos matemáticos independientes y 6 verificaciones contractuales. BIM-3 sigue NO INICIADA; la siguiente entrega de implementación será P1 schema v2/migración. Los umbrales métricos no calibrados se fijarán solo tras ejecutar el corpus contra JTS/kernel.
