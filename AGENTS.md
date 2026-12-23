@@ -1986,3 +1986,10 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - **Aceptación física inicial:** el usuario instaló/probó la APK de esta ejecución y confirma que ya no se cierra al editar propiedades/abrir el teclado. Esto confirma el síntoma principal para esta prueba, no la causa exacta de la excepción ni la aceptación completa de todos los gestos y operaciones.
 - La protección omite el dibujo mientras el lienzo no tiene dimensiones positivas y finitas, evitando ejecutar transformaciones de cámara durante una posible reducción temporal a cero por el IME. Se mantiene la validación estricta de dimensiones en las operaciones geométricas normales.
 - PR #7 continúa abierta y sin merge; `main` no se ha modificado. Pendiente completar aceptación de edición/aplicación de los tres parámetros y creación de muro mediante arrastre con previsualización antes de cerrar la incidencia de usabilidad.
+
+
+### Ajuste de edición de propiedades BIM-2.1 (2026-12-23)
+- La edición de propiedades cierra el foco y oculta el teclado antes de publicar cambios en el documento, evitando sustituir el valor controlado de un campo mientras el IME mantiene la sesión de composición. La causa histórica del cierre no se considera demostrada sin stack trace.
+- Longitud, espesor y altura se presentan con un máximo de tres decimales; el modelo conserva la precisión Double original y la entrada acepta coma o punto decimal.
+- El cambio de longitud desplaza un extremo libre y conserva el nodo compartido. Solo se rechaza si ambos extremos están compartidos, para no alterar topología ajena.
+- Añadidas pruebas Compose de formato y pruebas geométricas de extremos compartidos. Pendiente resultado de GitHub Actions y aceptación física.
