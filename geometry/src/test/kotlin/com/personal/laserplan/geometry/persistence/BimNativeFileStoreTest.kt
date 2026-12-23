@@ -137,15 +137,19 @@ class BimNativeFileStoreTest {
         try {
             val source = BimDocument.empty("Documento v1")
             val encodedV2 = BimNativeCodec.encode(source)
-            val payloadStart = encodedV2.indexOf("\"payload\":") + "\"payload\":".length
-            val integrityKey = encodedV2.lastIndexOf("\"integrity\"")
-            val integrityStart = encodedV2.lastIndexOf(',', integrityKey)
-            val payload = encodedV2.substring(payloadStart, integrityStart)
-                .replace(Regex(",\"parameterProvenance\":\\[.*?\\](?=})"), "")
+            val root = JsonParser(JsonLexer(encodedV2).tokenize()).parse() as MutableMap<String, Any?>
+            val payloadV2 = root["payload"] as MutableMap<String, Any?>
+            val payloadV1 = payloadV2.toMutableMap().apply { remove("parameterProvenance") }
+            val canonicalPayload = JsonWriter().write(payloadV1)
             val digest = MessageDigest.getInstance("SHA-256")
-                .digest(payload.toByteArray(StandardCharsets.UTF_8))
+                .digest(canonicalPayload.toByteArray(StandardCharsets.UTF_8))
                 .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-            val legacy = "{\"format\":\"laserplan-bim\",\"schemaVersion\":1,\"payload\":$payload,\"integrity\":\"$digest\"}"
+            val legacy = JsonWriter().write(linkedMapOf(
+                "format" to "laserplan-bim",
+                "schemaVersion" to 1,
+                "payload" to payloadV1,
+                "integrity" to digest
+            ))
             val main = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
             Files.writeString(main, legacy)
             val original = Files.readAllBytes(main)
