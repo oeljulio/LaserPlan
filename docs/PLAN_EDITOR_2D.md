@@ -3171,3 +3171,10 @@ La comparación con CI #185 identificó que la rama de corrección había añadi
 - El usuario confirma que la aplicación funciona correctamente en el dispositivo.
 - **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`: **SUCCESS**. Job completo y todos sus pasos en verde, incluidas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
 - **Artefactos post-merge:** APK `LaserPlan-debug`, ID `17708770107` (ZIP 14.447.991 bytes); informes geometry ID `17706913037` (ZIP 211.365 bytes).
+
+## Addendum — evolución del inspector paramétrico (2026-12-23)
+
+El panel actual de propiedades de muro es una interfaz específica de BIM-2.1, no el contrato paramétrico general. Tras estabilizar el núcleo, deberá evolucionar hacia un inspector contextual capaz de presentar parámetros tipados, relaciones, valores derivados de solo lectura y diagnósticos del objeto seleccionado. La UI no será propietaria de fórmulas, dependencias, restricciones ni geometría: las ediciones se enviarán como comandos semánticos al núcleo.
+
+La especificación del contrato se encuentra en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`. Esta evolución no reabre BIM-2/BIM-2.1 ni implica modificar ahora el editor.
+
