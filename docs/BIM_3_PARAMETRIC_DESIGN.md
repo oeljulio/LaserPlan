@@ -315,3 +315,18 @@ Este contrato hace explícita la diferencia entre snap geométrico y unión topo
 - Confirmar crea un nodo compartido, divide los anfitriones y crea la rama en un único Batch transaccional.
 - Undo restaura muros originales, huecos, espacios, IDs y offsets; Redo reproduce exactamente la unión.
 - Una intersección no aceptada como snap sigue sin conexión.
+
+## Addendum — unión explícita de nodos coincidentes
+
+La topología por ID también exige resolver el caso de extremos coincidentes con identidades distintas. Dos nodos con las mismas coordenadas no están conectados por sí solos. Se recomienda un comando explícito `JoinNodes`:
+
+- El usuario selecciona los nodos a conectar; no se ejecuta por detección automática de proximidad.
+- Requisito inicial seguro: mismo nivel y coordenadas X/Y exactamente iguales. Si difieren, primero debe ejecutarse un movimiento explícito o una conexión con posición objetivo que se someta a tolerancia aprobada; JoinNodes no desplaza geometría.
+- El comando recibe el ID superviviente explícito; todas las referencias de muros y límites de espacios se reescriben a ese ID en un único candidato.
+- Rechazar si crea un muro degenerado, duplicidad de ejes, contorno de espacio inválido o cualquier relación contradictoria.
+- Eliminar IDs absorbidos solo tras comprobar que no quedan referencias; ChangeSet/Undo conserva la correspondencia completa.
+- Si un candidato de snap representa un extremo coincidente con varios nodos distintos, la UI debe mostrar el conflicto y ofrecer conexión explícita; no elegir uno silenciosamente.
+
+### Resolución de punto de encuentro con varios anfitriones
+
+Al confirmar una intersección interior de varios muros, la operación compuesta debe resolver una única posición común, validar el residuo respecto a cada eje con la tolerancia de coordenadas aprobada y dividir todos los anfitriones en el mismo nodo. Si uno ya tiene un nodo endpoint, se reutiliza como superviviente; si existen varios nodos endpoint coincidentes, se unen explícitamente primero. Si no puede demostrarse la coincidencia dentro de la tolerancia aprobada, se rechaza la conexión sin modificar ningún eje.
