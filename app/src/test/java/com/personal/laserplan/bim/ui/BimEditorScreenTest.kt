@@ -1,7 +1,5 @@
 package com.personal.laserplan.bim.ui
 
-import android.view.WindowManager
-
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -38,10 +36,8 @@ class BimEditorScreenTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun keyboardResizeModeIsConfiguredForEdgeToEdgeEditor() {
-        val adjustMode = composeRule.activity.window.attributes.softInputMode and
-            WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
-        assertEquals(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE, adjustMode)
+    fun editorKeepsDefaultSoftInputModeFromKnownWorkingBaseline() {
+        assertEquals(0, composeRule.activity.window.attributes.softInputMode and 0xF0)
     }
 
     @Test
