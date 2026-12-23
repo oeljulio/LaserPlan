@@ -5,7 +5,8 @@ import kotlin.math.sin
 
 /** Tipos de referencia disponibles al capturar puntos del documento BIM. */
 enum class BimSnapKind {
-    NODE, MIDPOINT, INTERSECTION, PERPENDICULAR, EXTENSION, PARALLEL, ALIGNMENT, GRID
+    NODE, VERTEX, ENDPOINT, DRAFTING_POINT, MIDPOINT, CENTER, QUADRANT,
+    INTERSECTION, PERPENDICULAR, EXTENSION, PARALLEL, ALIGNMENT, GRID
 }
 
 /** Candidato de captura derivado del documento; nunca crea conectividad por sí mismo. */
@@ -20,8 +21,9 @@ data class BimSnapCandidate(
 /** Configuración inmutable de una consulta de captura. */
 data class BimSnapContext(
     val enabledKinds: Set<BimSnapKind> = setOf(
-        BimSnapKind.NODE, BimSnapKind.MIDPOINT, BimSnapKind.INTERSECTION,
-        BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
+        BimSnapKind.NODE, BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
+        BimSnapKind.MIDPOINT, BimSnapKind.CENTER, BimSnapKind.QUADRANT,
+        BimSnapKind.INTERSECTION, BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
     ),
     val referencePoint: BimPoint2? = null,
     val gridEnabled: Boolean = false,
@@ -45,10 +47,14 @@ data class BimSnapResult(val point: BimPoint2, val candidate: BimSnapCandidate?)
  */
 object BimSnapEngine {
     private const val EPS = 1e-10
-    private const val NODE_PRIORITY = 100
+    private const val NODE_PRIORITY = 110
+    private const val VERTEX_PRIORITY = 105
+    private const val ENDPOINT_PRIORITY = 100
     private const val INTERSECTION_PRIORITY = 95
     private const val MIDPOINT_PRIORITY = 90
-    private const val PERPENDICULAR_PRIORITY = 80
+    private const val CENTER_PRIORITY = 85
+    private const val QUADRANT_PRIORITY = 80
+    private const val PERPENDICULAR_PRIORITY = 75
     private const val EXTENSION_PRIORITY = 70
     private const val PARALLEL_PRIORITY = 60
     private const val ALIGNMENT_PRIORITY = 25
@@ -96,6 +102,67 @@ object BimSnapEngine {
             .filter { it.levelId == levelId }
             .forEach { node ->
                 consider(node.position, BimSnapKind.NODE, NODE_PRIORITY, listOf(node.id.value))
+            }
+
+        document.draftingItems().asSequence()
+            .filter { it.levelId == levelId }
+            .forEach { item ->
+                when (item) {
+                    is BimDraftingPoint -> consider(
+                        item.position, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
+                    )
+                    is BimDraftingText -> consider(
+                        item.anchor, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
+                    )
+                    is BimDraftingLine -> {
+                        consider(item.start, BimSnapKind.ENDPOINT, ENDPOINT_PRIORITY, listOf(item.id.value))
+                        consider(item.end, BimSnapKind.ENDPOINT, ENDPOINT_PRIORITY, listOf(item.id.value))
+                        consider(
+                            BimPoint2((item.start.xMm + item.end.xMm) / 2.0,
+                                (item.start.yMm + item.end.yMm) / 2.0),
+                            BimSnapKind.MIDPOINT, MIDPOINT_PRIORITY, listOf(item.id.value)
+                        )
+                    }
+                    is BimDraftingPolyline -> {
+                        item.points.forEach { point ->
+                            consider(point, BimSnapKind.VERTEX, VERTEX_PRIORITY, listOf(item.id.value))
+                        }
+                        item.points.zipWithNext().forEach { (start, end) ->
+                            consider(
+                                BimPoint2((start.xMm + end.xMm) / 2.0, (start.yMm + end.yMm) / 2.0),
+                                BimSnapKind.MIDPOINT, MIDPOINT_PRIORITY, listOf(item.id.value)
+                            )
+                        }
+                    }
+                    is BimDraftingRectangle -> {
+                        val left = item.origin.xMm
+                        val bottom = item.origin.yMm
+                        val right = left + item.widthMm
+                        val top = bottom + item.heightMm
+                        listOf(
+                            BimPoint2(left, bottom), BimPoint2(right, bottom),
+                            BimPoint2(right, top), BimPoint2(left, top)
+                        ).forEach { point ->
+                            consider(point, BimSnapKind.VERTEX, VERTEX_PRIORITY, listOf(item.id.value))
+                        }
+                        consider(
+                            BimPoint2((left + right) / 2.0, (bottom + top) / 2.0),
+                            BimSnapKind.CENTER, CENTER_PRIORITY, listOf(item.id.value)
+                        )
+                    }
+                    is BimDraftingCircle -> {
+                        consider(item.center, BimSnapKind.CENTER, CENTER_PRIORITY, listOf(item.id.value))
+                        val r = item.radiusMm
+                        listOf(
+                            BimPoint2(item.center.xMm + r, item.center.yMm),
+                            BimPoint2(item.center.xMm, item.center.yMm + r),
+                            BimPoint2(item.center.xMm - r, item.center.yMm),
+                            BimPoint2(item.center.xMm, item.center.yMm - r)
+                        ).forEach { point ->
+                            consider(point, BimSnapKind.QUADRANT, QUADRANT_PRIORITY, listOf(item.id.value))
+                        }
+                    }
+                }
             }
 
         val walls = document.walls().filter { it.levelId == levelId }

@@ -135,4 +135,36 @@ class BimSnapEngineTest {
         assertEquals(BimSnapKind.PARALLEL, result.candidate?.kind)
         assertEquals(BimPoint2(400.0, 300.0), result.point)
     }
+
+    @Test fun draftingCircleCenterAndQuadrantsAreCaptured() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().id
+        val circle = BimDraftingCircle(BimDraftingId("circle"), level, BimPoint2(500.0, 500.0), 100.0)
+        val doc = BimCommandProcessor.execute(empty, BimCommand.PutDrafting(circle)).document
+        val center = BimSnapEngine.snap(doc, level, BimPoint2(502.0, 503.0), 10.0)
+        assertEquals(BimSnapKind.CENTER, center.candidate?.kind)
+        assertEquals(BimPoint2(500.0, 500.0), center.point)
+        val quadrant = BimSnapEngine.snap(doc, level, BimPoint2(603.0, 501.0), 10.0)
+        assertEquals(BimSnapKind.QUADRANT, quadrant.candidate?.kind)
+        assertEquals(BimPoint2(600.0, 500.0), quadrant.point)
+    }
+
+    @Test fun draftingRectangleCenterAndPolylineVerticesAreCaptured() {
+        val empty = BimDocument.empty()
+        val level = empty.levels().single().id
+        val rectangle = BimDraftingRectangle(BimDraftingId("rect"), level, BimPoint2(1_000.0, 1_000.0), 200.0, 100.0)
+        val polyline = BimDraftingPolyline(
+            BimDraftingId("poly"), level,
+            listOf(BimPoint2(2_000.0, 0.0), BimPoint2(2_500.0, 500.0), BimPoint2(3_000.0, 0.0))
+        )
+        val doc = BimCommandProcessor.execute(
+            empty, BimCommand.Batch(listOf(BimCommand.PutDrafting(rectangle), BimCommand.PutDrafting(polyline)))
+        ).document
+        val center = BimSnapEngine.snap(doc, level, BimPoint2(1_101.0, 1_052.0), 10.0)
+        assertEquals(BimSnapKind.CENTER, center.candidate?.kind)
+        assertEquals(BimPoint2(1_100.0, 1_050.0), center.point)
+        val vertex = BimSnapEngine.snap(doc, level, BimPoint2(2_502.0, 501.0), 10.0)
+        assertEquals(BimSnapKind.VERTEX, vertex.candidate?.kind)
+        assertEquals(BimPoint2(2_500.0, 500.0), vertex.point)
+    }
 }

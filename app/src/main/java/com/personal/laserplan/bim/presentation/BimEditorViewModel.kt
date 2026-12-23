@@ -245,8 +245,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     ): BimSnapResult {
         val enabled = buildSet {
             if (state.snapEnabled) addAll(setOf(
-                BimSnapKind.NODE, BimSnapKind.MIDPOINT, BimSnapKind.INTERSECTION,
-                BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
+                BimSnapKind.NODE, BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
+                BimSnapKind.MIDPOINT, BimSnapKind.CENTER, BimSnapKind.QUADRANT,
+                BimSnapKind.INTERSECTION, BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
             ))
             if (state.polarEnabled) add(BimSnapKind.ALIGNMENT)
         }
