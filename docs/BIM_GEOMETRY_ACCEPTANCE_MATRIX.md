@@ -78,7 +78,7 @@ Las pruebas experimentales BIM-0 de JTS son test-only. No se etiquetan como ejec
 | S-001 | Contorno simple | rectángulo, polígono convexo/concavo | Extrusión vertical cerrada; área y volumen analíticos. |
 | S-002 | Orientación | anillo horario/antihorario y punto inicial rotado | Misma geometría/área/volumen canónicos. |
 | S-003 | VerticalExtent LevelHeight | nivel con altura válida | Base en datum del nivel; coronación derivada de elevación + altura. |
-| S-004 | LevelHeight sin altura | heightMm null | No inventar altura/volumen; diagnóstico y estado de derivación no válido para cantidades. |
+| S-004 | LevelHeight sin altura | heightMm null o se elimina la altura del nivel | Validación semántica rechaza `SPACE_LEVEL_HEIGHT_UNDEFINED`; la operación debe aportar `Unconnected(heightMm)` en el mismo lote o mantener la altura del nivel. No se inventa volumen. |
 | S-005 | Unconnected | altura positiva explícita | Altura medida desde datum del nivel, no desde base de muro. |
 | S-006 | Diferencia con muros | espacio más alto/bajo que muros | Diagnóstico D5 no bloqueante; sin autoajuste. |
 | S-007 | Contorno abierto/auto-intersectado | borde abierto, autointersección, área cero | Rechazo o INVALID; no sólido degradado utilizable en mediciones. |
