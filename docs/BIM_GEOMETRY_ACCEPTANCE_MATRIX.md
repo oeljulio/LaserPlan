@@ -119,7 +119,7 @@ Las pruebas experimentales BIM-0 de JTS son test-only. No se etiquetan como ejec
 - Contrastar overlay JTS con un oráculo independiente (compresión de coordenadas/analítico) donde aplique.
 - Validar sólidos por cierre, orientación, volumen y ausencia de autointersecciones según el contrato, no solo por que la operación booleana termine sin excepción.
 
-## 10. Evidencia y cobertura
+## 11. Evidencia y cobertura
 
 La matriz inventaría casos requeridos; no afirma que estén todos materializados. El corpus actual BIM-0 tiene experimentos test-only y cobertura parcial. Antes de cerrar P2:
 - convertir cada fila en fixture parametrizado versionado;
@@ -129,7 +129,7 @@ La matriz inventaría casos requeridos; no afirma que estén todos materializado
 - conservar regresiones de cada fallo;
 - no marcar APPROVED por compilación o CI verde si el oráculo del caso no se ejecutó.
 
-## 11. Puerta de cierre
+## 12. Puerta de cierre
 
 BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfiles, bandas Z, huecos, espacios, procedencia y atomicidad estén materializados, ejecutados y revisados. La revisión especializada se registra como ejecutada o no disponible; nunca se presume.
 
