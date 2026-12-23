@@ -168,3 +168,7 @@ Antes de implementar el contrato deberán definirse pruebas automatizadas para:
 **Propuestas técnicas de este documento, aún por validar:** forma concreta de interfaces/DTO, identificadores y serialización de parámetros, DSL/AST de reglas, catálogo exacto de tipos, solucionador y precedencia, política detallada de borrado/reasignación relacional, formato ChangeSet ampliado y esquema de cachés.
 
 No iniciar implementación hasta revisar estas propuestas, cerrar las decisiones pendientes y aprobar un plan de fase con pruebas y migraciones.
+
+## Addendum de contraste con el código actual
+
+La matriz de evidencia, recomendaciones de implementación y límites exactos D7 están en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`. En particular, los campos nativos `hostWallId`, `startNodeId`, `endNodeId`, `levelId` y límites de espacio ya expresan relaciones y no deben duplicarse en una tabla genérica; `BimChangeSet` aún solo contiene `changedElementIds`; Orto/Polar son temporales. D7 conserva composición declarativa DAG, definición/versionado y embebido transitivo, instancia raíz anfitrionada, piezas sin capacidad de anfitrión, `HOST_ATTACH`/`HOST_OPENING` y sin instancias hijas en v1.
