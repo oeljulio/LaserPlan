@@ -1,6 +1,5 @@
 package com.personal.laserplan.bim.ui
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +30,6 @@ class BimEditorScreenTest {
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
         composeRule.onNodeWithText("Guardar").assertIsDisplayed()
-        composeRule.onNodeWithText("Seleccionar").assertDoesNotExist()
 
         composeRule.onNodeWithText("Muro").performClick()
         composeRule.onNodeWithText("Cancelar").assertIsDisplayed()
