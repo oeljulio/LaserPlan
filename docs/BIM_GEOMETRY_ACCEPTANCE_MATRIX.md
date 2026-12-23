@@ -132,3 +132,18 @@ La matriz inventaría casos requeridos; no afirma que estén todos materializado
 ## 11. Puerta de cierre
 
 BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfiles, bandas Z, huecos, espacios, procedencia y atomicidad estén materializados, ejecutados y revisados. La revisión especializada se registra como ejecutada o no disponible; nunca se presume.
+
+## 10. Consultas espaciales, picking y snapping 3D (D11)
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| Q-001 | Construcción del índice | Solo geometría VALID requerida; hojas enlazadas a IDs BIM/roles, revisión y versión de kernel. |
+| Q-002 | Picking de cara/arista/vértice | Devuelve referencia semántica estable; nunca persiste índice de triángulo/malla. |
+| Q-003 | Rayos que impactan varias regiones | Orden y desempate deterministas por regla declarada, distancia y referencia semántica. |
+| Q-004 | Snap 3D | Candidatos de extremo, vértice, cara/eje u otras referencias declaradas con tolerancias G0.1; no crea conectividad por sí solo. |
+| Q-005 | Geometría DEGRADED/INVALID | No entra en mediciones/picking de edición que exijan validez; se conserva diagnóstico. |
+| Q-006 | Índice obsoleto | Revisión/algoritmo no coincidente produce STALE y se descarta/reconstruye. |
+| Q-007 | Permutación de entrada | Mismo conjunto y orden de candidatos con el mismo snapshot y configuración. |
+| Q-008 | Undo/Redo | Índice anterior no se restaura ciegamente; se regenera o valida contra nueva revisión. |
+
+Los detalles de estructura BVH, heurística de partición, prioridades de empate y tolerancias siguen propuestas técnicas; deben justificarse con perfiles de consulta y corpus, sin añadir dependencias ni abstraer un kernel no aprobado.
