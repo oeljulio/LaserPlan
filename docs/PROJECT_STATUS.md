@@ -4397,3 +4397,13 @@ CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8
 - El usuario confirma que la aplicación funciona correctamente en el dispositivo.
 - **CI post-merge:** ejecución #214 (`51438967454`) sobre el commit de integración `642e8421c29f01a42791662963a8a5f962cc88c5`: **SUCCESS**. Job completo y todos sus pasos en verde, incluidas `:geometry:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` y publicación de artefactos.
 - **Artefactos post-merge:** APK `LaserPlan-debug`, ID `17708770107` (ZIP 14.447.991 bytes); informes geometry ID `17706913037` (ZIP 211.365 bytes).
+
+## Actualización de continuidad paramétrica — 2026-12-23
+
+- Se completó una primera especificación técnica del principio paramétrico transversal: [contrato de objetos BIM](BIM_PARAMETRIC_OBJECT_CONTRACT.md), [evolución del formato nativo](BIM_NATIVE_FORMAT_EVOLUTION.md) y [diseño paramétrico de BIM-3](BIM_3_PARAMETRIC_DESIGN.md).
+- Estos documentos son propuestas técnicas para revisión; desarrollan D1/D3/D7/D10/D11, pero no convierten sus detalles en decisiones aprobadas ni autorizan implementación.
+- El contrato preserva entidades nativas tipadas; separa parámetros fuente de derivados; define relaciones/restricciones diferenciadas; propone evaluación determinista, transacciones atómicas y ChangeSet de dependencias. D7 continúa separado para componentes personalizados sin código.
+- El formato nativo v1 y su lector se conservan. Se propone diseñar una evolución explícita y migración nativa v1 segura; «v2» no está decidida. No se reabre BIM-1 ni se habilita importar el formato legacy excluido por D3.
+- BIM-3 permanece NO INICIADA. El diseño se limita a muros verticales, huecos y espacios. Puertas de entrada: aprobar contratos paramétricos/persistencia, cerrar topología y geometría (L/T/cruz/oblicuas, perfiles, bandas Z, terminaciones y huecos) y corpus de aceptación.
+- No se ha modificado código ni se han ejecutado pruebas/Actions. Publicación exclusivamente documental con `[skip ci]`.
+
