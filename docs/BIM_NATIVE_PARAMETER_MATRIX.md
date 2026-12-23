@@ -203,3 +203,15 @@ La matriz identifica el valor geométrico canónico, pero no implica que la proc
 ## Addendum — diagnóstico vertical D5 y comparación numérica
 
 La auditoría del validador actual encontró que `SPACE_WALL_VERTICAL_MISMATCH` compara `wallBase != expectedBase` y `wallTop != expectedTop` mediante igualdad exacta de `Double`. El diagnóstico es no bloqueante conforme a D5, pero la tolerancia de coincidencia vertical no está definida. No trasladar esa comparación exacta al kernel como política definitiva: cerrar una tolerancia dimensional específica (o justificar igualdad exacta) con el contrato G0.1 y pruebas alrededor del umbral.
+
+## Addendum — comparación semántica vertical D5
+
+Propuesta para cerrar el warning sin inventar una tolerancia geométrica: comparar las cotas relativas al datum del nivel, no sumar la elevación global y comparar dos resultados Double:
+
+- Base del muro coincide con datum del espacio si y solo si `wall.baseOffsetMm == 0.0`.
+- Coronación coincide cuando, además, `wall.heightMm == spaceHeightMm`.
+- Emitir `SPACE_WALL_VERTICAL_MISMATCH` si `wall.baseOffsetMm != 0.0 || wall.heightMm != spaceHeightMm`.
+
+Esto expresa igualdad exacta de los parámetros fuente que definen los dos intervalos verticales en el mismo nivel; no es una tolerancia para overlay, coplanariedad o proximidad. Evita que una elevación global grande oculte un offset pequeño al sumar valores en Double. No modifica ni autoajusta geometría. Si el producto quisiera ignorar diferencias pequeñas, eso sería otra regla dimensional aprobable y necesitaría evidencia; no debe añadirse como epsilon implícito.
+
+Pruebas: mismo offset/altura a elevaciones Z distintas produce el mismo diagnóstico; offset no nulo siempre advierte; base alineada y altura igual no advierte; diferencia de altura advierte; no hay mutación ni rechazo del documento.
