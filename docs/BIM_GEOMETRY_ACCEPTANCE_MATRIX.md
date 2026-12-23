@@ -188,3 +188,23 @@ Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT
 - O-004/T-010 se limita a ventanas antiguas ya presentes en un documento válido o a fixtures de compatibilidad; no permite crear una ventana nueva con UNSET (el comando actual lo rechaza).
 - La lectura/round-trip debe conservar la entidad UNSET y su diagnóstico; no inventar alféizar ni corte.
 - Para cantidades, el cuerpo derivado del anfitrión que omite el corte queda DEGRADED para esa finalidad; no se usa como volumen físico completo. La vista diagnóstica puede mostrar el muro sin corte si lo identifica como incompleto.
+
+## Addendum — topología explícita, división y bandas límite
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| W-015 | T geométrica sin nodo compartido ni división del muro principal | No se crea conectividad ni unión; se diagnostica el cruce/solape desconectado. |
+| W-016 | T con muro principal dividido y nodo compartido | Tres segmentos conectados por IDs; perfiles unidos en las bandas Z comunes. |
+| W-017 | Cruz con ambos ejes divididos en nodo común | Cuatro brazos conectados; unión física única y procedencia por celdas exacta. |
+| W-018 | Dos componentes desconectados con solape XY/Z | No se fusionan topológicamente; conflicto y cantidad física agregada DEGRADED. |
+| T-013 | SplitWall con huecos antes/después del corte | Huecos completamente a un lado conservan ubicación física y se remapean a anfitrión/offset correcto. |
+| T-014 | SplitWall atraviesa un hueco | Rechazo atómico; no divide ni desplaza el hueco. |
+| T-015 | ReverseWall | Misma ubicación física de cada hueco; offset transformado y anfitrión conservado. |
+| T-016 | Undo/Redo split/reverse | IDs, nodos, anfitriones, offsets y geometría restaurados exactamente. |
+| Z-009 | Banda positiva menor de 1 mm | No se colapsa ni redondea; diagnóstico y estado no válido para cantidades según finalidad. |
+| Z-010 | Cotas críticas Double exactamente iguales | Una única frontera; sin banda de ancho cero. |
+| Z-011 | Cotas distintas sin punto interior representable | Diagnóstico numérico; no fabricar banda válida. |
+| SRC-008 | Celdas adyacentes con distintos conjuntos wallId | Se conserva separación semántica/procedencia; frontera no se publica como cara exterior física. |
+| SRC-009 | Hueco anfitrión solapado por otro muro | Solo se resta el anfitrión; la otra contribución permanece y se informa oclusión. |
+
+Estos casos materializan la propuesta de topología, bandas y procedencia de BIM_3_PARAMETRIC_DESIGN.md. No se consideran ejecutados ni aprobados hasta existir fixtures y oráculos.
