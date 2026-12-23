@@ -4347,3 +4347,9 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 El usuario confirmó que la aplicación se cerraba inmediatamente al tocar un campo de propiedades y abrir el teclado, antes de aplicar valores. La corrección elimina el `imePadding()` redundante de la raíz del editor y declara `windowSoftInputMode="adjustResize"` en `MainActivity`, manteniendo el `safeDrawingPadding()` existente como única gestión raíz de insets y el scroll vertical del panel. Se añadió test de configuración de ajuste de ventana. No se conoce aún la excepción exacta del dispositivo: la corrección debe aceptarse físicamente.
 
 CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`. El job completó tests, lint, `assembleDebug` y publicación. APK `LaserPlan-debug` artefacto `17690319805` (ZIP 14.447.292 bytes); informes de geometría `17692886043` (ZIP 210.648 bytes). PR #7 sigue abierta y `main` no se ha modificado. Pendiente instalar y probar la APK en el dispositivo, especialmente apertura del teclado en Longitud, Espesor y Altura Z, aplicación de valores y creación de muro por arrastre.
+
+
+### Evidencia materializada de CI #195
+
+- Informes JUnit geometry descargados e inspeccionados: 60 suites, 551 pruebas, 0 fallos, 0 errores y 0 omitidas. ZIP `LaserPlan-CI195-geometry-reports.zip`, SHA-256 `c697310ad69a7a1d15d31293cb61e2b4c1f3b7e1a2c6bbada717d024b77e7721`.
+- APK extraída del artefacto oficial `LaserPlan-debug`: 15.198.340 bytes; SHA-256 `37886a0a0f4df5630221d3e0033bc27b47a25de3a749eac8e39e830cd81d4522`. ZIP del artefacto: 14.447.292 bytes; SHA-256 `de0d1dfb5a9c91b5c3aa60b3c225ae2c0a457a3c8e65b6b3ccc2132b1c03d76f`.
