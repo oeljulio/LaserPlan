@@ -1,6 +1,5 @@
 package com.personal.laserplan.geometry.bim
 
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -205,13 +204,6 @@ object BimSnapEngine {
         if (!t.isFinite() || t < 0.0 || t > 1.0) return null
         val foot = BimPoint2(start.xMm + t * dx, start.yMm + t * dy)
         return foot.takeIf { it.distanceTo(point) > EPS }
-    }
-
-    private fun distanceToLine(point: BimPoint2, start: BimPoint2, end: BimPoint2): Double {
-        val length = start.distanceTo(end)
-        if (length <= EPS) return point.distanceTo(start)
-        return abs((end.xMm - start.xMm) * (start.yMm - point.yMm) -
-            (start.xMm - point.xMm) * (end.yMm - start.yMm)) / length
     }
 
     private fun segmentIntersection(
