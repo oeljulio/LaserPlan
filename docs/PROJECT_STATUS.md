@@ -4491,3 +4491,7 @@ Además de dividir muros para T/cruz, dos extremos con coordenadas iguales pero 
 ### Auditoría de upsert y preservación de huecos — 2026-12-23
 
 `BimCommandProcessor.PutWall` sustituye el muro completo por ID y no transforma offsets cuando se invierten start/end. La operación puede pasar validación y desplazar físicamente huecos. Se documentó la restricción propuesta: cambios de orientación/topología solo mediante ReverseWall/SplitWall/JoinNodes tipados; upsert existente no cambia extremos/nivel. Se añadieron T-028–T-033. No se modificó código.
+
+### Auditoría de solape de huecos — 2026-12-23
+
+`BimDocumentValidator` detecta `OPENINGS_OVERLAP` solo con intervalos longitudinales y no considera alféizar/altura. Esto puede rechazar huecos separados verticalmente. Se propone definir solape por intersección de área positiva en el plano local del muro; los UNSET heredados requieren tratamiento conservador. Casos O-014–O-019 añadidos. No se modificó código; decisión pendiente D4/BIM-3.
