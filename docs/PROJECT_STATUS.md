@@ -4420,3 +4420,12 @@ La lectura directa de `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`
 ### Roadmap de preparación BIM-3 — 2026-12-23
 
 Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptación y secuencia de implementación propuesta. Se amplía con `BIM_TRANSACTION_DERIVATION_CONTRACT.md` (publicación atómica semántica/geométrica), `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` (corpus de casos) y `BIM_NATIVE_FORMAT_REVIEW.md` (correcciones a la organización conceptual del formato). La fundación paramétrica nativa mínima y la evolución de persistencia deben ubicarse explícitamente en el roadmap antes de abrir una rama de código. BIM-3 continúa NO INICIADA. La revisión especializada Nemotron no se ha ejecutado y no se atribuye. Trabajo de esta actualización exclusivamente documental.
+
+### Revisión crítica de transacciones, persistencia y geometría — 2026-12-23
+
+- Auditoría del flujo actual: `BimCommandProcessor` prepara/valida un candidato semántico; `BimCommandHistory` y `BimDocumentSession` lo publican antes de cualquier kernel constructivo (que aún no existe). El `ChangeSet` actual solo incluye revisiones, comando directo/inverso e IDs directos. El guardado FIFO es asíncrono y persiste únicamente el snapshot semántico.
+- Publicado `BIM_TRANSACTION_DERIVATION_CONTRACT.md`: exige preparar candidato, evaluar derivaciones obligatorias, revalidar revisión y publicar un único agregado documento+derivaciones+historial. Separa atomicidad en memoria de guardado atómico en disco.
+- Publicado `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`: casos W/Z/O/S/T de muros, bandas, huecos, espacios, procedencia, transacciones y metamorfismos; mantiene niveles de evidencia G0.5. Es inventario requerido, no evidencia de pruebas ya ejecutadas.
+- Publicado `BIM_NATIVE_FORMAT_REVIEW.md`: corrige el esquema conceptual para evitar contenedores duplicados `relations`, `types` o `constraints` no aprobados. `laserplan-bim` v1 permanece intacto.
+- Corregida la matriz de parámetros y el diseño BIM-3 para respetar D4/D5 y G0.2: elevación de nivel no muta XY de nodos; huecos `UNSET` no producen corte 3D; espacios usan datum de nivel; perfil de muro centrado en eje ya está ratificado.
+- No se modificó código ni se ejecutaron Actions; commits documentales `[skip ci]`. BIM-3 sigue sin iniciar.
