@@ -4224,3 +4224,21 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Diseño técnico detallado: `docs/BIM_1_TECHNICAL_DESIGN.md`.
 - BIM-1 no incluye UI/sesión Android (BIM-2), kernel constructivo 3D (BIM-3) ni renderer 3D (BIM-4).
 - Criterio de cierre: revisión del diff y corpus/oráculos, pruebas JVM de geometría y app, lint, assembleDebug y artefactos; CI verde sobre el HEAD final de PR #4, merge y verificación post-merge. El run #148 verde sobre `9573313c` es evidencia histórica de ese SHA, no valida commits posteriores.
+
+
+### Evidencia CI BIM-1 — workflow #150 (2026-12-23)
+
+- Run: `51218943915`, conclusión `success`, commit probado
+  `93b250b74584dc1a15dff594444d8b446ab316e9`.
+- El job ejecutó `:geometry:test`, `:app:testDebugUnitTest`,
+  `:app:lintDebug` y `:app:assembleDebug`; Gradle informa
+  `BUILD SUCCESSFUL`. Los pasos de publicación de informes y APK también
+  terminaron correctamente.
+- Informe JUnit adjunto: 58 suites / 531 pruebas de geometría, 0 fallos,
+  0 errores y 0 omitidas. Incluye 5 pruebas de `BimNativeFileStoreTest`,
+  4 de `BimNativeCodecTest` y 4 de conformidad del corpus BIM-0 en BIM-1.
+- APK Debug: artefacto `LaserPlan-debug`, ID `17614408787`, 14.346.875 bytes.
+  Informe geometry: artefacto `17616235207`, 205.587 bytes.
+- Los commits documentales posteriores al SHA probado no cambian código.
+  Aun así, el cierre requiere una ejecución verde asociada al HEAD definitivo
+  de la PR, seguida de merge y CI post-merge.
