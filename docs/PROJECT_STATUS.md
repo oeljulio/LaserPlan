@@ -4433,3 +4433,7 @@ Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptació
 ### Ajuste de dependencias de fase — 2026-12-23
 
 La revisión determinó que exigir una migración de formato antes de BIM-3 sería prematuro: `BimNativeCodec` v1 ya persiste los parámetros fuente y relaciones de Level/Node/Wall/Opening/Space, y D11 exige geometría derivada reconstruible, no sólidos persistidos. BIM-3 puede conservar v1 si no introduce nuevos campos semánticos persistentes. La evolución del formato será obligatoria antes de añadir esos campos y, en cualquier caso, antes de D7/BIM-6. P3/D7 no bloquea BIM-3. La fundación paramétrica nativa se integra en BIM-3 sin crear un framework ni una fase artificial.
+
+### Cobertura de alcance D11 en BIM-3
+
+Se detectó que el diseño BIM-3 detallaba sólidos pero no explicitaba todas las entregas D11 de consultas espaciales. Se añadió contrato para índice espacial derivado, picking/snapping 3D deterministas y proyecciones, separado de renderer Filament y documentación. La matriz de aceptación incluye Q-001–Q-008. El diseño no decide aún la estructura BVH interna ni sus prioridades/tolerancias exactas.
