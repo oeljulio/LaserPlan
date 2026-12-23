@@ -110,3 +110,7 @@ La secuencia recomendada, los criterios de cierre P0–P3 y el corpus de pruebas
 ## Contratos de publicación, formato y geometría
 
 La auditoría del `BimCommandProcessor`/`BimCommandHistory`/`BimDocumentSession` y el contrato de publicación agregada están en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`. Las correcciones del esquema conceptual y el calendario condicional de migración se registran en `BIM_NATIVE_FORMAT_REVIEW.md`. El corpus requerido, incluidos picking/snapping/proyecciones de D11, está en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`.
+
+## Resolución posterior G0.1 — procedencia numérica
+
+La recomendación de mantener procedencia solo para futuras importaciones/BLE se ajusta al texto vinculante de `BIM_0_CLOSEOUT.md` §2.3: el valor decimal de origen, la resolución declarada y la procedencia se conservan cuando existan. La evolución nativa v1→v2 es prerrequisito P1 obligatorio para BIM-3. Los campos fuente nativos siguen siendo autoridad; el registro adicional contiene solo metadatos de origen tipados y no duplica el valor del modelo. Véase `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
