@@ -170,7 +170,7 @@ P2 incluye el contrato de salida de perfiles/regiones/celdas prismáticas/cuerpo
 
 ### Alcance G0.1 para BIM-3
 
-La ausencia de metadatos de procedencia por parámetro no bloquea BIM-3: el alcance se limita a entrada manual y el codec v1 conserva los valores Double. Debe probarse la preservación de valores enteros y décimas por editor, comandos, Undo/Redo y round-trip. Importación/BLE quedan fuera de BIM-3; su valor y resolución de origen deberán persistirse antes de introducir esas vías, con evolución de formato si v1 no basta.
+Nota histórica sustituida por la resolución final de G0.1: el valor decimal de origen y los metadatos declarados deben conservarse; schema v2/migración v1→v2 es P1 obligatorio antes de BIM-3. Véase `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
 
 ### Cierre adicional de P0 — matriz G0.4
 
@@ -203,7 +203,7 @@ Antes del kernel, cerrar el contrato de ReverseWall/SplitWall/JoinNodes/RehostOp
 
 ### P2 — solape de huecos en plano local
 
-Cerrar si la prohibición actual de solape horizontal es una restricción de producto o si el solape debe evaluarse como intersección de rectángulos longitudinal × vertical. La auditoría detectó que el validador ignora la cota vertical; casos O-014–O-019 están en la matriz. Decisión pendiente antes de BIM-3.
+Decisión cerrada: solape por intersección de área positiva en rectángulos locales offset×sill; contacto de borde permitido, UNSET conservado con degradación diagnóstica. Véase `BIM_3_CONTRACTS_RESOLVED.md` §5 y fixtures O-014–O-019.
 
 ### Investigación JTS y consultas espaciales
 
