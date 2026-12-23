@@ -162,3 +162,7 @@ Secuencia ajustada:
 ### Cobertura adicional de P2
 
 P2 incluye el contrato de salida de perfiles/regiones/celdas prismáticas/cuerpos derivados en `BIM_3_PARAMETRIC_DESIGN.md`, además del índice espacial, picking/snapping 3D y proyecciones. Los casos Q/P de `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` deben materializarse y ejecutarse; no basta con los tests de booleanas de muros.
+
+### Bloqueo adicional P0/P1 — procedencia numérica G0.1
+
+`BIM_NUMERIC_PROVENANCE_AUDIT.md` documenta la diferencia entre el contrato G0.1 y el modelo/codec actual. P0 no puede declararse completo hasta resolver qué metadatos de origen deben conservarse por parámetro y su ciclo de vida en edición/Undo/Redo. Si se decide persistirlos, P1 deja de ser opcional para BIM-3: habrá que versionar el formato y migrar v1 sin inventar procedencia histórica. Si se limita formalmente el alcance de captura para BIM-3, esa limitación requiere decisión explícita y debe preservar todo dato que la fuente suministre.
