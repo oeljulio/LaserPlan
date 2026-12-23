@@ -115,3 +115,7 @@ No existe migración automática desde `laserplan-plan` v1–v5: la exclusión d
 - compatibilidad de definiciones D7 entre documentos y biblioteca.
 
 No modificar el esquema v1 hasta que estos puntos estén resueltos, documentados y probados.
+
+## Aclaración de compatibilidad con D3
+
+La migración descrita aquí es exclusivamente una evolución entre versiones del formato nativo `laserplan-bim` (por ejemplo, v1 a una futura versión), no una cadena de migración desde el formato legacy `laserplan-plan`. La exclusión legacy de D3 permanece intacta. El codec actual v1 persiste las entidades y campos tipados existentes; no incluye aún metamodelo genérico, definiciones D7, tipos ni restricciones persistentes. La auditoría y recomendaciones están en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`.
