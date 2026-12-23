@@ -54,7 +54,6 @@ import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWall
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -133,9 +132,14 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                             val point = currentState.viewport.screenToModel(
                                 offset.x.toDouble(), offset.y.toDouble(), width, height
                             )
-                            val hitToleranceMm = (snapTolerancePx /
-                                currentState.viewport.scaleFor(width, height)).coerceIn(1.0, 1000.0)
-                            viewModel.onCanvasTap(point, null, hitToleranceMm)
+                            val scale = currentState.viewport.scaleFor(width, height)
+                            val hitToleranceMm = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
+                            val gridMm = when {
+                                scale * 100.0 < 12.0 -> 1000.0
+                                scale * 100.0 < 28.0 -> 500.0
+                                else -> 100.0
+                            }
+                            viewModel.onCanvasTap(point, null, hitToleranceMm, gridMm)
                         }
                     }
                     .pointerInput(state.activeTool, state.pendingWallStart) {
@@ -154,10 +158,14 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                                             size.width.toDouble(),
                                             size.height.toDouble()
                                         )
-                                        val tolerance = (snapTolerancePx /
-                                            currentState.viewport.scaleFor(size.width.toDouble(), size.height.toDouble()))
-                                            .coerceIn(1.0, 1000.0)
-                                        viewModel.updatePreviewPoint(preview, tolerance)
+                                        val scale = currentState.viewport.scaleFor(size.width.toDouble(), size.height.toDouble())
+                                        val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
+                                        val gridMm = when {
+                                            scale * 100.0 < 12.0 -> 1000.0
+                                            scale * 100.0 < 28.0 -> 500.0
+                                            else -> 100.0
+                                        }
+                                        viewModel.updatePreviewPoint(preview, tolerance, gridMm)
                                     } else {
                                         viewModel.updatePreviewPoint(null)
                                     }

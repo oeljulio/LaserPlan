@@ -131,14 +131,15 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     fun onCanvasTap(
         point: BimPoint2,
         nodeId: BimNodeId? = null,
-        hitToleranceMm: Double = 250.0
+        hitToleranceMm: Double = 250.0,
+        gridSizeMm: Double = state.gridSizeMm
     ) {
         if (state.storageError != null) return
         if (state.activeTool == BimEditorTool.SELECT) {
             selectWallAt(point, hitToleranceMm)
             return
         }
-        val resolved = resolveDrawingPoint(point, hitToleranceMm)
+        val resolved = resolveDrawingPoint(point, hitToleranceMm, gridSizeMm)
         val resolvedNodeId = resolved.candidate
             ?.takeIf { it.kind == BimSnapKind.NODE }
             ?.sourceIds?.singleOrNull()?.let(::BimNodeId) ?: nodeId
@@ -192,13 +193,17 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     /** Actualiza la previsualización temporal del extremo del muro en construcción. */
-    fun updatePreviewPoint(point: BimPoint2?, toleranceMm: Double = 250.0) {
+    fun updatePreviewPoint(
+        point: BimPoint2?,
+        toleranceMm: Double = 250.0,
+        gridSizeMm: Double = state.gridSizeMm
+    ) {
         if (state.activeTool != BimEditorTool.WALL || state.pendingWallStart == null) return
         if (point == null) {
             state = state.copy(previewPoint = null, snapCandidate = null)
             return
         }
-        val resolved = resolveDrawingPoint(point, toleranceMm)
+        val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
         val preview = applyDistanceInput(state.pendingWallStart, resolved.point)
         val marker = resolved.candidate.takeIf { preview == resolved.point }
         if (state.previewPoint != preview || state.snapCandidate != marker) {
@@ -221,7 +226,11 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
     fun setDistanceInput(value: String) { state = state.copy(distanceInputMm = value) }
 
-    private fun resolveDrawingPoint(point: BimPoint2, toleranceMm: Double): BimSnapResult {
+    private fun resolveDrawingPoint(
+        point: BimPoint2,
+        toleranceMm: Double,
+        gridSizeMm: Double
+    ): BimSnapResult {
         val enabled = buildSet {
             if (state.snapEnabled) addAll(setOf(
                 BimSnapKind.NODE, BimSnapKind.MIDPOINT, BimSnapKind.INTERSECTION,
@@ -236,7 +245,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                     enabledKinds = enabled,
                     referencePoint = state.pendingWallStart,
                     gridEnabled = state.gridSnapEnabled,
-                    gridMm = state.gridSizeMm,
+                    gridMm = gridSizeMm,
                     alignmentAnglesDeg = if (state.polarEnabled) {
                         (0..<(360.0 / state.polarStepDegrees).toInt()).map { it * state.polarStepDegrees }
                     } else emptyList()

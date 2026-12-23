@@ -2,7 +2,6 @@ package com.personal.laserplan.geometry.bim
 
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.sin
 
 /** Tipos de referencia disponibles al capturar puntos del documento BIM. */
@@ -214,7 +213,7 @@ object BimSnapEngine {
         val sx = d.xMm - c.xMm
         val sy = d.yMm - c.yMm
         val denominator = rx * sy - ry * sx
-        if (!denominator.isFinite() || abs(denominator) <= EPS) return null
+        if (!denominator.isFinite() || denominator == 0.0) return null
         val qpx = c.xMm - a.xMm
         val qpy = c.yMm - a.yMm
         val t = (qpx * sy - qpy * sx) / denominator
