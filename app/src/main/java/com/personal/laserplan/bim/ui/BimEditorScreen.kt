@@ -332,7 +332,7 @@ private fun WallPropertiesPanel(
                     if (lengthValue != null && thicknessValue != null && heightValue != null) {
                         viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue)
                     } else {
-                        viewModel.selectWall(wall.id)
+                        viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
