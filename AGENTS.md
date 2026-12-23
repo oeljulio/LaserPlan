@@ -1931,3 +1931,12 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 - Corrección en PR #7: el test activa primero la herramienta Muro, simula el primer toque con `down/up`, arrastra el segundo extremo usando `delayMillis` y separa limpieza e introducción de texto en llamadas distintas.
 - Commit de corrección: `d3f20120efe378c888b5a8c877b80eb4fe208957`.
 - Estado: nueva CI disparada por el commit pendiente; no hay APK válida de esta revisión hasta CI verde. PR #7 sigue abierta y `main` no se modifica.
+
+
+## CI #192 — estabilización de selectores de propiedades (2026-12-23)
+
+- Run `51393763482` compiló correctamente y ejecutó 440 tests; falló únicamente `BimEditorScreenTest.wallPropertiesRemainEditableAndApplyThroughTheBimDocument`, en la línea 96.
+- Causa: la prueba borraba el texto `2000.0` y volvía a localizar el campo por ese valor ya eliminado. No demuestra un fallo de la mutación BIM.
+- Corrección: tags semánticos estables `wall-length-field`, `wall-thickness-field` y `wall-height-field` en los tres `OutlinedTextField`; la prueba localiza por tag y ya no depende del valor transitorio.
+- Commits de corrección: `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`.
+- CI del nuevo HEAD pendiente. No hay APK validada de run #192; PR #7 abierta y `main` intacta.
