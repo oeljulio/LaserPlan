@@ -106,3 +106,7 @@ Esta revisión es una recomendación técnica derivada del código actual. No mo
 ## Roadmap y puertas de aceptación
 
 La secuencia recomendada, los criterios de cierre P0–P3 y el corpus de pruebas están en `BIM_PARAMETRIC_ROADMAP.md`. La matriz de parámetros nativos se encuentra en `BIM_NATIVE_PARAMETER_MATRIX.md`; la frontera D7 en `BIM_D7_NATIVE_INTEGRATION.md`.
+
+## Contratos de publicación, formato y geometría
+
+La auditoría del `BimCommandProcessor`/`BimCommandHistory`/`BimDocumentSession` y el contrato de publicación agregada están en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`. Las correcciones del esquema conceptual y el calendario condicional de migración se registran en `BIM_NATIVE_FORMAT_REVIEW.md`. El corpus requerido, incluidos picking/snapping/proyecciones de D11, está en `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`.
