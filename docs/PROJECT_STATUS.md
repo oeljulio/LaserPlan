@@ -1,5 +1,21 @@
 # LaserPlan — PROJECT STATUS
 
+## Estado BIM vigente — 2026-12-23
+
+- `main` está en `9a6a771db84e85850b4f65c859566fd5cbd1f069`; BIM-0 y BIM-1
+  están cerradas. BIM-1 se integró mediante PR #4 y squash
+  `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.
+- BIM-2 se está implementando en `bim/2-document-session-editor`.
+  Último commit de esta rama al registrar el estado:
+  `efc8d4475df680ca407aed95e4bff28ca22cf4e5`. La PR/CI de BIM-2 aún no
+  se consideran verificadas. No se ha modificado `main`.
+- Alcance actual: sesión nativa offline, edición de muros con comandos BIM,
+  selección, propiedades, Undo/Redo, cámara desacoplada, proyección por
+  revisión y guardado FIFO con `BimNativeFileStore`. Los límites de topología
+  y las exclusiones se describen en `docs/BIM_2_TECHNICAL_DESIGN.md`.
+- No hay cambios de Gradle, dependencias ni módulos. No se declara BIM-2
+  cerrada ni se atribuye aceptación física del dispositivo.
+
 ## Cierre BIM-0 — 2026-12-23
 
 - **BIM-0 cerrada** como fase de contratos técnicos, diseño y evidencia
@@ -10,7 +26,7 @@
   495 tests, 0 fallos, 0 errores, 0 omitidos (48 BIM-0). APK ID
   `17610557160`; SHA-256 del APK extraído
   `64500ea634c28d447a43fbb01278b4bea4a89dcb1c3fd2cf981f8198fde04994`.
-  CI de push posterior al merge #140 / run `51208734388`: en ejecución al registrar este snapshot; su resultado debe comprobarse antes de dar por finalizada la verificación de `main`.
+  CI de push posterior al merge #140 / run `51208734388`: SUCCESS sobre el commit `9a75f35`.
 - **Evidencia previa verificada:** CI #112 / run `51165476289`, sobre el
   harness anterior, terminó SUCCESS; su artefacto de informes
   `G0.1-geometry-test-reports` ID `17593481174` contiene 489 tests
@@ -23,12 +39,15 @@
   contribución/regiones, estados de derivación y publicación transaccional
   definidos en el documento de cierre. Los nuevos ensayos de PR #3 son
   test-only, no código de producción.
-- **Kernel BIM productivo:** aún no implementado ni validado. La app actual
-  tampoco es todavía una aplicación BIM completa; PR #2 aportó una primera
-  rebanada de editor de muros, no espacios/huecos/3D/parametría.
-- **Siguiente fase:** BIM-1 (núcleo de documento, formato nativo, validadores,
-  comandos/transacciones y persistencia); BIM-2 (editor 2D sobre el mismo
-  modelo); BIM-3 (implementación y conformidad geométrica productiva).
+- **BIM-1 CERRADA:** el núcleo documental y formato nativo están integrados;
+  ver el cierre BIM-1 al final de este documento. No equivale al kernel
+  constructivo 3D productivo de BIM-3.
+- **BIM-2 EN DESARROLLO:** rama `bim/2-document-session-editor`; integra
+  sesión, proyección y editor de planta sobre `BimDocument`. El alcance,
+  contratos y límites se documentan en `docs/BIM_2_TECHNICAL_DESIGN.md`.
+  La implementación actual aún requiere CI y revisión antes de cualquier cierre.
+- **Siguiente fase después de BIM-2:** BIM-3 (geometría constructiva productiva
+  y conformidad geométrica); Filament se evalúa en BIM-4.
 
 ## Estado actual
 - **Rama oficial y sincronización:** `main` contiene la especificación

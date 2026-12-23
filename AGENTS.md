@@ -19,14 +19,22 @@ Funciones previstas:
 - **BIM-0 CERRADA**: contratos G0.1–G0.6, diseño y evidencia experimental
   integrados en `main` por PR #3, squash
   `9a75f35ee7cd75bc1ee12dc165e82ef4c9e59a82`. Ver
-  `docs/BIM_0_CLOSEOUT.md` y `docs/PROJECT_STATUS.md`.
-- El cierre BIM-0 es test-only/documental: **no significa que el kernel BIM
-  productivo ni la aplicación BIM completa estén implementados o conformes**.
-  No usar fixtures/harness como sustituto de pruebas del kernel real.
-- Siguiente secuencia: BIM-1 (núcleo espacial y formato nativo), BIM-2
-  (sesión/editor 2D sobre el modelo único), BIM-3 (geometría constructiva
-  productiva y demostración de conformidad contra el corpus). Filament se
-  evalúa en BIM-4, no bloquea el cierre BIM-0.
+  `docs/BIM_0_CLOSEOUT.md`.
+- **BIM-1 CERRADA**: núcleo espacial JVM, comandos/transacciones, ChangeSet,
+  Undo/Redo, proyección 2D y formato nativo integrados por PR #4, squash
+  `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. CI #152 validó el HEAD final
+  de la PR (531 pruebas, lint y assembleDebug); no se encontró CI post-merge.
+  Ver `docs/BIM_1_TECHNICAL_DESIGN.md`.
+- **BIM-2 EN DESARROLLO**: sesión documental y editor 2D sobre el documento
+  único. Rama `bim/2-document-session-editor`; diseño y límites en
+  `docs/BIM_2_TECHNICAL_DESIGN.md`. El estado de CI/PR debe comprobarse
+  antes de declarar cualquier resultado verificado.
+- BIM-0 es test-only/documental; no certifica el kernel constructivo 3D.
+  BIM-1 no implementa sólidos constructivos. BIM-2 no debe crear un segundo
+  modelo 2D editable ni sincronizarlo con el modelo BIM.
+- Secuencia siguiente: BIM-3 (geometría constructiva productiva y conformidad
+  contra el corpus); BIM-4 (renderer Filament). No añadir módulos/dependencias
+  ni modificar Gradle sin justificación técnica y autorización.
 
 ## Tecnología
 - Kotlin y Jetpack Compose.
@@ -1842,7 +1850,7 @@ compatible con AGP y Compose Compiler.
 - AGENTS.md: arquitectura, restricciones, decisiones permanentes y estándar KDoc para código BIM nuevo.
 - docs/PROJECT_STATUS.md: estado real, tareas y verificaciones.
 - docs/BIM_ARCHITECTURE_V1.md: arquitectura BIM v1.11 (D1–D11 aprobadas en su alcance arquitectónico, D11 el 22/12/2026; contratos y detalles técnicos no definidos de D3/D4/D5/D6/D10/D11 pendientes de validación y desarrollo por fases; la aprobación no autoriza implementación/código/dependencias/Gradle; KDoc obligatorio en código Kotlin BIM nuevo; D12 resuelta documentalmente; deuda KDoc heredada como tarea técnica independiente no bloqueante; sin implementar).
-Actualizar ambos cuando corresponda.
+Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DESIGN.md` durante BIM-2.
 
 
 ## Cierre BIM-0 — baseline técnico (2026-12-23)
@@ -1885,4 +1893,4 @@ Actualizar ambos cuando corresponda.
 - **Límites:** BIM-1 no incluye sesión/UI Android (BIM-2), geometría
   constructiva 3D productiva (BIM-3), ni renderer 3D (BIM-4). El éxito CI
   tampoco acredita aceptación física en dispositivo.
-- Siguiente fase: BIM-2, pendiente de planificación/autorización específica.
+- BIM-2 está en desarrollo; consultar `docs/BIM_2_TECHNICAL_DESIGN.md` y `docs/PROJECT_STATUS.md` para su estado y verificación.
