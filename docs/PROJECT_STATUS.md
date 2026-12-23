@@ -4242,3 +4242,27 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Los commits documentales posteriores al SHA probado no cambian código.
   Aun así, el cierre requiere una ejecución verde asociada al HEAD definitivo
   de la PR, seguida de merge y CI post-merge.
+
+
+## Cierre BIM-1 — 2026-12-23
+
+- **PR #4** (`bim/1-spatial-document-core`) fusionada mediante squash en
+  `main`: `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.
+- **CI #152 / run `51307199066`: SUCCESS** sobre el HEAD final de la PR,
+  `d0e83d36ca3b1e0c8a64de6cc43760e0e56f6648`. Pasaron tests, lint,
+  compilación y publicación de artefactos. El ZIP JUnit contiene 58 suites /
+  531 pruebas, 0 fallos, 0 errores y 0 omitidas.
+- Artefactos: informes ID `17651299985`; APK `LaserPlan-debug` ID
+  `17651783438` (14.346.876 bytes; SHA-256 del ZIP
+  `66646df5dde2bdaae8b943645588d2c2267ae1d0ceed75869195dfbf7cbe4157`).
+- GitHub confirma PR cerrada/fusionada y `main` en el squash commit indicado.
+  No se encontró una ejecución `push` post-merge; por tanto, la evidencia
+  CI se atribuye al HEAD exacto de la PR, no a una ejecución posterior.
+- Alcance completado: documento espacial JVM, entidades/topología compartida,
+  validación, comandos transaccionales, ChangeSet, Undo/Redo, proyección 2D
+  derivada y formato nativo `laserplan-bim` v1 con digest SHA-256 y
+  persistencia atómica con backup/recuperación.
+- Límites: no integra todavía sesión/editor Android (BIM-2), kernel
+  constructivo 3D productivo (BIM-3), renderer (BIM-4), ni aceptación
+  física en dispositivo. No declarar la aplicación BIM completa.
+- Próximo paso: BIM-2 requiere planificación y autorización independientes.

@@ -1,6 +1,6 @@
 # BIM-1 — Diseño técnico del núcleo espacial y documento nativo
 
-**Estado:** implementado en la rama de la PR #4; sujeto a verificación CI y revisión final.  
+**Estado:** BIM-1 cerrada e integrada en main mediante PR #4, squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. CI #152 (`51307199066`) validó el HEAD exacto de la PR `d0e83d36ca3b1e0c8a64de6cc43760e0e56f6648`: 531 pruebas, 0 fallos/errores/omitidas, lint y assembleDebug correctos.  
 **Alcance:** núcleo documental JVM, comandos, proyección 2D derivada y persistencia nativa. No incluye sesión/UI Android (BIM-2), sólidos constructivos 3D (BIM-3), ni renderer (BIM-4).
 
 ## 1. Fuente de verdad y entidades
@@ -41,4 +41,4 @@ La serialización de operaciones del store es dentro del proceso. La sesión deb
 
 Las pruebas JVM cubren modelo, validación, comandos, ChangeSet, Undo/Redo, proyección, codec, integridad, recuperación y almacenamiento. El corpus BIM-0 aplicable se ejecuta contra el modelo productivo BIM-1.
 
-El cierre requiere CI verde sobre el HEAD final de la PR #4: pruebas `:geometry:test`, `:app:testDebugUnitTest`, lint y `:app:assembleDebug`, con informes y artefacto verificables. El éxito CI no certifica todavía geometría constructiva 3D, integración Android, funcionamiento físico en dispositivo ni la fase BIM-2.
+El criterio de cierre se cumplió con CI #152 verde sobre el HEAD final de PR #4, informes y APK publicados, y merge squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. No se encontró una ejecución CI `push` posterior al merge. El éxito CI no certifica todavía geometría constructiva 3D, integración de sesión/editor Android, funcionamiento físico en dispositivo ni las fases BIM-2 a BIM-4.

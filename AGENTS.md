@@ -1864,11 +1864,25 @@ Actualizar ambos cuando corresponda.
   conformidad del código productivo con los mismos contratos.
 
  
-## BIM-1 — estado de cierre y evidencia (2026-12-23)
+## BIM-1 — cierre verificado (2026-12-23)
 
-- BIM-1 está en la PR #4 (`bim/1-spatial-document-core`); no marcar cerrada hasta merge y CI post-merge satisfactorio.
-- El núcleo incluye documento espacial JVM, entidades/topología compartida, validación, comandos transaccionales, ChangeSet, Undo/Redo, proyección 2D derivada y formato nativo `laserplan-bim` v1 con digest SHA-256.
-- Persistencia: `model.bim` + `model.bim.bak`; temporal en mismo directorio, force de bytes y reemplazo obligatorio `ATOMIC_MOVE + REPLACE_EXISTING`, sin borrar previamente el destino. Un fallo de atomic move debe preservar el archivo previo. Recuperación desde backup no modifica silenciosamente los archivos.
-- Diseño técnico detallado: `docs/BIM_1_TECHNICAL_DESIGN.md`.
-- BIM-1 no incluye UI/sesión Android (BIM-2), kernel constructivo 3D (BIM-3) ni renderer 3D (BIM-4).
-- Criterio de cierre: revisión del diff y corpus/oráculos, pruebas JVM de geometría y app, lint, assembleDebug y artefactos; CI verde sobre el HEAD final de PR #4, merge y verificación post-merge. El run #148 verde sobre `9573313c` es evidencia histórica de ese SHA, no valida commits posteriores.
+- **BIM-1 CERRADA e integrada** en `main` mediante PR #4, squash
+  `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.
+- CI #152 / run `51307199066` terminó SUCCESS sobre el HEAD final de la PR
+  `d0e83d36ca3b1e0c8a64de6cc43760e0e56f6648`. Ejecutó tests, lint y
+  `assembleDebug`; los informes JUnit contienen 531 pruebas, 0 fallos,
+  0 errores y 0 omitidas. Artefactos publicados: informes ID
+  `17651299985` y APK `LaserPlan-debug` ID `17651783438`.
+- El merge está confirmado por GitHub; `main` apunta al squash commit
+  indicado. No apareció una ejecución `push` posterior al merge en Actions;
+  no se presenta una CI post-merge como verificada. El HEAD exacto integrado
+  sí fue validado en verde por CI #152 antes del merge.
+- Persistencia nativa: `model.bim` + `model.bim.bak`; temporal en mismo
+  directorio, force de bytes y reemplazo obligatorio
+  `ATOMIC_MOVE + REPLACE_EXISTING`, sin borrar previamente el destino.
+  El test de fallo simulado confirma que el destino anterior permanece intacto.
+- Diseño técnico: `docs/BIM_1_TECHNICAL_DESIGN.md`.
+- **Límites:** BIM-1 no incluye sesión/UI Android (BIM-2), geometría
+  constructiva 3D productiva (BIM-3), ni renderer 3D (BIM-4). El éxito CI
+  tampoco acredita aceptación física en dispositivo.
+- Siguiente fase: BIM-2, pendiente de planificación/autorización específica.

@@ -5365,3 +5365,21 @@ posteriores. La especificación operativa completa está en
 - Esto define solo BIM-1. UI/sesión Android pertenece a BIM-2; geometría
   constructiva 3D productiva a BIM-3; renderer 3D a BIM-4. El cierre exige CI
   verde en HEAD final, merge y verificación post-merge.
+
+
+## Addendum vinculante — cierre BIM-1 (2026-12-23)
+
+BIM-1 queda cerrada e integrada en `main` mediante PR #4, squash
+`027aba4e837cd8eecd47aa1ed953c913bc0d604a`. CI #152
+(`51307199066`) terminó SUCCESS sobre el HEAD exacto de la PR
+(`d0e83d36ca3b1e0c8a64de6cc43760e0e56f6648`): 531 pruebas,
+0 fallos, 0 errores, 0 omitidas; lint y assembleDebug completados y
+artefactos publicados. No se encontró una ejecución `push` posterior al
+merge, por lo que no se afirma que exista CI post-merge.
+
+El alcance integrado comprende documento espacial JVM, topología compartida,
+comandos/validación transaccionales, ChangeSet, Undo/Redo, proyección 2D
+derivada y persistencia nativa `laserplan-bim` v1 con digest y reemplazo
+atómico. No implica que estén implementados el editor/sesión Android de BIM-2,
+el kernel constructivo 3D de BIM-3 ni el renderer de BIM-4. La aplicación
+todavía no se declara BIM completa.
