@@ -358,3 +358,25 @@ La inspección de `BimDocumentValidator` muestra que `OPENINGS_OVERLAP` compara 
 - Si se decide mantener la regla actual más restrictiva (sin solape horizontal alguno), debe aprobarse explícitamente como restricción de producto y documentarse; no presentarla como intersección geométrica real.
 
 La decisión afecta al validador semántico y al kernel, por lo que debe cerrarse antes de BIM-3.
+
+## Addendum — contraste técnico con JTS 1.20.0 (documentación oficial)
+
+Investigación de la API oficial de la versión ya fijada por D11:
+
+- `OverlayNGRobust` intenta primero precisión flotante, después estrategias de snapping con tolerancia automática creciente y finalmente snap-rounding con escala automática; si agota las estrategias, propaga la excepción topológica. Por tanto, "robust" no significa que preserve automáticamente todos los rasgos de 1 mm del producto: cada resultado debe contrastarse con el corpus y medirse frente a la entrada. No tratar su tolerancia automática como tolerancia de producto.
+- `OverlayNG` admite un `PrecisionModel` explícito; cualquier rejilla fija puede redondear coordenadas, por lo que su uso debe permanecer condicionado a evidencia G0.1/G0.5 y a la escala de la operación.
+- `Polygonizer` requiere linework correctamente noded y expone dangles, cut edges e invalid ring lines. Si se usa para la partición de procedencia, esos resultados deben inspeccionarse y convertirse en diagnósticos; no aceptar silenciosamente una colección parcial de polígonos.
+- `STRtree` es un índice R-tree 2D, query-only después de construido. Puede ayudar a consultas planimétricas por banda, pero no satisface por sí solo el BVH 3D exigido por D11. BIM-3 necesita un índice espacial con bounds XYZ (propuesta: BVH propio Kotlin/JVM sobre caras/celdas analíticas), o una composición explícita de índice XY + filtro Z cuya corrección se demuestre.
+
+Consecuencia recomendada:
+1. Mantener `OverlayNGRobust` como candidato de operación 2D encapsulada, no como garantía contractual.
+2. Comparar OverlayNG flotante, OverlayNGRobust y precisión fija solo en fixtures que midan desviación, slivers, conectividad y rasgos de 1 mm.
+3. Si Polygonizer participa en el arreglo de contribuyentes, exigir noding completo y cero errores no explicados; contrastar cada cara con un oráculo independiente.
+4. No usar STRtree 2D como sustituto nominal de BVH 3D.
+
+Fuentes oficiales:
+- [JTS 1.20.0 OverlayNGRobust](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/OverlayNGRobust.html)
+- [JTS 1.20.0 OverlayNG](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/OverlayNG.html)
+- [JTS 1.20.0 Polygonizer](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/polygonize/Polygonizer.html)
+- [JTS 1.20.0 STRtree](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/index/strtree/STRtree.html)
+- [JTS 1.20.0 UnaryUnionNG](https://locationtech.github.io/jts/javadoc/org/locationtech/jts/operation/overlayng/UnaryUnionNG.html)
