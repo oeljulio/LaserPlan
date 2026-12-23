@@ -736,7 +736,7 @@
           450,
           0,
           550,
-          1000
+          500
         ]
       },
       "expected": {
@@ -896,7 +896,6 @@
       "expected": {
         "accepted": [
           "4:A",
-          "5:B",
           "5:B"
         ],
         "rejected": [
@@ -905,7 +904,10 @@
         ],
         "sameRevisionSameDigest": "IDEMPOTENT",
         "sameRevisionDifferentDigest": "CONFLICT",
-        "diskRevisionNeverDecreases": true
+        "diskRevisionNeverDecreases": true,
+        "idempotent": [
+          "5:B"
+        ]
       },
       "oracle": "monotonic revision and digest state machine"
     }
