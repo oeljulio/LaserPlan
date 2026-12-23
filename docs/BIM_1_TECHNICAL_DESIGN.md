@@ -65,3 +65,6 @@ BIM-1 permanece cerrada y sus contratos/implementación actuales se conservan. L
 
 La evolución se especifica en `BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `BIM_NATIVE_FORMAT_EVOLUTION.md`. No se propone sustituir las clases tipadas por un diccionario genérico. El codec `laserplan-bim` v1 permanece válido para el alcance BIM-1; no debe alterarse hasta aprobar una migración nativa explícita y sus pruebas. Esta ampliación no reabre ni invalida el cierre BIM-1.
 
+## Addendum paramétrico posterior al cierre (2026-12-23)
+
+BIM-1 permanece cerrada. La auditoría posterior confirma que el modelo implementado conserva entidades nativas tipadas y relaciones explícitas, pero no incorpora el evaluador paramétrico transversal ni el ChangeSet de dependencias descrito en los nuevos contratos. La matriz y la evolución propuesta se documentan en `BIM_NATIVE_PARAMETER_MATRIX.md`, `BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `BIM_PARAMETRIC_ROADMAP.md`. Su evolución se planificará como trabajo posterior compatible; no reabre BIM-1 ni altera el formato v1 existente.
