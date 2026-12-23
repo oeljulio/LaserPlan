@@ -181,3 +181,10 @@ Estos casos prueban la política propuesta en `BIM_3_PARAMETRIC_DESIGN.md`; requ
 ## Addendum — separar estado de cálculo y calidad G0.4
 
 Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED) y calidad geométrica del resultado CURRENT (VALID/DEGRADED/INVALID). Un estado de ciclo de vida no se interpreta como calidad. La matriz O-004/O-013 y T-009–T-012 se ejecutará conforme a esta distinción.
+
+
+## Addendum — compatibilidad WINDOW/UNSET según D4
+
+- O-004/T-010 se limita a ventanas antiguas ya presentes en un documento válido o a fixtures de compatibilidad; no permite crear una ventana nueva con UNSET (el comando actual lo rechaza).
+- La lectura/round-trip debe conservar la entidad UNSET y su diagnóstico; no inventar alféizar ni corte.
+- Para cantidades, el cuerpo derivado del anfitrión que omite el corte queda DEGRADED para esa finalidad; no se usa como volumen físico completo. La vista diagnóstica puede mostrar el muro sin corte si lo identifica como incompleto.
