@@ -14,37 +14,19 @@ Funciones previstas:
 - Modelo BIM espacial 3D único como fuente de verdad, con vistas 2D y 3D editables sobre el mismo modelo (el entorno 3D se deriva del modelo geométrico compartido).
 - Hardware láser BLE propio como evolución futura.
 
-## Estado de fase BIM (2026-12-23)
+## Estado vigente del proyecto BIM (2026-12-23)
 
-- **BIM-0 CERRADA**: contratos G0.1–G0.6, diseño y evidencia experimental
-  integrados en `main` por PR #3, squash
-  `9a75f35ee7cd75bc1ee12dc165e82ef4c9e59a82`. Ver
-  `docs/BIM_0_CLOSEOUT.md`.
-- **BIM-1 CERRADA**: núcleo espacial JVM, comandos/transacciones, ChangeSet,
-  Undo/Redo, proyección 2D y formato nativo integrados por PR #4, squash
-  `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. CI #152 validó el HEAD final
-  de la PR (531 pruebas, lint y assembleDebug); no se encontró CI post-merge.
-  Ver `docs/BIM_1_TECHNICAL_DESIGN.md`.
-- **BIM-2 IMPLEMENTACIÓN CERRADA**: sesión documental y editor 2D sobre el
-  documento único integrados por PR #5, squash
-  `3a252855421948c1627443d351e862b044913016`. CI de PR #5 SUCCESS
-  (`51353472762`) sobre el HEAD final; 536 pruebas de geometría, lint,
-  unit tests Android y APK. Evidencia: `docs/BIM_2_CLOSEOUT.md`.
-  La aceptación física del APK en dispositivo real sigue pendiente.
-- BIM-0 es test-only/documental; no certifica el kernel constructivo 3D.
-  BIM-1 no implementa sólidos constructivos. BIM-2 no debe crear un segundo
-  modelo 2D editable ni sincronizarlo con el modelo BIM.
-- **BIM-2.1 CERRADA (implementación e integración)**: PR #6 fusionada por squash
-  en `main`, commit `7a0f3cff18bf666dad40e257fe7f202761c86c56`. Incluye Snap BIM
-  (nodos, extremos, vértices, puntos medios, centros, cuadrantes, puntos de
-  dibujo, intersecciones en planta, perpendicular, paralela y extensión), Orto,
-  Polar, rejilla adaptativa y longitud dinámica. CI PR #6 `51379201204` SUCCESS;
-  CI post-merge `51380765893` SUCCESS sobre el commit integrado. 551 pruebas
-  geométricas, sin fallos. Aceptación física de esta APK pendiente. Evidencia:
-  `docs/BIM_2_1_CLOSEOUT.md`.
-- Secuencia prevista tras BIM-2.1: BIM-2.2 (edición geométrica avanzada y
-  cotas asociativas), BIM-3 (kernel constructivo 3D), BIM-4 (renderer Filament).
-  No añadir módulos/dependencias ni modificar Gradle sin justificación técnica.
+- **BIM-0 CERRADA:** contratos G0.1–G0.6 y evidencia experimental test-only. No implementó el kernel productivo.
+- **BIM-1 CERRADA:** documento espacial JVM, entidades/topología, comandos transaccionales, ChangeSet, Undo/Redo, proyección de planta y persistencia nativa.
+- **BIM-2 CERRADA:** sesión documental Android y editor de planta sobre el documento BIM único.
+- **BIM-2.1 CERRADA:** Snap, Orto, Polar, rejilla y precisión; corrección móvil integrada por PR #7.
+- **PR #7 integrada en main:** squash `642e8421c29f01a42791662963a8a5f962cc88c5`. CI post-merge #214 (`51438967454`) SUCCESS sobre ese SHA. El usuario confirmó que la aplicación funciona correctamente en el dispositivo.
+- **BIM-3 NO INICIADA:** kernel constructivo 3D productivo para muros verticales, huecos y espacios. Antes de código deben cerrarse sus contratos técnicos concretos conforme a D11 y BIM-0.
+- **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
+- **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
+- No es requisito terminar todas las herramientas 2D antes de BIM-3. Sí son requisito sus contratos geométricos/topológicos, especialmente encuentros L/T/cruz/oblicuos, perfiles, bandas Z y huecos. BIM-2.2 no debe convertirse automáticamente en una puerta de bloqueo para BIM-3.
+- BIM-0/1/2/2.1 no certifican sólidos constructivos 3D ni una plataforma BIM completa. La aceptación física del usuario corresponde a la APK de la corrección móvil integrada.
+- D1–D11 están aprobadas en su alcance arquitectónico; D12 está resuelta documentalmente. Los detalles técnicos pendientes se validan por fase. La aprobación arquitectónica no autoriza automáticamente código, módulos, dependencias o Gradle.
 
 ## Tecnología
 - Kotlin y Jetpack Compose.
