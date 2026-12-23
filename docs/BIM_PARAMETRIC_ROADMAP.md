@@ -112,13 +112,13 @@ Criterios de cierre:
 
 ## 4. Secuencia de implementación propuesta, después de aprobación
 
-1. **Fundación paramétrica nativa mínima:** descriptores tipados/adaptadores, índice inverso reconstruible, invalidación y ChangeSet ampliado. Sin DSL universal ni solver.
-2. **Persistencia nativa evolucionada:** nuevo esquema/codec versionado y conversión explícita desde v1.
-3. **Kernel constructivo BIM-3:** perfiles, uniones, bandas Z, huecos, espacios y geometría derivada sobre el modelo paramétrico.
-4. **D7/BIM-6:** definición visual, tipos, instancias, composición, AST y biblioteca offline, independiente de la fase BIM-3.
-5. **BIM-4:** renderer/edición 3D sobre geometría BIM-3, según su alcance.
+1. **BIM-3 — fundación nativa y kernel constructivo juntos:** evaluación específica de categoría, índice inverso, invalidación, ChangeSet ampliado y geometría de muros/huecos/espacios. Sin DSL universal ni solver.
+2. **Persistencia nativa evolucionada (condicional):** solo antes de añadir campos semánticos que v1 no pueda representar; obligatoria para definiciones/instancias D7 en BIM-6, no por el mero cálculo de sólidos BIM-3.
+3. **BIM-4:** renderer/edición 3D sobre geometría BIM-3, según su alcance.
+4. **BIM-5:** losas/suelos, pilares, cubiertas y escaleras paramétricas conforme D11.
+5. **BIM-6:** definición visual, tipos cuando correspondan, instancias, composición, AST y biblioteca offline D7.
 
-La ubicación exacta de la fundación paramétrica y la persistencia en el roadmap (incremento preparatorio o primera entrega BIM-3) debe resolverse antes de crear ramas o tocar código. No reabrir BIM-1 como fase; se trata de evolución compatible del núcleo.
+No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 consume el modelo tipado existente y mantiene el codec v1 si no necesita nuevos datos persistentes.
 
 ## 5. Gobierno, verificación y publicación
 
@@ -147,3 +147,14 @@ Hasta cumplir las puertas BIM-3, solo especificación, auditoría y revisión do
 ## Revisión de dependencias de publicación y corpus
 
 P0 debe cerrar el pipeline de publicación agregado descrito en `BIM_TRANSACTION_DERIVATION_CONTRACT.md`, no solo los campos del ChangeSet. P2 debe convertir la matriz `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` en fixtures con niveles de evidencia G0.5. El perfil centrado en eje y los límites de espacio simples son contratos ya ratificados en BIM-0/D11; no deben reabrirse como decisiones pendientes.
+
+## Secuencia revisada para evitar trabajo prematuro
+
+La fundación nativa (descriptores específicos, dependencias, invalidación y ChangeSet) no debe convertirse en un framework genérico ni en una fase separada artificial: se integra en BIM-3 donde la necesite el kernel, sobre los parámetros tipados existentes. La evolución del formato es condicional: BIM-3 mantiene v1 si no añade parámetros semánticos persistentes; D7/BIM-6 deberá resolver el esquema de definiciones/instancias y la migración correspondiente. P3 es independiente de BIM-3 y prepara BIM-6.
+
+Secuencia ajustada:
+1. Cerrar P0 + contratos geométricos P2 + publicación transaccional.
+2. Implementar BIM-3 sobre el modelo nativo actual y `laserplan-bim` v1, si no se requieren nuevos campos persistentes.
+3. Diseñar y aprobar la evolución de formato antes de introducir el primer dato semántico nuevo que la necesite; obligatoria para D7/BIM-6.
+4. Preparar e implementar D7/BIM-6 conforme a P3 y su esquema versionado.
+5. Mantener BIM-4/BIM-5 conforme a dependencias aprobadas, sin absorber D7 en BIM-3.
