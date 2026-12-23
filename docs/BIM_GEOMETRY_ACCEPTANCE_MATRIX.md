@@ -162,3 +162,17 @@ BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfile
 ## Addendum — pruebas de matriz comando × derivación
 
 La aceptación de G0.4 debe cubrir cada fila de `BIM_COMMAND_DERIVATION_MATRIX.md`: derivaciones invalidadas exactas, derivaciones obligatorias, casos de commit/rechazo y estados VALID/DEGRADED/INVALID. El corpus geométrico no debe probar solo resultados booleanos aislados; debe probar la interacción con el historial y la publicación.
+
+## Addendum — fallback, oclusión de huecos e interfaces de bandas
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| O-012 | Hueco parcialmente ocupado por muro no anfitrión en encuentro | Se recorta solo el anfitrión; la contribución del otro muro permanece; diagnóstico de oclusión y geometría física sin sustracción global. |
+| O-013 | Hueco totalmente ocupado por otra contribución | No se elimina el otro muro; diagnóstico de oclusión total, sin presentar abertura visible inexistente. |
+| Z-008 | Dos bandas con regiones XY parcialmente solapadas | Se elimina interfaz interna sobre la intersección y se conservan escalones de diferencia simétrica; cuerpo cerrado y volumen sin doble conteo. |
+| T-009 | Falla overlay de unión con perfiles individuales válidos | Fallback de prismas individuales no unidos, estado DEGRADED; excluido de cantidades, mediciones y BVH de geometría válida. |
+| T-010 | Hueco WINDOW UNSET | No hay corte; diagnóstico; el cuerpo anfitrión no se usa para cantidades hasta resolver el hueco, según política propuesta. |
+| T-011 | Fallback visible en viewport | No se selecciona como geometría válida ni se usa para snap/medición; referencia diagnóstica separada. |
+| T-012 | Falla de perfil individual sin fallback seguro | INVALID, sin sólido consumible y sin publicación parcial como VALID. |
+
+Estos casos prueban la política propuesta en `BIM_3_PARAMETRIC_DESIGN.md`; requieren ratificación técnica antes de fijar severidades/códigos definitivos.
