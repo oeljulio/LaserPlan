@@ -157,7 +157,7 @@
       },
       "expected":{
         "unionAreaMm2":{"L":"697500","T":"695000","CROSS":"690000"},
-        "L_regionAreasMm2":["197500","2500","2500","295000","2500"],
+        "L_regionAreasMm2":["395000","2500","2500","295000","2500"],
         "physicalUnionCount":"ONCE",
         "contributorSetsExact":true,
         "boundaryWallIsNotAutomaticallyContributor":true
