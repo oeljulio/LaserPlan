@@ -176,3 +176,8 @@ La aceptación de G0.4 debe cubrir cada fila de `BIM_COMMAND_DERIVATION_MATRIX.m
 | T-012 | Falla de perfil individual sin fallback seguro | INVALID, sin sólido consumible y sin publicación parcial como VALID. |
 
 Estos casos prueban la política propuesta en `BIM_3_PARAMETRIC_DESIGN.md`; requieren ratificación técnica antes de fijar severidades/códigos definitivos.
+
+
+## Addendum — separar estado de cálculo y calidad G0.4
+
+Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED) y calidad geométrica del resultado CURRENT (VALID/DEGRADED/INVALID). Un estado de ciclo de vida no se interpreta como calidad. La matriz O-004/O-013 y T-009–T-012 se ejecutará conforme a esta distinción.
