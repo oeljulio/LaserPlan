@@ -30,9 +30,6 @@ object BimWallEditorCommands {
         heightMm: Double = 2500.0
     ): BimWallCreationCommand {
         if (document.level(levelId) == null) throw BimModelException("El nivel activo no existe.")
-        if (start.distanceTo(end) < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
-            throw BimModelException("El eje del muro debe medir al menos 1 mm.")
-        }
         fun resolveNode(id: BimNodeId?, point: BimPoint2, label: String): BimNode {
             if (id == null) return BimNode(BimNodeId.generate(), levelId, point)
             val node = document.node(id) ?: throw BimModelException("El nodo $label ya no existe.")
@@ -42,6 +39,9 @@ object BimWallEditorCommands {
         val first = resolveNode(startNodeId, start, "inicial")
         val second = resolveNode(endNodeId, end, "final")
         if (first.id == second.id) throw BimModelException("El inicio y el final no pueden ser el mismo nodo.")
+        if (first.position.distanceTo(second.position) < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
+            throw BimModelException("El eje del muro BIM debe medir al menos 1 mm.")
+        }
         val wallId = BimWallId.generate()
         val commands = ArrayList<BimCommand>()
         if (startNodeId == null) commands += BimCommand.PutNode(first)

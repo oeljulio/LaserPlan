@@ -12,7 +12,7 @@ import java.nio.file.Files
 
 /** Pruebas de sesión documental y comandos del editor BIM-2. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [34])
 class BimEditorViewModelTest {
     @Test
     fun wallCreationUndoRedoUsesSingleDocumentHistory() {
@@ -35,6 +35,39 @@ class BimEditorViewModelTest {
         viewModel.redo()
         assertEquals(1, viewModel.state.document.walls().size)
         assertEquals(3L, viewModel.state.document.revision)
+    }
+
+    @Test
+    fun wallPreviewIsTransientAndDoesNotAdvanceDocumentRevision() {
+        val directory = Files.createTempDirectory("laserplan-bim-preview")
+        val viewModel = BimEditorViewModel(directory)
+        viewModel.setTool(BimEditorTool.WALL)
+        val start = BimPoint2(0.0, 0.0)
+        val end = BimPoint2(1800.0, 0.0)
+        viewModel.onCanvasTap(start)
+        viewModel.updatePreviewPoint(end)
+
+        assertEquals(0L, viewModel.state.document.revision)
+        assertEquals(end, viewModel.state.previewPoint)
+        viewModel.setTool(BimEditorTool.SELECT)
+        assertNull(viewModel.state.pendingWallStart)
+        assertNull(viewModel.state.previewPoint)
+    }
+
+    @Test
+    fun wallPropertiesAreCommittedThroughTheDocumentSession() {
+        val directory = Files.createTempDirectory("laserplan-bim-properties")
+        val viewModel = BimEditorViewModel(directory)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+        val wallId = viewModel.state.selectedWallId!!
+
+        viewModel.updateSelectedWall(4200.0, 200.0, 2700.0)
+
+        assertEquals(4200.0, viewModel.state.document.wallLengthMm(wallId))
+        assertEquals(200.0, viewModel.state.document.wall(wallId)?.thicknessMm)
+        assertEquals(2700.0, viewModel.state.document.wall(wallId)?.heightMm)
     }
 
     @Test

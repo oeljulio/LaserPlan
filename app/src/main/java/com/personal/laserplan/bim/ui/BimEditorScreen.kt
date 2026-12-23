@@ -86,15 +86,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (state.activeTool == BimEditorTool.SELECT) {
-                Button(onClick = { viewModel.setTool(BimEditorTool.SELECT) }) { Text("Seleccionar") }
-            } else {
-                OutlinedButton(onClick = { viewModel.setTool(BimEditorTool.SELECT) }) { Text("Seleccionar") }
-            }
             if (state.activeTool == BimEditorTool.WALL) {
-                Button(onClick = { viewModel.setTool(BimEditorTool.WALL) }) { Text("Muro") }
+                OutlinedButton(onClick = { viewModel.setTool(BimEditorTool.SELECT) }) { Text("Cancelar") }
             } else {
-                OutlinedButton(onClick = { viewModel.setTool(BimEditorTool.WALL) }) { Text("Muro") }
+                Button(onClick = { viewModel.setTool(BimEditorTool.WALL) }) { Text("Muro") }
             }
             TextButton(onClick = viewModel::undo, enabled = state.canUndo) { Text("Deshacer") }
             TextButton(onClick = viewModel::redo, enabled = state.canRedo) { Text("Rehacer") }

@@ -125,10 +125,11 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         }
         val start = state.pendingWallStart
         if (start == null) {
+            val resolvedStart = nodeId?.let { state.document.node(it)?.position } ?: point
             state = state.copy(
-                pendingWallStart = point,
+                pendingWallStart = resolvedStart,
                 pendingWallStartNodeId = nodeId,
-                previewPoint = point,
+                previewPoint = resolvedStart,
                 selectedWallId = null,
                 message = "Punto inicial definido. Toca el punto final."
             )
