@@ -286,3 +286,11 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | SOL-006 | Cara duplicada/invertida | Rechazo o INVALID; no se publica cuerpo cerrado falso. |
 | SOL-007 | Permutar orden de caras/celdas | Misma geometría canónica, orientación, volumen y procedencia. |
 | SOL-008 | Teselación de cara analítica | Malla temporal conserva contorno, volumen, orientación y roles; no cambia identidad ni cantidades. |
+
+## Estado del corpus materializado v1
+
+Se materializó un primer corpus concreto de 20 fixtures en `docs/bim3-corpus/v1/fixtures.json`, con resultados en `oracle-results.json` y método en `README.md`. Catorce resultados tienen oráculo matemático independiente; seis verifican contratos/estados.
+
+Esto no significa que la matriz completa esté ejecutada ni que el kernel productivo esté validado. Los casos de la matriz que no aparecen en los fixtures continúan DECLARED. JTS 1.20.0 y el futuro kernel no se ejecutaron en esta revisión.
+
+La interpretación definitiva de topología, bandas, huecos, fallback y tolerancias es `BIM_3_CONTRACTS_RESOLVED.md`.
