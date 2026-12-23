@@ -4466,3 +4466,8 @@ La auditoría completa de §2.5.1–2.6 de `BIM_0_GEOMETRY_CONTRACTS.md` acota e
 ### Taxonomía G0.4 — dos ejes
 
 Se corrige la propuesta que mezclaba estados de calidad y de ciclo de vida: NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED describen disponibilidad/actualidad; VALID/DEGRADED/INVALID describen calidad de una derivación CURRENT para una finalidad. Véase `BIM_TRANSACTION_DERIVATION_CONTRACT.md`.
+
+
+### Revisión D4 — compatibilidad WINDOW/UNSET
+
+Confirmado en código: una ventana nueva con UNSET es rechazada por `BimCommandProcessor`; un dato preexistente puede conservar UNSET, el validador lo diagnostica como warning y el codec v1 serializa el estado. BIM-3 debe preservar esa compatibilidad, no generar corte ni cantidades completas desde ese anfitrión, y mantener el diagnóstico. La matriz de aceptación ahora distingue creación nueva de datos heredados.
