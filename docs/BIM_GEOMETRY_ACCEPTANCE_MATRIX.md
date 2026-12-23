@@ -208,3 +208,15 @@ Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT
 | SRC-009 | Hueco anfitrión solapado por otro muro | Solo se resta el anfitrión; la otra contribución permanece y se informa oclusión. |
 
 Estos casos materializan la propuesta de topología, bandas y procedencia de BIM_3_PARAMETRIC_DESIGN.md. No se consideran ejecutados ni aprobados hasta existir fixtures y oráculos.
+
+## Addendum — BVH y picking sobre superficies analíticas
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| Q-009 | BVH construido desde caras/regiones analíticas | Bounds ligados a revisión/kernel; ray tests resueltos contra planos y contornos, sin malla persistida. |
+| Q-010 | Picking de cara exterior | Referencia a rol de cara y conjunto de contribuyentes; no wallId propietario arbitrario. |
+| Q-011 | Picking sobre interfaz interna entre celdas | La interfaz no es superficie física seleccionable. |
+| Q-012 | Arista/vértice derivado compartido | Referencia derivada con IDs/roles adyacentes; nunca índice de buffer. |
+| Q-013 | Cambio de revisión | BVH anterior STALE; no se usa para selección/snapping. |
+| Q-014 | Teselación para renderer | Pertenece a BIM-4; no altera IDs, procedencia ni resultados analíticos BIM-3. |
+
