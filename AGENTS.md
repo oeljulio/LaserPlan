@@ -2018,3 +2018,11 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - Antes de BIM-3, resolver la semántica de `OPENINGS_OVERLAP`: el validador actual compara solo offsets/anchos; revisar la propuesta de solape 2D local y los casos O-014–O-019 en la documentación BIM-3.
 - JTS 1.20: `OverlayNGRobust` no garantiza por sí solo preservar rasgos G0.1; Polygonizer requiere linework noded; `STRtree` es 2D, no BVH 3D. Consultar BIM_3_PARAMETRIC_DESIGN.md y la matriz de aceptación antes de seleccionar estrategia.
 - Documento consolidado de revisión y puerta de entrada a BIM-3: `docs/BIM_3_ENTRY_REVIEW.md`. Consultarlo antes de proponer o iniciar implementación.
+
+## Resolución contractual BIM-3 — 2026-12-23
+
+- Referencia normativa: `docs/BIM_3_CONTRACTS_RESOLVED.md`; prevalece sobre propuestas/addenda anteriores de matrices, topología, huecos, bandas, fallback y tolerancias.
+- Corpus semilla: `docs/bim3-corpus/v1/` (20 fixtures; 14 oráculos matemáticos independientes y 6 verificaciones contractuales). No equivale a ejecución de JTS ni del kernel productivo.
+- P1 de persistencia nativa v1→v2 para metadatos de procedencia numérica G0.1 es obligatorio antes de BIM-3. Migración legacy `laserplan-plan` continúa excluida.
+- BIM-3 permanece NO INICIADA. No empezar código hasta autorización de implementación; la primera entrega será schema v2/migración, seguida de agregado transaccional y comandos topológicos.
+- No inventar tolerancias métricas: sin rejilla fija global ni epsilon universal. D5 usa `VERTICAL_MATCH_MM = 0.0001 mm` exclusivamente para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibran con corpus completo y ejecución del kernel.
