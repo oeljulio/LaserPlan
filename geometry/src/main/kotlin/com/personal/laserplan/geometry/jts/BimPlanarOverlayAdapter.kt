@@ -13,6 +13,7 @@ import org.locationtech.jts.operation.overlayng.OverlayNG
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 import org.locationtech.jts.operation.valid.IsValidOp
 import java.util.Collections
+import kotlin.math.abs
 
 /** Perfil 2D de muro que entra en el adaptador; no contiene ni expone tipos JTS. */
 internal data class BimJtsWallProfile(val wallId: BimWallId, val outline: List<BimPoint2>)
@@ -94,13 +95,32 @@ internal object BimPlanarOverlayAdapter {
             val symmetricDifference = OverlayNGRobust.overlay(
                 expectedUnion, actualUnion, OverlayNG.SYMDIFFERENCE
             )
-            throw IllegalStateException(
-                "La partición física no conserva la unión de perfiles: " +
-                    "área esperada=" + expectedUnion.area +
-                    ", área obtenida=" + actualUnion.area +
-                    ", diferencia simétrica=" + symmetricDifference.area +
-                    ", geometría diferencial=" + symmetricDifference.toText()
+            val maxAbsCoordinate = maxOf(
+                1.0,
+                geometries.maxOfOrNull { (_, geometry) ->
+                    geometry.coordinates.maxOfOrNull { coordinate ->
+                        maxOf(abs(coordinate.x), abs(coordinate.y))
+                    } ?: 0.0
+                } ?: 0.0
             )
+            // Cota de comparación numérica derivada de ULP, no tolerancia geométrica
+            // ni rejilla de snapping. Permanece varios órdenes bajo el rasgo mínimo de 1 mm.
+            val floatingBoundMm = Math.ulp(maxAbsCoordinate) * 16.0
+            val perimeter = expectedUnion.length + actualUnion.length
+            val areaBoundMm2 = floatingBoundMm * maxOf(1.0, perimeter) * 2.0
+            val hausdorffDistanceMm = expectedUnion.hausdorffDistance(actualUnion)
+            if (!hausdorffDistanceMm.isFinite() || hausdorffDistanceMm > floatingBoundMm ||
+                symmetricDifference.area > areaBoundMm2
+            ) {
+                throw IllegalStateException(
+                    "La partición física no conserva la unión de perfiles: " +
+                        "área esperada=" + expectedUnion.area +
+                        ", área obtenida=" + actualUnion.area +
+                        ", diferencia simétrica=" + symmetricDifference.area +
+                        ", Hausdorff=" + hausdorffDistanceMm +
+                        ", cota ULP=" + floatingBoundMm + "."
+                )
+            }
         }
 
         data class OrderedRegion(val canonicalKey: String, val region: BimJtsRegion)
