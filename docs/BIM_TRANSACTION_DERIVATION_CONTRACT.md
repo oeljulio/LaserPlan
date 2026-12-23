@@ -135,3 +135,16 @@ La lista de dependencias y la decisión pendiente de qué derivaciones deben ser
 La inspección de `BimDocumentSession.saveAsync` confirma que el escritor es FIFO por orden de encolado, pero el método no valida que las revisiones se encolen en orden monotónico. El uso actual desde `BimEditorViewModel.commitDocument` encola después de cada publicación secuencial de la UI; eso no constituye una garantía del contrato de sesión para futuros productores concurrentes.
 
 Antes de admitir comandos/derivaciones asíncronos, el coordinador debe garantizar orden monotónico por revisión o el escritor debe rechazar snapshots inferiores a la última revisión encolada/persistida. Un snapshot viejo nunca puede sobrescribir en disco uno más reciente. Añadir prueba con encolado deliberadamente fuera de orden y fallo entre escrituras; mantener el último archivo válido y el estado dirty coherente.
+
+
+## Addendum — separar ciclo de vida y validez (G0.4)
+
+La taxonomía no debe mezclar disponibilidad de un resultado con su validez geométrica. G0.4 define los estados de calidad de una derivación como **VALID**, **DEGRADED** e **INVALID**, vinculados a revisión y finalidad. Los siguientes son estados de ciclo de vida/actualidad, no valores de calidad:
+
+- **NOT_REQUESTED:** no se ha solicitado esa derivación.
+- **PENDING:** cálculo en curso; no consumible.
+- **CURRENT:** resultado calculado para la revisión y versión de algoritmo vigentes; debe llevar además calidad VALID/DEGRADED/INVALID.
+- **STALE:** resultado de otra revisión/configuración; no consumible como actual.
+- **FAILED:** el cálculo terminó sin resultado publicable; debe conservar diagnóstico. No se convierte automáticamente en DEGRADED si no existe fallback seguro.
+
+Solo un resultado CURRENT tiene calidad geométrica. Las políticas por finalidad determinan si VALID es obligatorio; DEGRADED solo puede mostrarse como diagnóstico y nunca alimentar cantidades. INVALID no es consumible como geometría. NOT_REQUESTED/PENDING/STALE/FAILED no son estados de validez y no deben mezclarse en enums o diagnósticos como si fueran equivalentes.
