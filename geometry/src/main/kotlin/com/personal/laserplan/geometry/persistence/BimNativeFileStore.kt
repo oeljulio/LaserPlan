@@ -84,9 +84,8 @@ object BimNativeFileStore {
     @Synchronized
     fun save(directory: Path, document: BimDocument) {
         val existingMain = directory.resolve(MAIN_FILE_NAME)
-        if (existsState(existingMain)) {
+        if (existsState(existingMain) && isValid(existingMain)) {
             val existingText = Files.readAllBytes(existingMain).toString(Charsets.UTF_8)
-            BimNativeCodec.decode(existingText)
             if (BimNativeCodec.schemaVersionOf(existingText) == 1) {
                 throw BimNativeFileStoreException(
                     "El documento está en v1; ejecute migrateToV2 explícitamente antes de guardar."
