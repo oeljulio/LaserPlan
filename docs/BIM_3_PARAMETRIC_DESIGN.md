@@ -125,3 +125,7 @@ Hasta cumplir estas puertas, el trabajo permitido es investigación, especificac
 ## Addendum — correspondencia con los contratos existentes
 
 El modelo actual ya aporta snapshots inmutables, entidades tipadas y comandos transaccionales, pero `BimChangeSet` solo registra `changedElementIds` directos y los comandos actuales son Put/Remove/Batch. El diseño BIM-3 requiere ampliar la trazabilidad de dependencias, parámetros, relaciones y geometría invalidada; no asumir que ya existe. Orto/Polar de `BimAngularConstraint` son restricciones temporales, no parte del evaluador persistente. Las recomendaciones concretas están en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`.
+
+## Contratos comunes y separación D7
+
+BIM-3 debe consumir el contrato nativo y la matriz de dependencias de `BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `BIM_NATIVE_PARAMETER_MATRIX.md`. No implementa el editor ni el evaluador de definiciones D7; la frontera y capacidades autorizadas se especifican en `BIM_D7_NATIVE_INTEGRATION.md`. Las instancias D7 podrán consumir anfitriones/huecos nativos en BIM-6, mediante comandos del núcleo, sin otorgar acceso topológico.
