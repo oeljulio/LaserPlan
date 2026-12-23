@@ -97,3 +97,8 @@ P0–P2 son diseño y contratos previos. La decisión de si se implementan como 
 ## 5. Estado
 
 Esta revisión es una recomendación técnica derivada del código actual. No modifica D1–D11, no cambia `laserplan-bim` v1, no inicia BIM-3 y no autoriza código. La revisión especializada independiente con Nemotron debe realizarse cuando el agente/modelo esté disponible; no se atribuye aquí una revisión que no se haya ejecutado.
+
+## Documentos de detalle posteriores
+
+- `BIM_NATIVE_PARAMETER_MATRIX.md` desarrolla la matriz de parámetros por categoría, el mapa de dependencias y el algoritmo de evaluación incremental/ChangeSet. Debe leerse junto con las recomendaciones R1–R9.
+- `BIM_D7_NATIVE_INTEGRATION.md` concreta la frontera de D7 y sus capacidades v1 sin ampliar D7 ni mezclar su DSL con los objetos nativos.
