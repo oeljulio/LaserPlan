@@ -138,7 +138,8 @@ class BimNativeFileStoreTest {
             val source = BimDocument.empty("Documento v1")
             val encodedV2 = BimNativeCodec.encode(source)
             val payloadStart = encodedV2.indexOf("\"payload\":") + "\"payload\":".length
-            val integrityStart = encodedV2.lastIndexOf(",\"integrity\":")
+            val integrityKey = encodedV2.lastIndexOf("\"integrity\"")
+            val integrityStart = encodedV2.lastIndexOf(',', integrityKey)
             val payload = encodedV2.substring(payloadStart, integrityStart)
                 .replace(Regex(",\"parameterProvenance\":\\[.*?\\](?=})"), "")
             val digest = MessageDigest.getInstance("SHA-256")
