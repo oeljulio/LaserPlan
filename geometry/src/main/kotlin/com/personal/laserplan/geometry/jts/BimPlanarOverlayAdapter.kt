@@ -5,6 +5,7 @@ import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallId
 import org.locationtech.jts.algorithm.RobustLineIntersector
+import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
 import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryFactory
@@ -108,7 +109,7 @@ internal object BimPlanarOverlayAdapter {
             val floatingBoundMm = Math.ulp(maxAbsCoordinate) * 16.0
             val perimeter = expectedUnion.length + actualUnion.length
             val areaBoundMm2 = floatingBoundMm * maxOf(1.0, perimeter) * 2.0
-            val hausdorffDistanceMm = expectedUnion.hausdorffDistance(actualUnion)
+            val hausdorffDistanceMm = DiscreteHausdorffDistance.distance(expectedUnion, actualUnion, 0.25)
             if (!hausdorffDistanceMm.isFinite() || hausdorffDistanceMm > floatingBoundMm ||
                 symmetricDifference.area > areaBoundMm2
             ) {
