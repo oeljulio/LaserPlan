@@ -345,3 +345,16 @@ Contrato recomendado para BIM-3:
 - Los comandos inversos de Reverse/Split/Join deben ser operaciones tipadas que restauren exactamente topología, IDs y offsets. No depender de un `PutWall(previous)` genérico que eluda las precondiciones.
 
 Esto no reabre BIM-1: define una restricción de evolución para que BIM-3 no herede una API de sustitución que puede alterar relaciones sin expresar su semántica. Antes de implementar debe decidirse si `PutWall` queda limitado a creación/restauración interna o si se divide en comandos de creación y actualización.
+
+## Addendum — auditoría de solape de huecos en el plano local del muro
+
+La inspección de `BimDocumentValidator` muestra que `OPENINGS_OVERLAP` compara solo los intervalos longitudinales `[offset, offset + width]` y no considera el intervalo vertical `[sill, sill + height]`. Por ello rechaza dos huecos con proyección horizontal coincidente aunque estén separados verticalmente. D4 define posición vertical de huecos, pero no se encontró una decisión aprobada que prohíba esa configuración.
+
+**Propuesta:** definir solape en el plano local del muro como intersección de área positiva entre rectángulos `[offset, offset + width] × [sill, sill + height]`. Dos huecos solo se solapan si hay intersección positiva en ambos ejes; contacto exacto por borde no es solape. No usar coordenadas Z globales para esta comparación.
+
+- Ventanas nuevas, puertas y pasos tienen alféizar definido conforme a D4.
+- Un hueco heredado WINDOW/UNSET no tiene intervalo vertical conocido. Si su intervalo horizontal se solapa con otro hueco, no puede probarse la ausencia de conflicto: preservar el dato heredado con diagnóstico y degradar la geometría anfitriona para cantidades; rechazar una nueva apertura conflictiva hasta resolver el UNSET.
+- No desplazar, recortar, fusionar ni corregir huecos automáticamente.
+- Si se decide mantener la regla actual más restrictiva (sin solape horizontal alguno), debe aprobarse explícitamente como restricción de producto y documentarse; no presentarla como intersección geométrica real.
+
+La decisión afecta al validador semántico y al kernel, por lo que debe cerrarse antes de BIM-3.
