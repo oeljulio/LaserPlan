@@ -4445,3 +4445,7 @@ Se detectó que el diseño BIM-3 detallaba sólidos pero no explicitaba todas la
 - G0.1 separa valor recibido, Double de cálculo, resolución y exactitud/incertidumbre. La forma de conservar el dato de origen quedó pendiente en `BIM_0_GEOMETRY_CONTRACTS.md` §2.5.1. El nuevo `BIM_NUMERIC_PROVENANCE_AUDIT.md` registra evidencia, riesgo, contrato recomendado y pruebas.
 - Este hallazgo no reabre BIM-0/BIM-1/BIM-2, pero impide declarar P0 completamente cerrado hasta decidir alcance y persistencia. Si se incorpora metadata persistente, el formato nativo debe evolucionar; valores históricos migrados quedan con origen desconocido, nunca inventado.
 - No se ha modificado código, codec ni esquema. BIM-3 continúa sin iniciar.
+
+### Revisión del contrato numérico y del ChangeSet
+
+La implementación actual sí aplica los límites de dominio aprobados (coordenadas XY/Z, extensión y rasgo lineal mínimo) mediante `BimDomainLimits`/`BimDocumentValidator`; las pruebas BIM-0 declaran límites y fixtures exactos. La laguna identificada no son esos límites, sino la conservación en el documento de la representación decimal/resolución/procedencia del valor fuente.
