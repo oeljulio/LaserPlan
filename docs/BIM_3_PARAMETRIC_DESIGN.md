@@ -129,3 +129,7 @@ El modelo actual ya aporta snapshots inmutables, entidades tipadas y comandos tr
 ## Contratos comunes y separación D7
 
 BIM-3 debe consumir el contrato nativo y la matriz de dependencias de `BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `BIM_NATIVE_PARAMETER_MATRIX.md`. No implementa el editor ni el evaluador de definiciones D7; la frontera y capacidades autorizadas se especifican en `BIM_D7_NATIVE_INTEGRATION.md`. Las instancias D7 podrán consumir anfitriones/huecos nativos en BIM-6, mediante comandos del núcleo, sin otorgar acceso topológico.
+
+## Puertas de entrada y pruebas
+
+La lista consolidada de criterios para cerrar geometría, topología, persistencia, evaluación y corpus de aceptación está en `BIM_PARAMETRIC_ROADMAP.md` (P0–P2 y puerta final BIM-3).
