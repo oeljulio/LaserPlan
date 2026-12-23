@@ -89,25 +89,37 @@ object BimWallEditorCommands {
         val currentLength = start.position.distanceTo(end.position)
         val commands = ArrayList<BimCommand>()
         if (lengthMm != currentLength) {
-            val endIsShared = document.walls().any {
-                it.id != wallId && (it.startNodeId == end.id || it.endNodeId == end.id)
-            } || document.spaces().any { end.id in it.boundaryNodeIds }
-            if (endIsShared) {
-                throw BimModelException(
-                    "No se puede cambiar la longitud: el extremo final está compartido. " +
-                        "Modifica la topología mediante una operación BIM específica."
-                )
-            }
+            fun isShared(nodeId: BimNodeId): Boolean =
+                document.walls().any {
+                    it.id != wallId && (it.startNodeId == nodeId || it.endNodeId == nodeId)
+                } || document.spaces().any { nodeId in it.boundaryNodeIds }
+
+            val startIsShared = isShared(start.id)
+            val endIsShared = isShared(end.id)
             val ux = (end.position.xMm - start.position.xMm) / currentLength
             val uy = (end.position.yMm - start.position.yMm) / currentLength
-            commands += BimCommand.PutNode(
-                end.copy(
-                    position = BimPoint2(
-                        start.position.xMm + ux * lengthMm,
-                        start.position.yMm + uy * lengthMm
+            when {
+                !endIsShared -> commands += BimCommand.PutNode(
+                    end.copy(
+                        position = BimPoint2(
+                            start.position.xMm + ux * lengthMm,
+                            start.position.yMm + uy * lengthMm
+                        )
                     )
                 )
-            )
+                !startIsShared -> commands += BimCommand.PutNode(
+                    start.copy(
+                        position = BimPoint2(
+                            end.position.xMm - ux * lengthMm,
+                            end.position.yMm - uy * lengthMm
+                        )
+                    )
+                )
+                else -> throw BimModelException(
+                    "No se puede cambiar la longitud: ambos extremos están compartidos. " +
+                        "La topología requiere una operación BIM específica."
+                )
+            }
         }
         commands += BimCommand.PutWall(
             wall.copy(thicknessMm = thicknessMm, heightMm = heightMm)
