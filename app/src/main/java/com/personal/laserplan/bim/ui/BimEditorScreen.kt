@@ -1,0 +1,372 @@
+package com.personal.laserplan.bim.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.personal.laserplan.bim.presentation.BimEditorTool
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.geometry.bim.BimDraftingCircle
+import com.personal.laserplan.geometry.bim.BimDraftingLine
+import com.personal.laserplan.geometry.bim.BimDraftingPoint
+import com.personal.laserplan.geometry.bim.BimDraftingPolyline
+import com.personal.laserplan.geometry.bim.BimDraftingRectangle
+import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimWall
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/** Entrada Compose del editor BIM-2. */
+@Composable
+fun BimEditorRoute(viewModel: BimEditorViewModel) {
+    BimEditorScreen(viewModel)
+}
+
+/**
+ * Editor de planta que dibuja exclusivamente la proyección de la revisión BIM.
+ * Los gestos se convierten en comandos del ViewModel; el Canvas nunca se edita.
+ */
+@Composable
+fun BimEditorScreen(viewModel: BimEditorViewModel) {
+    val state = viewModel.state
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx() }
+
+    Column(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (state.activeTool == BimEditorTool.SELECT) {
+                Button(onClick = { viewModel.setTool(BimEditorTool.SELECT) }) { Text("Seleccionar") }
+            } else {
+                OutlinedButton(onClick = { viewModel.setTool(BimEditorTool.SELECT) }) { Text("Seleccionar") }
+            }
+            if (state.activeTool == BimEditorTool.WALL) {
+                Button(onClick = { viewModel.setTool(BimEditorTool.WALL) }) { Text("Muro") }
+            } else {
+                OutlinedButton(onClick = { viewModel.setTool(BimEditorTool.WALL) }) { Text("Muro") }
+            }
+            TextButton(onClick = viewModel::undo, enabled = state.canUndo) { Text("Deshacer") }
+            TextButton(onClick = viewModel::redo, enabled = state.canRedo) { Text("Rehacer") }
+            TextButton(onClick = viewModel::saveNow, enabled = state.storageError == null) { Text("Guardar") }
+            TextButton(
+                onClick = {
+                    if (canvasSize.width > 0 && canvasSize.height > 0) {
+                        viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), 48.0)
+                    }
+                }
+            ) { Text("Ajustar") }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = state.document.name + " · " +
+                    (state.document.level(state.activeLevelId)?.name ?: "Nivel"),
+                style = MaterialTheme.typography.titleSmall
+            )
+            Text(
+                text = "  Rev. " + state.document.revision,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Canvas(
+                modifier = Modifier.fillMaxSize()
+                    .onSizeChanged { canvasSize = it }
+                    .pointerInput(state.activeTool, state.document.revision, state.activeLevelId) {
+                        detectTapGestures { offset ->
+                            val width = size.width.toDouble()
+                            val height = size.height.toDouble()
+                            val point = state.viewport.screenToModel(
+                                offset.x.toDouble(), offset.y.toDouble(), width, height
+                            )
+                            val snappedNode = state.document.nodes()
+                                .filter { it.levelId == state.activeLevelId }
+                                .map { node ->
+                                    val screen = state.viewport.modelToScreen(node.position, width, height)
+                                    val distance = hypot(
+                                        screen.xPx - offset.x.toDouble(),
+                                        screen.yPx - offset.y.toDouble()
+                                    )
+                                    node to distance
+                                }
+                                .filter { it.second <= snapTolerancePx }
+                                .minByOrNull { it.second }
+                                ?.first
+                            viewModel.onCanvasTap(point, snappedNode?.id)
+                        }
+                    }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            viewModel.transformViewport(
+                                zoom.toDouble(),
+                                pan.x.toDouble(),
+                                pan.y.toDouble(),
+                                centroid.x - size.width / 2.0,
+                                centroid.y - size.height / 2.0
+                            )
+                        }
+                    }
+            ) {
+                drawRect(MaterialTheme.colorScheme.surface)
+                val width = size.width.toDouble()
+                val height = size.height.toDouble()
+                val camera = state.viewport
+                val scale = camera.scaleFor(width, height)
+                val first = camera.screenToModel(0.0, height, width, height)
+                val last = camera.screenToModel(width, 0.0, width, height)
+                val gridMm = when {
+                    scale * 100.0 < 12.0 -> 1000.0
+                    scale * 100.0 < 28.0 -> 500.0
+                    else -> 100.0
+                }
+                val gridColor = Color(0xFFE7E9ED)
+                var gx = floor(min(first.xMm, last.xMm) / gridMm) * gridMm
+                while (gx <= max(first.xMm, last.xMm)) {
+                    val x = camera.modelToScreen(BimPoint2(gx, 0.0), width, height).xPx.toFloat()
+                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), 1f)
+                    gx += gridMm
+                }
+                var gy = floor(min(first.yMm, last.yMm) / gridMm) * gridMm
+                while (gy <= max(first.yMm, last.yMm)) {
+                    val y = camera.modelToScreen(BimPoint2(0.0, gy), width, height).yPx.toFloat()
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y), 1f)
+                    gy += gridMm
+                }
+
+                val projection = state.projection
+                projection?.drafting?.forEach { item ->
+                    when (item) {
+                        is BimDraftingLine -> drawModelLine(camera, item.start, item.end, width, height, Color(0xFF667085), 1.5f)
+                        is BimDraftingPolyline -> item.points.zipWithNext().forEach { pair ->
+                            drawModelLine(camera, pair.first, pair.second, width, height, Color(0xFF667085), 1.5f)
+                        }
+                        is BimDraftingCircle -> {
+                            val center = camera.modelToScreen(item.center, width, height)
+                            drawCircle(Color(0xFF667085), (item.radiusMm * scale).toFloat(), Offset(center.xPx.toFloat(), center.yPx.toFloat()), style = Stroke(1.5f))
+                        }
+                        is BimDraftingPoint -> {
+                            val p = camera.modelToScreen(item.position, width, height)
+                            drawCircle(Color(0xFF667085), 3f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                        }
+                        is BimDraftingRectangle -> {
+                            val a = camera.modelToScreen(item.origin, width, height)
+                            val b = camera.modelToScreen(BimPoint2(item.origin.xMm + item.widthMm, item.origin.yMm + item.heightMm), width, height)
+                            drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
+                        }
+                        is BimDraftingText -> {
+                            val p = camera.modelToScreen(item.anchor, width, height)
+                            drawCircle(Color(0xFF667085), 3f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                        }
+                    }
+                }
+
+                projection?.wallRegions?.forEach { region ->
+                    val path = Path().apply {
+                        fillType = PathFillType.EvenOdd
+                        addModelRing(this, camera, region.outerRing, width, height)
+                        region.holes.forEach { addModelRing(this, camera, it, width, height) }
+                    }
+                    drawPath(path, Color(0xFFB8C6D9))
+                    val selected = state.selectedWallId?.let { it in region.contributingWallIds } == true
+                    if (selected) {
+                        drawPath(path, MaterialTheme.colorScheme.primary, style = Stroke(width = 3f))
+                    }
+                }
+
+                projection?.spaces?.forEach { space ->
+                    val path = Path().apply { addModelRing(this, camera, space.boundary, width, height) }
+                    drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
+                }
+
+                projection?.openings?.forEach { opening ->
+                    drawModelLine(camera, opening.start, opening.end, width, height, Color.White, 4f)
+                }
+
+                state.document.nodes().filter { it.levelId == state.activeLevelId }.forEach { node ->
+                    val p = camera.modelToScreen(node.position, width, height)
+                    drawCircle(Color(0xFF344054), 3.5f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                }
+
+                state.pendingWallStart?.let { pending ->
+                    val p = camera.modelToScreen(pending, width, height)
+                    drawCircle(MaterialTheme.colorScheme.primary, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                }
+            }
+            if (state.projection == null && state.projectionError == null) {
+                Text(
+                    "Preparando vista…",
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+
+        state.selectedWallId?.let { id ->
+            val wall = state.document.wall(id)
+            if (wall != null) WallPropertiesPanel(state, wall, viewModel)
+        }
+
+        state.storageError?.let {
+            Text("Almacenamiento bloqueado: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        state.loadWarning?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        state.projectionError?.let {
+            Text("No se pudo derivar la planta: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(
+            text = state.saveStatus + " · " + state.message,
+            color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            "Unidades: mm · La planta se deriva del documento BIM. Pellizca para zoom y arrastra para desplazar.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelSmall
+        )
+    }
+}
+
+@Composable
+private fun WallPropertiesPanel(
+    state: BimEditorUiState,
+    wall: BimWall,
+    viewModel: BimEditorViewModel
+) {
+    val length = runCatching { state.document.wallLengthMm(wall.id) }.getOrDefault(0.0)
+    var lengthText by remember(wall.id, length) { mutableStateOf(length.toString()) }
+    var thicknessText by remember(wall.id, wall.thicknessMm) { mutableStateOf(wall.thicknessMm.toString()) }
+    var heightText by remember(wall.id, wall.heightMm) { mutableStateOf(wall.heightMm.toString()) }
+
+    Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Muro seleccionado · propiedades (mm)", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = lengthText,
+                    onValueChange = { lengthText = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Longitud") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                OutlinedTextField(
+                    value = thicknessText,
+                    onValueChange = { thicknessText = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Espesor") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                OutlinedTextField(
+                    value = heightText,
+                    onValueChange = { heightText = it },
+                    modifier = Modifier.weight(1f),
+                    label = { Text("Altura Z") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+            }
+            Text(
+                "La altura es una propiedad vertical; no se representa como altura en planta.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = {
+                    val lengthValue = lengthText.toDoubleFlexible()
+                    val thicknessValue = thicknessText.toDoubleFlexible()
+                    val heightValue = heightText.toDoubleFlexible()
+                    if (lengthValue != null && thicknessValue != null && heightValue != null) {
+                        viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue)
+                    } else {
+                        viewModel.selectWall(wall.id)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Aplicar propiedades") }
+        }
+    }
+}
+
+private fun String.toDoubleFlexible(): Double? = trim().replace(',', '.').toDoubleOrNull()
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawModelLine(
+    camera: com.personal.laserplan.bim.presentation.BimViewportTransform,
+    start: BimPoint2,
+    end: BimPoint2,
+    width: Double,
+    height: Double,
+    color: Color,
+    strokeWidth: Float
+) {
+    val a = camera.modelToScreen(start, width, height)
+    val b = camera.modelToScreen(end, width, height)
+    drawLine(color, Offset(a.xPx.toFloat(), a.yPx.toFloat()), Offset(b.xPx.toFloat(), b.yPx.toFloat()), strokeWidth)
+}
+
+private fun addModelRing(
+    path: Path,
+    camera: com.personal.laserplan.bim.presentation.BimViewportTransform,
+    points: List<BimPoint2>,
+    width: Double,
+    height: Double
+) {
+    if (points.isEmpty()) return
+    points.forEachIndexed { index, point ->
+        val p = camera.modelToScreen(point, width, height)
+        if (index == 0) path.moveTo(p.xPx.toFloat(), p.yPx.toFloat())
+        else path.lineTo(p.xPx.toFloat(), p.yPx.toFloat())
+    }
+    path.close()
+}
