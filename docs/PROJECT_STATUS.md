@@ -4429,3 +4429,7 @@ Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptació
 - Publicado `BIM_NATIVE_FORMAT_REVIEW.md`: corrige el esquema conceptual para evitar contenedores duplicados `relations`, `types` o `constraints` no aprobados. `laserplan-bim` v1 permanece intacto.
 - Corregida la matriz de parámetros y el diseño BIM-3 para respetar D4/D5 y G0.2: elevación de nivel no muta XY de nodos; huecos `UNSET` no producen corte 3D; espacios usan datum de nivel; perfil de muro centrado en eje ya está ratificado.
 - No se modificó código ni se ejecutaron Actions; commits documentales `[skip ci]`. BIM-3 sigue sin iniciar.
+
+### Ajuste de dependencias de fase — 2026-12-23
+
+La revisión determinó que exigir una migración de formato antes de BIM-3 sería prematuro: `BimNativeCodec` v1 ya persiste los parámetros fuente y relaciones de Level/Node/Wall/Opening/Space, y D11 exige geometría derivada reconstruible, no sólidos persistidos. BIM-3 puede conservar v1 si no introduce nuevos campos semánticos persistentes. La evolución del formato será obligatoria antes de añadir esos campos y, en cualquier caso, antes de D7/BIM-6. P3/D7 no bloquea BIM-3. La fundación paramétrica nativa se integra en BIM-3 sin crear un framework ni una fase artificial.
