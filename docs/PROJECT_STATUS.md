@@ -4416,3 +4416,7 @@ La lectura directa de `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`
 - Publicada [matriz de parámetros nativos](BIM_NATIVE_PARAMETER_MATRIX.md), contrastada con `BimModel.kt`: Level, Node, Wall, Opening y Space mantienen sus campos tipados; identifica parámetros fuente, relaciones y derivados, sin duplicar datos. Propone índice inverso reconstruible, evaluación incremental y ChangeSet ampliado.
 - Publicada [integración D7 con el modelo nativo](BIM_D7_NATIVE_INTEGRATION.md): D7 es un sistema separado de definiciones personalizadas; composición interna DAG no equivale a hosting; las únicas capacidades v1 siguen siendo `HOST_ATTACH` y `HOST_OPENING`, solo en la raíz. BIM-3 no implementa D7.
 - Se mantiene pendiente aprobación técnica de los detalles y del plan de fases. No hay código ni pruebas nuevas; solo documentación `[skip ci]`.
+
+### Roadmap de preparación BIM-3 — 2026-12-23
+
+Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptación y secuencia de implementación propuesta. La fundación paramétrica nativa mínima y la evolución de persistencia deben ubicarse explícitamente en el roadmap antes de abrir una rama de código. BIM-3 continúa NO INICIADA. La revisión especializada Nemotron no se ha ejecutado y no se atribuye. Trabajo de esta actualización exclusivamente documental.
