@@ -4340,3 +4340,10 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - APK LaserPlan-debug, artefacto 17688733588; informes de geometría 17690640656.
 - Los estados «CI pendiente» de los apartados #191/#192 quedan superados por esta ejecución. PR #7 sigue abierta y no fusionada; main intacta.
 - Pendiente: aceptación en el teléfono del usuario: edición de longitud/espesor/altura y creación por arrastre con previsualización. Si persiste el cierre, recopilar logcat/stack trace; no se ha confirmado todavía una causa de crash en dispositivo.
+
+
+## PR #7 — corrección de cierre al abrir el teclado (CI #195)
+
+El usuario confirmó que la aplicación se cerraba inmediatamente al tocar un campo de propiedades y abrir el teclado, antes de aplicar valores. La corrección elimina el `imePadding()` redundante de la raíz del editor y declara `windowSoftInputMode="adjustResize"` en `MainActivity`, manteniendo el `safeDrawingPadding()` existente como única gestión raíz de insets y el scroll vertical del panel. Se añadió test de configuración de ajuste de ventana. No se conoce aún la excepción exacta del dispositivo: la corrección debe aceptarse físicamente.
+
+CI #195, run `51401418936`, terminó SUCCESS sobre commit `2e8f46e2394e10b115cf8055dc7ee754ecb4717e`. El job completó tests, lint, `assembleDebug` y publicación. APK `LaserPlan-debug` artefacto `17690319805` (ZIP 14.447.292 bytes); informes de geometría `17692886043` (ZIP 210.648 bytes). PR #7 sigue abierta y `main` no se ha modificado. Pendiente instalar y probar la APK en el dispositivo, especialmente apertura del teclado en Longitud, Espesor y Altura Z, aplicación de valores y creación de muro por arrastre.
