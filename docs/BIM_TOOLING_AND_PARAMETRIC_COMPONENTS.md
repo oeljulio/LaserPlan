@@ -180,7 +180,24 @@ No se ha aprobado todavía el lenguaje/formato exacto de fórmulas, el catálogo
 
 Se propone estudiar bibliotecas locales de puertas, ventanas, mobiliario, sanitarios, equipos, perfiles estructurales y componentes personalizados. Es una propuesta de producto, no una selección de categorías o biblioteca aprobada. Cada biblioteca deberá definir licencia, origen, unidades, metadatos, versión y compatibilidad.
 
-## 4. Estado: existente, requerido y pendiente
+## 4. Referencias de investigación sobre herramientas y parametría
+
+- **Autodesk Revit — Families:** distingue familia, tipo e instancia; tipos comparten un conjunto de parámetros y las instancias pueden tener valores propios. Es una referencia útil para separar definición reutilizable, tipos e instancias en LaserPlan.  
+  https://help.autodesk.com/view/RVT/2027/ENU/?guid=GUID-6DDC1D52-E847-4835-8F9A-466531E5FD29
+- **Autodesk Revit — Family Parameters:** permite parámetros de tipo e instancia, categorías y dimensiones etiquetadas para controlar componentes.  
+  https://help.autodesk.com/view/RVT/2027/ENU/?guid=GUID-921F7A15-D191-4F75-8243-4989C482E253
+- **Autodesk Revit — Formulas:** las fórmulas de parámetros controlan valores y geometría mediante planos de referencia, cotas etiquetadas y restricciones. Es un precedente de relaciones declarativas; LaserPlan no debe exponer código arbitrario.  
+  https://help.autodesk.com/view/RVT/2027/ENU/?guid=GUID-EEC4A03D-1EE8-49C0-8390-91C0BF649AE4
+- **Autodesk Revit — Family Editor Tools:** el editor visual permite crear familias, tipos, parámetros y dimensiones.  
+  https://help.autodesk.com/cloudhelp/2026/ENU/Revit-Customize/files/GUID-253B2300-35C2-4024-AB70-43E576CEA49C.htm
+- **Graphisoft Archicad — GDL Library Parts:** los objetos pueden contener parámetros, símbolo 2D, modelo 3D y conexiones; GDL es un lenguaje de programación. Nos sirve para estudiar el alcance de objetos ricos y representación dual, pero no adoptaremos GDL como requisito de autoría: el objetivo LaserPlan es autoría visual/declarativa sin programar.  
+  https://gdl.graphisoft.com/gdl-basics/components-of-a-libpart/
+- **Graphisoft GDL — Parameter Logic:** documenta rangos, listas de valores y relaciones entre parámetros. El concepto es relevante, aunque su implementación mediante scripts no encaja directamente con la restricción de LaserPlan.  
+  https://gdl.graphisoft.com/gdl-basics/parameter-logic/
+
+La investigación respalda la separación definición/tipo/instancia, parámetros tipados, referencias geométricas, cotas/restricciones y fórmulas. No determina por sí sola el modelo interno de LaserPlan ni constituye una decisión de copiar Revit o Archicad.
+
+## 5. Estado: existente, requerido y pendiente
 
 | Capacidad | Estado |
 |---|---|
@@ -199,7 +216,7 @@ Se propone estudiar bibliotecas locales de puertas, ventanas, mobiliario, sanita
 | Vistas geométricas 2D generales y editor 3D | Pendientes de fases posteriores |
 | Motor de representación técnica/normativa 2D/3D | Separado; pendiente de diseño e implementación |
 
-## 5. Relación con las fases
+## 6. Relación con las fases
 
 - **BIM-3:** kernel constructivo productivo según D11 (muros verticales, huecos y espacios), incluidos contratos de uniones y anfitriones. No se debe ampliar automáticamente a un sistema completo de componentes paramétricos.
 - **BIM-4:** renderer 3D y edición espacial sobre el mismo núcleo, según plan aprobado.
@@ -209,7 +226,7 @@ Se propone estudiar bibliotecas locales de puertas, ventanas, mobiliario, sanita
 
 El orden y los entregables concretos deben acordarse en un roadmap actualizado sin confundir alcance arquitectónico D11 con implementación inmediata.
 
-## 6. Decisiones y pendientes explícitos
+## 7. Decisiones y pendientes explícitos
 
 **Requisitos expresados por el usuario:**
 - Herramientas completas para trabajar sobre el modelo BIM desde sus vistas.
@@ -232,7 +249,7 @@ El orden y los entregables concretos deben acordarse en un roadmap actualizado s
 - Bibliotecas iniciales, licencias, distribución, actualización y migración.
 - Fase exacta de entrega de componentes paramétricos; no se asigna automáticamente a BIM-3.
 
-## 7. Criterios de aceptación global
+## 8. Criterios de aceptación global
 
 - Toda herramienta que cambia el modelo llama a comandos semánticos del núcleo y produce una transacción validada/undoable.
 - La misma entidad e ID se conserva al operar desde cualquier vista.
@@ -243,6 +260,6 @@ El orden y los entregables concretos deben acordarse en un roadmap actualizado s
 - Tipos/instancias/definiciones versionados; cambios con previsualización y migración explícita.
 - La aplicación y bibliotecas disponibles funcionan offline.
 
-## 8. Fuera de alcance de esta revisión
+## 9. Fuera de alcance de esta revisión
 
 Este catálogo no inicia la implementación de herramientas pendientes ni de componentes paramétricos, no modifica D11 ni aprueba BIM-2.2 como fase. Es una base de requisitos para priorizar y especificar el roadmap con el usuario.
