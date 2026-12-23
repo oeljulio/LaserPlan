@@ -187,3 +187,7 @@ No duplicar en el ChangeSet valores calculados completos si basta registrar inva
 ## 9. Estado y siguiente puerta
 
 Este documento es especificación propuesta. La matriz describe el modelo actual; las reglas de evaluación/ChangeSet son propuestas para revisión. No existe aún implementación de este sistema general. Antes de BIM-3 se debe aprobar la matriz y el contrato incremental junto con persistencia y geometría constructiva. D7 continúa separado.
+
+## Roadmap y aceptación
+
+Las puertas de entrada, pruebas de aceptación y secuencia propuesta de implementación se consolidan en `BIM_PARAMETRIC_ROADMAP.md`.
