@@ -29,67 +29,46 @@ Inspección de `main`:
 
 Esto no invalida BIM-1/BIM-2 para sus alcances cerrados, pero no demuestra cumplimiento completo del contrato numérico G0.1. La pérdida de ceros finales solo es relevante si la política de entrada los utiliza para declarar resolución; esa relación aún debe especificarse.
 
-## 3. Riesgo
+## 3. Riesgo acotado
 
-El valor numérico puede conservarse en un round-trip de `Double` sin conservar el valor/representación de origen cuando esta sea distinta o más precisa, la resolución declarada ni el contexto de la fuente. La UI también normaliza la entrada al convertirla a `Double`; por ello, si la política define la resolución manual a partir de la escala decimal introducida, esa información se pierde al confirmar.
+El riesgo real para BIM-3 no es perder el texto literal tecleado. Es que una entrada manual aceptada se redondee o cambie al pasar por el editor, comando, historial o codec. Para importación/BLE, el riesgo futuro es descartar valor o resolución que la fuente sí haya reportado.
 
-No se debe intentar reconstruir un valor de origen, resolución o incertidumbre desde el `Double`, desde el número de decimales presentado después de formatear ni desde la precisión del instrumento supuesta.
+La UI actual normaliza coma/punto y convierte a Double. El formato visual de tres decimales no declara exactitud ni resolución. La comprobación necesaria para BIM-3 es que el valor numérico aceptado (incluida una décima de mm) se preserve sin redondeo en todas las transiciones.
 
 ## 4. Contrato recomendado
 
-Mantener el valor geométrico canónico tipado como `Double` en mm y separar metadatos de origen, sin duplicar el valor ni convertir toda la geometría a aritmética decimal:
+- **Valor de modelo:** el parámetro tipado existente, en mm y representado por Double, es el valor autoritativo para BIM-3.
+- **Entrada manual:** incremento habitual de 1 mm y posibilidad de introducir explícitamente 0,1 mm, conforme al dominio aprobado. No inferir exactitud física ni conservar obligatoriamente el texto literal/ceros finales.
+- **Importación/BLE futuro:** conservar el valor y la resolución realmente reportados por la fuente. Exactitud/incertidumbre solo si la fuente la declara. No reconstruir estos datos desde Double ni desde el formato visual.
+- **Tolerancias:** la resolución de entrada no se convierte en tolerancia geométrica. Cada tolerancia geométrica conserva su finalidad y unidad y se calibra mediante el corpus G0.1/G0.5.
+- **Comandos/historial:** los comandos y sus inversas conservan exactamente el valor Double aceptado; Undo/Redo restaura ese mismo valor.
 
-- **Valor de modelo:** único valor numérico autoritativo consumido por el núcleo.
-- **Representación de origen:** cadena decimal exacta o representación cruda que la fuente realmente entrega, si existe.
-- **Resolución declarada:** incremento/unidad mínima reportada o declarada por la fuente; opcional.
-- **Exactitud/incertidumbre:** opcional y solo si la fuente la proporciona.
-- **Procedencia:** manual, importación o instrumento, más identificador/contexto de origen cuando exista y sea útil.
-- **Transformación:** si un comando cambia el valor, la procedencia se actualiza con el nuevo origen; no se conserva metadato antiguo como si describiera el valor nuevo.
-- **Derivados:** no heredan resolución ni exactitud de origen como si fueran mediciones; registran versión de regla/kernel y dependencias.
-
-El valor de origen y sus metadatos se asocian a una referencia tipada y estable del parámetro (objeto + parámetro), no a un nombre traducible ni a la posición en una lista. Debe decidirse si el valor de modelo conserva una representación decimal independiente y `Double` es solo cálculo, o si el `Double` sigue siendo el valor de modelo y se guarda únicamente la información de origen necesaria. La representación concreta (wrapper tipado por campo, descriptor tipado más metadatos tipados, o DTO específico por categoría) requiere comparar complejidad, tamaño, compatibilidad y ergonomía Kotlin antes de elegir. No usar `String → Any`.
-
-Para entrada manual, conservar el valor decimal de origen y la resolución que la UI declare conforme a una regla explícita; conservar también el texto literal solo si forma parte de esa declaración. Para BLE/importación, conservar únicamente el valor y metadatos efectivamente reportados por el adaptador; ausencia significa desconocido, nunca valor inventado.
+No se necesita un wrapper decimal general, un mapa String→Any ni una estructura paralela de parámetros para BIM-3.
 
 ## 5. Persistencia y compatibilidad
 
-El codec v1 actual no tiene un lugar para estos metadatos y rechaza claves desconocidas. No modificar v1 de forma retroactiva ni introducir campos ocultos incompatibles.
+El codec v1 ya persiste los valores Double de los parámetros nativos. No se modifica ni se migra para BIM-3 si no se añaden nuevos campos semánticos persistentes.
 
-Si se decide persistir procedencia numérica en el documento:
-1. definir identificadores estables de parámetros y el DTO tipado de metadatos;
-2. definir qué parámetros requieren metadatos y qué campos pueden estar ausentes;
-3. diseñar nueva versión del formato nativo y migración explícita desde v1;
-4. conservar IDs y valores numéricos existentes sin inventar procedencia histórica;
-5. migrar valores existentes con metadatos de origen desconocido/ausente;
-6. verificar round-trip, digest, canonicalización, undo/redo y recuperación;
-7. mantener exclusión legacy de D3.
-
-No asignar retrospectivamente `MANUAL`, resolución 1 mm ni exactitud a valores antiguos si no existe evidencia.
+Antes de incorporar importación/BLE, definir un descriptor tipado de origen/resolución (y exactitud/incertidumbre solo si la fuente la entrega). Si v1 no puede persistirlo, aprobar una nueva versión y migración explícita. Los documentos antiguos tendrán origen desconocido; no asignarles MANUAL, resolución 1 mm ni exactitud retrospectiva.
 
 ## 6. Relación con BIM-3
 
-El kernel geométrico puede calcular con los valores `Double` ya persistidos, pero no debe declarar cerrado todo G0.1 ni el flujo de edición paramétrica mientras la política de procedencia siga sin resolver.
+BIM-3 se limita a edición manual de los parámetros nativos actuales. No incorpora importación ni lectura BLE. La falta de metadatos de procedencia en el modelo actual no bloquea el kernel ni exige evolución de formato antes de BIM-3.
 
-Antes de BIM-3 debe tomarse una decisión explícita:
-- **Opción recomendada:** cerrar el contrato de metadatos ahora y añadir persistencia versionada antes de que las nuevas operaciones dependan de entradas que deban conservar origen; esto puede hacer necesaria una evolución nativa previa a la implementación de la edición geométrica.
-- **Alternativa:** limitar formalmente qué clases de entrada requieren procedencia en BIM-3 y posponer otras (p. ej. BLE/importación) a su entregable; solo aceptable si el contrato G0.1 se mantiene y no se pierde información ya suministrada.
-
-La elección impacta P0/P1 de `BIM_PARAMETRIC_ROADMAP.md`; no se debe asumir una migración ni posponer el requisito sin decisión.
+Sí es requisito de aceptación demostrar que valores manuales enteros y con décimas pasan por editor, comando, ChangeSet, Undo/Redo y round-trip nativo sin redondeo. La evidencia de precisión/tolerancias geométricas es un trabajo distinto y sigue pendiente de corpus.
 
 ## 7. Pruebas necesarias
 
-- Entradas manuales `200`, `200.0`, `200.00`, `0.1`, `0,1`: mismo valor numérico cuando corresponda; comprobar la política explícita sobre escala/resolución y preservar solo la representación de origen que el contrato declare significativa.
-- Guardar/cargar conserva metadatos exactamente sin alterar valor geométrico.
-- Fuente sin resolución o incertidumbre: campos ausentes, sin inferencia.
-- Fuente instrumental/importada: conservar solo precisión/contexto reportados.
-- Edición de parámetro cambia procedencia; Undo/Redo restaura ambos.
-- Parámetros derivados no se etiquetan como mediciones.
-- Migración v1: valores preservados, procedencia histórica desconocida, sin datos inventados.
-- Canonicalización y digest deterministas.
+- Entrada manual entera y con décimas, incluyendo 0,1 mm: preservar el valor numérico en comando, Undo/Redo y codec.
+- Coma y punto decimal aceptados como representaciones de entrada equivalentes cuando el valor numérico sea el mismo.
+- No inferir exactitud física ni tolerancia geométrica desde el paso de entrada o el formato visual.
+- Double finito, dominio/rango y round-trip determinista.
+- Para la futura vía importación/BLE: preservar valor y resolución de origen, ausencia como desconocido, y Undo/Redo de los metadatos.
+- Si esa vía requiere ampliar el esquema: migración v1 determinista, backup, digest y ausencia de procedencia inventada.
 
-## 8. Dictamen
+## 8. Dictamen revisado
 
-**Bloqueo de decisión documental antes de declarar P0 completo:** resolver el alcance y la persistencia de procedencia numérica. No es un fallo del kernel (todavía no existe); es una laguna entre el contrato G0.1 ratificado y el modelo/codec actuales. No implementar ni cambiar el formato hasta cerrar este contrato.
+**No es un bloqueo de P0 para BIM-3** conservar texto literal o procedencia de importación/BLE, porque esas vías no forman parte del alcance de BIM-3. La puerta G0.1 de BIM-3 es la prueba de preservación del valor manual permitido y la ejecución del corpus de precisión/tolerancias geométricas. La preservación tipada de valor/resolución de fuentes externas se convierte en puerta obligatoria antes de introducir importación/BLE.
 
 ## Addendum — evidencia de pruebas existente
 
