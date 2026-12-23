@@ -113,4 +113,25 @@ class BimSnapEngineTest {
         assertEquals(600.0, point.xMm, 1e-9)
         assertEquals(800.0, point.yMm, 1e-9)
     }
+
+    @Test fun perpendicularCaptureDoesNotExtendBeyondSegment() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val context = BimSnapContext(
+            enabledKinds = setOf(BimSnapKind.PERPENDICULAR),
+            referencePoint = BimPoint2(1_500.0, 500.0)
+        )
+        val result = BimSnapEngine.snap(doc, doc.levels().single().id, BimPoint2(1_000.0, 2.0), 20.0, context)
+        assertNull(result.candidate)
+    }
+
+    @Test fun parallelCaptureUsesReferencePointAndExistingWallDirection() {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val context = BimSnapContext(
+            enabledKinds = setOf(BimSnapKind.PARALLEL),
+            referencePoint = BimPoint2(100.0, 300.0)
+        )
+        val result = BimSnapEngine.snap(doc, doc.levels().single().id, BimPoint2(400.0, 302.0), 10.0, context)
+        assertEquals(BimSnapKind.PARALLEL, result.candidate?.kind)
+        assertEquals(BimPoint2(400.0, 300.0), result.point)
+    }
 }

@@ -112,10 +112,8 @@ object BimSnapEngine {
             if (cursor.distanceTo(projected) <= toleranceMm + EPS) nearWalls.add(axis)
 
             context.referencePoint?.let { reference ->
-                val foot = projectSegment(reference, start, end)
-                if (foot.distanceTo(reference) > EPS &&
-                    abs(distanceToLine(reference, start, end)) > EPS
-                ) {
+                val foot = perpendicularFoot(reference, start, end)
+                if (foot != null) {
                     consider(foot, BimSnapKind.PERPENDICULAR, PERPENDICULAR_PRIORITY, listOf(wall.id.value))
                 }
                 val ux = (end.xMm - start.xMm) / length
@@ -196,6 +194,17 @@ object BimSnapEngine {
         val t = (((point.xMm - start.xMm) * dx + (point.yMm - start.yMm) * dy) /
             lengthSquared).coerceIn(0.0, 1.0)
         return BimPoint2(start.xMm + t * dx, start.yMm + t * dy)
+    }
+
+    private fun perpendicularFoot(point: BimPoint2, start: BimPoint2, end: BimPoint2): BimPoint2? {
+        val dx = end.xMm - start.xMm
+        val dy = end.yMm - start.yMm
+        val lengthSquared = dx * dx + dy * dy
+        if (!lengthSquared.isFinite() || lengthSquared <= EPS) return null
+        val t = ((point.xMm - start.xMm) * dx + (point.yMm - start.yMm) * dy) / lengthSquared
+        if (!t.isFinite() || t < 0.0 || t > 1.0) return null
+        val foot = BimPoint2(start.xMm + t * dx, start.yMm + t * dy)
+        return foot.takeIf { it.distanceTo(point) > EPS }
     }
 
     private fun distanceToLine(point: BimPoint2, start: BimPoint2, end: BimPoint2): Double {
