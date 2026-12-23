@@ -262,3 +262,14 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | O-017 | Huecos que solo comparten borde horizontal o vertical | No clasificar como solape de área positiva; conservar contacto exacto sin epsilon implícito. |
 | O-018 | Hueco WINDOW/UNSET heredado con proyección horizontal coincidente | Preservar el dato y diagnosticar conflicto vertical no resoluble; no inventar sill ni usar cantidades del anfitrión como completas. |
 | O-019 | Nuevo hueco sobre intervalo horizontal ocupado por WINDOW/UNSET | Rechazo hasta resolver el hueco heredado; no asumir que están separados en Z. |
+
+## Addendum — robustez real de JTS 1.20.0
+
+| ID | Escenario | Resultado esperado |
+|---|---|---|
+| NUM-001 | Overlay flotante frente a OverlayNGRobust | Registrar desviación geométrica, topología, slivers y conservación de rasgos; no asumir que robustez equivale a exactitud. |
+| NUM-002 | Fallback automático de snapping de OverlayNGRobust | Detectar y medir cambios de coordenadas; rechazar pérdida de rasgo contractual de 1 mm. |
+| NUM-003 | OverlayNG con PrecisionModel fijo | Verificar redondeo, fusión/pérdida de rasgos y error por escala; ninguna rejilla se adopta sin evidencia. |
+| SRC-010 | Polygonizer con linework no noded | Dangles/cut edges/invalid rings se detectan y diagnostican; no aceptar polígonos parciales silenciosamente. |
+| SRC-011 | Polygonizer de arreglo de perfiles correctamente noded | Caras disjuntas, cobertura completa y atribución exacta por wallId frente a oráculo independiente. |
+| Q-015 | STRtree usado para consultas 3D | No se acepta como BVH 3D por sí solo; el filtro Z/índice XYZ debe demostrar ray picking correcto. |
