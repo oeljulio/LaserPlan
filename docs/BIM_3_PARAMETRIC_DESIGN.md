@@ -121,3 +121,7 @@ BIM-3 no debe iniciar implementación hasta que:
 6. la revisión independiente (Nemotron, si está disponible) haya examinado contratos, casos límite y estrategia de pruebas sin sustituir al agente principal.
 
 Hasta cumplir estas puertas, el trabajo permitido es investigación, especificación, auditoría y revisión documental; no cambios de código.
+
+## Addendum — correspondencia con los contratos existentes
+
+El modelo actual ya aporta snapshots inmutables, entidades tipadas y comandos transaccionales, pero `BimChangeSet` solo registra `changedElementIds` directos y los comandos actuales son Put/Remove/Batch. El diseño BIM-3 requiere ampliar la trazabilidad de dependencias, parámetros, relaciones y geometría invalidada; no asumir que ya existe. Orto/Polar de `BimAngularConstraint` son restricciones temporales, no parte del evaluador persistente. Las recomendaciones concretas están en `BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`.
