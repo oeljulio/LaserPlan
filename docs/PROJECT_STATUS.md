@@ -4419,7 +4419,7 @@ La lectura directa de `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`
 
 ### Roadmap de preparación BIM-3 — 2026-12-23
 
-Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptación y secuencia de implementación propuesta. Se amplía con `BIM_TRANSACTION_DERIVATION_CONTRACT.md` (publicación atómica semántica/geométrica), `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` (corpus de casos) y `BIM_NATIVE_FORMAT_REVIEW.md` (correcciones a la organización conceptual del formato). La fundación paramétrica nativa mínima y la evolución de persistencia deben ubicarse explícitamente en el roadmap antes de abrir una rama de código. BIM-3 continúa NO INICIADA. La revisión especializada Nemotron no se ha ejecutado y no se atribuye. Trabajo de esta actualización exclusivamente documental.
+Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptación y secuencia de implementación propuesta. Se amplía con `BIM_TRANSACTION_DERIVATION_CONTRACT.md` (publicación atómica semántica/geométrica), `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` (corpus de casos) y `BIM_NATIVE_FORMAT_REVIEW.md` (correcciones a la organización conceptual del formato). La fundación paramétrica nativa se integra en BIM-3 sobre el modelo tipado existente. La evolución de persistencia es condicional y no bloquea BIM-3 si se conserva el esquema v1 sin nuevos campos semánticos; D7/BIM-6 sí requiere resolverla. BIM-3 continúa NO INICIADA. La revisión especializada Nemotron no se ha ejecutado y no se atribuye. Trabajo de esta actualización exclusivamente documental.
 
 ### Revisión crítica de transacciones, persistencia y geometría — 2026-12-23
 
