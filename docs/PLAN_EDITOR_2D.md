@@ -3106,3 +3106,8 @@ ni dispositivo).
 ## Incidencia CI #191 — corrección de pruebas (2026-12-23)
 
 La ejecución `51391297315` falló en compilación de pruebas Compose, no en la compilación del código de producción. El test nuevo utilizaba una operación táctil `click` no disponible en el scope, el argumento `durationMillis` en lugar de `delayMillis`, y encadenaba `performTextInput` después de `performTextClearance` aunque esta última devuelve `Unit`. Se corrigió el test para usar `down/up`, la firma real de `moveTo`, activar explícitamente Muro antes del gesto y separar las operaciones de entrada de texto. Commit: `d3f20120efe378c888b5a8c877b80eb4fe208957`. CI nueva pendiente; no existe APK de run #191.
+
+
+## Corrección CI #192 — selectores estables de propiedades
+
+Run `51393763482` ejecutó 440 pruebas y falló solo `wallPropertiesRemainEditableAndApplyThroughTheBimDocument` (línea 96). El test borraba `2000.0` y luego buscaba el campo mediante ese texto que ya no existía. Se añadieron tags estables `wall-length-field`, `wall-thickness-field` y `wall-height-field`; el test ahora usa dichos tags para limpiar y editar los valores. No se interpreta el fallo como defecto de la mutación BIM. Commits `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d` y `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. CI posterior pendiente.
