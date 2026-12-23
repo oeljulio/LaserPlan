@@ -19,9 +19,10 @@
   términos generales. La revisión visual y la lista completa de aceptación
   física quedan pendientes; no se confunden con CI.
 - **BIM-2.1 EN CURSO**, PR #6 (`bim/2.1-precision-tools`), HEAD
-  `bc357aa4407c97b4d3d2add401442a3747fb7022`: motor de captura nativo BIM,
-  restricciones angulares y controles de precisión. CI oficial aún no ha
-  publicado una ejecución para esta PR; aceptación física pendiente. Diseño:
+  `67fb2996a74f44a8d6749476928b2c3b12f07181`: motor de captura nativo BIM,
+  restricciones angulares y controles de precisión. CI `51376927944` en curso
+  sobre el HEAD anterior; pendiente ejecutar/verificar el HEAD actual y la
+  aceptación física. Diseño:
   `docs/BIM_2_1_TECHNICAL_DESIGN.md`.
 - No se añadieron módulos ni dependencias ni se modificó Gradle.
 
