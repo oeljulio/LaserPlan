@@ -4323,3 +4323,11 @@ documentación oficial. La compilación se verifica en CI oficial (ver
 - Errores confirmados en `BimEditorScreenTest.kt`: referencia no resuelta `click`; firma incorrecta de `moveTo` (usa `delayMillis`, no `durationMillis`); y encadenamiento inválido de `performTextClearance()` con `performTextInput()`, porque la primera devuelve `Unit`.
 - Corregido en commit `d3f20120efe378c888b5a8c877b80eb4fe208957`: test de arrastre activa modo Muro y simula primer toque/arrastre con APIs disponibles; las operaciones de texto se separan.
 - **Pendiente:** CI del nuevo HEAD y revisión de su resultado. Run #191 no produjo APK; no distribuir artefactos de esa ejecución. PR #7 permanece abierta, sin merge; `main` intacta.
+
+
+## CI #192 — prueba de propiedades (2026-12-23)
+
+- Run `51393763482`: 440 tests ejecutados, 1 fallo: `wallPropertiesRemainEditableAndApplyThroughTheBimDocument`, línea 96. La compilación de producción y la compilación de tests sí llegaron a completarse.
+- Causa: selector de prueba basado en el texto `2000.0` después de que `performTextClearance()` lo eliminara. El fallo es del selector inestable; no prueba un defecto del comando BIM.
+- Añadidos test tags estables a longitud, espesor y altura; test actualizado para localizar campos por tag antes y después de borrar/introducir texto.
+- Commits: `57a606f0454b08f8b8419a1dd0a6eb2d9456fc9d`, `f6408bb7927f8b4686b2f9c3bbfa026583f22764`. CI nuevo pendiente; PR #7 sin merge, `main` intacta.
