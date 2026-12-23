@@ -113,3 +113,17 @@ Se adopta:
 - la evolución es prerrequisito P1 obligatorio antes de BIM-3.
 
 El contrato normativo está en `BIM_3_CONTRACTS_RESOLVED.md` §7.3 y el diseño de formato en `BIM_NATIVE_FORMAT_EVOLUTION.md`. No se modifica el formato legacy `laserplan-plan`.
+
+
+## Resolución de implementación P1 — 2026-12-23
+
+La PR #8 implementa el contrato G0.1 en el modelo BIM y el formato nativo:
+
+- El valor BIM efectivo permanece en el campo Double tipado de la entidad.
+- `BimParameterProvenance` conserva `sourceDecimal`, `origin` y resolución/exactitud declaradas; la clave es `elementId + parameterId`.
+- Los parámetros fuente cubiertos son los valores numéricos de Level, Node, Wall, Opening y Space que existen y están definidos. UNSET/LevelHeight no generan un valor numérico ficticio.
+- La conversión de `sourceDecimal` debe coincidir con el Double efectivo. La procedencia conocida exige decimal de origen; MIGRATED_UNKNOWN no admite decimal, resolución ni exactitud.
+- Los comandos de procedencia participan en el historial. Cambiar el valor elimina su metadata y Undo/Redo restaura o retira el registro según el estado recuperado.
+- Codec v2 escribe metadata; codec v1 sigue siendo legible sin mutación. La migración explícita etiqueta todo dato numérico histórico como MIGRATED_UNKNOWN.
+
+La interfaz de captura de entrada y su conexión con el nuevo comando deben verificarse antes de afirmar que todas las entradas manuales ya conservan el decimal original. La PR #8 cubre el contrato del modelo, comandos, codec y migración; la aceptación de CI sigue pendiente.
