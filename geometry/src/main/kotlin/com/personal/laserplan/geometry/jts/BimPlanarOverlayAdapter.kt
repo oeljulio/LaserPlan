@@ -91,7 +91,16 @@ internal object BimPlanarOverlayAdapter {
         validatePolygonal(expectedUnion)
         validatePolygonal(actualUnion)
         if (!expectedUnion.equalsTopo(actualUnion)) {
-            throw IllegalStateException("La partición física no conserva la unión de perfiles.")
+            val symmetricDifference = OverlayNGRobust.overlay(
+                expectedUnion, actualUnion, OverlayNG.SYMDIFFERENCE
+            )
+            throw IllegalStateException(
+                "La partición física no conserva la unión de perfiles: " +
+                    "área esperada=" + expectedUnion.area +
+                    ", área obtenida=" + actualUnion.area +
+                    ", diferencia simétrica=" + symmetricDifference.area +
+                    ", geometría diferencial=" + symmetricDifference.toText()
+            )
         }
 
         data class OrderedRegion(val canonicalKey: String, val region: BimJtsRegion)
