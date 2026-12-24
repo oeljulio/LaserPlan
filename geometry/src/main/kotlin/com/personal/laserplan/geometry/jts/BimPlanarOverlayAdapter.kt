@@ -24,7 +24,9 @@ internal data class BimJtsWallProfile(
     val outline: List<BimPoint2>,
     val cutouts: List<List<BimPoint2>> = emptyList(),
     /** Solicita atribución semántica estricta para el kernel BIM-3; proyecciones 2D no la consumen. */
-    val trackProvenance: Boolean = false
+    val trackProvenance: Boolean = false,
+    /** Identidades de nodos del eje; coordenadas coincidentes no sustituyen esta relación. */
+    val sourceNodeIds: List<String> = emptyList()
 )
 
 /** Eje topológico de muro y su intervalo vertical para validar encuentros. */
@@ -51,7 +53,9 @@ internal data class BimJtsRegion(
     /** Procedencia de cada segmento del contorno, en el mismo orden del anillo. */
     val outerSegmentFeatureKeys: List<List<String>> = emptyList(),
     /** Procedencia por segmento de cada anillo interior. */
-    val holeSegmentFeatureKeys: List<List<List<String>>> = emptyList()
+    val holeSegmentFeatureKeys: List<List<List<String>>> = emptyList(),
+    /** Nodos BIM fuente que autorizan compartir una frontera entre features coincidentes. */
+    val featureSourceNodeIds: Map<String, List<String>> = emptyMap()
 )
 
 /** Fallo acotado de una operación geométrica JTS; no representa errores de programación o entrada. */
@@ -180,7 +184,8 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                     outerSegmentFeatureKeys = if (sourceSegments.isEmpty()) emptyList()
                         else segmentFeatureKeys(outer, sourceSegments),
                     holeSegmentFeatureKeys = if (sourceSegments.isEmpty()) emptyList()
-                        else holes.map { segmentFeatureKeys(it, sourceSegments) }
+                        else holes.map { segmentFeatureKeys(it, sourceSegments) },
+                    featureSourceNodeIds = sourceSegments.associate { it.featureKey to it.sourceNodeIds }
                 )
                 OrderedRegion(normalized.toText(), region)
             }
@@ -352,7 +357,8 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     private data class SourceSegment(
         val start: BimPoint2,
         val end: BimPoint2,
-        val featureKey: String
+        val featureKey: String,
+        val sourceNodeIds: List<String>
     )
 
     private fun profileSourceSegments(profiles: List<BimJtsWallProfile>): List<SourceSegment> =
@@ -361,7 +367,8 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 points.indices.map { index ->
                     SourceSegment(
                         points[index], points[(index + 1) % points.size],
-                        "${profile.wallId.value.length}:${profile.wallId.value}:$ringKey:$index"
+                        "${profile.wallId.value.length}:${profile.wallId.value}:$ringKey:$index",
+                        profile.sourceNodeIds.distinct().sorted()
                     )
                 }
             segments(profile.outline, "outline") +
@@ -377,7 +384,9 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 return points.indices.flatMap { index ->
                     val start = points[index]
                     val end = points[(index + 1) % points.size]
-                    keys[index].map { key -> SourceSegment(start, end, key) }
+                    keys[index].map { key ->
+                        SourceSegment(start, end, key, region.featureSourceNodeIds[key].orEmpty())
+                    }
                 }
             }
             segments(region.outerRing, region.outerSegmentFeatureKeys) +
@@ -410,13 +419,16 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     ): List<List<String>> = ring.indices.map { index ->
         val start = ring[index]
         val end = ring[(index + 1) % ring.size]
-        val matches = sourceSegments.filter { source ->
+        val matchingSegments = sourceSegments.filter { source ->
             liesOnSegment(start, source) && liesOnSegment(end, source)
-        }.map { it.featureKey }.distinct().sorted()
-        if (matches.size != 1) {
+        }.distinctBy { it.featureKey }
+        val matches = matchingSegments.map { it.featureKey }.distinct().sorted()
+        val explicitlyConnected = matchingSegments.map { it.sourceNodeIds.toSet() }
+            .reduceOrNull { common, nodes -> common intersect nodes }.orEmpty().isNotEmpty()
+        if (matches.isEmpty() || (matches.size > 1 && !explicitlyConnected)) {
             throw Bim3OverlayFailure(
                 "Un segmento del overlay tiene procedencia ausente o ambigua; " +
-                    "la coincidencia geométrica entre features no crea identidad."
+                    "las features coincidentes no comparten un nodo BIM explícito."
             )
         }
         immutableList(matches)
@@ -450,7 +462,8 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 contributingWallIds = immutableList(owners.sortedBy { it.value }),
                 areaMm2 = normalized.area,
                 outerSegmentFeatureKeys = segmentFeatureKeys(outer, sourceSegments),
-                holeSegmentFeatureKeys = holes.map { segmentFeatureKeys(it, sourceSegments) }
+                holeSegmentFeatureKeys = holes.map { segmentFeatureKeys(it, sourceSegments) },
+                featureSourceNodeIds = sourceSegments.associate { it.featureKey to it.sourceNodeIds }
             )
         }.sortedBy { it.outerRing.joinToString(";") { point -> "${point.xMm},${point.yMm}" } }
 
