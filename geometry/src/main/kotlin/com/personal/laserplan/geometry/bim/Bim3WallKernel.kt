@@ -151,7 +151,7 @@ object Bim3WallKernel {
             bands += Bim3WallBand(Bim3ZBand(low, high), cells, bandVolume)
         }
 
-        val totalVolume = bands.sumOf { it.volumeMm3 }
+        val totalVolume = bands.sumOf { it.partitionedMeasureMm3 }
         return Bim3WallKernelResult(
             document.id,
             document.revision,

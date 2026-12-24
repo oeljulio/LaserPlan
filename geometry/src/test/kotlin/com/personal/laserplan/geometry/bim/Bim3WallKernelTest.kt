@@ -38,8 +38,6 @@ class Bim3WallKernelTest {
 
     @Test
     fun definedDoorCutsOnlyItsHostAndSplitsTheVerticalBands() {
-        val source = BimDocument.empty()
-        val levelId = source.levels().single().id
         val opening = BimOpening(
             BimOpeningId("kernel-door"), BimWallId("kernel-wall"),
             BimOpeningType.DOOR, 1_000.0, 1_000.0,
