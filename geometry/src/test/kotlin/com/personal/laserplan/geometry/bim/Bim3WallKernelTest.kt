@@ -67,13 +67,24 @@ class Bim3WallKernelTest {
             BimOpeningId("legacy-window"), wall.id, BimOpeningType.WINDOW,
             1_000.0, 1_000.0, BimSillHeight.Unset, 1_200.0
         )
-        val document = BimCommandProcessor.execute(
+        // Unset es un estado heredado: se reconstruye el agregado como al decodificar
+        // un archivo antiguo; el comando de alta actual debe seguir rechazándolo.
+        val current = BimCommandProcessor.execute(
             source,
             BimCommand.Batch(listOf(
-                BimCommand.PutNode(start), BimCommand.PutNode(end),
-                BimCommand.PutWall(wall), BimCommand.PutOpening(legacyWindow)
+                BimCommand.PutNode(start), BimCommand.PutNode(end), BimCommand.PutWall(wall)
             ))
         ).document
+        val document = BimDocument(
+            current.id, current.name, current.revision,
+            current.levels().associateBy { it.id },
+            current.nodes().associateBy { it.id },
+            current.walls().associateBy { it.id },
+            mapOf(legacyWindow.id to legacyWindow),
+            current.spaces().associateBy { it.id },
+            current.documentation().associateBy { it.id },
+            current.draftingItems().associateBy { it.id }
+        )
 
         val result = Bim3WallKernel.derive(document)
         assertFalse(result.isValidForQuantities)
