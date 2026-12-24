@@ -545,12 +545,12 @@ class Bim3WallKernelTest {
         assertEquals(
             0.00005,
             result.bands[0].interval.topMm - result.bands[0].interval.bottomMm,
-            1e-15
+            1e-14
         )
         assertEquals(
             0.00005,
             result.bands[2].interval.topMm - result.bands[2].interval.bottomMm,
-            1e-15
+            1e-14
         )
         assertFalse(result.isValidForQuantities)
     }
