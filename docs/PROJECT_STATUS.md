@@ -4596,3 +4596,14 @@ Tras la aprobación del contrato, se añadió `Bim3Topology.kt` con IDs tipados 
 - APK artefacto ID `17774703538`, 15.296.612 bytes; SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`.
 - El SHA de código verificado precede a los commits documentales posteriores; no hubo cambios de código después de ese SHA.
 - Esta CI verifica solo la infraestructura de registro topológico inicial. No demuestra que la B-rep productiva haya dejado de usar coordenadas como identidad; la integración sigue pendiente.
+
+
+### Verificación CI #306 — registro topológico atómico (2026-12-24)
+
+- Run #306: `51604439477`, evento `pull_request`, SUCCESS sobre SHA exacto `0766ca475c927215922f557cac833a43d141d62b`, PR #9 contra base `main` en `69de4a9f93485d043a42b636239242d432fb8ad6`.
+- Job completo: JDK 17, Android SDK, Gradle, tests JVM/Android, lint, `assembleDebug` y publicación de informes/APK: SUCCESS en todos los pasos.
+- Informes JUnit descargados e inspeccionados: 63 suites / 608 pruebas, 0 fallos, 0 errores y 0 omitidas. `Bim3TopologyTest`: 11/11; `Bim3WallKernelTest`: 21/21; `Bim3WallSolidKernelTest`: 18/18.
+- Artefacto de informes ID `17776671616`, ZIP 221.075 bytes, SHA-256 `f573a9c11114f98f5ca220cd7dee5e477172579af830e13de089c92e80aca85a`.
+- Artefacto APK ID `17776412479`, ZIP 14.547.801 bytes; APK extraída 15.296.612 bytes, SHA-256 `eafe1821f78de89973913dcabd8098956d4c5bad3f21638c33fee1ca7695c93a`.
+- La mejora verificada incluye preparación atómica de subdivisiones antes de mutar el registro, comprobación de pertenencia/orden exacto de puntos interiores, eliminación de la arista padre al confirmar, y rechazo de registros con aristas/vértices huérfanos. Los fallos de subdivisión no dejan mutaciones parciales.
+- Esta CI verifica el registro topológico explícito y su atomicidad, no su integración con el constructor B-rep ni con el validador de autointersecciones. La identidad topológica productiva sigue pendiente; no habilitar manifold, cantidades, picking/snapping 3D ni edición geométrica.
