@@ -62,6 +62,10 @@ internal interface Bim3PlanarOverlayOperations {
         secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
     ): Boolean
     fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean
+    fun unionRegions(regions: List<BimJtsRegion>): List<BimJtsRegion>
+    fun differenceRegions(first: List<BimJtsRegion>, second: List<BimJtsRegion>): List<BimJtsRegion>
+    fun symmetricDifferenceRegions(first: List<BimJtsRegion>, second: List<BimJtsRegion>): List<BimJtsRegion>
+    fun nodeRing(ring: List<BimPoint2>, splitPoints: List<BimPoint2>): List<BimPoint2>
 }
 
 /**
@@ -257,6 +261,106 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         val intersection = overlay(polygon(first), profileGeometry(second), OverlayNG.INTERSECTION)
         validateOverlayResult(intersection)
         return intersection.area > 0.0
+    }
+
+    /** Unión XY de regiones ya particionadas; conserva los anillos interiores. */
+    override fun unionRegions(regions: List<BimJtsRegion>): List<BimJtsRegion> {
+        if (regions.isEmpty()) return emptyList()
+        val geometries = regions.map(::regionGeometry)
+        val union = robustUnion(geometries)
+        validateOverlayResult(union)
+        return toRegions(union, regions.flatMap { it.contributingWallIds }.distinct())
+    }
+
+    /** Diferencia regularizada A\\B entre dos conjuntos de regiones XY. */
+    override fun differenceRegions(
+        first: List<BimJtsRegion>,
+        second: List<BimJtsRegion>
+    ): List<BimJtsRegion> {
+        if (first.isEmpty()) return emptyList()
+        if (second.isEmpty()) return unionRegions(first)
+        val result = overlay(unionGeometry(first), unionGeometry(second), OverlayNG.DIFFERENCE)
+        validateOverlayResult(result)
+        return toRegions(result, first.flatMap { it.contributingWallIds }.distinct())
+    }
+
+    /** Diferencia simétrica XY, usada para superficies expuestas entre bandas. */
+    override fun symmetricDifferenceRegions(
+        first: List<BimJtsRegion>,
+        second: List<BimJtsRegion>
+    ): List<BimJtsRegion> {
+        if (first.isEmpty()) return unionRegions(second)
+        if (second.isEmpty()) return unionRegions(first)
+        val result = overlay(unionGeometry(first), unionGeometry(second), OverlayNG.SYMDIFFERENCE)
+        validateOverlayResult(result)
+        return toRegions(result, (first + second).flatMap { it.contributingWallIds }.distinct())
+    }
+
+    /** Inserta vértices de interfaz que caen exactamente sobre cada segmento del anillo. */
+    override fun nodeRing(ring: List<BimPoint2>, splitPoints: List<BimPoint2>): List<BimPoint2> {
+        if (ring.size < 3 || splitPoints.isEmpty()) return ring.toList()
+        val candidates = splitPoints.distinct()
+        val result = ArrayList<BimPoint2>()
+        for (index in ring.indices) {
+            val start = ring[index]
+            val end = ring[(index + 1) % ring.size]
+            result += start
+            val a = Coordinate(start.xMm, start.yMm)
+            val b = Coordinate(end.xMm, end.yMm)
+            val dx = end.xMm - start.xMm
+            val dy = end.yMm - start.yMm
+            val denominator = dx * dx + dy * dy
+            if (denominator == 0.0) continue
+            val onSegment = ArrayList<Pair<Double, BimPoint2>>()
+            for (candidate in candidates) {
+                if (candidate == start || candidate == end) continue
+                val point = Coordinate(candidate.xMm, candidate.yMm)
+                val intersector = RobustLineIntersector()
+                intersector.computeIntersection(point, a, b)
+                if (intersector.hasIntersection() &&
+                    intersector.intersectionNum == 1 &&
+                    intersector.getIntersection(0).equals2D(point)
+                ) {
+                    val t = ((candidate.xMm - start.xMm) * dx +
+                        (candidate.yMm - start.yMm) * dy) / denominator
+                    if (t > 0.0 && t < 1.0) onSegment += t to candidate
+                }
+            }
+            result += onSegment.sortedBy { it.first }.map { it.second }
+        }
+        return result.distinctConsecutive()
+    }
+
+    private fun unionGeometry(regions: List<BimJtsRegion>): Geometry {
+        if (regions.isEmpty()) return factory.createPolygon()
+        val result = robustUnion(regions.map(::regionGeometry))
+        validateOverlayResult(result)
+        return result
+    }
+
+    private fun regionGeometry(region: BimJtsRegion): Geometry =
+        polygon(region.outerRing, region.holes)
+
+    private fun toRegions(geometry: Geometry, owners: List<BimWallId>): List<BimJtsRegion> =
+        polygons(geometry).map { source ->
+            val normalized = source.copy() as Polygon
+            normalized.normalize()
+            BimJtsRegion(
+                outerRing = immutableList(ring(normalized.exteriorRing.coordinates)),
+                holes = immutableList((0 until normalized.numInteriorRing).map { index ->
+                    immutableList(ring(normalized.getInteriorRingN(index).coordinates))
+                }),
+                contributingWallIds = immutableList(owners.sortedBy { it.value }),
+                areaMm2 = normalized.area
+            )
+        }.sortedBy { it.outerRing.joinToString(";") { point -> "${point.xMm},${point.yMm}" } }
+
+    private fun List<BimPoint2>.distinctConsecutive(): List<BimPoint2> {
+        if (isEmpty()) return this
+        val result = ArrayList<BimPoint2>()
+        for (point in this) if (result.lastOrNull() != point) result += point
+        if (result.size > 1 && result.first() == result.last()) result.removeAt(result.lastIndex)
+        return result
     }
 
     /** Resta los recortes locales de un único anfitrión antes de particionar propietarios. */

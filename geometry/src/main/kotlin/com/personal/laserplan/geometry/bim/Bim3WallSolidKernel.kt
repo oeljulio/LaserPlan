@@ -1,0 +1,300 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
+import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
+import com.personal.laserplan.geometry.jts.BimJtsRegion
+import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
+
+/** Vértice 3D del resultado derivado; las coordenadas permanecen en milímetros. */
+data class Bim3Point3(val xMm: Double, val yMm: Double, val zMm: Double) {
+    init { require(xMm.isFinite() && yMm.isFinite() && zMm.isFinite()) }
+}
+
+enum class Bim3SolidFaceKind {
+    BOTTOM_CAP,
+    TOP_CAP,
+    HORIZONTAL_POSITIVE_Z,
+    HORIZONTAL_NEGATIVE_Z,
+    VERTICAL_OUTER,
+    VERTICAL_INNER
+}
+
+/** Cara planar poligonal con un contorno exterior y cero o más anillos interiores. */
+data class Bim3SolidFace(
+    val kind: Bim3SolidFaceKind,
+    val outerLoop: List<Bim3Point3>,
+    val innerLoops: List<List<Bim3Point3>>
+)
+
+/** Cuerpo candidato; el manifold se declara solo después de comprobar todas sus aristas. */
+data class Bim3WallSolidBody(
+    val topologyGroupId: String,
+    val componentIndex: Int,
+    val contributingWallIds: List<BimWallId>,
+    val faces: List<Bim3SolidFace>,
+    val undirectedEdgeCount: Int,
+    val isClosedManifold: Boolean,
+    val quality: Bim3DerivationQuality
+)
+
+/** Resultado ligado al mismo documento/revisión que la derivación planar. */
+data class Bim3WallSolidKernelResult(
+    val documentId: BimDocumentId,
+    val sourceRevision: Long,
+    val sourceAlgorithmVersion: Int,
+    val bodies: List<Bim3WallSolidBody>,
+    val diagnostics: List<Bim3KernelDiagnostic>,
+    val quality: Bim3DerivationQuality
+)
+
+/**
+ * Construye la frontera poligonal de cuerpos de muros a partir de las regiones
+ * particionadas. No triangula ni habilita cantidades: primero verifica cierre,
+ * incidencia doble y orientación opuesta de cada arista de la B-rep poligonal.
+ */
+object Bim3WallSolidKernel {
+    fun derive(source: Bim3WallKernelResult): Bim3WallSolidKernelResult =
+        derive(source, BimPlanarOverlayAdapter)
+
+    internal fun derive(
+        source: Bim3WallKernelResult,
+        overlay: Bim3PlanarOverlayOperations
+    ): Bim3WallSolidKernelResult {
+        val diagnostics = ArrayList<Bim3KernelDiagnostic>()
+        val bodies = ArrayList<Bim3WallSolidBody>()
+        val qualityByGroup = source.groupQualities.associate { it.topologyGroupId to it.quality }
+        val components = source.connectedComponents
+
+        for ((componentIndex, component) in components.withIndex()) {
+            val refs = component.cells
+            if (refs.isEmpty()) continue
+            val groupIds = refs.map { source.bands[it.bandIndex].cells[it.cellIndex].topologyGroupId }.distinct()
+            require(groupIds.size == 1) { "Un componente no puede mezclar grupos topológicos." }
+            val groupId = groupIds.single()
+            val sourceQuality = qualityByGroup[groupId] ?: Bim3DerivationQuality.INVALID
+            val wallIds = refs.flatMap { source.bands[it.bandIndex].cells[it.cellIndex].contributingWallIds }
+                .distinct().sortedBy { it.value }
+
+            if (sourceQuality != Bim3DerivationQuality.VALID) {
+                bodies += Bim3WallSolidBody(
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, sourceQuality
+                )
+                continue
+            }
+
+            try {
+                val cellsByBand = refs.groupBy { it.bandIndex }.toSortedMap()
+                val regionsByBand = cellsByBand.mapValues { (bandIndex, bandRefs) ->
+                    val cells = bandRefs.map { source.bands[bandIndex].cells[it.cellIndex] }
+                    overlay.unionRegions(cells.map { cell ->
+                        BimJtsRegion(cell.outerRing, cell.innerRings, cell.contributingWallIds, cell.areaMm2)
+                    })
+                }
+                val bandIndices = regionsByBand.keys.toList()
+                require(bandIndices.isNotEmpty())
+                for (pair in bandIndices.zipWithNext()) {
+                    val lower = source.bands[pair.first].interval
+                    val upper = source.bands[pair.second].interval
+                    require(lower.topMm == upper.bottomMm) {
+                        "Un componente conectado contiene un salto vertical no adyacente."
+                    }
+                }
+
+                data class InterfaceRegions(
+                    val lowerOnly: List<BimJtsRegion>,
+                    val upperOnly: List<BimJtsRegion>
+                )
+                val interfaces = HashMap<Pair<Int, Int>, InterfaceRegions>()
+                for ((lowerIndex, upperIndex) in bandIndices.zipWithNext()) {
+                    val lower = regionsByBand.getValue(lowerIndex)
+                    val upper = regionsByBand.getValue(upperIndex)
+                    interfaces[lowerIndex to upperIndex] = InterfaceRegions(
+                        overlay.differenceRegions(lower, upper),
+                        overlay.differenceRegions(upper, lower)
+                    )
+                }
+
+                val faces = ArrayList<Bim3SolidFace>()
+                val firstBandIndex = bandIndices.first()
+                val lastBandIndex = bandIndices.last()
+                addHorizontalFaces(
+                    faces, regionsByBand.getValue(firstBandIndex),
+                    source.bands[firstBandIndex].interval.bottomMm,
+                    Bim3SolidFaceKind.BOTTOM_CAP, positiveZ = false
+                )
+                addHorizontalFaces(
+                    faces, regionsByBand.getValue(lastBandIndex),
+                    source.bands[lastBandIndex].interval.topMm,
+                    Bim3SolidFaceKind.TOP_CAP, positiveZ = true
+                )
+                for ((pair, regions) in interfaces) {
+                    val z = source.bands[pair.first].interval.topMm
+                    addHorizontalFaces(
+                        faces, regions.lowerOnly, z,
+                        Bim3SolidFaceKind.HORIZONTAL_POSITIVE_Z, positiveZ = true
+                    )
+                    addHorizontalFaces(
+                        faces, regions.upperOnly, z,
+                        Bim3SolidFaceKind.HORIZONTAL_NEGATIVE_Z, positiveZ = false
+                    )
+                }
+
+                for (bandIndex in bandIndices) {
+                    val interval = source.bands[bandIndex].interval
+                    val bottomPoints = interfaces.entries
+                        .filter { it.key.second == bandIndex }
+                        .flatMap { (_, value) -> boundaryPoints(value.lowerOnly + value.upperOnly) }
+                    val topPoints = interfaces.entries
+                        .filter { it.key.first == bandIndex }
+                        .flatMap { (_, value) -> boundaryPoints(value.lowerOnly + value.upperOnly) }
+                    for (region in regionsByBand.getValue(bandIndex)) {
+                        addVerticalFaces(
+                            faces, region, interval.bottomMm, interval.topMm,
+                            bottomPoints, topPoints, overlay
+                        )
+                    }
+                }
+
+                val manifold = validateManifold(faces)
+                val bodyQuality = if (manifold.closed) Bim3DerivationQuality.VALID
+                    else Bim3DerivationQuality.INVALID
+                if (!manifold.closed) {
+                    diagnostics += Bim3KernelDiagnostic(
+                        "SOLID_BOUNDARY_NOT_MANIFOLD",
+                        wallIds.map { it.value },
+                        "La frontera del grupo $groupId no tiene incidencia doble y orientación coherente en todas sus aristas."
+                    )
+                }
+                bodies += Bim3WallSolidBody(
+                    groupId, componentIndex, wallIds, faces.toList(),
+                    manifold.edgeCount, manifold.closed, bodyQuality
+                )
+            } catch (failure: Bim3OverlayFailure) {
+                diagnostics += Bim3KernelDiagnostic(
+                    "SOLID_OVERLAY_FAILED",
+                    wallIds.map { it.value },
+                    "Falló una operación planar necesaria para cerrar la frontera del cuerpo $groupId."
+                )
+                bodies += Bim3WallSolidBody(
+                    groupId, componentIndex, wallIds, emptyList(), 0, false,
+                    Bim3DerivationQuality.INVALID
+                )
+            }
+        }
+
+        val quality = when {
+            bodies.any { it.quality == Bim3DerivationQuality.INVALID } -> Bim3DerivationQuality.INVALID
+            bodies.any { it.quality == Bim3DerivationQuality.DEGRADED } -> Bim3DerivationQuality.DEGRADED
+            source.quality != Bim3DerivationQuality.VALID -> source.quality
+            else -> Bim3DerivationQuality.VALID
+        }
+        return Bim3WallSolidKernelResult(
+            source.documentId, source.sourceRevision, source.algorithmVersion,
+            bodies.toList(), diagnostics.toList(), quality
+        )
+    }
+
+    private data class ManifoldCheck(val closed: Boolean, val edgeCount: Int)
+
+    private data class EdgeUse(val from: Bim3Point3, val to: Bim3Point3)
+    private data class EdgeKey(val first: Bim3Point3, val second: Bim3Point3)
+
+    private fun validateManifold(faces: List<Bim3SolidFace>): ManifoldCheck {
+        val edgeUses = LinkedHashMap<EdgeKey, MutableList<EdgeUse>>()
+        val faceSignatures = HashSet<String>()
+        for (face in faces) {
+            val loops = listOf(face.outerLoop) + face.innerLoops
+            if (face.outerLoop.size < 3 || face.innerLoops.any { it.size < 3 }) {
+                return ManifoldCheck(false, edgeUses.size)
+            }
+            val signature = loops.map { loop ->
+                loop.indices.map { index ->
+                    edgeKey(loop[index], loop[(index + 1) % loop.size]).let { "${it.first}|${it.second}" }
+                }.sorted().joinToString(";")
+            }.sorted().joinToString("/")
+            if (!faceSignatures.add(signature)) return ManifoldCheck(false, edgeUses.size)
+            for (loop in loops) {
+                for (index in loop.indices) {
+                    val from = loop[index]
+                    val to = loop[(index + 1) % loop.size]
+                    if (from == to) return ManifoldCheck(false, edgeUses.size)
+                    val key = edgeKey(from, to)
+                    edgeUses.getOrPut(key) { ArrayList() } += EdgeUse(from, to)
+                }
+            }
+        }
+        val closed = edgeUses.values.all { uses ->
+            uses.size == 2 && uses[0].from == uses[1].to && uses[0].to == uses[1].from
+        }
+        return ManifoldCheck(closed, edgeUses.size)
+    }
+
+    private fun edgeKey(a: Bim3Point3, b: Bim3Point3): EdgeKey =
+        if (compare(a, b) <= 0) EdgeKey(a, b) else EdgeKey(b, a)
+
+    private fun compare(a: Bim3Point3, b: Bim3Point3): Int =
+        compareValuesBy(a, b, Bim3Point3::xMm, Bim3Point3::yMm, Bim3Point3::zMm)
+
+    private fun addHorizontalFaces(
+        faces: MutableList<Bim3SolidFace>,
+        regions: List<BimJtsRegion>,
+        z: Double,
+        kind: Bim3SolidFaceKind,
+        positiveZ: Boolean
+    ) {
+        for (region in regions) {
+            val outer = oriented(region.outerRing, counterClockwise = positiveZ).map { Bim3Point3(it.xMm, it.yMm, z) }
+            val holes = region.holes.map { ring ->
+                oriented(ring, counterClockwise = !positiveZ).map { Bim3Point3(it.xMm, it.yMm, z) }
+            }
+            faces += Bim3SolidFace(kind, outer, holes)
+        }
+    }
+
+    private fun addVerticalFaces(
+        faces: MutableList<Bim3SolidFace>,
+        region: BimJtsRegion,
+        bottomZ: Double,
+        topZ: Double,
+        bottomSplitPoints: List<BimPoint2>,
+        topSplitPoints: List<BimPoint2>,
+        overlay: Bim3PlanarOverlayOperations
+    ) {
+        fun addRing(ring: List<BimPoint2>, kind: Bim3SolidFaceKind) {
+            val normalized = oriented(ring, counterClockwise = kind == Bim3SolidFaceKind.VERTICAL_OUTER)
+            val bottom = overlay.nodeRing(normalized, bottomSplitPoints)
+            val top = overlay.nodeRing(normalized, topSplitPoints)
+            for (index in bottom.indices) {
+                val a = bottom[index]
+                val b = bottom[(index + 1) % bottom.size]
+                val face = listOf(
+                    Bim3Point3(a.xMm, a.yMm, bottomZ),
+                    Bim3Point3(b.xMm, b.yMm, bottomZ),
+                    Bim3Point3(b.xMm, b.yMm, topZ),
+                    Bim3Point3(a.xMm, a.yMm, topZ)
+                )
+                faces += Bim3SolidFace(kind, face, emptyList())
+            }
+            if (bottom.size != top.size || bottom.toSet() != top.toSet()) {
+                throw Bim3OverlayFailure("El anillado de interfaces no coincide en las dos cotas del muro.")
+            }
+        }
+        addRing(region.outerRing, Bim3SolidFaceKind.VERTICAL_OUTER)
+        region.holes.forEach { addRing(it, Bim3SolidFaceKind.VERTICAL_INNER) }
+    }
+
+    private fun boundaryPoints(regions: List<BimJtsRegion>): List<BimPoint2> =
+        regions.flatMap { region ->
+            listOf(region.outerRing) + region.holes
+        }.flatten()
+
+    private fun oriented(points: List<BimPoint2>, counterClockwise: Boolean): List<BimPoint2> {
+        val area2 = points.indices.sumOf { index ->
+            val first = points[index]
+            val second = points[(index + 1) % points.size]
+            first.xMm * second.yMm - second.xMm * first.yMm
+        }
+        val isCounterClockwise = area2 > 0.0
+        return if (isCounterClockwise == counterClockwise) points else points.reversed()
+    }
+}
