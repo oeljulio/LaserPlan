@@ -9,9 +9,11 @@ import java.math.BigDecimal
  * Triangulación de caras y detección conservadora de intersecciones entre
  * triángulos de caras distintas. No cambia coordenadas ni aplica tolerancias.
  *
- * JTS se usa únicamente para triangular/intersectar polígonos coplanares 2D.
- * Los filtros espaciales y las relaciones 3D usan predicados decimales exactos
- * sobre los valores Double canónicos del modelo.
+ * JTS se usa únicamente para triangular polígonos coplanares 2D.
+ * La clasificación de intersecciones coplanares usa SAT, orientación y
+ * predicados de segmentos 2D con BigDecimal; los filtros espaciales y las
+ * relaciones 3D también operan sobre representaciones decimales canónicas
+ * de los valores Double almacenados, sin aplicar tolerancias geométricas.
  */
 internal object Bim3SelfIntersectionValidator {
     private val geometryFactory = GeometryFactory()

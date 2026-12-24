@@ -16,27 +16,27 @@ El kernel JVM deriva, sin mutar ni persistir el documento:
 - B-rep poligonal candidata: tapas horizontales, retornos de interfaces, caras verticales y anillos interiores; conformado de aristas para eliminar T-junctions.
 - Validación de incidencia doble orientada de aristas y enlace local de vértices como ciclo único. La segunda comprobación conserva multiplicidad para no colapsar incidencias distintas.
 - Orientación volumétrica global mediante suma algebraica de determinantes de las caras; clasifica OUTWARD, INWARD o DEGENERATE sin publicar magnitudes de volumen. Se ejecuta solo después de superar cierre de aristas y enlaces de vértices.
-- Triangulación restringida de cada cara plana, incluidos anillos interiores, y comprobación de intersecciones entre triángulos de caras distintas. Usa filtros de AABB, predicados 3D `BigDecimal` para separación/intersección no coplanar y overlay JTS 2D para casos coplanares. La característica topológica compartida por arista/vértice se distingue en los casos de prueba.
+- Triangulación restringida de cada cara plana, incluidos anillos interiores, mediante JTS. La comprobación de intersecciones entre triángulos de caras distintas usa filtros AABB y predicados 3D `BigDecimal`; para triángulos coplanares emplea SAT, orientación y pruebas de segmentos 2D con `BigDecimal`, sin overlay JTS en la clasificación de contactos. La característica compartida por arista/vértice se distingue en los casos cubiertos.
 
 La medida `partitionedMeasureMm3` es intermedia y no es un volumen BIM publicable. La presencia de caras y el paso de estas dos comprobaciones topológicas no certifican por sí solos un sólido 3D válido.
 
 ## Evidencia verificada
 
-GitHub Actions #287, run `51593700632`, validó exactamente el HEAD `70714d446e17f89154898278db79220c01fc9538`:
+GitHub Actions #291, run `51598495458`, validó exactamente el HEAD `d9ff920f4a42374442864c8bfe7d887060a5712e`:
 
-- 62 suites / 591 pruebas de geometría.
+- 62 suites / 597 pruebas de geometría.
 - 0 fallos, 0 errores y 0 omitidas.
-- `Bim3WallSolidKernelTest`: 12/12; incluye cruce no adyacente, contacto por vértice, arista compartida coplanar/no coplanar, solape coplanar indebido, solape no coplanar más allá del vértice y triangulación restringida con hueco.
+- `Bim3WallSolidKernelTest`: 18/18; incluye cruce no adyacente, contacto por vértice/arista, arista compartida coplanar/no coplanar, solape coplanar indebido, solape no coplanar más allá del vértice, triangulación restringida con hueco, cruce casi coplanar sin epsilon, rechazo de cara degenerada y contacto vértice-arista no compartido.
 - JDK 17, Android SDK, Gradle, tests, lint, `assembleDebug` y publicación de informes/APK: todos los pasos SUCCESS.
-- Artefactos: informes ID `17771122696`; APK ID `17771132704`.
+- Artefactos: informes ID `17774315516`; APK ID `17773319875`.
 
-La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. Los casos coplanares usan overlay JTS en Double; la triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución actual compara pares de triángulos con filtros AABB y no incorpora aún índice espacial. Los tests prueban escenarios concretos, no cubren todas las degeneraciones posibles.
+La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. JTS se usa para la triangulación restringida; los predicados coplanares y 3D usan `BigDecimal.valueOf(Double)`, es decir, operaciones exactas sobre la representación decimal canónica de cada `Double` almacenado, no una garantía de precisión real infinita ni de exactitud respecto a datos anteriores al redondeo binario. La triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución compara pares de triángulos con filtros AABB y todavía no incorpora índice espacial. Los tests cubren casos concretos, no todas las degeneraciones, escalas ni configuraciones topológicas.
 
 ## Límites y prohibiciones vigentes
 
 - `Bim3WallSolidBody.isClosedManifold` permanece siempre `false`; `Bim3WallKernelResult.isValidForQuantities` permanece siempre `false`.
 - No se habilitan cantidades, áreas/volúmenes BIM publicables, picking/snapping 3D ni edición geométrica basada en estas derivaciones.
-- La detección inicial de intersecciones entre triángulos de caras distintas ya está implementada y probada en escenarios concretos; falta ampliar el corpus adversarial, demostrar exhaustividad en casos coplanares/degenerados y validar intersecciones de una cara consigo misma y geometrías de escala extrema cuando corresponda.
+- La detección inicial de intersecciones entre triángulos de caras distintas ya está implementada y probada en escenarios concretos, incluidos contacto por vértice-arista sin vértice compartido, cruce casi coplanar y rechazo de triángulo degenerado; falta ampliar el corpus adversarial y demostrar exhaustividad en configuraciones coplanares/degeneradas y escalas extremas.
 - La orientación volumétrica global se clasifica mediante volumen firmado en los casos derivados y sintéticos probados; sigue pendiente demostrar orientación consistente y validez volumétrica general con una detección de intersecciones exhaustiva.
 - Pendiente validar conectividad entre cuerpos/superficies y espacios volumétricos, así como interfaces internas en casos generales.
 - Pendiente ampliar corpus y oráculos independientes para encuentros, huecos, bandas, degeneraciones y fallos; calibrar tolerancias con evidencia y no con epsilons universales.
