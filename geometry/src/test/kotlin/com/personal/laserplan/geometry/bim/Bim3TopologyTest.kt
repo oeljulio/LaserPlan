@@ -204,9 +204,7 @@ class Bim3TopologyTest {
         val bo = edge(registry, "${prefix}-bo", b, origin)
         val oc = edge(registry, "${prefix}-oc", origin, c)
         val ca = edge(registry, "${prefix}-ca", c, a)
-        val ob = edge(registry, "${prefix}-ob", origin, b)
         val bc = edge(registry, "${prefix}-bc", b, c)
-        val co = edge(registry, "${prefix}-co", c, origin)
 
         registry.registerFace(face("${prefix}-1", listOf(
             use(oa, true), use(ab, true), use(bo, true)
@@ -215,7 +213,7 @@ class Bim3TopologyTest {
             use(oc, true), use(ca, true), use(oa, false)
         )))
         registry.registerFace(face("${prefix}-3", listOf(
-            use(ob, true), use(bc, true), use(co, true)
+            use(bo, false), use(bc, true), use(oc, false)
         )))
         registry.registerFace(face("${prefix}-4", listOf(
             use(ca, false), use(bc, false), use(ab, false)
