@@ -54,7 +54,7 @@ object BimNativeFileStore {
         var mainFailure: Exception? = null
         if (mainExists) {
             try {
-                val text = Files.readString(main)
+                val text = Files.readAllBytes(main).toString(Charsets.UTF_8)
                 return BimNativeLoad(
                     BimNativeCodec.decode(text), BimNativeLoadSource.MAIN,
                     schemaVersion = BimNativeCodec.schemaVersionOf(text)
@@ -69,7 +69,7 @@ object BimNativeFileStore {
                     decode(backup),
                     BimNativeLoadSource.BACKUP,
                     "El documento principal no es válido; se ha cargado la última copia íntegra. Los archivos no se han modificado.",
-                    BimNativeCodec.schemaVersionOf(Files.readString(backup))
+                    BimNativeCodec.schemaVersionOf(Files.readAllBytes(backup).toString(Charsets.UTF_8))
                 )
             } catch (backupFailure: Exception) {
                 throw BimNativeFileStoreException(
