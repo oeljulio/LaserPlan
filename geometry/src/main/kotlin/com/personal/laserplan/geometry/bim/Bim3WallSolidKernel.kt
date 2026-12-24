@@ -460,12 +460,6 @@ object Bim3WallSolidKernel {
         }
     }
 
-    private fun edgeKey(a: Bim3Point3, b: Bim3Point3): EdgeKey =
-        if (compare(a, b) <= 0) EdgeKey(a, b) else EdgeKey(b, a)
-
-    private fun compare(a: Bim3Point3, b: Bim3Point3): Int =
-        compareValuesBy(a, b, Bim3Point3::xMm, Bim3Point3::yMm, Bim3Point3::zMm)
-
     private fun addHorizontalFaces(
         faces: MutableList<Bim3SolidFace>,
         regions: List<BimJtsRegion>,
@@ -560,7 +554,7 @@ object Bim3WallSolidKernel {
         }
         val isCounterClockwise = area2 > 0.0
         if (isCounterClockwise == counterClockwise) return points to segmentFeatures
-        val reversedFeatures = segmentFeatures.dropLast(1).asReversed() + segmentFeatures.last()
+        val reversedFeatures = segmentFeatures.dropLast(1).asReversed() + listOf(segmentFeatures.last())
         return points.reversed() to reversedFeatures
     }
 
