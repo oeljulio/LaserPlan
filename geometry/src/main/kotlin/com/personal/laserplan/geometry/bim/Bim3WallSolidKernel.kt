@@ -213,7 +213,8 @@ object Bim3WallSolidKernel {
                     diagnostics += Bim3KernelDiagnostic(
                         "SOLID_BOUNDARY_NOT_MANIFOLD",
                         wallIds.map { it.value },
-                        "La frontera del grupo $groupId no tiene incidencia doble y orientación coherente en todas sus aristas."
+                        "La frontera del grupo $groupId no tiene incidencia doble y orientación coherente en todas sus aristas. " +
+                            nonManifoldEdgeSummary(topology.registry)
                     )
                 } else if (!manifold.vertexLinksClosed) {
                     diagnostics += Bim3KernelDiagnostic(
@@ -583,6 +584,28 @@ object Bim3WallSolidKernel {
         }
     }
 
+    /**
+     * Resume las aristas que no tienen exactamente dos usos opuestos.
+     * La información es diagnóstica: nunca repara ni fusiona topología.
+     */
+    private fun nonManifoldEdgeSummary(registry: Bim3TopologyRegistry): String {
+        val uses = registry.faces().flatMap { face ->
+            face.loops.flatMap { loop -> loop.uses.map { face.kind to it } }
+        }.groupBy { it.second.edgeId }
+        fun invalid(edge: Bim3EdgeRecord): Boolean {
+            val directions = uses[edge.id].orEmpty().map { it.second.forward }
+            return directions.size != 2 || directions[0] == directions[1]
+        }
+        val invalidEdges = registry.edges().filter(::invalid)
+        val sample = invalidEdges.take(12).joinToString("; ") { edge ->
+            val directions = uses[edge.id].orEmpty()
+            val start = registry.vertex(edge.startVertexId)?.point
+            val end = registry.vertex(edge.endVertexId)?.point
+            edge.id.value.take(12) + "[" + start + " -> " + end + "] uses=" +
+                directions.joinToString { it.first.toString() + ":" + if (it.second.forward) "F" else "R" }
+        }
+        return "Aristas no manifold=" + invalidEdges.size + "; muestra=" + sample
+    }
     /** Procedencia de vértice compartida por tapas y caras laterales. */
     private fun vertexFeaturesForRing(segmentFeatures: List<List<String>>): List<List<String>> =
         segmentFeatures.indices.map { index ->
