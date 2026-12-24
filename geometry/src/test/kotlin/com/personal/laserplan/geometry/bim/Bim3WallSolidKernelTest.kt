@@ -368,9 +368,9 @@ class Bim3WallSolidKernelTest {
             Bim3Point3(0.0, 2.0, 0.0)
         )
         val second = face(
-            Bim3Point3(2.0, 0.0, 0.0),
-            Bim3Point3(4.0, -2.0, 0.0),
-            Bim3Point3(4.0, 2.0, 0.0)
+            Bim3Point3(2.0, -2.0, 0.0),
+            Bim3Point3(2.0, 2.0, 0.0),
+            Bim3Point3(4.0, 0.0, 0.0)
         )
         assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
     }
