@@ -59,6 +59,7 @@ data class BimEditorUiState(
     val hasUnsavedChanges: Boolean = false,
     val saveStatus: String = "Documento nuevo",
     val loadWarning: String? = null,
+    val migrationRequired: Boolean = false,
     val storageError: String? = null,
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 )
@@ -90,6 +91,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             document = initialDocument,
             activeLevelId = initialLevelId,
             loadWarning = session.loadWarning,
+            migrationRequired = session.migrationRequired,
             storageError = session.storageError,
             saveStatus = if (session.storageError != null) {
                 "Edición bloqueada"
@@ -339,6 +341,38 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         if (state.storageError != null) return
         val result = session.redo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
+    }
+
+    /** Ejecuta la migración v1→v2 solo tras una acción explícita del usuario. */
+    fun migrateToV2() {
+        if (!state.migrationRequired || state.storageError != null) return
+        try {
+            val migrated = session.migrateToV2()
+            state = state.copy(
+                document = migrated,
+                migrationRequired = false,
+                loadWarning = null,
+                selectedWallId = null,
+                pendingWallStart = null,
+                pendingWallStartNodeId = null,
+                previewPoint = null,
+                snapCandidate = null,
+                canUndo = false,
+                canRedo = false,
+                hasUnsavedChanges = false,
+                saveStatus = "Documento migrado a v2",
+                message = "Migración completada. La copia v1 íntegra se conserva como backup.",
+                projection = null,
+                projectionRevision = null,
+                projectionError = null
+            )
+            scheduleProjection(migrated, state.activeLevelId)
+        } catch (error: Exception) {
+            state = state.copy(
+                saveStatus = "Error de migración",
+                message = error.message ?: "No se pudo completar la migración; el original se conserva."
+            )
+        }
     }
 
     /** Encola un guardado explícito del snapshot vigente. */
