@@ -2,7 +2,6 @@ package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
-import kotlin.math.max
 
 /** Intervalo vertical semiabierto de una derivación constructiva, en milímetros. */
 data class Bim3ZBand(val bottomMm: Double, val topMm: Double) {
@@ -40,7 +39,9 @@ data class Bim3WallKernelResult(
     val algorithmVersion: Int,
     val bands: List<Bim3WallBand>,
     val diagnostics: List<Bim3KernelDiagnostic>,
-    val volumeMm3: Double,
+    /** Medida intermedia de partición; no es una cantidad BIM publicable. */
+    val partitionedVolumeCandidateMm3: Double,
+    /** Siempre false hasta validar cuerpos/superficies cerrados y su conectividad. */
     val isValidForQuantities: Boolean
 )
 
@@ -151,7 +152,6 @@ object Bim3WallKernel {
         }
 
         val totalVolume = bands.sumOf { it.volumeMm3 }
-        val hasUnset = diagnostics.any { it.code == "OPENING_SILL_UNSET" }
         return Bim3WallKernelResult(
             document.id,
             document.revision,
@@ -159,7 +159,7 @@ object Bim3WallKernel {
             bands.toList(),
             diagnostics.toList(),
             totalVolume,
-            !hasUnset && totalVolume.isFinite()
+            false
         )
     }
 }
