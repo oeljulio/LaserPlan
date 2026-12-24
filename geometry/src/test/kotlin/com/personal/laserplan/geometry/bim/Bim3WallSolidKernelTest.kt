@@ -279,4 +279,55 @@ class Bim3WallSolidKernelTest {
         assertTrue(triangles.isNotEmpty())
     }
 
+
+    @Test
+    fun selfIntersectionAllowsCoplanarFacesTouchingOnlyAtSharedVertex() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(-2.0, 0.0, 0.0),
+            Bim3Point3(0.0, -2.0, 0.0)
+        )
+        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+    @Test
+    fun coplanarPredicatesDistinguishSubMillimeterGapAtLargeCoordinateOffset() {
+        val origin = 1_000_000_000_000_000.0
+        fun pair(delta: Double): List<Bim3SolidFace> {
+            val first = face(
+                Bim3Point3(origin, origin, 0.0),
+                Bim3Point3(origin + 4.0, origin, 0.0),
+                Bim3Point3(origin, origin + 4.0, 0.0)
+            )
+            val second = face(
+                Bim3Point3(origin + 4.0 + delta, origin, 0.0),
+                Bim3Point3(origin + 4.0 + delta, origin + 4.0, 0.0),
+                Bim3Point3(origin, origin + 4.0 + delta, 0.0)
+            )
+            return listOf(first, second)
+        }
+        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(pair(0.125)))
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(pair(-0.125)))
+    }
+
+    @Test
+    fun coplanarPredicatesDetectTinyOverlapWithoutApplyingAnEpsilon() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(4.0, 0.0, 0.0),
+            Bim3Point3(0.0, 4.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(3.9999999999, 0.0, 0.0),
+            Bim3Point3(3.9999999999, 4.0, 0.0),
+            Bim3Point3(0.0, 4.0000000001, 0.0)
+        )
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
 }

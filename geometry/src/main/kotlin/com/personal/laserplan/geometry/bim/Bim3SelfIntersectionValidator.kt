@@ -37,6 +37,12 @@ internal object Bim3SelfIntersectionValidator {
     }
 
     private data class Projected(val x: Double, val y: Double)
+    private data class V2(val x: BigDecimal, val y: BigDecimal) {
+        operator fun minus(other: V2) = V2(x - other.x, y - other.y)
+        fun dot(other: V2): BigDecimal = x * other.x + y * other.y
+        fun cross(other: V2): BigDecimal = x * other.y - y * other.x
+    }
+    private data class Segment2(val start: V2, val end: V2)
 
     private fun v(point: Bim3Point3) = V3(
         BigDecimal.valueOf(point.xMm),
@@ -219,30 +225,98 @@ internal object Bim3SelfIntersectionValidator {
                 Coordinate(p.x, p.y)
             }.toTypedArray()
         )
-        val intersection = polygon(a).intersection(polygon(b))
-        if (intersection.isEmpty) return false
-        if (intersection.dimension >= 2 && intersection.area > 0.0) return true
-        if (shared.isEmpty()) return true
-        val sharedProjected = shared.map { project(it, dropAxis) }
-        val coordinates = intersection.coordinates
-        return when (shared.size) {
-            1 -> coordinates.any { it.x != sharedProjected[0].x || it.y != sharedProjected[0].y } ||
-                intersection.dimension != 0
-            2 -> coordinates.any { !pointOnSegment(it.x, it.y, sharedProjected[0], sharedProjected[1]) }
+        fun point(point: Bim3Point3): V2 {
+            val projected = project(point, dropAxis)
+            return V2(BigDecimal.valueOf(projected.x), BigDecimal.valueOf(projected.y))
+        }
+        val first = a.points.map(::point)
+        val second = b.points.map(::point)
+        if (hasPositiveAreaOverlap(first, second)) return true
+
+        val sharedProjected = shared.map(::point)
+        val firstEdges = edges(first)
+        val secondEdges = edges(second)
+        return when (sharedProjected.size) {
+            0 -> firstEdges.any { left ->
+                secondEdges.any { right -> segmentsIntersect(left, right) }
+            }
+            1 -> firstEdges.any { left ->
+                secondEdges.any { right ->
+                    segmentsIntersect(left, right) &&
+                        !intersectionIsOnlySharedVertex(left, right, sharedProjected.single())
+                }
+            }
+            2 -> false
             else -> true
         }
     }
 
-    private fun pointOnSegment(x: Double, y: Double, a: Projected, b: Projected): Boolean {
-        val px = BigDecimal.valueOf(x)
-        val py = BigDecimal.valueOf(y)
-        val ax = BigDecimal.valueOf(a.x)
-        val ay = BigDecimal.valueOf(a.y)
-        val bx = BigDecimal.valueOf(b.x)
-        val by = BigDecimal.valueOf(b.y)
-        val cross = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
-        if (cross.signum() != 0) return false
-        return px >= ax.min(bx) && px <= ax.max(bx) &&
-            py >= ay.min(by) && py <= ay.max(by)
+    /**
+     * SAT exacto para triángulos coplanares: solo devuelve true si la
+     * intersección tiene área estrictamente positiva. El contacto por borde
+     * o punto queda para la clasificación topológica posterior.
+     */
+    private fun hasPositiveAreaOverlap(first: List<V2>, second: List<V2>): Boolean {
+        for (triangle in listOf(first, second)) {
+            for (edgeIndex in triangle.indices) {
+                val start = triangle[edgeIndex]
+                val end = triangle[(edgeIndex + 1) % triangle.size]
+                val edge = end - start
+                val axis = V2(-edge.y, edge.x)
+                val firstProjection = first.map { it.dot(axis) }
+                val secondProjection = second.map { it.dot(axis) }
+                val firstMin = firstProjection.minOrNull()!!
+                val firstMax = firstProjection.maxOrNull()!!
+                val secondMin = secondProjection.minOrNull()!!
+                val secondMax = secondProjection.maxOrNull()!!
+                if (firstMax <= secondMin || secondMax <= firstMin) return false
+            }
+        }
+        return true
+    }
+
+    private fun edges(points: List<V2>): List<Segment2> =
+        points.indices.map { index ->
+            Segment2(points[index], points[(index + 1) % points.size])
+        }
+
+    private fun orient(a: V2, b: V2, c: V2): BigDecimal =
+        (b - a).cross(c - a)
+
+    private fun onSegment(point: V2, segment: Segment2): Boolean {
+        if (orient(segment.start, segment.end, point).signum() != 0) return false
+        return point.x >= segment.start.x.min(segment.end.x) &&
+            point.x <= segment.start.x.max(segment.end.x) &&
+            point.y >= segment.start.y.min(segment.end.y) &&
+            point.y <= segment.start.y.max(segment.end.y)
+    }
+
+    private fun segmentsIntersect(first: Segment2, second: Segment2): Boolean {
+        val o1 = orient(first.start, first.end, second.start).signum()
+        val o2 = orient(first.start, first.end, second.end).signum()
+        val o3 = orient(second.start, second.end, first.start).signum()
+        val o4 = orient(second.start, second.end, first.end).signum()
+        if (o1 * o2 < 0 && o3 * o4 < 0) return true
+        return (o1 == 0 && onSegment(second.start, first)) ||
+            (o2 == 0 && onSegment(second.end, first)) ||
+            (o3 == 0 && onSegment(first.start, second)) ||
+            (o4 == 0 && onSegment(first.end, second))
+    }
+
+    private fun intersectionIsOnlySharedVertex(
+        first: Segment2,
+        second: Segment2,
+        shared: V2
+    ): Boolean {
+        if (first.start != shared && first.end != shared) return false
+        if (second.start != shared && second.end != shared) return false
+        val firstOther = if (first.start == shared) first.end else first.start
+        val secondOther = if (second.start == shared) second.end else second.start
+        val firstDirection = firstOther - shared
+        val secondDirection = secondOther - shared
+        if (firstDirection.cross(secondDirection).signum() != 0) return true
+        // Colineales: rayos opuestos solo se tocan en el vértice; el mismo
+        // semieje comparte un tramo positivo y constituye solape indebido.
+        return firstDirection.dot(secondDirection).signum() <= 0
     }
 }
