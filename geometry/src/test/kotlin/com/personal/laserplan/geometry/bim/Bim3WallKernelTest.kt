@@ -92,7 +92,7 @@ class Bim3WallKernelTest {
         )
         val document = BimCommandProcessor.execute(
             source,
-            BimCommand.Batch(nodes.map(BimCommand::PutNode) + walls.map(BimCommand::PutWall))
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
         ).document
 
         val result = Bim3WallKernel.derive(document)
@@ -116,7 +116,7 @@ class Bim3WallKernelTest {
         )
         val document = BimCommandProcessor.execute(
             source,
-            BimCommand.Batch(nodes.map(BimCommand::PutNode) + walls.map(BimCommand::PutWall))
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
         ).document
 
         val result = Bim3WallKernel.derive(document)
