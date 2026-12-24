@@ -128,7 +128,10 @@ class Bim3TopologyTest {
         val children = registry.subdivideEdge(ab, listOf(middle.id))
 
         assertEquals(2, children.size)
-        assertTrue(registry.faces().all { it.loops.single().uses.size == 4 })
+        assertEquals(4, registry.faces().single { it.id.value == "upper" }.loops.single().uses.size)
+        assertEquals(4, registry.faces().single { it.id.value == "lower" }.loops.single().uses.size)
+        assertTrue(registry.faces().filter { it.id.value.startsWith("side-") }
+            .all { it.loops.single().uses.size == 3 })
         assertTrue(registry.hasClosedOrientedEdgeIncidence())
         val upper = registry.faces().single { it.id.value == "upper" }.loops.single().uses
         val lower = registry.faces().single { it.id.value == "lower" }.loops.single().uses
