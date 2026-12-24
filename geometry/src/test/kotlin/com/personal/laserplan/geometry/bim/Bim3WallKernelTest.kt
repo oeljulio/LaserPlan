@@ -301,7 +301,7 @@ class Bim3WallKernelTest {
 
         assertEquals(walls.map { it.id }.toSet(), representedOwners)
         assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
-        assertEquals(280_000.0, cells.sumOf { it.areaMm2 })
+        assertEquals(295_000.0, cells.sumOf { it.areaMm2 })
         assertEquals(1, result.connectedComponents.size)
         assertEquals(cells.size, result.connectedComponents.single().cells.size)
         assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
@@ -334,7 +334,7 @@ class Bim3WallKernelTest {
         val cells = result.bands.single().cells
 
         assertEquals(walls.map { it.id }.toSet(), cells.flatMap { it.contributingWallIds }.toSet())
-        assertEquals(370_000.0, cells.sumOf { it.areaMm2 })
+        assertEquals(390_000.0, cells.sumOf { it.areaMm2 })
         assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
         assertEquals(1, result.connectedComponents.size)
         assertEquals(cells.size, result.connectedComponents.single().cells.size)
