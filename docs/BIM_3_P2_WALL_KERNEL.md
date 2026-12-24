@@ -70,3 +70,15 @@ Se añadió la primera infraestructura JVM en `Bim3Topology.kt`:
 Se añadieron pruebas adversariales en `Bim3TopologyTest.kt` para identidad/reutilización, coordenadas coincidentes no soldadas, aristas distintas con extremos iguales, arista compartida con usos opuestos, subdivisión propagada y dos shells que comparten solo un ID de vértice frente a shells con vértices coincidentes pero IDs distintos.
 
 **Límite de este incremento:** la infraestructura todavía no está conectada a `Bim3WallSolidKernel` ni a `Bim3SelfIntersectionValidator`. La B-rep productiva existente continúa usando coordenadas como identidad; por tanto, el hallazgo sigue abierto y no se certifica manifold. La integración del constructor con procedencia real de la geometría planar, la sustitución de los validadores y las pruebas CI exactas siguen pendientes. No habilitar cantidades, picking, snapping ni edición geométrica.
+
+
+### CI #303 — infraestructura inicial de identidad topológica
+
+GitHub Actions #303, run `51602722837`, SUCCESS sobre SHA de código `173bc65f2c59e92937e7b592db0e31a25bb78077`:
+
+- 63 suites / 606 pruebas geométricas; 0 fallos, 0 errores y 0 omitidas.
+- `Bim3TopologyTest`: 9/9; `Bim3WallKernelTest`: 21/21; `Bim3WallSolidKernelTest`: 18/18.
+- Tests JVM, tests Android, lint, `assembleDebug` y publicación de artefactos: SUCCESS.
+- Informes ID `17775281948`; APK ID `17774703538`, 15.296.612 bytes, SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`.
+
+La verificación cubre la infraestructura de identidad topológica y sus pruebas, pero **no** la integración con la B-rep productiva. `Bim3WallSolidKernel` y `Bim3SelfIntersectionValidator` siguen usando puntos/coordenadas para identificar características compartidas; el hallazgo de auditoría continúa abierto y no se certifica manifold ni se habilitan cantidades.
