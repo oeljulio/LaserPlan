@@ -29,7 +29,10 @@ data class Bim3SolidFace(
     val innerLoops: List<List<Bim3Point3>>,
     /** Features fuente de cada arista de los bucles, alineados con sus vértices iniciales. */
     val outerSegmentFeatureKeys: List<List<String>> = emptyList(),
-    val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList()
+    val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList(),
+    /** Procedencia de cada vértice, alineada con los puntos de cada bucle. */
+    val outerVertexFeatureKeys: List<List<String>> = emptyList(),
+    val innerVertexFeatureKeys: List<List<List<String>>> = emptyList()
 )
 
 /** Cuerpo candidato; el manifold se declara solo después de comprobar todas sus aristas. */
@@ -303,26 +306,29 @@ object Bim3WallSolidKernel {
             val topologicalLoops = ArrayList<Bim3TopologicalLoop>()
 
             val loops = listOf(
-                face.outerLoop to face.outerSegmentFeatureKeys
+                Triple(face.outerLoop, face.outerSegmentFeatureKeys, face.outerVertexFeatureKeys)
             ) + face.innerLoops.mapIndexed { index, loop ->
-                loop to face.innerSegmentFeatureKeys.getOrNull(index).orEmpty()
+                Triple(
+                    loop,
+                    face.innerSegmentFeatureKeys.getOrNull(index).orEmpty(),
+                    face.innerVertexFeatureKeys.getOrNull(index).orEmpty()
+                )
             }
 
-            for ((points, segmentFeatures) in loops) {
+            for ((points, segmentFeatures, vertexFeatures) in loops) {
                 require(points.size >= 3 && segmentFeatures.size == points.size &&
-                    segmentFeatures.all { it.isNotEmpty() && it.all { key -> key.isNotBlank() } }) {
-                    "Una cara carece de procedencia completa para uno de sus bucles."
+                    segmentFeatures.all { it.isNotEmpty() && it.all { key -> key.isNotBlank() } } &&
+                    vertexFeatures.size == points.size &&
+                    vertexFeatures.all { it.isNotEmpty() && it == it.distinct().sorted() }) {
+                    "Una cara carece de procedencia explícita y completa para sus vértices o aristas."
                 }
                 val vertexRecords = points.indices.map { index ->
-                    val incidentFeatures = (
-                        segmentFeatures[(index - 1 + points.size) % points.size] +
-                            segmentFeatures[index]
-                        ).distinct().sorted()
-                    val provenance = if (incidentFeatures.size >= 2) {
-                        Bim3VertexProvenance.PlanarJunction(incidentFeatures, zKey(points[index].zMm))
+                    val explicitFeatures = vertexFeatures[index]
+                    val provenance = if (explicitFeatures.size >= 2) {
+                        Bim3VertexProvenance.PlanarJunction(explicitFeatures, zKey(points[index].zMm))
                     } else {
                         Bim3VertexProvenance.BandBoundary(
-                            incidentFeatures.single(), zKey(points[index].zMm)
+                            explicitFeatures.single(), zKey(points[index].zMm)
                         )
                     }
                     registry.registerVertex(provenance, points[index])
@@ -482,8 +488,11 @@ object Bim3WallSolidKernel {
             val holes = holeData.map { (points, _) ->
                 points.map { Bim3Point3(it.xMm, it.yMm, z) }
             }
+            val outerVertexFeatures = vertexFeaturesForRing(outerFeatures)
+            val holeVertexFeatures = holeData.map { (_, features) -> vertexFeaturesForRing(features) }
             faces += Bim3SolidFace(
-                kind, outer, holes, outerFeatures, holeData.map { it.second }
+                kind, outer, holes, outerFeatures, holeData.map { it.second },
+                outerVertexFeatures, holeVertexFeatures
             )
         }
     }
@@ -521,6 +530,8 @@ object Bim3WallSolidKernel {
                 faces += Bim3SolidFace(
                     kind, face, emptyList(),
                     listOf(featureKeys, vertexFeaturesB, featureKeys, vertexFeaturesA),
+                    emptyList(),
+                    listOf(vertexFeaturesA, vertexFeaturesB, vertexFeaturesB, vertexFeaturesA),
                     emptyList()
                 )
             }
@@ -538,6 +549,13 @@ object Bim3WallSolidKernel {
             )
         }
     }
+
+    /** Procedencia de vértice compartida por tapas y caras laterales. */
+    private fun vertexFeaturesForRing(segmentFeatures: List<List<String>>): List<List<String>> =
+        segmentFeatures.indices.map { index ->
+            (segmentFeatures[(index - 1 + segmentFeatures.size) % segmentFeatures.size] +
+                segmentFeatures[index]).distinct().sorted()
+        }
 
     private fun orientedWithFeatures(
         points: List<BimPoint2>,
