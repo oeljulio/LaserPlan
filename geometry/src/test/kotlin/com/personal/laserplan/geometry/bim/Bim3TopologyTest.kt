@@ -146,7 +146,7 @@ class Bim3TopologyTest {
         val first = listOf(
             vertex(registry, 10, 1.0, 0.0),
             vertex(registry, 11, 0.0, 1.0),
-            vertex(registry, 12, 0.0, 0.0 + 1.0)
+            vertex(registry, 12, 0.0, 0.0, 1.0)
         )
         val second = listOf(
             vertex(registry, 20, -1.0, 0.0),
@@ -224,10 +224,11 @@ class Bim3TopologyTest {
         registry: Bim3TopologyRegistry,
         ordinal: Int,
         x: Double,
-        y: Double
+        y: Double,
+        z: Double = 0.0
     ) = registry.registerVertex(
         Bim3VertexProvenance.Operation("fixture-vertices", ordinal),
-        Bim3Point3(x, y, 0.0)
+        Bim3Point3(x, y, z)
     ).id
 
     private fun edge(
