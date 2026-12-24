@@ -4517,3 +4517,12 @@ Corpus v1 materializado: 20 fixtures; 14 oráculos matemáticos exactos y 6 veri
 G0.1 obliga a preservar procedencia numérica; por ello la migración nativa `laserplan-bim` v1→v2 es prerrequisito P1 obligatorio antes de BIM-3. No afecta al formato legacy `laserplan-plan`.
 
 **Estado:** BIM-3 NO INICIADA. Se detiene la revisión antes de implementar código, pruebas Kotlin o cambios de dependencias/configuración. Próxima entrega de implementación, cuando se autorice: P1 schema v2 y migración.
+
+
+## Decisión arquitectónica aprobada — tipos constructivos y parámetros (2026-12-24)
+
+Se aprueba como principio vinculante la separación entre definición/tipo e instancia para los objetos paramétricos. Los parámetros se clasifican como de tipo, de instancia, derivados, heredados, restringidos o sobrescribibles solo bajo autorización explícita. Los tipos constructivos definen composición, materiales, espesores y comportamiento; la instancia conserva colocación, relaciones y propiedades particulares permitidas. El espesor total multicapa y otras magnitudes equivalentes son derivados, no valores libres duplicados.
+
+Editar un tipo debe mostrar el alcance de instancias afectadas, permitir revisar el impacto y confirmar una transacción BIM única. Duplicar tipo y cambiar tipo de instancia son acciones explícitas. El inspector contextual separa propiedades de instancia/tipo y explica el origen y condición de edición de cada parámetro. Materiales serán definiciones tipadas reutilizables; sus propiedades físicas se referencian, no se copian a las capas.
+
+Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decisión del 2026-12-24. Roadmap: `docs/BIM_PARAMETRIC_ROADMAP.md`. Esta aprobación fija el principio, no declara implementados el sistema de tipos/materiales, el editor, el catálogo físico ni el evaluador paramétrico. D7 continúa separado de las categorías BIM nativas.
