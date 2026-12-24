@@ -42,6 +42,27 @@ class Bim3TopologyTest {
     }
 
     @Test
+    fun planarJunctionDefensivelyCopiesAndExposesImmutableFeatureKeys() {
+        val sourceKeys = mutableListOf("edge-A", "edge-B", "edge-C")
+        val provenance = Bim3VertexProvenance.PlanarJunction(sourceKeys, "z:1250")
+        val originalStableKey = provenance.stableKey
+
+        sourceKeys += "edge-D"
+
+        assertEquals(listOf("edge-A", "edge-B", "edge-C"), provenance.featureKeys)
+        assertEquals(originalStableKey, provenance.stableKey)
+        assertFailsWith<UnsupportedOperationException> {
+            (provenance.featureKeys as MutableList<String>).add("edge-E")
+        }
+        assertEquals(
+            provenance,
+            Bim3VertexProvenance.PlanarJunction(
+                listOf("edge-A", "edge-B", "edge-C"), "z:1250"
+            )
+        )
+    }
+
+    @Test
     fun reusingVertexProvenanceAtSamePositionReusesIdentity() {
         val registry = registry()
         val provenance = Bim3VertexProvenance.SourceNode("node-1", "z0", "left")
