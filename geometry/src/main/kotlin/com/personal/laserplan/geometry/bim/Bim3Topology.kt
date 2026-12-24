@@ -237,13 +237,17 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
             previousProjection = projection
         }
 
+        // Preparar y validar toda la sustitución antes de modificar el registro.
         val chain = listOf(parent.startVertexId) + orderedInteriorVertexIds + parent.endVertexId
-        val children = chain.zipWithNext().mapIndexed { index, (start, end) ->
-            registerEdge(
-                Bim3EdgeProvenance.Subdivision(edgeId, index),
-                start,
-                end
-            )
+        val children = chain.zipWithNext().mapIndexed { index, (childStart, childEnd) ->
+            val provenance = Bim3EdgeProvenance.Subdivision(edgeId, index)
+            val id = Bim3EdgeId(scope.identity("edge:${provenance.stableKey}"))
+            val candidate = Bim3EdgeRecord(id, childStart, childEnd, provenance)
+            val previous = edges[id]
+            require(previous == null || previous == candidate) {
+                "La identidad de subarista ${id.value} ya tiene otra definición."
+            }
+            candidate
         }
         require(children.size >= 2)
 
@@ -260,9 +264,25 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
                 Bim3TopologicalLoop(uses)
             })
         }
-        require(rewritten.values.all { face -> face.loops.all(::isClosedLoop) }) {
+        val candidateEdges = edges.toMutableMap().apply {
+            remove(edgeId)
+            children.forEach { child ->
+                val previous = putIfAbsent(child.id, child)
+                require(previous == null || previous == child) {
+                    "Conflicto al preparar la identidad de subarista ${child.id.value}."
+                }
+            }
+        }
+        require(rewritten.values.all { face ->
+            face.loops.all { loop -> isClosedLoop(loop, candidateEdges) }
+        }) {
             "La subdivisión no preservó el cierre de todas las caras incidentes."
         }
+
+        // Commit interno atómico: no hay operaciones susceptibles de fallar después
+        // de sustituir las tablas ya validadas.
+        edges.clear()
+        edges.putAll(candidateEdges)
         faces.clear()
         faces.putAll(rewritten)
         return children
@@ -276,9 +296,10 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
             if (use.edgeId !in edges) return false
             uses.getOrPut(use.edgeId) { ArrayList() } += use.forward
         }
-        return uses.isNotEmpty() && uses.values.all { directions ->
-            directions.size == 2 && directions[0] != directions[1]
-        }
+        return uses.isNotEmpty() && uses.keys == edges.keys &&
+            uses.values.all { directions ->
+                directions.size == 2 && directions[0] != directions[1]
+            }
     }
 
     /** Cada enlace de vértice debe ser un único ciclo conectado, usando IDs y multiplicidad. */
@@ -300,7 +321,7 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
                 graph.getOrPut(next) { ArrayList() }.add(previous)
             }
         }
-        if (links.isEmpty()) return false
+        if (links.isEmpty() || links.keys != vertices.keys) return false
         return links.values.all { graph ->
             if (graph.size < 3 || graph.values.any { it.size != 2 }) {
                 false
@@ -323,10 +344,13 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
     fun vertices(): List<Bim3VertexRecord> = vertices.values.toList()
     fun edges(): List<Bim3EdgeRecord> = edges.values.toList()
 
-    private fun isClosedLoop(loop: Bim3TopologicalLoop): Boolean {
+    private fun isClosedLoop(
+        loop: Bim3TopologicalLoop,
+        edgeTable: Map<Bim3EdgeId, Bim3EdgeRecord> = edges
+    ): Boolean {
         if (loop.uses.size < 3) return false
         val directed = loop.uses.map { use ->
-            val edge = edges[use.edgeId] ?: return false
+            val edge = edgeTable[use.edgeId] ?: return false
             if (use.forward) edge.startVertexId to edge.endVertexId
             else edge.endVertexId to edge.startVertexId
         }
