@@ -112,6 +112,12 @@ class BimDocumentSession private constructor(
         snapshot: BimDocument,
         onComplete: (revision: Long, failure: Throwable?) -> Unit
     ) {
+        if (migrationRequired) {
+            onComplete(snapshot.revision, BimNativeFileStoreException(
+                "El documento v1 debe migrarse explícitamente antes de guardar."
+            ))
+            return
+        }
         if (storageError != null) {
             onComplete(snapshot.revision, BimNativeFileStoreException(storageError))
             return
@@ -133,6 +139,9 @@ class BimDocumentSession private constructor(
 
     private fun ensureWritable() {
         if (storageError != null) throw BimModelException(storageError)
+        if (migrationRequired) throw BimModelException(
+            "El documento v1 está en solo lectura; migre explícitamente a v2 antes de editar."
+        )
         if (closed.get()) throw BimModelException("La sesión documental está cerrada.")
     }
 
