@@ -1,6 +1,6 @@
 # BIM-3 P2 — identidad topológica explícita de la B-rep
 
-**Estado: PROPUESTA TÉCNICA PENDIENTE DE APROBACIÓN.** Este documento registra un hallazgo de auditoría del kernel P2 y propone un contrato. No autoriza por sí solo cambios de implementación ni certifica sólidos.
+**Estado: CONTRATO ARQUITECTÓNICO APROBADO (2026-12-24).** Este documento registra un hallazgo de auditoría del kernel P2 y propone un contrato. No autoriza por sí solo cambios de implementación ni certifica sólidos.
 
 ## Hallazgo comprobado
 
@@ -25,7 +25,7 @@ Por tanto, una coincidencia de coordenadas puede convertirse implícitamente en 
 7. **Proveniencia determinista.** Los vértices generados deben tener procedencia reproducible: nodos BIM fuente, intersección de entidades/segmentos fuente, frontera de banda Z o resultado de una operación topológica identificada. La reutilización entre caras se establece en el registro/topology builder mediante esa procedencia y reglas explícitas, no por redondeo, epsilon o hash de coordenadas.
 8. **Predicados geométricos separados.** Las coordenadas siguen alimentando los predicados geométricos exactos sobre los valores almacenados. Los IDs solo determinan conectividad y características compartidas; no sustituyen los tests de intersección.
 
-## Cambios esperados si se aprueba
+## Implementación obligatoria
 
 - Modelo B-rep con vértices/aristas tipados y bucles de usos orientados.
 - Constructor/registro topológico determinista ligado al documento, revisión y versión de algoritmo.
@@ -41,6 +41,6 @@ Por tanto, una coincidencia de coordenadas puede convertirse implícitamente en 
 - No se permite habilitar `isClosedManifold`, cantidades, picking o snapping por el mero hecho de completar esta refactorización; todas las puertas geométricas y volumétricas siguen siendo obligatorias.
 - El alcance inicial puede limitarse a cuerpos de muros, pero el contrato debe poder extenderse a otras categorías constructivas.
 
-## Decisión pendiente
+## Decisión aprobada
 
-Aprobar, modificar o rechazar este contrato antes de implementar el registro topológico y cambiar la representación de caras. Hasta entonces, la B-rep actual es una representación geométrica candidata y sus comprobaciones de manifold/autointersección no pueden considerarse demostración de conectividad topológica explícita.
+El usuario aprobó expresamente este contrato el 2026-12-24. Es vinculante para BIM-3 P2. La implementación debe conservar las puertas de seguridad: completar la identidad topológica no habilita por sí sola `isClosedManifold`, cantidades, picking, snapping ni edición geométrica. Hasta verificar toda la cadena, las comprobaciones actuales basadas en coordenadas siguen sin demostrar conectividad topológica explícita.
