@@ -1,0 +1,158 @@
+package com.personal.laserplan.geometry.bim
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.test.assertFailsWith
+
+class Bim3TopologyTest {
+    private fun registry(): Bim3TopologyRegistry {
+        val document = BimDocument.empty()
+        return Bim3TopologyRegistry(Bim3TopologyScope(document.id, document.revision, 1))
+    }
+
+    @Test
+    fun reusingVertexProvenanceAtSamePositionReusesIdentity() {
+        val registry = registry()
+        val provenance = Bim3VertexProvenance.SourceNode("node-1", "z0", "left")
+        val first = registry.registerVertex(provenance, Bim3Point3(0.0, 0.0, 0.0))
+        val second = registry.registerVertex(provenance, Bim3Point3(0.0, 0.0, 0.0))
+
+        assertEquals(first.id, second.id)
+        assertEquals(1, registry.vertices().size)
+    }
+
+    @Test
+    fun reusingVertexIdentityAtDifferentPositionIsRejected() {
+        val registry = registry()
+        val provenance = Bim3VertexProvenance.SourceNode("node-1", "z0", "left")
+        registry.registerVertex(provenance, Bim3Point3(0.0, 0.0, 0.0))
+
+        assertFailsWith<IllegalArgumentException> {
+            registry.registerVertex(provenance, Bim3Point3(1.0, 0.0, 0.0))
+        }
+    }
+
+    @Test
+    fun distinctVertexIdentitiesAtSamePositionAreNotWelded() {
+        val registry = registry()
+        val point = Bim3Point3(10.0, 20.0, 30.0)
+        val first = registry.registerVertex(
+            Bim3VertexProvenance.SourceNode("node-A", "z0", "left"), point
+        )
+        val second = registry.registerVertex(
+            Bim3VertexProvenance.SourceNode("node-B", "z0", "left"), point
+        )
+
+        assertEquals(first.point, second.point)
+        assertNotEquals(first.id, second.id)
+        assertEquals(2, registry.vertices().size)
+    }
+
+    @Test
+    fun edgeIdentityIsIndependentOfCoincidentEndpoints() {
+        val registry = registry()
+        val a = registry.registerVertex(
+            Bim3VertexProvenance.Operation("fixture", 0), Bim3Point3(0.0, 0.0, 0.0)
+        )
+        val b = registry.registerVertex(
+            Bim3VertexProvenance.Operation("fixture", 1), Bim3Point3(1.0, 0.0, 0.0)
+        )
+        val first = registry.registerEdge(
+            Bim3EdgeProvenance.SourceBoundary("wall-A", "outer", 0), a.id, b.id
+        )
+        val second = registry.registerEdge(
+            Bim3EdgeProvenance.SourceBoundary("wall-B", "outer", 0), a.id, b.id
+        )
+
+        assertNotEquals(first.id, second.id)
+        assertEquals(2, registry.edges().size)
+    }
+
+    @Test
+    fun sharedEdgeWithOppositeOrientedUsesHasClosedIncidence() {
+        val registry = registry()
+        val a = vertex(registry, 0, 0.0, 0.0)
+        val b = vertex(registry, 1, 1.0, 0.0)
+        val c = vertex(registry, 2, 0.0, 1.0)
+        val d = vertex(registry, 3, 0.0, -1.0)
+
+        val ab = edge(registry, "shared-ab", a, b)
+        val bc = edge(registry, "bc", b, c)
+        val ca = edge(registry, "ca", c, a)
+        val ba = ab
+        val ad = edge(registry, "ad", a, d)
+        val db = edge(registry, "db", d, b)
+
+        registry.registerFace(face("upper", listOf(
+            use(ab, true), use(bc, true), use(ca, true)
+        )))
+        registry.registerFace(face("lower", listOf(
+            use(ba, false), use(ad, true), use(db, true)
+        )))
+
+        assertTrue(registry.hasClosedOrientedEdgeIncidence())
+    }
+
+    @Test
+    fun subdivisionPropagatesToEveryIncidentFaceAndPreservesOrientation() {
+        val registry = registry()
+        val a = vertex(registry, 0, 0.0, 0.0)
+        val b = vertex(registry, 1, 2.0, 0.0)
+        val c = vertex(registry, 2, 0.0, 1.0)
+        val d = vertex(registry, 3, 0.0, -1.0)
+        val middle = registry.registerVertex(
+            Bim3VertexProvenance.Operation("split-ab", 0), Bim3Point3(1.0, 0.0, 0.0)
+        )
+
+        val ab = edge(registry, "shared-ab", a, b)
+        val bc = edge(registry, "bc", b, c)
+        val ca = edge(registry, "ca", c, a)
+        val ad = edge(registry, "ad", a, d)
+        val db = edge(registry, "db", d, b)
+        registry.registerFace(face("upper", listOf(use(ab, true), use(bc, true), use(ca, true))))
+        registry.registerFace(face("lower", listOf(use(ab, false), use(ad, true), use(db, true))))
+
+        val children = registry.subdivideEdge(ab, listOf(middle.id))
+
+        assertEquals(2, children.size)
+        assertTrue(registry.faces().all { it.loops.single().uses.size == 4 })
+        assertTrue(registry.hasClosedOrientedEdgeIncidence())
+        val upper = registry.faces().single { it.id.value == "upper" }.loops.single().uses
+        val lower = registry.faces().single { it.id.value == "lower" }.loops.single().uses
+        assertTrue(upper.any { it.edgeId == children.first().id && it.forward })
+        assertTrue(lower.any { it.edgeId == children.first().id && !it.forward })
+        assertNotNull(registry.edge(children.first().id))
+    }
+
+    private fun vertex(
+        registry: Bim3TopologyRegistry,
+        ordinal: Int,
+        x: Double,
+        y: Double
+    ) = registry.registerVertex(
+        Bim3VertexProvenance.Operation("fixture-vertices", ordinal),
+        Bim3Point3(x, y, 0.0)
+    ).id
+
+    private fun edge(
+        registry: Bim3TopologyRegistry,
+        key: String,
+        start: Bim3VertexId,
+        end: Bim3VertexId
+    ) = registry.registerEdge(
+        Bim3EdgeProvenance.Operation("fixture-edges", key.hashCode().and(Int.MAX_VALUE)),
+        start,
+        end
+    ).id
+
+    private fun use(edge: Bim3EdgeId, forward: Boolean) =
+        Bim3OrientedEdgeUse(edge, forward)
+
+    private fun face(id: String, uses: List<Bim3OrientedEdgeUse>) =
+        Bim3TopologicalFace(Bim3FaceId(id), Bim3SolidFaceKind.VERTICAL_OUTER,
+            listOf(Bim3TopologicalLoop(uses)))
+}
