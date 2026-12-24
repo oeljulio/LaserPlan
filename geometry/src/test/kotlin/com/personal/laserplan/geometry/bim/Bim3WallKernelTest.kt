@@ -273,7 +273,6 @@ class Bim3WallKernelTest {
         assertEquals(before, document.revision)
         assertTrue(document.walls().isNotEmpty())
     }
-}
 
     @Test
     fun tJunctionPreservesAllOwnersAndOneConnectedTopologyGroup() {
@@ -372,3 +371,4 @@ class Bim3WallKernelTest {
         assertEquals(cells.size, result.connectedComponents.single().cells.size)
         assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
     }
+}
