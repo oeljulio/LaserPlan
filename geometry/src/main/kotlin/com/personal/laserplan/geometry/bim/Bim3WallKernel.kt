@@ -19,7 +19,11 @@ data class Bim3WallCell(
     val contributingWallIds: List<BimWallId>,
     val areaMm2: Double,
     /** Grupo BIM derivado exclusivamente de nodos compartidos explícitos. */
-    val topologyGroupId: String
+    val topologyGroupId: String,
+    /** Procedencia semántica de cada segmento del contorno planar. */
+    val outerSegmentFeatureKeys: List<List<String>> = emptyList(),
+    /** Procedencia semántica de cada segmento de los anillos interiores. */
+    val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList()
 )
 
 /** Referencia estable a una celda prismática dentro del resultado derivado. */
@@ -220,7 +224,9 @@ object Bim3WallKernel {
                                 region.holes,
                                 region.contributingWallIds,
                                 region.areaMm2,
-                                groupId
+                                groupId,
+                                region.outerSegmentFeatureKeys,
+                                region.holeSegmentFeatureKeys
                             )
                         }
                     } catch (failure: Bim3OverlayFailure) {
