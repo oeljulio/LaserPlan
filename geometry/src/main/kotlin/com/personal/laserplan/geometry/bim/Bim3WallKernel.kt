@@ -18,6 +18,12 @@ data class Bim3WallCell(
     val areaMm2: Double
 )
 
+/** Referencia estable a una celda prismática dentro del resultado derivado. */
+data class Bim3WallCellRef(val bandIndex: Int, val cellIndex: Int)
+
+/** Componente conectado por caras de área positiva; aún no representa una B-rep cerrada. */
+data class Bim3WallConnectedComponent(val cells: List<Bim3WallCellRef>)
+
 /** Derivación inmutable de una banda; no forma parte del documento persistido. */
 data class Bim3WallBand(
     val interval: Bim3ZBand,
@@ -39,6 +45,8 @@ data class Bim3WallKernelResult(
     val algorithmVersion: Int,
     val bands: List<Bim3WallBand>,
     val diagnostics: List<Bim3KernelDiagnostic>,
+    /** Conectividad entre celdas prismáticas por caras de área positiva. */
+    val connectedComponents: List<Bim3WallConnectedComponent>,
     /** Medida intermedia de partición; no es una cantidad BIM publicable. */
     val partitionedMeasureMm3: Double,
     /** Siempre false hasta validar cuerpos/superficies cerrados y su conectividad. */
@@ -61,7 +69,7 @@ object Bim3WallKernel {
         if (walls.isEmpty()) {
             return Bim3WallKernelResult(
                 document.id, document.revision, ALGORITHM_VERSION,
-                emptyList(), emptyList(), 0.0, false
+                emptyList(), emptyList(), emptyList(), 0.0, false
             )
         }
 
@@ -162,6 +170,7 @@ object Bim3WallKernel {
             bands += Bim3WallBand(Bim3ZBand(low, high), cells, bandVolume)
         }
 
+        val connectedComponents = findConnectedComponents(bands)
         val totalVolume = bands.sumOf { it.partitionedMeasureMm3 }
         return Bim3WallKernelResult(
             document.id,
@@ -169,9 +178,70 @@ object Bim3WallKernel {
             ALGORITHM_VERSION,
             bands.toList(),
             diagnostics.toList(),
+            connectedComponents,
             totalVolume,
             false
         )
+    }
+
+    /**
+     * Agrupa prismas solo cuando comparten una cara de área positiva:
+     * frontera lineal dentro de una banda y solape XY entre bandas contiguas.
+     * Contactos puntuales o por arista no crean conectividad volumétrica.
+     */
+    private fun findConnectedComponents(bands: List<Bim3WallBand>): List<Bim3WallConnectedComponent> {
+        val refs = bands.flatMapIndexed { bandIndex, band ->
+            band.cells.indices.map { cellIndex -> Bim3WallCellRef(bandIndex, cellIndex) }
+        }
+        if (refs.isEmpty()) return emptyList()
+
+        val parent = IntArray(refs.size) { it }
+        fun root(value: Int): Int {
+            var current = value
+            while (parent[current] != current) {
+                parent[current] = parent[parent[current]]
+                current = parent[current]
+            }
+            return current
+        }
+        fun join(first: Int, second: Int) {
+            val a = root(first)
+            val b = root(second)
+            if (a != b) parent[maxOf(a, b)] = minOf(a, b)
+        }
+
+        for (firstIndex in refs.indices) {
+            val firstRef = refs[firstIndex]
+            val firstBand = bands[firstRef.bandIndex]
+            val firstCell = firstBand.cells[firstRef.cellIndex]
+            for (secondIndex in firstIndex + 1 until refs.size) {
+                val secondRef = refs[secondIndex]
+                val secondBand = bands[secondRef.bandIndex]
+                val secondCell = secondBand.cells[secondRef.cellIndex]
+                val connected = when {
+                    firstRef.bandIndex == secondRef.bandIndex ->
+                        BimPlanarOverlayAdapter.hasPositiveLengthBoundaryIntersection(
+                            firstCell.outerRing, firstCell.innerRings,
+                            secondCell.outerRing, secondCell.innerRings
+                        )
+                    firstBand.interval.topMm == secondBand.interval.bottomMm ||
+                        secondBand.interval.topMm == firstBand.interval.bottomMm ->
+                        BimPlanarOverlayAdapter.intersectionArea(
+                            firstCell.outerRing, firstCell.innerRings,
+                            secondCell.outerRing, secondCell.innerRings
+                        ) > 0.0
+                    else -> false
+                }
+                if (connected) join(firstIndex, secondIndex)
+            }
+        }
+
+        return refs.indices.groupBy(::root).values
+            .map { indices -> Bim3WallConnectedComponent(indices.map(refs::get)) }
+            .sortedBy { component ->
+                val first = component.cells.first()
+                first.bandIndex to first.cellIndex
+            }
     }
 
     /** Rectángulo local del hueco, extruido a través del espesor del anfitrión. */
