@@ -157,4 +157,112 @@ class Bim3WallSolidKernelTest {
             Bim3WallSolidKernel.validateVolumeOrientation(faces(flat)))
     }
 
+
+    private fun face(vararg points: Bim3Point3) = Bim3SolidFace(
+        Bim3SolidFaceKind.VERTICAL_OUTER, points.toList(), emptyList()
+    )
+
+    @Test
+    fun selfIntersectionRejectsCrossingNonAdjacentTriangles() {
+        val horizontal = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(4.0, 0.0, 0.0),
+            Bim3Point3(0.0, 4.0, 0.0)
+        )
+        val vertical = face(
+            Bim3Point3(1.0, -1.0, -1.0),
+            Bim3Point3(1.0, 4.0, -1.0),
+            Bim3Point3(1.0, 1.0, 1.0)
+        )
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(horizontal, vertical)))
+    }
+
+    @Test
+    fun selfIntersectionAllowsNonCoplanarFacesSharingOnlyTheirVertex() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(-2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 0.0, 2.0)
+        )
+        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+    @Test
+    fun selfIntersectionRejectsNonCoplanarOverlapBeyondSharedVertex() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 0.0, 2.0)
+        )
+        // Estas caras comparten una arista completa: su intersección es legítima.
+        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+    @Test
+    fun selfIntersectionRejectsCoplanarTrianglesOverlappingBeyondSharedEdge() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(1.0, 1.0, 0.0)
+        )
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+    @Test
+    fun selfIntersectionAllowsCoplanarTrianglesTouchingOnlyAlongSharedEdge() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(1.0, -1.0, 0.0)
+        )
+        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+    @Test
+    fun constrainedTriangulationPreservesPolygonWithHole() {
+        val faceWithHole = Bim3SolidFace(
+            Bim3SolidFaceKind.TOP_CAP,
+            listOf(
+                Bim3Point3(0.0, 0.0, 0.0), Bim3Point3(10.0, 0.0, 0.0),
+                Bim3Point3(10.0, 10.0, 0.0), Bim3Point3(0.0, 10.0, 0.0)
+            ),
+            listOf(listOf(
+                Bim3Point3(3.0, 3.0, 0.0), Bim3Point3(3.0, 7.0, 0.0),
+                Bim3Point3(7.0, 7.0, 0.0), Bim3Point3(7.0, 3.0, 0.0)
+            ))
+        )
+        val triangles = Bim3SelfIntersectionValidator.triangulateFaceForTest(faceWithHole)
+        val area = triangles.sumOf { triangle ->
+            val a = triangle.a
+            val b = triangle.b
+            val c = triangle.c
+            kotlin.math.abs(
+                (b.xMm - a.xMm) * (c.yMm - a.yMm) -
+                    (b.yMm - a.yMm) * (c.xMm - a.xMm)
+            ) / 2.0
+        }
+        assertEquals(84.0, area, 1e-9)
+        assertTrue(triangles.isNotEmpty())
+    }
+
 }

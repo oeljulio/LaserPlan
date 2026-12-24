@@ -172,11 +172,14 @@ object Bim3WallSolidKernel {
                 val manifold = validateManifold(conformingFaces)
                 val volumeOrientation = if (manifold.closed && manifold.vertexLinksClosed) validateVolumeOrientation(conformingFaces)
                     else Bim3VolumeOrientation.NOT_CHECKED
-                val bodyQuality = if (manifold.closed && manifold.vertexLinksClosed && volumeOrientation == Bim3VolumeOrientation.OUTWARD) {
-                    Bim3DerivationQuality.DEGRADED
-                } else {
-                    Bim3DerivationQuality.INVALID
-                }
+                val selfIntersections = if (
+                    manifold.closed && manifold.vertexLinksClosed &&
+                    volumeOrientation == Bim3VolumeOrientation.OUTWARD
+                ) Bim3SelfIntersectionValidator.hasSelfIntersections(conformingFaces) else false
+                val bodyQuality = if (
+                    manifold.closed && manifold.vertexLinksClosed &&
+                    volumeOrientation == Bim3VolumeOrientation.OUTWARD && !selfIntersections
+                ) Bim3DerivationQuality.DEGRADED else Bim3DerivationQuality.INVALID
                 if (!manifold.closed) {
                     diagnostics += Bim3KernelDiagnostic(
                         "SOLID_BOUNDARY_NOT_MANIFOLD",
@@ -197,11 +200,17 @@ object Bim3WallSolidKernel {
                     }
                     diagnostics += Bim3KernelDiagnostic(code, wallIds.map { it.value },
                         "La frontera del grupo $groupId no demuestra una orientación volumétrica exterior positiva.")
+                } else if (selfIntersections) {
+                    diagnostics += Bim3KernelDiagnostic(
+                        "SOLID_SELF_INTERSECTION",
+                        wallIds.map { it.value },
+                        "La triangulación de caras detecta intersección entre superficies que excede sus características topológicas compartidas."
+                    )
                 } else {
                     diagnostics += Bim3KernelDiagnostic(
                         "SOLID_MANIFOLD_VALIDATION_INCOMPLETE",
                         wallIds.map { it.value },
-                        "La incidencia de aristas y los enlaces locales de vértices están validados; faltan autointersecciones y orientación volumétrica."
+                        "La frontera supera las comprobaciones implementadas de aristas, vértices, orientación volumétrica y autointersecciones; faltan otras pruebas de validez volumétrica."
                     )
                 }
                 bodies += Bim3WallSolidBody(
@@ -213,6 +222,16 @@ object Bim3WallSolidKernel {
                     "SOLID_OVERLAY_FAILED",
                     wallIds.map { it.value },
                     "Falló una operación planar necesaria para cerrar la frontera del cuerpo $groupId."
+                )
+                bodies += Bim3WallSolidBody(
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, Bim3VolumeOrientation.NOT_CHECKED, false,
+                    Bim3DerivationQuality.INVALID
+                )
+            } catch (failure: RuntimeException) {
+                diagnostics += Bim3KernelDiagnostic(
+                    "SOLID_VALIDATION_FAILED",
+                    wallIds.map { it.value },
+                    "No se pudo completar una validación geométrica del cuerpo $groupId; se rechaza como no válido."
                 )
                 bodies += Bim3WallSolidBody(
                     groupId, componentIndex, wallIds, emptyList(), 0, false, false, Bim3VolumeOrientation.NOT_CHECKED, false,
