@@ -127,3 +127,10 @@ La PR #8 implementa el contrato G0.1 en el modelo BIM y el formato nativo:
 - Codec v2 escribe metadata; codec v1 sigue siendo legible sin mutación. La migración explícita etiqueta todo dato numérico histórico como MIGRATED_UNKNOWN.
 
 La interfaz de captura de entrada y su conexión con el nuevo comando deben verificarse antes de afirmar que todas las entradas manuales ya conservan el decimal original. La PR #8 cubre el contrato del modelo, comandos, codec y migración; la aceptación de CI sigue pendiente.
+
+
+## Cierre de implementación G0.1/P1 — 2026-12-24
+
+PR #8 integrada en `main` mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 SUCCESS sobre el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`: 60 suites / 558 pruebas de geometría, sin fallos/errores/omitidas; tests Android, lint y APK correctos. La interfaz de edición manual conserva los decimales originales de espesor y altura solo cuando esos campos cambian; la procedencia se escribe transaccionalmente y Undo/Redo la mantiene coherente. No se inventa procedencia para campos no editados ni para datos históricos v1. CI post-merge #244 está pendiente de conclusión.
+
+El contrato de persistencia G0.1/P1 queda implementado y aceptado por CI de PR. Esto no certifica el kernel geométrico BIM-3 P2.
