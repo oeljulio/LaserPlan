@@ -30,7 +30,7 @@ GitHub Actions #292, run `51599956375`, validó exactamente el HEAD `299b45e9bc7
 - JDK 17, Android SDK, Gradle, tests, lint, `assembleDebug` y publicación de informes/APK: todos los pasos SUCCESS.
 - Artefactos: informes ID `17772934004`; APK ID `17773018678`.
 
-La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. JTS se usa para la triangulación restringida; los predicados coplanares y 3D usan `BigDecimal.valueOf(Double)`, es decir, operaciones exactas sobre la representación decimal canónica de cada `Double` almacenado, no una garantía de precisión real infinita ni de exactitud respecto a datos anteriores al redondeo binario. La triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución compara pares de triángulos con filtros AABB y todavía no incorpora índice espacial. Los tests cubren casos concretos, no todas las degeneraciones, escalas ni configuraciones topológicas.
+La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. **Hallazgo adicional de auditoría:** la B-rep actual identifica vértices/aristas por igualdad de coordenadas y `conformFaceEdges` subdivide con puntos colineales globales. Por ello, no distingue una característica topológica compartida de una coincidencia geométrica sin conectividad explícita. Las pruebas actuales no certifican manifold topológico; el contrato propuesto para resolverlo está pendiente de aprobación en `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. JTS se usa para la triangulación restringida; los predicados coplanares y 3D usan `BigDecimal.valueOf(Double)`, es decir, operaciones exactas sobre la representación decimal canónica de cada `Double` almacenado, no una garantía de precisión real infinita ni de exactitud respecto a datos anteriores al redondeo binario. La triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución compara pares de triángulos con filtros AABB y todavía no incorpora índice espacial. Los tests cubren casos concretos, no todas las degeneraciones, escalas ni configuraciones topológicas.
 
 ## Límites y prohibiciones vigentes
 
@@ -45,8 +45,9 @@ La validación de intersecciones es un primer filtro de aceptación, no una prue
 
 ## Siguiente trabajo
 
-1. Ampliar y endurecer la detección de intersecciones 3D con corpus adversarial independiente: coplanaridad, caras degeneradas, solapes parciales, contactos de arista/vértice, grandes offsets y escalas extremas; documentar sus límites demostrados.
-2. Añadir aceleración espacial determinista cuando el corpus y perfiles de rendimiento justifiquen un índice, sin cambiar los predicados geométricos.
-3. Validar consistencia de orientación por cara y demostrar que la orientación volumétrica sigue siendo fiable en cuerpos sin intersecciones.
-4. Resolver conectividad volumétrica y espacios, incluyendo cuerpos que se tocan por cara, arista o punto.
-5. Mantener prohibidas cantidades hasta que toda la cadena de validación geométrica y topológica sea demostrable.
+1. Resolver identidad topológica explícita de vértices/aristas según `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`; no habilitar manifold ni cantidades antes de ello.
+2. Ampliar y endurecer la detección de intersecciones 3D con corpus adversarial independiente: coplanaridad, caras degeneradas, solapes parciales, contactos de arista/vértice, grandes offsets y escalas extremas; documentar sus límites demostrados.
+3. Añadir aceleración espacial determinista cuando el corpus y perfiles de rendimiento justifiquen un índice, sin cambiar los predicados geométricos.
+4. Validar consistencia de orientación por cara y demostrar que la orientación volumétrica sigue siendo fiable en cuerpos sin intersecciones.
+5. Resolver conectividad volumétrica y espacios, incluyendo cuerpos que se tocan por cara, arista o punto.
+6. Mantener prohibidas cantidades hasta que toda la cadena de validación geométrica y topológica sea demostrable.
