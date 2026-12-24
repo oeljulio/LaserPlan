@@ -197,6 +197,14 @@ class Bim3WallKernelTest {
             it.code == "DISCONNECTED_GROUP_OVERLAP" &&
                 "first" in it.elementIds && "second" in it.elementIds
         })
+        assertEquals(Bim3DerivationQuality.INVALID, result.quality)
+        assertEquals(
+            setOf(Bim3DerivationQuality.INVALID),
+            result.groupQualities.map { it.quality }.toSet()
+        )
+        assertTrue(result.groupQualities.all {
+            "DISCONNECTED_GROUP_OVERLAP" in it.diagnosticCodes
+        })
         assertFalse(result.isValidForQuantities)
     }
 

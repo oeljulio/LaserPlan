@@ -235,7 +235,8 @@ object Bim3WallKernel {
                 }
             try {
                 diagnoseDisconnectedGroupOverlaps(
-                    bands.size, cells, diagnostics, diagnosedGroupOverlaps, overlay
+                    bands.size, cells, diagnostics, diagnosedGroupOverlaps,
+                    groupQuality, groupDiagnosticCodes, overlay
                 )
             } catch (failure: RuntimeException) {
                 val affectedGroups = cells.map { it.topologyGroupId }.distinct()
@@ -331,6 +332,8 @@ object Bim3WallKernel {
         cells: List<Bim3WallCell>,
         diagnostics: MutableList<Bim3KernelDiagnostic>,
         diagnosedPairs: MutableSet<Triple<Int, String, String>>,
+        groupQuality: MutableMap<String, Bim3DerivationQuality>,
+        groupDiagnosticCodes: Map<String, MutableSet<String>>,
         overlay: Bim3PlanarOverlayOperations
     ) {
         for (firstIndex in cells.indices) {
@@ -347,6 +350,12 @@ object Bim3WallKernel {
                 )
                 if (overlapArea > 0.0) {
                     diagnosedPairs += key
+                    // Solape físico entre grupos sin topología compartida implica
+                    // atribución ambigua: ambos grupos quedan INVALID, nunca VALID.
+                    for (groupId in groupIds) {
+                        groupQuality[groupId] = Bim3DerivationQuality.INVALID
+                        groupDiagnosticCodes[groupId]?.add("DISCONNECTED_GROUP_OVERLAP")
+                    }
                     diagnostics += Bim3KernelDiagnostic(
                         "DISCONNECTED_GROUP_OVERLAP",
                         (first.contributingWallIds + second.contributingWallIds)
