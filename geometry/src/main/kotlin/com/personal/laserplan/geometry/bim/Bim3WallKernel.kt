@@ -2,6 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
+import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
 
 /** Intervalo vertical semiabierto de una derivación constructiva, en milímetros. */
 data class Bim3ZBand(val bottomMm: Double, val topMm: Double) {
@@ -40,6 +41,14 @@ data class Bim3KernelDiagnostic(
     val message: String
 )
 
+enum class Bim3DerivationQuality { VALID, DEGRADED, INVALID }
+
+data class Bim3WallGroupQuality(
+    val topologyGroupId: String,
+    val quality: Bim3DerivationQuality,
+    val diagnosticCodes: List<String>
+)
+
 /** Resultado ligado a la identidad y revisión exactas del documento de origen. */
 data class Bim3WallKernelResult(
     val documentId: BimDocumentId,
@@ -49,6 +58,10 @@ data class Bim3WallKernelResult(
     val diagnostics: List<Bim3KernelDiagnostic>,
     /** Conectividad entre celdas prismáticas por caras de área positiva. */
     val connectedComponents: List<Bim3WallConnectedComponent>,
+    /** Calidad de esta derivación síncrona; no sustituye al ciclo de vida de caché. */
+    val quality: Bim3DerivationQuality,
+    /** Calidad aislada por grupo topológico para no ocultar fallos independientes. */
+    val groupQualities: List<Bim3WallGroupQuality>,
     /** Medida intermedia de partición; no es una cantidad BIM publicable. */
     val partitionedMeasureMm3: Double,
     /** Siempre false hasta validar cuerpos/superficies cerrados y su conectividad. */
@@ -65,18 +78,37 @@ data class Bim3WallKernelResult(
 object Bim3WallKernel {
     const val ALGORITHM_VERSION: Int = 1
 
-    fun derive(document: BimDocument): Bim3WallKernelResult {
+    fun derive(document: BimDocument): Bim3WallKernelResult =
+        derive(document, BimPlanarOverlayAdapter)
+
+    /** Sobrecarga interna para inyectar fallos deterministas en pruebas, sin estado global. */
+    internal fun derive(
+        document: BimDocument,
+        overlay: Bim3PlanarOverlayOperations
+    ): Bim3WallKernelResult {
         val walls = document.walls().sortedBy { it.id.value }
         val diagnostics = ArrayList<Bim3KernelDiagnostic>()
         if (walls.isEmpty()) {
             return Bim3WallKernelResult(
                 document.id, document.revision, ALGORITHM_VERSION,
-                emptyList(), emptyList(), emptyList(), 0.0, false
+                emptyList(), emptyList(), emptyList(), Bim3DerivationQuality.VALID,
+                emptyList(), 0.0, false
             )
         }
 
         val openingsByWall = document.openings().groupBy { it.hostWallId }
         val topologyGroupByWall = topologyGroups(walls)
+        val groupQuality = topologyGroupByWall.values.distinct().associateWith {
+            Bim3DerivationQuality.VALID
+        }.toMutableMap()
+        val groupDiagnosticCodes = topologyGroupByWall.values.distinct().associateWith {
+            linkedSetOf<String>()
+        }.toMutableMap()
+        fun markGroup(groupId: String, quality: Bim3DerivationQuality, code: String) {
+            val current = groupQuality[groupId] ?: Bim3DerivationQuality.INVALID
+            if (quality.ordinal > current.ordinal) groupQuality[groupId] = quality
+            groupDiagnosticCodes[groupId]?.add(code)
+        }
         val criticalZ = sortedSetOf<Double>()
         for (wall in walls) {
             val base = document.wallBaseZMm(wall.id)
@@ -88,11 +120,15 @@ object Bim3WallKernel {
             criticalZ += top
             for (opening in openingsByWall[wall.id].orEmpty()) {
                 when (val sill = opening.sillHeightMm) {
-                    BimSillHeight.Unset -> diagnostics += Bim3KernelDiagnostic(
-                        "OPENING_SILL_UNSET",
-                        listOf(opening.id.value, wall.id.value),
-                        "El hueco heredado sin alféizar se conserva, pero no genera corte 3D."
-                    )
+                    BimSillHeight.Unset -> {
+                        val code = "OPENING_SILL_UNSET"
+                        markGroup(topologyGroupByWall.getValue(wall.id), Bim3DerivationQuality.DEGRADED, code)
+                        diagnostics += Bim3KernelDiagnostic(
+                            code,
+                            listOf(opening.id.value, wall.id.value),
+                            "El hueco heredado sin alféizar se conserva, pero no genera corte 3D."
+                        )
+                    }
                     is BimSillHeight.Defined -> {
                         val bottom = base + sill.valueMm
                         val openingTop = bottom + opening.heightMm
@@ -146,7 +182,20 @@ object Bim3WallKernel {
                         if (otherProfile.wallId == host.id) continue
                         val key = opening.id to otherProfile.wallId
                         if (key in diagnosedOcclusions) continue
-                        if (BimPlanarOverlayAdapter.hasPositiveAreaIntersection(cutout, otherProfile)) {
+                        val occluded = try {
+                            overlay.hasPositiveAreaIntersection(cutout, otherProfile)
+                        } catch (failure: RuntimeException) {
+                            val code = "OVERLAY_OCCLUSION_CHECK_FAILED"
+                            markGroup(topologyGroupByWall.getValue(host.id), Bim3DerivationQuality.INVALID, code)
+                            markGroup(topologyGroupByWall.getValue(otherProfile.wallId), Bim3DerivationQuality.INVALID, code)
+                            diagnostics += Bim3KernelDiagnostic(
+                                code,
+                                listOf(opening.id.value, host.id.value, otherProfile.wallId.value),
+                                "Falló la comprobación geométrica de oclusión; los grupos afectados no son consumibles."
+                            )
+                            false
+                        }
+                        if (occluded) {
                             diagnosedOcclusions += key
                             diagnostics += Bim3KernelDiagnostic(
                                 "OPENING_OCCLUDED",
@@ -163,19 +212,42 @@ object Bim3WallKernel {
             val cells = profiles.groupBy { topologyGroupByWall.getValue(it.wallId) }
                 .toSortedMap()
                 .flatMap { (groupId, groupProfiles) ->
-                    BimPlanarOverlayAdapter.partition(groupProfiles).map { region ->
-                        Bim3WallCell(
-                            region.outerRing,
-                            region.holes,
-                            region.contributingWallIds,
-                            region.areaMm2,
-                            groupId
+                    try {
+                        overlay.partition(groupProfiles).map { region ->
+                            Bim3WallCell(
+                                region.outerRing,
+                                region.holes,
+                                region.contributingWallIds,
+                                region.areaMm2,
+                                groupId
+                            )
+                        }
+                    } catch (failure: RuntimeException) {
+                        val code = "OVERLAY_PARTITION_FAILED"
+                        markGroup(groupId, Bim3DerivationQuality.INVALID, code)
+                        diagnostics += Bim3KernelDiagnostic(
+                            code,
+                            groupProfiles.map { it.wallId.value }.sorted(),
+                            "Falló la partición de este grupo; se omite su geometría y no se aplica fallback no verificado."
                         )
+                        emptyList()
                     }
                 }
-            diagnoseDisconnectedGroupOverlaps(
-                bands.size, cells, diagnostics, diagnosedGroupOverlaps
-            )
+            try {
+                diagnoseDisconnectedGroupOverlaps(
+                    bands.size, cells, diagnostics, diagnosedGroupOverlaps, overlay
+                )
+            } catch (failure: RuntimeException) {
+                val affectedGroups = cells.map { it.topologyGroupId }.distinct()
+                for (groupId in affectedGroups) {
+                    markGroup(groupId, Bim3DerivationQuality.INVALID, "OVERLAY_GROUP_OVERLAP_CHECK_FAILED")
+                }
+                diagnostics += Bim3KernelDiagnostic(
+                    "OVERLAY_GROUP_OVERLAP_CHECK_FAILED",
+                    cells.flatMap { it.contributingWallIds }.distinct().map { it.value }.sorted(),
+                    "Falló la comprobación de solapes entre grupos; los grupos de esta banda no son consumibles."
+                )
+            }
             val bandVolume = cells.sumOf { it.areaMm2 } * (high - low)
             require(bandVolume.isFinite() && bandVolume >= 0.0) {
                 "Volumen no finito en banda [$low,$high)."
@@ -183,8 +255,29 @@ object Bim3WallKernel {
             bands += Bim3WallBand(Bim3ZBand(low, high), cells, bandVolume)
         }
 
-        val connectedComponents = findConnectedComponents(bands)
+        val connectedComponents = try {
+            findConnectedComponents(bands, overlay)
+        } catch (failure: RuntimeException) {
+            for (groupId in groupQuality.keys.toList()) {
+                markGroup(groupId, Bim3DerivationQuality.INVALID, "OVERLAY_CONNECTIVITY_CHECK_FAILED")
+            }
+            diagnostics += Bim3KernelDiagnostic(
+                "OVERLAY_CONNECTIVITY_CHECK_FAILED",
+                bands.flatMap { band -> band.cells.flatMap { it.contributingWallIds } }
+                    .distinct().map { it.value }.sorted(),
+                "Falló la comprobación de conectividad; no se publica ningún componente conectado."
+            )
+            emptyList()
+        }
         val totalVolume = bands.sumOf { it.partitionedMeasureMm3 }
+        val groupQualities = groupQuality.entries.sortedBy { it.key }.map { (groupId, quality) ->
+            Bim3WallGroupQuality(groupId, quality, groupDiagnosticCodes.getValue(groupId).toList().sorted())
+        }
+        val overallQuality = when {
+            groupQualities.any { it.quality == Bim3DerivationQuality.INVALID } -> Bim3DerivationQuality.INVALID
+            groupQualities.any { it.quality == Bim3DerivationQuality.DEGRADED } -> Bim3DerivationQuality.DEGRADED
+            else -> Bim3DerivationQuality.VALID
+        }
         return Bim3WallKernelResult(
             document.id,
             document.revision,
@@ -192,6 +285,8 @@ object Bim3WallKernel {
             bands.toList(),
             diagnostics.toList(),
             connectedComponents,
+            overallQuality,
+            groupQualities,
             totalVolume,
             false
         )
@@ -235,7 +330,8 @@ object Bim3WallKernel {
         bandIndex: Int,
         cells: List<Bim3WallCell>,
         diagnostics: MutableList<Bim3KernelDiagnostic>,
-        diagnosedPairs: MutableSet<Triple<Int, String, String>>
+        diagnosedPairs: MutableSet<Triple<Int, String, String>>,
+        overlay: Bim3PlanarOverlayOperations
     ) {
         for (firstIndex in cells.indices) {
             val first = cells[firstIndex]
@@ -245,7 +341,7 @@ object Bim3WallKernel {
                 val groupIds = listOf(first.topologyGroupId, second.topologyGroupId).sorted()
                 val key = Triple(bandIndex, groupIds[0], groupIds[1])
                 if (key in diagnosedPairs) continue
-                val overlapArea = BimPlanarOverlayAdapter.intersectionArea(
+                val overlapArea = overlay.intersectionArea(
                     first.outerRing, first.innerRings,
                     second.outerRing, second.innerRings
                 )
@@ -267,7 +363,10 @@ object Bim3WallKernel {
      * una cara de área positiva: frontera lineal en una banda o solape XY entre
      * bandas contiguas. Contactos puntuales no crean conectividad.
      */
-    private fun findConnectedComponents(bands: List<Bim3WallBand>): List<Bim3WallConnectedComponent> {
+    private fun findConnectedComponents(
+        bands: List<Bim3WallBand>,
+        overlay: Bim3PlanarOverlayOperations
+    ): List<Bim3WallConnectedComponent> {
         val refs = bands.flatMapIndexed { bandIndex, band ->
             band.cells.indices.map { cellIndex -> Bim3WallCellRef(bandIndex, cellIndex) }
         }
@@ -300,13 +399,13 @@ object Bim3WallKernel {
                     false
                 } else when {
                     firstRef.bandIndex == secondRef.bandIndex ->
-                        BimPlanarOverlayAdapter.hasPositiveLengthBoundaryIntersection(
+                        overlay.hasPositiveLengthBoundaryIntersection(
                             firstCell.outerRing, firstCell.innerRings,
                             secondCell.outerRing, secondCell.innerRings
                         )
                     firstBand.interval.topMm == secondBand.interval.bottomMm ||
                         secondBand.interval.topMm == firstBand.interval.bottomMm ->
-                        BimPlanarOverlayAdapter.intersectionArea(
+                        overlay.intersectionArea(
                             firstCell.outerRing, firstCell.innerRings,
                             secondCell.outerRing, secondCell.innerRings
                         ) > 0.0

@@ -1,6 +1,9 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
+import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
+import com.personal.laserplan.geometry.jts.BimJtsWallProfile
+import com.personal.laserplan.geometry.jts.BimJtsRegion
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -23,6 +26,44 @@ class Bim3WallKernelTest {
         if (opening != null) commands += BimCommand.PutOpening(opening)
         val document = BimCommandProcessor.execute(source, BimCommand.Batch(commands)).document
         return document to wall.id
+    }
+
+
+    @Test
+    fun failedOverlayPartitionInvalidatesOnlyItsTopologyGroupAndNeverPublishesFallback() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("a1"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("a2"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("b1"), levelId, BimPoint2(3_000.0, 0.0)),
+            BimNode(BimNodeId("b2"), levelId, BimPoint2(4_000.0, 0.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("group-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("group-b"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+        val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
+            override fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
+                if (profiles.any { it.wallId.value == "group-a" }) {
+                    throw IllegalStateException("synthetic overlay failure")
+                }
+                return BimPlanarOverlayAdapter.partition(profiles)
+            }
+        }
+
+        val result = Bim3WallKernel.derive(document, failingOverlay)
+
+        assertEquals(Bim3DerivationQuality.INVALID, result.quality)
+        assertEquals(Bim3DerivationQuality.INVALID, result.groupQualities.single { it.topologyGroupId == "group-a" }.quality)
+        assertEquals(Bim3DerivationQuality.VALID, result.groupQualities.single { it.topologyGroupId == "group-b" }.quality)
+        assertEquals(listOf("group-b"), result.bands.single().cells.map { it.contributingWallIds.single().value })
+        assertTrue(result.diagnostics.any { it.code == "OVERLAY_PARTITION_FAILED" })
+        assertFalse(result.isValidForQuantities)
     }
 
     @Test

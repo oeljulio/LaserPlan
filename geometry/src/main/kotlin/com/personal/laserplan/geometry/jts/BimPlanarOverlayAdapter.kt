@@ -46,6 +46,20 @@ internal data class BimJtsRegion(
     val areaMm2: Double
 )
 
+/** Operaciones planas que consume el kernel; permite probar fallos deterministas sin estado global. */
+internal interface Bim3PlanarOverlayOperations {
+    fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion>
+    override fun intersectionArea(
+        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+    ): Double
+    override fun hasPositiveLengthBoundaryIntersection(
+        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+    ): Boolean
+    fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean
+}
+
 /**
  * Frontera exclusiva de JTS para la proyección BIM 2D.
  *
@@ -53,13 +67,13 @@ internal data class BimJtsRegion(
  * a estrategias de snapping de robustez; todos los resultados se validan y
  * cualquier fallo se propaga al núcleo como fallo de derivación.
  */
-internal object BimPlanarOverlayAdapter {
+internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     private val factory = GeometryFactory()
 
     private data class Cell(val geometry: Geometry, val owners: Set<BimWallId>)
 
     /** Particiona perfiles por conjunto exacto de propietarios, sin doble área. */
-    fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
+    override fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
         val ordered = profiles.sortedBy { it.wallId.value }
         if (ordered.map { it.wallId }.distinct().size != ordered.size) {
             throw IllegalArgumentException("La proyección contiene wallId duplicados.")
@@ -234,7 +248,7 @@ internal object BimPlanarOverlayAdapter {
     }
 
     /** Comprueba área positiva contra el perfil efectivo del muro, incluidos sus propios huecos. */
-    fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean {
+    override fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean {
         val intersection = overlay(polygon(first), profileGeometry(second), OverlayNG.INTERSECTION)
         validatePolygonal(intersection)
         return intersection.area > 0.0
