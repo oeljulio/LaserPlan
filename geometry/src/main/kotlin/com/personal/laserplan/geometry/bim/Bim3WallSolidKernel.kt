@@ -601,7 +601,9 @@ object Bim3WallSolidKernel {
             val directions = uses[edge.id].orEmpty()
             val start = registry.vertex(edge.startVertexId)?.point
             val end = registry.vertex(edge.endVertexId)?.point
-            edge.id.value.take(12) + "[" + start + " -> " + end + "] uses=" +
+            edge.id.value.take(12) + "[" + start + " -> " + end + "] " +
+                "vertices=" + edge.startVertexId.value.takeLast(96) + "->" + edge.endVertexId.value.takeLast(96) +
+                " edgeProvenance=" + edge.provenance.stableKey.takeLast(240) + " uses=" +
                 directions.joinToString { it.first.toString() + ":" + if (it.second.forward) "F" else "R" }
         }
         return "Aristas no manifold=" + invalidEdges.size + "; muestra=" + sample
