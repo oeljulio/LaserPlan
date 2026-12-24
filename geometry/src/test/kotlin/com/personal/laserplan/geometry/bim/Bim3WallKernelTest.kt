@@ -274,3 +274,101 @@ class Bim3WallKernelTest {
         assertTrue(document.walls().isNotEmpty())
     }
 }
+
+    @Test
+    fun tJunctionPreservesAllOwnersAndOneConnectedTopologyGroup() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val center = BimNode(BimNodeId("t-center"), levelId, BimPoint2(0.0, 0.0))
+        val nodes = listOf(
+            center,
+            BimNode(BimNodeId("t-left"), levelId, BimPoint2(-1_000.0, 0.0)),
+            BimNode(BimNodeId("t-right"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("t-up"), levelId, BimPoint2(0.0, 1_000.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("t-left-wall"), nodes[1].id, center.id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("t-right-wall"), center.id, nodes[2].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("t-stem-wall"), center.id, nodes[3].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        val cells = result.bands.single().cells
+        val representedOwners = cells.flatMap { it.contributingWallIds }.toSet()
+
+        assertEquals(walls.map { it.id }.toSet(), representedOwners)
+        assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
+        assertEquals(280_000.0, cells.sumOf { it.areaMm2 })
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(cells.size, result.connectedComponents.single().cells.size)
+        assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
+    }
+
+    @Test
+    fun fourWayJunctionPreservesFourOwnersWithoutDoubleCountingArea() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val center = BimNode(BimNodeId("cross-center"), levelId, BimPoint2(0.0, 0.0))
+        val nodes = listOf(
+            center,
+            BimNode(BimNodeId("cross-left"), levelId, BimPoint2(-1_000.0, 0.0)),
+            BimNode(BimNodeId("cross-right"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("cross-down"), levelId, BimPoint2(0.0, -1_000.0)),
+            BimNode(BimNodeId("cross-up"), levelId, BimPoint2(0.0, 1_000.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("cross-left-wall"), nodes[1].id, center.id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("cross-right-wall"), center.id, nodes[2].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("cross-down-wall"), nodes[3].id, center.id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("cross-up-wall"), center.id, nodes[4].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        val cells = result.bands.single().cells
+
+        assertEquals(walls.map { it.id }.toSet(), cells.flatMap { it.contributingWallIds }.toSet())
+        assertEquals(370_000.0, cells.sumOf { it.areaMm2 })
+        assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(cells.size, result.connectedComponents.single().cells.size)
+    }
+
+    @Test
+    fun obliqueJunctionKeepsExplicitTopologyAndCompleteOwnerAttribution() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val center = BimNode(BimNodeId("oblique-center"), levelId, BimPoint2(0.0, 0.0))
+        val nodes = listOf(
+            center,
+            BimNode(BimNodeId("oblique-east"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("oblique-north"), levelId, BimPoint2(0.0, 1_000.0)),
+            BimNode(BimNodeId("oblique-southwest"), levelId, BimPoint2(-1_000.0, -1_000.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("oblique-east-wall"), center.id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("oblique-north-wall"), center.id, nodes[2].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("oblique-diagonal-wall"), nodes[3].id, center.id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        val cells = result.bands.single().cells
+
+        assertEquals(walls.map { it.id }.toSet(), cells.flatMap { it.contributingWallIds }.toSet())
+        assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
+        assertTrue(cells.all { it.areaMm2 > 0.0 && it.areaMm2.isFinite() })
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(cells.size, result.connectedComponents.single().cells.size)
+        assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
+    }
