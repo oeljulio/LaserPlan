@@ -35,7 +35,9 @@ data class Bim3WallSolidBody(
     val undirectedEdgeCount: Int,
     /** La incidencia de aristas es doble y orientada; no certifica por sí sola el manifold 3D. */
     val hasClosedOrientedEdgeIncidence: Boolean,
-    /** Permanece false hasta validar enlaces de vértices, intersecciones y orientación volumétrica. */
+    /** Cada enlace local de vértice forma un único ciclo. */
+    val hasSingleCycleVertexLinks: Boolean,
+    /** Permanece false hasta validar también autointersecciones y orientación volumétrica. */
     val isClosedManifold: Boolean,
     val quality: Bim3DerivationQuality
 )
@@ -163,13 +165,22 @@ object Bim3WallSolidKernel {
                 // contiene dos bordes colineales más cortos (T-junction).
                 val conformingFaces = conformFaceEdges(faces)
                 val manifold = validateManifold(conformingFaces)
-                val bodyQuality = if (manifold.closed) Bim3DerivationQuality.DEGRADED
-                    else Bim3DerivationQuality.INVALID
+                val bodyQuality = if (manifold.closed && manifold.vertexLinksClosed) {
+                    Bim3DerivationQuality.DEGRADED
+                } else {
+                    Bim3DerivationQuality.INVALID
+                }
                 if (!manifold.closed) {
                     diagnostics += Bim3KernelDiagnostic(
                         "SOLID_BOUNDARY_NOT_MANIFOLD",
                         wallIds.map { it.value },
                         "La frontera del grupo $groupId no tiene incidencia doble y orientación coherente en todas sus aristas."
+                    )
+                } else if (!manifold.vertexLinksClosed) {
+                    diagnostics += Bim3KernelDiagnostic(
+                        "SOLID_VERTEX_LINK_NOT_CYCLE",
+                        wallIds.map { it.value },
+                        "Al menos un vértice tiene un enlace local que no forma un único ciclo."
                     )
                 } else {
                     diagnostics += Bim3KernelDiagnostic(
@@ -180,7 +191,7 @@ object Bim3WallSolidKernel {
                 }
                 bodies += Bim3WallSolidBody(
                     groupId, componentIndex, wallIds, conformingFaces,
-                    manifold.edgeCount, manifold.closed, false, bodyQuality
+                    manifold.edgeCount, manifold.closed, manifold.vertexLinksClosed, false, bodyQuality
                 )
             } catch (failure: Bim3OverlayFailure) {
                 diagnostics += Bim3KernelDiagnostic(
@@ -189,7 +200,7 @@ object Bim3WallSolidKernel {
                     "Falló una operación planar necesaria para cerrar la frontera del cuerpo $groupId."
                 )
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, emptyList(), 0, false, false,
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, false,
                     Bim3DerivationQuality.INVALID
                 )
             }
@@ -260,7 +271,11 @@ object Bim3WallSolidKernel {
         }
     }
 
-    private data class ManifoldCheck(val closed: Boolean, val edgeCount: Int)
+    private data class ManifoldCheck(
+        val closed: Boolean,
+        val edgeCount: Int,
+        val vertexLinksClosed: Boolean
+    )
 
     private data class EdgeUse(val from: Bim3Point3, val to: Bim3Point3)
     private data class EdgeKey(val first: Bim3Point3, val second: Bim3Point3)
@@ -271,19 +286,19 @@ object Bim3WallSolidKernel {
         for (face in faces) {
             val loops = listOf(face.outerLoop) + face.innerLoops
             if (face.outerLoop.size < 3 || face.innerLoops.any { it.size < 3 }) {
-                return ManifoldCheck(false, edgeUses.size)
+                return ManifoldCheck(false, edgeUses.size, false)
             }
             val signature = loops.map { loop ->
                 loop.indices.map { index ->
                     edgeKey(loop[index], loop[(index + 1) % loop.size]).let { "${it.first}|${it.second}" }
                 }.sorted().joinToString(";")
             }.sorted().joinToString("/")
-            if (!faceSignatures.add(signature)) return ManifoldCheck(false, edgeUses.size)
+            if (!faceSignatures.add(signature)) return ManifoldCheck(false, edgeUses.size, false)
             for (loop in loops) {
                 for (index in loop.indices) {
                     val from = loop[index]
                     val to = loop[(index + 1) % loop.size]
-                    if (from == to) return ManifoldCheck(false, edgeUses.size)
+                    if (from == to) return ManifoldCheck(false, edgeUses.size, false)
                     val key = edgeKey(from, to)
                     edgeUses.getOrPut(key) { ArrayList() } += EdgeUse(from, to)
                 }
@@ -292,7 +307,46 @@ object Bim3WallSolidKernel {
         val closed = edgeUses.values.all { uses ->
             uses.size == 2 && uses[0].from == uses[1].to && uses[0].to == uses[1].from
         }
-        return ManifoldCheck(closed, edgeUses.size)
+        val vertexLinksClosed = closed && validateVertexLinks(faces)
+        return ManifoldCheck(closed, edgeUses.size, vertexLinksClosed)
+    }
+
+    /**
+     * En una 2-variedad cerrada, el enlace de cada vértice debe ser un único ciclo.
+     * Se conserva la multiplicidad de aristas del enlace para admitir subdivisiones
+     * colineales conformes sin colapsar dos incidencias distintas.
+     */
+    private fun validateVertexLinks(faces: List<Bim3SolidFace>): Boolean {
+        val links = HashMap<Bim3Point3, MutableMap<Bim3Point3, MutableList<Bim3Point3>>>()
+        for (face in faces) {
+            for (loop in listOf(face.outerLoop) + face.innerLoops) {
+                for (index in loop.indices) {
+                    val vertex = loop[index]
+                    val previous = loop[(index - 1 + loop.size) % loop.size]
+                    val next = loop[(index + 1) % loop.size]
+                    if (previous == next || previous == vertex || next == vertex) return false
+                    val graph = links.getOrPut(vertex) { HashMap() }
+                    graph.getOrPut(previous) { ArrayList() }.add(next)
+                    graph.getOrPut(next) { ArrayList() }.add(previous)
+                }
+            }
+        }
+        return links.isNotEmpty() && links.values.all { graph ->
+            if (graph.size < 3 || graph.values.any { it.size != 2 }) {
+                false
+            } else {
+                val visited = HashSet<Bim3Point3>()
+                val queue = ArrayDeque<Bim3Point3>()
+                queue.add(graph.keys.first())
+                while (queue.isNotEmpty()) {
+                    val current = queue.removeFirst()
+                    if (visited.add(current)) {
+                        graph[current].orEmpty().forEach(queue::addLast)
+                    }
+                }
+                visited.size == graph.size
+            }
+        }
     }
 
     private fun edgeKey(a: Bim3Point3, b: Bim3Point3): EdgeKey =
