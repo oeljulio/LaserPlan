@@ -137,25 +137,37 @@ object Bim3WallSolidKernel {
                 val faces = ArrayList<Bim3SolidFace>()
                 val firstBandIndex = bandIndices.first()
                 val lastBandIndex = bandIndices.last()
+                val interfaceSplitPoints = interfaces.mapValues { (_, regions) ->
+                    boundaryPoints(regions.lowerOnly + regions.upperOnly)
+                }
+                val firstBottomSplitPoints = interfaceSplitPoints.entries
+                    .filter { it.key.second == firstBandIndex }.flatMap { it.value }
+                val lastTopSplitPoints = interfaceSplitPoints.entries
+                    .filter { it.key.first == lastBandIndex }.flatMap { it.value }
                 addHorizontalFaces(
                     faces, regionsByBand.getValue(firstBandIndex),
                     source.bands[firstBandIndex].interval.bottomMm,
-                    Bim3SolidFaceKind.BOTTOM_CAP, positiveZ = false
+                    Bim3SolidFaceKind.BOTTOM_CAP, positiveZ = false,
+                    firstBottomSplitPoints, overlay
                 )
                 addHorizontalFaces(
                     faces, regionsByBand.getValue(lastBandIndex),
                     source.bands[lastBandIndex].interval.topMm,
-                    Bim3SolidFaceKind.TOP_CAP, positiveZ = true
+                    Bim3SolidFaceKind.TOP_CAP, positiveZ = true,
+                    lastTopSplitPoints, overlay
                 )
                 for ((pair, regions) in interfaces) {
                     val z = source.bands[pair.first].interval.topMm
+                    val splitPoints = interfaceSplitPoints.getValue(pair)
                     addHorizontalFaces(
                         faces, regions.lowerOnly, z,
-                        Bim3SolidFaceKind.HORIZONTAL_POSITIVE_Z, positiveZ = true
+                        Bim3SolidFaceKind.HORIZONTAL_POSITIVE_Z, positiveZ = true,
+                        splitPoints, overlay
                     )
                     addHorizontalFaces(
                         faces, regions.upperOnly, z,
-                        Bim3SolidFaceKind.HORIZONTAL_NEGATIVE_Z, positiveZ = false
+                        Bim3SolidFaceKind.HORIZONTAL_NEGATIVE_Z, positiveZ = false,
+                        splitPoints, overlay
                     )
                 }
 
@@ -472,27 +484,48 @@ object Bim3WallSolidKernel {
         regions: List<BimJtsRegion>,
         z: Double,
         kind: Bim3SolidFaceKind,
-        positiveZ: Boolean
+        positiveZ: Boolean,
+        splitPoints: List<BimPoint2>,
+        overlay: Bim3PlanarOverlayOperations
     ) {
         for (region in regions) {
-            val (outerPoints, outerFeatures) = orientedWithFeatures(
+            val (sourceOuter, sourceOuterFeatures) = orientedWithFeatures(
                 region.outerRing, region.outerSegmentFeatureKeys, counterClockwise = positiveZ
             )
+            val outerPoints = overlay.nodeRing(sourceOuter, splitPoints)
+            val outerFeatures = outerPoints.indices.map { index ->
+                featuresForSubsegment(
+                    outerPoints[index], outerPoints[(index + 1) % outerPoints.size],
+                    sourceOuter, sourceOuterFeatures
+                )
+            }
+            val outerVertexFeatures = outerPoints.map { point ->
+                vertexFeaturesAt(sourceOuter, sourceOuterFeatures, point)
+            }
             val holeData = region.holes.mapIndexed { index, ring ->
-                orientedWithFeatures(
+                val (sourceRing, sourceFeatures) = orientedWithFeatures(
                     ring, region.holeSegmentFeatureKeys.getOrNull(index).orEmpty(),
                     counterClockwise = !positiveZ
                 )
+                val points = overlay.nodeRing(sourceRing, splitPoints)
+                val features = points.indices.map { segmentIndex ->
+                    featuresForSubsegment(
+                        points[segmentIndex], points[(segmentIndex + 1) % points.size],
+                        sourceRing, sourceFeatures
+                    )
+                }
+                val vertexFeatures = points.map { point ->
+                    vertexFeaturesAt(sourceRing, sourceFeatures, point)
+                }
+                Triple(points, features, vertexFeatures)
             }
             val outer = outerPoints.map { Bim3Point3(it.xMm, it.yMm, z) }
-            val holes = holeData.map { (points, _) ->
+            val holes = holeData.map { (points, _, _) ->
                 points.map { Bim3Point3(it.xMm, it.yMm, z) }
             }
-            val outerVertexFeatures = vertexFeaturesForRing(outerFeatures)
-            val holeVertexFeatures = holeData.map { (_, features) -> vertexFeaturesForRing(features) }
             faces += Bim3SolidFace(
                 kind, outer, holes, outerFeatures, holeData.map { it.second },
-                outerVertexFeatures, holeVertexFeatures
+                outerVertexFeatures, holeData.map { it.third }
             )
         }
     }
