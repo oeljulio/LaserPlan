@@ -140,6 +140,13 @@ object Bim3WallSolidKernel {
                 val interfaceSplitPoints = interfaces.mapValues { (_, regions) ->
                     boundaryPoints(regions.lowerOnly + regions.upperOnly)
                 }
+                // Una misma intersección planar puede ser vértice en una cara y
+                // punto interior de un segmento en otra. La identidad debe incluir
+                // las features relacionadas explícitamente por nodos BIM.
+                val vertexFeatureContext = buildVertexFeatureContext(
+                    regionsByBand.values.flatten() +
+                        interfaces.values.flatMap { it.lowerOnly + it.upperOnly }
+                )
                 val firstBottomSplitPoints = interfaceSplitPoints.entries
                     .filter { it.key.second == firstBandIndex }.flatMap { it.value }
                 val lastTopSplitPoints = interfaceSplitPoints.entries
@@ -148,13 +155,13 @@ object Bim3WallSolidKernel {
                     faces, regionsByBand.getValue(firstBandIndex),
                     source.bands[firstBandIndex].interval.bottomMm,
                     Bim3SolidFaceKind.BOTTOM_CAP, positiveZ = false,
-                    firstBottomSplitPoints, overlay
+                    firstBottomSplitPoints, overlay, vertexFeatureContext
                 )
                 addHorizontalFaces(
                     faces, regionsByBand.getValue(lastBandIndex),
                     source.bands[lastBandIndex].interval.topMm,
                     Bim3SolidFaceKind.TOP_CAP, positiveZ = true,
-                    lastTopSplitPoints, overlay
+                    lastTopSplitPoints, overlay, vertexFeatureContext
                 )
                 for ((pair, regions) in interfaces) {
                     val z = source.bands[pair.first].interval.topMm
@@ -162,7 +169,7 @@ object Bim3WallSolidKernel {
                     addHorizontalFaces(
                         faces, regions.lowerOnly, z,
                         Bim3SolidFaceKind.HORIZONTAL_POSITIVE_Z, positiveZ = true,
-                        splitPoints, overlay
+                        splitPoints, overlay, vertexFeatureContext
                     )
                     addHorizontalFaces(
                         faces, regions.upperOnly, z,
@@ -182,7 +189,7 @@ object Bim3WallSolidKernel {
                     for (region in regionsByBand.getValue(bandIndex)) {
                         addVerticalFaces(
                             faces, region, interval.bottomMm, interval.topMm,
-                            bottomPoints, topPoints, overlay
+                            bottomPoints, topPoints, overlay, vertexFeatureContext
                         )
                     }
                 }
@@ -487,7 +494,8 @@ object Bim3WallSolidKernel {
         kind: Bim3SolidFaceKind,
         positiveZ: Boolean,
         splitPoints: List<BimPoint2>,
-        overlay: Bim3PlanarOverlayOperations
+        overlay: Bim3PlanarOverlayOperations,
+        vertexFeatureContext: List<Bim3PlanarSourceSegment>
     ) {
         for (region in regions) {
             val (sourceOuter, sourceOuterFeatures) = orientedWithFeatures(
@@ -501,7 +509,7 @@ object Bim3WallSolidKernel {
                 )
             }
             val outerVertexFeatures = outerPoints.map { point ->
-                vertexFeaturesAt(sourceOuter, sourceOuterFeatures, point)
+                vertexFeaturesAt(sourceOuter, sourceOuterFeatures, point, vertexFeatureContext)
             }
             val holeData = region.holes.mapIndexed { index, ring ->
                 val (sourceRing, sourceFeatures) = orientedWithFeatures(
@@ -516,7 +524,7 @@ object Bim3WallSolidKernel {
                     )
                 }
                 val vertexFeatures = points.map { point ->
-                    vertexFeaturesAt(sourceRing, sourceFeatures, point)
+                    vertexFeaturesAt(sourceRing, sourceFeatures, point, vertexFeatureContext)
                 }
                 Triple(points, features, vertexFeatures)
             }
@@ -538,7 +546,8 @@ object Bim3WallSolidKernel {
         topZ: Double,
         bottomSplitPoints: List<BimPoint2>,
         topSplitPoints: List<BimPoint2>,
-        overlay: Bim3PlanarOverlayOperations
+        overlay: Bim3PlanarOverlayOperations,
+        vertexFeatureContext: List<Bim3PlanarSourceSegment>
     ) {
         fun addRing(
             ring: List<BimPoint2>,
@@ -553,8 +562,12 @@ object Bim3WallSolidKernel {
                 val a = noded[index]
                 val b = noded[(index + 1) % noded.size]
                 val featureKeys = featuresForSubsegment(a, b, normalized, normalizedFeatures)
-                val vertexFeaturesA = vertexFeaturesAt(normalized, normalizedFeatures, a)
-                val vertexFeaturesB = vertexFeaturesAt(normalized, normalizedFeatures, b)
+                val vertexFeaturesA = vertexFeaturesAt(
+                    normalized, normalizedFeatures, a, vertexFeatureContext
+                )
+                val vertexFeaturesB = vertexFeaturesAt(
+                    normalized, normalizedFeatures, b, vertexFeatureContext
+                )
                 val face = listOf(
                     Bim3Point3(a.xMm, a.yMm, bottomZ),
                     Bim3Point3(b.xMm, b.yMm, bottomZ),
@@ -652,17 +665,67 @@ object Bim3WallSolidKernel {
         return matches
     }
 
+    private data class Bim3PlanarSourceSegment(
+        val start: BimPoint2,
+        val end: BimPoint2,
+        val featureKey: String,
+        val sourceNodeIds: Set<String>
+    )
+
+    /** Segmentos fuente de todas las bandas e interfaces del componente. */
+    private fun buildVertexFeatureContext(
+        regions: List<BimJtsRegion>
+    ): List<Bim3PlanarSourceSegment> = regions.flatMap { region ->
+        fun collect(
+            ring: List<BimPoint2>,
+            keys: List<List<String>>
+        ): List<Bim3PlanarSourceSegment> {
+            require(keys.size == ring.size && keys.all { it.isNotEmpty() }) {
+                "El contexto de vértices requiere procedencia completa de cada segmento."
+            }
+            return ring.indices.flatMap { index ->
+                keys[index].map { key ->
+                    Bim3PlanarSourceSegment(
+                        ring[index], ring[(index + 1) % ring.size], key,
+                        region.featureSourceNodeIds[key].orEmpty().toSet()
+                    )
+                }
+            }
+        }
+        collect(region.outerRing, region.outerSegmentFeatureKeys) +
+            region.holes.flatMapIndexed { index, ring ->
+                collect(ring, region.holeSegmentFeatureKeys.getOrNull(index).orEmpty())
+            }
+    }.distinctBy { listOf(it.featureKey, it.start, it.end) }
+
+    /**
+     * Amplía la procedencia local con features que atraviesan el mismo punto
+     * y comparten al menos un nodo BIM fuente con las features locales. Esto
+     * unifica un vértice de intersección con el mismo punto noded en otra cara,
+     * sin soldar coincidencias que carecen de conectividad BIM explícita.
+     */
     private fun vertexFeaturesAt(
         ring: List<BimPoint2>,
         segmentFeatures: List<List<String>>,
-        point: BimPoint2
+        point: BimPoint2,
+        vertexFeatureContext: List<Bim3PlanarSourceSegment>
     ): List<String> {
         val indices = ring.indices.filter { index ->
             pointOnSegment(point, ring[index], ring[(index + 1) % ring.size])
         }
-        val features = indices.flatMap { segmentFeatures[it] }.distinct().sorted()
-        require(features.isNotEmpty()) { "Un vértice planar carece de procedencia fuente." }
-        return features
+        val localFeatures = indices.flatMap { segmentFeatures[it] }.distinct()
+        require(localFeatures.isNotEmpty()) { "Un vértice planar carece de procedencia fuente." }
+        val localNodeIds = vertexFeatureContext.asSequence()
+            .filter { it.featureKey in localFeatures }
+            .flatMap { it.sourceNodeIds.asSequence() }
+            .toSet()
+        val relatedFeatures = vertexFeatureContext.asSequence()
+            .filter { segment ->
+                pointOnSegment(point, segment.start, segment.end) &&
+                    segment.sourceNodeIds.any { it in localNodeIds }
+            }
+            .map { it.featureKey }
+        return (localFeatures.asSequence() + relatedFeatures).distinct().sorted().toList()
     }
 
     /** Atribuye puntos derivados de noding con cota ULP; nunca crea identidad topologica. */
