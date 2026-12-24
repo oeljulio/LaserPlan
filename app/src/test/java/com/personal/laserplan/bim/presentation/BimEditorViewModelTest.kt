@@ -92,6 +92,38 @@ class BimEditorViewModelTest {
     }
 
     @Test
+    fun editingOnlyLengthDoesNotInventManualProvenance() {
+        val directory = Files.createTempDirectory("laserplan-bim-length-only")
+        val viewModel = BimEditorViewModel(directory)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+
+        viewModel.updateSelectedWall(4200.0, 150.0, 2700.0, null, null)
+
+        assertEquals(4200.0, viewModel.state.document.wallLengthMm(viewModel.state.selectedWallId!!), 0.001)
+        assertTrue(viewModel.state.document.parameterProvenance().isEmpty())
+    }
+
+    @Test
+    fun editingThicknessDoesNotClaimHeightWasManuallyEntered() {
+        val directory = Files.createTempDirectory("laserplan-bim-thickness-only")
+        val viewModel = BimEditorViewModel(directory)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+        val wallId = viewModel.state.selectedWallId!!
+
+        viewModel.updateSelectedWall(3000.0, 175.0, 2700.0, "175.00", null)
+
+        val provenance = viewModel.state.document.parameterProvenance()
+        assertEquals(1, provenance.size)
+        assertEquals(wallId.value, provenance.single().elementId)
+        assertEquals(BimNumericParameterIds.WALL_THICKNESS, provenance.single().parameterId)
+        assertEquals("175.00", provenance.single().sourceDecimal)
+    }
+
+    @Test
     fun legacyV1IsReadOnlyUntilUserConfirmsMigration() {
         val directory = Files.createTempDirectory("laserplan-bim-v1-readonly")
         Files.writeString(directory.resolve("model.bim"), legacyV1())
