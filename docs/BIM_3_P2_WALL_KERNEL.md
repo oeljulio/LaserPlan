@@ -82,3 +82,18 @@ GitHub Actions #303, run `51602722837`, SUCCESS sobre SHA de código `173bc65f2c
 - Informes ID `17775281948`; APK ID `17774703538`, 15.296.612 bytes, SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`.
 
 La verificación cubre la infraestructura de identidad topológica y sus pruebas, pero **no** la integración con la B-rep productiva. `Bim3WallSolidKernel` y `Bim3SelfIntersectionValidator` siguen usando puntos/coordenadas para identificar características compartidas; el hallazgo de auditoría continúa abierto y no se certifica manifold ni se habilitan cantidades.
+
+
+### CI #306 — endurecimiento atómico del registro topológico
+
+GitHub Actions #306, run `51604439477`, SUCCESS sobre SHA exacto `0766ca475c927215922f557cac833a43d141d62b`:
+
+- 63 suites / 608 pruebas geométricas; 0 fallos, 0 errores y 0 omitidas.
+- `Bim3TopologyTest`: 11/11; `Bim3WallKernelTest`: 21/21; `Bim3WallSolidKernelTest`: 18/18.
+- Tests JVM/Android, lint, `assembleDebug` y publicación de artefactos: SUCCESS.
+- Informes ID `17776671616`, ZIP 221.075 bytes, SHA-256 `f573a9c11114f98f5ca220cd7dee5e477172579af830e13de089c92e80aca85a`.
+- APK ID `17776412479`, ZIP 14.547.801 bytes; APK extraída 15.296.612 bytes, SHA-256 `eafe1821f78de89973913dcabd8098956d4c5bad3f21638c33fee1ca7695c93a`.
+
+El registro prepara y valida todos los cambios de subdivisión antes de aplicarlos; comprueba con predicados exactos sobre los Double almacenados que los puntos interiores pertenecen y están ordenados sobre la arista; propaga la subdivisión a todos los usos incidentes; elimina la arista padre al confirmar; y rechaza aristas/vértices huérfanos en las comprobaciones de cierre. Una subdivisión fallida conserva intacto el registro.
+
+**Límite:** #306 valida infraestructura del registro y atomicidad, no la integración con la geometría planar/B-rep ni con el detector de autointersecciones. La auditoría sobre identidad basada en coordenadas permanece abierta. No se certifica manifold ni se habilitan cantidades, picking, snapping o edición geométrica.
