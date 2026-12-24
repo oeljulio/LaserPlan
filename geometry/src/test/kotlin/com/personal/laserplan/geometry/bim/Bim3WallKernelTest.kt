@@ -49,8 +49,9 @@ class Bim3WallKernelTest {
         assertEquals(2, result.bands.size)
         assertEquals(Bim3ZBand(0.0, 2_100.0), result.bands[0].interval)
         assertEquals(Bim3ZBand(2_100.0, 2_800.0), result.bands[1].interval)
-        assertEquals(450_000.0, result.bands[0].cells.single().areaMm2)
-        assertEquals(600_000.0, result.bands[1].cells.single().areaMm2)
+        assertEquals(2, result.bands[0].cells.size)
+        assertEquals(450_000.0, result.bands[0].cells.sumOf { it.areaMm2 })
+        assertEquals(600_000.0, result.bands[1].cells.sumOf { it.areaMm2 })
         assertEquals(1_365_000_000.0, result.partitionedVolumeCandidateMm3)
         assertFalse(result.isValidForQuantities)
     }
