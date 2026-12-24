@@ -131,7 +131,7 @@ sealed interface Bim3EdgeProvenance {
         override val stableKey = topologyKey("subedge", parentEdgeId.value, childOrdinal.toString())
     }
 
-    data class DerivedBoundary(
+    class DerivedBoundary(
         featureKeys: List<String>,
         val boundaryKey: String,
         val firstVertexId: String,
@@ -151,6 +151,15 @@ sealed interface Bim3EdgeProvenance {
             "derived-boundary",
             *(this.featureKeys + boundaryKey + firstVertexId + secondVertexId).toTypedArray()
         )
+
+        override fun equals(other: Any?): Boolean =
+            other is DerivedBoundary && featureKeys == other.featureKeys &&
+                boundaryKey == other.boundaryKey && firstVertexId == other.firstVertexId &&
+                secondVertexId == other.secondVertexId
+
+        override fun hashCode(): Int =
+            (((featureKeys.hashCode() * 31 + boundaryKey.hashCode()) * 31 +
+                firstVertexId.hashCode()) * 31 + secondVertexId.hashCode())
     }
 
     data class Operation(
