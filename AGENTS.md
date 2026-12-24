@@ -21,7 +21,7 @@ Funciones previstas:
 - **BIM-2 CERRADA:** sesión documental Android y editor de planta sobre el documento BIM único.
 - **BIM-2.1 CERRADA:** Snap, Orto, Polar, rejilla y precisión; corrección móvil integrada por PR #7.
 - **PR #7 integrada en main:** squash `642e8421c29f01a42791662963a8a5f962cc88c5`. CI post-merge #214 (`51438967454`) SUCCESS sobre ese SHA. El usuario confirmó que la aplicación funciona correctamente en el dispositivo.
-- **BIM-3 — P1 EN CURSO (PR #8):** formato nativo `laserplan-bim` v2, procedencia numérica tipada y migración explícita desde v1. El kernel constructivo 3D todavía no se ha iniciado; no declarar BIM-3 funcional hasta superar las puertas y verificaciones de su kernel.
+- **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2. El kernel constructivo 3D (P2) aún no se ha iniciado; no declarar BIM-3 funcional hasta superar sus puertas y verificaciones.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
 - **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Principio paramétrico transversal:** los elementos BIM nativos son objetos semánticos con parámetros/propiedades tipadas, relaciones y geometría derivada; no todos son instancias de familias personalizadas. D7 (componentes reutilizables declarativos) es un sistema adicional, con capacidades v1 HOST_ATTACH/HOST_OPENING, sin duplicar Wall/Opening ni mutar topología directamente. No está implementado. Auditoría: docs/BIM_PARAMETRIC_AUDIT.md; catálogo: docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md.
@@ -628,7 +628,6 @@ Es el único responsable de:
 
 ### 2. Proveedores auxiliares
 DeepSeek puede utilizar a discreción, siempre que aporten valor:
-- NVIDIA Nemotron 3.5 Super VL 120B A12B.
 - GitHub Copilot.
 - Google Gemini.
 - OpenAI Codex.
@@ -644,7 +643,6 @@ Delegar siempre que resulte útil, especialmente:
 - Análisis de GitHub Actions, logs y artefactos.
 - Documentación y evaluación de alternativas.
 
-Nemotron mantiene especial relevancia como auditor técnico independiente.
 
 ### 3. Comprobación obligatoria antes de delegar
 Antes de utilizar cualquier modelo auxiliar:
@@ -753,7 +751,6 @@ compatible con AGP y Compose Compiler.
   físicamente por el usuario; **F6.5.1.2 completada y cerrada**: implementación
   publicada en `main` (`b7d7526`, puertas batientes de una hoja con bisagra y
   giro configurables, esquema v5), commit documental `69ee2bf`, auditada como
-  APTO por Nemotron con observaciones menores no bloqueantes, verificada por CI
   oficial (run `50915316938`, job `157170151331`, APK `LaserPlan-debug` ID
   `17488655167`) y validada físicamente por el usuario (constancia registrada
   2026-12-22). **F6.5 parcialmente completada** (F6.5.1.1/F6.5.1.2 cerradas y no
@@ -833,7 +830,6 @@ compatible con AGP y Compose Compiler.
   Validación funcional física en dispositivo confirmada por el usuario para
   F5.0/F5.1; F5.0 cerrada. La medición Android real de FPS/frame time/jank
   corresponde a **F5.4, aplazada**, y no se declara cubierta.
-  Auditoría independiente Nemotron 3.5 Super VL 120B: **APTO** sin bloqueantes.
   El commit documental posterior que registra esta evidencia no fue probado
   por la ejecución CI de `8a31fed`.
 - **F5.1 (accesibilidad + i18n):** cambios implementados y publicados en
@@ -849,7 +845,6 @@ compatible con AGP y Compose Compiler.
   `WallJoinUiPresentation`, `EditorErrorMessages`, `EditorIntent`,
   `EditorUiState`, `EditorViewModel`, `EditHistory`, `EditorUseCases`,
   `EditorDimensionUseCases`, `strings.xml`; `:geometry` sin modificar.
-  Auditoría final Nemotron **APTO** sin bloqueantes. Seguimientos no
   bloqueantes registrados en su fecha (no reabren F5.1): teclado físico,
   foco del Canvas, escalado de fuente y contraste; TalkBack no es requisito de
   aceptación. El commit
@@ -870,7 +865,6 @@ compatible con AGP y Compose Compiler.
   Corrige la causa raíz de layout F5.1 (ranura inferior `heightIn(min=52.dp)`
   con `fillMaxWidth()` en `EditorBottomBar`/`ActiveToolHud`, `Canvas` con
   altura útil, menú contextual y rejilla visibles) y añade `EditorGridRenderPolicy`
-  y pruebas Compose/Robolectric + JVM. Auditoría independiente final Nemotron
   **APTO** sin bloqueantes. Validación funcional física en dispositivo
   confirmada por el usuario con el APK oficial; no se confunde con la medición
   de rendimiento de F5.4 (aplazada) ni con seguimientos no bloqueantes
@@ -962,7 +956,6 @@ compatible con AGP y Compose Compiler.
   cerrada** (publicada en `main` `bc46f4d`, CI oficial run `50859480057`, APK
   `LaserPlan-debug` ID `17463114597` y validación física del usuario);
   **F6.5.1.2 completada y cerrada** (publicada en `main` `b7d7526`, commit
-  documental `69ee2bf`, auditada APTO por Nemotron, CI oficial run
   `50915316938`, APK `LaserPlan-debug` ID `17488655167` y validación física
   confirmada por el usuario); resto de F6.5 no implementado y F6.6–F6.12 sin
   iniciar en el legado (absorbidas por D2)**. **D2 aprobada (2026-12-22):**
@@ -1366,7 +1359,6 @@ compatible con AGP y Compose Compiler.
   `156380406603`, `BUILD SUCCESSFUL in 4m 37s`; `:geometry:test`,
   `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug`), APK
   `LaserPlan-debug` ID `17387054014` verificado y validación física del
-  usuario confirmada (2026-12-20).** Auditorías de cierre DeepSeek + Nemotron
   3.5 Super VL: **APTO** sin bloqueantes. El commit documental posterior que
   registra esta evidencia (`91f179f`) no fue probado por la ejecución CI de
   `16dbec5`.
@@ -1503,7 +1495,6 @@ compatible con AGP y Compose Compiler.
   `:app:assembleDebug` con APK Debug local generado. Detalle y resultados
   exactos en `docs/PROJECT_STATUS.md`; no sustituyen CI oficial, APK
   `LaserPlan-debug` ni validación física.
-- **Auditoría independiente:** Nemotron 3.5 Super VL detectó un hallazgo
   bloqueante HB-1 (D-H2 no autónomo en `WallCutResolver` al no filtrar
   `opening.visible`), corregido con filtro en `:geometry` y prueba pura nueva;
   la auditoría final posterior emitió **NO APTO** por B-1 (frontera recortada
@@ -1591,7 +1582,6 @@ compatible con AGP y Compose Compiler.
   transformaciones, validación/rechazo atómico, capas bloqueadas, round-trip
   v5, migraciones v1→v5, Undo/Redo, persistencia y UI Compose/Robolectric.
   La evidencia oficial es la CI de `b7d7526` (run `50915316938`).
-- **Auditoría independiente (Nemotron 3.5 Super VL 120B, solo lectura):**
   dictamen final **APTO para publicar**, sin bloqueantes ni importantes; los
   hallazgos importantes propuestos (capa bloqueada en casos de uso,
   `splitWall`/`extendWall` y `DoorConfig`, capa bloqueada en
@@ -1836,7 +1826,6 @@ compatible con AGP y Compose Compiler.
   resuelta documentalmente (no se reabre como decisión arquitectónica) y la
   deuda KDoc heredada es tarea técnica independiente no bloqueante para BIM.
 - Sin cambios de código, dependencias, módulos, configuración ni workflows.
-  Revisión independiente Nemotron 3.5 Super VL 120B: ver §11 del documento
   (v1.11 sin revisión independiente nueva; ver §11.11, §11.12 y §11.13).
 
 ## Documentación de continuidad
@@ -2000,7 +1989,7 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 
 - Se publicaron tres diseños técnicos previos a implementación: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, `docs/BIM_NATIVE_FORMAT_EVOLUTION.md` y `docs/BIM_3_PARAMETRIC_DESIGN.md`.
 - El contrato paramétrico distingue objetos nativos tipados, definiciones/tipos/instancias cuando proceda, parámetros fuente/derivados, relaciones, restricciones, evaluación determinista y geometría reconstruible. No se fuerza a todos los objetos nativos a ser familias D7 ni se sustituye el tipado por mapas genéricos.
-- La persistencia actual `laserplan-bim` v1 se conserva. La evolución futura (posible v2, aún no aprobada) debe preservar lectura y migración controlada de documentos nativos v1; la exclusión de importación legacy `laserplan-plan` permanece.
+- Estado histórico previo a P1: el formato nativo era v1 y la evolución v2 estaba sin decidir. P1 ya ha incorporado v2 con lectura v1 y migración explícita; la exclusión de importación legacy `laserplan-plan` permanece.
 - BIM-3 está en preparación de implementación: P1 (schema v2 y migración nativa) se desarrolla en PR #8; el kernel constructivo de muros verticales, huecos y espacios todavía no ha comenzado. D7, BIM-4 y las categorías BIM-5 quedan fuera de esta entrega.
 - El código P1 está autorizado y en revisión en PR #8. No iniciar el kernel constructivo hasta cerrar P1 y completar las puertas de contratos, topología, perfiles, bandas Z, huecos y corpus de aceptación. No añadir dependencias/módulos ni modificar Gradle sin justificación y autorización.
 - Auditoría directa adicional del código publicada en `docs/BIM_PARAMETRIC_TECHNICAL_DECISIONS.md`: confirma modelo nativo tipado, comandos Put/Remove/Batch, ChangeSet limitado a IDs directos, restricciones Orto/Polar temporales y codec v1 sin metamodelo general. Recomendaciones R1–R9: no usar mapas genéricos para nativos, no duplicar relaciones ya tipadas, no introducir solver universal, ampliar ChangeSet y respetar los límites D7.
@@ -2009,7 +1998,7 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - Roadmap de cierre técnico y puertas BIM-3: `docs/BIM_PARAMETRIC_ROADMAP.md`. P0 contrato nativo, P1 persistencia nativa, P2 geometría BIM-3, P3 frontera D7; la implementación propuesta empieza solo después de cerrar y revisar estos entregables.
 - Contrato de publicación conjunta de documento y geometría: `docs/BIM_TRANSACTION_DERIVATION_CONTRACT.md`; corpus geométrico de aceptación: `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`; revisión del esquema nativo: `docs/BIM_NATIVE_FORMAT_REVIEW.md`. No reabrir fases cerradas.
 - BIM-3 debe respetar contratos ya ratificados en BIM-0: perfil rectangular centrado en eje con extremos perpendiculares; bandas Z y unión física; huecos recortan solo la contribución del anfitrión; `UNSET` no produce corte 3D; espacios simples sin islas/puentes. Consultar `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`.
-- G0.1: el modelo/codec v1 no conservaba procedencia numérica. PR #8 implementa registros tipados en v2 y migración explícita desde v1; hasta que CI y revisión cierren, tratar la implementación como pendiente de aceptación. Nunca inferir decimal, resolución o exactitud históricos.
+- G0.1: el modelo/codec v1 no conservaba procedencia numérica. P1 implementa registros tipados en v2 y migración explícita desde v1; CI #242 validó el código. Nunca inferir decimal, resolución o exactitud históricos.
 - La matriz G0.4 de comandos y derivaciones obligatorias está en `docs/BIM_COMMAND_DERIVATION_MATRIX.md`. No asumir que todas las ediciones requieren geometría 3D completa; cerrar la política VALID/DEGRADED/INVALID por intención antes de implementar el coordinador.
 - BIM-3: los encuentros T/cruz requieren división semántica explícita de muros y nodo compartido; no inferir topología desde cruces XY. Revisar la propuesta SplitWall/ReverseWall y remapeo de huecos en `docs/BIM_3_PARAMETRIC_DESIGN.md` antes de aprobar el alcance de comandos.
 - La herramienta de muro aún no conecta topológicamente un extremo aceptado en el interior de un eje: revisar el contrato de snap tipado, preview y SplitWall en `docs/BIM_3_PARAMETRIC_DESIGN.md` antes de declarar encuentros T/cruz funcionales.
@@ -2024,11 +2013,11 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - Referencia normativa: `docs/BIM_3_CONTRACTS_RESOLVED.md`; prevalece sobre propuestas/addenda anteriores de matrices, topología, huecos, bandas, fallback y tolerancias.
 - Corpus semilla: `docs/bim3-corpus/v1/` (20 fixtures; 14 oráculos matemáticos independientes y 6 verificaciones contractuales). No equivale a ejecución de JTS ni del kernel productivo.
 - P1 de persistencia nativa v1→v2 para metadatos de procedencia numérica G0.1 es obligatorio antes de BIM-3. Migración legacy `laserplan-plan` continúa excluida.
-- P1 schema v2/migración está en implementación y revisión en PR #8. El kernel geométrico BIM-3 permanece sin iniciar hasta cerrar esta puerta; no confundir P1 con aceptación de sólidos productivos.
+- P1 schema v2/migración está CERRADA e integrada en main por PR #8. El kernel geométrico BIM-3 (P2) permanece sin iniciar; no confundir cierre de P1 con aceptación de sólidos productivos.
 - No inventar tolerancias métricas: sin rejilla fija global ni epsilon universal. D5 usa `VERTICAL_MATCH_MM = 0.0001 mm` exclusivamente para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibran con corpus completo y ejecución del kernel.
 
 
-## Evolución nativa BIM-3 — P1 en curso (2026-12-23)
+## Evolución nativa BIM-3 — P1 cerrada (2026-12-24)
 
 - PR #8, rama `bim/3-native-v2-migration`: implementación de `laserplan-bim` schema v2 y migración explícita v1→v2.
 - v2 conserva los campos fuente tipados en las entidades y añade únicamente metadatos de procedencia por `elementId + parameterId`; no duplica el valor BIM efectivo.
@@ -2042,3 +2031,12 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 ## Principio paramétrico aprobado (2026-12-24)
 
 Respetar la separación vinculante entre definición/tipo e instancia, la clasificación de parámetros (tipo, instancia, derivado, heredado, restringido y sobrescribible autorizado), los materiales tipados reutilizables y la edición transaccional de tipos con análisis de impacto. No implementar propiedades de tipo como campos libres de instancia ni duplicar valores derivados. Consultar `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `docs/BIM_PARAMETRIC_ROADMAP.md`; la aprobación del principio no equivale a aprobación de detalles aún pendientes ni a implementación existente.
+
+
+### Cierre BIM-3 P1 — 2026-12-24
+
+- PR #8 integrada en `main` mediante squash commit `abadd813480dfea91e07825f1e7efc507b80b7b9`.
+- CI PR #242 (`51482563715`) SUCCESS sobre el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`: 60 suites / 558 pruebas de geometría, sin fallos, errores ni omitidas; tests Android, lint y APK correctos.
+- El commit squash conserva el mismo árbol de código validado por #242; CI post-merge #244 está ejecutándose sobre el commit de integración y debe verificarse antes de declarar aceptación post-merge.
+- P1 incluye schema v2, procedencia numérica tipada, lectura compatible v1, migración explícita v1→v2, backup original, sustitución atómica y flujo Android de migración confirmada.
+- No incluye kernel geométrico productivo, sólidos constructivos, renderer 3D ni sistema general de tipos/materiales.
