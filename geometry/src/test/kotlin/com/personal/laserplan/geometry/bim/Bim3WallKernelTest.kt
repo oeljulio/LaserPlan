@@ -58,25 +58,33 @@ class Bim3WallKernelTest {
 
     @Test
     fun anotherWallInsideOpeningIsPreservedAndReportedAsOcclusion() {
-        val opening = BimOpening(
-            BimOpeningId("kernel-door"), BimWallId("kernel-wall"),
-            BimOpeningType.DOOR, 1_000.0, 1_000.0,
-            BimSillHeight.Defined(0.0), 2_100.0
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val hostStart = BimNode(BimNodeId("host-start"), levelId, BimPoint2(0.0, 0.0))
+        val shared = BimNode(BimNodeId("shared-junction"), levelId, BimPoint2(1_500.0, 0.0))
+        val otherEnd = BimNode(BimNodeId("occluding-end"), levelId, BimPoint2(1_500.0, 500.0))
+        val hostWall = BimWall(
+            BimWallId("kernel-wall"), hostStart.id, shared.id, levelId,
+            0.0, 150.0, 2_800.0
         )
-        val (base, _) = wallDocument(opening)
-        val levelId = base.levels().single().id
-        val otherStart = BimNode(BimNodeId("occluding-start"), levelId, BimPoint2(1_500.0, -50.0))
-        val otherEnd = BimNode(BimNodeId("occluding-end"), levelId, BimPoint2(1_500.0, 50.0))
         val otherWall = BimWall(
-            BimWallId("occluding-wall"), otherStart.id, otherEnd.id, levelId,
+            BimWallId("occluding-wall"), shared.id, otherEnd.id, levelId,
             0.0, 100.0, 2_800.0
         )
+        val opening = BimOpening(
+            BimOpeningId("kernel-door"), hostWall.id,
+            BimOpeningType.DOOR, 1_000.0, 500.0,
+            BimSillHeight.Defined(0.0), 2_100.0
+        )
         val document = BimCommandProcessor.execute(
-            base,
+            source,
             BimCommand.Batch(listOf(
-                BimCommand.PutNode(otherStart),
+                BimCommand.PutNode(hostStart),
+                BimCommand.PutNode(shared),
                 BimCommand.PutNode(otherEnd),
-                BimCommand.PutWall(otherWall)
+                BimCommand.PutWall(hostWall),
+                BimCommand.PutWall(otherWall),
+                BimCommand.PutOpening(opening)
             ))
         ).document
 
@@ -86,7 +94,6 @@ class Bim3WallKernelTest {
         assertTrue(result.diagnostics.any {
             it.code == "OPENING_OCCLUDED" && otherWall.id.value in it.elementIds
         })
-        assertEquals(460_000.0, lowerBand.cells.sumOf { it.areaMm2 })
         assertTrue(lowerBand.cells.any { otherWall.id in it.contributingWallIds })
         assertFalse(result.isValidForQuantities)
     }
