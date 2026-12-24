@@ -22,7 +22,9 @@ internal object Bim3SelfIntersectionValidator {
         val faceIndex: Int,
         val a: Bim3Point3,
         val b: Bim3Point3,
-        val c: Bim3Point3
+        val c: Bim3Point3,
+        val vertexIds: List<Bim3VertexId> = emptyList(),
+        val edgeIds: List<Bim3EdgeId?> = emptyList()
     ) {
         val points: List<Bim3Point3> get() = listOf(a, b, c)
     }
@@ -71,7 +73,12 @@ internal object Bim3SelfIntersectionValidator {
         throw IllegalArgumentException("Cara degenerada: no define un plano.")
     }
 
-    private fun triangulateFace(face: Bim3SolidFace, faceIndex: Int): List<Triangle> {
+    private fun triangulateFace(
+        face: Bim3SolidFace,
+        faceIndex: Int,
+        vertexIdsByPoint: Map<Bim3Point3, Bim3VertexId>? = null,
+        edgeIdsByVertexPair: Map<Pair<Bim3VertexId, Bim3VertexId>, Bim3EdgeId>? = null
+    ): List<Triangle> {
         val loops = listOf(face.outerLoop) + face.innerLoops
         require(face.outerLoop.size >= 3 && face.innerLoops.all { it.size >= 3 }) {
             "Cara sin contorno válido."
@@ -124,7 +131,21 @@ internal object Bim3SelfIntersectionValidator {
                     ?: throw IllegalArgumentException("La triangulación introdujo un vértice no declarado.")
             }
             require(points.distinct().size == 3) { "La triangulación produjo un triángulo degenerado." }
-            result += Triangle(faceIndex, points[0], points[1], points[2])
+            val vertexIds = vertexIdsByPoint?.let { identities ->
+                points.map { point ->
+                    identities[point] ?: throw IllegalArgumentException(
+                        "La triangulación perdió la identidad topológica de un vértice."
+                    )
+                }
+            }.orEmpty()
+            fun pair(first: Bim3VertexId, second: Bim3VertexId) =
+                if (first.value <= second.value) first to second else second to first
+            val edgeIds = if (vertexIdsByPoint != null && edgeIdsByVertexPair != null) {
+                vertexIds.indices.map { index ->
+                    edgeIdsByVertexPair[pair(vertexIds[index], vertexIds[(index + 1) % 3])]
+                }
+            } else emptyList()
+            result += Triangle(faceIndex, points[0], points[1], points[2], vertexIds, edgeIds)
         }
         require(result.isNotEmpty()) { "La triangulación de una cara quedó vacía." }
         return result
@@ -133,16 +154,37 @@ internal object Bim3SelfIntersectionValidator {
     internal fun triangulateFaceForTest(face: Bim3SolidFace): List<Triangle> =
         triangulateFace(face, 0)
 
-    /** Devuelve true ante cualquier intersección que exceda la característica compartida. */
-    fun hasSelfIntersections(faces: List<Bim3SolidFace>): Boolean {
-        val triangles = faces.flatMapIndexed { index, face -> triangulateFace(face, index) }
+    /** Fixture geométrico legado para pruebas de predicados; no se usa en producción. */
+    fun hasSelfIntersections(faces: List<Bim3SolidFace>): Boolean =
+        hasSelfIntersectionsInternal(faces, null, null)
+
+    /** Valida contactos usando exclusivamente IDs topológicos compartidos. */
+    fun hasSelfIntersections(
+        faces: List<Bim3SolidFace>,
+        vertexIdsByFace: List<Map<Bim3Point3, Bim3VertexId>>,
+        edgeIdsByFace: List<Map<Pair<Bim3VertexId, Bim3VertexId>, Bim3EdgeId>>
+    ): Boolean {
+        require(vertexIdsByFace.size == faces.size && edgeIdsByFace.size == faces.size)
+        return hasSelfIntersectionsInternal(faces, vertexIdsByFace, edgeIdsByFace)
+    }
+
+    private fun hasSelfIntersectionsInternal(
+        faces: List<Bim3SolidFace>,
+        vertexIdsByFace: List<Map<Bim3Point3, Bim3VertexId>>?,
+        edgeIdsByFace: List<Map<Pair<Bim3VertexId, Bim3VertexId>, Bim3EdgeId>>?
+    ): Boolean {
+        val triangles = faces.flatMapIndexed { index, face ->
+            triangulateFace(
+                face, index, vertexIdsByFace?.get(index), edgeIdsByFace?.get(index)
+            )
+        }
         for (i in triangles.indices) {
             for (j in i + 1 until triangles.size) {
                 val first = triangles[i]
                 val second = triangles[j]
                 if (first.faceIndex == second.faceIndex) continue
                 if (!boundsOverlap(first, second)) continue
-                if (intersectsBeyondSharedFeature(first, second)) return true
+                if (intersectsBeyondSharedFeature(first, second, vertexIdsByFace != null)) return true
             }
         }
         return false
@@ -158,7 +200,11 @@ internal object Bim3SelfIntersectionValidator {
         return overlaps { it.xMm } && overlaps { it.yMm } && overlaps { it.zMm }
     }
 
-    private fun intersectsBeyondSharedFeature(a: Triangle, b: Triangle): Boolean {
+    private fun intersectsBeyondSharedFeature(
+        a: Triangle,
+        b: Triangle,
+        useTopologicalIdentity: Boolean
+    ): Boolean {
         val av = a.points.map(::v)
         val bv = b.points.map(::v)
         val edgesA = listOf(av[1] - av[0], av[2] - av[1], av[0] - av[2])
@@ -179,10 +225,24 @@ internal object Bim3SelfIntersectionValidator {
                 pb.maxOrNull()!! < pa.minOrNull()!!) return false
         }
 
-        val shared = a.points.intersect(b.points.toSet())
+        val sharedVertexIds = if (useTopologicalIdentity) {
+            a.vertexIds.intersect(b.vertexIds.toSet())
+        } else emptySet()
+        val shared = if (useTopologicalIdentity) {
+            a.points.filterIndexed { index, _ -> a.vertexIds[index] in sharedVertexIds }.toSet()
+        } else {
+            a.points.intersect(b.points.toSet())
+        }
+        val sharedEdgeIds = if (useTopologicalIdentity) {
+            a.edgeIds.filterNotNull().intersect(b.edgeIds.filterNotNull().toSet())
+        } else emptySet()
         val planesParallel = normalA.cross(normalB).isZero()
         val coplanar = planesParallel && normalA.dot(bv[0] - av[0]).signum() == 0
-        if (coplanar) return coplanarIntersectionExceedsSharedFeature(a, b, shared, normalA)
+        if (coplanar) {
+            return coplanarIntersectionExceedsSharedFeature(
+                a, b, shared, normalA, sharedEdgeIds.isNotEmpty()
+            )
+        }
 
         return when (shared.size) {
             0 -> true
@@ -196,8 +256,8 @@ internal object Bim3SelfIntersectionValidator {
                 (firstHasPositive && secondHasPositive) ||
                     (firstHasNegative && secondHasNegative)
             }
-            2 -> false // Dos planos distintos se cortan exactamente en la arista común.
-            else -> true // Triángulos coincidentes o duplicados.
+            2 -> sharedEdgeIds.isEmpty()
+            else -> true
         }
     }
 
@@ -217,7 +277,8 @@ internal object Bim3SelfIntersectionValidator {
         a: Triangle,
         b: Triangle,
         shared: Set<Bim3Point3>,
-        normal: V3
+        normal: V3,
+        hasSharedTopologicalEdge: Boolean
     ): Boolean {
         val dropAxis = listOf(normal.x.abs(), normal.y.abs(), normal.z.abs())
             .withIndex().maxBy { it.value }.index
@@ -242,7 +303,7 @@ internal object Bim3SelfIntersectionValidator {
                         !intersectionIsOnlySharedVertex(left, right, sharedProjected.single())
                 }
             }
-            2 -> false
+            2 -> !hasSharedTopologicalEdge
             else -> true
         }
     }
