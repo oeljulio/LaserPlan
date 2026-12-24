@@ -236,6 +236,36 @@ class Bim3WallKernelTest {
     }
 
     @Test
+    fun perpendicularWallsSharingAnExplicitNodeProduceOneAttributedConnectedUnion() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("l-start"), levelId, BimPoint2(-1_000.0, 0.0)),
+            BimNode(BimNodeId("l-junction"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("l-end"), levelId, BimPoint2(0.0, 1_000.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("horizontal"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("vertical"), nodes[1].id, nodes[2].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        val cells = result.bands.single().cells
+
+        assertEquals(1, result.bands.size)
+        assertEquals(3, cells.size)
+        assertEquals(197_500.0, cells.sumOf { it.areaMm2 })
+        assertTrue(cells.any { it.contributingWallIds.toSet() == walls.map { wall -> wall.id }.toSet() })
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(3, result.connectedComponents.single().cells.size)
+        assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
+    }
+
+    @Test
     fun derivationDoesNotMutateSourceDocument() {
         val (document, _) = wallDocument()
         val before = document.revision
