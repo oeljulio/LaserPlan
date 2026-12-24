@@ -129,15 +129,17 @@ class Bim3WallKernelTest {
     fun disconnectedGroupsThatOverlapRemainSeparateAndAreDiagnosed() {
         val source = BimDocument.empty()
         val levelId = source.levels().single().id
+        // Ejes paralelos independientes: sus huellas de 100 mm se solapan
+        // 50 mm, pero no existe intersección de ejes ni nodo compartido.
         val nodes = listOf(
-            BimNode(BimNodeId("h-start"), levelId, BimPoint2(0.0, 0.0)),
-            BimNode(BimNodeId("h-end"), levelId, BimPoint2(1_000.0, 0.0)),
-            BimNode(BimNodeId("v-start"), levelId, BimPoint2(500.0, -500.0)),
-            BimNode(BimNodeId("v-end"), levelId, BimPoint2(500.0, 500.0))
+            BimNode(BimNodeId("first-start"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("first-end"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("second-start"), levelId, BimPoint2(0.0, 50.0)),
+            BimNode(BimNodeId("second-end"), levelId, BimPoint2(1_000.0, 50.0))
         )
         val walls = listOf(
-            BimWall(BimWallId("horizontal"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
-            BimWall(BimWallId("vertical"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_800.0)
+            BimWall(BimWallId("first"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("second"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_800.0)
         )
         val document = BimCommandProcessor.execute(
             source,
@@ -150,7 +152,7 @@ class Bim3WallKernelTest {
         assertEquals(2, result.connectedComponents.size)
         assertTrue(result.diagnostics.any {
             it.code == "DISCONNECTED_GROUP_OVERLAP" &&
-                "horizontal" in it.elementIds && "vertical" in it.elementIds
+                "first" in it.elementIds && "second" in it.elementIds
         })
         assertFalse(result.isValidForQuantities)
     }
