@@ -1,9 +1,14 @@
 package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import com.personal.laserplan.geometry.bim.BimNumericOrigin
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -63,12 +68,83 @@ class BimEditorViewModelTest {
         viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
         val wallId = viewModel.state.selectedWallId!!
 
-        viewModel.updateSelectedWall(4200.0, 200.0, 2700.0)
+        viewModel.updateSelectedWall(4200.0, 200.0, 2700.0, "200.00", "2700.0")
 
         assertEquals(2L, viewModel.state.document.revision)
         assertEquals(4200.0, viewModel.state.document.wallLengthMm(wallId), 0.001)
         assertEquals(200.0, viewModel.state.document.wall(wallId)!!.thicknessMm, 0.0)
         assertEquals(2700.0, viewModel.state.document.wall(wallId)!!.heightMm, 0.0)
+        val provenance = viewModel.state.document.parameterProvenance()
+        assertEquals("200.00", provenance.single {
+            it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
+        }.sourceDecimal)
+        assertEquals("2700.0", provenance.single {
+            it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_HEIGHT
+        }.sourceDecimal)
+        assertEquals(BimNumericOrigin.MANUAL, provenance.first { it.elementId == wallId.value }.origin)
+
+        viewModel.undo()
+        assertEquals(0, viewModel.state.document.parameterProvenance().size)
+        viewModel.redo()
+        assertEquals("200.00", viewModel.state.document.parameterProvenance().single {
+            it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
+        }.sourceDecimal)
+    }
+
+    @Test
+    fun editingOnlyLengthDoesNotInventManualProvenance() {
+        val directory = Files.createTempDirectory("laserplan-bim-length-only")
+        val viewModel = BimEditorViewModel(directory)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+
+        viewModel.updateSelectedWall(4200.0, 150.0, 2700.0, null, null)
+
+        assertEquals(4200.0, viewModel.state.document.wallLengthMm(viewModel.state.selectedWallId!!), 0.001)
+        assertTrue(viewModel.state.document.parameterProvenance().isEmpty())
+    }
+
+    @Test
+    fun editingThicknessDoesNotClaimHeightWasManuallyEntered() {
+        val directory = Files.createTempDirectory("laserplan-bim-thickness-only")
+        val viewModel = BimEditorViewModel(directory)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+        val wallId = viewModel.state.selectedWallId!!
+
+        viewModel.updateSelectedWall(3000.0, 175.0, 2700.0, "175.00", null)
+
+        val provenance = viewModel.state.document.parameterProvenance()
+        assertEquals(1, provenance.size)
+        assertEquals(wallId.value, provenance.single().elementId)
+        assertEquals(BimNumericParameterIds.WALL_THICKNESS, provenance.single().parameterId)
+        assertEquals("175.00", provenance.single().sourceDecimal)
+    }
+
+    @Test
+    fun legacyV1IsReadOnlyUntilUserConfirmsMigration() {
+        val directory = Files.createTempDirectory("laserplan-bim-v1-readonly")
+        Files.writeString(directory.resolve("model.bim"), legacyV1())
+        val viewModel = BimEditorViewModel(directory)
+
+        assertTrue(viewModel.state.migrationRequired)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+        assertEquals(0, viewModel.state.document.walls().size)
+        assertEquals(1, BimNativeCodec.schemaVersionOf(Files.readString(directory.resolve("model.bim"))))
+
+        viewModel.migrateToV2()
+
+        assertFalse(viewModel.state.migrationRequired)
+        assertEquals(2, BimNativeCodec.schemaVersionOf(Files.readString(directory.resolve("model.bim"))))
+        assertTrue(Files.exists(directory.resolve("model.bim.bak")))
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+        assertEquals(1, viewModel.state.document.walls().size)
     }
 
     @Test
@@ -84,4 +160,7 @@ class BimEditorViewModelTest {
         assertEquals(0, viewModel.state.document.walls().size)
         assertEquals("damaged", Files.readString(directory.resolve("model.bim")))
     }
+    private fun legacyV1(): String =
+        """{"format":"laserplan-bim","integrity":"4389e13758c6f6b68c50d1eb8e797232bba2d7a3837ab9a1e48abbae35bc185d","payload":{"documentId":"doc-v1","documentation":[],"drafting":[],"levels":[{"elevationMm":0.0,"heightMm":null,"id":"level-0","name":"Nivel 0"}],"name":"Documento v1","nodes":[],"openings":[],"revision":0,"spaces":[],"walls":[]},"schemaVersion":1}"""
+
 }

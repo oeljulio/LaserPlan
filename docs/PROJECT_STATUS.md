@@ -4519,6 +4519,15 @@ G0.1 obliga a preservar procedencia numérica; por ello la migración nativa `la
 **Estado:** BIM-3 NO INICIADA. Se detiene la revisión antes de implementar código, pruebas Kotlin o cambios de dependencias/configuración. Próxima entrega de implementación, cuando se autorice: P1 schema v2 y migración.
 
 
+## BIM-3 P1 — implementación en revisión (2026-12-23)
+
+PR #8 (`bim/3-native-v2-migration`) desarrolla el formato nativo `laserplan-bim` v2 y su migración explícita desde v1. La implementación añade metadatos numéricos tipados por `elementId + parameterId` al snapshot BIM y a los comandos transaccionales; el valor fuente efectivo continúa en el campo tipado de cada entidad. Cambiar un parámetro invalida su procedencia y Undo/Redo restaura el estado anterior.
+
+El codec escribe v2 y mantiene lectura estricta v1. Abrir v1 es de solo lectura; el guardado ordinario no migra silenciosamente. `migrateToV2` valida, crea backup con el original y reemplaza atómicamente. Los datos históricos reciben `MIGRATED_UNKNOWN`, sin inferir decimales, resolución ni exactitud. No existe migración desde `laserplan-plan`.
+
+**Estado de verificación:** GitHub Actions run #242 (`51482563715`) SUCCESS sobre el SHA exacto `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`. Los informes descargados confirman 60 suites / 558 pruebas de geometría, 0 fallos, 0 errores y 0 omitidas. Compilación, tests de app, lint y `assembleDebug` completados; artefactos de informes y APK publicados. PR #8 continúa abierta en borrador y no fusionada. Kernel geométrico BIM-3 aún no iniciado.
+
+
 ## Decisión arquitectónica aprobada — tipos constructivos y parámetros (2026-12-24)
 
 Se aprueba como principio vinculante la separación entre definición/tipo e instancia para los objetos paramétricos. Los parámetros se clasifican como de tipo, de instancia, derivados, heredados, restringidos o sobrescribibles solo bajo autorización explícita. Los tipos constructivos definen composición, materiales, espesores y comportamiento; la instancia conserva colocación, relaciones y propiedades particulares permitidas. El espesor total multicapa y otras magnitudes equivalentes son derivados, no valores libres duplicados.
@@ -4526,3 +4535,15 @@ Se aprueba como principio vinculante la separación entre definición/tipo e ins
 Editar un tipo debe mostrar el alcance de instancias afectadas, permitir revisar el impacto y confirmar una transacción BIM única. Duplicar tipo y cambiar tipo de instancia son acciones explícitas. El inspector contextual separa propiedades de instancia/tipo y explica el origen y condición de edición de cada parámetro. Materiales serán definiciones tipadas reutilizables; sus propiedades físicas se referencian, no se copian a las capas.
 
 Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decisión del 2026-12-24. Roadmap: `docs/BIM_PARAMETRIC_ROADMAP.md`. Esta aprobación fija el principio, no declara implementados el sistema de tipos/materiales, el editor, el catálogo físico ni el evaluador paramétrico. D7 continúa separado de las categorías BIM nativas.
+
+
+### Verificación CI #242 — BIM-3 P1
+
+- Run: `51482563715`, ejecución #242, conclusión SUCCESS.
+- SHA validado: `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d` (HEAD de PR #8 en ese momento).
+- Job `Build, tests and APK`: SUCCESS; completó verificación de entorno, tests unitarios, lint, compilación APK y publicación de artefactos.
+- Informes descargados e inspeccionados: 60 suites / 558 pruebas de geometría; 0 fallos, 0 errores, 0 omitidas.
+- Artefacto APK: `LaserPlan-debug`, ID `17725697388`, 15.214.692 bytes; SHA-256 de `app-debug.apk`: `65ccc833153843fe23ade1c48f4c065047432050ef06526a141b99b05bbc23c2`.
+- Artefacto de informes: ID `17724888975`.
+- La verificación cubre el SHA indicado; cambios documentales posteriores usan `[skip ci]` y no alteran ese código.
+- PR #8 permanece abierta, en borrador y sin fusionar. Esta verificación no certifica el kernel geométrico BIM-3, que sigue pendiente.

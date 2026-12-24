@@ -39,6 +39,10 @@ sealed interface BimCommand {
     data class PutDrafting(val value: BimDraftingItem) : BimCommand
     /** Elimina una primitiva gráfica. */
     data class RemoveDrafting(val id: BimDraftingId) : BimCommand
+    /** Registra o sustituye metadatos de origen de un parámetro fuente existente. */
+    data class PutParameterProvenance(val value: BimParameterProvenance) : BimCommand
+    /** Elimina metadatos de origen sin alterar el valor BIM. */
+    data class RemoveParameterProvenance(val elementId: String, val parameterId: String) : BimCommand
 }
 
 /**
@@ -91,6 +95,7 @@ object BimCommandProcessor {
         val spaces = LinkedHashMap(document.spaceStore)
         val documentation = LinkedHashMap(document.documentationStore)
         val drafting = LinkedHashMap(document.draftingStore)
+        val provenance = LinkedHashMap(document.parameterProvenanceStore)
         val inverses = ArrayList<BimCommand>()
         val changedIds = LinkedHashSet<String>()
 
@@ -174,7 +179,38 @@ object BimCommandProcessor {
                     inverses.add(BimCommand.PutDrafting(previous))
                     changedIds.add(item.id.value)
                 }
+                is BimCommand.PutParameterProvenance -> {
+                    val value = item.value
+                    val key = value.elementId to value.parameterId
+                    val previous = provenance.put(key, value)
+                    inverses.add(if (previous == null) {
+                        BimCommand.RemoveParameterProvenance(value.elementId, value.parameterId)
+                    } else BimCommand.PutParameterProvenance(previous))
+                    changedIds.add(value.elementId)
+                }
+                is BimCommand.RemoveParameterProvenance -> {
+                    val key = item.elementId to item.parameterId
+                    val previous = provenance.remove(key)
+                        ?: throw BimModelException("No existe procedencia para " + item.elementId + "/" + item.parameterId + ".")
+                    inverses.add(BimCommand.PutParameterProvenance(previous))
+                    changedIds.add(item.elementId)
+                }
             }
+        }
+
+        val currentSources = BimNumericParameterIds.sourceValues(
+            document.evolve(levels = levels, nodes = nodes, walls = walls, openings = openings,
+                spaces = spaces, documentation = documentation, drafting = drafting, parameterProvenance = emptyMap())
+        )
+        val originalSources = BimNumericParameterIds.sourceValues(document)
+        val invalidated = document.parameterProvenanceStore.values.filter { record ->
+            val key = record.elementId to record.parameterId
+            provenance[key] == record &&
+                originalSources[key] != currentSources[key]
+        }
+        for (record in invalidated) {
+            provenance.remove(record.elementId to record.parameterId)
+            inverses.add(BimCommand.PutParameterProvenance(record))
         }
 
         val candidate = document.evolve(
@@ -185,7 +221,8 @@ object BimCommandProcessor {
             openings = openings,
             spaces = spaces,
             documentation = documentation,
-            drafting = drafting
+            drafting = drafting,
+            parameterProvenance = provenance
         )
         val diagnostics = BimDocumentValidator.validate(candidate)
         val errors = diagnostics.filter { it.severity == BimDiagnosticSeverity.ERROR }

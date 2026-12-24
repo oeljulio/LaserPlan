@@ -27,6 +27,9 @@ import com.personal.laserplan.geometry.bim.BimDraftingPoint
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimModelException
+import com.personal.laserplan.geometry.bim.BimParameterProvenance
+import com.personal.laserplan.geometry.bim.BimNumericOrigin
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
@@ -34,7 +37,7 @@ import java.security.MessageDigest
 class BimNativeFormatException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
 
 /**
- * Codec determinista del formato nativo laserplan-bim v1.
+ * Codec determinista del formato nativo laserplan-bim v2, con lectura compatible v1.
  *
  * Persiste entidades, parámetros, relaciones e identidades. Nunca serializa
  * escenas, huellas, sólidos, mallas ni otras geometrías derivadas.
@@ -42,7 +45,7 @@ class BimNativeFormatException(message: String, cause: Throwable? = null) : Ille
  */
 object BimNativeCodec {
     const val FORMAT_ID = "laserplan-bim"
-    const val SCHEMA_VERSION = 1
+    const val SCHEMA_VERSION = 2
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -147,6 +150,16 @@ object BimNativeCodec {
                         "text" to item.text, "heightMm" to item.heightMm
                     )
                 }
+            },
+            "parameterProvenance" to document.parameterProvenance().map {
+                linkedMapOf<String, Any?>(
+                    "elementId" to it.elementId,
+                    "parameterId" to it.parameterId,
+                    "origin" to it.origin.name,
+                    "sourceDecimal" to it.sourceDecimal,
+                    "resolutionMm" to it.resolutionMm,
+                    "accuracyMm" to it.accuracyMm
+                )
             }
         )
         val canonicalPayload = JsonWriter().write(payload)
@@ -159,7 +172,36 @@ object BimNativeCodec {
         return JsonWriter().write(root)
     }
 
-    /** Decodifica solo laserplan-bim v1; rechaza formato, esquema, campos o integridad no válidos. */
+    /** Devuelve la versión declarada del envelope tras validar su estructura básica. */
+    fun schemaVersionOf(text: String): Int {
+        val root = objectValue(JsonParser(JsonLexer(text).tokenize()).parse(), "raíz")
+        exactKeys(root, setOf("format", "schemaVersion", "payload", "integrity"), "raíz")
+        if (string(root, "format", "raíz") != FORMAT_ID) {
+            throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
+        }
+        return integer(root, "schemaVersion", "raíz").toInt()
+    }
+
+    /**
+     * Convierte explícitamente un documento v1 a v2. Los parámetros históricos
+     * reciben origen MIGRATED_UNKNOWN; nunca se reconstruye el decimal desde Double.
+     */
+    fun migrateV1ToV2(text: String): String {
+        val root = objectValue(JsonParser(JsonLexer(text).tokenize()).parse(), "raíz")
+        exactKeys(root, setOf("format", "schemaVersion", "payload", "integrity"), "raíz")
+        if (string(root, "format", "raíz") != FORMAT_ID ||
+            integer(root, "schemaVersion", "raíz") != 1L
+        ) throw BimNativeFormatException("La migración explícita requiere un documento laserplan-bim v1.")
+        val document = decode(text)
+        val migrated = document.evolve(
+            revision = document.revision,
+            parameterProvenance = BimNumericParameterIds.migratedUnknown(document)
+                .associateBy { it.elementId to it.parameterId }
+        )
+        return encode(migrated)
+    }
+
+    /** Lee v1/v2 con validación estricta; la escritura nueva siempre produce v2. */
     fun decode(text: String): BimDocument {
         try {
             if (text.isBlank()) throw BimNativeFormatException("El documento nativo está vacío.")
@@ -169,7 +211,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version != SCHEMA_VERSION.toLong()) {
+            if (version != 1L && version != SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -184,12 +226,10 @@ object BimNativeCodec {
                 )
             ) throw BimNativeFormatException("La integridad SHA-256 del payload no coincide.")
 
-            exactKeys(
-                payload,
-                setOf("documentId", "name", "revision", "levels", "nodes", "walls",
-                    "openings", "spaces", "documentation", "drafting"),
-                "payload"
-            )
+            val expectedPayloadKeys = setOf("documentId", "name", "revision", "levels", "nodes", "walls",
+                "openings", "spaces", "documentation", "drafting") +
+                if (version == 2L) setOf("parameterProvenance") else emptySet()
+            exactKeys(payload, expectedPayloadKeys, "payload")
             val id = BimDocumentId(string(payload, "documentId", "payload"))
             val name = string(payload, "name", "payload")
             val revision = integer(payload, "revision", "payload")
@@ -346,8 +386,24 @@ object BimNativeCodec {
                     else -> throw BimNativeFormatException(path + ".kind no reconocido.")
                 }
             }
+            val provenance = if (version == 2L) {
+                array(payload, "parameterProvenance", "payload").mapIndexed { index, raw ->
+                    val path = "payload.parameterProvenance[" + index + "]"
+                    val item = objectValue(raw, path)
+                    exactKeys(item, setOf("elementId", "parameterId", "origin", "sourceDecimal",
+                        "resolutionMm", "accuracyMm"), path)
+                    BimParameterProvenance(
+                        string(item, "elementId", path),
+                        string(item, "parameterId", path),
+                        enumValue(string(item, "origin", path), BimNumericOrigin.values(), path + ".origin"),
+                        nullableString(item["sourceDecimal"], path + ".sourceDecimal"),
+                        nullableNumber(item["resolutionMm"], path + ".resolutionMm"),
+                        nullableNumber(item["accuracyMm"], path + ".accuracyMm")
+                    )
+                }
+            } else emptyList()
             return BimDocument.restore(id, name, revision, levels, nodes, walls, openings,
-                spaces, documentation, drafting)
+                spaces, documentation, drafting, provenance)
         } catch (error: BimNativeFormatException) {
             throw error
         } catch (error: BimModelException) {
@@ -389,6 +445,10 @@ object BimNativeCodec {
 
     private fun nullableNumber(value: Any?, path: String): Double? =
         if (value == null) null else numberValue(value, path)
+
+    private fun nullableString(value: Any?, path: String): String? =
+        if (value == null) null else value as? String
+            ?: throw BimNativeFormatException(path + " debe ser texto o null.")
 
     private fun array(value: Map<String, Any?>, key: String, path: String): List<Any?> =
         value[key] as? List<Any?> ?: throw BimNativeFormatException(path + "." + key + " debe ser una lista.")

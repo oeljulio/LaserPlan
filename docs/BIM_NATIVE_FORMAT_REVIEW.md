@@ -100,3 +100,16 @@ La auditoría `BIM_NUMERIC_PROVENANCE_AUDIT.md` detecta que el codec v1 conserva
 ## Resolución de prerrequisito G0.1
 
 La revisión inicial indicaba que el formato v2 no era prerrequisito automático para BIM-3 si no se añadían campos. La auditoría consolidada de G0.1 confirma que sí deben persistirse metadatos de origen numérico cuando existan. Se establece por ello la evolución nativa v1→v2 como P1 obligatorio antes de BIM-3. No se añade `relations` genérico ni se duplican valores fuente; se añade solo procedencia numérica tipada. Véase `BIM_3_CONTRACTS_RESOLVED.md` §7.3.
+
+
+## Resolución de implementación P1 — 2026-12-23
+
+PR #8 materializa el esquema v2 y resuelve la política pendiente de migración como operación explícita:
+
+- Header conserva formato/versionado/digest; v2 añade únicamente `parameterProvenance` al payload semántico.
+- Cada registro usa clave compuesta `elementId + parameterId` y campos tipados. No duplica el Double efectivo ni crea contenedores genéricos de parámetros/relaciones/restricciones.
+- Se preserva el lector v1; lectura y apertura son de solo lectura. El guardado de un archivo v1 exige migración confirmada.
+- La migración pura crea metadatos `MIGRATED_UNKNOWN` y la migración del archivo conserva backup original antes del rename atómico.
+- Cambios de valor invalidan procedencia en la transacción; Undo/Redo recupera la procedencia asociada al valor restaurado.
+
+La aceptación de código queda condicionada al CI y revisión de PR #8. Este addendum sustituye las notas anteriores que dejaban sin resolver el número de versión y la política de migración; no altera el esquema v1 ni habilita migración legacy.

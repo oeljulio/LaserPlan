@@ -8,6 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.personal.laserplan.bim.session.BimDocumentSession
 import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimCommand
+import com.personal.laserplan.geometry.bim.BimNumericOrigin
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
+import com.personal.laserplan.geometry.bim.BimParameterProvenance
 import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPlanProjection
@@ -55,6 +59,7 @@ data class BimEditorUiState(
     val hasUnsavedChanges: Boolean = false,
     val saveStatus: String = "Documento nuevo",
     val loadWarning: String? = null,
+    val migrationRequired: Boolean = false,
     val storageError: String? = null,
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 )
@@ -86,16 +91,21 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             document = initialDocument,
             activeLevelId = initialLevelId,
             loadWarning = session.loadWarning,
+            migrationRequired = session.migrationRequired,
             storageError = session.storageError,
             saveStatus = if (session.storageError != null) {
                 "Edición bloqueada"
+            } else if (session.migrationRequired) {
+                "Migración v1 requerida"
             } else when (session.loadSource) {
                 com.personal.laserplan.geometry.persistence.BimNativeLoadSource.MAIN -> "Documento cargado"
                 com.personal.laserplan.geometry.persistence.BimNativeLoadSource.BACKUP -> "Documento recuperado desde backup"
                 com.personal.laserplan.geometry.persistence.BimNativeLoadSource.EMPTY -> "Documento nuevo"
                 null -> "Edición bloqueada"
             },
-            message = session.loadWarning
+            message = if (session.migrationRequired) {
+                "Documento v1 en solo lectura. Confirma la migración a v2 para poder editar."
+            } else session.loadWarning
                 ?: session.storageError?.let {
                     "La carga está bloqueada. No se sobrescribirán los archivos existentes."
                 }
@@ -136,7 +146,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         hitToleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         if (state.activeTool == BimEditorTool.SELECT) {
             selectWallAt(point, hitToleranceMm)
             return
@@ -287,13 +297,34 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     /** Edita longitud, espesor y altura mediante un comando validado. */
-    fun updateSelectedWall(lengthMm: Double, thicknessMm: Double, heightMm: Double) {
+    fun updateSelectedWall(
+        lengthMm: Double,
+        thicknessMm: Double,
+        heightMm: Double,
+        thicknessSourceDecimal: String?,
+        heightSourceDecimal: String?
+    ) {
         val selected = state.selectedWallId ?: return
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         try {
-            val command = BimWallEditorCommands.updateProperties(
-                state.document, selected, lengthMm, thicknessMm, heightMm
+            val commands = mutableListOf<BimCommand>(
+                BimWallEditorCommands.updateProperties(
+                    state.document, selected, lengthMm, thicknessMm, heightMm
+                )
             )
+            thicknessSourceDecimal?.let { source ->
+                commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
+                    selected.value, BimNumericParameterIds.WALL_THICKNESS,
+                    BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
+                ))
+            }
+            heightSourceDecimal?.let { source ->
+                commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
+                    selected.value, BimNumericParameterIds.WALL_HEIGHT,
+                    BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
+                ))
+            }
+            val command = BimCommand.Batch(commands)
             val result = session.dispatch(command)
             commitDocument(
                 result.document,
@@ -307,21 +338,53 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
 
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         val result = session.undo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio deshecho.")
     }
 
     /** Rehace la última operación deshecha. */
     fun redo() {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         val result = session.redo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
     }
 
+    /** Ejecuta la migración v1→v2 solo tras una acción explícita del usuario. */
+    fun migrateToV2() {
+        if (!state.migrationRequired || state.storageError != null) return
+        try {
+            val migrated = session.migrateToV2()
+            state = state.copy(
+                document = migrated,
+                migrationRequired = false,
+                loadWarning = null,
+                selectedWallId = null,
+                pendingWallStart = null,
+                pendingWallStartNodeId = null,
+                previewPoint = null,
+                snapCandidate = null,
+                canUndo = false,
+                canRedo = false,
+                hasUnsavedChanges = false,
+                saveStatus = "Documento migrado a v2",
+                message = "Migración completada. La copia v1 íntegra se conserva como backup.",
+                projection = null,
+                projectionRevision = null,
+                projectionError = null
+            )
+            scheduleProjection(migrated, state.activeLevelId)
+        } catch (error: Exception) {
+            state = state.copy(
+                saveStatus = "Error de migración",
+                message = error.message ?: "No se pudo completar la migración; el original se conserva."
+            )
+        }
+    }
+
     /** Encola un guardado explícito del snapshot vigente. */
     fun saveNow() {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         enqueueSave(state.document)
     }
 

@@ -139,8 +139,7 @@ No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comi
 
 ## 6. Gobierno, verificación y publicación
 
-- Primera revisión técnica por OpenCode sobre el repositorio y contratos.
-- Revisión especializada Nemotron si está disponible; no atribuirle revisión si no se ejecutó.
+- La dirección técnica y revisión se realizan directamente sobre el repositorio y GitHub. OpenCode es opcional; no se utiliza Nemotron.
 - Cualquier implementación debe realizarse en rama aislada desde el HEAD de main confirmado.
 - Pruebas locales sirven como diagnóstico; aceptación oficial requiere GitHub Actions sobre el SHA exacto y artefactos reales.
 - No hacer merge, commit de código, tags, releases ni limpiezas sin autorización explícita.
@@ -243,3 +242,10 @@ BIM-3 continúa NO INICIADA. La ejecución contra JTS/kernel, expansión del cor
 ## Estado final de resolución — 2026-12-23
 
 Los contratos de derivaciones, topología, huecos, bandas, fallback, precisión y corpus están cerrados en `BIM_3_CONTRACTS_RESOLVED.md`. El corpus semilla v1 contiene 20 fixtures, 14 oráculos matemáticos independientes y 6 verificaciones contractuales. BIM-3 sigue NO INICIADA; la siguiente entrega de implementación será P1 schema v2/migración. Los umbrales métricos no calibrados se fijarán solo tras ejecutar el corpus contra JTS/kernel.
+
+
+## P1 — ejecución en curso (2026-12-23)
+
+PR #8 implementa el esquema nativo v2, los metadatos tipados de procedencia numérica, los comandos transaccionales para su mantenimiento y la migración explícita v1→v2 con backup atómico. La lectura v1 permanece compatible y no muta archivos; el guardado v1 requiere migración explícita. Los metadatos históricos se clasifican como desconocidos sin inferencias.
+
+**Puerta de cierre P1 pendiente:** GitHub Actions debe completar en verde sobre el SHA final; revisar informes de pruebas, compatibilidad del lector v1, integridad/digest, migración determinista, backup/recuperación y Undo/Redo. Además, conectar la captura del decimal original desde la entrada manual antes de declarar cobertura completa de G0.1. No iniciar el kernel geométrico hasta cerrar esta puerta.

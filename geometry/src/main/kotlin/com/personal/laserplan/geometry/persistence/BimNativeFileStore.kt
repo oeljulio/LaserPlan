@@ -17,11 +17,16 @@ enum class BimNativeLoadSource { MAIN, BACKUP, EMPTY }
 data class BimNativeLoad(
     val document: BimDocument,
     val source: BimNativeLoadSource,
-    val warning: String? = null
+    val warning: String? = null,
+    val schemaVersion: Int? = null
 )
 
 /** Error de lectura/escritura segura del almacenamiento nativo. */
-class BimNativeFileStoreException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class BimNativeFileStoreException(
+    message: String,
+    cause: Throwable? = null,
+    val replacementCommitted: Boolean = false
+) : IOException(message, cause)
 
 /**
  * Almacenamiento local JVM del documento nativo BIM.
@@ -49,7 +54,11 @@ object BimNativeFileStore {
         var mainFailure: Exception? = null
         if (mainExists) {
             try {
-                return BimNativeLoad(decode(main), BimNativeLoadSource.MAIN)
+                val text = Files.readAllBytes(main).toString(Charsets.UTF_8)
+                return BimNativeLoad(
+                    BimNativeCodec.decode(text), BimNativeLoadSource.MAIN,
+                    schemaVersion = BimNativeCodec.schemaVersionOf(text)
+                )
             } catch (error: Exception) {
                 mainFailure = error
             }
@@ -59,7 +68,8 @@ object BimNativeFileStore {
                 return BimNativeLoad(
                     decode(backup),
                     BimNativeLoadSource.BACKUP,
-                    "El documento principal no es válido; se ha cargado la última copia íntegra. Los archivos no se han modificado."
+                    "El documento principal no es válido; se ha cargado la última copia íntegra. Los archivos no se han modificado.",
+                    BimNativeCodec.schemaVersionOf(Files.readAllBytes(backup).toString(Charsets.UTF_8))
                 )
             } catch (backupFailure: Exception) {
                 throw BimNativeFileStoreException(
@@ -83,6 +93,21 @@ object BimNativeFileStore {
      */
     @Synchronized
     fun save(directory: Path, document: BimDocument) {
+        val selectedVersion = runCatching { load(directory).schemaVersion }.getOrNull()
+        if (selectedVersion == 1) {
+            throw BimNativeFileStoreException(
+                "El documento v1 debe migrarse explícitamente antes de guardar."
+            )
+        }
+        val existingMain = directory.resolve(MAIN_FILE_NAME)
+        if (existsState(existingMain) && isValid(existingMain)) {
+            val existingText = Files.readAllBytes(existingMain).toString(Charsets.UTF_8)
+            if (BimNativeCodec.schemaVersionOf(existingText) == 1) {
+                throw BimNativeFileStoreException(
+                    "El documento está en v1; ejecute migrateToV2 explícitamente antes de guardar."
+                )
+            }
+        }
         val encoded = BimNativeCodec.encode(document)
         BimNativeCodec.decode(encoded)
         try {
@@ -118,11 +143,51 @@ object BimNativeFileStore {
     }
 
     /**
-     * Sustituye el destino mediante un único rename atómico. El parámetro mover
-     * permite verificar que un fallo del proveedor nunca elimina el destino previo.
-     *
-     * @throws BimNativeFileStoreException si el proveedor no soporta el movimiento
-     * atómico requerido o si el rename falla; el destino anterior no se borra aquí.
+     * Migra explícitamente la copia válida que load() seleccionaría. Si la carga
+     * procede del backup, el principal dañado se sustituye por v2 y el backup v1
+     * se conserva íntegro. Abrir/leer nunca ejecuta esta operación.
+     */
+    @Synchronized
+    fun migrateLoadedToV2(directory: Path): Boolean {
+        val loaded = load(directory)
+        val version = loaded.schemaVersion
+            ?: throw BimNativeFileStoreException("No existe un documento nativo que migrar.")
+        if (version == BimNativeCodec.SCHEMA_VERSION) return false
+        if (version != 1) {
+            throw BimNativeFileStoreException("Versión nativa no migrable: " + version + ".")
+        }
+        try {
+            val source = when (loaded.source) {
+                BimNativeLoadSource.MAIN -> directory.resolve(MAIN_FILE_NAME)
+                BimNativeLoadSource.BACKUP -> directory.resolve(BACKUP_FILE_NAME)
+                BimNativeLoadSource.EMPTY -> throw BimNativeFileStoreException(
+                    "No existe un documento nativo que migrar."
+                )
+            }
+            val original = Files.readAllBytes(source)
+            val migrated = BimNativeCodec.migrateV1ToV2(original.toString(Charsets.UTF_8))
+            BimNativeCodec.decode(migrated)
+            writeAtomic(directory.resolve(BACKUP_FILE_NAME), original)
+            writeAtomic(directory.resolve(MAIN_FILE_NAME), migrated.toByteArray(Charsets.UTF_8))
+            return true
+        } catch (error: BimNativeFileStoreException) {
+            throw error
+        } catch (error: Exception) {
+            throw BimNativeFileStoreException(
+                "No se pudo completar la migración nativa v1 a v2.",
+                error
+            )
+        }
+    }
+
+    /** Compatibilidad de API: migra la copia válida elegida por load(). */
+    @Synchronized
+    fun migrateToV2(directory: Path): Boolean = migrateLoadedToV2(directory)
+
+    /**
+     * Sustituye el destino mediante un único rename atómico. Si falla la
+     * sincronización del directorio después del rename, informa expresamente
+     * de que el contenido ya es visible y de que su durabilidad es incierta.
      */
     internal fun replaceAtomically(
         temporary: Path,
@@ -134,16 +199,24 @@ object BimNativeFileStore {
                 java.nio.file.StandardCopyOption.ATOMIC_MOVE,
                 java.nio.file.StandardCopyOption.REPLACE_EXISTING
             )
-        }
+        },
+        syncDirectory: (Path) -> Unit = ::forceDirectory
     ) {
+        var replacementCommitted = false
         try {
             mover(temporary, target)
-            target.parent?.let(::forceDirectory)
-        } catch (error: AtomicMoveNotSupportedException) {
-            throw BimNativeFileStoreException(
-                "El sistema de archivos no garantiza el movimiento atómico requerido.",
-                error
-            )
+            replacementCommitted = true
+            target.parent?.let(syncDirectory)
+        } catch (error: Exception) {
+            val message = when {
+                replacementCommitted ->
+                    "El archivo fue sustituido atómicamente, pero falló la sincronización del directorio; el cambio es visible y su durabilidad ante un corte de energía es incierta."
+                error is AtomicMoveNotSupportedException ->
+                    "El sistema de archivos no garantiza el movimiento atómico requerido."
+                else ->
+                    "No se pudo sustituir el archivo de forma atómica; el destino anterior permanece."
+            }
+            throw BimNativeFileStoreException(message, error, replacementCommitted)
         }
     }
 

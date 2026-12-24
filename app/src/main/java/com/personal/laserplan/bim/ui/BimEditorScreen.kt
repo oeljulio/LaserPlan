@@ -57,6 +57,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimWall
 import kotlin.math.floor
 import kotlin.math.max
@@ -125,7 +126,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             ) {
                 TextButton(
                     onClick = viewModel::saveNow,
-                    enabled = state.storageError == null,
+                    enabled = state.storageError == null && !state.migrationRequired,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text("Guardar") }
                 TextButton(
@@ -136,6 +137,24 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text("Ajustar") }
+            }
+            if (state.migrationRequired) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "Este documento usa el formato v1. Está protegido en solo lectura hasta migrarlo.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = viewModel::migrateToV2,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Migrar documento a v2")
+                    }
+                }
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -434,8 +453,20 @@ private fun WallPropertiesPanel(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var lengthText by remember(wall.id, length) { mutableStateOf(formatMillimeters(length)) }
-    var thicknessText by remember(wall.id, wall.thicknessMm) { mutableStateOf(formatMillimeters(wall.thicknessMm)) }
-    var heightText by remember(wall.id, wall.heightMm) { mutableStateOf(formatMillimeters(wall.heightMm)) }
+    val thicknessSource = state.document.parameterProvenance().firstOrNull {
+        it.elementId == wall.id.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
+    }?.sourceDecimal
+    val heightSource = state.document.parameterProvenance().firstOrNull {
+        it.elementId == wall.id.value && it.parameterId == BimNumericParameterIds.WALL_HEIGHT
+    }?.sourceDecimal
+    val initialThicknessText = thicknessSource ?: formatMillimeters(wall.thicknessMm)
+    val initialHeightText = heightSource ?: formatMillimeters(wall.heightMm)
+    var thicknessText by remember(wall.id, wall.thicknessMm, thicknessSource) {
+        mutableStateOf(initialThicknessText)
+    }
+    var heightText by remember(wall.id, wall.heightMm, heightSource) {
+        mutableStateOf(initialHeightText)
+    }
 
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -481,7 +512,11 @@ private fun WallPropertiesPanel(
                         // actualiza externamente los valores controlados de los TextField.
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
-                        viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue)
+                        viewModel.updateSelectedWall(
+                            lengthValue, thicknessValue, heightValue,
+                            thicknessText.takeIf { it != initialThicknessText },
+                            heightText.takeIf { it != initialHeightText }
+                        )
                     } else {
                         viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
                     }
