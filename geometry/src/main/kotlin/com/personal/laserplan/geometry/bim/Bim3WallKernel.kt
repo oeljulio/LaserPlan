@@ -238,10 +238,10 @@ object Bim3WallKernel {
 
         return refs.indices.groupBy(::root).values
             .map { indices -> Bim3WallConnectedComponent(indices.map(refs::get)) }
-            .sortedBy { component ->
-                val first = component.cells.first()
-                first.bandIndex to first.cellIndex
-            }
+            .sortedWith(
+                compareBy<Bim3WallConnectedComponent> { it.cells.first().bandIndex }
+                    .thenBy { it.cells.first().cellIndex }
+            )
     }
 
     /** Rectángulo local del hueco, extruido a través del espesor del anfitrión. */
