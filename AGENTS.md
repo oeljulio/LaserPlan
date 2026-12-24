@@ -2041,3 +2041,8 @@ Respetar la separación vinculante entre definición/tipo e instancia, la clasif
 - El commit squash conserva el mismo árbol de código validado por #242; CI post-merge #244 está ejecutándose sobre el commit de integración y debe verificarse antes de declarar aceptación post-merge.
 - P1 incluye schema v2, procedencia numérica tipada, lectura compatible v1, migración explícita v1→v2, backup original, sustitución atómica y flujo Android de migración confirmada.
 - No incluye kernel geométrico productivo, sólidos constructivos, renderer 3D ni sistema general de tipos/materiales.
+
+
+## Contrato de identidad topológica aprobado — 2026-12-24
+
+El contrato de `docs/BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md` está aprobado y es vinculante para BIM-3 P2. La identidad topológica nunca se infiere de coordenadas: usar IDs tipados de vértices/aristas, usos orientados, registro canónico con procedencia determinista y subdivisión explícita propagada a todas las incidencias. IDs distintos en una misma coordenada permanecen distintos; un ID reutilizado con coordenadas distintas invalida la derivación. Manifold, enlaces de vértices y características compartidas en autointersecciones se validan por IDs; las coordenadas se usan solo en predicados geométricos. Los IDs derivados deben quedar ligados a documentId, revisión y versión de algoritmo, sin persistirlos en schema v2 si se regeneran determinísticamente. La aprobación autoriza implementación dentro de PR #9, no su merge. No habilita cantidades, manifold certificado, picking/snapping 3D ni edición geométrica hasta superar todas las puertas de validación.
