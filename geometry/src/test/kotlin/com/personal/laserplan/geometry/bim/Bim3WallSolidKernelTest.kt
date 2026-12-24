@@ -62,7 +62,10 @@ class Bim3WallSolidKernelTest {
 
         val solids = Bim3WallSolidKernel.derive(Bim3WallKernel.derive(document))
 
-        assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)
+        assertEquals(
+            Bim3DerivationQuality.DEGRADED, solids.quality,
+            solids.diagnostics.joinToString { "${it.code}: ${it.message}" }
+        )
         assertEquals(1, solids.bodies.size)
         val body = solids.bodies.single()
         assertTrue(body.hasClosedOrientedEdgeIncidence)
