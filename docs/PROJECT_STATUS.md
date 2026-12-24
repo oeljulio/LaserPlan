@@ -6,7 +6,7 @@
 - CI post-merge #214 (`51438967454`): SUCCESS sobre el commit exacto `642e8421c29f01a42791662963a8a5f962cc88c5`; pasó tests JVM/Android, lint, `assembleDebug` y publicación de artefactos.
 - Aceptación física: el usuario confirmó que la aplicación funciona correctamente en el dispositivo tras la corrección móvil.
 - **BIM-0, BIM-1, BIM-2 y BIM-2.1: CERRADAS.** Sus alcances y límites históricos se detallan en las secciones inferiores y documentos de cierre.
-- **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2. **BIM-3 P2 (kernel geométrico constructivo 3D) aún no iniciada**; no existen todavía sólidos BIM 3D productivos.
+- **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`; CI post-merge #244 (`51484108258`) SUCCESS sobre ese commit. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2. **BIM-3 P2 (kernel geométrico constructivo 3D) aún no iniciada**; no existen todavía sólidos BIM 3D productivos.
 - **BIM-4: NO INICIADA.** Renderer Filament y edición 3D, sujetos a las verificaciones técnicas ya establecidas en D8/D9.
 - **Arquitectura de vistas aclarada el 2026-12-23:** modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables por comandos comunes; representación técnica/documentación separada. Especificación: `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Auditoría paramétrica transversal completada:** docs/BIM_PARAMETRIC_AUDIT.md. BIM-0/1/2/2.1 se conservan; el modelo tiene objetos nativos tipados y derivaciones específicas, pero no un sistema general de parámetros/dependencias ni persistencia D7. P1 añade al formato v2 la procedencia numérica tipada; no implementa todavía tipos constructivos, materiales ni el evaluador paramétrico general. D7 está aprobada arquitectónicamente, pero no implementada.
@@ -4556,6 +4556,17 @@ Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decis
 - SHA de código cubierto por CI #242: `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`. El árbol de código del commit squash coincide con el árbol probado; la diferencia corresponde al commit de integración/documentación.
 - CI #242: SUCCESS; 60 suites / 558 pruebas de geometría, 0 fallos, 0 errores, 0 omitidas; tests de app, lint y `assembleDebug` completados.
 - Artefacto APK #242 ID `17725697388`, 15.214.692 bytes; SHA-256 `65ccc833153843fe23ade1c48f4c065047432050ef06526a141b99b05bbc23c2`.
-- CI post-merge #244, run `51484108258`, está en ejecución sobre el commit de integración; su resultado debe añadirse tras la verificación.
+- CI post-merge #244, run `51484108258`: SUCCESS sobre el commit de integración `abadd813480dfea91e07825f1e7efc507b80b7b9`; job completo, tests, lint, `assembleDebug` y publicación de artefactos correctos. Run #243 (`51484083835`, pull_request) también terminó SUCCESS sobre `fe1e8482efa3ca9519af3b2df96ae8c0e2e13ae5`.
 - Alcance cerrado: procedencia numérica tipada, schema nativo v2, lectura estricta v1, migración explícita v1→v2, procedencia histórica desconocida sin inferencias, backup original y sustitución atómica, bloqueo de edición/guardado hasta migración confirmada y Undo/Redo coherente.
 - Fuera de alcance: kernel geométrico productivo, sólidos constructivos, renderer 3D, sistema general de tipos/materiales y D7.
+
+
+### Verificación post-merge CI #244 — BIM-3 P1 (2026-12-24)
+
+- Run #244: `51484108258`, evento `push`, rama `main`, SHA exacto `abadd813480dfea91e07825f1e7efc507b80b7b9`, conclusión SUCCESS.
+- Job `Build, tests and APK`: SUCCESS en todos los pasos; tests JVM, lint, `assembleDebug` y subida de artefactos completados.
+- Informes descargados e inspeccionados: 60 suites / 558 pruebas de geometría, 0 fallos, 0 errores y 0 omitidas.
+- Artefacto APK: `LaserPlan-debug`, ID `17725858483`, 14.465.540 bytes (ZIP); APK `app-debug.apk` de 15.214.692 bytes; SHA-256 `bb01b4a8455b521a1883548aa4aa9ee3dcb031660618dcc658aa24985e739d03`.
+- Artefacto de informes: `G0.1-geometry-test-reports`, ID `17727330629`, 212.672 bytes (ZIP).
+- Run #243 (`51484083835`, evento `pull_request`) también terminó SUCCESS sobre SHA `fe1e8482efa3ca9519af3b2df96ae8c0e2e13ae5`; #244 es la verificación decisiva del commit integrado en `main`.
+- Con esta verificación queda confirmada la integración de BIM-3 P1. No acredita todavía el kernel geométrico constructivo 3D de BIM-3 P2.
