@@ -102,17 +102,65 @@ class BimNativeFileStoreTest {
             Files.writeString(temporary, "documento nuevo")
 
             assertFailsWith<BimNativeFileStoreException> {
-                BimNativeFileStore.replaceAtomically(temporary, target) { _, _ ->
+                BimNativeFileStore.replaceAtomically(temporary, target, mover = { _, _ ->
                     throw AtomicMoveNotSupportedException(
                         temporary.toString(),
                         target.toString(),
                         "fallo simulado del proveedor"
                     )
-                }
+                })
             }
 
             assertTrue(previous.contentEquals(Files.readAllBytes(target)))
             assertTrue(Files.exists(temporary))
+        } finally {
+            deleteTree(directory)
+        }
+    }
+
+    @Test
+    fun migrationUsesValidV1BackupWhenMainIsCorrupt() {
+        val directory = Files.createTempDirectory("laserplan-bim-backup-migration")
+        try {
+            val legacy = legacyV1(BimDocument.empty("Recuperado desde v1"))
+            val main = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
+            val backup = directory.resolve(BimNativeFileStore.BACKUP_FILE_NAME)
+            Files.writeString(main, "principal dañado")
+            Files.writeString(backup, legacy)
+
+            val loaded = BimNativeFileStore.load(directory)
+            assertEquals(BimNativeLoadSource.BACKUP, loaded.source)
+            assertEquals(1, loaded.schemaVersion)
+            assertTrue(BimNativeFileStore.migrateLoadedToV2(directory))
+
+            assertEquals(2, BimNativeCodec.schemaVersionOf(Files.readString(main)))
+            assertTrue(legacy.toByteArray(Charsets.UTF_8).contentEquals(Files.readAllBytes(backup)))
+            assertEquals("Recuperado desde v1", BimNativeFileStore.load(directory).document.name)
+        } finally {
+            deleteTree(directory)
+        }
+    }
+
+    @Test
+    fun directorySyncFailureReportsThatAtomicReplacementIsAlreadyVisible() {
+        val directory = Files.createTempDirectory("laserplan-bim-post-rename")
+        try {
+            val target = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
+            val temporary = directory.resolve("model.bim.tmp-test")
+            Files.writeString(target, "anterior")
+            Files.writeString(temporary, "nuevo")
+
+            val error = assertFailsWith<BimNativeFileStoreException> {
+                BimNativeFileStore.replaceAtomically(
+                    temporary,
+                    target,
+                    syncDirectory = { throw java.io.IOException("fallo fsync directorio") }
+                )
+            }
+
+            assertTrue(error.replacementCommitted)
+            assertEquals("nuevo", Files.readString(target))
+            assertFalse(Files.exists(temporary))
         } finally {
             deleteTree(directory)
         }
@@ -136,20 +184,7 @@ class BimNativeFileStoreTest {
         val directory = Files.createTempDirectory("laserplan-bim-migration")
         try {
             val source = BimDocument.empty("Documento v1")
-            val encodedV2 = BimNativeCodec.encode(source)
-            val root = JsonParser(JsonLexer(encodedV2).tokenize()).parse() as MutableMap<String, Any?>
-            val payloadV2 = root["payload"] as MutableMap<String, Any?>
-            val payloadV1 = payloadV2.toMutableMap().apply { remove("parameterProvenance") }
-            val canonicalPayload = JsonWriter().write(payloadV1)
-            val digest = MessageDigest.getInstance("SHA-256")
-                .digest(canonicalPayload.toByteArray(StandardCharsets.UTF_8))
-                .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-            val legacy = JsonWriter().write(linkedMapOf(
-                "format" to "laserplan-bim",
-                "schemaVersion" to 1,
-                "payload" to payloadV1,
-                "integrity" to digest
-            ))
+            val legacy = legacyV1(source)
             val main = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
             Files.writeString(main, legacy)
             val original = Files.readAllBytes(main)
@@ -175,6 +210,23 @@ class BimNativeFileStoreTest {
         } finally {
             deleteTree(directory)
         }
+    }
+
+    private fun legacyV1(source: BimDocument): String {
+        val encodedV2 = BimNativeCodec.encode(source)
+        val root = JsonParser(JsonLexer(encodedV2).tokenize()).parse() as MutableMap<String, Any?>
+        val payloadV2 = root["payload"] as MutableMap<String, Any?>
+        val payloadV1 = payloadV2.toMutableMap().apply { remove("parameterProvenance") }
+        val canonicalPayload = JsonWriter().write(payloadV1)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(canonicalPayload.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return JsonWriter().write(linkedMapOf(
+            "format" to "laserplan-bim",
+            "schemaVersion" to 1,
+            "payload" to payloadV1,
+            "integrity" to digest
+        ))
     }
 
     private fun deleteTree(directory: java.nio.file.Path) {
