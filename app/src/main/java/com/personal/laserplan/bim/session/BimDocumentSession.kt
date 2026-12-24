@@ -23,7 +23,7 @@ class BimDocumentSession private constructor(
     private val directory: Path,
     loadResult: Result<BimNativeLoad>
 ) : AutoCloseable {
-    private val history: BimCommandHistory
+    private var history: BimCommandHistory
     private val saveExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "LaserPlan-BIM-document-writer").apply { isDaemon = true }
     }
@@ -34,6 +34,11 @@ class BimDocumentSession private constructor(
 
     /** Procedencia de la carga nativa, si el almacenamiento era válido. */
     val loadSource: BimNativeLoadSource? = loadResult.getOrNull()?.source
+
+    /** v1 se abre en solo lectura hasta que el usuario confirme su migración. */
+    @Volatile
+    var migrationRequired: Boolean = loadResult.getOrNull()?.schemaVersion == 1
+        private set
 
     /** Advertencia no destructiva, por ejemplo recuperación desde backup. */
     val loadWarning: String? = loadResult.getOrNull()?.warning
@@ -72,6 +77,22 @@ class BimDocumentSession private constructor(
     fun redo(): BimCommandResult? {
         ensureWritable()
         return history.redo()
+    }
+
+    /**
+     * Migra la copia que la carga seleccionó (principal o backup) y reemplaza
+     * el historial inicial por el snapshot v2 validado. No se permite editar v1.
+     */
+    @Synchronized
+    fun migrateToV2(): BimDocument {
+        if (storageError != null) throw BimNativeFileStoreException(storageError)
+        if (closed.get()) throw BimModelException("La sesión documental está cerrada.")
+        if (!migrationRequired) return history.document
+        BimNativeFileStore.migrateLoadedToV2(directory)
+        val migrated = BimNativeFileStore.load(directory).document
+        history = BimCommandHistory(migrated)
+        migrationRequired = false
+        return migrated
     }
 
     /** Indica si el historial contiene una transacción reversible. */
