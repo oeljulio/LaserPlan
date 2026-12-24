@@ -4584,4 +4584,15 @@ La aprobación autoriza implementar y probar este contrato dentro de la PR #9. N
 
 Tras la aprobación del contrato, se añadió `Bim3Topology.kt` con IDs tipados de vértices/aristas/caras, procedencia semántica, ámbito ligado a documento/revisión/algoritmo, registro canónico, bucles de usos orientados, subdivisión explícita propagada, validación exacta de puntos interiores sobre aristas y comprobaciones de incidencia de aristas/enlaces de vértices por ID. `Bim3TopologyTest.kt` añade casos adversariales para IDs coincidentes/no coincidentes, aristas con extremos coincidentes, orientación compartida, subdivisión propagada, subdivisiones fuera de arista/desordenadas y shells pinzados por un único vértice.
 
-**Estado:** infraestructura inicial añadida a PR #9; todavía no está conectada a `Bim3WallSolidKernel` ni a `Bim3SelfIntersectionValidator`. La B-rep productiva candidata aún usa coordenadas como identidad, por lo que el hallazgo de auditoría permanece abierto. No hay CI de esta nueva infraestructura verificada todavía; no declarar compilación ni tests verdes hasta inspeccionar Actions sobre el SHA exacto. No habilitar cantidades, manifold certificado, picking/snapping ni edición geométrica.
+**Estado:** infraestructura inicial añadida a PR #9; todavía no está conectada a `Bim3WallSolidKernel` ni a `Bim3SelfIntersectionValidator`. La B-rep productiva candidata aún usa coordenadas como identidad, por lo que el hallazgo de auditoría permanece abierto. CI #303 (run `51602722837`) verificó exactamente el SHA de código `173bc65f2c59e92937e7b592db0e31a25bb78077`: SUCCESS. Informes descargados e inspeccionados: 63 suites / 606 pruebas, 0 fallos, 0 errores y 0 omitidas; `Bim3TopologyTest` 9/9. Tests JVM, tests Android, lint, `assembleDebug` y publicación de artefactos: SUCCESS. APK artefacto `17774703538` (15.296.612 bytes), SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`; informes `17775281948`. No habilitar cantidades, manifold certificado, picking/snapping ni edición geométrica.
+
+
+### Verificación CI #303 — infraestructura inicial de identidad topológica (2026-12-24)
+
+- Run #303: `51602722837`, evento `pull_request`, SUCCESS sobre SHA exacto de código `173bc65f2c59e92937e7b592db0e31a25bb78077`.
+- 63 suites / 606 pruebas de geometría; 0 fallos, 0 errores y 0 omitidas. `Bim3TopologyTest`: 9/9; `Bim3WallKernelTest`: 21/21; `Bim3WallSolidKernelTest`: 18/18.
+- Tests JVM, tests Android, lint, `assembleDebug` y publicación de artefactos: SUCCESS.
+- Artefacto de informes ID `17775281948`, SHA-256 `a020b5431589c364c9a557638209b19e0e4b37fdc2652884b6e4ecb080c7674e`.
+- APK artefacto ID `17774703538`, 15.296.612 bytes; SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`.
+- El SHA de código verificado precede a los commits documentales posteriores; no hubo cambios de código después de ese SHA.
+- Esta CI verifica solo la infraestructura de registro topológico inicial. No demuestra que la B-rep productiva haya dejado de usar coordenadas como identidad; la integración sigue pendiente.
