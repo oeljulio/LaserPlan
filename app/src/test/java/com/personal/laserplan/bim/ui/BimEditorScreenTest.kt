@@ -121,7 +121,7 @@ class BimEditorScreenTest {
         }
     }
     @Test
-    fun wallPropertiesDisplayAtMostThreeDecimalPlaces() {
+    fun wallPropertiesPreserveSourceDecimalsAndFormatDerivedLength() {
         lateinit var viewModel: BimEditorViewModel
         composeRule.runOnIdle {
             viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
@@ -134,8 +134,8 @@ class BimEditorScreenTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("wall-length-field").assertTextContains("2000.123")
-        composeRule.onNodeWithTag("wall-thickness-field").assertTextContains("150.123")
-        composeRule.onNodeWithTag("wall-height-field").assertTextContains("2500.123")
+        composeRule.onNodeWithTag("wall-thickness-field").assertTextContains("150.123456")
+        composeRule.onNodeWithTag("wall-height-field").assertTextContains("2500.123456")
     }
 
     @Test
