@@ -207,18 +207,14 @@ object BimNativeFileStore {
             mover(temporary, target)
             replacementCommitted = true
             target.parent?.let(syncDirectory)
-        } catch (error: AtomicMoveNotSupportedException) {
-            throw BimNativeFileStoreException(
-                "El sistema de archivos no garantiza el movimiento atómico requerido.",
-                error
-            )
-        } catch (error: BimNativeFileStoreException) {
-            throw error
         } catch (error: Exception) {
-            val message = if (replacementCommitted) {
-                "El archivo fue sustituido atómicamente, pero falló la sincronización del directorio; el cambio es visible y su durabilidad ante un corte de energía es incierta."
-            } else {
-                "No se pudo sustituir el archivo de forma atómica; el destino anterior permanece."
+            val message = when {
+                replacementCommitted ->
+                    "El archivo fue sustituido atómicamente, pero falló la sincronización del directorio; el cambio es visible y su durabilidad ante un corte de energía es incierta."
+                error is AtomicMoveNotSupportedException ->
+                    "El sistema de archivos no garantiza el movimiento atómico requerido."
+                else ->
+                    "No se pudo sustituir el archivo de forma atómica; el destino anterior permanece."
             }
             throw BimNativeFileStoreException(message, error, replacementCommitted)
         }
