@@ -174,7 +174,7 @@ object Bim3WallSolidKernel {
                 // La identidad topológica se construye solo desde procedencia semántica
                 // conservada por el overlay. No se sueldan ni subdividen aristas por coordenadas.
                 val topology = buildTopology(
-                    faces, Bim3TopologyScope(source.documentId, source.sourceRevision, source.sourceAlgorithmVersion)
+                    faces, Bim3TopologyScope(source.documentId, source.sourceRevision, source.algorithmVersion)
                 )
                 val manifold = ManifoldCheck(
                     topology.registry.hasClosedOrientedEdgeIncidence(),
@@ -309,7 +309,7 @@ object Bim3WallSolidKernel {
 
             for ((points, segmentFeatures) in loops) {
                 require(points.size >= 3 && segmentFeatures.size == points.size &&
-                    segmentFeatures.all { it.isNotEmpty() && it.all(String::isNotBlank) }) {
+                    segmentFeatures.all { it.isNotEmpty() && it.all { key -> key.isNotBlank() } }) {
                     "Una cara carece de procedencia completa para uno de sus bucles."
                 }
                 val vertexRecords = points.indices.map { index ->
