@@ -131,6 +131,28 @@ sealed interface Bim3EdgeProvenance {
         override val stableKey = topologyKey("subedge", parentEdgeId.value, childOrdinal.toString())
     }
 
+    data class DerivedBoundary(
+        featureKeys: List<String>,
+        val boundaryKey: String,
+        val firstVertexId: String,
+        val secondVertexId: String
+    ) : Bim3EdgeProvenance {
+        val featureKeys: List<String> = Collections.unmodifiableList(ArrayList(featureKeys))
+
+        init {
+            require(this.featureKeys.isNotEmpty() && this.featureKeys.all { it.isNotBlank() })
+            require(this.featureKeys == this.featureKeys.distinct().sorted())
+            require(boundaryKey.isNotBlank())
+            require(firstVertexId.isNotBlank() && secondVertexId.isNotBlank())
+            require(firstVertexId < secondVertexId)
+        }
+
+        override val stableKey = topologyKey(
+            "derived-boundary",
+            *(this.featureKeys + boundaryKey + firstVertexId + secondVertexId).toTypedArray()
+        )
+    }
+
     data class Operation(
         val operationId: String,
         val localOrdinal: Int
