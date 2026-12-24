@@ -3,6 +3,7 @@ package com.personal.laserplan.geometry.bim
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class Bim3WallSolidKernelTest {
@@ -326,6 +327,50 @@ class Bim3WallSolidKernelTest {
             Bim3Point3(3.9999999999, 0.0, 0.0),
             Bim3Point3(3.9999999999, 4.0, 0.0),
             Bim3Point3(0.0, 4.0000000001, 0.0)
+        )
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+
+    @Test
+    fun selfIntersectionDetectsNearCoplanarCrossingWithoutEpsilon() {
+        val epsilon = 1e-10
+        val horizontal = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(4.0, 0.0, 0.0),
+            Bim3Point3(0.0, 4.0, 0.0)
+        )
+        val nearVertical = face(
+            Bim3Point3(1.0, -1.0, -epsilon),
+            Bim3Point3(1.0, 4.0, epsilon),
+            Bim3Point3(1.0, 1.0, -epsilon)
+        )
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(horizontal, nearVertical)))
+    }
+
+    @Test
+    fun selfIntersectionRejectsDegenerateFaceInsteadOfGuessing() {
+        val degenerate = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(1.0, 1.0, 1.0),
+            Bim3Point3(2.0, 2.0, 2.0)
+        )
+        assertFailsWith<IllegalArgumentException> {
+            Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(degenerate))
+        }
+    }
+
+    @Test
+    fun selfIntersectionDetectsUnsharedCoplanarVertexContact() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(4.0, -2.0, 0.0),
+            Bim3Point3(4.0, 2.0, 0.0)
         )
         assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
     }
