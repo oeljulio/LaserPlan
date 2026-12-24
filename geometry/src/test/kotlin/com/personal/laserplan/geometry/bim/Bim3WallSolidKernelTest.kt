@@ -201,10 +201,25 @@ class Bim3WallSolidKernelTest {
         )
         val second = face(
             Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 0.0, 2.0)
+        )
+        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+    }
+
+    @Test
+    fun selfIntersectionRejectsNonCoplanarOverlapBeyondSharedVertex() {
+        val first = face(
+            Bim3Point3(0.0, 0.0, 0.0),
+            Bim3Point3(2.0, 0.0, 0.0),
+            Bim3Point3(0.0, 2.0, 0.0)
+        )
+        val second = face(
+            Bim3Point3(0.0, 0.0, 0.0),
             Bim3Point3(2.0, 0.0, 1.0),
             Bim3Point3(2.0, 0.0, -1.0)
         )
-        assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
+        assertTrue(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
     }
 
     @Test
