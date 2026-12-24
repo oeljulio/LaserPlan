@@ -146,7 +146,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         hitToleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         if (state.activeTool == BimEditorTool.SELECT) {
             selectWallAt(point, hitToleranceMm)
             return
@@ -305,7 +305,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         heightSourceDecimal: String
     ) {
         val selected = state.selectedWallId ?: return
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         try {
             val thicknessDecimal = thicknessSourceDecimal.trim().replace(',', '.')
             val heightDecimal = heightSourceDecimal.trim().replace(',', '.')
@@ -335,14 +335,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
 
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         val result = session.undo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio deshecho.")
     }
 
     /** Rehace la última operación deshecha. */
     fun redo() {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         val result = session.redo() ?: return
         commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
     }
@@ -381,7 +381,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
 
     /** Encola un guardado explícito del snapshot vigente. */
     fun saveNow() {
-        if (state.storageError != null) return
+        if (state.storageError != null || state.migrationRequired) return
         enqueueSave(state.document)
     }
 
