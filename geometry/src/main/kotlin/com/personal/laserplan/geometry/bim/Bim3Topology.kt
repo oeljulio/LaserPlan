@@ -27,7 +27,12 @@ data class Bim3TopologyScope(
     }
 
     internal fun identity(provenanceKey: String): String =
-        "bim3:${documentId.value}:$sourceRevision:$algorithmVersion:$provenanceKey"
+        "bim3:${documentId.value.length}:${documentId.value}:$sourceRevision:$algorithmVersion:${provenanceKey.length}:$provenanceKey"
+}
+
+private fun topologyKey(kind: String, vararg parts: String): String = buildString {
+    append(kind)
+    parts.forEach { part -> append('|').append(part.length).append(':').append(part) }
 }
 
 /** Procedencia semántica de un vértice; ninguna variante contiene coordenadas. */
@@ -39,7 +44,7 @@ sealed interface Bim3VertexProvenance {
         val zBoundaryKey: String,
         val profileSideKey: String
     ) : Bim3VertexProvenance {
-        override val stableKey = "node:$nodeId:z:$zBoundaryKey:side:$profileSideKey"
+        override val stableKey = topologyKey("node", nodeId, zBoundaryKey, profileSideKey)
     }
 
     data class SourceFeatureIntersection(
@@ -48,14 +53,14 @@ sealed interface Bim3VertexProvenance {
         val zBoundaryKey: String
     ) : Bim3VertexProvenance {
         init { require(firstFeatureKey < secondFeatureKey) }
-        override val stableKey = "intersection:$firstFeatureKey:$secondFeatureKey:z:$zBoundaryKey"
+        override val stableKey = topologyKey("intersection", firstFeatureKey, secondFeatureKey, zBoundaryKey)
     }
 
     data class BandBoundary(
         val featureKey: String,
         val zBoundaryKey: String
     ) : Bim3VertexProvenance {
-        override val stableKey = "band:$featureKey:z:$zBoundaryKey"
+        override val stableKey = topologyKey("band", featureKey, zBoundaryKey)
     }
 
     data class Operation(
@@ -63,7 +68,7 @@ sealed interface Bim3VertexProvenance {
         val localOrdinal: Int
     ) : Bim3VertexProvenance {
         init { require(localOrdinal >= 0) }
-        override val stableKey = "operation:$operationId:vertex:$localOrdinal"
+        override val stableKey = topologyKey("operation-vertex", operationId, localOrdinal.toString())
     }
 }
 
@@ -77,7 +82,7 @@ sealed interface Bim3EdgeProvenance {
         val segmentOrdinal: Int
     ) : Bim3EdgeProvenance {
         init { require(segmentOrdinal >= 0) }
-        override val stableKey = "boundary:$featureKey:$boundaryKey:segment:$segmentOrdinal"
+        override val stableKey = topologyKey("boundary", featureKey, boundaryKey, segmentOrdinal.toString())
     }
 
     data class Subdivision(
@@ -85,7 +90,7 @@ sealed interface Bim3EdgeProvenance {
         val childOrdinal: Int
     ) : Bim3EdgeProvenance {
         init { require(childOrdinal >= 0) }
-        override val stableKey = "subedge:${parentEdgeId.value}:$childOrdinal"
+        override val stableKey = topologyKey("subedge", parentEdgeId.value, childOrdinal.toString())
     }
 
     data class Operation(
@@ -93,7 +98,7 @@ sealed interface Bim3EdgeProvenance {
         val localOrdinal: Int
     ) : Bim3EdgeProvenance {
         init { require(localOrdinal >= 0) }
-        override val stableKey = "operation:$operationId:edge:$localOrdinal"
+        override val stableKey = topologyKey("operation-edge", operationId, localOrdinal.toString())
     }
 }
 
