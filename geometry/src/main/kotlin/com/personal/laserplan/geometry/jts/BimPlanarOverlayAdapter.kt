@@ -22,7 +22,9 @@ import kotlin.math.abs
 internal data class BimJtsWallProfile(
     val wallId: BimWallId,
     val outline: List<BimPoint2>,
-    val cutouts: List<List<BimPoint2>> = emptyList()
+    val cutouts: List<List<BimPoint2>> = emptyList(),
+    /** Solicita atribución semántica estricta para el kernel BIM-3; proyecciones 2D no la consumen. */
+    val trackProvenance: Boolean = false
 )
 
 /** Eje topológico de muro y su intervalo vertical para validar encuentros. */
@@ -165,14 +167,20 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 val holes = (0 until normalized.numInteriorRing).map { index ->
                     ring(normalized.getInteriorRingN(index).coordinates)
                 }
-                val sourceSegments = profileSourceSegments(ordered)
+                val sourceSegments = if (ordered.all { it.trackProvenance }) {
+                    profileSourceSegments(ordered)
+                } else {
+                    emptyList()
+                }
                 val region = BimJtsRegion(
                     outerRing = immutableList(outer),
                     holes = immutableList(holes.map(::immutableList)),
                     contributingWallIds = immutableList(cell.owners.sortedBy { it.value }),
                     areaMm2 = normalized.area,
-                    outerSegmentFeatureKeys = segmentFeatureKeys(outer, sourceSegments),
-                    holeSegmentFeatureKeys = holes.map { segmentFeatureKeys(it, sourceSegments) }
+                    outerSegmentFeatureKeys = if (sourceSegments.isEmpty()) emptyList()
+                        else segmentFeatureKeys(outer, sourceSegments),
+                    holeSegmentFeatureKeys = if (sourceSegments.isEmpty()) emptyList()
+                        else holes.map { segmentFeatureKeys(it, sourceSegments) }
                 )
                 OrderedRegion(normalized.toText(), region)
             }
