@@ -26,8 +26,8 @@ class Bim3WallSolidKernelTest {
         val planar = Bim3WallKernel.derive(document)
         val solids = Bim3WallSolidKernel.derive(planar)
 
-        assertEquals(
-            Bim3DerivationQuality.DEGRADED, solids.quality,
+        assertTrue(
+            solids.quality == Bim3DerivationQuality.DEGRADED,
             solids.diagnostics.joinToString { "${it.code}: ${it.message}" }
         )
         assertEquals(1, solids.bodies.size)
