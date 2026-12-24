@@ -1,6 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimNumericOrigin
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -63,12 +65,27 @@ class BimEditorViewModelTest {
         viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
         val wallId = viewModel.state.selectedWallId!!
 
-        viewModel.updateSelectedWall(4200.0, 200.0, 2700.0)
+        viewModel.updateSelectedWall(4200.0, 200.0, 2700.0, "200.00", "2700.0")
 
         assertEquals(2L, viewModel.state.document.revision)
         assertEquals(4200.0, viewModel.state.document.wallLengthMm(wallId), 0.001)
         assertEquals(200.0, viewModel.state.document.wall(wallId)!!.thicknessMm, 0.0)
         assertEquals(2700.0, viewModel.state.document.wall(wallId)!!.heightMm, 0.0)
+        val provenance = viewModel.state.document.parameterProvenance()
+        assertEquals("200.00", provenance.single {
+            it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
+        }.sourceDecimal)
+        assertEquals("2700.0", provenance.single {
+            it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_HEIGHT
+        }.sourceDecimal)
+        assertEquals(BimNumericOrigin.MANUAL, provenance.first { it.elementId == wallId.value }.origin)
+
+        viewModel.undo()
+        assertEquals(1, viewModel.state.document.parameterProvenance().size)
+        viewModel.redo()
+        assertEquals("200.00", viewModel.state.document.parameterProvenance().single {
+            it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
+        }.sourceDecimal)
     }
 
     @Test
