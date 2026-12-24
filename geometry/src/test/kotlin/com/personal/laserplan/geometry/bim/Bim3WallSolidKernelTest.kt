@@ -99,4 +99,36 @@ class Bim3WallSolidKernelTest {
         assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)
         assertFalse(solids.bodies.single().isClosedManifold)
     }
+
+    @Test
+    fun vertexLinkRejectsTwoClosedShellsPinchedAtOneVertex() {
+        val origin = Bim3Point3(0.0, 0.0, 0.0)
+        val a = Bim3Point3(1.0, 0.0, 0.0)
+        val b = Bim3Point3(0.0, 1.0, 0.0)
+        val c = Bim3Point3(0.0, 0.0, 1.0)
+        val d = Bim3Point3(-1.0, 0.0, 0.0)
+        val e = Bim3Point3(0.0, -1.0, 0.0)
+        val f = Bim3Point3(0.0, 0.0, -1.0)
+
+        fun tetrahedronFaces(points: List<Bim3Point3>): List<Bim3SolidFace> {
+            val (shared, first, second, third) = points
+            return listOf(
+                listOf(shared, first, second),
+                listOf(shared, third, first),
+                listOf(shared, second, third),
+                listOf(first, third, second)
+            ).map { loop ->
+                Bim3SolidFace(Bim3SolidFaceKind.VERTICAL_OUTER, loop, emptyList())
+            }
+        }
+
+        val firstShell = tetrahedronFaces(listOf(origin, a, b, c))
+        val secondShell = tetrahedronFaces(listOf(origin, d, e, f))
+
+        assertTrue(Bim3WallSolidKernel.validateVertexLinks(firstShell))
+        // Cada tetraedro es localmente válido, pero compartir solo el vértice
+        // produce dos ciclos desconectados en el enlace de ese vértice.
+        assertFalse(Bim3WallSolidKernel.validateVertexLinks(firstShell + secondShell))
+    }
+
 }

@@ -316,7 +316,7 @@ object Bim3WallSolidKernel {
      * Se conserva la multiplicidad de aristas del enlace para admitir subdivisiones
      * colineales conformes sin colapsar dos incidencias distintas.
      */
-    private fun validateVertexLinks(faces: List<Bim3SolidFace>): Boolean {
+    internal fun validateVertexLinks(faces: List<Bim3SolidFace>): Boolean {
         val links = HashMap<Bim3Point3, MutableMap<Bim3Point3, MutableList<Bim3Point3>>>()
         for (face in faces) {
             for (loop in listOf(face.outerLoop) + face.innerLoops) {
