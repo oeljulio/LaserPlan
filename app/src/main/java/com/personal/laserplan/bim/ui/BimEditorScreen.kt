@@ -57,6 +57,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimWall
 import kotlin.math.floor
 import kotlin.math.max
@@ -434,8 +435,18 @@ private fun WallPropertiesPanel(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var lengthText by remember(wall.id, length) { mutableStateOf(formatMillimeters(length)) }
-    var thicknessText by remember(wall.id, wall.thicknessMm) { mutableStateOf(formatMillimeters(wall.thicknessMm)) }
-    var heightText by remember(wall.id, wall.heightMm) { mutableStateOf(formatMillimeters(wall.heightMm)) }
+    val thicknessSource = state.document.parameterProvenance().firstOrNull {
+        it.elementId == wall.id.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
+    }?.sourceDecimal
+    val heightSource = state.document.parameterProvenance().firstOrNull {
+        it.elementId == wall.id.value && it.parameterId == BimNumericParameterIds.WALL_HEIGHT
+    }?.sourceDecimal
+    var thicknessText by remember(wall.id, wall.thicknessMm, thicknessSource) {
+        mutableStateOf(thicknessSource ?: formatMillimeters(wall.thicknessMm))
+    }
+    var heightText by remember(wall.id, wall.heightMm, heightSource) {
+        mutableStateOf(heightSource ?: formatMillimeters(wall.heightMm))
+    }
 
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -481,7 +492,7 @@ private fun WallPropertiesPanel(
                         // actualiza externamente los valores controlados de los TextField.
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
-                        viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue)
+                        viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue, thicknessText, heightText)
                     } else {
                         viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
                     }
