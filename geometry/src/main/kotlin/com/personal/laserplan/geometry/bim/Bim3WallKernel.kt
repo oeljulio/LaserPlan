@@ -22,7 +22,7 @@ data class Bim3WallCell(
 data class Bim3WallBand(
     val interval: Bim3ZBand,
     val cells: List<Bim3WallCell>,
-    val volumeMm3: Double
+    val partitionedMeasureMm3: Double
 )
 
 /** Diagnóstico de una limitación semántica que impide una cantidad completa. */
@@ -61,7 +61,7 @@ object Bim3WallKernel {
         if (walls.isEmpty()) {
             return Bim3WallKernelResult(
                 document.id, document.revision, ALGORITHM_VERSION,
-                emptyList(), emptyList(), 0.0, true
+                emptyList(), emptyList(), 0.0, false
             )
         }
 

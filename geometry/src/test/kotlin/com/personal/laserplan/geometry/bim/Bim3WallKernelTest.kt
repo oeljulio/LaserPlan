@@ -24,7 +24,7 @@ class Bim3WallKernelTest {
     }
 
     @Test
-    fun isolatedWallProducesOneClosedHeightBandAndExactVolume() {
+    fun isolatedWallProducesOneVerticalBandAndPartitionMeasure() {
         val (document, _) = wallDocument()
         val result = Bim3WallKernel.derive(document)
 
