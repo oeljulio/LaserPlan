@@ -2035,7 +2035,7 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - Lectura v1 permanece disponible y no modifica archivos. Guardar un documento v1 exige ejecutar primero la migración explícita.
 - La migración conserva IDs y Double históricos, asigna `MIGRATED_UNKNOWN` sin inferir decimal/resolución/exactitud y conserva el original como backup atómico.
 - Las modificaciones de un parámetro invalidan su procedencia en la misma transacción; Undo/Redo debe restaurarla coherentemente.
-- La aceptación depende de GitHub Actions sobre el SHA exacto. No se requiere OpenCode para compilar ni probar. No se utiliza Nemotron.
+- La aceptación depende de GitHub Actions sobre el SHA exacto. No se requiere OpenCode para compilar ni probar.
 - No se ha iniciado todavía el kernel geométrico BIM-3 ni se han añadido módulos/dependencias.
 
 
