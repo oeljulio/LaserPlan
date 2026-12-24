@@ -40,7 +40,7 @@ data class Bim3WallKernelResult(
     val bands: List<Bim3WallBand>,
     val diagnostics: List<Bim3KernelDiagnostic>,
     /** Medida intermedia de partición; no es una cantidad BIM publicable. */
-    val partitionedVolumeCandidateMm3: Double,
+    val partitionedMeasureMm3: Double,
     /** Siempre false hasta validar cuerpos/superficies cerrados y su conectividad. */
     val isValidForQuantities: Boolean
 )
@@ -97,6 +97,7 @@ object Bim3WallKernel {
 
         val levels = criticalZ.toList()
         val bands = ArrayList<Bim3WallBand>()
+        val diagnosedOcclusions = LinkedHashSet<Pair<BimOpeningId, BimWallId>>()
         for (index in 0 until levels.lastIndex) {
             val low = levels[index]
             val high = levels[index + 1]
@@ -106,13 +107,6 @@ object Bim3WallKernel {
                 val top = base + wall.heightMm
                 if (base > low || top < high) return@mapNotNull null
 
-                val start = document.node(wall.startNodeId)!!.position
-                val end = document.node(wall.endNodeId)!!.position
-                val length = start.distanceTo(end)
-                val ux = (end.xMm - start.xMm) / length
-                val uy = (end.yMm - start.yMm) / length
-                val nx = -uy * wall.thicknessMm / 2.0
-                val ny = ux * wall.thicknessMm / 2.0
                 val cutouts = openingsByWall[wall.id].orEmpty().mapNotNull { opening ->
                     val sill = opening.sillHeightMm as? BimSillHeight.Defined ?: return@mapNotNull null
                     val openingBottom = base + sill.valueMm
@@ -120,20 +114,37 @@ object Bim3WallKernel {
                     // Las fronteras de cada hueco están incluidas en criticalZ:
                     // solo se corta una banda completamente contenida en el hueco.
                     if (openingBottom > low || openingTop < high) return@mapNotNull null
-                    val x0 = start.xMm + ux * opening.offsetFromStartMm
-                    val y0 = start.yMm + uy * opening.offsetFromStartMm
-                    val x1 = start.xMm + ux * (opening.offsetFromStartMm + opening.widthMm)
-                    val y1 = start.yMm + uy * (opening.offsetFromStartMm + opening.widthMm)
-                    listOf(
-                        BimPoint2(x0 + nx, y0 + ny),
-                        BimPoint2(x1 + nx, y1 + ny),
-                        BimPoint2(x1 - nx, y1 - ny),
-                        BimPoint2(x0 - nx, y0 - ny)
-                    )
+                    openingFootprint(document, wall, opening)
                 }
                 BimJtsWallProfile(wall.id, document.wallFootprint(wall.id), cutouts)
             }
             if (profiles.isEmpty()) continue
+
+            // Un hueco solo recorta su anfitrión. Si otro muro ocupa materialmente
+            // esa región en la misma banda Z, se conserva y se diagnostica la oclusión.
+            for (host in walls) {
+                val hostBase = document.wallBaseZMm(host.id)
+                for (opening in openingsByWall[host.id].orEmpty()) {
+                    val sill = opening.sillHeightMm as? BimSillHeight.Defined ?: continue
+                    val openingBottom = hostBase + sill.valueMm
+                    val openingTop = openingBottom + opening.heightMm
+                    if (openingBottom > low || openingTop < high) continue
+                    val cutout = openingFootprint(document, host, opening)
+                    for (otherProfile in profiles) {
+                        if (otherProfile.wallId == host.id) continue
+                        val key = opening.id to otherProfile.wallId
+                        if (key in diagnosedOcclusions) continue
+                        if (BimPlanarOverlayAdapter.hasPositiveAreaIntersection(cutout, otherProfile)) {
+                            diagnosedOcclusions += key
+                            diagnostics += Bim3KernelDiagnostic(
+                                "OPENING_OCCLUDED",
+                                listOf(opening.id.value, host.id.value, otherProfile.wallId.value),
+                                "Otro muro conserva geometría dentro del hueco; el hueco no lo recorta."
+                            )
+                        }
+                    }
+                }
+            }
 
             val regions = BimPlanarOverlayAdapter.partition(profiles)
             val cells = regions.map { region ->
@@ -160,6 +171,31 @@ object Bim3WallKernel {
             diagnostics.toList(),
             totalVolume,
             false
+        )
+    }
+
+    /** Rectángulo local del hueco, extruido a través del espesor del anfitrión. */
+    private fun openingFootprint(
+        document: BimDocument,
+        wall: BimWall,
+        opening: BimOpening
+    ): List<BimPoint2> {
+        val start = document.node(wall.startNodeId)!!.position
+        val end = document.node(wall.endNodeId)!!.position
+        val length = start.distanceTo(end)
+        val ux = (end.xMm - start.xMm) / length
+        val uy = (end.yMm - start.yMm) / length
+        val nx = -uy * wall.thicknessMm / 2.0
+        val ny = ux * wall.thicknessMm / 2.0
+        val x0 = start.xMm + ux * opening.offsetFromStartMm
+        val y0 = start.yMm + uy * opening.offsetFromStartMm
+        val x1 = start.xMm + ux * (opening.offsetFromStartMm + opening.widthMm)
+        val y1 = start.yMm + uy * (opening.offsetFromStartMm + opening.widthMm)
+        return listOf(
+            BimPoint2(x0 + nx, y0 + ny),
+            BimPoint2(x1 + nx, y1 + ny),
+            BimPoint2(x1 - nx, y1 - ny),
+            BimPoint2(x0 - nx, y0 - ny)
         )
     }
 }
