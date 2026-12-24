@@ -49,11 +49,11 @@ internal data class BimJtsRegion(
 /** Operaciones planas que consume el kernel; permite probar fallos deterministas sin estado global. */
 internal interface Bim3PlanarOverlayOperations {
     fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion>
-    override fun intersectionArea(
+    fun intersectionArea(
         firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
         secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
     ): Double
-    override fun hasPositiveLengthBoundaryIntersection(
+    fun hasPositiveLengthBoundaryIntersection(
         firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
         secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
     ): Boolean
@@ -222,7 +222,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     }
 
     /** Área exacta de intersección XY entre dos celdas, conservando anillos interiores. */
-    fun intersectionArea(
+    override fun intersectionArea(
         firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
         secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
     ): Double {
@@ -234,7 +234,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     }
 
     /** Contacto por longitud positiva entre fronteras; puntos aislados no conectan. */
-    fun hasPositiveLengthBoundaryIntersection(
+    override fun hasPositiveLengthBoundaryIntersection(
         firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
         secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
     ): Boolean {
