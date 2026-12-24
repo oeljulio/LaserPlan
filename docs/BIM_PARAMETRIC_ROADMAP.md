@@ -1,12 +1,24 @@
 # Plan de cierre técnico paramétrico y puertas de entrada a BIM-3
 
-**Estado:** plan de ejecución BIM-3. BIM-0, BIM-1, BIM-2 y BIM-2.1 permanecen cerradas y no se modifican D1–D11.
+**Estado:** plan de ejecución BIM-3 y continuidad paramétrica. El principio de tipos/instancias y clasificación de parámetros fue aprobado el 2026-12-24. BIM-0, BIM-1, BIM-2 y BIM-2.1 permanecen cerradas y no se modifican D1–D11.
 
 ## 1. Objetivo
 
 Llegar a una base técnica verificable en la que los objetos BIM nativos sean paramétricos por diseño, la persistencia conserve su estado semántico y BIM-3 derive geometría constructiva sobre esa base. Evitar crear un framework genérico sin necesidad ni reabrir fases cerradas.
 
-## 2. Entregables previos
+## 2. Principio paramétrico aprobado (2026-12-24)
+
+Los objetos paramétricos separan definición/tipo e instancia. En elementos constructivos, el tipo define la configuración compartida (composición, materiales, espesores y comportamiento); la instancia define colocación, relaciones y parámetros particulares permitidos. Los parámetros se clasifican como de tipo, de instancia, derivados, heredados, restringidos o sobrescribibles bajo autorización expresa del tipo.
+
+El espesor total de una composición multicapa es derivado de sus capas; no existe un segundo valor libre que pueda contradecirlas. Los materiales son definiciones tipadas reutilizables y sus propiedades físicas se heredan mediante referencias, sin duplicarlas en las capas.
+
+Editar un tipo muestra las instancias afectadas, permite revisar el impacto y confirma una única transacción BIM. Duplicar tipo y cambiar tipo de instancia son operaciones explícitas. Si la validación o regeneración falla, se descarta íntegramente el candidato y no se publica ningún cambio parcial.
+
+El inspector contextual distingue propiedades de instancia y de tipo, identifica el origen/rol de cada parámetro y solo presenta controles de edición autorizados por su definición.
+
+Esta decisión establece el principio, no aprueba todavía catálogo físico/normativo, esquema de persistencia, DSL, solver, editor visual ni implementación. D7 continúa separado: las categorías nativas no se convierten en familias personalizadas por obligación.
+
+## 3. Entregables previos
 
 ### P0 — Contrato paramétrico nativo
 Documentos:
