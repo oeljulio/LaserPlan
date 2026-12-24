@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.Bim3ProvenancePredicates
 import org.locationtech.jts.algorithm.RobustLineIntersector
 import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
 import org.locationtech.jts.geom.Coordinate
