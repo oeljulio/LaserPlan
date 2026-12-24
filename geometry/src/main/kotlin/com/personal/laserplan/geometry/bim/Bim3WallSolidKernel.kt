@@ -4,11 +4,14 @@ import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
 import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
 import com.personal.laserplan.geometry.jts.BimJtsRegion
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
+import java.math.BigDecimal
 
 /** Vértice 3D del resultado derivado; las coordenadas permanecen en milímetros. */
 data class Bim3Point3(val xMm: Double, val yMm: Double, val zMm: Double) {
     init { require(xMm.isFinite() && yMm.isFinite() && zMm.isFinite()) }
 }
+
+enum class Bim3VolumeOrientation { NOT_CHECKED, OUTWARD, INWARD, DEGENERATE }
 
 enum class Bim3SolidFaceKind {
     BOTTOM_CAP,
@@ -37,7 +40,9 @@ data class Bim3WallSolidBody(
     val hasClosedOrientedEdgeIncidence: Boolean,
     /** Cada enlace local de vértice forma un único ciclo. */
     val hasSingleCycleVertexLinks: Boolean,
-    /** Permanece false hasta validar también autointersecciones y orientación volumétrica. */
+    /** Orientación global según el volumen firmado de la frontera. */
+    val volumeOrientation: Bim3VolumeOrientation,
+    /** Permanece false hasta validar también autointersecciones. */
     val isClosedManifold: Boolean,
     val quality: Bim3DerivationQuality
 )
@@ -82,7 +87,7 @@ object Bim3WallSolidKernel {
 
             if (sourceQuality != Bim3DerivationQuality.VALID) {
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, false, sourceQuality
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, Bim3VolumeOrientation.NOT_CHECKED, false, sourceQuality
                 )
                 continue
             }
@@ -165,7 +170,9 @@ object Bim3WallSolidKernel {
                 // contiene dos bordes colineales más cortos (T-junction).
                 val conformingFaces = conformFaceEdges(faces)
                 val manifold = validateManifold(conformingFaces)
-                val bodyQuality = if (manifold.closed && manifold.vertexLinksClosed) {
+                val volumeOrientation = if (manifold.closed && manifold.vertexLinksClosed) validateVolumeOrientation(conformingFaces)
+                    else Bim3VolumeOrientation.NOT_CHECKED
+                val bodyQuality = if (manifold.closed && manifold.vertexLinksClosed && volumeOrientation == Bim3VolumeOrientation.OUTWARD) {
                     Bim3DerivationQuality.DEGRADED
                 } else {
                     Bim3DerivationQuality.INVALID
@@ -182,6 +189,14 @@ object Bim3WallSolidKernel {
                         wallIds.map { it.value },
                         "Al menos un vértice tiene un enlace local que no forma un único ciclo."
                     )
+                } else if (volumeOrientation != Bim3VolumeOrientation.OUTWARD) {
+                    val code = when (volumeOrientation) {
+                        Bim3VolumeOrientation.INWARD -> "SOLID_VOLUME_ORIENTATION_INVERTED"
+                        Bim3VolumeOrientation.DEGENERATE -> "SOLID_VOLUME_DEGENERATE"
+                        else -> "SOLID_VOLUME_ORIENTATION_UNCHECKED"
+                    }
+                    diagnostics += Bim3KernelDiagnostic(code, wallIds.map { it.value },
+                        "La frontera del grupo $groupId no demuestra una orientación volumétrica exterior positiva.")
                 } else {
                     diagnostics += Bim3KernelDiagnostic(
                         "SOLID_MANIFOLD_VALIDATION_INCOMPLETE",
@@ -191,7 +206,7 @@ object Bim3WallSolidKernel {
                 }
                 bodies += Bim3WallSolidBody(
                     groupId, componentIndex, wallIds, conformingFaces,
-                    manifold.edgeCount, manifold.closed, manifold.vertexLinksClosed, false, bodyQuality
+                    manifold.edgeCount, manifold.closed, manifold.vertexLinksClosed, volumeOrientation, false, bodyQuality
                 )
             } catch (failure: Bim3OverlayFailure) {
                 diagnostics += Bim3KernelDiagnostic(
@@ -200,7 +215,7 @@ object Bim3WallSolidKernel {
                     "Falló una operación planar necesaria para cerrar la frontera del cuerpo $groupId."
                 )
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, false,
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, Bim3VolumeOrientation.NOT_CHECKED, false,
                     Bim3DerivationQuality.INVALID
                 )
             }
@@ -309,6 +324,55 @@ object Bim3WallSolidKernel {
         }
         val vertexLinksClosed = closed && validateVertexLinks(faces)
         return ManifoldCheck(closed, edgeUses.size, vertexLinksClosed)
+    }
+
+
+    /**
+     * El signo del volumen orientado se calcula con determinantes triangulares
+     * algebraicos. BigDecimal.valueOf evita que la cancelación binaria altere
+     * el signo de las coordenadas Double almacenadas. Los huecos ya vienen
+     * orientados en sentido opuesto al contorno exterior.
+     */
+    internal fun validateVolumeOrientation(faces: List<Bim3SolidFace>): Bim3VolumeOrientation {
+        val origin = faces.asSequence()
+            .flatMap { face -> (listOf(face.outerLoop) + face.innerLoops).asSequence().flatten() }
+            .firstOrNull() ?: return Bim3VolumeOrientation.DEGENERATE
+
+        fun vector(point: Bim3Point3): Triple<BigDecimal, BigDecimal, BigDecimal> =
+            Triple(
+                BigDecimal.valueOf(point.xMm).subtract(BigDecimal.valueOf(origin.xMm)),
+                BigDecimal.valueOf(point.yMm).subtract(BigDecimal.valueOf(origin.yMm)),
+                BigDecimal.valueOf(point.zMm).subtract(BigDecimal.valueOf(origin.zMm))
+            )
+
+        fun determinant(
+            a: Triple<BigDecimal, BigDecimal, BigDecimal>,
+            b: Triple<BigDecimal, BigDecimal, BigDecimal>,
+            c: Triple<BigDecimal, BigDecimal, BigDecimal>
+        ): BigDecimal {
+            val x = b.second.multiply(c.third).subtract(b.third.multiply(c.second))
+            val y = b.third.multiply(c.first).subtract(b.first.multiply(c.third))
+            val z = b.first.multiply(c.second).subtract(b.second.multiply(c.first))
+            return a.first.multiply(x).add(a.second.multiply(y)).add(a.third.multiply(z))
+        }
+
+        var signedVolumeSix = BigDecimal.ZERO
+        for (face in faces) {
+            for (loop in listOf(face.outerLoop) + face.innerLoops) {
+                if (loop.size < 3) return Bim3VolumeOrientation.DEGENERATE
+                val anchor = vector(loop.first())
+                for (index in 1 until loop.lastIndex) {
+                    signedVolumeSix = signedVolumeSix.add(
+                        determinant(anchor, vector(loop[index]), vector(loop[index + 1]))
+                    )
+                }
+            }
+        }
+        return when (signedVolumeSix.signum()) {
+            1 -> Bim3VolumeOrientation.OUTWARD
+            -1 -> Bim3VolumeOrientation.INWARD
+            else -> Bim3VolumeOrientation.DEGENERATE
+        }
     }
 
     /**

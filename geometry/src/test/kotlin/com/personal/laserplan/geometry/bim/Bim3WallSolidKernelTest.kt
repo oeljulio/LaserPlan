@@ -30,6 +30,7 @@ class Bim3WallSolidKernelTest {
         val body = solids.bodies.single()
         assertTrue(body.hasClosedOrientedEdgeIncidence)
         assertTrue(body.hasSingleCycleVertexLinks)
+        assertEquals(Bim3VolumeOrientation.OUTWARD, body.volumeOrientation)
         assertFalse(body.isClosedManifold)
         assertEquals(Bim3DerivationQuality.DEGRADED, body.quality)
         assertEquals(6, body.faces.size)
@@ -129,6 +130,31 @@ class Bim3WallSolidKernelTest {
         // Cada tetraedro es localmente válido, pero compartir solo el vértice
         // produce dos ciclos desconectados en el enlace de ese vértice.
         assertFalse(Bim3WallSolidKernel.validateVertexLinks(firstShell + secondShell))
+    }
+
+
+    @Test
+    fun signedVolumeDetectsOutwardInwardAndDegenerateClosedShellOrientation() {
+        val o = Bim3Point3(0.0, 0.0, 0.0)
+        val a = Bim3Point3(1.0, 0.0, 0.0)
+        val b = Bim3Point3(0.0, 1.0, 0.0)
+        val c = Bim3Point3(0.0, 0.0, 1.0)
+        val inward = listOf(
+            listOf(o, a, b), listOf(o, c, a),
+            listOf(o, b, c), listOf(a, c, b)
+        )
+        fun faces(loops: List<List<Bim3Point3>>) = loops.map {
+            Bim3SolidFace(Bim3SolidFaceKind.VERTICAL_OUTER, it, emptyList())
+        }
+        assertEquals(Bim3VolumeOrientation.INWARD,
+            Bim3WallSolidKernel.validateVolumeOrientation(faces(inward)))
+        assertEquals(Bim3VolumeOrientation.OUTWARD,
+            Bim3WallSolidKernel.validateVolumeOrientation(faces(inward.map { it.reversed() })))
+
+        val p = Bim3Point3(1.0, 1.0, 0.0)
+        val flat = listOf(listOf(o, a, b), listOf(o, p, a), listOf(o, b, p), listOf(a, p, b))
+        assertEquals(Bim3VolumeOrientation.DEGENERATE,
+            Bim3WallSolidKernel.validateVolumeOrientation(faces(flat)))
     }
 
 }
