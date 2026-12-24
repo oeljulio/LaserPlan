@@ -95,13 +95,17 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             storageError = session.storageError,
             saveStatus = if (session.storageError != null) {
                 "Edición bloqueada"
+            } else if (session.migrationRequired) {
+                "Migración v1 requerida"
             } else when (session.loadSource) {
                 com.personal.laserplan.geometry.persistence.BimNativeLoadSource.MAIN -> "Documento cargado"
                 com.personal.laserplan.geometry.persistence.BimNativeLoadSource.BACKUP -> "Documento recuperado desde backup"
                 com.personal.laserplan.geometry.persistence.BimNativeLoadSource.EMPTY -> "Documento nuevo"
                 null -> "Edición bloqueada"
             },
-            message = session.loadWarning
+            message = if (session.migrationRequired) {
+                "Documento v1 en solo lectura. Confirma la migración a v2 para poder editar."
+            } else session.loadWarning
                 ?: session.storageError?.let {
                     "La carga está bloqueada. No se sobrescribirán los archivos existentes."
                 }
