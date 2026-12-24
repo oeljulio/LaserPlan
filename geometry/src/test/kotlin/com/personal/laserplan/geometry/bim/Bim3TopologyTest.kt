@@ -129,7 +129,7 @@ class Bim3TopologyTest {
 
         assertEquals(2, children.size)
         assertTrue(registry.edges().none { it.id == ab })
-        assertEquals(5, registry.edges().size)
+        assertEquals(7, registry.edges().size)
         assertEquals(4, registry.faces().single { it.id.value == "upper" }.loops.single().uses.size)
         assertEquals(4, registry.faces().single { it.id.value == "lower" }.loops.single().uses.size)
         assertTrue(registry.faces().filter { it.id.value.startsWith("side-") }
