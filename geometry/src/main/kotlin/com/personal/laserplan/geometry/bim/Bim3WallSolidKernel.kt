@@ -171,17 +171,24 @@ object Bim3WallSolidKernel {
                     }
                 }
 
-                // Asegura que las caras vecinas compartan la misma subdivisión de aristas.
-                // Sin esto, una cara puede tener un borde largo mientras la adyacente
-                // contiene dos bordes colineales más cortos (T-junction).
-                val conformingFaces = conformFaceEdges(faces)
-                val manifold = validateManifold(conformingFaces)
-                val volumeOrientation = if (manifold.closed && manifold.vertexLinksClosed) validateVolumeOrientation(conformingFaces)
+                // La identidad topológica se construye solo desde procedencia semántica
+                // conservada por el overlay. No se sueldan ni subdividen aristas por coordenadas.
+                val topology = buildTopology(
+                    faces, Bim3TopologyScope(source.documentId, source.sourceRevision, source.sourceAlgorithmVersion)
+                )
+                val manifold = ManifoldCheck(
+                    topology.registry.hasClosedOrientedEdgeIncidence(),
+                    topology.registry.edges().size,
+                    topology.registry.hasSingleCycleVertexLinks()
+                )
+                val volumeOrientation = if (manifold.closed && manifold.vertexLinksClosed) validateVolumeOrientation(faces)
                     else Bim3VolumeOrientation.NOT_CHECKED
                 val selfIntersections = if (
                     manifold.closed && manifold.vertexLinksClosed &&
                     volumeOrientation == Bim3VolumeOrientation.OUTWARD
-                ) Bim3SelfIntersectionValidator.hasSelfIntersections(conformingFaces) else false
+                ) Bim3SelfIntersectionValidator.hasSelfIntersections(
+                    faces, topology.vertexIdsByFace, topology.edgeIdsByFace
+                ) else false
                 val bodyQuality = if (
                     manifold.closed && manifold.vertexLinksClosed &&
                     volumeOrientation == Bim3VolumeOrientation.OUTWARD && !selfIntersections
@@ -220,7 +227,7 @@ object Bim3WallSolidKernel {
                     )
                 }
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, conformingFaces,
+                    groupId, componentIndex, wallIds, faces,
                     manifold.edgeCount, manifold.closed, manifold.vertexLinksClosed, volumeOrientation, false, bodyQuality
                 )
             } catch (failure: Bim3OverlayFailure) {
@@ -258,97 +265,112 @@ object Bim3WallSolidKernel {
         )
     }
 
-    /**
-     * Subdivide cada arista por todos los vértices 3D que yacen exactamente en ella.
-     * Elimina T-junctions de la B-rep antes de contar incidencias; no aproxima coordenadas.
-     */
-    private fun conformFaceEdges(faces: List<Bim3SolidFace>): List<Bim3SolidFace> {
-        val vertices = faces.flatMap { face ->
-            face.outerLoop + face.innerLoops.flatten()
-        }.distinct()
-
-        fun node(loop: List<Bim3Point3>): List<Bim3Point3> {
-            if (loop.size < 3) return loop
-            val result = ArrayList<Bim3Point3>()
-            for (index in loop.indices) {
-                val start = loop[index]
-                val end = loop[(index + 1) % loop.size]
-                result += start
-                val dx = end.xMm - start.xMm
-                val dy = end.yMm - start.yMm
-                val dz = end.zMm - start.zMm
-                val lengthSquared = dx * dx + dy * dy + dz * dz
-                if (lengthSquared == 0.0) continue
-                val splits = vertices.asSequence()
-                    .filter { it != start && it != end }
-                    .mapNotNull { candidate ->
-                        val px = candidate.xMm - start.xMm
-                        val py = candidate.yMm - start.yMm
-                        val pz = candidate.zMm - start.zMm
-                        val crossX = dy * pz - dz * py
-                        val crossY = dz * px - dx * pz
-                        val crossZ = dx * py - dy * px
-                        if (crossX != 0.0 || crossY != 0.0 || crossZ != 0.0) {
-                            null
-                        } else {
-                            val t = (px * dx + py * dy + pz * dz) / lengthSquared
-                            if (t > 0.0 && t < 1.0) t to candidate else null
-                        }
-                    }
-                    .sortedBy { it.first }
-                    .map { it.second }
-                    .toList()
-                result += splits
-            }
-            return result
-        }
-
-        return faces.map { face ->
-            face.copy(
-                outerLoop = node(face.outerLoop),
-                innerLoops = face.innerLoops.map(::node)
-            )
-        }
-    }
-
     private data class ManifoldCheck(
         val closed: Boolean,
         val edgeCount: Int,
         val vertexLinksClosed: Boolean
     )
 
-    private data class EdgeUse(val from: Bim3Point3, val to: Bim3Point3)
-    private data class EdgeKey(val first: Bim3Point3, val second: Bim3Point3)
+    private data class BuiltTopology(
+        val registry: Bim3TopologyRegistry,
+        val vertexIdsByFace: List<Map<Bim3Point3, Bim3VertexId>>,
+        val edgeIdsByFace: List<Map<Pair<Bim3VertexId, Bim3VertexId>, Bim3EdgeId>>
+    )
 
-    private fun validateManifold(faces: List<Bim3SolidFace>): ManifoldCheck {
-        val edgeUses = LinkedHashMap<EdgeKey, MutableList<EdgeUse>>()
-        val faceSignatures = HashSet<String>()
+    /** Construye la B-rep topológica a partir de procedencia planar explícita. */
+    private fun buildTopology(
+        faces: List<Bim3SolidFace>,
+        scope: Bim3TopologyScope
+    ): BuiltTopology {
+        val registry = Bim3TopologyRegistry(scope)
+        val vertexMaps = ArrayList<Map<Bim3Point3, Bim3VertexId>>()
+        val edgeMaps = ArrayList<Map<Pair<Bim3VertexId, Bim3VertexId>, Bim3EdgeId>>()
+        val faceIds = HashSet<Bim3FaceId>()
+
+        fun zKey(z: Double): String =
+            "z:${java.lang.Double.toHexString(if (z == 0.0) 0.0 else z)}"
+
+        fun canonicalPair(
+            first: Bim3VertexId,
+            second: Bim3VertexId
+        ): Pair<Bim3VertexId, Bim3VertexId> =
+            if (first.value <= second.value) first to second else second to first
+
         for (face in faces) {
-            val loops = listOf(face.outerLoop) + face.innerLoops
-            if (face.outerLoop.size < 3 || face.innerLoops.any { it.size < 3 }) {
-                return ManifoldCheck(false, edgeUses.size, false)
+            val pointMap = LinkedHashMap<Bim3Point3, Bim3VertexId>()
+            val edgeMap = LinkedHashMap<Pair<Bim3VertexId, Bim3VertexId>, Bim3EdgeId>()
+            val topologicalLoops = ArrayList<Bim3TopologicalLoop>()
+
+            val loops = listOf(
+                face.outerLoop to face.outerSegmentFeatureKeys
+            ) + face.innerLoops.mapIndexed { index, loop ->
+                loop to face.innerSegmentFeatureKeys.getOrNull(index).orEmpty()
             }
-            val signature = loops.map { loop ->
-                loop.indices.map { index ->
-                    edgeKey(loop[index], loop[(index + 1) % loop.size]).let { "${it.first}|${it.second}" }
-                }.sorted().joinToString(";")
-            }.sorted().joinToString("/")
-            if (!faceSignatures.add(signature)) return ManifoldCheck(false, edgeUses.size, false)
-            for (loop in loops) {
-                for (index in loop.indices) {
-                    val from = loop[index]
-                    val to = loop[(index + 1) % loop.size]
-                    if (from == to) return ManifoldCheck(false, edgeUses.size, false)
-                    val key = edgeKey(from, to)
-                    edgeUses.getOrPut(key) { ArrayList() } += EdgeUse(from, to)
+
+            for ((points, segmentFeatures) in loops) {
+                require(points.size >= 3 && segmentFeatures.size == points.size &&
+                    segmentFeatures.all { it.isNotEmpty() && it.all(String::isNotBlank) }) {
+                    "Una cara carece de procedencia completa para uno de sus bucles."
+                }
+                val vertexRecords = points.indices.map { index ->
+                    val incidentFeatures = (
+                        segmentFeatures[(index - 1 + points.size) % points.size] +
+                            segmentFeatures[index]
+                        ).distinct().sorted()
+                    val provenance = if (incidentFeatures.size >= 2) {
+                        Bim3VertexProvenance.PlanarJunction(incidentFeatures, zKey(points[index].zMm))
+                    } else {
+                        Bim3VertexProvenance.BandBoundary(
+                            incidentFeatures.single(), zKey(points[index].zMm)
+                        )
+                    }
+                    registry.registerVertex(provenance, points[index])
+                }
+
+                val uses = ArrayList<Bim3OrientedEdgeUse>()
+                for (index in points.indices) {
+                    val startId = vertexRecords[index].id
+                    val endId = vertexRecords[(index + 1) % points.size].id
+                    require(startId != endId) { "Una cara contiene una arista topológica degenerada." }
+                    val pair = canonicalPair(startId, endId)
+                    val boundaryKey = if (points[index].zMm == points[(index + 1) % points.size].zMm) {
+                        zKey(points[index].zMm)
+                    } else {
+                        val low = minOf(points[index].zMm, points[(index + 1) % points.size].zMm)
+                        val high = maxOf(points[index].zMm, points[(index + 1) % points.size].zMm)
+                        "z-span:${java.lang.Double.toHexString(low)}:${java.lang.Double.toHexString(high)}"
+                    }
+                    val provenance = Bim3EdgeProvenance.DerivedBoundary(
+                        segmentFeatures[index].distinct().sorted(),
+                        boundaryKey, pair.first.value, pair.second.value
+                    )
+                    val edge = registry.registerEdge(provenance, pair.first, pair.second)
+                    val previous = edgeMap.put(pair, edge.id)
+                    require(previous == null || previous == edge.id) {
+                        "Una cara contiene aristas topológicas duplicadas entre los mismos vértices."
+                    }
+                    uses += Bim3OrientedEdgeUse(edge.id, startId == pair.first)
+                }
+                topologicalLoops += Bim3TopologicalLoop(uses)
+
+                for (record in vertexRecords) {
+                    val previous = pointMap.put(record.point, record.id)
+                    require(previous == null || previous == record.id) {
+                        "Una misma cara contiene identidades topológicas distintas en una coordenada coincidente."
+                    }
                 }
             }
+
+            val edgeKey = topologicalLoops.joinToString("/") { loop ->
+                loop.uses.map { it.edgeId.value }.sorted().joinToString("") { "${it.length}:$it" }
+            }
+            val faceId = Bim3FaceId(scope.identity("face:${face.kind.name}:$edgeKey"))
+            require(faceIds.add(faceId)) { "La derivación contiene caras duplicadas con la misma identidad." }
+            registry.registerFace(Bim3TopologicalFace(faceId, face.kind, topologicalLoops))
+            vertexMaps += pointMap
+            edgeMaps += edgeMap
         }
-        val closed = edgeUses.values.all { uses ->
-            uses.size == 2 && uses[0].from == uses[1].to && uses[0].to == uses[1].from
-        }
-        val vertexLinksClosed = closed && validateVertexLinks(faces)
-        return ManifoldCheck(closed, edgeUses.size, vertexLinksClosed)
+        return BuiltTopology(registry, vertexMaps, edgeMaps)
     }
 
 
