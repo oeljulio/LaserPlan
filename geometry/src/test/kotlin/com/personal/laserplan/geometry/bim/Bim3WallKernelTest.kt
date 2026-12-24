@@ -107,12 +107,11 @@ class Bim3WallKernelTest {
         val nodes = listOf(
             BimNode(BimNodeId("a"), levelId, BimPoint2(0.0, 0.0)),
             BimNode(BimNodeId("b"), levelId, BimPoint2(1_000.0, 0.0)),
-            BimNode(BimNodeId("c"), levelId, BimPoint2(0.0, 150.0)),
-            BimNode(BimNodeId("d"), levelId, BimPoint2(1_000.0, 150.0))
+            BimNode(BimNodeId("c"), levelId, BimPoint2(2_000.0, 0.0))
         )
         val walls = listOf(
             BimWall(BimWallId("first"), nodes[0].id, nodes[1].id, levelId, 0.0, 150.0, 2_800.0),
-            BimWall(BimWallId("second"), nodes[2].id, nodes[3].id, levelId, 0.0, 150.0, 2_800.0)
+            BimWall(BimWallId("second"), nodes[1].id, nodes[2].id, levelId, 0.0, 150.0, 2_800.0)
         )
         val document = BimCommandProcessor.execute(
             source,
@@ -123,6 +122,37 @@ class Bim3WallKernelTest {
         assertEquals(2, result.bands.single().cells.size)
         assertEquals(1, result.connectedComponents.size)
         assertEquals(2, result.connectedComponents.single().cells.size)
+    }
+
+
+    @Test
+    fun disconnectedGroupsThatOverlapRemainSeparateAndAreDiagnosed() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("h-start"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("h-end"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("v-start"), levelId, BimPoint2(500.0, -500.0)),
+            BimNode(BimNodeId("v-end"), levelId, BimPoint2(500.0, 500.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("horizontal"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("vertical"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(2, result.bands.single().cells.size)
+        assertEquals(2, result.connectedComponents.size)
+        assertTrue(result.diagnostics.any {
+            it.code == "DISCONNECTED_GROUP_OVERLAP" &&
+                "horizontal" in it.elementIds && "vertical" in it.elementIds
+        })
+        assertFalse(result.isValidForQuantities)
     }
 
     @Test

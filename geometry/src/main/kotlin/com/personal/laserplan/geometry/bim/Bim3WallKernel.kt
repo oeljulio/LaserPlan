@@ -15,7 +15,9 @@ data class Bim3WallCell(
     val outerRing: List<BimPoint2>,
     val innerRings: List<List<BimPoint2>>,
     val contributingWallIds: List<BimWallId>,
-    val areaMm2: Double
+    val areaMm2: Double,
+    /** Grupo BIM derivado exclusivamente de nodos compartidos explícitos. */
+    val topologyGroupId: String
 )
 
 /** Referencia estable a una celda prismática dentro del resultado derivado. */
@@ -74,6 +76,7 @@ object Bim3WallKernel {
         }
 
         val openingsByWall = document.openings().groupBy { it.hostWallId }
+        val topologyGroupByWall = topologyGroups(walls)
         val criticalZ = sortedSetOf<Double>()
         for (wall in walls) {
             val base = document.wallBaseZMm(wall.id)
@@ -106,6 +109,7 @@ object Bim3WallKernel {
         val levels = criticalZ.toList()
         val bands = ArrayList<Bim3WallBand>()
         val diagnosedOcclusions = LinkedHashSet<Pair<BimOpeningId, BimWallId>>()
+        val diagnosedGroupOverlaps = LinkedHashSet<Triple<Int, String, String>>()
         for (index in 0 until levels.lastIndex) {
             val low = levels[index]
             val high = levels[index + 1]
@@ -154,15 +158,24 @@ object Bim3WallKernel {
                 }
             }
 
-            val regions = BimPlanarOverlayAdapter.partition(profiles)
-            val cells = regions.map { region ->
-                Bim3WallCell(
-                    region.outerRing,
-                    region.holes,
-                    region.contributingWallIds,
-                    region.areaMm2
-                )
-            }
+            // Cada grupo BIM se particiona por separado. La superposición entre
+            // grupos no crea una unión topológica ni una celda con propietarios mezclados.
+            val cells = profiles.groupBy { topologyGroupByWall.getValue(it.wallId) }
+                .toSortedMap()
+                .flatMap { (groupId, groupProfiles) ->
+                    BimPlanarOverlayAdapter.partition(groupProfiles).map { region ->
+                        Bim3WallCell(
+                            region.outerRing,
+                            region.holes,
+                            region.contributingWallIds,
+                            region.areaMm2,
+                            groupId
+                        )
+                    }
+                }
+            diagnoseDisconnectedGroupOverlaps(
+                bands.size, cells, diagnostics, diagnosedGroupOverlaps
+            )
             val bandVolume = cells.sumOf { it.areaMm2 } * (high - low)
             require(bandVolume.isFinite() && bandVolume >= 0.0) {
                 "Volumen no finito en banda [$low,$high)."
@@ -185,9 +198,74 @@ object Bim3WallKernel {
     }
 
     /**
-     * Agrupa prismas solo cuando comparten una cara de área positiva:
-     * frontera lineal dentro de una banda y solape XY entre bandas contiguas.
-     * Contactos puntuales o por arista no crean conectividad volumétrica.
+     * Los grupos topológicos se forman solo por referencias explícitas al mismo nodo.
+     * La coincidencia geométrica de perfiles nunca crea conectividad BIM.
+     */
+    private fun topologyGroups(walls: List<BimWall>): Map<BimWallId, String> {
+        val parent = IntArray(walls.size) { it }
+        fun root(value: Int): Int {
+            var current = value
+            while (parent[current] != current) {
+                parent[current] = parent[parent[current]]
+                current = parent[current]
+            }
+            return current
+        }
+        fun join(first: Int, second: Int) {
+            val a = root(first)
+            val b = root(second)
+            if (a != b) parent[maxOf(a, b)] = minOf(a, b)
+        }
+
+        val firstWallByNode = HashMap<BimNodeId, Int>()
+        for ((index, wall) in walls.withIndex()) {
+            for (nodeId in listOf(wall.startNodeId, wall.endNodeId)) {
+                val previous = firstWallByNode.putIfAbsent(nodeId, index)
+                if (previous != null) join(index, previous)
+            }
+        }
+        return walls.indices.groupBy(::root).values.flatMap { indices ->
+            val groupId = indices.map { walls[it].id.value }.minOrNull()!!
+            indices.map { walls[it].id to groupId }
+        }.toMap()
+    }
+
+    /** Informa solapes de área positiva entre grupos BIM que no comparten topología. */
+    private fun diagnoseDisconnectedGroupOverlaps(
+        bandIndex: Int,
+        cells: List<Bim3WallCell>,
+        diagnostics: MutableList<Bim3KernelDiagnostic>,
+        diagnosedPairs: MutableSet<Triple<Int, String, String>>
+    ) {
+        for (firstIndex in cells.indices) {
+            val first = cells[firstIndex]
+            for (secondIndex in firstIndex + 1 until cells.size) {
+                val second = cells[secondIndex]
+                if (first.topologyGroupId == second.topologyGroupId) continue
+                val groupIds = listOf(first.topologyGroupId, second.topologyGroupId).sorted()
+                val key = Triple(bandIndex, groupIds[0], groupIds[1])
+                if (key in diagnosedPairs) continue
+                val overlapArea = BimPlanarOverlayAdapter.intersectionArea(
+                    first.outerRing, first.innerRings,
+                    second.outerRing, second.innerRings
+                )
+                if (overlapArea > 0.0) {
+                    diagnosedPairs += key
+                    diagnostics += Bim3KernelDiagnostic(
+                        "DISCONNECTED_GROUP_OVERLAP",
+                        (first.contributingWallIds + second.contributingWallIds)
+                            .distinct().sortedBy { it.value }.map { it.value },
+                        "Dos grupos BIM sin conexión topológica comparten área física en la banda $bandIndex."
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Agrupa prismas solo dentro del mismo grupo topológico y cuando comparten
+     * una cara de área positiva: frontera lineal en una banda o solape XY entre
+     * bandas contiguas. Contactos puntuales no crean conectividad.
      */
     private fun findConnectedComponents(bands: List<Bim3WallBand>): List<Bim3WallConnectedComponent> {
         val refs = bands.flatMapIndexed { bandIndex, band ->
@@ -218,7 +296,9 @@ object Bim3WallKernel {
                 val secondRef = refs[secondIndex]
                 val secondBand = bands[secondRef.bandIndex]
                 val secondCell = secondBand.cells[secondRef.cellIndex]
-                val connected = when {
+                val connected = if (firstCell.topologyGroupId != secondCell.topologyGroupId) {
+                    false
+                } else when {
                     firstRef.bandIndex == secondRef.bandIndex ->
                         BimPlanarOverlayAdapter.hasPositiveLengthBoundaryIntersection(
                             firstCell.outerRing, firstCell.innerRings,
