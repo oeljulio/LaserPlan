@@ -589,21 +589,11 @@ object Bim3WallSolidKernel {
         return features
     }
 
-    private fun pointOnSegment(point: BimPoint2, start: BimPoint2, end: BimPoint2): Boolean {
-        val ax = BigDecimal.valueOf(start.xMm)
-        val ay = BigDecimal.valueOf(start.yMm)
-        val bx = BigDecimal.valueOf(end.xMm)
-        val by = BigDecimal.valueOf(end.yMm)
-        val px = BigDecimal.valueOf(point.xMm)
-        val py = BigDecimal.valueOf(point.yMm)
-        val dx = bx.subtract(ax)
-        val dy = by.subtract(ay)
-        val qx = px.subtract(ax)
-        val qy = py.subtract(ay)
-        if (dx.multiply(qy).subtract(dy.multiply(qx)).signum() != 0) return false
-        return px >= ax.min(bx) && px <= ax.max(bx) &&
-            py >= ay.min(by) && py <= ay.max(by)
-    }
+    /** Atribuye puntos derivados de noding con cota ULP; nunca crea identidad topologica. */
+    private fun pointOnSegment(point: BimPoint2, start: BimPoint2, end: BimPoint2): Boolean =
+        Bim3ProvenancePredicates.pointOnSourceSegment(
+            point.xMm, point.yMm, start.xMm, start.yMm, end.xMm, end.yMm
+        )
 
     private fun boundaryPoints(regions: List<BimJtsRegion>): List<BimPoint2> =
         regions.flatMap { region ->
