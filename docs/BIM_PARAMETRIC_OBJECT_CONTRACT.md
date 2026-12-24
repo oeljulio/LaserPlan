@@ -1,6 +1,6 @@
 # Contrato transversal de objetos BIM paramétricos
 
-**Estado:** especificación técnica propuesta, elaborada tras la auditoría paramétrica del 2026-12-23. Desarrolla el principio arquitectónico transversal y D1/D3/D7/D10/D11; no cambia su alcance aprobado ni autoriza implementación. Los contratos aquí descritos requieren revisión técnica antes de convertirse en especificación normativa de código.
+**Estado:** principio arquitectónico aprobado el 2026-12-24; contrato técnico en evolución. Los principios de separación entre tipo e instancia, clasificación de parámetros y coherencia transaccional son vinculantes. Las estructuras internas, interfaces, serialización, reglas concretas y secuencia de implementación siguen sujetas a diseño y pruebas.
 
 ## 1. Objetivo y reglas no negociables
 
@@ -32,24 +32,39 @@ Las clases tipadas actuales de BIM-1 son la base y se conservan. El contrato com
 
 ### 2.2 Definición, tipo e instancia
 
-Estos conceptos se usan cuando la categoría o el sistema D7 los necesite, pero no se fuerza a todos los objetos nativos a ser familias personalizadas:
-- **Definición:** esquema/plantilla versionada que describe parámetros y comportamiento permitido.
-- **Tipo:** conjunto reutilizable de valores iniciales o configuraciones de una definición.
-- **Instancia:** objeto colocado en un documento con ID propio, referencia a definición/tipo cuando corresponda y overrides de instancia autorizados.
-- **Objeto nativo sin familia:** puede tener parámetros y reglas tipadas incorporadas por categoría sin requerir una definición D7 editable por el usuario.
+La separación entre definición, tipo e instancia es un principio vinculante para los objetos paramétricos:
+- **Definición:** esquema versionado de una categoría u objeto que declara parámetros, reglas, relaciones, capacidades y comportamiento permitido.
+- **Tipo:** configuración técnica reutilizable de una definición. En elementos constructivos puede describir composición, materiales, espesores de capas, propiedades físicas y reglas constructivas.
+- **Instancia:** objeto BIM colocado en el documento, con identidad estable, referencia al tipo cuando corresponda y únicamente las propiedades particulares/overrides autorizados.
+- **Objeto nativo:** conserva su categoría y modelo tipado; puede usar tipos constructivos incorporados sin convertirse por ello en una familia D7.
+- **Componente D7:** definición personalizada declarativa, separada de las categorías nativas y sujeta a las capacidades D7 aprobadas. D7 no es el mecanismo obligatorio para modelar muros, huecos, espacios u otras categorías nativas.
 
-### 2.3 Parámetro
+La definición de tipo no duplica los campos autoritativos de la instancia ni convierte la geometría en identidad. Cada categoría declara qué propiedades pertenecen al tipo, cuáles a la instancia y qué excepciones se permiten.
+
+### 2.3 Parámetros y ámbito de edición
 
 Todo parámetro debe declarar como mínimo:
 - ID estable dentro de su definición/categoría y nombre visible traducible separado;
 - tipo de dato y, cuando proceda, dimensión/unidad;
 - ámbito: tipo o instancia;
-- rol: fuente editable, calculado/derivado o informativo de solo lectura;
+- rol: fuente editable, calculado/derivado, heredado o informativo de solo lectura;
+- política de edición: editable en tipo, editable en instancia, sobrescribible bajo regla explícita, restringido o no editable;
 - valor, valor por defecto y política de ausencia;
 - dominio/rango, precisión y validación;
+- origen de valor (definición, tipo, instancia, material, regla o cálculo) y comportamiento ante cambios;
 - visibilidad/agrupación de presentación, sin que la UI gobierne la semántica.
 
-Tipos iniciales a soportar conceptualmente: longitud, área, volumen, ángulo, entero, real, booleano, texto, enumeración, material/referencia tipada e identidad. Una referencia a otro objeto no se serializa como texto libre.
+Clasificación vinculante:
+- **De tipo:** define la configuración compartida, por ejemplo material y espesor de una capa. Se edita en el tipo, no directamente en una instancia.
+- **De instancia:** describe el elemento colocado, por ejemplo posición, orientación, nivel, desfase o dimensión particular permitida.
+- **Derivado:** se calcula desde otros parámetros/reglas; es de solo lectura y no acepta edición directa.
+- **Heredado:** procede de una referencia, como las propiedades físicas de un material asignado.
+- **Restringido:** su valor está condicionado por relaciones o reglas; cualquier cambio debe satisfacerlas o rechazarse con diagnóstico.
+- **Sobrescribible:** admite una excepción de instancia únicamente si la definición/tipo declara expresamente qué parámetro puede sobrescribirse y bajo qué límites.
+
+Un tipo constructivo multicapa calcula el espesor total como suma de los espesores de sus capas. No se mantiene un espesor total editable independiente que pueda contradecir la composición. Para obtener otra composición se edita el tipo o se crea/selecciona otro tipo; nunca se altera una instancia ignorando las reglas del tipo.
+
+Tipos de datos iniciales: longitud, área, volumen, ángulo, entero, real, booleano, texto, enumeración, material/referencia tipada e identidad. Una referencia a otro objeto no se serializa como texto libre.
 
 Los parámetros calculados no se persisten como valores autoritativos. Si se cachean, la caché debe poder descartarse y reconstruirse, con clave que incluya revisión de entradas y versiones de evaluador/regla.
 
@@ -176,3 +191,16 @@ La matriz de evidencia, recomendaciones de implementación y límites exactos D7
 ## Descomposición por categoría y evaluación incremental
 
 La matriz de campos fuente/derivados de Level, Node, Wall, Opening y Space, junto con el grafo reconstruible de dependencias y el ChangeSet objetivo, se concreta en `BIM_NATIVE_PARAMETER_MATRIX.md`. La frontera con D7 y las capacidades de hosting v1 se concreta en `BIM_D7_NATIVE_INTEGRATION.md`.
+
+
+## Decisión aprobada — tipos constructivos y propiedades de instancia (2026-12-24)
+
+Se aprueba como principio transversal que los objetos paramétricos separen definición/tipo e instancia. En elementos constructivos, el tipo puede contener materiales, composición de capas, espesores, propiedades físicas y reglas de comportamiento; la instancia conserva identidad, colocación, relaciones y solo los overrides expresamente permitidos.
+
+La definición de tipo no duplica los campos autoritativos de la instancia ni convierte la geometría en identidad. Cada categoría declara qué propiedades pertenecen al tipo, cuáles a la instancia y qué excepciones se permiten.
+
+El inspector contextual distingue ambos ámbitos y muestra el origen/estado de cada parámetro. La edición de un tipo debe identificar las instancias afectadas, permitir revisar el impacto y aplicarse como una única operación transaccional. Duplicar un tipo crea una variante independiente; cambiar el tipo de una instancia es una operación explícita.
+
+Los materiales son definiciones tipadas reutilizables con sus propiedades físicas propias. Las capas de una composición referencian materiales; no copian sus propiedades físicas. El espesor total de una composición multicapa es derivado de las capas y no puede contradecirlas.
+
+Esta decisión no aprueba todavía el catálogo de propiedades físicas, las normas de cálculo, el formato de almacenamiento de tipos/materiales, las fórmulas concretas, el editor visual ni su implementación. Deben especificarse y probarse antes de incorporarlos. No amplía D7 ni permite scripts ejecutables; el núcleo BIM mantiene el control exclusivo de operaciones y topología.
