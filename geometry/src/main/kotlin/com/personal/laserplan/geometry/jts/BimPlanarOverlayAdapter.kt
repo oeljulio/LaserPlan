@@ -207,6 +207,32 @@ internal object BimPlanarOverlayAdapter {
         return polygon.area
     }
 
+    /** Área exacta de intersección XY entre dos celdas, conservando anillos interiores. */
+    fun intersectionArea(
+        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+    ): Double {
+        val intersection = overlay(
+            polygon(firstOuter, firstHoles), polygon(secondOuter, secondHoles), OverlayNG.INTERSECTION
+        )
+        validatePolygonal(intersection)
+        return intersection.area
+    }
+
+    /** Contacto por longitud positiva entre fronteras; puntos aislados no conectan. */
+    fun hasPositiveLengthBoundaryIntersection(
+        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+    ): Boolean {
+        val first = polygon(firstOuter, firstHoles)
+        val second = polygon(secondOuter, secondHoles)
+        val shared = overlay(first.boundary, second.boundary, OverlayNG.INTERSECTION)
+        if (!shared.isValid || !IsValidOp(shared).isValid || !shared.length.isFinite()) {
+            throw IllegalArgumentException("JTS devolvió una frontera compartida inválida.")
+        }
+        return shared.length > 0.0
+    }
+
     /** Comprueba área positiva contra el perfil efectivo del muro, incluidos sus propios huecos. */
     fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean {
         val intersection = overlay(polygon(first), profileGeometry(second), OverlayNG.INTERSECTION)
@@ -225,14 +251,20 @@ internal object BimPlanarOverlayAdapter {
         return result
     }
 
-    private fun polygon(points: List<BimPoint2>): Polygon {
-        if (points.size < 3) throw IllegalArgumentException("Un contorno necesita al menos tres puntos.")
-        val coordinates = points.map { Coordinate(it.xMm, it.yMm) }.toMutableList()
-        coordinates += Coordinate(coordinates.first())
-        val ring = factory.createLinearRing(coordinates.toTypedArray())
-        val polygon = factory.createPolygon(ring)
-        validatePolygonal(polygon)
-        return polygon
+    private fun polygon(points: List<BimPoint2>): Polygon = polygon(points, emptyList())
+
+    private fun polygon(outer: List<BimPoint2>, holes: List<List<BimPoint2>>): Polygon {
+        fun linearRing(points: List<BimPoint2>): org.locationtech.jts.geom.LinearRing {
+            if (points.size < 3) throw IllegalArgumentException("Un anillo necesita al menos tres puntos.")
+            val coordinates = points.map { Coordinate(it.xMm, it.yMm) }.toMutableList()
+            coordinates += Coordinate(coordinates.first())
+            return factory.createLinearRing(coordinates.toTypedArray())
+        }
+        val shell = linearRing(outer)
+        val interiors = holes.map(::linearRing).toTypedArray()
+        val result = factory.createPolygon(shell, interiors)
+        validatePolygonal(result)
+        return result
     }
 
     private fun overlay(left: Geometry, right: Geometry, operation: Int): Geometry =
