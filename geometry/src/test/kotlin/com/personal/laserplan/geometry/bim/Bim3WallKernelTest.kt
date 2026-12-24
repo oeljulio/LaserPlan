@@ -514,7 +514,10 @@ class Bim3WallKernelTest {
         val result = Bim3WallKernel.derive(document)
         val cells = result.bands.single().cells
 
-        assertEquals(walls.map { it.id }.toSet(), cells.flatMap { it.contributingWallIds }.toSet())
+        assertEquals(
+            walls.map { it.id }.toSet(), cells.flatMap { it.contributingWallIds }.toSet(),
+            result.diagnostics.joinToString { "${it.code}: ${it.message}" }
+        )
         assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
         assertTrue(cells.all { it.areaMm2 > 0.0 && it.areaMm2.isFinite() })
         assertEquals(1, result.connectedComponents.size)
