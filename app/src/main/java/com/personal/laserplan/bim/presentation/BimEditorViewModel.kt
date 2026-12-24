@@ -301,27 +301,30 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         lengthMm: Double,
         thicknessMm: Double,
         heightMm: Double,
-        thicknessSourceDecimal: String,
-        heightSourceDecimal: String
+        thicknessSourceDecimal: String?,
+        heightSourceDecimal: String?
     ) {
         val selected = state.selectedWallId ?: return
         if (state.storageError != null || state.migrationRequired) return
         try {
-            val thicknessDecimal = thicknessSourceDecimal.trim().replace(',', '.')
-            val heightDecimal = heightSourceDecimal.trim().replace(',', '.')
-            val command = BimCommand.Batch(listOf(
+            val commands = mutableListOf<BimCommand>(
                 BimWallEditorCommands.updateProperties(
                     state.document, selected, lengthMm, thicknessMm, heightMm
-                ),
-                BimCommand.PutParameterProvenance(BimParameterProvenance(
+                )
+            )
+            thicknessSourceDecimal?.let { source ->
+                commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
                     selected.value, BimNumericParameterIds.WALL_THICKNESS,
-                    BimNumericOrigin.MANUAL, thicknessDecimal
-                )),
-                BimCommand.PutParameterProvenance(BimParameterProvenance(
-                    selected.value, BimNumericParameterIds.WALL_HEIGHT,
-                    BimNumericOrigin.MANUAL, heightDecimal
+                    BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
                 ))
-            ))
+            }
+            heightSourceDecimal?.let { source ->
+                commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
+                    selected.value, BimNumericParameterIds.WALL_HEIGHT,
+                    BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
+                ))
+            }
+            val command = BimCommand.Batch(commands)
             val result = session.dispatch(command)
             commitDocument(
                 result.document,
