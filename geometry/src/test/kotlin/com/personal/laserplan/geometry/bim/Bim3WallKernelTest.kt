@@ -453,4 +453,92 @@ class Bim3WallKernelTest {
         )
     }
 
+
+
+    @Test
+    fun windowBandsPreserveExactSymmetricDifferenceAtHorizontalInterfaces() {
+        val opening = BimOpening(
+            BimOpeningId("kernel-window"), BimWallId("kernel-wall"),
+            BimOpeningType.WINDOW, 1_000.0, 1_000.0,
+            BimSillHeight.Defined(900.0), 1_200.0
+        )
+        val (document, _) = wallDocument(opening)
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(
+            listOf(
+                Bim3ZBand(0.0, 900.0),
+                Bim3ZBand(900.0, 2_100.0),
+                Bim3ZBand(2_100.0, 2_800.0)
+            ),
+            result.bands.map { it.interval }
+        )
+        val lower = result.bands[0].cells.single()
+        val middle = result.bands[1].cells.single()
+        val upper = result.bands[2].cells.single()
+        assertEquals(600_000.0, lower.areaMm2)
+        assertEquals(450_000.0, middle.areaMm2)
+        assertEquals(600_000.0, upper.areaMm2)
+
+        val lowerMiddleIntersection = BimPlanarOverlayAdapter.intersectionArea(
+            lower.outerRing, lower.innerRings, middle.outerRing, middle.innerRings
+        )
+        val middleUpperIntersection = BimPlanarOverlayAdapter.intersectionArea(
+            middle.outerRing, middle.innerRings, upper.outerRing, upper.innerRings
+        )
+        assertEquals(450_000.0, lowerMiddleIntersection)
+        assertEquals(450_000.0, middleUpperIntersection)
+
+        // |P △ Q| = |P| + |Q| - 2|P ∩ Q|: el vacío del hueco
+        // permanece como escalón expuesto, sin crear una interfaz interna.
+        assertEquals(
+            150_000.0,
+            lower.areaMm2 + middle.areaMm2 - 2.0 * lowerMiddleIntersection
+        )
+        assertEquals(
+            150_000.0,
+            upper.areaMm2 + middle.areaMm2 - 2.0 * middleUpperIntersection
+        )
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(3, result.connectedComponents.single().cells.size)
+        assertFalse(result.isValidForQuantities)
+    }
+
+    @Test
+    fun distinctNearbyZBoundariesAreNeverMergedByTolerance() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("near-z-a"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("near-z-b"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("near-z-c"), levelId, BimPoint2(2_000.0, 0.0)),
+            BimNode(BimNodeId("near-z-d"), levelId, BimPoint2(3_000.0, 0.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("near-z-first"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 100.0),
+            BimWall(BimWallId("near-z-second"), nodes[2].id, nodes[3].id, levelId, 0.00005, 100.0, 100.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(
+            listOf(
+                Bim3ZBand(0.0, 0.00005),
+                Bim3ZBand(0.00005, 100.0),
+                Bim3ZBand(100.0, 100.00005)
+            ),
+            result.bands.map { it.interval }
+        )
+        assertEquals(1, result.bands[0].cells.size)
+        assertEquals(2, result.bands[1].cells.size)
+        assertEquals(1, result.bands[2].cells.size)
+        assertEquals(0.00005, result.bands[0].interval.topMm - result.bands[0].interval.bottomMm)
+        assertEquals(0.00005, result.bands[2].interval.topMm - result.bands[2].interval.bottomMm)
+        assertFalse(result.isValidForQuantities)
+    }
+
 }
