@@ -459,11 +459,13 @@ private fun WallPropertiesPanel(
     val heightSource = state.document.parameterProvenance().firstOrNull {
         it.elementId == wall.id.value && it.parameterId == BimNumericParameterIds.WALL_HEIGHT
     }?.sourceDecimal
+    val initialThicknessText = thicknessSource ?: formatMillimeters(wall.thicknessMm)
+    val initialHeightText = heightSource ?: formatMillimeters(wall.heightMm)
     var thicknessText by remember(wall.id, wall.thicknessMm, thicknessSource) {
-        mutableStateOf(thicknessSource ?: formatMillimeters(wall.thicknessMm))
+        mutableStateOf(initialThicknessText)
     }
     var heightText by remember(wall.id, wall.heightMm, heightSource) {
-        mutableStateOf(heightSource ?: formatMillimeters(wall.heightMm))
+        mutableStateOf(initialHeightText)
     }
 
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
@@ -510,7 +512,7 @@ private fun WallPropertiesPanel(
                         // actualiza externamente los valores controlados de los TextField.
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
-                        viewModel.updateSelectedWall(lengthValue, thicknessValue, heightValue, thicknessText, heightText)
+                        viewModel.updateSelectedWall(\n                            lengthValue, thicknessValue, heightValue,\n                            thicknessText.takeIf { it != initialThicknessText },\n                            heightText.takeIf { it != initialHeightText }\n                        )
                     } else {
                         viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
                     }
