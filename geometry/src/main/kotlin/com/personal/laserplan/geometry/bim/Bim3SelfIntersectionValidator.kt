@@ -219,12 +219,6 @@ internal object Bim3SelfIntersectionValidator {
     ): Boolean {
         val dropAxis = listOf(normal.x.abs(), normal.y.abs(), normal.z.abs())
             .withIndex().maxBy { it.value }.index
-        fun polygon(triangle: Triangle) = geometryFactory.createPolygon(
-            (triangle.points + triangle.a).map { point ->
-                val p = project(point, dropAxis)
-                Coordinate(p.x, p.y)
-            }.toTypedArray()
-        )
         fun point(point: Bim3Point3): V2 {
             val projected = project(point, dropAxis)
             return V2(BigDecimal.valueOf(projected.x), BigDecimal.valueOf(projected.y))
