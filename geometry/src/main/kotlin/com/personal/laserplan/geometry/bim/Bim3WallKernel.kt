@@ -169,7 +169,7 @@ object Bim3WallKernel {
                     if (openingBottom > low || openingTop < high) return@mapNotNull null
                     openingFootprint(document, wall, opening)
                 }
-                BimJtsWallProfile(wall.id, document.wallFootprint(wall.id), cutouts)
+                BimJtsWallProfile(wall.id, document.wallFootprint(wall.id), cutouts, trackProvenance = true)
             }
             if (profiles.isEmpty()) continue
 
