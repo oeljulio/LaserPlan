@@ -30,7 +30,7 @@ GitHub Actions #292, run `51599956375`, validó exactamente el HEAD `299b45e9bc7
 - JDK 17, Android SDK, Gradle, tests, lint, `assembleDebug` y publicación de informes/APK: todos los pasos SUCCESS.
 - Artefactos: informes ID `17772934004`; APK ID `17773018678`.
 
-La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. **Hallazgo adicional de auditoría:** la B-rep actual identifica vértices/aristas por igualdad de coordenadas y `conformFaceEdges` subdivide con puntos colineales globales. Por ello, no distingue una característica topológica compartida de una coincidencia geométrica sin conectividad explícita. Las pruebas actuales no certifican manifold topológico; el contrato propuesto para resolverlo está pendiente de aprobación en `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. JTS se usa para la triangulación restringida; los predicados coplanares y 3D usan `BigDecimal.valueOf(Double)`, es decir, operaciones exactas sobre la representación decimal canónica de cada `Double` almacenado, no una garantía de precisión real infinita ni de exactitud respecto a datos anteriores al redondeo binario. La triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución compara pares de triángulos con filtros AABB y todavía no incorpora índice espacial. Los tests cubren casos concretos, no todas las degeneraciones, escalas ni configuraciones topológicas.
+La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. **Hallazgo adicional de auditoría:** la B-rep productiva candidata todavía identifica vértices/aristas por igualdad de coordenadas y `conformFaceEdges` subdivide con puntos colineales globales. Por ello, no distingue una característica topológica compartida de una coincidencia geométrica sin conectividad explícita. Las pruebas históricas no certifican manifold topológico. El usuario aprobó el contrato vinculante de identidad explícita el 2026-12-24; véase `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. JTS se usa para la triangulación restringida; los predicados coplanares y 3D usan `BigDecimal.valueOf(Double)`, es decir, operaciones exactas sobre la representación decimal canónica de cada `Double` almacenado, no una garantía de precisión real infinita ni de exactitud respecto a datos anteriores al redondeo binario. La triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución compara pares de triángulos con filtros AABB y todavía no incorpora índice espacial. Los tests cubren casos concretos, no todas las degeneraciones, escalas ni configuraciones topológicas.
 
 ## Límites y prohibiciones vigentes
 
@@ -45,9 +45,28 @@ La validación de intersecciones es un primer filtro de aceptación, no una prue
 
 ## Siguiente trabajo
 
-1. Resolver identidad topológica explícita de vértices/aristas según `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`; no habilitar manifold ni cantidades antes de ello.
+1. Integrar el registro topológico explícito en el constructor B-rep y retirar los validadores basados en igualdad de coordenadas; no habilitar manifold ni cantidades antes de ello.
 2. Ampliar y endurecer la detección de intersecciones 3D con corpus adversarial independiente: coplanaridad, caras degeneradas, solapes parciales, contactos de arista/vértice, grandes offsets y escalas extremas; documentar sus límites demostrados.
 3. Añadir aceleración espacial determinista cuando el corpus y perfiles de rendimiento justifiquen un índice, sin cambiar los predicados geométricos.
 4. Validar consistencia de orientación por cara y demostrar que la orientación volumétrica sigue siendo fiable en cuerpos sin intersecciones.
 5. Resolver conectividad volumétrica y espacios, incluyendo cuerpos que se tocan por cara, arista o punto.
 6. Mantener prohibidas cantidades hasta que toda la cadena de validación geométrica y topológica sea demostrable.
+
+
+## Contrato de identidad topológica aprobado e implementación inicial
+
+El usuario aprobó el 2026-12-24 el contrato de `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. Es vinculante: identidad de vértices/aristas separada de coordenadas, IDs ligados a documento/revisión/algoritmo, procedencia semántica determinista, usos orientados, ausencia de soldadura por coordenadas y subdivisión explícita propagada a todas las caras incidentes.
+
+Se añadió la primera infraestructura JVM en `Bim3Topology.kt`:
+
+- IDs tipados `Bim3VertexId`, `Bim3EdgeId` y `Bim3FaceId`.
+- Ámbito de identidad ligado a `documentId`, revisión y versión de algoritmo.
+- Procedencia tipada de vértices/aristas sin coordenadas en sus claves.
+- Registro canónico que rechaza reutilizar un ID con otra posición/extremos, pero permite IDs distintos en una misma coordenada.
+- Caras con bucles de usos orientados; comprobación de cierre por IDs.
+- Subdivisión explícita de arista que actualiza todos los usos incidentes y conserva su orientación.
+- Comprobación de incidencia doble orientada por ID de arista y enlace de vértice como ciclo único por ID.
+
+Se añadieron pruebas adversariales en `Bim3TopologyTest.kt` para identidad/reutilización, coordenadas coincidentes no soldadas, aristas distintas con extremos iguales, arista compartida con usos opuestos, subdivisión propagada y dos shells que comparten solo un ID de vértice frente a shells con vértices coincidentes pero IDs distintos.
+
+**Límite de este incremento:** la infraestructura todavía no está conectada a `Bim3WallSolidKernel` ni a `Bim3SelfIntersectionValidator`. La B-rep productiva existente continúa usando coordenadas como identidad; por tanto, el hallazgo sigue abierto y no se certifica manifold. La integración del constructor con procedencia real de la geometría planar, la sustitución de los validadores y las pruebas CI exactas siguen pendientes. No habilitar cantidades, picking, snapping ni edición geométrica.
