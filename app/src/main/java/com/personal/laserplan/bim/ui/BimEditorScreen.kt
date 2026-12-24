@@ -126,7 +126,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             ) {
                 TextButton(
                     onClick = viewModel::saveNow,
-                    enabled = state.storageError == null,
+                    enabled = state.storageError == null && !state.migrationRequired,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text("Guardar") }
                 TextButton(
@@ -137,6 +137,24 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text("Ajustar") }
+            }
+            if (state.migrationRequired) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "Este documento usa el formato v1. Está protegido en solo lectura hasta migrarlo.",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = viewModel::migrateToV2,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Migrar documento a v2")
+                    }
+                }
             }
             Surface(
                 modifier = Modifier.fillMaxWidth(),
