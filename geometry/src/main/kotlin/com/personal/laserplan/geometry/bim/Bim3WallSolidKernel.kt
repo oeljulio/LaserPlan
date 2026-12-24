@@ -158,7 +158,11 @@ object Bim3WallSolidKernel {
                     }
                 }
 
-                val manifold = validateManifold(faces)
+                // Asegura que las caras vecinas compartan la misma subdivisión de aristas.
+                // Sin esto, una cara puede tener un borde largo mientras la adyacente
+                // contiene dos bordes colineales más cortos (T-junction).
+                val conformingFaces = conformFaceEdges(faces)
+                val manifold = validateManifold(conformingFaces)
                 val bodyQuality = if (manifold.closed) Bim3DerivationQuality.DEGRADED
                     else Bim3DerivationQuality.INVALID
                 if (!manifold.closed) {
@@ -175,7 +179,7 @@ object Bim3WallSolidKernel {
                     )
                 }
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, faces.toList(),
+                    groupId, componentIndex, wallIds, conformingFaces,
                     manifold.edgeCount, manifold.closed, false, bodyQuality
                 )
             } catch (failure: Bim3OverlayFailure) {
@@ -201,6 +205,59 @@ object Bim3WallSolidKernel {
             source.documentId, source.sourceRevision, source.algorithmVersion,
             bodies.toList(), diagnostics.toList(), quality
         )
+    }
+
+    /**
+     * Subdivide cada arista por todos los vértices 3D que yacen exactamente en ella.
+     * Elimina T-junctions de la B-rep antes de contar incidencias; no aproxima coordenadas.
+     */
+    private fun conformFaceEdges(faces: List<Bim3SolidFace>): List<Bim3SolidFace> {
+        val vertices = faces.flatMap { face ->
+            face.outerLoop + face.innerLoops.flatten()
+        }.distinct()
+
+        fun node(loop: List<Bim3Point3>): List<Bim3Point3> {
+            if (loop.size < 3) return loop
+            val result = ArrayList<Bim3Point3>()
+            for (index in loop.indices) {
+                val start = loop[index]
+                val end = loop[(index + 1) % loop.size]
+                result += start
+                val dx = end.xMm - start.xMm
+                val dy = end.yMm - start.yMm
+                val dz = end.zMm - start.zMm
+                val lengthSquared = dx * dx + dy * dy + dz * dz
+                if (lengthSquared == 0.0) continue
+                val splits = vertices.asSequence()
+                    .filter { it != start && it != end }
+                    .mapNotNull { candidate ->
+                        val px = candidate.xMm - start.xMm
+                        val py = candidate.yMm - start.yMm
+                        val pz = candidate.zMm - start.zMm
+                        val crossX = dy * pz - dz * py
+                        val crossY = dz * px - dx * pz
+                        val crossZ = dx * py - dy * px
+                        if (crossX != 0.0 || crossY != 0.0 || crossZ != 0.0) {
+                            null
+                        } else {
+                            val t = (px * dx + py * dy + pz * dz) / lengthSquared
+                            if (t > 0.0 && t < 1.0) t to candidate else null
+                        }
+                    }
+                    .sortedBy { it.first }
+                    .map { it.second }
+                    .toList()
+                result += splits
+            }
+            return result
+        }
+
+        return faces.map { face ->
+            face.copy(
+                outerLoop = node(face.outerLoop),
+                innerLoops = face.innerLoops.map(::node)
+            )
+        }
     }
 
     private data class ManifoldCheck(val closed: Boolean, val edgeCount: Int)
