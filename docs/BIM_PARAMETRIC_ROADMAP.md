@@ -1,12 +1,24 @@
 # Plan de cierre técnico paramétrico y puertas de entrada a BIM-3
 
-**Estado:** plan recomendado. No autoriza por sí mismo implementación. Mantiene BIM-0, BIM-1, BIM-2 y BIM-2.1 cerradas y no modifica D1–D11.
+**Estado:** plan de ejecución BIM-3 y continuidad paramétrica. El principio de tipos/instancias y clasificación de parámetros fue aprobado el 2026-12-24. BIM-0, BIM-1, BIM-2 y BIM-2.1 permanecen cerradas y no se modifican D1–D11.
 
 ## 1. Objetivo
 
 Llegar a una base técnica verificable en la que los objetos BIM nativos sean paramétricos por diseño, la persistencia conserve su estado semántico y BIM-3 derive geometría constructiva sobre esa base. Evitar crear un framework genérico sin necesidad ni reabrir fases cerradas.
 
-## 2. Entregables previos
+## 2. Principio paramétrico aprobado (2026-12-24)
+
+Los objetos paramétricos separan definición/tipo e instancia. En elementos constructivos, el tipo define la configuración compartida (composición, materiales, espesores y comportamiento); la instancia define colocación, relaciones y parámetros particulares permitidos. Los parámetros se clasifican como de tipo, de instancia, derivados, heredados, restringidos o sobrescribibles bajo autorización expresa del tipo.
+
+El espesor total de una composición multicapa es derivado de sus capas; no existe un segundo valor libre que pueda contradecirlas. Los materiales son definiciones tipadas reutilizables y sus propiedades físicas se heredan mediante referencias, sin duplicarlas en las capas.
+
+Editar un tipo muestra las instancias afectadas, permite revisar el impacto y confirma una única transacción BIM. Duplicar tipo y cambiar tipo de instancia son operaciones explícitas. Si la validación o regeneración falla, se descarta íntegramente el candidato y no se publica ningún cambio parcial.
+
+El inspector contextual distingue propiedades de instancia y de tipo, identifica el origen/rol de cada parámetro y solo presenta controles de edición autorizados por su definición.
+
+Esta decisión establece el principio, no aprueba todavía catálogo físico/normativo, esquema de persistencia, DSL, solver, editor visual ni implementación. D7 continúa separado: las categorías nativas no se convierten en familias personalizadas por obligación.
+
+## 3. Entregables previos
 
 ### P0 — Contrato paramétrico nativo
 Documentos:
@@ -74,7 +86,7 @@ Criterios de cierre:
 - seguridad y ciclo de vida coherentes con D7 aprobada;
 - límites numéricos pendientes no convertidos en valores definitivos.
 
-## 3. Pruebas de aceptación de arquitectura
+## 4. Pruebas de aceptación de arquitectura
 
 ### Modelo paramétrico
 - Lectura de parámetros fuente/derivados desde cada categoría sin reflexión.
@@ -115,7 +127,7 @@ Criterios de cierre:
 - No se añade módulo ni dependencia sin justificación técnica y licencia.
 - No se persiste geometría derivada como fuente de verdad.
 
-## 4. Secuencia de implementación propuesta, después de aprobación
+## 5. Secuencia de implementación propuesta, después de aprobación
 
 1. **BIM-3 — fundación nativa y kernel constructivo juntos:** evaluación específica de categoría, índice inverso, invalidación, ChangeSet ampliado y geometría de muros/huecos/espacios. Sin DSL universal ni solver.
 2. **P1 — persistencia nativa v2:** migración explícita v1→v2 y pruebas de procedencia numérica antes del kernel BIM-3.
@@ -125,7 +137,7 @@ Criterios de cierre:
 
 No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comienza por P1 de persistencia nativa v2, porque G0.1 exige metadatos de origen numérico; después consume el modelo tipado y deriva geometría sin persistir sólidos.
 
-## 5. Gobierno, verificación y publicación
+## 6. Gobierno, verificación y publicación
 
 - Primera revisión técnica por OpenCode sobre el repositorio y contratos.
 - Revisión especializada Nemotron si está disponible; no atribuirle revisión si no se ejecutó.
@@ -135,7 +147,7 @@ No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comi
 - Documentación de fase y `AGENTS.md`/`PROJECT_STATUS.md` deben mantenerse sincronizados.
 - Mantener la app offline y sin cuentas/servidores obligatorios.
 
-## 6. Puerta final de entrada a BIM-3
+## 7. Puerta final de entrada a BIM-3
 
 BIM-3 podrá iniciar código cuando:
 1. P0 y P2 estén revisados y sus decisiones críticas resueltas;
