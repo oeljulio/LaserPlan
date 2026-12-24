@@ -512,7 +512,11 @@ private fun WallPropertiesPanel(
                         // actualiza externamente los valores controlados de los TextField.
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
-                        viewModel.updateSelectedWall(\n                            lengthValue, thicknessValue, heightValue,\n                            thicknessText.takeIf { it != initialThicknessText },\n                            heightText.takeIf { it != initialHeightText }\n                        )
+                        viewModel.updateSelectedWall(
+                            lengthValue, thicknessValue, heightValue,
+                            thicknessText.takeIf { it != initialThicknessText },
+                            heightText.takeIf { it != initialHeightText }
+                        )
                     } else {
                         viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
                     }
