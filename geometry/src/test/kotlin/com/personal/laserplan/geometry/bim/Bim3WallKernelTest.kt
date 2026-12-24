@@ -479,6 +479,7 @@ class Bim3WallKernelTest {
 
         val result = Bim3WallKernel.derive(document)
         val cells = result.bands.single().cells
+        assertTrue(cells.isNotEmpty(), result.diagnostics.joinToString { "${it.code}: ${it.message}" })
 
         assertEquals(
             walls.map { it.id }.toSet(), cells.flatMap { it.contributingWallIds }.toSet(),
