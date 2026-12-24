@@ -1,13 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.geometry.bim.BimPoint2
-import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
-import com.personal.laserplan.geometry.persistence.JsonLexer
-import com.personal.laserplan.geometry.persistence.JsonParser
-import com.personal.laserplan.geometry.persistence.JsonWriter
-import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import org.junit.Assert.assertEquals
@@ -100,8 +94,7 @@ class BimEditorViewModelTest {
     @Test
     fun legacyV1IsReadOnlyUntilUserConfirmsMigration() {
         val directory = Files.createTempDirectory("laserplan-bim-v1-readonly")
-        val source = BimDocument.empty("Documento v1")
-        Files.writeString(directory.resolve("model.bim"), legacyV1(source))
+        Files.writeString(directory.resolve("model.bim"), legacyV1())
         val viewModel = BimEditorViewModel(directory)
 
         assertTrue(viewModel.state.migrationRequired)
@@ -135,21 +128,7 @@ class BimEditorViewModelTest {
         assertEquals(0, viewModel.state.document.walls().size)
         assertEquals("damaged", Files.readString(directory.resolve("model.bim")))
     }
-    private fun legacyV1(source: BimDocument): String {
-        val encodedV2 = BimNativeCodec.encode(source)
-        val root = JsonParser(JsonLexer(encodedV2).tokenize()).parse() as MutableMap<String, Any?>
-        val payloadV2 = root["payload"] as MutableMap<String, Any?>
-        val payloadV1 = payloadV2.toMutableMap().apply { remove("parameterProvenance") }
-        val canonicalPayload = JsonWriter().write(payloadV1)
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(canonicalPayload.toByteArray(StandardCharsets.UTF_8))
-            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
-        return JsonWriter().write(linkedMapOf(
-            "format" to "laserplan-bim",
-            "schemaVersion" to 1,
-            "payload" to payloadV1,
-            "integrity" to digest
-        ))
-    }
+    private fun legacyV1(): String =
+        """{"format":"laserplan-bim","integrity":"4389e13758c6f6b68c50d1eb8e797232bba2d7a3837ab9a1e48abbae35bc185d","payload":{"documentId":"doc-v1","documentation":[],"drafting":[],"levels":[{"elevationMm":0.0,"heightMm":null,"id":"level-0","name":"Nivel 0"}],"name":"Documento v1","nodes":[],"openings":[],"revision":0,"spaces":[],"walls":[]},"schemaVersion":1}"""
 
 }
