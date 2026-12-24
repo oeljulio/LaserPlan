@@ -8,6 +8,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.personal.laserplan.bim.session.BimDocumentSession
 import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimCommand
+import com.personal.laserplan.geometry.bim.BimNumericOrigin
+import com.personal.laserplan.geometry.bim.BimNumericParameterIds
+import com.personal.laserplan.geometry.bim.BimParameterProvenance
 import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPlanProjection
@@ -287,13 +291,31 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     /** Edita longitud, espesor y altura mediante un comando validado. */
-    fun updateSelectedWall(lengthMm: Double, thicknessMm: Double, heightMm: Double) {
+    fun updateSelectedWall(
+        lengthMm: Double,
+        thicknessMm: Double,
+        heightMm: Double,
+        thicknessSourceDecimal: String,
+        heightSourceDecimal: String
+    ) {
         val selected = state.selectedWallId ?: return
         if (state.storageError != null) return
         try {
-            val command = BimWallEditorCommands.updateProperties(
-                state.document, selected, lengthMm, thicknessMm, heightMm
-            )
+            val thicknessDecimal = thicknessSourceDecimal.trim().replace(',', '.')
+            val heightDecimal = heightSourceDecimal.trim().replace(',', '.')
+            val command = BimCommand.Batch(listOf(
+                BimWallEditorCommands.updateProperties(
+                    state.document, selected, lengthMm, thicknessMm, heightMm
+                ),
+                BimCommand.PutParameterProvenance(BimParameterProvenance(
+                    selected.value, BimNumericParameterIds.WALL_THICKNESS,
+                    BimNumericOrigin.MANUAL, thicknessDecimal
+                )),
+                BimCommand.PutParameterProvenance(BimParameterProvenance(
+                    selected.value, BimNumericParameterIds.WALL_HEIGHT,
+                    BimNumericOrigin.MANUAL, heightDecimal
+                ))
+            ))
             val result = session.dispatch(command)
             commitDocument(
                 result.document,
