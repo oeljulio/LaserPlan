@@ -427,8 +427,9 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
             .reduceOrNull { common, nodes -> common intersect nodes }.orEmpty().isNotEmpty()
         if (matches.isEmpty() || (matches.size > 1 && !explicitlyConnected)) {
             throw Bim3OverlayFailure(
-                "Un segmento del overlay tiene procedencia ausente o ambigua; " +
-                    "las features coincidentes no comparten un nodo BIM explícito."
+                "Un segmento del overlay tiene procedencia ausente o ambigua: " +
+                    "inicio=(${start.xMm},${start.yMm}), fin=(${end.xMm},${end.yMm}), " +
+                    "features=${matchingSegments.joinToString { "${it.featureKey} nodes=${it.sourceNodeIds}" }}."
             )
         }
         immutableList(matches)
