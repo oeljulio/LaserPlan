@@ -242,7 +242,8 @@ object Bim3WallKernel {
                         diagnostics += Bim3KernelDiagnostic(
                             code,
                             groupProfiles.map { it.wallId.value }.sorted(),
-                            "Falló la partición de este grupo; se omite su geometría y no se aplica fallback no verificado."
+                            "Falló la partición de este grupo; se omite su geometría y no se aplica fallback no verificado. " +
+                                (failure.message ?: "Sin detalle geométrico.")
                         )
                         emptyList()
                     }
