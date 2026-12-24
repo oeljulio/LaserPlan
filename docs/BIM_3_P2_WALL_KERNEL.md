@@ -22,13 +22,13 @@ La medida `partitionedMeasureMm3` es intermedia y no es un volumen BIM publicabl
 
 ## Evidencia verificada
 
-GitHub Actions #291, run `51598495458`, validó exactamente el HEAD `d9ff920f4a42374442864c8bfe7d887060a5712e`:
+GitHub Actions #292, run `51599956375`, validó exactamente el HEAD `299b45e9bc7546ba5b370373133e8b6f5f2d8ebb`:
 
 - 62 suites / 597 pruebas de geometría.
 - 0 fallos, 0 errores y 0 omitidas.
 - `Bim3WallSolidKernelTest`: 18/18; incluye cruce no adyacente, contacto por vértice/arista, arista compartida coplanar/no coplanar, solape coplanar indebido, solape no coplanar más allá del vértice, triangulación restringida con hueco, cruce casi coplanar sin epsilon, rechazo de cara degenerada y contacto vértice-arista no compartido.
 - JDK 17, Android SDK, Gradle, tests, lint, `assembleDebug` y publicación de informes/APK: todos los pasos SUCCESS.
-- Artefactos: informes ID `17774315516`; APK ID `17773319875`.
+- Artefactos: informes ID `17772934004`; APK ID `17773018678`.
 
 La validación de intersecciones es un primer filtro de aceptación, no una prueba formal de robustez universal. JTS se usa para la triangulación restringida; los predicados coplanares y 3D usan `BigDecimal.valueOf(Double)`, es decir, operaciones exactas sobre la representación decimal canónica de cada `Double` almacenado, no una garantía de precisión real infinita ni de exactitud respecto a datos anteriores al redondeo binario. La triangulación exige que todos los vértices proyecten a vértices ya declarados. La ejecución compara pares de triángulos con filtros AABB y todavía no incorpora índice espacial. Los tests cubren casos concretos, no todas las degeneraciones, escalas ni configuraciones topológicas.
 
