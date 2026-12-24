@@ -25,11 +25,12 @@ class Bim3WallSolidKernelTest {
         val planar = Bim3WallKernel.derive(document)
         val solids = Bim3WallSolidKernel.derive(planar)
 
-        assertEquals(Bim3DerivationQuality.VALID, solids.quality)
+        assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)
         assertEquals(1, solids.bodies.size)
         val body = solids.bodies.single()
-        assertTrue(body.isClosedManifold)
-        assertEquals(Bim3DerivationQuality.VALID, body.quality)
+        assertTrue(body.hasClosedOrientedEdgeIncidence)
+        assertFalse(body.isClosedManifold)
+        assertEquals(Bim3DerivationQuality.DEGRADED, body.quality)
         assertEquals(6, body.faces.size)
         assertEquals(12, body.undirectedEdgeCount)
     }
@@ -55,10 +56,11 @@ class Bim3WallSolidKernelTest {
 
         val solids = Bim3WallSolidKernel.derive(Bim3WallKernel.derive(document))
 
-        assertEquals(Bim3DerivationQuality.VALID, solids.quality)
+        assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)
         assertEquals(1, solids.bodies.size)
         val body = solids.bodies.single()
-        assertTrue(body.isClosedManifold)
+        assertTrue(body.hasClosedOrientedEdgeIncidence)
+        assertFalse(body.isClosedManifold)
         assertTrue(body.faces.any { it.kind == Bim3SolidFaceKind.HORIZONTAL_POSITIVE_Z })
         assertTrue(body.faces.any { it.kind == Bim3SolidFaceKind.HORIZONTAL_NEGATIVE_Z })
     }
@@ -78,7 +80,18 @@ class Bim3WallSolidKernelTest {
             source, BimCommand.Batch(listOf(
                 BimCommand.PutNode(start), BimCommand.PutNode(end), BimCommand.PutWall(wall)
             ))
-        ).document.evolveForTestWithLegacyOpening(opening)
+        ).document.let { current ->
+            BimDocument(
+                current.id, current.name, current.revision,
+                current.levels().associateBy { it.id },
+                current.nodes().associateBy { it.id },
+                current.walls().associateBy { it.id },
+                mapOf(opening.id to opening),
+                current.spaces().associateBy { it.id },
+                current.documentation().associateBy { it.id },
+                current.draftingItems().associateBy { it.id }
+            )
+        }
 
         val solids = Bim3WallSolidKernel.derive(Bim3WallKernel.derive(document))
         assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)

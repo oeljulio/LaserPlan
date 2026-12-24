@@ -33,6 +33,9 @@ data class Bim3WallSolidBody(
     val contributingWallIds: List<BimWallId>,
     val faces: List<Bim3SolidFace>,
     val undirectedEdgeCount: Int,
+    /** La incidencia de aristas es doble y orientada; no certifica por sí sola el manifold 3D. */
+    val hasClosedOrientedEdgeIncidence: Boolean,
+    /** Permanece false hasta validar enlaces de vértices, intersecciones y orientación volumétrica. */
     val isClosedManifold: Boolean,
     val quality: Bim3DerivationQuality
 )
@@ -77,7 +80,7 @@ object Bim3WallSolidKernel {
 
             if (sourceQuality != Bim3DerivationQuality.VALID) {
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, emptyList(), 0, false, sourceQuality
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, sourceQuality
                 )
                 continue
             }
@@ -156,7 +159,7 @@ object Bim3WallSolidKernel {
                 }
 
                 val manifold = validateManifold(faces)
-                val bodyQuality = if (manifold.closed) Bim3DerivationQuality.VALID
+                val bodyQuality = if (manifold.closed) Bim3DerivationQuality.DEGRADED
                     else Bim3DerivationQuality.INVALID
                 if (!manifold.closed) {
                     diagnostics += Bim3KernelDiagnostic(
@@ -164,10 +167,16 @@ object Bim3WallSolidKernel {
                         wallIds.map { it.value },
                         "La frontera del grupo $groupId no tiene incidencia doble y orientación coherente en todas sus aristas."
                     )
+                } else {
+                    diagnostics += Bim3KernelDiagnostic(
+                        "SOLID_MANIFOLD_VALIDATION_INCOMPLETE",
+                        wallIds.map { it.value },
+                        "La incidencia de aristas está cerrada y orientada, pero faltan enlaces de vértices, autointersecciones y orientación volumétrica."
+                    )
                 }
                 bodies += Bim3WallSolidBody(
                     groupId, componentIndex, wallIds, faces.toList(),
-                    manifold.edgeCount, manifold.closed, bodyQuality
+                    manifold.edgeCount, manifold.closed, false, bodyQuality
                 )
             } catch (failure: Bim3OverlayFailure) {
                 diagnostics += Bim3KernelDiagnostic(
@@ -176,7 +185,7 @@ object Bim3WallSolidKernel {
                     "Falló una operación planar necesaria para cerrar la frontera del cuerpo $groupId."
                 )
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, emptyList(), 0, false,
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false,
                     Bim3DerivationQuality.INVALID
                 )
             }
@@ -262,11 +271,10 @@ object Bim3WallSolidKernel {
     ) {
         fun addRing(ring: List<BimPoint2>, kind: Bim3SolidFaceKind) {
             val normalized = oriented(ring, counterClockwise = kind == Bim3SolidFaceKind.VERTICAL_OUTER)
-            val bottom = overlay.nodeRing(normalized, bottomSplitPoints)
-            val top = overlay.nodeRing(normalized, topSplitPoints)
-            for (index in bottom.indices) {
-                val a = bottom[index]
-                val b = bottom[(index + 1) % bottom.size]
+            val noded = overlay.nodeRing(normalized, bottomSplitPoints + topSplitPoints)
+            for (index in noded.indices) {
+                val a = noded[index]
+                val b = noded[(index + 1) % noded.size]
                 val face = listOf(
                     Bim3Point3(a.xMm, a.yMm, bottomZ),
                     Bim3Point3(b.xMm, b.yMm, bottomZ),
@@ -275,8 +283,8 @@ object Bim3WallSolidKernel {
                 )
                 faces += Bim3SolidFace(kind, face, emptyList())
             }
-            if (bottom.size != top.size || bottom.toSet() != top.toSet()) {
-                throw Bim3OverlayFailure("El anillado de interfaces no coincide en las dos cotas del muro.")
+            if (noded.size < 3) {
+                throw Bim3OverlayFailure("El anillado de interfaz degeneró al subdividir una cara lateral.")
             }
         }
         addRing(region.outerRing, Bim3SolidFaceKind.VERTICAL_OUTER)
