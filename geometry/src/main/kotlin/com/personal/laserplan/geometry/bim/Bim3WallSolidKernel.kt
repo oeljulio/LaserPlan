@@ -82,7 +82,7 @@ object Bim3WallSolidKernel {
 
             if (sourceQuality != Bim3DerivationQuality.VALID) {
                 bodies += Bim3WallSolidBody(
-                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, sourceQuality
+                    groupId, componentIndex, wallIds, emptyList(), 0, false, false, false, sourceQuality
                 )
                 continue
             }
@@ -186,7 +186,7 @@ object Bim3WallSolidKernel {
                     diagnostics += Bim3KernelDiagnostic(
                         "SOLID_MANIFOLD_VALIDATION_INCOMPLETE",
                         wallIds.map { it.value },
-                        "La incidencia de aristas está cerrada y orientada, pero faltan enlaces de vértices, autointersecciones y orientación volumétrica."
+                        "La incidencia de aristas y los enlaces locales de vértices están validados; faltan autointersecciones y orientación volumétrica."
                     )
                 }
                 bodies += Bim3WallSolidBody(
