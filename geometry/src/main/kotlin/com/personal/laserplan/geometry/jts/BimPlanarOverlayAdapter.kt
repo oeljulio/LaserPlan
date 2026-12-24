@@ -17,7 +17,11 @@ import java.util.Collections
 import kotlin.math.abs
 
 /** Perfil 2D de muro que entra en el adaptador; no contiene ni expone tipos JTS. */
-internal data class BimJtsWallProfile(val wallId: BimWallId, val outline: List<BimPoint2>)
+internal data class BimJtsWallProfile(
+    val wallId: BimWallId,
+    val outline: List<BimPoint2>,
+    val cutouts: List<List<BimPoint2>> = emptyList()
+)
 
 /** Eje topológico de muro y su intervalo vertical para validar encuentros. */
 internal data class BimJtsWallAxis(
@@ -60,7 +64,7 @@ internal object BimPlanarOverlayAdapter {
         if (ordered.map { it.wallId }.distinct().size != ordered.size) {
             throw IllegalArgumentException("La proyección contiene wallId duplicados.")
         }
-        val geometries = ordered.map { it.wallId to polygon(it.outline) }
+        val geometries = ordered.map { it.wallId to profileGeometry(it) }
         var cells = emptyList<Cell>()
 
         for ((wallId, profile) in geometries) {
@@ -201,6 +205,17 @@ internal object BimPlanarOverlayAdapter {
         validatePolygonal(polygon)
         if (polygon.area <= 0.0) throw IllegalArgumentException("El contorno del espacio tiene área nula.")
         return polygon.area
+    }
+
+    /** Resta los recortes locales de un único anfitrión antes de particionar propietarios. */
+    private fun profileGeometry(profile: BimJtsWallProfile): Geometry {
+        var result: Geometry = polygon(profile.outline)
+        for (cutout in profile.cutouts) {
+            val cutter = polygon(cutout)
+            result = overlay(result, cutter, OverlayNG.DIFFERENCE)
+            validatePolygonal(result)
+        }
+        return result
     }
 
     private fun polygon(points: List<BimPoint2>): Polygon {

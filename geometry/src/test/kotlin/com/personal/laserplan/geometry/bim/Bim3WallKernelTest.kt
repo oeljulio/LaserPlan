@@ -1,0 +1,93 @@
+package com.personal.laserplan.geometry.bim
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class Bim3WallKernelTest {
+    private fun wallDocument(opening: BimOpening? = null): Pair<BimDocument, BimWallId> {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val start = BimNode(BimNodeId("kernel-start"), levelId, BimPoint2(0.0, 0.0))
+        val end = BimNode(BimNodeId("kernel-end"), levelId, BimPoint2(4_000.0, 0.0))
+        val wall = BimWall(
+            BimWallId("kernel-wall"), start.id, end.id, levelId,
+            0.0, 150.0, 2_800.0
+        )
+        val commands = mutableListOf<BimCommand>(
+            BimCommand.PutNode(start), BimCommand.PutNode(end), BimCommand.PutWall(wall)
+        )
+        if (opening != null) commands += BimCommand.PutOpening(opening)
+        val document = BimCommandProcessor.execute(source, BimCommand.Batch(commands)).document
+        return document to wall.id
+    }
+
+    @Test
+    fun isolatedWallProducesOneClosedHeightBandAndExactVolume() {
+        val (document, _) = wallDocument()
+        val result = Bim3WallKernel.derive(document)
+
+        assertTrue(result.isValidForQuantities)
+        assertEquals(document.id, result.documentId)
+        assertEquals(document.revision, result.sourceRevision)
+        assertEquals(1, result.bands.size)
+        assertEquals(600_000.0, result.bands.single().cells.single().areaMm2)
+        assertEquals(1_680_000_000.0, result.volumeMm3)
+    }
+
+    @Test
+    fun definedDoorCutsOnlyItsHostAndSplitsTheVerticalBands() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val opening = BimOpening(
+            BimOpeningId("kernel-door"), BimWallId("kernel-wall"),
+            BimOpeningType.DOOR, 1_000.0, 1_000.0,
+            BimSillHeight.Defined(0.0), 2_100.0
+        )
+        val (document, _) = wallDocument(opening)
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(2, result.bands.size)
+        assertEquals(Bim3ZBand(0.0, 2_100.0), result.bands[0].interval)
+        assertEquals(Bim3ZBand(2_100.0, 2_800.0), result.bands[1].interval)
+        assertEquals(450_000.0, result.bands[0].cells.single().areaMm2)
+        assertEquals(600_000.0, result.bands[1].cells.single().areaMm2)
+        assertEquals(1_575_000_000.0, result.volumeMm3)
+        assertTrue(result.isValidForQuantities)
+    }
+
+    @Test
+    fun unsetLegacyWindowIsPreservedButMakesQuantityResultDegraded() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val start = BimNode(BimNodeId("kernel-start"), levelId, BimPoint2(0.0, 0.0))
+        val end = BimNode(BimNodeId("kernel-end"), levelId, BimPoint2(4_000.0, 0.0))
+        val wall = BimWall(BimWallId("kernel-wall"), start.id, end.id, levelId, 0.0, 150.0, 2_800.0)
+        val legacyWindow = BimOpening(
+            BimOpeningId("legacy-window"), wall.id, BimOpeningType.WINDOW,
+            1_000.0, 1_000.0, BimSillHeight.Unset, 1_200.0
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(listOf(
+                BimCommand.PutNode(start), BimCommand.PutNode(end),
+                BimCommand.PutWall(wall), BimCommand.PutOpening(legacyWindow)
+            ))
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        assertFalse(result.isValidForQuantities)
+        assertEquals("OPENING_SILL_UNSET", result.diagnostics.single().code)
+        assertEquals(600_000.0, result.bands.single().cells.single().areaMm2)
+    }
+
+    @Test
+    fun derivationDoesNotMutateSourceDocument() {
+        val (document, _) = wallDocument()
+        val before = document.revision
+        Bim3WallKernel.derive(document)
+        assertEquals(before, document.revision)
+        assertTrue(document.walls().isNotEmpty())
+    }
+}

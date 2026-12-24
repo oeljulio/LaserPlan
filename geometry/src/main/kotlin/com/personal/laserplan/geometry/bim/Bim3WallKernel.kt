@@ -1,0 +1,165 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimJtsWallProfile
+import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
+import kotlin.math.max
+
+/** Intervalo vertical semiabierto de una derivación constructiva, en milímetros. */
+data class Bim3ZBand(val bottomMm: Double, val topMm: Double) {
+    init {
+        require(bottomMm.isFinite() && topMm.isFinite() && bottomMm < topMm)
+    }
+}
+
+/** Celda plana atribuida a los muros que realmente contribuyen en una banda Z. */
+data class Bim3WallCell(
+    val outerRing: List<BimPoint2>,
+    val innerRings: List<List<BimPoint2>>,
+    val contributingWallIds: List<BimWallId>,
+    val areaMm2: Double
+)
+
+/** Derivación inmutable de una banda; no forma parte del documento persistido. */
+data class Bim3WallBand(
+    val interval: Bim3ZBand,
+    val cells: List<Bim3WallCell>,
+    val volumeMm3: Double
+)
+
+/** Diagnóstico de una limitación semántica que impide una cantidad completa. */
+data class Bim3KernelDiagnostic(
+    val code: String,
+    val elementIds: List<String>,
+    val message: String
+)
+
+/** Resultado ligado a la identidad y revisión exactas del documento de origen. */
+data class Bim3WallKernelResult(
+    val documentId: BimDocumentId,
+    val sourceRevision: Long,
+    val algorithmVersion: Int,
+    val bands: List<Bim3WallBand>,
+    val diagnostics: List<Bim3KernelDiagnostic>,
+    val volumeMm3: Double,
+    val isValidForQuantities: Boolean
+)
+
+/**
+ * Primera derivación productiva del kernel BIM-3: perfiles de muros, huecos
+ * anfitrionados y partición vertical exacta por cotas críticas.
+ *
+ * El kernel no cambia el documento, no crea conectividad por coordenadas y
+ * no persiste perfiles/celdas. JTS permanece encapsulado en el adaptador 2D.
+ */
+object Bim3WallKernel {
+    const val ALGORITHM_VERSION: Int = 1
+
+    fun derive(document: BimDocument): Bim3WallKernelResult {
+        val walls = document.walls().sortedBy { it.id.value }
+        val diagnostics = ArrayList<Bim3KernelDiagnostic>()
+        if (walls.isEmpty()) {
+            return Bim3WallKernelResult(
+                document.id, document.revision, ALGORITHM_VERSION,
+                emptyList(), emptyList(), 0.0, true
+            )
+        }
+
+        val openingsByWall = document.openings().groupBy { it.hostWallId }
+        val criticalZ = sortedSetOf<Double>()
+        for (wall in walls) {
+            val base = document.wallBaseZMm(wall.id)
+            val top = base + wall.heightMm
+            require(base.isFinite() && top.isFinite() && base < top) {
+                "Extensión vertical no válida para el muro ${wall.id.value}."
+            }
+            criticalZ += base
+            criticalZ += top
+            for (opening in openingsByWall[wall.id].orEmpty()) {
+                when (val sill = opening.sillHeightMm) {
+                    BimSillHeight.Unset -> diagnostics += Bim3KernelDiagnostic(
+                        "OPENING_SILL_UNSET",
+                        listOf(opening.id.value, wall.id.value),
+                        "El hueco heredado sin alféizar se conserva, pero no genera corte 3D."
+                    )
+                    is BimSillHeight.Defined -> {
+                        val bottom = base + sill.valueMm
+                        val openingTop = bottom + opening.heightMm
+                        require(bottom.isFinite() && openingTop.isFinite()) {
+                            "Cotas no finitas en el hueco ${opening.id.value}."
+                        }
+                        criticalZ += bottom
+                        criticalZ += openingTop
+                    }
+                }
+            }
+        }
+
+        val levels = criticalZ.toList()
+        val bands = ArrayList<Bim3WallBand>()
+        for (index in 0 until levels.lastIndex) {
+            val low = levels[index]
+            val high = levels[index + 1]
+            if (low >= high) continue
+            val profiles = walls.mapNotNull { wall ->
+                val base = document.wallBaseZMm(wall.id)
+                val top = base + wall.heightMm
+                if (base > low || top < high) return@mapNotNull null
+
+                val start = document.node(wall.startNodeId)!!.position
+                val end = document.node(wall.endNodeId)!!.position
+                val length = start.distanceTo(end)
+                val ux = (end.xMm - start.xMm) / length
+                val uy = (end.yMm - start.yMm) / length
+                val nx = -uy * wall.thicknessMm / 2.0
+                val ny = ux * wall.thicknessMm / 2.0
+                val cutouts = openingsByWall[wall.id].orEmpty().mapNotNull { opening ->
+                    val sill = opening.sillHeightMm as? BimSillHeight.Defined ?: return@mapNotNull null
+                    val openingBottom = base + sill.valueMm
+                    val openingTop = openingBottom + opening.heightMm
+                    // Las fronteras de cada hueco están incluidas en criticalZ:
+                    // solo se corta una banda completamente contenida en el hueco.
+                    if (openingBottom > low || openingTop < high) return@mapNotNull null
+                    val x0 = start.xMm + ux * opening.offsetFromStartMm
+                    val y0 = start.yMm + uy * opening.offsetFromStartMm
+                    val x1 = start.xMm + ux * (opening.offsetFromStartMm + opening.widthMm)
+                    val y1 = start.yMm + uy * (opening.offsetFromStartMm + opening.widthMm)
+                    listOf(
+                        BimPoint2(x0 + nx, y0 + ny),
+                        BimPoint2(x1 + nx, y1 + ny),
+                        BimPoint2(x1 - nx, y1 - ny),
+                        BimPoint2(x0 - nx, y0 - ny)
+                    )
+                }
+                BimJtsWallProfile(wall.id, document.wallFootprint(wall.id), cutouts)
+            }
+            if (profiles.isEmpty()) continue
+
+            val regions = BimPlanarOverlayAdapter.partition(profiles)
+            val cells = regions.map { region ->
+                Bim3WallCell(
+                    region.outerRing,
+                    region.holes,
+                    region.contributingWallIds,
+                    region.areaMm2
+                )
+            }
+            val bandVolume = cells.sumOf { it.areaMm2 } * (high - low)
+            require(bandVolume.isFinite() && bandVolume >= 0.0) {
+                "Volumen no finito en banda [$low,$high)."
+            }
+            bands += Bim3WallBand(Bim3ZBand(low, high), cells, bandVolume)
+        }
+
+        val totalVolume = bands.sumOf { it.volumeMm3 }
+        val hasUnset = diagnostics.any { it.code == "OPENING_SILL_UNSET" }
+        return Bim3WallKernelResult(
+            document.id,
+            document.revision,
+            ALGORITHM_VERSION,
+            bands.toList(),
+            diagnostics.toList(),
+            totalVolume,
+            !hasUnset && totalVolume.isFinite()
+        )
+    }
+}
