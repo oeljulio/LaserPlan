@@ -207,9 +207,9 @@ internal object BimPlanarOverlayAdapter {
         return polygon.area
     }
 
-    /** Comprueba intersección física de área positiva; el contacto por borde no cuenta. */
-    fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: List<BimPoint2>): Boolean {
-        val intersection = overlay(polygon(first), polygon(second), OverlayNG.INTERSECTION)
+    /** Comprueba área positiva contra el perfil efectivo del muro, incluidos sus propios huecos. */
+    fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean {
+        val intersection = overlay(polygon(first), profileGeometry(second), OverlayNG.INTERSECTION)
         validatePolygonal(intersection)
         return intersection.area > 0.0
     }
