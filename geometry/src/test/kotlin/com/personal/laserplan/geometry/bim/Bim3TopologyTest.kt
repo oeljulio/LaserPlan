@@ -15,6 +15,33 @@ class Bim3TopologyTest {
     }
 
     @Test
+    fun planarJunctionIdentityIsCanonicalForMultiwayFeatureIntersections() {
+        val registry = registry()
+        val provenance = Bim3VertexProvenance.PlanarJunction(
+            listOf("edge-A", "edge-B", "edge-C"), "z:1250"
+        )
+        val first = registry.registerVertex(provenance, Bim3Point3(10.0, 20.0, 1250.0))
+        val second = registry.registerVertex(
+            Bim3VertexProvenance.PlanarJunction(
+                listOf("edge-A", "edge-B", "edge-C"), "z:1250"
+            ),
+            Bim3Point3(10.0, 20.0, 1250.0)
+        )
+
+        assertEquals(first.id, second.id)
+        assertFailsWith<IllegalArgumentException> {
+            Bim3VertexProvenance.PlanarJunction(
+                listOf("edge-C", "edge-A", "edge-B"), "z:1250"
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            Bim3VertexProvenance.PlanarJunction(
+                listOf("edge-A", "edge-A"), "z:1250"
+            )
+        }
+    }
+
+    @Test
     fun reusingVertexProvenanceAtSamePositionReusesIdentity() {
         val registry = registry()
         val provenance = Bim3VertexProvenance.SourceNode("node-1", "z0", "left")
