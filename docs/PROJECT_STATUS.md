@@ -1,19 +1,19 @@
 # LaserPlan — Estado del proyecto
 
-## Estado vigente — 2026-12-23
+## Estado vigente — 2026-12-24
 
 - `main` integra BIM-0, BIM-1, BIM-2 y BIM-2.1, incluida la corrección móvil PR #7. Commit de integración PR #7: `642e8421c29f01a42791662963a8a5f962cc88c5`.
 - CI post-merge #214 (`51438967454`): SUCCESS sobre el commit exacto `642e8421c29f01a42791662963a8a5f962cc88c5`; pasó tests JVM/Android, lint, `assembleDebug` y publicación de artefactos.
 - Aceptación física: el usuario confirmó que la aplicación funciona correctamente en el dispositivo tras la corrección móvil.
 - **BIM-0, BIM-1, BIM-2 y BIM-2.1: CERRADAS.** Sus alcances y límites históricos se detallan en las secciones inferiores y documentos de cierre.
-- **BIM-3: NO INICIADA.** Su objetivo es implementar el kernel constructivo 3D productivo para muros verticales, huecos y espacios conforme a D11 y a los contratos G0.1–G0.6 de BIM-0. No existe aún una implementación de sólidos BIM 3D. Debe operar sobre objetos nativos paramétricos, no sobre sólidos anónimos.
+- **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2. **BIM-3 P2 (kernel geométrico constructivo 3D) aún no iniciada**; no existen todavía sólidos BIM 3D productivos.
 - **BIM-4: NO INICIADA.** Renderer Filament y edición 3D, sujetos a las verificaciones técnicas ya establecidas en D8/D9.
 - **Arquitectura de vistas aclarada el 2026-12-23:** modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables por comandos comunes; representación técnica/documentación separada. Especificación: `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
-- **Auditoría paramétrica transversal completada:** docs/BIM_PARAMETRIC_AUDIT.md. BIM-0/1/2/2.1 se conservan; BIM-1 ya tiene objetos nativos tipados y derivaciones específicas, pero no un sistema general de parámetros/dependencias ni persistencia D7. El esquema nativo v1 requiere evolución planificada antes de persistir definiciones/tipos/instancias. D7 está aprobada arquitectónicamente, pero no implementada. No iniciar BIM-3 hasta acordar el contrato paramétrico transversal y los contratos geométricos/topológicos.
+- **Auditoría paramétrica transversal completada:** docs/BIM_PARAMETRIC_AUDIT.md. BIM-0/1/2/2.1 se conservan; el modelo tiene objetos nativos tipados y derivaciones específicas, pero no un sistema general de parámetros/dependencias ni persistencia D7. P1 añade al formato v2 la procedencia numérica tipada; no implementa todavía tipos constructivos, materiales ni el evaluador paramétrico general. D7 está aprobada arquitectónicamente, pero no implementada.
 - La vista de planta actual es una derivación 2D especializada. No es todavía un motor genérico de proyecciones ortogonales, secciones ni alzados. La representación normativa 2D/3D tampoco está implementada.
 - No es necesario completar todas las herramientas 2D antes de BIM-3. Antes de código sí deben cerrarse los contratos técnicos de geometría constructiva, topología, uniones L/T/cruz/oblicuas, bandas Z, perfiles y huecos. BIM-2.2 no es un bloqueo automático para BIM-3.
 - La revisión de código no encontró una corrección necesaria en BIM-2.1 para esta aclaración: el estado actual coincide con el alcance implementado. No se modificó código, Gradle, dependencias, módulos ni workflows.
-- D1–D11 están aprobadas en su alcance arquitectónico; D12 está resuelta documentalmente. Los detalles técnicos no definidos siguen sujetos a especificación y validación por fase. Esta actualización documental no inicia la implementación de BIM-3.
+- D1–D11 están aprobadas en su alcance arquitectónico; D12 está resuelta documentalmente. Los detalles técnicos no definidos siguen sujetos a especificación y validación por fase. El cierre de P1 no implica aceptación del kernel geométrico BIM-3.
 
 ## Historial y evidencia de fases
 
@@ -4419,7 +4419,7 @@ La lectura directa de `BimModel.kt`, `BimCommands.kt`, `BimAngularConstraint.kt`
 
 ### Roadmap de preparación BIM-3 — 2026-12-23
 
-Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptación y secuencia de implementación propuesta. Se amplía con `BIM_TRANSACTION_DERIVATION_CONTRACT.md` (publicación atómica semántica/geométrica), `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` (corpus de casos) y `BIM_NATIVE_FORMAT_REVIEW.md` (correcciones a la organización conceptual del formato). La fundación paramétrica nativa se integra en BIM-3 sobre el modelo tipado existente. La evolución de persistencia es condicional y no bloquea BIM-3 si se conserva el esquema v1 sin nuevos campos semánticos; D7/BIM-6 sí requiere resolverla. BIM-3 continúa NO INICIADA. La revisión especializada Nemotron no se ha ejecutado y no se atribuye. Trabajo de esta actualización exclusivamente documental.
+Publicado `BIM_PARAMETRIC_ROADMAP.md` con puertas P0–P3, pruebas de aceptación y secuencia de implementación propuesta. Se amplía con `BIM_TRANSACTION_DERIVATION_CONTRACT.md` (publicación atómica semántica/geométrica), `BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` (corpus de casos) y `BIM_NATIVE_FORMAT_REVIEW.md` (correcciones a la organización conceptual del formato). La fundación paramétrica nativa se integra en BIM-3 sobre el modelo tipado existente. La evolución de persistencia es condicional y no bloquea BIM-3 si se conserva el esquema v1 sin nuevos campos semánticos; D7/BIM-6 sí requiere resolverla. BIM-3 continúa NO INICIADA.  Trabajo de esta actualización exclusivamente documental.
 
 ### Revisión crítica de transacciones, persistencia y geometría — 2026-12-23
 
@@ -4459,7 +4459,7 @@ El validador actual compara cotas absolutas con igualdad Double. Se propuso comp
 Se añadió al diseño BIM-3 una propuesta explícita para estados VALID/DEGRADED/INVALID/STALE, fallback de prismas individuales no unidos, exclusión de fallback de cantidades/BVH, huecos próximos a uniones, oclusión por muros no anfitriones e interfaces entre bandas. La matriz incluye O-012/O-013, Z-008 y T-009–T-012. Son propuestas pendientes de ratificación técnica, no comportamiento implementado ni decisión aprobada.
 
 
-### Reconciliación G0.1 para BIM-3 — 2026-12-23
+### Reconciliación G0.1 para BIM-3 — 2026-12-23 (histórico)
 
 La auditoría completa de §2.5.1–2.6 de `BIM_0_GEOMETRY_CONTRACTS.md` acota el requisito: entrada manual de 1 mm habitual y décimas explícitas (0,1 mm), sin redondeo; no se exige conservar texto literal/ceros finales. Valor y resolución realmente suministrados por importación/BLE se preservarán cuando esas vías se incorporen, pero quedan fuera de BIM-3. La procedencia histórica desconocida no se inventa. Esta corrección elimina el bloqueo artificial de migración/metadata antes de BIM-3; la evidencia de entrada manual y el corpus de tolerancias siguen pendientes.
 
@@ -4519,13 +4519,13 @@ G0.1 obliga a preservar procedencia numérica; por ello la migración nativa `la
 **Estado:** BIM-3 NO INICIADA. Se detiene la revisión antes de implementar código, pruebas Kotlin o cambios de dependencias/configuración. Próxima entrega de implementación, cuando se autorice: P1 schema v2 y migración.
 
 
-## BIM-3 P1 — implementación en revisión (2026-12-23)
+## BIM-3 P1 — cierre de implementación (2026-12-24)
 
 PR #8 (`bim/3-native-v2-migration`) desarrolla el formato nativo `laserplan-bim` v2 y su migración explícita desde v1. La implementación añade metadatos numéricos tipados por `elementId + parameterId` al snapshot BIM y a los comandos transaccionales; el valor fuente efectivo continúa en el campo tipado de cada entidad. Cambiar un parámetro invalida su procedencia y Undo/Redo restaura el estado anterior.
 
 El codec escribe v2 y mantiene lectura estricta v1. Abrir v1 es de solo lectura; el guardado ordinario no migra silenciosamente. `migrateToV2` valida, crea backup con el original y reemplaza atómicamente. Los datos históricos reciben `MIGRATED_UNKNOWN`, sin inferir decimales, resolución ni exactitud. No existe migración desde `laserplan-plan`.
 
-**Estado de verificación:** GitHub Actions run #242 (`51482563715`) SUCCESS sobre el SHA exacto `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`. Los informes descargados confirman 60 suites / 558 pruebas de geometría, 0 fallos, 0 errores y 0 omitidas. Compilación, tests de app, lint y `assembleDebug` completados; artefactos de informes y APK publicados. PR #8 continúa abierta en borrador y no fusionada. Kernel geométrico BIM-3 aún no iniciado.
+**Estado de integración:** PR #8 fusionada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 (`51482563715`) SUCCESS sobre el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`; 60 suites / 558 pruebas de geometría, 0 fallos, 0 errores y 0 omitidas; tests de app, lint y APK correctos. CI post-merge #244 está en curso sobre el commit de integración. El kernel geométrico BIM-3 P2 aún no se ha iniciado.
 
 
 ## Decisión arquitectónica aprobada — tipos constructivos y parámetros (2026-12-24)
@@ -4546,4 +4546,16 @@ Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decis
 - Artefacto APK: `LaserPlan-debug`, ID `17725697388`, 15.214.692 bytes; SHA-256 de `app-debug.apk`: `65ccc833153843fe23ade1c48f4c065047432050ef06526a141b99b05bbc23c2`.
 - Artefacto de informes: ID `17724888975`.
 - La verificación cubre el SHA indicado; cambios documentales posteriores usan `[skip ci]` y no alteran ese código.
-- PR #8 permanece abierta, en borrador y sin fusionar. Esta verificación no certifica el kernel geométrico BIM-3, que sigue pendiente.
+- PR #8 se cerró mediante merge squash. CI #242 valida el código P1; CI post-merge #244 debe confirmar el commit de integración. Ninguna de estas pruebas certifica el kernel geométrico BIM-3 P2.
+
+
+### Cierre BIM-3 P1 — integración en main (2026-12-24)
+
+- PR #8: [BIM-3 P1: formato nativo v2 y migración explícita desde v1](https://github.com/oeljulio/LaserPlan/pull/8), fusionada mediante squash.
+- Commit de integración: `abadd813480dfea91e07825f1e7efc507b80b7b9`.
+- SHA de código cubierto por CI #242: `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`. El árbol de código del commit squash coincide con el árbol probado; la diferencia corresponde al commit de integración/documentación.
+- CI #242: SUCCESS; 60 suites / 558 pruebas de geometría, 0 fallos, 0 errores, 0 omitidas; tests de app, lint y `assembleDebug` completados.
+- Artefacto APK #242 ID `17725697388`, 15.214.692 bytes; SHA-256 `65ccc833153843fe23ade1c48f4c065047432050ef06526a141b99b05bbc23c2`.
+- CI post-merge #244, run `51484108258`, está en ejecución sobre el commit de integración; su resultado debe añadirse tras la verificación.
+- Alcance cerrado: procedencia numérica tipada, schema nativo v2, lectura estricta v1, migración explícita v1→v2, procedencia histórica desconocida sin inferencias, backup original y sustitución atómica, bloqueo de edición/guardado hasta migración confirmada y Undo/Redo coherente.
+- Fuera de alcance: kernel geométrico productivo, sólidos constructivos, renderer 3D, sistema general de tipos/materiales y D7.
