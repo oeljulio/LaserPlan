@@ -23,7 +23,9 @@ data class Bim3WallCell(
     /** Procedencia semántica de cada segmento del contorno planar. */
     val outerSegmentFeatureKeys: List<List<String>> = emptyList(),
     /** Procedencia semántica de cada segmento de los anillos interiores. */
-    val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList()
+    val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList(),
+    /** Nodos BIM fuente por feature, para autorizar coincidencias topológicas explícitas. */
+    val featureSourceNodeIds: Map<String, List<String>> = emptyMap()
 )
 
 /** Referencia estable a una celda prismática dentro del resultado derivado. */
@@ -169,7 +171,11 @@ object Bim3WallKernel {
                     if (openingBottom > low || openingTop < high) return@mapNotNull null
                     openingFootprint(document, wall, opening)
                 }
-                BimJtsWallProfile(wall.id, document.wallFootprint(wall.id), cutouts, trackProvenance = true)
+                BimJtsWallProfile(
+                    wall.id, document.wallFootprint(wall.id), cutouts,
+                    trackProvenance = true,
+                    sourceNodeIds = listOf(wall.startNodeId.value, wall.endNodeId.value).sorted()
+                )
             }
             if (profiles.isEmpty()) continue
 
@@ -226,7 +232,8 @@ object Bim3WallKernel {
                                 region.areaMm2,
                                 groupId,
                                 region.outerSegmentFeatureKeys,
-                                region.holeSegmentFeatureKeys
+                                region.holeSegmentFeatureKeys,
+                                region.featureSourceNodeIds
                             )
                         }
                     } catch (failure: Bim3OverlayFailure) {
