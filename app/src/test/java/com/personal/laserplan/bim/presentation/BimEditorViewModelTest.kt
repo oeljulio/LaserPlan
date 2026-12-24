@@ -1,11 +1,20 @@
 package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import com.personal.laserplan.geometry.persistence.JsonLexer
+import com.personal.laserplan.geometry.persistence.JsonParser
+import com.personal.laserplan.geometry.persistence.JsonWriter
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -89,6 +98,31 @@ class BimEditorViewModelTest {
     }
 
     @Test
+    fun legacyV1IsReadOnlyUntilUserConfirmsMigration() {
+        val directory = Files.createTempDirectory("laserplan-bim-v1-readonly")
+        val source = BimDocument.empty("Documento v1")
+        Files.writeString(directory.resolve("model.bim"), legacyV1(source))
+        val viewModel = BimEditorViewModel(directory)
+
+        assertTrue(viewModel.state.migrationRequired)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+        assertEquals(0, viewModel.state.document.walls().size)
+        assertEquals(1, BimNativeCodec.schemaVersionOf(Files.readString(directory.resolve("model.bim"))))
+
+        viewModel.migrateToV2()
+
+        assertFalse(viewModel.state.migrationRequired)
+        assertEquals(2, BimNativeCodec.schemaVersionOf(Files.readString(directory.resolve("model.bim"))))
+        assertTrue(Files.exists(directory.resolve("model.bim.bak")))
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+        assertEquals(1, viewModel.state.document.walls().size)
+    }
+
+    @Test
     fun damagedStoreBlocksEditsAndDoesNotReplaceExistingFiles() {
         val directory = Files.createTempDirectory("laserplan-bim-damaged")
         Files.writeString(directory.resolve("model.bim"), "damaged")
@@ -101,4 +135,21 @@ class BimEditorViewModelTest {
         assertEquals(0, viewModel.state.document.walls().size)
         assertEquals("damaged", Files.readString(directory.resolve("model.bim")))
     }
+    private fun legacyV1(source: BimDocument): String {
+        val encodedV2 = BimNativeCodec.encode(source)
+        val root = JsonParser(JsonLexer(encodedV2).tokenize()).parse() as MutableMap<String, Any?>
+        val payloadV2 = root["payload"] as MutableMap<String, Any?>
+        val payloadV1 = payloadV2.toMutableMap().apply { remove("parameterProvenance") }
+        val canonicalPayload = JsonWriter().write(payloadV1)
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(canonicalPayload.toByteArray(StandardCharsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
+        return JsonWriter().write(linkedMapOf(
+            "format" to "laserplan-bim",
+            "schemaVersion" to 1,
+            "payload" to payloadV1,
+            "integrity" to digest
+        ))
+    }
+
 }
