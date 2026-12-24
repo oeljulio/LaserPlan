@@ -15,7 +15,6 @@ import org.locationtech.jts.operation.overlayng.OverlayNG
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 import org.locationtech.jts.operation.valid.IsValidOp
 import java.util.Collections
-import java.math.BigDecimal
 import kotlin.math.abs
 
 /** Perfil 2D de muro que entra en el adaptador; no contiene ni expone tipos JTS. */
@@ -395,22 +394,13 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 }
         }
 
-    /** Predicado exacto de pertenencia a segmento sobre los Double decimales almacenados. */
-    private fun liesOnSegment(point: BimPoint2, segment: SourceSegment): Boolean {
-        val ax = BigDecimal.valueOf(segment.start.xMm)
-        val ay = BigDecimal.valueOf(segment.start.yMm)
-        val bx = BigDecimal.valueOf(segment.end.xMm)
-        val by = BigDecimal.valueOf(segment.end.yMm)
-        val px = BigDecimal.valueOf(point.xMm)
-        val py = BigDecimal.valueOf(point.yMm)
-        val dx = bx.subtract(ax)
-        val dy = by.subtract(ay)
-        val qx = px.subtract(ax)
-        val qy = py.subtract(ay)
-        if (dx.multiply(qy).subtract(dy.multiply(qx)).signum() != 0) return false
-        return px >= ax.min(bx) && px <= ax.max(bx) &&
-            py >= ay.min(by) && py <= ay.max(by)
-    }
+    /** Atribuye puntos del overlay usando solo su cota de redondeo ULP, sin soldar topologia. */
+    private fun liesOnSegment(point: BimPoint2, segment: SourceSegment): Boolean =
+        Bim3ProvenancePredicates.pointOnSourceSegment(
+            point.xMm, point.yMm,
+            segment.start.xMm, segment.start.yMm,
+            segment.end.xMm, segment.end.yMm
+        )
 
     /** Atribuye cada segmento de salida a features fuente; nunca inventa identidad por coordenadas. */
     private fun segmentFeatureKeys(
