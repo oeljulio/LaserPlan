@@ -4571,3 +4571,10 @@ Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decis
 - Artefacto de informes: `G0.1-geometry-test-reports`, ID `17727330629`, 212.672 bytes (ZIP).
 - Run #243 (`51484083835`, evento `pull_request`) también terminó SUCCESS sobre SHA `fe1e8482efa3ca9519af3b2df96ae8c0e2e13ae5`; #244 es la verificación decisiva del commit integrado en `main`.
 - Con esta verificación queda confirmada la integración de BIM-3 P1. No acredita todavía el kernel geométrico constructivo 3D de BIM-3 P2.
+
+
+### Aprobación del contrato de identidad topológica — 2026-12-24
+
+El usuario aprueba expresamente el contrato de `docs/BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. Pasa de propuesta pendiente a contrato arquitectónico vinculante para BIM-3 P2. Se exige separar identidad topológica y coordenadas: IDs tipados de vértices/aristas, usos orientados, registro canónico con procedencia determinista, prohibición de soldar por coincidencia geométrica, subdivisión explícita propagada a todas las incidencias y validadores basados en IDs para manifold, enlaces de vértices y características compartidas en autointersecciones. Los IDs derivados quedan ligados a documento, revisión y versión de algoritmo; no se persisten en el formato nativo v2 si se regeneran determinísticamente.
+
+La aprobación autoriza implementar y probar este contrato dentro de la PR #9. No autoriza merge. No habilita por sí sola `isClosedManifold`, cantidades BIM, picking/snapping 3D ni edición geométrica. Estas capacidades siguen bloqueadas hasta superar todas las puertas geométricas y volumétricas con evidencia.
