@@ -2026,3 +2026,8 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - P1 de persistencia nativa v1→v2 para metadatos de procedencia numérica G0.1 es obligatorio antes de BIM-3. Migración legacy `laserplan-plan` continúa excluida.
 - BIM-3 permanece NO INICIADA. No empezar código hasta autorización de implementación; la primera entrega será schema v2/migración, seguida de agregado transaccional y comandos topológicos.
 - No inventar tolerancias métricas: sin rejilla fija global ni epsilon universal. D5 usa `VERTICAL_MATCH_MM = 0.0001 mm` exclusivamente para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibran con corpus completo y ejecución del kernel.
+
+
+## Principio paramétrico aprobado (2026-12-24)
+
+Respetar la separación vinculante entre definición/tipo e instancia, la clasificación de parámetros (tipo, instancia, derivado, heredado, restringido y sobrescribible autorizado), los materiales tipados reutilizables y la edición transaccional de tipos con análisis de impacto. No implementar propiedades de tipo como campos libres de instancia ni duplicar valores derivados. Consultar `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `docs/BIM_PARAMETRIC_ROADMAP.md`; la aprobación del principio no equivale a aprobación de detalles aún pendientes ni a implementación existente.
