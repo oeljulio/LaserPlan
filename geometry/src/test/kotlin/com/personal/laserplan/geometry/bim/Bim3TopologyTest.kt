@@ -83,15 +83,21 @@ class Bim3TopologyTest {
         val ab = edge(registry, "shared-ab", a, b)
         val bc = edge(registry, "bc", b, c)
         val ca = edge(registry, "ca", c, a)
-        val ba = ab
         val ad = edge(registry, "ad", a, d)
         val db = edge(registry, "db", d, b)
+        val cd = edge(registry, "cd", c, d)
 
         registry.registerFace(face("upper", listOf(
             use(ab, true), use(bc, true), use(ca, true)
         )))
         registry.registerFace(face("lower", listOf(
-            use(ba, false), use(ad, true), use(db, true)
+            use(ab, false), use(ad, true), use(db, true)
+        )))
+        registry.registerFace(face("side-a", listOf(
+            use(ca, false), use(cd, true), use(ad, false)
+        )))
+        registry.registerFace(face("side-b", listOf(
+            use(db, false), use(cd, false), use(bc, false)
         )))
 
         assertTrue(registry.hasClosedOrientedEdgeIncidence())
@@ -113,8 +119,11 @@ class Bim3TopologyTest {
         val ca = edge(registry, "ca", c, a)
         val ad = edge(registry, "ad", a, d)
         val db = edge(registry, "db", d, b)
+        val cd = edge(registry, "cd", c, d)
         registry.registerFace(face("upper", listOf(use(ab, true), use(bc, true), use(ca, true))))
         registry.registerFace(face("lower", listOf(use(ab, false), use(ad, true), use(db, true))))
+        registry.registerFace(face("side-a", listOf(use(ca, false), use(cd, true), use(ad, false))))
+        registry.registerFace(face("side-b", listOf(use(db, false), use(cd, false), use(bc, false))))
 
         val children = registry.subdivideEdge(ab, listOf(middle.id))
 
@@ -144,7 +153,7 @@ class Bim3TopologyTest {
         start: Bim3VertexId,
         end: Bim3VertexId
     ) = registry.registerEdge(
-        Bim3EdgeProvenance.Operation("fixture-edges", key.hashCode().and(Int.MAX_VALUE)),
+        Bim3EdgeProvenance.SourceBoundary(key, "fixture", 0),
         start,
         end
     ).id
