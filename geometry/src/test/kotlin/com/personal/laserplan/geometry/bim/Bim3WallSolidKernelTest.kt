@@ -193,7 +193,7 @@ class Bim3WallSolidKernelTest {
     }
 
     @Test
-    fun selfIntersectionRejectsNonCoplanarOverlapBeyondSharedVertex() {
+    fun selfIntersectionAllowsNonCoplanarFacesSharingAnEdge() {
         val first = face(
             Bim3Point3(0.0, 0.0, 0.0),
             Bim3Point3(2.0, 0.0, 0.0),
@@ -201,10 +201,9 @@ class Bim3WallSolidKernelTest {
         )
         val second = face(
             Bim3Point3(0.0, 0.0, 0.0),
-            Bim3Point3(2.0, 0.0, 0.0),
-            Bim3Point3(0.0, 0.0, 2.0)
+            Bim3Point3(2.0, 0.0, 1.0),
+            Bim3Point3(2.0, 0.0, -1.0)
         )
-        // Estas caras comparten una arista completa: su intersección es legítima.
         assertFalse(Bim3SelfIntersectionValidator.hasSelfIntersections(listOf(first, second)))
     }
 

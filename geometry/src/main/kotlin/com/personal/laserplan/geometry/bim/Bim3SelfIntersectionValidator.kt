@@ -127,7 +127,7 @@ internal object Bim3SelfIntersectionValidator {
 
     /** Devuelve true ante cualquier intersección que exceda la característica compartida. */
     fun hasSelfIntersections(faces: List<Bim3SolidFace>): Boolean {
-        val triangles = faces.flatMapIndexed(::triangulateFace)
+        val triangles = faces.flatMapIndexed { index, face -> triangulateFace(face, index) }
         for (i in triangles.indices) {
             for (j in i + 1 until triangles.size) {
                 val first = triangles[i]
