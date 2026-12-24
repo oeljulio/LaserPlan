@@ -246,6 +246,42 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
         }
     }
 
+    /** Cada enlace de vértice debe ser un único ciclo conectado, usando IDs y multiplicidad. */
+    fun hasSingleCycleVertexLinks(): Boolean {
+        val links = HashMap<Bim3VertexId, MutableMap<Bim3VertexId, MutableList<Bim3VertexId>>>()
+        for (face in faces.values) for (loop in face.loops) {
+            val verticesInLoop = loop.uses.map { use ->
+                val edge = edges[use.edgeId] ?: return false
+                if (use.forward) edge.startVertexId else edge.endVertexId
+            }
+            if (verticesInLoop.distinct().size != verticesInLoop.size) return false
+            for (index in verticesInLoop.indices) {
+                val vertex = verticesInLoop[index]
+                val previous = verticesInLoop[(index - 1 + verticesInLoop.size) % verticesInLoop.size]
+                val next = verticesInLoop[(index + 1) % verticesInLoop.size]
+                if (previous == next || previous == vertex || next == vertex) return false
+                val graph = links.getOrPut(vertex) { HashMap() }
+                graph.getOrPut(previous) { ArrayList() }.add(next)
+                graph.getOrPut(next) { ArrayList() }.add(previous)
+            }
+        }
+        if (links.isEmpty()) return false
+        return links.values.all { graph ->
+            if (graph.size < 3 || graph.values.any { it.size != 2 }) {
+                false
+            } else {
+                val visited = HashSet<Bim3VertexId>()
+                val queue = ArrayDeque<Bim3VertexId>()
+                queue.add(graph.keys.first())
+                while (queue.isNotEmpty()) {
+                    val current = queue.removeFirst()
+                    if (visited.add(current)) graph[current].orEmpty().forEach(queue::addLast)
+                }
+                visited.size == graph.size
+            }
+        }
+    }
+
     fun vertex(id: Bim3VertexId): Bim3VertexRecord? = vertices[id]
     fun edge(id: Bim3EdgeId): Bim3EdgeRecord? = edges[id]
     fun faces(): List<Bim3TopologicalFace> = faces.values.toList()
