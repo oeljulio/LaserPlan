@@ -236,16 +236,23 @@ Los seis bloques pendientes quedan concretados en `BIM_3_CONTRACTS_RESOLVED.md`.
 
 La estrategia numérica queda cerrada: Double/mm, sin rejilla fija, OverlayNGRobust encapsulado y validación posterior; sin epsilon universal. Solo D5 fija 0,0001 mm para warning no bloqueante. Tolerancias de overlay/área/volumen/Hausdorff se calibrarán con la ejecución completa del corpus y no se inventan antes.
 
-BIM-3 continúa NO INICIADA. La ejecución contra JTS/kernel, expansión del corpus al sobre completo y revisión de implementación pertenecen a la siguiente fase y no se han realizado.
+P1 de persistencia está cerrada e integrada. BIM-3 P2 (kernel geométrico productivo) continúa sin iniciar: la ejecución contra JTS/kernel, expansión del corpus al sobre completo y revisión de implementación pertenecen a esa fase.
 
 
 ## Estado final de resolución — 2026-12-23
 
-Los contratos de derivaciones, topología, huecos, bandas, fallback, precisión y corpus están cerrados en `BIM_3_CONTRACTS_RESOLVED.md`. El corpus semilla v1 contiene 20 fixtures, 14 oráculos matemáticos independientes y 6 verificaciones contractuales. BIM-3 sigue NO INICIADA; la siguiente entrega de implementación será P1 schema v2/migración. Los umbrales métricos no calibrados se fijarán solo tras ejecutar el corpus contra JTS/kernel.
+Los contratos de derivaciones, topología, huecos, bandas, fallback, precisión y corpus están cerrados en `BIM_3_CONTRACTS_RESOLVED.md`. El corpus semilla v1 contiene 20 fixtures, 14 oráculos matemáticos independientes y 6 verificaciones contractuales. P1 schema v2/migración se completó mediante PR #8. BIM-3 P2 (kernel geométrico) aún no se ha iniciado. Los umbrales métricos no calibrados se fijarán solo tras ejecutar el corpus contra JTS/kernel.
 
 
-## P1 — ejecución en curso (2026-12-23)
+## P1 — cerrada (2026-12-24)
 
 PR #8 implementa el esquema nativo v2, los metadatos tipados de procedencia numérica, los comandos transaccionales para su mantenimiento y la migración explícita v1→v2 con backup atómico. La lectura v1 permanece compatible y no muta archivos; el guardado v1 requiere migración explícita. Los metadatos históricos se clasifican como desconocidos sin inferencias.
 
-**Puerta de cierre P1 pendiente:** GitHub Actions debe completar en verde sobre el SHA final; revisar informes de pruebas, compatibilidad del lector v1, integridad/digest, migración determinista, backup/recuperación y Undo/Redo. Además, conectar la captura del decimal original desde la entrada manual antes de declarar cobertura completa de G0.1. No iniciar el kernel geométrico hasta cerrar esta puerta.
+**Criterios de cierre satisfechos:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 (`51482563715`) SUCCESS sobre el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`; 60 suites / 558 pruebas de geometría, sin fallos, errores ni omitidas; tests Android, lint y APK correctos. La cobertura incluye lectura v1, integridad/digest, migración explícita, backup/recuperación, procedencia tipada, Undo/Redo y captura de decimales originales en la edición manual de espesor/altura. CI post-merge #244 está en curso y se registrará tras su conclusión. El cierre de P1 no inicia ni certifica el kernel geométrico P2.
+
+
+## Cierre P1 — evidencia y frontera con P2 (2026-12-24)
+
+PR #8 está integrada en `main` mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 valida el código P1 en el SHA `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`: 558 pruebas de geometría en 60 suites, cero fallos/errores/omitidas, tests Android, lint y APK correctos. CI post-merge #244 está en curso en el momento de esta actualización.
+
+P1 entrega únicamente la evolución de persistencia y procedencia numérica. No crea tipos constructivos, catálogo de materiales, evaluador paramétrico general, kernel de sólidos ni renderer. La siguiente etapa geométrica es BIM-3 P2, sujeta a contratos ya resueltos, corpus ampliado, tolerancias calibradas y pruebas de aceptación reales.
