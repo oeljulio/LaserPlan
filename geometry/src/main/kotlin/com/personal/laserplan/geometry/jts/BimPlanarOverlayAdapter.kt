@@ -10,6 +10,7 @@ import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.Polygon
+import org.locationtech.jts.geom.TopologyException
 import org.locationtech.jts.operation.overlayng.OverlayNG
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 import org.locationtech.jts.operation.valid.IsValidOp
@@ -45,6 +46,9 @@ internal data class BimJtsRegion(
     val contributingWallIds: List<BimWallId>,
     val areaMm2: Double
 )
+
+/** Fallo acotado de una operación geométrica JTS; no representa errores de programación o entrada. */
+internal class Bim3OverlayFailure(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
 
 /** Operaciones planas que consume el kernel; permite probar fallos deterministas sin estado global. */
 internal interface Bim3PlanarOverlayOperations {
@@ -88,32 +92,33 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 val intersection = overlay(cell.geometry, profile, OverlayNG.INTERSECTION)
                 val difference = overlay(cell.geometry, profile, OverlayNG.DIFFERENCE)
                 if (!intersection.isEmpty && intersection.area > 0.0) {
-                    validatePolygonal(intersection)
+                    validateOverlayResult(intersection)
                     next += Cell(intersection, cell.owners + wallId)
                 }
                 if (!difference.isEmpty && difference.area > 0.0) {
-                    validatePolygonal(difference)
+                    validateOverlayResult(difference)
                     next += Cell(difference, cell.owners)
                 }
                 remaining = overlay(remaining, cell.geometry, OverlayNG.DIFFERENCE)
             }
             if (!remaining.isEmpty && remaining.area > 0.0) {
-                validatePolygonal(remaining)
+                validateOverlayResult(remaining)
                 next += Cell(remaining, setOf(wallId))
             }
             cells = next
         }
 
         val expectedUnion = if (geometries.isEmpty()) factory.createPolygon()
-            else OverlayNGRobust.union(geometries.map { it.second })
+            else robustUnion(geometries.map { it.second })
         val actualUnion = if (cells.isEmpty()) factory.createPolygon()
-            else OverlayNGRobust.union(cells.map { it.geometry })
-        validatePolygonal(expectedUnion)
-        validatePolygonal(actualUnion)
+            else robustUnion(cells.map { it.geometry })
+        validateOverlayResult(expectedUnion)
+        validateOverlayResult(actualUnion)
         if (!expectedUnion.equalsTopo(actualUnion)) {
-            val symmetricDifference = OverlayNGRobust.overlay(
+            val symmetricDifference = overlay(
                 expectedUnion, actualUnion, OverlayNG.SYMDIFFERENCE
             )
+            validateOverlayResult(symmetricDifference)
             val maxAbsCoordinate = maxOf(
                 1.0,
                 geometries.maxOfOrNull { (_, geometry) ->
@@ -229,7 +234,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         val intersection = overlay(
             polygon(firstOuter, firstHoles), polygon(secondOuter, secondHoles), OverlayNG.INTERSECTION
         )
-        validatePolygonal(intersection)
+        validateOverlayResult(intersection)
         return intersection.area
     }
 
@@ -242,7 +247,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         val second = polygon(secondOuter, secondHoles)
         val shared = overlay(first.boundary, second.boundary, OverlayNG.INTERSECTION)
         if (!shared.isValid || !IsValidOp(shared).isValid || !shared.length.isFinite()) {
-            throw IllegalArgumentException("JTS devolvió una frontera compartida inválida.")
+            throw Bim3OverlayFailure("JTS devolvió una frontera compartida inválida.")
         }
         return shared.length > 0.0
     }
@@ -250,7 +255,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     /** Comprueba área positiva contra el perfil efectivo del muro, incluidos sus propios huecos. */
     override fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean {
         val intersection = overlay(polygon(first), profileGeometry(second), OverlayNG.INTERSECTION)
-        validatePolygonal(intersection)
+        validateOverlayResult(intersection)
         return intersection.area > 0.0
     }
 
@@ -260,7 +265,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         for (cutout in profile.cutouts) {
             val cutter = polygon(cutout)
             result = overlay(result, cutter, OverlayNG.DIFFERENCE)
-            validatePolygonal(result)
+            validateOverlayResult(result)
         }
         return result
     }
@@ -282,7 +287,27 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     }
 
     private fun overlay(left: Geometry, right: Geometry, operation: Int): Geometry =
-        OverlayNGRobust.overlay(left, right, operation)
+        try {
+            OverlayNGRobust.overlay(left, right, operation)
+        } catch (failure: TopologyException) {
+            throw Bim3OverlayFailure("JTS no pudo completar una operación de overlay.", failure)
+        }
+
+    private fun robustUnion(geometries: Collection<Geometry>): Geometry =
+        try {
+            OverlayNGRobust.union(geometries)
+        } catch (failure: TopologyException) {
+            throw Bim3OverlayFailure("JTS no pudo completar la unión de perfiles.", failure)
+        }
+
+    private fun validateOverlayResult(geometry: Geometry) {
+        if (!geometry.isValid || !IsValidOp(geometry).isValid) {
+            throw Bim3OverlayFailure("JTS devolvió una geometría poligonal inválida.")
+        }
+        if (!geometry.area.isFinite() || geometry.area < 0.0) {
+            throw Bim3OverlayFailure("La derivación produjo un área no finita o negativa.")
+        }
+    }
 
     private fun validatePolygonal(geometry: Geometry) {
         if (!geometry.isValid || !IsValidOp(geometry).isValid) {

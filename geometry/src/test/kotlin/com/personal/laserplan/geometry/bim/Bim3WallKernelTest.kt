@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
 import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimJtsRegion
+import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,7 +51,7 @@ class Bim3WallKernelTest {
         val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
             override fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
                 if (profiles.any { it.wallId.value == "group-a" }) {
-                    throw IllegalStateException("synthetic overlay failure")
+                    throw Bim3OverlayFailure("synthetic overlay failure")
                 }
                 return BimPlanarOverlayAdapter.partition(profiles)
             }
@@ -64,6 +65,101 @@ class Bim3WallKernelTest {
         assertEquals(listOf("group-b"), result.bands.single().cells.map { it.contributingWallIds.single().value })
         assertTrue(result.diagnostics.any { it.code == "OVERLAY_PARTITION_FAILED" })
         assertFalse(result.isValidForQuantities)
+    }
+
+
+    @Test
+    fun failedOverlapCheckInvalidatesOnlyTheTwoGroupsInThatPair() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("a1"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("a2"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("b1"), levelId, BimPoint2(0.0, 50.0)),
+            BimNode(BimNodeId("b2"), levelId, BimPoint2(1_000.0, 50.0)),
+            BimNode(BimNodeId("c1"), levelId, BimPoint2(4_000.0, 0.0)),
+            BimNode(BimNodeId("c2"), levelId, BimPoint2(5_000.0, 0.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("group-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("group-b"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("group-c"), nodes[4].id, nodes[5].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+        var intersectionCalls = 0
+        val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
+            override fun intersectionArea(
+                firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+                secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+            ): Double {
+                intersectionCalls++
+                if (intersectionCalls == 1) throw Bim3OverlayFailure("synthetic overlap failure")
+                return BimPlanarOverlayAdapter.intersectionArea(firstOuter, firstHoles, secondOuter, secondHoles)
+            }
+        }
+
+        val result = Bim3WallKernel.derive(document, failingOverlay)
+
+        assertEquals(Bim3DerivationQuality.INVALID, result.groupQualities.single { it.topologyGroupId == "group-a" }.quality)
+        assertEquals(Bim3DerivationQuality.INVALID, result.groupQualities.single { it.topologyGroupId == "group-b" }.quality)
+        assertEquals(Bim3DerivationQuality.VALID, result.groupQualities.single { it.topologyGroupId == "group-c" }.quality)
+        assertTrue(result.diagnostics.any { it.code == "OVERLAY_GROUP_OVERLAP_CHECK_FAILED" })
+        assertFalse(result.isValidForQuantities)
+    }
+
+    @Test
+    fun failedConnectivityCheckInvalidatesOnlyItsGroupAndOmitsItsComponents() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("a1"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("shared"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("a2"), levelId, BimPoint2(2_000.0, 0.0)),
+            BimNode(BimNodeId("b1"), levelId, BimPoint2(4_000.0, 0.0)),
+            BimNode(BimNodeId("b2"), levelId, BimPoint2(5_000.0, 0.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("group-a1"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("group-a2"), nodes[1].id, nodes[2].id, levelId, 0.0, 100.0, 2_800.0),
+            BimWall(BimWallId("group-b"), nodes[3].id, nodes[4].id, levelId, 0.0, 100.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+        val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
+            override fun hasPositiveLengthBoundaryIntersection(
+                firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+                secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+            ): Boolean = throw Bim3OverlayFailure("synthetic connectivity failure")
+        }
+
+        val result = Bim3WallKernel.derive(document, failingOverlay)
+
+        assertEquals(Bim3DerivationQuality.INVALID, result.groupQualities.single { it.topologyGroupId == "group-a1" }.quality)
+        assertEquals(Bim3DerivationQuality.VALID, result.groupQualities.single { it.topologyGroupId == "group-b" }.quality)
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(listOf("group-b"), result.connectedComponents.single().cells.map { ref ->
+            result.bands[ref.bandIndex].cells[ref.cellIndex].topologyGroupId
+        }.distinct())
+        assertTrue(result.diagnostics.any { it.code == "OVERLAY_CONNECTIVITY_CHECK_FAILED" })
+    }
+
+    @Test
+    fun programmingRuntimeFailuresAreNotMisclassifiedAsOverlayFailures() {
+        val (document, _) = wallDocument()
+        val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
+            override fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
+                throw IllegalStateException("programming error")
+            }
+        }
+
+        kotlin.test.assertFailsWith<IllegalStateException> {
+            Bim3WallKernel.derive(document, failingOverlay)
+        }
     }
 
     @Test

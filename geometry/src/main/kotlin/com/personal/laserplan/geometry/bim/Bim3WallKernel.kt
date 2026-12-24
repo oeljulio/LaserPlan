@@ -3,6 +3,7 @@ package com.personal.laserplan.geometry.bim
 import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
+import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
 
 /** Intervalo vertical semiabierto de una derivación constructiva, en milímetros. */
 data class Bim3ZBand(val bottomMm: Double, val topMm: Double) {
@@ -184,7 +185,7 @@ object Bim3WallKernel {
                         if (key in diagnosedOcclusions) continue
                         val occluded = try {
                             overlay.hasPositiveAreaIntersection(cutout, otherProfile)
-                        } catch (failure: RuntimeException) {
+                        } catch (failure: Bim3OverlayFailure) {
                             val code = "OVERLAY_OCCLUSION_CHECK_FAILED"
                             markGroup(topologyGroupByWall.getValue(host.id), Bim3DerivationQuality.INVALID, code)
                             markGroup(topologyGroupByWall.getValue(otherProfile.wallId), Bim3DerivationQuality.INVALID, code)
@@ -222,7 +223,7 @@ object Bim3WallKernel {
                                 groupId
                             )
                         }
-                    } catch (failure: RuntimeException) {
+                    } catch (failure: Bim3OverlayFailure) {
                         val code = "OVERLAY_PARTITION_FAILED"
                         markGroup(groupId, Bim3DerivationQuality.INVALID, code)
                         diagnostics += Bim3KernelDiagnostic(
@@ -233,22 +234,10 @@ object Bim3WallKernel {
                         emptyList()
                     }
                 }
-            try {
-                diagnoseDisconnectedGroupOverlaps(
-                    bands.size, cells, diagnostics, diagnosedGroupOverlaps,
-                    groupQuality, groupDiagnosticCodes, overlay
-                )
-            } catch (failure: RuntimeException) {
-                val affectedGroups = cells.map { it.topologyGroupId }.distinct()
-                for (groupId in affectedGroups) {
-                    markGroup(groupId, Bim3DerivationQuality.INVALID, "OVERLAY_GROUP_OVERLAP_CHECK_FAILED")
-                }
-                diagnostics += Bim3KernelDiagnostic(
-                    "OVERLAY_GROUP_OVERLAP_CHECK_FAILED",
-                    cells.flatMap { it.contributingWallIds }.distinct().map { it.value }.sorted(),
-                    "Falló la comprobación de solapes entre grupos; los grupos de esta banda no son consumibles."
-                )
-            }
+            diagnoseDisconnectedGroupOverlaps(
+                bands.size, cells, diagnostics, diagnosedGroupOverlaps,
+                groupQuality, groupDiagnosticCodes, overlay
+            )
             val bandVolume = cells.sumOf { it.areaMm2 } * (high - low)
             require(bandVolume.isFinite() && bandVolume >= 0.0) {
                 "Volumen no finito en banda [$low,$high)."
@@ -256,19 +245,17 @@ object Bim3WallKernel {
             bands += Bim3WallBand(Bim3ZBand(low, high), cells, bandVolume)
         }
 
-        val connectedComponents = try {
-            findConnectedComponents(bands, overlay)
-        } catch (failure: RuntimeException) {
-            for (groupId in groupQuality.keys.toList()) {
-                markGroup(groupId, Bim3DerivationQuality.INVALID, "OVERLAY_CONNECTIVITY_CHECK_FAILED")
-            }
+        val connectedComponents = findConnectedComponents(bands, overlay) { groupId ->
+            markGroup(groupId, Bim3DerivationQuality.INVALID, "OVERLAY_CONNECTIVITY_CHECK_FAILED")
+            val affectedWallIds = bands.flatMap { it.cells }
+                .filter { it.topologyGroupId == groupId }
+                .flatMap { it.contributingWallIds }
+                .distinct().sortedBy { it.value }.map { it.value }
             diagnostics += Bim3KernelDiagnostic(
                 "OVERLAY_CONNECTIVITY_CHECK_FAILED",
-                bands.flatMap { band -> band.cells.flatMap { it.contributingWallIds } }
-                    .distinct().map { it.value }.sorted(),
-                "Falló la comprobación de conectividad; no se publica ningún componente conectado."
+                affectedWallIds,
+                "Falló la comprobación de conectividad del grupo $groupId; se omiten sus componentes."
             )
-            emptyList()
         }
         val totalVolume = bands.sumOf { it.partitionedMeasureMm3 }
         val groupQualities = groupQuality.entries.sortedBy { it.key }.map { (groupId, quality) ->
@@ -344,14 +331,28 @@ object Bim3WallKernel {
                 val groupIds = listOf(first.topologyGroupId, second.topologyGroupId).sorted()
                 val key = Triple(bandIndex, groupIds[0], groupIds[1])
                 if (key in diagnosedPairs) continue
-                val overlapArea = overlay.intersectionArea(
-                    first.outerRing, first.innerRings,
-                    second.outerRing, second.innerRings
-                )
+                val overlapArea = try {
+                    overlay.intersectionArea(
+                        first.outerRing, first.innerRings,
+                        second.outerRing, second.innerRings
+                    )
+                } catch (failure: Bim3OverlayFailure) {
+                    diagnosedPairs += key
+                    for (groupId in groupIds) {
+                        groupQuality[groupId] = Bim3DerivationQuality.INVALID
+                        groupDiagnosticCodes[groupId]?.add("OVERLAY_GROUP_OVERLAP_CHECK_FAILED")
+                    }
+                    diagnostics += Bim3KernelDiagnostic(
+                        "OVERLAY_GROUP_OVERLAP_CHECK_FAILED",
+                        (first.contributingWallIds + second.contributingWallIds)
+                            .distinct().sortedBy { it.value }.map { it.value },
+                        "Falló la comprobación de solape entre los grupos $groupIds; ambos quedan INVALID."
+                    )
+                    null
+                }
+                if (overlapArea == null) continue
                 if (overlapArea > 0.0) {
                     diagnosedPairs += key
-                    // Solape físico entre grupos sin topología compartida implica
-                    // atribución ambigua: ambos grupos quedan INVALID, nunca VALID.
                     for (groupId in groupIds) {
                         groupQuality[groupId] = Bim3DerivationQuality.INVALID
                         groupDiagnosticCodes[groupId]?.add("DISCONNECTED_GROUP_OVERLAP")
@@ -368,68 +369,84 @@ object Bim3WallKernel {
     }
 
     /**
-     * Agrupa prismas solo dentro del mismo grupo topológico y cuando comparten
-     * una cara de área positiva: frontera lineal en una banda o solape XY entre
-     * bandas contiguas. Contactos puntuales no crean conectividad.
+     * Calcula componentes independientemente por grupo. Un fallo de overlay
+     * invalida solo ese grupo y descarta sus componentes incompletos.
      */
     private fun findConnectedComponents(
         bands: List<Bim3WallBand>,
-        overlay: Bim3PlanarOverlayOperations
+        overlay: Bim3PlanarOverlayOperations,
+        onGroupFailure: (String) -> Unit
     ): List<Bim3WallConnectedComponent> {
-        val refs = bands.flatMapIndexed { bandIndex, band ->
-            band.cells.indices.map { cellIndex -> Bim3WallCellRef(bandIndex, cellIndex) }
-        }
-        if (refs.isEmpty()) return emptyList()
+        val groupIds = bands.flatMap { it.cells }
+            .map { it.topologyGroupId }.distinct().sorted()
+        val result = ArrayList<Bim3WallConnectedComponent>()
 
-        val parent = IntArray(refs.size) { it }
-        fun root(value: Int): Int {
-            var current = value
-            while (parent[current] != current) {
-                parent[current] = parent[parent[current]]
-                current = parent[current]
+        for (groupId in groupIds) {
+            val refs = bands.flatMapIndexed { bandIndex, band ->
+                band.cells.indices
+                    .filter { band.cells[it].topologyGroupId == groupId }
+                    .map { Bim3WallCellRef(bandIndex, it) }
             }
-            return current
-        }
-        fun join(first: Int, second: Int) {
-            val a = root(first)
-            val b = root(second)
-            if (a != b) parent[maxOf(a, b)] = minOf(a, b)
-        }
+            if (refs.isEmpty()) continue
 
-        for (firstIndex in refs.indices) {
-            val firstRef = refs[firstIndex]
-            val firstBand = bands[firstRef.bandIndex]
-            val firstCell = firstBand.cells[firstRef.cellIndex]
-            for (secondIndex in firstIndex + 1 until refs.size) {
-                val secondRef = refs[secondIndex]
-                val secondBand = bands[secondRef.bandIndex]
-                val secondCell = secondBand.cells[secondRef.cellIndex]
-                val connected = if (firstCell.topologyGroupId != secondCell.topologyGroupId) {
-                    false
-                } else when {
-                    firstRef.bandIndex == secondRef.bandIndex ->
-                        overlay.hasPositiveLengthBoundaryIntersection(
-                            firstCell.outerRing, firstCell.innerRings,
-                            secondCell.outerRing, secondCell.innerRings
-                        )
-                    firstBand.interval.topMm == secondBand.interval.bottomMm ||
-                        secondBand.interval.topMm == firstBand.interval.bottomMm ->
-                        overlay.intersectionArea(
-                            firstCell.outerRing, firstCell.innerRings,
-                            secondCell.outerRing, secondCell.innerRings
-                        ) > 0.0
-                    else -> false
+            val parent = IntArray(refs.size) { it }
+            fun root(value: Int): Int {
+                var current = value
+                while (parent[current] != current) {
+                    parent[current] = parent[parent[current]]
+                    current = parent[current]
                 }
-                if (connected) join(firstIndex, secondIndex)
+                return current
             }
+            fun join(first: Int, second: Int) {
+                val a = root(first)
+                val b = root(second)
+                if (a != b) parent[maxOf(a, b)] = minOf(a, b)
+            }
+
+            var failed = false
+            pairLoop@ for (firstIndex in refs.indices) {
+                val firstRef = refs[firstIndex]
+                val firstBand = bands[firstRef.bandIndex]
+                val firstCell = firstBand.cells[firstRef.cellIndex]
+                for (secondIndex in firstIndex + 1 until refs.size) {
+                    val secondRef = refs[secondIndex]
+                    val secondBand = bands[secondRef.bandIndex]
+                    val secondCell = secondBand.cells[secondRef.cellIndex]
+                    val connected = try {
+                        when {
+                            firstRef.bandIndex == secondRef.bandIndex ->
+                                overlay.hasPositiveLengthBoundaryIntersection(
+                                    firstCell.outerRing, firstCell.innerRings,
+                                    secondCell.outerRing, secondCell.innerRings
+                                )
+                            firstBand.interval.topMm == secondBand.interval.bottomMm ||
+                                secondBand.interval.topMm == firstBand.interval.bottomMm ->
+                                overlay.intersectionArea(
+                                    firstCell.outerRing, firstCell.innerRings,
+                                    secondCell.outerRing, secondCell.innerRings
+                                ) > 0.0
+                            else -> false
+                        }
+                    } catch (failure: Bim3OverlayFailure) {
+                        failed = true
+                        break@pairLoop
+                    }
+                    if (connected) join(firstIndex, secondIndex)
+                }
+            }
+            if (failed) {
+                onGroupFailure(groupId)
+                continue
+            }
+            result += refs.indices.groupBy(::root).values
+                .map { indices -> Bim3WallConnectedComponent(indices.map(refs::get)) }
         }
 
-        return refs.indices.groupBy(::root).values
-            .map { indices -> Bim3WallConnectedComponent(indices.map(refs::get)) }
-            .sortedWith(
-                compareBy<Bim3WallConnectedComponent> { it.cells.first().bandIndex }
-                    .thenBy { it.cells.first().cellIndex }
-            )
+        return result.sortedWith(
+            compareBy<Bim3WallConnectedComponent> { it.cells.first().bandIndex }
+                .thenBy { it.cells.first().cellIndex }
+        )
     }
 
     /** Rectángulo local del hueco, extruido a través del espesor del anfitrión. */
