@@ -130,7 +130,7 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(2000.123456, 0.0))
             val wall = viewModel.state.document.walls().single()
             viewModel.selectWall(wall.id)
-            viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456)
+            viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456, "150.123456", "2500.123456")
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("wall-length-field").assertTextContains("2000.123")
