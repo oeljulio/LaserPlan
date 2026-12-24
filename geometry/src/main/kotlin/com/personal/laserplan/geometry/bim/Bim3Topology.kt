@@ -1,0 +1,266 @@
+package com.personal.laserplan.geometry.bim
+
+/**
+ * Identidad topológica derivada, separada de la posición geométrica.
+ *
+ * Las claves se construyen exclusivamente desde procedencia semántica estable;
+ * nunca desde coordenadas, redondeos, tolerancias ni hashes espaciales.
+ */
+@JvmInline
+value class Bim3VertexId(val value: String)
+
+@JvmInline
+value class Bim3EdgeId(val value: String)
+
+@JvmInline
+value class Bim3FaceId(val value: String)
+
+/** Ámbito que impide reutilizar identidades entre documentos/revisiones/algoritmos. */
+data class Bim3TopologyScope(
+    val documentId: BimDocumentId,
+    val sourceRevision: Long,
+    val algorithmVersion: Int
+) {
+    init {
+        require(sourceRevision >= 0)
+        require(algorithmVersion > 0)
+    }
+
+    internal fun identity(provenanceKey: String): String =
+        "bim3:${documentId.value}:$sourceRevision:$algorithmVersion:$provenanceKey"
+}
+
+/** Procedencia semántica de un vértice; ninguna variante contiene coordenadas. */
+sealed interface Bim3VertexProvenance {
+    val stableKey: String
+
+    data class SourceNode(
+        val nodeId: String,
+        val zBoundaryKey: String,
+        val profileSideKey: String
+    ) : Bim3VertexProvenance {
+        override val stableKey = "node:$nodeId:z:$zBoundaryKey:side:$profileSideKey"
+    }
+
+    data class SourceFeatureIntersection(
+        val firstFeatureKey: String,
+        val secondFeatureKey: String,
+        val zBoundaryKey: String
+    ) : Bim3VertexProvenance {
+        init { require(firstFeatureKey < secondFeatureKey) }
+        override val stableKey = "intersection:$firstFeatureKey:$secondFeatureKey:z:$zBoundaryKey"
+    }
+
+    data class BandBoundary(
+        val featureKey: String,
+        val zBoundaryKey: String
+    ) : Bim3VertexProvenance {
+        override val stableKey = "band:$featureKey:z:$zBoundaryKey"
+    }
+
+    data class Operation(
+        val operationId: String,
+        val localOrdinal: Int
+    ) : Bim3VertexProvenance {
+        init { require(localOrdinal >= 0) }
+        override val stableKey = "operation:$operationId:vertex:$localOrdinal"
+    }
+}
+
+/** Procedencia semántica de una arista derivada. */
+sealed interface Bim3EdgeProvenance {
+    val stableKey: String
+
+    data class SourceBoundary(
+        val featureKey: String,
+        val boundaryKey: String,
+        val segmentOrdinal: Int
+    ) : Bim3EdgeProvenance {
+        init { require(segmentOrdinal >= 0) }
+        override val stableKey = "boundary:$featureKey:$boundaryKey:segment:$segmentOrdinal"
+    }
+
+    data class Subdivision(
+        val parentEdgeId: Bim3EdgeId,
+        val childOrdinal: Int
+    ) : Bim3EdgeProvenance {
+        init { require(childOrdinal >= 0) }
+        override val stableKey = "subedge:${parentEdgeId.value}:$childOrdinal"
+    }
+
+    data class Operation(
+        val operationId: String,
+        val localOrdinal: Int
+    ) : Bim3EdgeProvenance {
+        init { require(localOrdinal >= 0) }
+        override val stableKey = "operation:$operationId:edge:$localOrdinal"
+    }
+}
+
+data class Bim3VertexRecord(
+    val id: Bim3VertexId,
+    val point: Bim3Point3,
+    val provenance: Bim3VertexProvenance
+)
+
+data class Bim3EdgeRecord(
+    val id: Bim3EdgeId,
+    val startVertexId: Bim3VertexId,
+    val endVertexId: Bim3VertexId,
+    val provenance: Bim3EdgeProvenance
+) {
+    init { require(startVertexId != endVertexId) }
+}
+
+/** Uso orientado de una arista: true sigue start→end; false sigue end→start. */
+data class Bim3OrientedEdgeUse(
+    val edgeId: Bim3EdgeId,
+    val forward: Boolean
+)
+
+data class Bim3TopologicalLoop(val uses: List<Bim3OrientedEdgeUse>) {
+    init { require(uses.size >= 3) }
+}
+
+data class Bim3TopologicalFace(
+    val id: Bim3FaceId,
+    val kind: Bim3SolidFaceKind,
+    val loops: List<Bim3TopologicalLoop>
+) {
+    init { require(loops.isNotEmpty()) }
+}
+
+/**
+ * Registro canónico de identidades de una derivación.
+ *
+ * La igualdad de coordenadas nunca busca ni fusiona registros. Compartir un
+ * vértice/arista exige reutilizar explícitamente su identidad/procedencia.
+ */
+class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
+    private val vertices = LinkedHashMap<Bim3VertexId, Bim3VertexRecord>()
+    private val edges = LinkedHashMap<Bim3EdgeId, Bim3EdgeRecord>()
+    private val faces = LinkedHashMap<Bim3FaceId, Bim3TopologicalFace>()
+
+    fun registerVertex(
+        provenance: Bim3VertexProvenance,
+        point: Bim3Point3
+    ): Bim3VertexRecord {
+        val id = Bim3VertexId(scope.identity("vertex:${provenance.stableKey}"))
+        val candidate = Bim3VertexRecord(id, point, provenance)
+        val previous = vertices[id]
+        require(previous == null || previous == candidate) {
+            "La identidad de vértice $id se reutilizó con otra posición o procedencia."
+        }
+        vertices.putIfAbsent(id, candidate)
+        return candidate
+    }
+
+    fun registerEdge(
+        provenance: Bim3EdgeProvenance,
+        startVertexId: Bim3VertexId,
+        endVertexId: Bim3VertexId
+    ): Bim3EdgeRecord {
+        require(startVertexId != endVertexId) { "Una arista no puede tener extremos idénticos." }
+        require(startVertexId in vertices && endVertexId in vertices) {
+            "Los extremos de una arista deben estar registrados."
+        }
+        val id = Bim3EdgeId(scope.identity("edge:${provenance.stableKey}"))
+        val candidate = Bim3EdgeRecord(id, startVertexId, endVertexId, provenance)
+        val previous = edges[id]
+        require(previous == null || previous == candidate) {
+            "La identidad de arista $id se reutilizó con extremos o procedencia diferentes."
+        }
+        edges.putIfAbsent(id, candidate)
+        return candidate
+    }
+
+    /** Registra una cara solo si todos sus bucles cierran por identidad de vértice. */
+    fun registerFace(face: Bim3TopologicalFace) {
+        require(face.loops.all(::isClosedLoop)) {
+            "Los usos orientados de la cara ${face.id.value} no forman bucles cerrados."
+        }
+        val previous = faces[face.id]
+        require(previous == null || previous == face) {
+            "La identidad de cara ${face.id.value} ya está asociada a otra definición."
+        }
+        faces.putIfAbsent(face.id, face)
+    }
+
+    /**
+     * Subdivide explícitamente una arista y propaga la sustitución a todas las
+     * caras incidentes. La lista interior ya debe venir ordenada geométricamente
+     * por el constructor; este registro no ordena ni busca puntos por coordenadas.
+     */
+    fun subdivideEdge(
+        edgeId: Bim3EdgeId,
+        orderedInteriorVertexIds: List<Bim3VertexId>
+    ): List<Bim3EdgeRecord> {
+        val parent = requireNotNull(edges[edgeId]) { "Arista desconocida: ${edgeId.value}" }
+        require(orderedInteriorVertexIds.distinct().size == orderedInteriorVertexIds.size)
+        require(orderedInteriorVertexIds.all { it in vertices })
+        require(orderedInteriorVertexIds.none {
+            it == parent.startVertexId || it == parent.endVertexId
+        })
+
+        val chain = listOf(parent.startVertexId) + orderedInteriorVertexIds + parent.endVertexId
+        val children = chain.zipWithNext().mapIndexed { index, (start, end) ->
+            registerEdge(
+                Bim3EdgeProvenance.Subdivision(edgeId, index),
+                start,
+                end
+            )
+        }
+        require(children.size >= 2)
+
+        val rewritten = faces.mapValues { (_, face) ->
+            face.copy(loops = face.loops.map { loop ->
+                val uses = loop.uses.flatMap { use ->
+                    if (use.edgeId != edgeId) listOf(use)
+                    else if (use.forward) {
+                        children.map { Bim3OrientedEdgeUse(it.id, true) }
+                    } else {
+                        children.asReversed().map { Bim3OrientedEdgeUse(it.id, false) }
+                    }
+                }
+                Bim3TopologicalLoop(uses)
+            })
+        }
+        require(rewritten.values.all { face -> face.loops.all(::isClosedLoop) }) {
+            "La subdivisión no preservó el cierre de todas las caras incidentes."
+        }
+        faces.clear()
+        faces.putAll(rewritten)
+        return children
+    }
+
+    /** Incidencia manifold: cada arista tiene exactamente dos usos opuestos. */
+    fun hasClosedOrientedEdgeIncidence(): Boolean {
+        if (faces.isEmpty()) return false
+        val uses = HashMap<Bim3EdgeId, MutableList<Boolean>>()
+        for (face in faces.values) for (loop in face.loops) for (use in loop.uses) {
+            if (use.edgeId !in edges) return false
+            uses.getOrPut(use.edgeId) { ArrayList() } += use.forward
+        }
+        return uses.isNotEmpty() && uses.values.all { directions ->
+            directions.size == 2 && directions[0] != directions[1]
+        }
+    }
+
+    fun vertex(id: Bim3VertexId): Bim3VertexRecord? = vertices[id]
+    fun edge(id: Bim3EdgeId): Bim3EdgeRecord? = edges[id]
+    fun faces(): List<Bim3TopologicalFace> = faces.values.toList()
+    fun vertices(): List<Bim3VertexRecord> = vertices.values.toList()
+    fun edges(): List<Bim3EdgeRecord> = edges.values.toList()
+
+    private fun isClosedLoop(loop: Bim3TopologicalLoop): Boolean {
+        if (loop.uses.size < 3) return false
+        val directed = loop.uses.map { use ->
+            val edge = edges[use.edgeId] ?: return false
+            if (use.forward) edge.startVertexId to edge.endVertexId
+            else edge.endVertexId to edge.startVertexId
+        }
+        return directed.indices.all { index ->
+            directed[index].second == directed[(index + 1) % directed.size].first
+        }
+    }
+}
