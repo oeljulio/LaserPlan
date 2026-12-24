@@ -371,4 +371,84 @@ class Bim3WallKernelTest {
         assertEquals(cells.size, result.connectedComponents.single().cells.size)
         assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
     }
+
+
+    @Test
+    fun verticallyAdjacentPrismsWithPositiveXYInterfaceConnectAcrossBands() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val shared = BimNode(BimNodeId("stack-shared"), levelId, BimPoint2(0.0, 0.0))
+        val firstEnd = BimNode(BimNodeId("stack-first-end"), levelId, BimPoint2(-1_000.0, 0.0))
+        val secondEnd = BimNode(BimNodeId("stack-second-end"), levelId, BimPoint2(0.0, 1_000.0))
+        val walls = listOf(
+            BimWall(BimWallId("stack-lower"), firstEnd.id, shared.id, levelId, 0.0, 100.0, 1_400.0),
+            BimWall(BimWallId("stack-upper"), shared.id, secondEnd.id, levelId, 1_400.0, 100.0, 1_400.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(
+                listOf(
+                    BimCommand.PutNode(shared),
+                    BimCommand.PutNode(firstEnd),
+                    BimCommand.PutNode(secondEnd)
+                ) + walls.map { BimCommand.PutWall(it) }
+            )
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(2, result.bands.size)
+        assertEquals(Bim3ZBand(0.0, 1_400.0), result.bands[0].interval)
+        assertEquals(Bim3ZBand(1_400.0, 2_800.0), result.bands[1].interval)
+        assertTrue(result.bands.all { it.cells.size == 1 })
+        assertTrue(
+            BimPlanarOverlayAdapter.intersectionArea(
+                result.bands[0].cells.single().outerRing,
+                result.bands[0].cells.single().innerRings,
+                result.bands[1].cells.single().outerRing,
+                result.bands[1].cells.single().innerRings
+            ) > 0.0
+        )
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(2, result.connectedComponents.single().cells.size)
+    }
+
+    @Test
+    fun verticallyAdjacentPrismsWithOnlyLineXYContactRemainSeparate() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val shared = BimNode(BimNodeId("stack-line-shared"), levelId, BimPoint2(0.0, 0.0))
+        val firstEnd = BimNode(BimNodeId("stack-line-first"), levelId, BimPoint2(-1_000.0, 0.0))
+        val secondEnd = BimNode(BimNodeId("stack-line-second"), levelId, BimPoint2(1_000.0, 0.0))
+        val walls = listOf(
+            BimWall(BimWallId("stack-line-lower"), firstEnd.id, shared.id, levelId, 0.0, 100.0, 1_400.0),
+            BimWall(BimWallId("stack-line-upper"), shared.id, secondEnd.id, levelId, 1_400.0, 100.0, 1_400.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(
+                listOf(
+                    BimCommand.PutNode(shared),
+                    BimCommand.PutNode(firstEnd),
+                    BimCommand.PutNode(secondEnd)
+                ) + walls.map { BimCommand.PutWall(it) }
+            )
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(2, result.bands.size)
+        assertEquals(2, result.connectedComponents.size)
+        assertTrue(result.connectedComponents.all { it.cells.size == 1 })
+        assertEquals(
+            0.0,
+            BimPlanarOverlayAdapter.intersectionArea(
+                result.bands[0].cells.single().outerRing,
+                result.bands[0].cells.single().innerRings,
+                result.bands[1].cells.single().outerRing,
+                result.bands[1].cells.single().innerRings
+            )
+        )
+    }
+
 }
