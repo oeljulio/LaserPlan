@@ -26,7 +26,10 @@ enum class Bim3SolidFaceKind {
 data class Bim3SolidFace(
     val kind: Bim3SolidFaceKind,
     val outerLoop: List<Bim3Point3>,
-    val innerLoops: List<List<Bim3Point3>>
+    val innerLoops: List<List<Bim3Point3>>,
+    /** Features fuente de cada arista de los bucles, alineados con sus vértices iniciales. */
+    val outerSegmentFeatureKeys: List<List<String>> = emptyList(),
+    val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList()
 )
 
 /** Cuerpo candidato; el manifold se declara solo después de comprobar todas sus aristas. */
@@ -97,7 +100,10 @@ object Bim3WallSolidKernel {
                 val regionsByBand = cellsByBand.mapValues { (bandIndex, bandRefs) ->
                     val cells = bandRefs.map { source.bands[bandIndex].cells[it.cellIndex] }
                     overlay.unionRegions(cells.map { cell ->
-                        BimJtsRegion(cell.outerRing, cell.innerRings, cell.contributingWallIds, cell.areaMm2)
+                        BimJtsRegion(
+                            cell.outerRing, cell.innerRings, cell.contributingWallIds, cell.areaMm2,
+                            cell.outerSegmentFeatureKeys, cell.innerSegmentFeatureKeys
+                        )
                     })
                 }
                 val bandIndices = regionsByBand.keys.toList()
@@ -446,11 +452,22 @@ object Bim3WallSolidKernel {
         positiveZ: Boolean
     ) {
         for (region in regions) {
-            val outer = oriented(region.outerRing, counterClockwise = positiveZ).map { Bim3Point3(it.xMm, it.yMm, z) }
-            val holes = region.holes.map { ring ->
-                oriented(ring, counterClockwise = !positiveZ).map { Bim3Point3(it.xMm, it.yMm, z) }
+            val (outerPoints, outerFeatures) = orientedWithFeatures(
+                region.outerRing, region.outerSegmentFeatureKeys, counterClockwise = positiveZ
+            )
+            val holeData = region.holes.mapIndexed { index, ring ->
+                orientedWithFeatures(
+                    ring, region.holeSegmentFeatureKeys.getOrNull(index).orEmpty(),
+                    counterClockwise = !positiveZ
+                )
             }
-            faces += Bim3SolidFace(kind, outer, holes)
+            val outer = outerPoints.map { Bim3Point3(it.xMm, it.yMm, z) }
+            val holes = holeData.map { (points, _) ->
+                points.map { Bim3Point3(it.xMm, it.yMm, z) }
+            }
+            faces += Bim3SolidFace(
+                kind, outer, holes, outerFeatures, holeData.map { it.second }
+            )
         }
     }
 
@@ -463,26 +480,112 @@ object Bim3WallSolidKernel {
         topSplitPoints: List<BimPoint2>,
         overlay: Bim3PlanarOverlayOperations
     ) {
-        fun addRing(ring: List<BimPoint2>, kind: Bim3SolidFaceKind) {
-            val normalized = oriented(ring, counterClockwise = kind == Bim3SolidFaceKind.VERTICAL_OUTER)
+        fun addRing(
+            ring: List<BimPoint2>,
+            sourceFeatures: List<List<String>>,
+            kind: Bim3SolidFaceKind
+        ) {
+            val (normalized, normalizedFeatures) = orientedWithFeatures(
+                ring, sourceFeatures, counterClockwise = kind == Bim3SolidFaceKind.VERTICAL_OUTER
+            )
             val noded = overlay.nodeRing(normalized, bottomSplitPoints + topSplitPoints)
             for (index in noded.indices) {
                 val a = noded[index]
                 val b = noded[(index + 1) % noded.size]
+                val featureKeys = featuresForSubsegment(a, b, normalized, normalizedFeatures)
+                val vertexFeaturesA = vertexFeaturesAt(normalized, normalizedFeatures, a)
+                val vertexFeaturesB = vertexFeaturesAt(normalized, normalizedFeatures, b)
                 val face = listOf(
                     Bim3Point3(a.xMm, a.yMm, bottomZ),
                     Bim3Point3(b.xMm, b.yMm, bottomZ),
                     Bim3Point3(b.xMm, b.yMm, topZ),
                     Bim3Point3(a.xMm, a.yMm, topZ)
                 )
-                faces += Bim3SolidFace(kind, face, emptyList())
+                faces += Bim3SolidFace(
+                    kind, face, emptyList(),
+                    listOf(featureKeys, vertexFeaturesB, featureKeys, vertexFeaturesA),
+                    emptyList()
+                )
             }
             if (noded.size < 3) {
                 throw Bim3OverlayFailure("El anillado de interfaz degeneró al subdividir una cara lateral.")
             }
         }
-        addRing(region.outerRing, Bim3SolidFaceKind.VERTICAL_OUTER)
-        region.holes.forEach { addRing(it, Bim3SolidFaceKind.VERTICAL_INNER) }
+        addRing(
+            region.outerRing, region.outerSegmentFeatureKeys, Bim3SolidFaceKind.VERTICAL_OUTER
+        )
+        region.holes.forEachIndexed { index, ring ->
+            addRing(
+                ring, region.holeSegmentFeatureKeys.getOrNull(index).orEmpty(),
+                Bim3SolidFaceKind.VERTICAL_INNER
+            )
+        }
+    }
+
+    private fun orientedWithFeatures(
+        points: List<BimPoint2>,
+        segmentFeatures: List<List<String>>,
+        counterClockwise: Boolean
+    ): Pair<List<BimPoint2>, List<List<String>>> {
+        require(points.size >= 3 && segmentFeatures.size == points.size &&
+            segmentFeatures.all { it.isNotEmpty() }) {
+            "La cara no conserva procedencia completa de sus segmentos fuente."
+        }
+        val area2 = points.indices.sumOf { index ->
+            val first = points[index]
+            val second = points[(index + 1) % points.size]
+            first.xMm * second.yMm - second.xMm * first.yMm
+        }
+        val isCounterClockwise = area2 > 0.0
+        if (isCounterClockwise == counterClockwise) return points to segmentFeatures
+        val reversedFeatures = segmentFeatures.dropLast(1).asReversed() + segmentFeatures.last()
+        return points.reversed() to reversedFeatures
+    }
+
+    /** Atribuye una subarista creada por noding al segmento fuente que la contiene. */
+    private fun featuresForSubsegment(
+        start: BimPoint2,
+        end: BimPoint2,
+        sourceRing: List<BimPoint2>,
+        sourceFeatures: List<List<String>>
+    ): List<String> {
+        val matches = sourceRing.indices.filter { index ->
+            pointOnSegment(start, sourceRing[index], sourceRing[(index + 1) % sourceRing.size]) &&
+                pointOnSegment(end, sourceRing[index], sourceRing[(index + 1) % sourceRing.size])
+        }.flatMap { sourceFeatures[it] }.distinct().sorted()
+        require(matches.isNotEmpty()) {
+            "Una subdivisión planar no conserva procedencia de su segmento fuente."
+        }
+        return matches
+    }
+
+    private fun vertexFeaturesAt(
+        ring: List<BimPoint2>,
+        segmentFeatures: List<List<String>>,
+        point: BimPoint2
+    ): List<String> {
+        val indices = ring.indices.filter { index ->
+            pointOnSegment(point, ring[index], ring[(index + 1) % ring.size])
+        }
+        val features = indices.flatMap { segmentFeatures[it] }.distinct().sorted()
+        require(features.isNotEmpty()) { "Un vértice planar carece de procedencia fuente." }
+        return features
+    }
+
+    private fun pointOnSegment(point: BimPoint2, start: BimPoint2, end: BimPoint2): Boolean {
+        val ax = BigDecimal.valueOf(start.xMm)
+        val ay = BigDecimal.valueOf(start.yMm)
+        val bx = BigDecimal.valueOf(end.xMm)
+        val by = BigDecimal.valueOf(end.yMm)
+        val px = BigDecimal.valueOf(point.xMm)
+        val py = BigDecimal.valueOf(point.yMm)
+        val dx = bx.subtract(ax)
+        val dy = by.subtract(ay)
+        val qx = px.subtract(ax)
+        val qy = py.subtract(ay)
+        if (dx.multiply(qy).subtract(dy.multiply(qx)).signum() != 0) return false
+        return px >= ax.min(bx) && px <= ax.max(bx) &&
+            py >= ay.min(by) && py <= ay.max(by)
     }
 
     private fun boundaryPoints(regions: List<BimJtsRegion>): List<BimPoint2> =
