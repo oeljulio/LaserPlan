@@ -1,6 +1,6 @@
 # BIM-3 P2 — identidad topológica explícita de la B-rep
 
-**Estado: CONTRATO ARQUITECTÓNICO APROBADO (2026-12-24).** Este documento registra un hallazgo de auditoría del kernel P2 y propone un contrato. No autoriza por sí solo cambios de implementación ni certifica sólidos.
+**Estado: CONTRATO ARQUITECTÓNICO APROBADO (2026-12-24).** Este documento registra el hallazgo de auditoría y el contrato aprobado por el usuario el 2026-12-24. Autoriza la implementación del contrato dentro de BIM-3 P2; no certifica por sí mismo la validez de ningún sólido.
 
 ## Hallazgo comprobado
 
