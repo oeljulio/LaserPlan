@@ -1,5 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
+import java.math.BigDecimal
+
 /**
  * Identidad topológica derivada, separada de la posición geométrica.
  *
@@ -206,6 +208,34 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
         require(orderedInteriorVertexIds.none {
             it == parent.startVertexId || it == parent.endVertexId
         })
+
+        // Validación geométrica exacta sobre los Double almacenados; no altera
+        // identidad ni fusiona vértices coincidentes.
+        val start = vertices.getValue(parent.startVertexId).point
+        val end = vertices.getValue(parent.endVertexId).point
+        val dx = BigDecimal.valueOf(end.xMm).subtract(BigDecimal.valueOf(start.xMm))
+        val dy = BigDecimal.valueOf(end.yMm).subtract(BigDecimal.valueOf(start.yMm))
+        val dz = BigDecimal.valueOf(end.zMm).subtract(BigDecimal.valueOf(start.zMm))
+        val lengthSquared = dx.multiply(dx).add(dy.multiply(dy)).add(dz.multiply(dz))
+        require(lengthSquared.signum() > 0) { "La arista padre tiene longitud nula." }
+        var previousProjection = BigDecimal.ZERO
+        for (vertexId in orderedInteriorVertexIds) {
+            val point = vertices.getValue(vertexId).point
+            val px = BigDecimal.valueOf(point.xMm).subtract(BigDecimal.valueOf(start.xMm))
+            val py = BigDecimal.valueOf(point.yMm).subtract(BigDecimal.valueOf(start.yMm))
+            val pz = BigDecimal.valueOf(point.zMm).subtract(BigDecimal.valueOf(start.zMm))
+            val crossX = dy.multiply(pz).subtract(dz.multiply(py))
+            val crossY = dz.multiply(px).subtract(dx.multiply(pz))
+            val crossZ = dx.multiply(py).subtract(dy.multiply(px))
+            require(crossX.signum() == 0 && crossY.signum() == 0 && crossZ.signum() == 0) {
+                "El vértice de subdivisión no pertenece exactamente a la arista padre."
+            }
+            val projection = px.multiply(dx).add(py.multiply(dy)).add(pz.multiply(dz))
+            require(projection > previousProjection && projection < lengthSquared) {
+                "Los vértices de subdivisión deben estar estrictamente ordenados dentro de la arista."
+            }
+            previousProjection = projection
+        }
 
         val chain = listOf(parent.startVertexId) + orderedInteriorVertexIds + parent.endVertexId
         val children = chain.zipWithNext().mapIndexed { index, (start, end) ->
