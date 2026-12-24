@@ -18,16 +18,17 @@ La medida `partitionedMeasureMm3` es exclusivamente una medida intermedia de par
 
 ## Evidencia verificada
 
-CI GitHub Actions #265, run `51567168833`, validó exactamente el commit `2505e12993358d5c49f8c3898f9e9aa6c8c9d257`:
+CI GitHub Actions #273, run `51572354675`, validó exactamente el HEAD `8d8bd20cf6305ace7c8a6814627324fad6b0c405`:
 
-- 61 suites / 571 pruebas de geometría.
+- 61 suites / 575 pruebas de geometría.
 - 0 fallos, 0 errores y 0 omitidas.
-- Tests de aplicación, lint y `assembleDebug` completados.
-- Artefactos publicados: informes ID `17760811260` y APK ID `17759943535`.
+- `Bim3WallKernelTest`: 17/17 pruebas correctas.
+- Tests de aplicación, lint, `assembleDebug` y publicación de artefactos completados.
+- Artefactos publicados: informes ID `17763206657` y APK ID `17763625501`.
 
-Incluye casos de muro aislado, puerta, hueco de altura completa, contacto puntual/lineal, solape entre grupos desconectados, oclusión, hueco heredado `UNSET`, encuentros L/T/cruz/oblicuos y no mutación del documento.
+Incluye casos de muro aislado, puerta, hueco de altura completa, contacto puntual/lineal, solape entre grupos desconectados, oclusión, hueco heredado `UNSET`, encuentros L/T/cruz/oblicuos, no mutación del documento, conectividad entre bandas apiladas, contacto lineal no conectivo, diferencia simétrica en interfaces de ventanas y conservación de fronteras Z próximas pero distintas.
 
-**Trabajo posterior a #265 pendiente de CI:** se añadieron dos pruebas de interfaz entre bandas Z apiladas: contacto XY de área positiva debe conectar; contacto solo lineal debe mantener componentes separados. No se consideran verificadas hasta que Actions valide el HEAD actualizado de esta rama.
+La verificación #273 cubre el HEAD actual de la PR. Los fallos de aserción detectados en #271 se corrigieron en los commits `b8ba964` y `8d8bd20`; las comparaciones de fronteras Z originales siguen siendo exactas y la tolerancia se limita a la anchura derivada por representación IEEE-754.
 
 ## Límites y prohibiciones vigentes
 
@@ -40,9 +41,9 @@ Incluye casos de muro aislado, puerta, hueco de altura completa, contacto puntua
 
 ## Siguiente trabajo
 
-1. Validar por Actions las dos pruebas nuevas de interfaces Z.
-2. Ampliar corpus y oráculos para partición/atribución e interfaces en encuentros y bandas.
-3. Auditar errores de overlay, invalidez y degradación para que ningún resultado parcial se publique como válido.
-4. Diseñar y verificar caras, interfaces y cierre de superficies antes de plantear cantidades BIM.
+1. Ampliar corpus y oráculos independientes para partición/atribución en encuentros y bandas Z.
+2. Auditar errores de overlay, invalidez y degradación para que ningún resultado parcial se publique como válido.
+3. Completar la semántica de interfaces y fronteras entre bandas, incluidos escalones expuestos y caras internas.
+4. Diseñar y verificar caras, cierre de superficies y manifold antes de plantear cantidades BIM.
 5. Mantener el estado no apto para cantidades hasta demostrar sólidos cerrados y manifold mediante pruebas independientes.
 
