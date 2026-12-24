@@ -34,6 +34,8 @@ class Bim3WallKernelTest {
         assertEquals(1, result.bands.size)
         assertEquals(600_000.0, result.bands.single().cells.single().areaMm2)
         assertEquals(1_680_000_000.0, result.partitionedMeasureMm3)
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(1, result.connectedComponents.single().cells.size)
     }
 
     @Test
@@ -53,7 +55,74 @@ class Bim3WallKernelTest {
         assertEquals(450_000.0, result.bands[0].cells.sumOf { it.areaMm2 })
         assertEquals(600_000.0, result.bands[1].cells.sumOf { it.areaMm2 })
         assertEquals(1_365_000_000.0, result.partitionedMeasureMm3)
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(3, result.connectedComponents.single().cells.size)
         assertFalse(result.isValidForQuantities)
+    }
+
+    @Test
+    fun fullHeightOpeningLeavesTwoDisconnectedPrismaticComponents() {
+        val opening = BimOpening(
+            BimOpeningId("full-height-opening"), BimWallId("kernel-wall"),
+            BimOpeningType.WINDOW, 1_000.0, 1_000.0,
+            BimSillHeight.Defined(0.0), 2_800.0
+        )
+        val (document, _) = wallDocument(opening)
+        val result = Bim3WallKernel.derive(document)
+
+        assertEquals(1, result.bands.size)
+        assertEquals(2, result.bands.single().cells.size)
+        assertEquals(2, result.connectedComponents.size)
+        assertTrue(result.connectedComponents.all { it.cells.size == 1 })
+    }
+
+    @Test
+    fun pointOnlyContactDoesNotConnectPrismaticComponents() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("a"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("b"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("c"), levelId, BimPoint2(1_075.0, 75.0)),
+            BimNode(BimNodeId("d"), levelId, BimPoint2(1_075.0, 500.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("first"), nodes[0].id, nodes[1].id, levelId, 0.0, 150.0, 2_800.0),
+            BimWall(BimWallId("second"), nodes[2].id, nodes[3].id, levelId, 0.0, 150.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map(BimCommand::PutNode) + walls.map(BimCommand::PutWall))
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        assertEquals(2, result.bands.single().cells.size)
+        assertEquals(2, result.connectedComponents.size)
+    }
+
+    @Test
+    fun positiveLengthContactConnectsPrismsWithinOneBand() {
+        val source = BimDocument.empty()
+        val levelId = source.levels().single().id
+        val nodes = listOf(
+            BimNode(BimNodeId("a"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("b"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("c"), levelId, BimPoint2(0.0, 150.0)),
+            BimNode(BimNodeId("d"), levelId, BimPoint2(1_000.0, 150.0))
+        )
+        val walls = listOf(
+            BimWall(BimWallId("first"), nodes[0].id, nodes[1].id, levelId, 0.0, 150.0, 2_800.0),
+            BimWall(BimWallId("second"), nodes[2].id, nodes[3].id, levelId, 0.0, 150.0, 2_800.0)
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map(BimCommand::PutNode) + walls.map(BimCommand::PutWall))
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        assertEquals(2, result.bands.single().cells.size)
+        assertEquals(1, result.connectedComponents.size)
+        assertEquals(2, result.connectedComponents.single().cells.size)
     }
 
     @Test
