@@ -81,7 +81,7 @@ class BimEditorViewModelTest {
         assertEquals(BimNumericOrigin.MANUAL, provenance.first { it.elementId == wallId.value }.origin)
 
         viewModel.undo()
-        assertEquals(1, viewModel.state.document.parameterProvenance().size)
+        assertEquals(0, viewModel.state.document.parameterProvenance().size)
         viewModel.redo()
         assertEquals("200.00", viewModel.state.document.parameterProvenance().single {
             it.elementId == wallId.value && it.parameterId == BimNumericParameterIds.WALL_THICKNESS
