@@ -58,6 +58,28 @@ sealed interface Bim3VertexProvenance {
         override val stableKey = topologyKey("intersection", firstFeatureKey, secondFeatureKey, zBoundaryKey)
     }
 
+    /**
+     * Intersección planar de dos o más features fuente en una frontera Z.
+     * Las claves deben ser únicas y estar ordenadas para que un mismo cruce
+     * multiway produzca una identidad determinista sin depender del orden JTS.
+     */
+    data class PlanarJunction(
+        val featureKeys: List<String>,
+        val zBoundaryKey: String
+    ) : Bim3VertexProvenance {
+        init {
+            require(featureKeys.size >= 2)
+            require(featureKeys.all { it.isNotBlank() })
+            require(featureKeys == featureKeys.distinct().sorted())
+            require(zBoundaryKey.isNotBlank())
+        }
+
+        override val stableKey = topologyKey(
+            "planar-junction",
+            *(featureKeys + zBoundaryKey).toTypedArray()
+        )
+    }
+
     data class BandBoundary(
         val featureKey: String,
         val zBoundaryKey: String
