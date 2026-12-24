@@ -128,6 +128,8 @@ class Bim3TopologyTest {
         val children = registry.subdivideEdge(ab, listOf(middle.id))
 
         assertEquals(2, children.size)
+        assertTrue(registry.edges().none { it.id == ab })
+        assertEquals(5, registry.edges().size)
         assertEquals(4, registry.faces().single { it.id.value == "upper" }.loops.single().uses.size)
         assertEquals(4, registry.faces().single { it.id.value == "lower" }.loops.single().uses.size)
         assertTrue(registry.faces().filter { it.id.value.startsWith("side-") }
@@ -157,6 +159,36 @@ class Bim3TopologyTest {
             registry.subdivideEdge(edge, listOf(first, second))
         }
         assertTrue(registry.edges().single().id == edge)
+    }
+
+    @Test
+    fun failedSubdivisionDoesNotPartiallyMutateRegistry() {
+        val registry = registry()
+        val a = vertex(registry, 200, 0.0, 0.0)
+        val b = vertex(registry, 201, 2.0, 0.0)
+        val middle = vertex(registry, 202, 1.0, 0.0)
+        val parent = edge(registry, "atomic-parent", a, b)
+        registry.registerEdge(
+            Bim3EdgeProvenance.Subdivision(parent, 0), b, middle
+        )
+        val before = registry.edges().toSet()
+
+        assertFailsWith<IllegalArgumentException> {
+            registry.subdivideEdge(parent, listOf(middle))
+        }
+
+        assertEquals(before, registry.edges().toSet())
+        assertNotNull(registry.edge(parent))
+    }
+
+    @Test
+    fun orphanRegisteredEdgePreventsClosedIncidence() {
+        val registry = registry()
+        val a = vertex(registry, 210, 0.0, 0.0)
+        val b = vertex(registry, 211, 1.0, 0.0)
+        edge(registry, "orphan", a, b)
+
+        assertFalse(registry.hasClosedOrientedEdgeIncidence())
     }
 
     @Test
