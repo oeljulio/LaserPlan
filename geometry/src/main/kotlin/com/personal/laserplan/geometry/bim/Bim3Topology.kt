@@ -1,6 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
 import java.math.BigDecimal
+import java.util.Collections
 
 /**
  * Identidad topológica derivada, separada de la posición geométrica.
@@ -63,21 +64,34 @@ sealed interface Bim3VertexProvenance {
      * Las claves deben ser únicas y estar ordenadas para que un mismo cruce
      * multiway produzca una identidad determinista sin depender del orden JTS.
      */
-    data class PlanarJunction(
-        val featureKeys: List<String>,
+    class PlanarJunction(
+        featureKeys: List<String>,
         val zBoundaryKey: String
     ) : Bim3VertexProvenance {
+        /** Copia defensiva no modificable: stableKey y datos públicos nunca divergen. */
+        val featureKeys: List<String> = Collections.unmodifiableList(ArrayList(featureKeys))
+
         init {
-            require(featureKeys.size >= 2)
-            require(featureKeys.all { it.isNotBlank() })
-            require(featureKeys == featureKeys.distinct().sorted())
+            require(this.featureKeys.size >= 2)
+            require(this.featureKeys.all { it.isNotBlank() })
+            require(this.featureKeys == this.featureKeys.distinct().sorted())
             require(zBoundaryKey.isNotBlank())
         }
 
         override val stableKey = topologyKey(
             "planar-junction",
-            *(featureKeys + zBoundaryKey).toTypedArray()
+            *(this.featureKeys + zBoundaryKey).toTypedArray()
         )
+
+        override fun equals(other: Any?): Boolean =
+            other is PlanarJunction &&
+                featureKeys == other.featureKeys &&
+                zBoundaryKey == other.zBoundaryKey
+
+        override fun hashCode(): Int = 31 * featureKeys.hashCode() + zBoundaryKey.hashCode()
+
+        override fun toString(): String =
+            "PlanarJunction(featureKeys=$featureKeys, zBoundaryKey=$zBoundaryKey)"
     }
 
     data class BandBoundary(
