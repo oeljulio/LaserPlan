@@ -5,6 +5,8 @@ import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallId
 import com.personal.laserplan.geometry.bim.Bim3ProvenancePredicates
+import com.personal.laserplan.geometry.bim.Bim3PlanarFaces
+import com.personal.laserplan.geometry.bim.Bim3PlanarGroup
 import org.locationtech.jts.algorithm.RobustLineIntersector
 import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
 import org.locationtech.jts.geom.Coordinate
@@ -26,8 +28,22 @@ internal data class BimJtsWallProfile(
     /** Solicita atribución semántica estricta para el kernel BIM-3; proyecciones 2D no la consumen. */
     val trackProvenance: Boolean = false,
     /** Identidades de nodos del eje; coordenadas coincidentes no sustituyen esta relación. */
-    val sourceNodeIds: List<String> = emptyList()
-)
+    val sourceNodeIds: List<String> = emptyList(),
+    /**
+     * Identidad semántica de cada recorte (ID del hueco), alineada con [cutouts].
+     * La posición en la lista cambia entre bandas Z y no puede servir de identidad.
+     */
+    val cutoutKeys: List<String> = emptyList(),
+    /** Arreglo exacto común del grupo; si existe, la partición no usa overlay JTS. */
+    val planarGroup: Bim3PlanarGroup? = null
+) {
+    init {
+        require(!trackProvenance || (cutoutKeys.size == cutouts.size &&
+            cutoutKeys.distinct().size == cutoutKeys.size)) {
+            "Cada recorte con procedencia necesita una identidad propia."
+        }
+    }
+}
 
 /** Eje topológico de muro y su intervalo vertical para validar encuentros. */
 internal data class BimJtsWallAxis(
@@ -55,7 +71,9 @@ internal data class BimJtsRegion(
     /** Procedencia por segmento de cada anillo interior. */
     val holeSegmentFeatureKeys: List<List<List<String>>> = emptyList(),
     /** Nodos BIM fuente que autorizan compartir una frontera entre features coincidentes. */
-    val featureSourceNodeIds: Map<String, List<String>> = emptyMap()
+    val featureSourceNodeIds: Map<String, List<String>> = emptyMap(),
+    /** Caras del arreglo exacto que forman la región, cuando procede de él. */
+    val planarFaces: Bim3PlanarFaces? = null
 )
 
 /** Fallo acotado de una operación geométrica JTS; no representa errores de programación o entrada. */
@@ -64,14 +82,10 @@ internal class Bim3OverlayFailure(message: String, cause: Throwable? = null) : R
 /** Operaciones planas que consume el kernel; permite probar fallos deterministas sin estado global. */
 internal interface Bim3PlanarOverlayOperations {
     fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion>
-    fun intersectionArea(
-        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
-        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
-    ): Double
-    fun hasPositiveLengthBoundaryIntersection(
-        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
-        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
-    ): Boolean
+    /** Las dos celdas, de cualquier grupo o banda, comparten área XY positiva. */
+    fun hasPositiveAreaOverlap(first: Bim3PlanarFaces, second: Bim3PlanarFaces): Boolean
+    /** Las fronteras de dos celdas disjuntas de un mismo grupo comparten longitud positiva. */
+    fun hasPositiveLengthBoundaryIntersection(first: Bim3PlanarFaces, second: Bim3PlanarFaces): Boolean
     fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean
     fun unionRegions(regions: List<BimJtsRegion>): List<BimJtsRegion>
     fun differenceRegions(first: List<BimJtsRegion>, second: List<BimJtsRegion>): List<BimJtsRegion>
@@ -97,6 +111,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         if (ordered.map { it.wallId }.distinct().size != ordered.size) {
             throw IllegalArgumentException("La proyección contiene wallId duplicados.")
         }
+        ordered.firstOrNull()?.planarGroup?.let { return partitionExact(it, ordered) }
         val geometries = ordered.map { it.wallId to profileGeometry(it) }
         var cells = emptyList<Cell>()
 
@@ -194,6 +209,65 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     }
 
     /**
+     * Partición sobre el arreglo exacto del grupo: una celda por componente con
+     * el mismo conjunto de propietarios. Las intersecciones y la procedencia de
+     * cada arista vienen del arreglo; no se atribuyen por geometría.
+     */
+    private fun partitionExact(
+        group: Bim3PlanarGroup,
+        profiles: List<BimJtsWallProfile>
+    ): List<BimJtsRegion> = try {
+        require(profiles.all { it.planarGroup === group && group.contains(it.wallId) }) {
+            "Perfiles de grupos distintos en una misma partición."
+        }
+        val arrangement = group.arrangement
+        val active = profiles.associate { it.wallId to it.cutoutKeys }
+        val owned = group.owners(active)
+        val cells = owned.entries.groupBy({ entry -> entry.value.map { it.value }.sorted() }, { it.key })
+            .entries.sortedBy { it.key.joinToString("\u0000") }
+            .flatMap { (_, faces) ->
+                arrangement.polygons(faces.toSet()).map { owned.getValue(faces.first()) to it }
+            }
+        group.requireCoverage(
+            cells.map { (owners, polygon) -> owners to polygon.holes + listOf(polygon.outer) }, active
+        )
+        cells.map { (owners, polygon) ->
+            fun points(loop: List<Int>) = loop.map { arrangement.points[it] }
+            fun keys(loop: List<Int>) = loop.indices.map { index ->
+                val features = arrangement.edgeFeatures(loop[index], loop[(index + 1) % loop.size])
+                    .filter { group.isActive(it, active.keys) }
+                if (features.isEmpty() || !group.explicitlyConnected(features)) {
+                    val from = arrangement.points[loop[index]]
+                    throw Bim3OverlayFailure(
+                        "Una arista tiene procedencia ausente o ambigua en " +
+                            "(${from.xMm},${from.yMm}): features=$features."
+                    )
+                }
+                immutableList(features)
+            }
+            val outer = points(polygon.outer)
+            val holes = polygon.holes.map(::points)
+            val outerKeys = keys(polygon.outer)
+            val holeKeys = polygon.holes.map(::keys)
+            BimJtsRegion(
+                outerRing = immutableList(outer),
+                holes = immutableList(holes.map(::immutableList)),
+                contributingWallIds = immutableList(owners.sortedBy { it.value }),
+                areaMm2 = arrangement.areaMm2(listOf(polygon.outer) + polygon.holes),
+                outerSegmentFeatureKeys = outerKeys,
+                holeSegmentFeatureKeys = holeKeys,
+                featureSourceNodeIds = (outerKeys + holeKeys.flatten()).flatten().distinct()
+                    .associateWith { group.nodeIds(it) },
+                planarFaces = Bim3PlanarFaces(group, polygon.faces)
+            )
+        }
+    } catch (failure: IllegalArgumentException) {
+        throw Bim3OverlayFailure("No se pudo construir el arreglo planar exacto: ${failure.message}", failure)
+    } catch (failure: IllegalStateException) {
+        throw Bim3OverlayFailure("No se pudo construir el arreglo planar exacto: ${failure.message}", failure)
+    }
+
+    /**
      * Detecta cruces de ejes con solape vertical que no estén representados
      * por un nodo compartido en ambos segmentos. Los muros no conectados por
      * un mismo ID no se enlazan por mera proximidad o coincidencia XY.
@@ -253,30 +327,17 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         return polygon.area
     }
 
-    /** Área exacta de intersección XY entre dos celdas, conservando anillos interiores. */
-    override fun intersectionArea(
-        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
-        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
-    ): Double {
-        val intersection = overlay(
-            polygon(firstOuter, firstHoles), polygon(secondOuter, secondHoles), OverlayNG.INTERSECTION
-        )
-        validateOverlayResult(intersection)
-        return intersection.area
+    override fun hasPositiveAreaOverlap(first: Bim3PlanarFaces, second: Bim3PlanarFaces): Boolean {
+        // En un mismo arreglo las caras no se solapan: basta con compartir alguna.
+        if (first.group === second.group) return first.faces.any { it in second.faces }
+        return first.group.overlaps(first.faces, second.group, second.faces)
     }
 
-    /** Contacto por longitud positiva entre fronteras; puntos aislados no conectan. */
     override fun hasPositiveLengthBoundaryIntersection(
-        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
-        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+        first: Bim3PlanarFaces, second: Bim3PlanarFaces
     ): Boolean {
-        val first = polygon(firstOuter, firstHoles)
-        val second = polygon(secondOuter, secondHoles)
-        val shared = overlay(first.boundary, second.boundary, OverlayNG.INTERSECTION)
-        if (!shared.isValid || !IsValidOp(shared).isValid || !shared.length.isFinite()) {
-            throw Bim3OverlayFailure("JTS devolvió una frontera compartida inválida.")
-        }
-        return shared.length > 0.0
+        require(first.group === second.group) { "La adyacencia exige un arreglo común." }
+        return first.group.arrangement.shareEdge(first.faces, second.faces)
     }
 
     /** Comprueba área positiva contra el perfil efectivo del muro, incluidos sus propios huecos. */
@@ -319,7 +380,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         return toRegions(result, (first + second).flatMap { it.contributingWallIds }.distinct(), regionSourceSegments(first + second))
     }
 
-    /** Inserta vértices de interfaz que caen exactamente sobre cada segmento del anillo. */
+    /** Inserta vértices de interfaz que pertenecen a cada segmento del anillo según la procedencia ULP. */
     override fun nodeRing(ring: List<BimPoint2>, splitPoints: List<BimPoint2>): List<BimPoint2> {
         if (ring.size < 3 || splitPoints.isEmpty()) return ring.toList()
         val candidates = splitPoints.distinct()
@@ -328,8 +389,6 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
             val start = ring[index]
             val end = ring[(index + 1) % ring.size]
             result += start
-            val a = Coordinate(start.xMm, start.yMm)
-            val b = Coordinate(end.xMm, end.yMm)
             val dx = end.xMm - start.xMm
             val dy = end.yMm - start.yMm
             val denominator = dx * dx + dy * dy
@@ -337,12 +396,10 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
             val onSegment = ArrayList<Pair<Double, BimPoint2>>()
             for (candidate in candidates) {
                 if (candidate == start || candidate == end) continue
-                val point = Coordinate(candidate.xMm, candidate.yMm)
-                val intersector = RobustLineIntersector()
-                intersector.computeIntersection(point, a, b)
-                if (intersector.hasIntersection() &&
-                    intersector.intersectionNum == 1 &&
-                    intersector.getIntersection(0).equals2D(point)
+                if (Bim3ProvenancePredicates.pointOnSourceSegment(
+                        candidate.xMm, candidate.yMm,
+                        start.xMm, start.yMm, end.xMm, end.yMm
+                    )
                 ) {
                     val t = ((candidate.xMm - start.xMm) * dx +
                         (candidate.yMm - start.yMm) * dy) / denominator
@@ -372,7 +429,10 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                     )
                 }
             segments(profile.outline, "outline") +
-                profile.cutouts.flatMapIndexed { index, ring -> segments(ring, "cutout:$index") }
+                profile.cutouts.flatMapIndexed { index, ring ->
+                    val key = profile.cutoutKeys[index]
+                    segments(ring, "cutout:${key.length}:$key")
+                }
         }
 
     private fun regionSourceSegments(regions: List<BimJtsRegion>): List<SourceSegment> =

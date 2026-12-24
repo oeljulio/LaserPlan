@@ -1,6 +1,5 @@
 package com.personal.laserplan.geometry.bim
 
-import java.math.BigDecimal
 import java.util.Collections
 
 /**
@@ -22,7 +21,9 @@ value class Bim3FaceId(val value: String)
 data class Bim3TopologyScope(
     val documentId: BimDocumentId,
     val sourceRevision: Long,
-    val algorithmVersion: Int
+    val algorithmVersion: Int,
+    /** Distingue cuerpos de una misma derivación: cuerpos distintos no comparten IDs. */
+    val bodyKey: String = ""
 ) {
     init {
         require(sourceRevision >= 0)
@@ -30,7 +31,8 @@ data class Bim3TopologyScope(
     }
 
     internal fun identity(provenanceKey: String): String =
-        "bim3:${documentId.value.length}:${documentId.value}:$sourceRevision:$algorithmVersion:${provenanceKey.length}:$provenanceKey"
+        "bim3:${documentId.value.length}:${documentId.value}:$sourceRevision:$algorithmVersion:" +
+            "${bodyKey.length}:$bodyKey:${provenanceKey.length}:$provenanceKey"
 }
 
 private fun topologyKey(kind: String, vararg parts: String): String = buildString {
@@ -276,28 +278,21 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
             it == parent.startVertexId || it == parent.endVertexId
         })
 
-        // Validación geométrica exacta sobre los Double almacenados; no altera
-        // identidad ni fusiona vértices coincidentes.
-        val start = vertices.getValue(parent.startVertexId).point
-        val end = vertices.getValue(parent.endVertexId).point
-        val dx = BigDecimal.valueOf(end.xMm).subtract(BigDecimal.valueOf(start.xMm))
-        val dy = BigDecimal.valueOf(end.yMm).subtract(BigDecimal.valueOf(start.yMm))
-        val dz = BigDecimal.valueOf(end.zMm).subtract(BigDecimal.valueOf(start.zMm))
-        val lengthSquared = dx.multiply(dx).add(dy.multiply(dy)).add(dz.multiply(dz))
+        // Validación exacta sobre las posiciones; no altera identidad ni fusiona
+        // vértices coincidentes.
+        val chainIds = listOf(parent.startVertexId) + orderedInteriorVertexIds + parent.endVertexId
+        val scaled = Bim3ExactGeometry.scaled(chainIds.map { vertices.getValue(it).point })
+        val start = scaled.first()
+        val direction = scaled.last() - start
+        val lengthSquared = direction.dot(direction)
         require(lengthSquared.signum() > 0) { "La arista padre tiene longitud nula." }
-        var previousProjection = BigDecimal.ZERO
-        for (vertexId in orderedInteriorVertexIds) {
-            val point = vertices.getValue(vertexId).point
-            val px = BigDecimal.valueOf(point.xMm).subtract(BigDecimal.valueOf(start.xMm))
-            val py = BigDecimal.valueOf(point.yMm).subtract(BigDecimal.valueOf(start.yMm))
-            val pz = BigDecimal.valueOf(point.zMm).subtract(BigDecimal.valueOf(start.zMm))
-            val crossX = dy.multiply(pz).subtract(dz.multiply(py))
-            val crossY = dz.multiply(px).subtract(dx.multiply(pz))
-            val crossZ = dx.multiply(py).subtract(dy.multiply(px))
-            require(crossX.signum() == 0 && crossY.signum() == 0 && crossZ.signum() == 0) {
+        var previousProjection = java.math.BigInteger.ZERO
+        for (point in scaled.drop(1).dropLast(1)) {
+            val offset = point - start
+            require(direction.cross(offset).isZero()) {
                 "El vértice de subdivisión no pertenece exactamente a la arista padre."
             }
-            val projection = px.multiply(dx).add(py.multiply(dy)).add(pz.multiply(dz))
+            val projection = offset.dot(direction)
             require(projection > previousProjection && projection < lengthSquared) {
                 "Los vértices de subdivisión deben estar estrictamente ordenados dentro de la arista."
             }
@@ -403,6 +398,16 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
                 visited.size == graph.size
             }
         }
+    }
+
+    /**
+     * Indica si hay IDs distintos en una misma posición exacta. Es un contacto sin
+     * relación topológica: se diagnostica y nunca se suelda (-0.0 equivale a 0.0).
+     */
+    fun hasUnsharedCoincidentVertices(): Boolean {
+        fun canonical(value: Double) = if (value == 0.0) 0.0 else value
+        val positions = HashSet<Pair<Bim3ExactPoint, Double>>()
+        return vertices.values.any { !positions.add(it.point.exactXY to canonical(it.point.zMm)) }
     }
 
     fun vertex(id: Bim3VertexId): Bim3VertexRecord? = vertices[id]

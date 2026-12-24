@@ -91,13 +91,12 @@ class Bim3WallKernelTest {
         ).document
         var intersectionCalls = 0
         val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
-            override fun intersectionArea(
-                firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
-                secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
-            ): Double {
+            override fun hasPositiveAreaOverlap(
+                first: Bim3PlanarFaces, second: Bim3PlanarFaces
+            ): Boolean {
                 intersectionCalls++
                 if (intersectionCalls == 1) throw Bim3OverlayFailure("synthetic overlap failure")
-                return BimPlanarOverlayAdapter.intersectionArea(firstOuter, firstHoles, secondOuter, secondHoles)
+                return BimPlanarOverlayAdapter.hasPositiveAreaOverlap(first, second)
             }
         }
 
@@ -132,8 +131,7 @@ class Bim3WallKernelTest {
         ).document
         val failingOverlay = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
             override fun hasPositiveLengthBoundaryIntersection(
-                firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
-                secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+                first: Bim3PlanarFaces, second: Bim3PlanarFaces
             ): Boolean = throw Bim3OverlayFailure("synthetic connectivity failure")
         }
 
@@ -527,6 +525,20 @@ class Bim3WallKernelTest {
     }
 
 
+    /** Oráculo independiente del kernel: área de intersección calculada por JTS. */
+    private fun jtsIntersectionArea(
+        firstOuter: List<BimPoint2>, firstHoles: List<List<BimPoint2>>,
+        secondOuter: List<BimPoint2>, secondHoles: List<List<BimPoint2>>
+    ): Double {
+        val factory = org.locationtech.jts.geom.GeometryFactory()
+        fun ring(points: List<BimPoint2>) = factory.createLinearRing(
+            (points + points.first()).map { org.locationtech.jts.geom.Coordinate(it.xMm, it.yMm) }.toTypedArray()
+        )
+        fun polygon(outer: List<BimPoint2>, holes: List<List<BimPoint2>>) =
+            factory.createPolygon(ring(outer), holes.map(::ring).toTypedArray())
+        return polygon(firstOuter, firstHoles).intersection(polygon(secondOuter, secondHoles)).area
+    }
+
     @Test
     fun verticallyAdjacentPrismsWithPositiveXYInterfaceConnectAcrossBands() {
         val source = BimDocument.empty()
@@ -556,7 +568,7 @@ class Bim3WallKernelTest {
         assertEquals(Bim3ZBand(1_400.0, 2_800.0), result.bands[1].interval)
         assertTrue(result.bands.all { it.cells.size == 1 })
         assertTrue(
-            BimPlanarOverlayAdapter.intersectionArea(
+            jtsIntersectionArea(
                 result.bands[0].cells.single().outerRing,
                 result.bands[0].cells.single().innerRings,
                 result.bands[1].cells.single().outerRing,
@@ -596,7 +608,7 @@ class Bim3WallKernelTest {
         assertTrue(result.connectedComponents.all { it.cells.size == 1 })
         assertEquals(
             0.0,
-            BimPlanarOverlayAdapter.intersectionArea(
+            jtsIntersectionArea(
                 result.bands[0].cells.single().outerRing,
                 result.bands[0].cells.single().innerRings,
                 result.bands[1].cells.single().outerRing,
@@ -635,12 +647,12 @@ class Bim3WallKernelTest {
         assertEquals(2, middle.size)
 
         val lowerMiddleIntersection = middle.sumOf { cell ->
-            BimPlanarOverlayAdapter.intersectionArea(
+            jtsIntersectionArea(
                 lower.outerRing, lower.innerRings, cell.outerRing, cell.innerRings
             )
         }
         val middleUpperIntersection = middle.sumOf { cell ->
-            BimPlanarOverlayAdapter.intersectionArea(
+            jtsIntersectionArea(
                 cell.outerRing, cell.innerRings, upper.outerRing, upper.innerRings
             )
         }

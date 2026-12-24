@@ -13,11 +13,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 import java.nio.file.Files
 
 /** Pruebas de sesión documental y comandos del editor BIM-2. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class BimEditorViewModelTest {
     @Test
     fun wallCreationUndoRedoUsesSingleDocumentHistory() {

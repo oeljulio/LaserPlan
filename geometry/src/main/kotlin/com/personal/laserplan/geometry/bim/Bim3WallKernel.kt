@@ -25,7 +25,9 @@ data class Bim3WallCell(
     /** Procedencia semántica de cada segmento de los anillos interiores. */
     val innerSegmentFeatureKeys: List<List<List<String>>> = emptyList(),
     /** Nodos BIM fuente por feature, para autorizar coincidencias topológicas explícitas. */
-    val featureSourceNodeIds: Map<String, List<String>> = emptyMap()
+    val featureSourceNodeIds: Map<String, List<String>> = emptyMap(),
+    /** Caras del arreglo planar exacto; el kernel sólido construye solo desde ellas. */
+    val planarFaces: Bim3PlanarFaces? = null
 )
 
 /** Referencia estable a una celda prismática dentro del resultado derivado. */
@@ -149,6 +151,27 @@ object Bim3WallKernel {
             }
         }
 
+        val planarGroups = walls.groupBy { topologyGroupByWall.getValue(it.id) }
+            .mapValues { (_, groupWalls) ->
+                Bim3PlanarGroup(groupWalls.map { wall ->
+                    val base = document.wallBaseZMm(wall.id)
+                    Bim3PlanarWall(
+                        wall.id,
+                        document.node(wall.startNodeId)!!.position,
+                        document.node(wall.endNodeId)!!.position,
+                        wall.thicknessMm,
+                        wall.startNodeId.value, wall.endNodeId.value,
+                        base, base + wall.heightMm,
+                        openingsByWall[wall.id].orEmpty()
+                            .filter { it.sillHeightMm is BimSillHeight.Defined }
+                            .map {
+                                Triple(it.id.value, it.offsetFromStartMm, it.offsetFromStartMm + it.widthMm)
+                            }
+                            .sortedBy { it.first }
+                    )
+                })
+            }
+
         val levels = criticalZ.toList()
         val bands = ArrayList<Bim3WallBand>()
         val diagnosedOcclusions = LinkedHashSet<Pair<BimOpeningId, BimWallId>>()
@@ -169,12 +192,14 @@ object Bim3WallKernel {
                     // Las fronteras de cada hueco están incluidas en criticalZ:
                     // solo se corta una banda completamente contenida en el hueco.
                     if (openingBottom > low || openingTop < high) return@mapNotNull null
-                    openingFootprint(document, wall, opening)
-                }
+                    opening.id.value to openingFootprint(document, wall, opening)
+                }.sortedBy { it.first }
                 BimJtsWallProfile(
-                    wall.id, document.wallFootprint(wall.id), cutouts,
+                    wall.id, document.wallFootprint(wall.id), cutouts.map { it.second },
                     trackProvenance = true,
-                    sourceNodeIds = listOf(wall.startNodeId.value, wall.endNodeId.value).sorted()
+                    sourceNodeIds = listOf(wall.startNodeId.value, wall.endNodeId.value).sorted(),
+                    cutoutKeys = cutouts.map { it.first },
+                    planarGroup = planarGroups.getValue(topologyGroupByWall.getValue(wall.id))
                 )
             }
             if (profiles.isEmpty()) continue
@@ -233,7 +258,8 @@ object Bim3WallKernel {
                                 groupId,
                                 region.outerSegmentFeatureKeys,
                                 region.holeSegmentFeatureKeys,
-                                region.featureSourceNodeIds
+                                region.featureSourceNodeIds,
+                                region.planarFaces
                             )
                         }
                     } catch (failure: Bim3OverlayFailure) {
@@ -327,6 +353,9 @@ object Bim3WallKernel {
         }.toMap()
     }
 
+    private fun Bim3WallCell.planar(): Bim3PlanarFaces =
+        requireNotNull(planarFaces) { "La celda no procede del arreglo planar exacto." }
+
     /** Informa solapes de área positiva entre grupos BIM que no comparten topología. */
     private fun diagnoseDisconnectedGroupOverlaps(
         bandIndex: Int,
@@ -345,11 +374,8 @@ object Bim3WallKernel {
                 val groupIds = listOf(first.topologyGroupId, second.topologyGroupId).sorted()
                 val key = Triple(bandIndex, groupIds[0], groupIds[1])
                 if (key in diagnosedPairs) continue
-                val overlapArea = try {
-                    overlay.intersectionArea(
-                        first.outerRing, first.innerRings,
-                        second.outerRing, second.innerRings
-                    )
+                val overlaps = try {
+                    overlay.hasPositiveAreaOverlap(first.planar(), second.planar())
                 } catch (failure: Bim3OverlayFailure) {
                     diagnosedPairs += key
                     for (groupId in groupIds) {
@@ -364,8 +390,7 @@ object Bim3WallKernel {
                     )
                     null
                 }
-                if (overlapArea == null) continue
-                if (overlapArea > 0.0) {
+                if (overlaps == true) {
                     diagnosedPairs += key
                     for (groupId in groupIds) {
                         groupQuality[groupId] = Bim3DerivationQuality.INVALID
@@ -431,15 +456,11 @@ object Bim3WallKernel {
                         when {
                             firstRef.bandIndex == secondRef.bandIndex ->
                                 overlay.hasPositiveLengthBoundaryIntersection(
-                                    firstCell.outerRing, firstCell.innerRings,
-                                    secondCell.outerRing, secondCell.innerRings
+                                    firstCell.planar(), secondCell.planar()
                                 )
                             firstBand.interval.topMm == secondBand.interval.bottomMm ||
                                 secondBand.interval.topMm == firstBand.interval.bottomMm ->
-                                overlay.intersectionArea(
-                                    firstCell.outerRing, firstCell.innerRings,
-                                    secondCell.outerRing, secondCell.innerRings
-                                ) > 0.0
+                                overlay.hasPositiveAreaOverlap(firstCell.planar(), secondCell.planar())
                             else -> false
                         }
                     } catch (failure: Bim3OverlayFailure) {

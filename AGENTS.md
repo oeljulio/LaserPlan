@@ -23,6 +23,7 @@ Funciones previstas:
 - **PR #7 integrada en main:** squash `642e8421c29f01a42791662963a8a5f962cc88c5`. CI post-merge #214 (`51438967454`) SUCCESS sobre ese SHA. El usuario confirmó que la aplicación funciona correctamente en el dispositivo.
 - **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2.
 - **BIM-3 P2 EN DESARROLLO**: PR #9 (`bim/3-p2-wall-kernel`), kernel JVM de muros con perfiles/bandas Z, recortes host-scoped, atribución planar, grupos topológicos explícitos, diagnósticos de calidad, conectividad prismática y B-rep poligonal candidata. CI #292 (run `51599956375`) validó exactamente el HEAD `299b45e9bc7546ba5b370373133e8b6f5f2d8ebb`: 62 suites / 597 pruebas geométricas, 0 fallos, 0 errores y 0 omitidas; `Bim3WallSolidKernelTest` 18/18 y `Bim3WallKernelTest` 21/21. Incluye pruebas seleccionadas de cruce casi coplanar, cara degenerada rechazada y contacto vértice-arista sin vértice compartido. Tests app, lint, `assembleDebug` y publicación de artefactos correctos; APK artefacto `17773018678`, informes `17772934004`. Los predicados de intersección coplanar usan SAT/orientación/intersección de segmentos con `BigDecimal` sobre las representaciones decimales canónicas de los `Double` almacenados; JTS permanece para triangulación restringida. Auditoría posterior a #292 detectó que la B-rep actual usa igualdad de coordenadas como proxy de identidad topológica en aristas, vértices, autointersecciones y conformado de aristas. Esto no satisface el contrato de conectividad explícita; existe una propuesta pendiente de aprobación en `docs/BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. Hasta resolverla, las comprobaciones actuales no demuestran manifold topológico. La detección tampoco está certificada para todo el dominio: faltan corpus adversarial ampliado, pruebas independientes de degeneraciones/escala, validación volumétrica completa y evaluación de escalabilidad espacial. `isClosedManifold=false` e `isValidForQuantities=false`; no se autorizan cantidades BIM. Véase `docs/BIM_3_P2_WALL_KERNEL.md`.
+- **BIM-3 P2, actualizaciones del 2026-12-24 (historial y estado vigente; sin CI oficial):** corregidos `nodeRing()` (`pointOnSourceSegment`), los filtros de noding de tapas y `vertexFeatureContext` en `upperOnly`; geometría 614/614, app 446/446, lint sin errores y APK Debug compilada. El usuario confirmó el funcionamiento básico de la APK en dispositivo (no valida el kernel). El contrato de identidad topológica está aprobado e integrado en kernel y validador (actualiza la viñeta anterior): conectividad por IDs, subdivisión explícita y rechazo de contactos sin nodo compartido; geometría 625/625, app 446/446, lint sin errores. P2 permanece abierta: unión triple oblicua rechazada por coordenadas de intersección divergentes, contactos entre cuerpos, corpus adversarial y validación volumétrica; sin manifold ni cantidades. Actualización posterior el mismo día: intersecciones calculadas una sola vez en un arreglo planar exacto; geometría 630/630; la unión triple oblicua ya cierra, pero los muros casi colineales quedan `INVALID` (pendiente de decisión). Continuidad al final de `docs/BIM_3_P2_WALL_KERNEL.md`. Actualización posterior: posiciones exactas en toda la cadena de cuerpos; los muros casi colineales ya cierran con diagnóstico `SOLID_DOUBLE_PROJECTION_DEGENERATE` cuando solo colapsa la proyección `Double`; geometría 634/634. P2 sigue abierta. Auditoría posterior: la malla `Double` solo se ofrece vía `doubleMesh()` si supera sus propias comprobaciones; cobertura y volumen exactos; contactos entre cuerpos diagnosticados; geometría 640/640. **Vigente:** publicada en PR #9 con `[skip ci]`, sin CI oficial. Política aprobada: contacto de cara/arista entre cuerpos permitido e informativo (`SOLID_BODY_FACE_CONTACT`), sin unión automática; solape volumétrico positivo invalida los cuerpos afectados. Geometría 641/641. P2 abierta y cantidades deshabilitadas.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
 - **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Principio paramétrico transversal:** los elementos BIM nativos son objetos semánticos con parámetros/propiedades tipadas, relaciones y geometría derivada; no todos son instancias de familias personalizadas. D7 (componentes reutilizables declarativos) es un sistema adicional, con capacidades v1 HOST_ATTACH/HOST_OPENING, sin duplicar Wall/Opening ni mutar topología directamente. No está implementado. Auditoría: docs/BIM_PARAMETRIC_AUDIT.md; catálogo: docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md.
@@ -556,13 +557,35 @@ Funciones previstas:
 - Requisitos de la primera Release y estado de RAW_UNION/CI/licencias:
   `docs/RELEASE_STRATEGY.md`.
 
+## Configuración local de compilación (Andronix Debian)
+- `gradle.properties` incluye `org.gradle.configuration-cache=true` junto a
+  `org.gradle.caching=true`, `org.gradle.parallel=true` y
+  `org.gradle.jvmargs=-Xmx2048m`. Configuration Cache reduce el coste de
+  configuración en ejecuciones repetidas; no acelera por sí solo la
+  compilación de Kotlin. El Build Cache local suma 104 MiB y 284 entradas
+  observadas.
+- Comandos recomendados:
+  - Iteración rápida (sin APK):
+    `./gradlew :geometry:test :app:testDebugUnitTest :app:lintDebug`
+  - Generación de APK Debug:
+    `./gradlew :app:assembleDebug`
+  - Verificación completa:
+    `./gradlew :geometry:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug`
+- Las ejecuciones locales no sustituyen la CI oficial y no constituyen
+  evidencia oficial. Ver `docs/LOCAL_BUILD_OPTIMIZATION.md` y
+  `docs/PROJECT_STATUS.md` para resultados y mediciones locales.
+
 ## Restricciones
 - Funcionamiento completamente offline.
 - No incorporar dependencias sin justificar necesidad,
   compatibilidad, mantenimiento y licencia.
 - No depender de servicios externos.
 - El repositorio GitHub debe permanecer privado.
-- APK y pruebas oficiales mediante GitHub Actions.
+- APK y pruebas oficiales mediante GitHub Actions **(temporalmente
+  suspendido por limitación de cuota)**; las verificaciones locales se
+  documentan en `docs/LOCAL_BUILD_OPTIMIZATION.md` y
+  `docs/PROJECT_STATUS.md`, diferenciadas claramente de las verificaciones
+  CI oficiales.
 - Las compilaciones locales no constituyen evidencia oficial.
 - El artefacto habitual de desarrollo es `LaserPlan-debug`; no generar ni
   publicar APK Release rutinarios, tags ni GitHub Releases sin autorización
