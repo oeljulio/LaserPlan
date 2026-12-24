@@ -2037,3 +2037,8 @@ La PR #7 revierte dos diferencias de gestión de ventana respecto a la referenci
 - Las modificaciones de un parámetro invalidan su procedencia en la misma transacción; Undo/Redo debe restaurarla coherentemente.
 - La aceptación depende de GitHub Actions sobre el SHA exacto. No se requiere OpenCode para compilar ni probar. No se utiliza Nemotron.
 - No se ha iniciado todavía el kernel geométrico BIM-3 ni se han añadido módulos/dependencias.
+
+
+## Principio paramétrico aprobado (2026-12-24)
+
+Respetar la separación vinculante entre definición/tipo e instancia, la clasificación de parámetros (tipo, instancia, derivado, heredado, restringido y sobrescribible autorizado), los materiales tipados reutilizables y la edición transaccional de tipos con análisis de impacto. No implementar propiedades de tipo como campos libres de instancia ni duplicar valores derivados. Consultar `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md` y `docs/BIM_PARAMETRIC_ROADMAP.md`; la aprobación del principio no equivale a aprobación de detalles aún pendientes ni a implementación existente.
