@@ -137,6 +137,91 @@ class Bim3TopologyTest {
         assertNotNull(registry.edge(children.first().id))
     }
 
+    @Test
+    fun twoShellsSharingOnlyOneVertexIdentityFailVertexLinkCycle() {
+        val registry = registry()
+        val origin = registry.registerVertex(
+            Bim3VertexProvenance.Operation("pinch-origin", 0), Bim3Point3(0.0, 0.0, 0.0)
+        ).id
+        val first = listOf(
+            vertex(registry, 10, 1.0, 0.0),
+            vertex(registry, 11, 0.0, 1.0),
+            vertex(registry, 12, 0.0, 0.0 + 1.0)
+        )
+        val second = listOf(
+            vertex(registry, 20, -1.0, 0.0),
+            vertex(registry, 21, 0.0, -1.0),
+            registry.registerVertex(
+                Bim3VertexProvenance.Operation("pinch-second", 2), Bim3Point3(0.0, 0.0, -1.0)
+            ).id
+        )
+        registerTetrahedron(registry, "first", origin, first)
+        registerTetrahedron(registry, "second", origin, second)
+
+        assertTrue(registry.hasClosedOrientedEdgeIncidence())
+        assertFalse(registry.hasSingleCycleVertexLinks())
+    }
+
+    @Test
+    fun coincidentButDistinctVertexIdentitiesKeepShellsDisconnected() {
+        val registry = registry()
+        val firstOrigin = registry.registerVertex(
+            Bim3VertexProvenance.Operation("separate-origin-a", 0), Bim3Point3(0.0, 0.0, 0.0)
+        ).id
+        val secondOrigin = registry.registerVertex(
+            Bim3VertexProvenance.Operation("separate-origin-b", 0), Bim3Point3(0.0, 0.0, 0.0)
+        ).id
+        val first = listOf(
+            vertex(registry, 30, 1.0, 0.0),
+            vertex(registry, 31, 0.0, 1.0),
+            registry.registerVertex(
+                Bim3VertexProvenance.Operation("separate-a", 2), Bim3Point3(0.0, 0.0, 1.0)
+            ).id
+        )
+        val second = listOf(
+            vertex(registry, 40, -1.0, 0.0),
+            vertex(registry, 41, 0.0, -1.0),
+            registry.registerVertex(
+                Bim3VertexProvenance.Operation("separate-b", 2), Bim3Point3(0.0, 0.0, -1.0)
+            ).id
+        )
+        registerTetrahedron(registry, "separate-first", firstOrigin, first)
+        registerTetrahedron(registry, "separate-second", secondOrigin, second)
+
+        assertTrue(registry.hasClosedOrientedEdgeIncidence())
+        assertTrue(registry.hasSingleCycleVertexLinks())
+    }
+
+    private fun registerTetrahedron(
+        registry: Bim3TopologyRegistry,
+        prefix: String,
+        origin: Bim3VertexId,
+        other: List<Bim3VertexId>
+    ) {
+        val (a, b, c) = other
+        val oa = edge(registry, "${prefix}-oa", origin, a)
+        val ab = edge(registry, "${prefix}-ab", a, b)
+        val bo = edge(registry, "${prefix}-bo", b, origin)
+        val oc = edge(registry, "${prefix}-oc", origin, c)
+        val ca = edge(registry, "${prefix}-ca", c, a)
+        val ob = edge(registry, "${prefix}-ob", origin, b)
+        val bc = edge(registry, "${prefix}-bc", b, c)
+        val co = edge(registry, "${prefix}-co", c, origin)
+
+        registry.registerFace(face("${prefix}-1", listOf(
+            use(oa, true), use(ab, true), use(bo, true)
+        )))
+        registry.registerFace(face("${prefix}-2", listOf(
+            use(oc, true), use(ca, true), use(oa, false)
+        )))
+        registry.registerFace(face("${prefix}-3", listOf(
+            use(ob, true), use(bc, true), use(co, true)
+        )))
+        registry.registerFace(face("${prefix}-4", listOf(
+            use(ca, false), use(bc, false), use(ab, false)
+        )))
+    }
+
     private fun vertex(
         registry: Bim3TopologyRegistry,
         ordinal: Int,
