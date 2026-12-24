@@ -405,9 +405,10 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         val matches = sourceSegments.filter { source ->
             liesOnSegment(start, source) && liesOnSegment(end, source)
         }.map { it.featureKey }.distinct().sorted()
-        if (matches.isEmpty()) {
+        if (matches.size != 1) {
             throw Bim3OverlayFailure(
-                "Un segmento del overlay no puede atribuirse inequívocamente a features fuente."
+                "Un segmento del overlay tiene procedencia ausente o ambigua; " +
+                    "la coincidencia geométrica entre features no crea identidad."
             )
         }
         immutableList(matches)
