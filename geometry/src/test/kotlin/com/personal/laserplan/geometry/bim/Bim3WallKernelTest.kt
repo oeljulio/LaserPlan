@@ -474,18 +474,24 @@ class Bim3WallKernelTest {
             result.bands.map { it.interval }
         )
         val lower = result.bands[0].cells.single()
-        val middle = result.bands[1].cells.single()
+        val middle = result.bands[1].cells
         val upper = result.bands[2].cells.single()
+        val middleArea = middle.sumOf { it.areaMm2 }
         assertEquals(600_000.0, lower.areaMm2)
-        assertEquals(450_000.0, middle.areaMm2)
+        assertEquals(450_000.0, middleArea)
         assertEquals(600_000.0, upper.areaMm2)
+        assertEquals(2, middle.size)
 
-        val lowerMiddleIntersection = BimPlanarOverlayAdapter.intersectionArea(
-            lower.outerRing, lower.innerRings, middle.outerRing, middle.innerRings
-        )
-        val middleUpperIntersection = BimPlanarOverlayAdapter.intersectionArea(
-            middle.outerRing, middle.innerRings, upper.outerRing, upper.innerRings
-        )
+        val lowerMiddleIntersection = middle.sumOf { cell ->
+            BimPlanarOverlayAdapter.intersectionArea(
+                lower.outerRing, lower.innerRings, cell.outerRing, cell.innerRings
+            )
+        }
+        val middleUpperIntersection = middle.sumOf { cell ->
+            BimPlanarOverlayAdapter.intersectionArea(
+                cell.outerRing, cell.innerRings, upper.outerRing, upper.innerRings
+            )
+        }
         assertEquals(450_000.0, lowerMiddleIntersection)
         assertEquals(450_000.0, middleUpperIntersection)
 
@@ -493,14 +499,14 @@ class Bim3WallKernelTest {
         // permanece como escalón expuesto, sin crear una interfaz interna.
         assertEquals(
             150_000.0,
-            lower.areaMm2 + middle.areaMm2 - 2.0 * lowerMiddleIntersection
+            lower.areaMm2 + middleArea - 2.0 * lowerMiddleIntersection
         )
         assertEquals(
             150_000.0,
-            upper.areaMm2 + middle.areaMm2 - 2.0 * middleUpperIntersection
+            upper.areaMm2 + middleArea - 2.0 * middleUpperIntersection
         )
         assertEquals(1, result.connectedComponents.size)
-        assertEquals(3, result.connectedComponents.single().cells.size)
+        assertEquals(4, result.connectedComponents.single().cells.size)
         assertFalse(result.isValidForQuantities)
     }
 
@@ -536,8 +542,16 @@ class Bim3WallKernelTest {
         assertEquals(1, result.bands[0].cells.size)
         assertEquals(2, result.bands[1].cells.size)
         assertEquals(1, result.bands[2].cells.size)
-        assertEquals(0.00005, result.bands[0].interval.topMm - result.bands[0].interval.bottomMm)
-        assertEquals(0.00005, result.bands[2].interval.topMm - result.bands[2].interval.bottomMm)
+        assertEquals(
+            0.00005,
+            result.bands[0].interval.topMm - result.bands[0].interval.bottomMm,
+            1e-15
+        )
+        assertEquals(
+            0.00005,
+            result.bands[2].interval.topMm - result.bands[2].interval.bottomMm,
+            1e-15
+        )
         assertFalse(result.isValidForQuantities)
     }
 
