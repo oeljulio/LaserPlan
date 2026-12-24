@@ -86,7 +86,7 @@ Criterios de cierre:
 - seguridad y ciclo de vida coherentes con D7 aprobada;
 - límites numéricos pendientes no convertidos en valores definitivos.
 
-## 3. Pruebas de aceptación de arquitectura
+## 4. Pruebas de aceptación de arquitectura
 
 ### Modelo paramétrico
 - Lectura de parámetros fuente/derivados desde cada categoría sin reflexión.
@@ -127,7 +127,7 @@ Criterios de cierre:
 - No se añade módulo ni dependencia sin justificación técnica y licencia.
 - No se persiste geometría derivada como fuente de verdad.
 
-## 4. Secuencia de implementación propuesta, después de aprobación
+## 5. Secuencia de implementación propuesta, después de aprobación
 
 1. **BIM-3 — fundación nativa y kernel constructivo juntos:** evaluación específica de categoría, índice inverso, invalidación, ChangeSet ampliado y geometría de muros/huecos/espacios. Sin DSL universal ni solver.
 2. **P1 — persistencia nativa v2:** migración explícita v1→v2 y pruebas de procedencia numérica antes del kernel BIM-3.
@@ -137,7 +137,7 @@ Criterios de cierre:
 
 No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comienza por P1 de persistencia nativa v2, porque G0.1 exige metadatos de origen numérico; después consume el modelo tipado y deriva geometría sin persistir sólidos.
 
-## 5. Gobierno, verificación y publicación
+## 6. Gobierno, verificación y publicación
 
 - La dirección técnica y revisión se realizan directamente sobre el repositorio y GitHub. OpenCode es opcional; no se utiliza Nemotron.
 - Cualquier implementación debe realizarse en rama aislada desde el HEAD de main confirmado.
@@ -146,7 +146,7 @@ No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comi
 - Documentación de fase y `AGENTS.md`/`PROJECT_STATUS.md` deben mantenerse sincronizados.
 - Mantener la app offline y sin cuentas/servidores obligatorios.
 
-## 6. Puerta final de entrada a BIM-3
+## 7. Puerta final de entrada a BIM-3
 
 BIM-3 podrá iniciar código cuando:
 1. P0 y P2 estén revisados y sus decisiones críticas resueltas;
