@@ -139,7 +139,7 @@ No reabrir BIM-1 como fase ni crear una fase preparatoria artificial. BIM-3 comi
 
 ## 6. Gobierno, verificación y publicación
 
-- La dirección técnica y revisión se realizan directamente sobre el repositorio y GitHub. OpenCode es opcional; no se utiliza Nemotron.
+- La dirección técnica, implementación y revisión se realizan directamente sobre el repositorio y GitHub Actions; OpenCode es opcional.
 - Cualquier implementación debe realizarse en rama aislada desde el HEAD de main confirmado.
 - Pruebas locales sirven como diagnóstico; aceptación oficial requiere GitHub Actions sobre el SHA exacto y artefactos reales.
 - No hacer merge, commit de código, tags, releases ni limpiezas sin autorización explícita.
