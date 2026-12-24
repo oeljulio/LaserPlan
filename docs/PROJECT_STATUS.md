@@ -4526,3 +4526,12 @@ PR #8 (`bim/3-native-v2-migration`) desarrolla el formato nativo `laserplan-bim`
 El codec escribe v2 y mantiene lectura estricta v1. Abrir v1 es de solo lectura; el guardado ordinario no migra silenciosamente. `migrateToV2` valida, crea backup con el original y reemplaza atómicamente. Los datos históricos reciben `MIGRATED_UNKNOWN`, sin inferir decimales, resolución ni exactitud. No existe migración desde `laserplan-plan`.
 
 **Estado de verificación:** PR abierta en borrador; GitHub Actions run #215 (51463493899) iniciado para el SHA de la rama. Resultado pendiente. No afirmar compilación ni tests hasta leer la conclusión y sus informes. Kernel geométrico BIM-3 aún no iniciado.
+
+
+## Decisión arquitectónica aprobada — tipos constructivos y parámetros (2026-12-24)
+
+Se aprueba como principio vinculante la separación entre definición/tipo e instancia para los objetos paramétricos. Los parámetros se clasifican como de tipo, de instancia, derivados, heredados, restringidos o sobrescribibles solo bajo autorización explícita. Los tipos constructivos definen composición, materiales, espesores y comportamiento; la instancia conserva colocación, relaciones y propiedades particulares permitidas. El espesor total multicapa y otras magnitudes equivalentes son derivados, no valores libres duplicados.
+
+Editar un tipo debe mostrar el alcance de instancias afectadas, permitir revisar el impacto y confirmar una transacción BIM única. Duplicar tipo y cambiar tipo de instancia son acciones explícitas. El inspector contextual separa propiedades de instancia/tipo y explica el origen y condición de edición de cada parámetro. Materiales serán definiciones tipadas reutilizables; sus propiedades físicas se referencian, no se copian a las capas.
+
+Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decisión del 2026-12-24. Roadmap: `docs/BIM_PARAMETRIC_ROADMAP.md`. Esta aprobación fija el principio, no declara implementados el sistema de tipos/materiales, el editor, el catálogo físico ni el evaluador paramétrico. D7 continúa separado de las categorías BIM nativas.
