@@ -33,7 +33,7 @@ class Bim3WallKernelTest {
         assertEquals(document.revision, result.sourceRevision)
         assertEquals(1, result.bands.size)
         assertEquals(600_000.0, result.bands.single().cells.single().areaMm2)
-        assertEquals(1_680_000_000.0, result.partitionedVolumeCandidateMm3)
+        assertEquals(1_680_000_000.0, result.partitionedMeasureMm3)
     }
 
     @Test
@@ -52,7 +52,42 @@ class Bim3WallKernelTest {
         assertEquals(2, result.bands[0].cells.size)
         assertEquals(450_000.0, result.bands[0].cells.sumOf { it.areaMm2 })
         assertEquals(600_000.0, result.bands[1].cells.sumOf { it.areaMm2 })
-        assertEquals(1_365_000_000.0, result.partitionedVolumeCandidateMm3)
+        assertEquals(1_365_000_000.0, result.partitionedMeasureMm3)
+        assertFalse(result.isValidForQuantities)
+    }
+
+    @Test
+    fun anotherWallInsideOpeningIsPreservedAndReportedAsOcclusion() {
+        val opening = BimOpening(
+            BimOpeningId("kernel-door"), BimWallId("kernel-wall"),
+            BimOpeningType.DOOR, 1_000.0, 1_000.0,
+            BimSillHeight.Defined(0.0), 2_100.0
+        )
+        val (base, _) = wallDocument(opening)
+        val levelId = base.levels().single().id
+        val otherStart = BimNode(BimNodeId("occluding-start"), levelId, BimPoint2(1_500.0, -50.0))
+        val otherEnd = BimNode(BimNodeId("occluding-end"), levelId, BimPoint2(1_500.0, 50.0))
+        val otherWall = BimWall(
+            BimWallId("occluding-wall"), otherStart.id, otherEnd.id, levelId,
+            0.0, 100.0, 2_800.0
+        )
+        val document = BimCommandProcessor.execute(
+            base,
+            BimCommand.Batch(listOf(
+                BimCommand.PutNode(otherStart),
+                BimCommand.PutNode(otherEnd),
+                BimCommand.PutWall(otherWall)
+            ))
+        ).document
+
+        val result = Bim3WallKernel.derive(document)
+        val lowerBand = result.bands.first { it.interval == Bim3ZBand(0.0, 2_100.0) }
+
+        assertTrue(result.diagnostics.any {
+            it.code == "OPENING_OCCLUDED" && otherWall.id.value in it.elementIds
+        })
+        assertEquals(460_000.0, lowerBand.cells.sumOf { it.areaMm2 })
+        assertTrue(lowerBand.cells.any { otherWall.id in it.contributingWallIds })
         assertFalse(result.isValidForQuantities)
     }
 
