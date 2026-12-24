@@ -141,6 +141,25 @@ class Bim3TopologyTest {
     }
 
     @Test
+    fun subdivisionRejectsOffEdgeOrUnorderedInteriorVertices() {
+        val registry = registry()
+        val a = vertex(registry, 100, 0.0, 0.0)
+        val b = vertex(registry, 101, 2.0, 0.0)
+        val edge = edge(registry, "validated-parent", a, b)
+        val offEdge = vertex(registry, 102, 1.0, 0.5)
+        val first = vertex(registry, 103, 1.5, 0.0)
+        val second = vertex(registry, 104, 0.5, 0.0)
+
+        assertFailsWith<IllegalArgumentException> {
+            registry.subdivideEdge(edge, listOf(offEdge))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            registry.subdivideEdge(edge, listOf(first, second))
+        }
+        assertTrue(registry.edges().single().id == edge)
+    }
+
+    @Test
     fun twoShellsSharingOnlyOneVertexIdentityFailVertexLinkCycle() {
         val registry = registry()
         val origin = registry.registerVertex(
