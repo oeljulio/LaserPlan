@@ -113,3 +113,10 @@ PR #8 materializa el esquema v2 y resuelve la política pendiente de migración 
 - Cambios de valor invalidan procedencia en la transacción; Undo/Redo recupera la procedencia asociada al valor restaurado.
 
 La aceptación de código queda condicionada al CI y revisión de PR #8. Este addendum sustituye las notas anteriores que dejaban sin resolver el número de versión y la política de migración; no altera el esquema v1 ni habilita migración legacy.
+
+
+## Estado final P1 — 2026-12-24
+
+La política de migración y el contrato G0.1 quedaron implementados en PR #8, integrada en `main` mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 validó el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`: 558 pruebas de geometría, cero fallos/errores/omitidas, tests Android, lint y APK correctos. La captura manual de decimales originales para espesor y altura está conectada al ViewModel/UI y cubierta por tests; no se atribuye procedencia manual a campos no editados. CI post-merge #244 sigue en curso al redactar esta nota.
+
+La evolución v1→v2 es P1 cerrada. No debe interpretarse como requisito cumplido para el kernel P2: el kernel constructivo 3D sigue pendiente y no está implementado.
