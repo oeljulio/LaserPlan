@@ -240,7 +240,8 @@ internal object Bim3SelfIntersectionValidator {
         val coplanar = planesParallel && normalA.dot(bv[0] - av[0]).signum() == 0
         if (coplanar) {
             return coplanarIntersectionExceedsSharedFeature(
-                a, b, shared, normalA, sharedEdgeIds.isNotEmpty()
+                a, b, shared, normalA,
+                if (useTopologicalIdentity) sharedEdgeIds.isNotEmpty() else shared.size == 2
             )
         }
 
@@ -256,7 +257,7 @@ internal object Bim3SelfIntersectionValidator {
                 (firstHasPositive && secondHasPositive) ||
                     (firstHasNegative && secondHasNegative)
             }
-            2 -> sharedEdgeIds.isEmpty()
+            2 -> if (useTopologicalIdentity) sharedEdgeIds.isEmpty() else false
             else -> true
         }
     }
