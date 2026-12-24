@@ -158,3 +158,10 @@ La decisión de formato queda materializada en la PR #8:
 - Los comandos Put/Remove de procedencia forman parte del mismo flujo transaccional. Un cambio de valor invalida el registro y el comando inverso restaura la procedencia al deshacer.
 
 La implementación y sus pruebas están pendientes de aceptación por GitHub Actions sobre el SHA final de PR #8. Esta entrega no inicia el kernel geométrico, no añade dependencias y no modifica el formato legacy `laserplan-plan`.
+
+
+## Cierre P1 — implementación aceptada (2026-12-24)
+
+PR #8 integrada en `main` mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 (`51482563715`) SUCCESS sobre el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`: 60 suites / 558 pruebas de geometría, sin fallos, errores ni omitidas; tests Android, lint y APK correctos. La integración Android captura los decimales originales editados para espesor/altura, los persiste como MANUAL en la misma transacción y conserva Undo/Redo. CI post-merge #244 está en curso y su resultado se añadirá al cerrar la verificación de integración.
+
+P1 queda cerrado. No incluye el kernel geométrico BIM-3 P2, tipos constructivos, catálogo de materiales ni evaluador paramétrico general.
