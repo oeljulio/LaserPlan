@@ -102,7 +102,8 @@ object Bim3WallSolidKernel {
                     overlay.unionRegions(cells.map { cell ->
                         BimJtsRegion(
                             cell.outerRing, cell.innerRings, cell.contributingWallIds, cell.areaMm2,
-                            cell.outerSegmentFeatureKeys, cell.innerSegmentFeatureKeys
+                            cell.outerSegmentFeatureKeys, cell.innerSegmentFeatureKeys,
+                            cell.featureSourceNodeIds
                         )
                     })
                 }
