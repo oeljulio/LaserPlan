@@ -1,5 +1,20 @@
 # LaserPlan — Estado del proyecto
 
+## Estado vigente — 2026-12-25
+
+- El repositorio es **público** por autorización del usuario. Auditoría previa de
+  historial completo (ramas y refs de PR), textos de PR, logs y artefactos: sin
+  secretos ni claves. Quedan públicos, con aceptación del usuario, el correo de
+  los autores en commits anteriores, rutas locales de la documentación y los APK
+  Debug de Actions. Sin LICENSE propio.
+- **BIM-3 P2 (kernel de muros), PR #9, sin fusionar.** Cambios del día en
+  `docs/BIM_3_P2_WALL_KERNEL.md` («Estado vigente — 2026-12-25»). La evidencia
+  oficial es la ejecución de Actions sobre el HEAD de la PR.
+- El resto del alcance BIM-3 (espacios, comandos topológicos, BVH, picking,
+  snapping, proyecciones) no está implementado. BIM-4 no iniciada.
+
+Las secciones siguientes son históricas.
+
 ## Estado vigente — 2026-12-24
 
 - `main` integra BIM-0, BIM-1, BIM-2 y BIM-2.1, incluida la corrección móvil PR #7. Commit de integración PR #7: `642e8421c29f01a42791662963a8a5f962cc88c5`.

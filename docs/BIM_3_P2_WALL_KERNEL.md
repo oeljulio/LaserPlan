@@ -327,3 +327,47 @@ La posición de un vértice es su punto racional exacto (`Bim3Point3.exactXY`); 
 7. Limpieza sin usos en producción (`nodeRing` y operaciones de región), pendiente de confirmación.
 
 `isClosedManifold=false` e `isValidForQuantities=false`: **cantidades deshabilitadas**.
+
+## Estado vigente — 2026-12-25 (sustituye a los resúmenes anteriores)
+
+**Alcance de cierre de PR #9 (decidido por el usuario):** solo el kernel de
+muros. Siguen pendientes en BIM-3: espacios, SplitWall/ReverseWall/JoinNodes/
+RehostOpening, snap tipado, BVH, picking, snapping 3D y proyecciones.
+
+### Comportamiento
+- Cotas Z: redondeo de la suma decimal exacta. Cotas distintas que se confunden
+  en `Double` se diagnostican (`Z_BOUNDARY_NOT_REPRESENTABLE`); bandas menores de
+  1 mm se conservan (`Z_BAND_BELOW_MIN_FEATURE`).
+- Validador del documento (contrato §5): solape de huecos por área positiva en
+  offset×alféizar y encaje vertical comparado en decimal. Permite huecos
+  apilados que antes se rechazaban.
+- Contacto sin nodo compartido dentro de un grupo, también el oculto dentro de
+  la unión: `TOPOLOGY_CONTACT_WITHOUT_SHARED_IDENTITY`, INVALID, sin fallback.
+  Decisión confirmada: un quiebro más corto que el espesor no produce sólido.
+- Otro fallo de unión con perfiles individuales válidos: `diagnosticPrisms`,
+  DEGRADED (contrato §6.3).
+- Oclusión de huecos exacta, parcial o total.
+- Cobertura por muro y área de la unión, y volumen por grupo, contrastados por
+  recorte convexo (`Bim3ConvexArea`), independiente del arreglo planar.
+- Cuerpo VALID e `isClosedManifold=true` solo con incidencia, enlaces de vértice,
+  orientación, ausencia de coincidencias e intersecciones y volumen verificados.
+- Calidad del resultado sólido: la peor entre partición y cuerpos.
+- `isDoubleProjectionUsable` en celdas y cuerpos.
+- Triangulación por puentes y orejas; filtros por cajas sin cambiar predicados.
+
+### Pruebas
+- `Bim3AdversarialCorpusTest`: semillas fijas con oráculos independientes
+  (compresión de coordenadas 3D en ortogonales, unión JTS con cota relativa 1e-9
+  en oblicuos), metamórficas y degeneraciones.
+- `Bim3ReferenceCorpusTest`: fixtures v1 aplicables a muros. El cruce de ejes de
+  TOPOLOGY-DISCONNECTED-001 y OCCLUSION-001 lo prohíbe el documento BIM; se
+  prueba el rechazo y una variante sin cruce. No aplican: fixtures de comandos,
+  espacios, D5, caché y guardado.
+- `Bim3ScaleTest`: en el equipo local, rejilla de 220 muros 3,3 s y 200 muros
+  aislados con 50 ventanas 8,8 s (planar + sólidos). No es medición Android.
+
+### Límites
+- `isValidForQuantities=false`: no hay publicación por revisión ni tolerancias
+  calibradas, y ningún consumidor usa el kernel.
+- En muros oblicuos el medio espesor usa un único escalar `Double`.
+- Los cuerpos sin proyección `Double` válida no ofrecen malla.

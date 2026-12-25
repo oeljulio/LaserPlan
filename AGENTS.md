@@ -580,10 +580,13 @@ Funciones previstas:
 - No incorporar dependencias sin justificar necesidad,
   compatibilidad, mantenimiento y licencia.
 - No depender de servicios externos.
-- El repositorio GitHub debe permanecer privado.
-- APK y pruebas oficiales mediante GitHub Actions **(temporalmente
-  suspendido por limitación de cuota)**; las verificaciones locales se
-  documentan en `docs/LOCAL_BUILD_OPTIMIZATION.md` y
+- El repositorio GitHub es **público** desde el 2026-12-25 por autorización
+  expresa del usuario (sustituye a la regla anterior de repositorio privado). Sin
+  archivo LICENSE propio: todos los derechos reservados hasta decidirlo. No
+  versionar secretos ni datos personales nuevos; usar la dirección `noreply` de
+  GitHub en los commits.
+- APK y pruebas oficiales mediante GitHub Actions (runners estándar); las
+  verificaciones locales se documentan en `docs/LOCAL_BUILD_OPTIMIZATION.md` y
   `docs/PROJECT_STATUS.md`, diferenciadas claramente de las verificaciones
   CI oficiales.
 - Las compilaciones locales no constituyen evidencia oficial.
@@ -2065,6 +2068,16 @@ Respetar la separación vinculante entre definición/tipo e instancia, la clasif
 - P1 incluye schema v2, procedencia numérica tipada, lectura compatible v1, migración explícita v1→v2, backup original, sustitución atómica y flujo Android de migración confirmada.
 - No incluye kernel geométrico productivo, sólidos constructivos, renderer 3D ni sistema general de tipos/materiales.
 
+
+## BIM-3 P2 (kernel de muros) — estado 2026-12-25
+
+Prevalece sobre las notas anteriores de P2. Alcance acordado para cerrar la PR
+#9: **solo el kernel de muros**; espacios, comandos topológicos, BVH, picking,
+snapping y proyecciones siguen pendientes dentro de BIM-3. Política confirmada
+por el usuario: todo contacto sin nodo compartido dentro de un grupo se rechaza.
+`isClosedManifold` es true solo tras todas las comprobaciones exactas;
+`isValidForQuantities` sigue false. Detalle y límites en
+`docs/BIM_3_P2_WALL_KERNEL.md`.
 
 ## Contrato de identidad topológica aprobado — 2026-12-24
 
