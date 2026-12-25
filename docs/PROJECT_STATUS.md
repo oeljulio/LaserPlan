@@ -2,6 +2,12 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Uniones de tres o más muros (misma rama).** Tras la prueba física de #367:
+  en T y cruce continúa el par colineal y el resto termina en su cara; en Y se
+  separan por la línea del nodo; la planta ya no se pinta sobre los controles.
+  CI SUCCESS sobre `d07ab69aee1bf5037a212c5f86007a7c689dd8cc` (ejecución #369
+  `51820095002`, segundo intento; artefacto `LaserPlan-debug` ID `17862461379`).
+  **Pendiente: prueba física.**
 - **Esquinas en inglete, rama `bim/esquinas-limpias` (parte de PR #12, sin PR
   propia ni fusionar).** Aprobado por el usuario. Nodos de dos muros unidos en
   diagonal y planta pintada sin costuras. CI SUCCESS sobre

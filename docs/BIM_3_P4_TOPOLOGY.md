@@ -157,3 +157,10 @@ CI SUCCESS sobre `ae04746` (ejecución `51812726737`).
 
 **Pendiente de demostrar:** repetición física de
 L/T/X/oblicuo/Y. Estos cambios no certifican todavía la aceptación de P4.
+
+**Uniones de tres o más muros (2026-12-25, tras la prueba física):** sustituye lo dicho
+arriba sobre estos nodos. Si hay dos muros colineales del mismo espesor, continúa el par
+más grueso y los demás terminan en su cara; los contiguos sin par se separan por la línea
+del nodo al corte de sus caras, solo cuando lo recortado ya lo cubre el vecino. En los
+demás casos quedan testeros perpendiculares. Reglas y límites: `Bim3WallJoins`. Kernel v3,
+planta v4, corpus v8.
