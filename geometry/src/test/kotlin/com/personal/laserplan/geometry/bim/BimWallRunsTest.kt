@@ -1,6 +1,9 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import com.personal.laserplan.geometry.persistence.BimNativeFileStore
+import kotlin.io.path.createTempDirectory
+import kotlin.io.path.readText
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -61,6 +64,22 @@ class BimWallRunsTest {
         val decoded = BimNativeCodec.decode(encoded)
         assertEquals(document.walls().toSet(), decoded.walls().toSet())
         assertEquals(2, BimWallRuns.of(decoded, host).wallIds.size)
+    }
+
+    @Test
+    fun alPasarAV3SeConservaElArchivoV2() {
+        val directory = createTempDirectory("runs")
+        try {
+            val (single, _) = empty.draw(BimPoint2(0.0, 0.0), BimPoint2(1_000.0, 0.0))
+            BimNativeFileStore.save(directory, single)
+            val original = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME).readText()
+            val (document, _, _) = tee()
+            BimNativeFileStore.save(directory, document)
+            BimNativeFileStore.save(directory, document)
+            assertEquals(original, directory.resolve(BimNativeFileStore.PRE_RUNS_FILE_NAME).readText())
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
     }
 
     @Test

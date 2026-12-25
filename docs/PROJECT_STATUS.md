@@ -2,6 +2,11 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Muros enteros (rama `bim/muros-enteros`, sobre `bim/esquinas-limpias`; sin PR
+  ni fusionar).** Aprobado por el usuario. Un muro dividido por encuentros se
+  selecciona y edita como uno (`runId`); en T y cruce sigue entero el que ya lo
+  era y puede elegirse quién manda (`throughRunId`); los tramos de planos
+  anteriores se unen solo al pulsar el botón. **Pendiente: prueba física.**
 - **Esquina exterior cerrada (misma rama).** Cuando los muros de un nodo salen
   hacia un mismo lado, los extremos se prolongan en inglete. CI SUCCESS sobre
   `ceea700cbb35f3129483421485a6e1da524fabf4` (ejecución #371 `51828404688`,

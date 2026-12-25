@@ -39,6 +39,8 @@ class BimNativeFileStoreException(
 object BimNativeFileStore {
     const val MAIN_FILE_NAME = "model.bim"
     const val BACKUP_FILE_NAME = "model.bim.bak"
+    /** Copia permanente del último principal v2, creada al pasar a v3. */
+    const val PRE_RUNS_FILE_NAME = "model.bim.v2"
 
     /** Carga principal o backup válido; si todas las copias existentes fallan, rechaza sin mutarlas. */
     @Synchronized
@@ -132,6 +134,13 @@ object BimNativeFileStore {
 
             if (mainValid == true) {
                 val previous = Files.readAllBytes(main)
+                val preRuns = directory.resolve(PRE_RUNS_FILE_NAME)
+                if (!existsState(preRuns) &&
+                    BimNativeCodec.schemaVersionOf(previous.toString(Charsets.UTF_8)) < BimNativeCodec.RUNS_SCHEMA_VERSION &&
+                    BimNativeCodec.schemaVersionOf(encoded) == BimNativeCodec.RUNS_SCHEMA_VERSION
+                ) {
+                    writeAtomic(preRuns, previous)
+                }
                 writeAtomic(backup, previous)
             }
             writeAtomic(main, encoded.toByteArray(Charsets.UTF_8))

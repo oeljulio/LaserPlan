@@ -165,3 +165,15 @@ La implementación y sus pruebas están pendientes de aceptación por GitHub Act
 PR #8 integrada en `main` mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. CI #242 (`51482563715`) SUCCESS sobre el SHA de código `d0ac4cfadf9dc3f99e5265fb88ff82d8ad39d38d`: 60 suites / 558 pruebas de geometría, sin fallos, errores ni omitidas; tests Android, lint y APK correctos. La integración Android captura los decimales originales editados para espesor/altura, los persiste como MANUAL en la misma transacción y conserva Undo/Redo. CI post-merge #244 está en curso y su resultado se añadirá al cerrar la verificación de integración.
 
 P1 queda cerrado. No incluye el kernel geométrico BIM-3 P2, tipos constructivos, catálogo de materiales ni evaluador paramétrico general.
+
+## Formato v3: muros enteros (2026-12-25)
+
+- Añade `walls[].runId` (identidad del muro entero) y `nodes[].throughRunId`
+  (muro elegido para mandar, o nulo).
+- Solo se escribe v3 si algún muro tiene varios tramos o hay una elección; en
+  caso contrario se sigue escribiendo v2. Las versiones anteriores de la app no
+  abren v3.
+- Los documentos v2 se abren sin convertir. Al guardar por primera vez en v3 se
+  conserva el principal v2 en `model.bim.v2`.
+- Unir tramos existentes es un comando del usuario, con deshacer; nunca ocurre
+  al abrir.
