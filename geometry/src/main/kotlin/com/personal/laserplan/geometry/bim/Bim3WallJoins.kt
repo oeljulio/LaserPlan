@@ -15,8 +15,8 @@ import kotlin.math.hypot
  * - Tres o más: si hay dos muros colineales del mismo espesor, continúan enteros
  *   (el par más grueso) y los demás terminan en su cara. Los muros contiguos de
  *   un mismo lado, o todos si no hay par, se separan por la línea que va del
- *   nodo al corte de sus caras. Solo se recorta: el hueco exterior que quede
- *   cuando todos salen hacia un mismo lado no se rellena.
+ *   nodo al corte de sus caras. Si todos salen hacia un mismo lado, los dos
+ *   extremos se prolongan en inglete por fuera para cerrar la esquina.
  *
  * El nodo completo conserva los testeros perpendiculares si los muros no tienen
  * la misma extensión vertical, forman menos de 30 grados (o, con dos muros, más
@@ -106,12 +106,63 @@ internal object Bim3WallJoins {
     fun trim(arms: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
         arms.groupBy { it.nodeId }.values.forEach { incident ->
             if (incident.size < 3) return@forEach
-            cuts(incident)?.forEach { cut ->
+            val cuts = cuts(incident) ?: return@forEach
+            outerCorner(incident, polygons)
+            cuts.forEach { cut ->
                 val id = cut.arm.wall.wallId
                 polygons[id] = clip(polygons.getValue(id), cut, if (cut.arm.atStart) 3 else 1)
             }
         }
     }
+
+    /**
+     * Cierra la esquina exterior cuando entre dos muros contiguos quedan más de
+     * 185 grados: ambos se prolongan hasta el corte de sus caras exteriores.
+     * No hace nada si el corte se aleja demasiado o la huella dejaría de ser convexa.
+     */
+    private fun outerCorner(incident: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+        val ring = incident.sortedBy { atan2(it.uy, it.ux) }
+        for (i in ring.indices) {
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            var gap = atan2(b.uy, b.ux) - atan2(a.uy, a.ux)
+            if (gap <= 0) gap += 2 * PI
+            if (gap < 2 * PI - MAX_GAP) continue
+            val corner = intersection(
+                a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]
+            )
+            val point = corner.rounded()
+            val limit = MITER_LIMIT * maxOf(a.wall.thicknessMm, b.wall.thicknessMm)
+            if (point.distanceTo(a.node) > limit || !a.admits(point) || !b.admits(point)) continue
+            val first = extend(polygons.getValue(a.wall.wallId), a, a.left, corner, after = true)
+            val second = extend(polygons.getValue(b.wall.wallId), b, b.right, corner, after = false)
+            if (!convex(first) || !convex(second)) continue
+            polygons[a.wall.wallId] = first
+            polygons[b.wall.wallId] = second
+        }
+    }
+
+    /** Lleva la esquina [index] hasta [corner] y declara el nodo en el testero. */
+    private fun extend(
+        polygon: List<Corner>, arm: Arm, index: Int, corner: Bim3ExactPoint, after: Boolean
+    ): List<Corner> {
+        val cap = if (arm.atStart) 3 else 1
+        val node = Corner(exact(arm.node), cap)
+        return polygon.flatMap {
+            if (it.point != arm.footprint[index]) listOf(it)
+            else if (after) listOf(Corner(corner, it.ring), node)
+            else listOf(node, Corner(corner, it.ring))
+        }
+    }
+
+    private fun convex(polygon: List<Corner>): Boolean = polygon.indices.all { i ->
+        Bim3ExactPoint.orientation(
+            polygon[i].point, polygon[(i + 1) % polygon.size].point, polygon[(i + 2) % polygon.size].point
+        ) >= 0
+    }
+
+    private fun exact(point: BimPoint2): Bim3ExactPoint =
+        Bim3ExactPoint.of(BigDecimal.valueOf(point.xMm), BigDecimal.valueOf(point.yMm))
 
     /** Cortes del nodo, o nulo si debe conservar los testeros perpendiculares. */
     private fun cuts(incident: List<Arm>): List<Cut>? {

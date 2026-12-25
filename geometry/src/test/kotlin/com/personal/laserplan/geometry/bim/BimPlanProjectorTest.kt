@@ -199,6 +199,20 @@ class BimPlanProjectorTest {
     }
 
     @Test
+    fun tresMurosHaciaUnMismoLadoCierranLaEsquinaExterior() {
+        val projection = successfulProjection(documentForAxes(listOf(
+            Axis(0.0, 0.0, -1_000.0, -1_000.0, 150.0),
+            Axis(0.0, 0.0, 0.0, -1_000.0, 150.0),
+            Axis(0.0, 0.0, 1_000.0, -1_000.0, 150.0)
+        )))
+        assertTrue(projection.wallRegions.all { it.contributingWallIds.size == 1 })
+        // Inglete de los dos extremos (t · L) más el muro central por debajo de él.
+        val corner = 150.0 * 2.0 * 1_000.0 * sqrt(2.0)
+        val stem = 150_000.0 - 150.0 * 75.0 * sqrt(2.0) - 5_625.0
+        assertEquals(corner + stem, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+    }
+
+    @Test
     fun oblicuoEnTeTerminaEnLaCaraDelMuroContinuo() {
         val projection = successfulProjection(documentForAxes(listOf(
             Axis(-1_000.0, 0.0, 0.0, 0.0, 150.0),

@@ -164,3 +164,5 @@ más grueso y los demás terminan en su cara; los contiguos sin par se separan p
 del nodo al corte de sus caras, solo cuando lo recortado ya lo cubre el vecino. En los
 demás casos quedan testeros perpendiculares. Reglas y límites: `Bim3WallJoins`. Kernel v3,
 planta v4, corpus v8.
+Si todos salen hacia un mismo lado, los dos extremos se prolongan en inglete por fuera
+(kernel v4, planta v5, corpus v9).
