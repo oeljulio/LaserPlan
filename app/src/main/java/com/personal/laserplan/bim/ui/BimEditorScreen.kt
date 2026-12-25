@@ -505,7 +505,7 @@ private fun ConnectionPanel(
     val ready = ends.all { (_, end) ->
         val connected = end as? BimWallEnd.Connected
         when (connected?.candidate) {
-            is BimConnectionCandidate.WallAxisIntersection -> !connected.hostWallIds.isNullOrEmpty()
+            is BimConnectionCandidate.WallAxisIntersection ->\n                connected.hostWallIds.orEmpty().toSet() == candidate.hostWallIds.toSet()
             is BimConnectionCandidate.AmbiguousCoincidentNodes -> connected.survivorId != null
             else -> true
         }
@@ -523,7 +523,7 @@ private fun ConnectionPanel(
                     )
                     is BimConnectionCandidate.WallAxisIntersection -> {
                         val hosts = connected.hostWallIds.orEmpty()
-                        Text("$label: cruce. Elige los muros que se dividen.", style = MaterialTheme.typography.bodySmall)
+                        Text("$label: cruce. Selecciona todos los anfitriones para dividirlos en el mismo nodo.", style = MaterialTheme.typography.bodySmall)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
