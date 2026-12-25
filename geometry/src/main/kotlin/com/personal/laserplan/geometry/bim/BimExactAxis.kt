@@ -75,10 +75,11 @@ object BimExactGeometry {
     }
 
     /**
-     * Punto interior del eje, exactamente sobre él, lo más cercano posible a la
-     * proyección de [near]. En ejes alineados toma la coordenada capturada; en
-     * oblicuos busca el parámetro decimal más fino cuyo punto sea representable.
-     * Devuelve null si no existe ninguno.
+     * Punto interior del eje, exactamente sobre él, elegido junto a la proyección
+     * de [near]: es la estación que pide el puntero, no geometría existente. En
+     * ejes alineados toma la coordenada de [near] a la resolución de captura; en
+     * oblicuos, el parámetro decimal más fino cuyo punto sea representable.
+     * Devuelve null si no encuentra ninguno.
      */
     fun pointOnAxis(start: BimPoint2, end: BimPoint2, near: BimPoint2): BimPoint2? {
         fun inside(point: BimPoint2) = point.takeIf { isStrictlyInside(start, end, it) }

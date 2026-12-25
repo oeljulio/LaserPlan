@@ -332,7 +332,7 @@ internal object Bim3TopologyCommandCases {
             assertEquals(listOf("b2", "middle", "e", "f"), space.boundaryNodeIds.map { it.value })
             assertEquals(listOf("b2e", "tail", "ef", "fb2"), space.boundaryWallIds.map { it.value })
         },
-        case("CONNECT/te-y-cruz", oracle = "unión en T 695 000 mm² y en cruz 690 000 mm², por 2800 mm") {
+        case("CONNECT/te-y-cruz", oracle = "unión en T 545 000 mm² y en cruz 690 000 mm², por 2800 mm") {
             val level = BimLevelId("level-0")
             fun connect(document: BimDocument, from: BimPoint2, to: BimPoint2): BimDocument {
                 fun end(point: BimPoint2): BimWallEnd =

@@ -207,7 +207,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 previewPoint = end.point,
                 previewCandidate = candidate,
                 snapCandidate = marker,
-                message = "Revisa la conexión y confírmala o cancélala."
+                message = "Revisa la conexión y confírmala o descártala."
             )
         } else {
             createWall(start, end)
@@ -242,7 +242,8 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         updatePendingEnd(atStart) { end ->
             val candidate = end.candidate as? BimConnectionCandidate.WallAxisIntersection
                 ?: return@updatePendingEnd end
-            val current = end.hostWallIds ?: candidate.hostWallIds
+            if (wallId !in candidate.hostWallIds) return@updatePendingEnd end
+            val current = end.hostWallIds.orEmpty()
             end.copy(hostWallIds = if (wallId in current) current - wallId else current + wallId)
         }
     }
@@ -325,7 +326,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         is BimConnectionCandidate.WallAxisIntersection -> "Se dividirán los muros del cruce."
         is BimConnectionCandidate.AmbiguousCoincidentNodes -> "Hay varios nodos en el mismo punto."
         is BimConnectionCandidate.CollinearOverlap ->
-            "Hay muros superpuestos: no se divide ninguno automáticamente."
+            "Hay muros superpuestos: no se divide ninguno. Desactiva Snap para dibujar sin conectar."
         is BimConnectionCandidate.NotRepresentable ->
             "No hay un punto exacto sobre ese muro en este lugar. Desactiva Snap para dibujar sin conectar."
     }
@@ -358,16 +359,16 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     /** Activa/desactiva las capturas geométricas del documento BIM. */
-    fun toggleSnap() { state = state.copy(snapEnabled = !state.snapEnabled, snapCandidate = null) }
+    fun toggleSnap() { changePrecision(state.copy(snapEnabled = !state.snapEnabled)) }
 
     /** Activa/desactiva la restricción ortogonal de 90° y desactiva Polar. */
-    fun toggleOrtho() { state = state.copy(orthoEnabled = !state.orthoEnabled, polarEnabled = false, snapCandidate = null) }
+    fun toggleOrtho() { changePrecision(state.copy(orthoEnabled = !state.orthoEnabled, polarEnabled = false)) }
 
     /** Activa/desactiva la captura a la rejilla visible del viewport. */
-    fun toggleGridSnap() { state = state.copy(gridSnapEnabled = !state.gridSnapEnabled, snapCandidate = null) }
+    fun toggleGridSnap() { changePrecision(state.copy(gridSnapEnabled = !state.gridSnapEnabled)) }
 
     /** Activa/desactiva el rastreo polar y desactiva Orto. */
-    fun togglePolar() { state = state.copy(polarEnabled = !state.polarEnabled, orthoEnabled = false, snapCandidate = null) }
+    fun togglePolar() { changePrecision(state.copy(polarEnabled = !state.polarEnabled, orthoEnabled = false)) }
 
     /** Rota el incremento polar por 15°, 30°, 45° y 90°. */
     fun cyclePolarStep() {
@@ -377,8 +378,15 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             45.0 -> 90.0
             else -> 15.0
         }
-        state = state.copy(polarStepDegrees = next, polarEnabled = true, orthoEnabled = false)
+        changePrecision(state.copy(polarStepDegrees = next, polarEnabled = true, orthoEnabled = false))
     }
+    /** Cambiar cómo se captura invalida lo previsualizado, que hay que volver a elegir. */
+    private fun changePrecision(updated: BimEditorUiState) {
+        state = updated.copy(
+            pendingConnection = null, previewPoint = null, previewCandidate = null, snapCandidate = null
+        )
+    }
+
     /** Actualiza la longitud fija temporal expresada en milímetros. */
     fun setDistanceInput(value: String) {
         state = state.copy(distanceInputMm = value, pendingConnection = null)

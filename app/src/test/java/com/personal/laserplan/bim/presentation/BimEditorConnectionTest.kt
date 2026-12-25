@@ -64,6 +64,19 @@ class BimEditorConnectionTest {
     }
 
     @Test
+    fun withSnapOffNothingConnectsAndNewPointsAreCapturedToAMicrometre() {
+        val viewModel = hostEditor()
+        viewModel.toggleSnap()
+        viewModel.draw(BimPoint2(1_000.00049, 2_000.0), BimPoint2(1_300.12345, 500.0))
+
+        assertNull(viewModel.state.pendingConnection)
+        val after = viewModel.state.document
+        assertEquals(2, after.walls().size)
+        assertTrue(after.nodes().any { it.position == BimPoint2(1_000.0, 2_000.0) })
+        assertTrue(after.nodes().any { it.position == BimPoint2(1_300.123, 500.0) })
+    }
+
+    @Test
     fun axisSnapOffersATypedCandidateWithoutChangingTheDocument() {
         val viewModel = hostEditor()
         val before = viewModel.state.document
@@ -116,6 +129,13 @@ class BimEditorConnectionTest {
             listOf(BimWallId("high"), BimWallId("low")),
             (candidate as BimConnectionCandidate.WallAxisIntersection).hostWallIds
         )
+        // Sin elegir anfitriones no se divide nada.
+        viewModel.confirmConnection()
+        assertSame(before, viewModel.state.document)
+
+        viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(2_010.0, 10.0))
+        viewModel.toggleHostWall(atStart = false, wallId = BimWallId("high"))
+        viewModel.toggleHostWall(atStart = false, wallId = BimWallId("low"))
         viewModel.confirmConnection()
 
         val after = viewModel.state.document
@@ -143,6 +163,9 @@ class BimEditorConnectionTest {
         val before = viewModel.state.document
         viewModel.draw(BimPoint2(2_000.0, 2_000.0), BimPoint2(2_000.0, 0.0))
         assertNotNull(viewModel.state.pendingConnection)
+        viewModel.toggleOrtho()
+        assertNull(viewModel.state.pendingConnection)
+        viewModel.toggleOrtho()
         viewModel.cancelConnection()
         viewModel.setTool(BimEditorTool.SELECT)
 

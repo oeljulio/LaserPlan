@@ -2,6 +2,8 @@ package com.personal.laserplan.bim.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -91,7 +93,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     val primaryColor = MaterialTheme.colorScheme.primary
     val hostColor = MaterialTheme.colorScheme.tertiary
 
-    BackHandler(enabled = state.pendingWallStart != null) {
+    BackHandler(enabled = state.activeTool == BimEditorTool.WALL) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
         else viewModel.setTool(BimEditorTool.SELECT)
     }
@@ -257,8 +259,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                             viewModel.onCanvasTap(point, hitToleranceMm, gridMm)
                         }
                     }
-                    .pointerInput(state.activeTool, state.pendingWallStart) {
-    if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null) {
+                    .pointerInput(state.activeTool, state.pendingWallStart, state.pendingConnection == null) {
+    if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
+        state.pendingConnection == null
+    ) {
         var lastPointerPosition: Offset? = null
         fun updatePreview(position: Offset) {
             lastPointerPosition = position
@@ -477,7 +481,7 @@ private fun highlightedWalls(state: BimEditorUiState): Set<BimWallId> {
     return candidates.flatMapTo(LinkedHashSet()) { (candidate, hosts) ->
         when (candidate) {
             is BimConnectionCandidate.WallAxisPoint -> listOf(candidate.wallId)
-            is BimConnectionCandidate.WallAxisIntersection -> hosts ?: candidate.hostWallIds
+            is BimConnectionCandidate.WallAxisIntersection -> hosts?.takeIf { it.isNotEmpty() } ?: candidate.hostWallIds
             is BimConnectionCandidate.CollinearOverlap -> candidate.wallIds
             is BimConnectionCandidate.NotRepresentable -> candidate.wallIds
             is BimConnectionCandidate.ExistingNode -> emptyList()
@@ -498,7 +502,7 @@ private fun ConnectionPanel(
     val ready = ends.all { (_, end) ->
         val connected = end as? BimWallEnd.Connected
         when (connected?.candidate) {
-            is BimConnectionCandidate.WallAxisIntersection -> connected.hostWallIds?.isEmpty() != true
+            is BimConnectionCandidate.WallAxisIntersection -> !connected.hostWallIds.isNullOrEmpty()
             is BimConnectionCandidate.AmbiguousCoincidentNodes -> connected.survivorId != null
             else -> true
         }
@@ -515,9 +519,12 @@ private fun ConnectionPanel(
                         style = MaterialTheme.typography.bodySmall
                     )
                     is BimConnectionCandidate.WallAxisIntersection -> {
-                        val hosts = connected.hostWallIds ?: candidate.hostWallIds
+                        val hosts = connected.hostWallIds.orEmpty()
                         Text("$label: cruce. Elige los muros que se dividen.", style = MaterialTheme.typography.bodySmall)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             candidate.hostWallIds.forEachIndexed { index, wallId ->
                                 FilterChip(
                                     selected = wallId in hosts,
@@ -535,7 +542,10 @@ private fun ConnectionPanel(
                             "$label: hay varios nodos en este punto. Elige cuál se conserva; los demás se unen a él.",
                             style = MaterialTheme.typography.bodySmall
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
                             candidate.nodeIds.forEachIndexed { index, nodeId ->
                                 val walls = state.document.walls().count {
                                     it.startNodeId == nodeId || it.endNodeId == nodeId

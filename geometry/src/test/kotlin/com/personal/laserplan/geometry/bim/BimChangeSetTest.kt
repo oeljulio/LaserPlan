@@ -69,6 +69,45 @@ class BimChangeSetTest {
     }
 
     @Test
+    fun aRemappedOffsetLosesItsProvenanceAndUndoRestoresIt() {
+        val record = BimParameterProvenance(
+            window.value, BimNumericParameterIds.OPENING_OFFSET, BimNumericOrigin.MANUAL, "2500"
+        )
+        val history = BimCommandHistory(source())
+        history.execute(BimCommand.PutParameterProvenance(record))
+        history.execute(split)
+        assertTrue(history.document.parameterProvenance().isEmpty())
+        history.undo()
+        assertEquals(listOf(record), history.document.parameterProvenance())
+    }
+
+    @Test
+    fun aSplitNeverCreatesASecondNodeOnTheSamePoint() {
+        val level = source().levels().single().id
+        val occupied = BimCommandProcessor.execute(
+            source(), BimCommand.PutNode(BimNode(BimNodeId("loose"), level, BimPoint2(2_000.0, 0.0)))
+        ).document
+        val failure = assertFailsWith<BimModelException> { BimCommandProcessor.execute(occupied, split) }
+        assertTrue("SPLIT_NODE_COINCIDENT" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
+    fun aMeetingWithoutExactCoordinatesIsOfferedButNeverConfirmed() {
+        // Los extremos con mantisa completa no dejan ningún punto representable en el eje.
+        val document = testDocument(listOf(TestWall(0.1, 0.2, 1_000.0000000000001, 333.3333333333333)))
+        val level = document.levels().single().id
+        val cursor = BimPoint2(333.4, 111.2)
+        val candidate = BimWallConnection.detect(document, level, cursor, 10.0)
+        assertTrue(candidate is BimConnectionCandidate.NotRepresentable, candidate.toString())
+        val failure = assertFailsWith<BimModelException> {
+            BimWallConnection.create(
+                document, level, BimWallEnd.Free(BimPoint2(0.0, 900.0)), BimWallEnd.Connected(candidate)
+            )
+        }
+        assertTrue("CONNECTION_POINT_NOT_REPRESENTABLE" in failure.message.orEmpty(), failure.message)
+    }
+
+    @Test
     fun aCommandWithoutEffectCanStillBeUndone() {
         val history = BimCommandHistory(source())
         history.execute(BimCommand.PutWall(history.document.wall(host)!!))

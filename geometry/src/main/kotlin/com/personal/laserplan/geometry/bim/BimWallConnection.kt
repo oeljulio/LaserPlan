@@ -63,7 +63,7 @@ sealed interface BimWallEnd {
 
     /**
      * Extremo conectado a un candidato aceptado. [survivorId] es obligatorio con
-     * nodos coincidentes; [hostWallIds] limita los anfitriones de un cruce.
+     * nodos coincidentes y [hostWallIds], los anfitriones elegidos, en un cruce.
      */
     data class Connected(
         val candidate: BimConnectionCandidate,
@@ -209,7 +209,7 @@ object BimWallConnection {
                 nodeId
             }
             is BimConnectionCandidate.WallAxisIntersection -> {
-                val hosts = connected.hostWallIds ?: candidate.hostWallIds
+                val hosts = connected.hostWallIds.orEmpty()
                 if (hosts.isEmpty() || !candidate.hostWallIds.containsAll(hosts)) {
                     throw BimModelException("Elige al menos un anfitrión del cruce.")
                 }
