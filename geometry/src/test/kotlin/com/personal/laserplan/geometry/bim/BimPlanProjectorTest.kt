@@ -9,7 +9,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class BimPlanProjectorTest {
-    private data class Axis(val startX: Double, val startY: Double, val endX: Double, val endY: Double)
+    private data class Axis(\n        val startX: Double, val startY: Double, val endX: Double, val endY: Double,\n        val thicknessMm: Double = 100.0\n    )
 
     private fun crossDocument(reverseInsertion: Boolean = false): BimDocument {
         val document = BimDocument.empty()
@@ -44,7 +44,7 @@ class BimPlanProjectorTest {
         val walls = axes.mapIndexed { index, axis ->
             val start = node(axis.startX, axis.startY)
             val end = node(axis.endX, axis.endY)
-            BimWall(BimWallId("axis-wall-" + index), start.id, end.id, levelId, 0.0, 100.0, 2_700.0)
+            BimWall(BimWallId("axis-wall-" + index), start.id, end.id, levelId, 0.0, axis.thicknessMm, 2_700.0)
         }
         val commands = nodesByPoint.values.map { BimCommand.PutNode(it) } +
             walls.map { BimCommand.PutWall(it) }
@@ -205,6 +205,25 @@ class BimPlanProjectorTest {
         val expectedUnion = 600_000.0 - 3.0 * pairArea + expectedTripleArea
         assertEquals(expectedTripleArea, tripleArea, 1e-4)
         assertEquals(expectedUnion, projection.wallRegions.sumOf { it.areaMm2 }, 1e-3)
+    }
+
+    @Test
+    fun trifurcationYUsesExactPlanarGroupFromKernel() {
+        val document = documentForAxes(listOf(
+            Axis(0.0, 0.0, 2_000.0, 0.0, 150.0),
+            Axis(0.0, 0.0, -1_000.0, 1_732.0, 150.0),
+            Axis(0.0, 0.0, -1_000.0, -1_732.0, 150.0)
+        ))
+        val projection = successfulProjection(document)
+        val kernel = Bim3WallKernel.derive(document)
+        val projectedArea = projection.wallRegions.sumOf { it.areaMm2 }
+        val kernelArea = kernel.bands.sumOf { band -> band.cells.sumOf { it.areaMm2 } }
+
+        assertEquals(Bim3DerivationQuality.VALID, kernel.quality, kernel.diagnostics.toString())
+        assertEquals(1, kernel.groupQualities.size)
+        assertEquals(3, projection.wallRegions.flatMap { it.contributingWallIds }.distinct().size)
+        assertTrue(projection.wallRegions.any { it.contributingWallIds.size == 3 })
+        assertEquals(kernelArea, projectedArea, 1e-4)
     }
 
     @Test
