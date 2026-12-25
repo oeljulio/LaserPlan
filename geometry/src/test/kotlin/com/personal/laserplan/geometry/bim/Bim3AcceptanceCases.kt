@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 3
+    const val VERSION = 4
     const val ALGORITHM_VERSION = 1
     const val JTS_VERSION = "1.20.0"
 
@@ -1107,14 +1107,24 @@ internal object Bim3AcceptanceCases {
         transactions()
         solidsValidity()
         derivationPublication()
-        cases.toList()
+        cases.toList() + Bim3TopologyCommandCases.cases
     }
+
+    private const val CONNECTION_TEST =
+        "app/src/test/java/com/personal/laserplan/bim/presentation/BimEditorConnectionTest.kt"
 
     /** Filas cuya evidencia ejecutable vive fuera de este módulo: archivo y función. */
     val external = mapOf(
         "T-006" to (
             "app/src/test/java/com/personal/laserplan/bim/presentation/BimEditorViewModelTest.kt" to
                 "saveFailureKeepsDocumentDirtyAndPreviousFilesIntact"
-            )
+            ),
+        "T-017" to (CONNECTION_TEST to "axisSnapOffersATypedCandidateWithoutChangingTheDocument"),
+        "T-018" to (CONNECTION_TEST to "confirmingABranchSplitsAndCreatesInOneRevision"),
+        "T-019" to (CONNECTION_TEST to "confirmingACrossingSplitsBothHostsWithOneSharedNode"),
+        "T-020" to (CONNECTION_TEST to "crossingWithoutAcceptingACandidateConnectsNothing"),
+        "T-021" to (CONNECTION_TEST to "cancellingThePreviewLeavesNoTrace"),
+        "T-022" to (CONNECTION_TEST to "connectingThroughAnOpeningIsRejectedAtomically"),
+        "T-027" to (CONNECTION_TEST to "coincidentNodesAreNotJoinedWithoutAnExplicitChoice")
     )
 }

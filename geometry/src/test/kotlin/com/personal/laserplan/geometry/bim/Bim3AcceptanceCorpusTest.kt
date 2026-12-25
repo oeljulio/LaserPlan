@@ -88,7 +88,7 @@ class Bim3AcceptanceTraceabilityTest {
 
     @Test
     fun `la configuracion registrada coincide con la ejecutada`() {
-        assertEquals(3, Bim3AcceptanceCases.VERSION)
+        assertEquals(4, Bim3AcceptanceCases.VERSION)
         assertEquals(Bim3AcceptanceCases.ALGORITHM_VERSION, Bim3WallKernel.ALGORITHM_VERSION)
         assertEquals(Bim3AcceptanceCases.JTS_VERSION, JTSVersion.CURRENT_VERSION.toString())
     }

@@ -612,8 +612,14 @@ object BimDocumentValidator {
             } else Double.NaN
             // Contrato BIM-3 §5: el encaje se compara sobre los decimales almacenados;
             // en Double, 1024.4 + 48.9 supera a 1073.3.
+            // La longitud Double de un tramo puede quedar por debajo de la decimal
+            // exacta: se rechaza solo si ambas comparaciones lo sitúan fuera.
             if (offset.isFinite() && width.isFinite() && wallLength.isFinite() &&
-                endOf(document, opening) > BigDecimal.valueOf(wallLength)
+                endOf(document, opening).let { end ->
+                    end > BigDecimal.valueOf(wallLength) && end * end > BimExactGeometry.lengthSquared(
+                        nodes.getValue(wall.startNodeId).position, nodes.getValue(wall.endNodeId).position
+                    )
+                }
             ) {
                 error("OPENING_OUTSIDE_HOST", "El hueco excede el eje de su muro anfitrión.", opening.id.value, wall.id.value)
             }

@@ -1,0 +1,110 @@
+# BIM-3 P4 — comandos topológicos y conexión de muros
+
+Implementación de `BIM_3_CONTRACTS_RESOLVED.md` §3, §4 y §2.4 en una sola etapa,
+autorizada por el usuario el 2026-12-25. Sustituye a la propuesta
+`BIM_3_P4_TOPOLOGY_PROPOSAL.md`. El estado de CI y de la prueba física está en la
+PR; BIM-3 sigue abierta.
+
+## 1. Arquitectura
+
+Todo vive en `:geometry`; `:app` solo previsualiza y confirma. No hay módulos,
+dependencias ni cambios de formato (schema v2 intacto).
+
+| Pieza | Función |
+|---|---|
+| `BimCommands` | `SplitWall`, `ReverseWall`, `JoinNodes`, `RehostOpening`; restricciones de upsert; inversos por comparación de snapshots |
+| `BimChangeSet` | Cambios tipados de elementos y parámetros, relaciones, dependientes, correspondencias, derivaciones invalidadas y exigidas, diagnósticos y versión de reglas |
+| `BimExactAxis` (`BimExactGeometry`) | Aritmética decimal exacta: punto sobre eje, longitud, intersección |
+| `BimContactGuard` | Rechaza penetraciones sin nodo compartido creadas por un cambio de conectividad |
+| `BimWallConnection` | Candidatos tipados de §4 y composición de un único comando |
+| `BimDerivationCoordinator` | Aplica a Undo/Redo las derivaciones exigidas por la operación original |
+
+## 2. Reglas de exactitud
+
+No se ajusta ni se aproxima geometría. Las coordenadas `Double` se leen por su
+decimal más corto, como en el kernel.
+
+- **Punto de corte:** exactamente sobre el eje. En ejes alineados siempre existe.
+  En oblicuos se busca el parámetro decimal más fino representable; si no hay, se
+  rechaza. Con el punto exacto, los dos tramos tienen la misma dirección
+  primitiva y por tanto las mismas caras: la unión no cambia. Esto resuelve el
+  riesgo R1 de la propuesta sin aceptar quiebros.
+- **Offsets:** `offset - s` (división) y `L - (offset + anchura)` (inversión)
+  solo si `s` o `L` son decimales exactos; si son irracionales y afectan a un
+  hueco, se rechaza. La clasificación a cada lado del corte compara cuadrados y
+  es exacta siempre.
+- **Cruce de ejes:** se conecta solo si su punto tiene coordenadas exactas.
+- **Procedencia:** un offset recalculado queda sin procedencia (desconocida); los
+  parámetros de muro se copian al tramo nuevo; Undo restaura los registros.
+- **Captura:** el editor registra los puntos nuevos a 0,001 mm (no modifica los
+  existentes). Es lo que permite dividir después muros oblicuos.
+- **Validador:** un hueco está fuera del muro solo si lo dicen la comparación
+  exacta y la `Double`; solo amplía lo admitido, con lo decimalmente correcto.
+
+## 3. Comandos
+
+- `SplitWall(wallId, at, newNodeId, newWallId)`: la estación del contrato se
+  expresa como punto exacto, porque en oblicuos `s` es irracional. El tramo
+  inicial conserva `wallId`. Remapea huecos y contornos de espacios.
+  `newNodeId` puede ser un nodo existente en `at` (segundo anfitrión de un
+  cruce); si no existe y ya hay otro nodo en ese punto, se rechaza.
+- `ReverseWall(wallId)`: conserva identidad y posición física.
+- `JoinNodes(survivorId, absorbedId)`: mismo nivel y XY iguales. Rechaza muro
+  degenerado, eje duplicado (también entre muros apilados) y anillo repetido.
+- `RehostOpening(openingId, hostWallId, offset, sill, height)`: todo explícito.
+- `PutWall`, `PutNode` y `PutOpening` no cambian extremos, orientación, nivel ni
+  anfitrión de lo existente, tampoco borrando y recreando en el mismo lote.
+
+Un comando rechazado no cambia documento, historial, pilas ni derivaciones. Undo
+y Redo crean revisiones nuevas, reponen el contenido exacto y vuelven a exigir
+las derivaciones de la operación original; un muro que la compensación fusiona
+se sustituye en la exigencia por el que lo absorbe.
+
+## 4. Editor
+
+Con Snap activo, cada extremo puede conectarse a un nodo, al interior de un eje o
+a un cruce. Un extremo libre o sobre un único nodo crea el muro como antes. Si la
+conexión cambia muros existentes (dividir o unir) aparece un panel con el muro
+resaltado y «Confirmar conexión» / «Descartar». Nodos coincidentes exigen elegir
+superviviente. La confirmación es un comando y una revisión. «Atrás», «Cancelar»
+y «Descartar» no dejan rastro. Snap desactivado dibuja sin conectar.
+
+Una T se crea terminando (o empezando) un muro sobre otro; una cruz, continuando
+desde el nodo de la T hacia el otro lado. Un muro que atraviesa otro sin aceptar
+candidato se sigue rechazando (`WALL_INTERSECTION_NOT_SHARED`).
+
+## 5. Limitaciones conocidas
+
+- Un muro oblicuo cuyos extremos tienen mantisa completa (dibujado antes de P4 a
+  mano alzada, o alargado con «Longitud») puede no admitir ningún punto de corte:
+  la conexión se rechaza con diagnóstico.
+- En oblicuos de longitud irracional no se puede dividir dejando huecos en el
+  tramo final, ni invertir un muro con huecos.
+- Los cruces oblicuos entre muros existentes casi nunca tienen punto exacto.
+- En oblicuos el kernel sigue aproximando la anchura y las jambas (contratos
+  §7.1.1); P4 no lo cambia.
+- Dividir a menos de medio espesor vecino de una esquina se rechaza.
+- `ReverseWall` y `RehostOpening` no tienen interfaz: la app no crea huecos.
+- En un cruce con anfitriones elegibles, los no elegidos siguen cruzando por el
+  mismo punto solo si sus cotas no solapan.
+- T-001 sigue sin granularidad por grupo y T-008 sin consumidor de mediciones
+  (`BIM_3_P3_2_DERIVATION_COORDINATION.md` §10).
+- El coste del `ChangeSet` (comparación y relaciones del documento completo por
+  comando) y de la detección de candidatos no está medido en Android.
+- La fila «§10 G0.4 comando × derivación» sigue sin implementar.
+- Sin sólidos de espacios, picking 3D, mediciones ni cantidades.
+
+## 6. Prueba física en el dispositivo (pendiente)
+
+APK: artefacto `LaserPlan-debug` de la ejecución de CI de la PR.
+
+1. Dibujar un muro horizontal (Orto). Dibujar otro que termine en su mitad:
+   aparece el panel; «Descartar» no cambia la revisión; repetir y confirmar. Se
+   ve una T unida y la revisión sube en 1.
+2. Deshacer: vuelve el muro entero. Rehacer: vuelve la T.
+3. Desde el nodo de la T dibujar hacia el otro lado: cruz unida.
+4. Repetir la T sobre un muro oblicuo dibujado con esta versión.
+5. Dibujar un muro que atraviese otro de parte a parte: se rechaza con mensaje.
+6. Intentar conectar a pocos centímetros de una esquina: se rechaza.
+7. Cerrar y abrir la app: el documento se conserva.
+8. Comprobar que el panel no tapa controles y que «Atrás» descarta la conexión.

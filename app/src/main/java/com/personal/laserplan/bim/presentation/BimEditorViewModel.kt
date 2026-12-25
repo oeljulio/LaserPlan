@@ -28,6 +28,10 @@ import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationUsability
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationValue
 import com.personal.laserplan.geometry.bim.BimWallEditorCommands
+import com.personal.laserplan.geometry.bim.BimWallConnection
+import com.personal.laserplan.geometry.bim.BimWallEnd
+import com.personal.laserplan.geometry.bim.BimConnectionCandidate
+import com.personal.laserplan.geometry.bim.BimExactGeometry
 import com.personal.laserplan.geometry.bim.BimWallId
 import java.nio.file.Path
 import java.util.concurrent.Executors
@@ -35,6 +39,9 @@ import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
 enum class BimEditorTool { SELECT, WALL }
+
+/** Dos extremos a la espera de confirmación; no ha creado identidades ni cambios. */
+data class BimPendingConnection(val start: BimWallEnd, val end: BimWallEnd)
 
 /** Estado inmutable de presentación; no contiene un segundo modelo editable. */
 data class BimEditorUiState(
@@ -53,7 +60,11 @@ data class BimEditorUiState(
     val distanceInputMm: String = "",
     val snapCandidate: BimSnapCandidate? = null,
     val pendingWallStart: BimPoint2? = null,
-    val pendingWallStartNodeId: BimNodeId? = null,
+    /** Extremo inicial ya resuelto, ligado a la revisión en que se eligió. */
+    val pendingStart: BimWallEnd? = null,
+    /** Conexión previsualizada que cambiaría muros existentes. */
+    val pendingConnection: BimPendingConnection? = null,
+    val previewCandidate: BimConnectionCandidate? = null,
     val previewPoint: BimPoint2? = null,
     val selectedWallId: BimWallId? = null,
     val viewport: BimViewportTransform = BimViewportTransform(),
@@ -124,7 +135,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         state = state.copy(
             activeTool = tool,
             pendingWallStart = null,
-            pendingWallStartNodeId = null,
+            pendingStart = null,
+            pendingConnection = null,
+            previewCandidate = null,
             previewPoint = null,
             snapCandidate = null,
             distanceInputMm = "",
@@ -137,13 +150,13 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     /**
-     * Resuelve un toque de pantalla contra el documento BIM y confirma el punto
-     * mediante un comando. nodeId es una identidad explícita opcional; Snap
-     * puede resolverla de forma determinista desde el propio documento.
+     * Resuelve un toque contra el documento BIM. El primer punto de un muro es
+     * transitorio; el segundo lo crea, salvo que conectar cambie la topología
+     * existente, en cuyo caso queda una previsualización a la espera de
+     * [confirmConnection] o [cancelConnection].
      */
     fun onCanvasTap(
         point: BimPoint2,
-        nodeId: BimNodeId? = null,
         hitToleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
@@ -152,42 +165,100 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             selectWallAt(point, hitToleranceMm)
             return
         }
-        val resolved = resolveDrawingPoint(point, hitToleranceMm, gridSizeMm)
-        val resolvedNodeId = resolved.candidate
-            ?.takeIf { it.kind == BimSnapKind.NODE }
-            ?.sourceIds?.singleOrNull()?.let(::BimNodeId) ?: nodeId
-        val start = state.pendingWallStart
+        if (state.pendingConnection != null) {
+            state = state.copy(message = "Confirma o cancela la conexión antes de seguir dibujando.")
+            return
+        }
+        val start = state.pendingStart
+        if (start != null) {
+            val distanceText = state.distanceInputMm.trim()
+            if (distanceText.isNotEmpty()) {
+                val distance = distanceText.replace(',', '.').toDoubleOrNull()
+                if (distance == null || !distance.isFinite() || distance <= 0.0) {
+                    state = state.copy(message = "La longitud fija debe ser un número positivo y finito en mm.")
+                    return
+                }
+            }
+        }
+        val (end, marker) = resolveEnd(point, hitToleranceMm, gridSizeMm)
+        val candidate = (end as? BimWallEnd.Connected)?.candidate
+        if (candidate is BimConnectionCandidate.NotRepresentable ||
+            candidate is BimConnectionCandidate.CollinearOverlap
+        ) {
+            state = state.copy(previewCandidate = candidate, message = describe(candidate))
+            return
+        }
         if (start == null) {
-            val resolvedStart = resolvedNodeId?.let { state.document.node(it)?.position } ?: resolved.point
             state = state.copy(
-                pendingWallStart = resolvedStart,
-                pendingWallStartNodeId = resolvedNodeId,
-                previewPoint = resolvedStart,
-                snapCandidate = resolved.candidate,
+                pendingWallStart = end.point,
+                pendingStart = end,
+                previewPoint = end.point,
+                previewCandidate = candidate,
+                snapCandidate = marker,
                 selectedWallId = null,
-                message = "Inicio definido. Arrastra el extremo y suelta para crear, o toca el punto final."
+                message = "Inicio definido. " + (candidate?.let { describe(it) + " " } ?: "") +
+                    "Arrastra el extremo y suelta, o toca el punto final."
             )
             return
         }
-        val distanceText = state.distanceInputMm.trim()
-        if (distanceText.isNotEmpty()) {
-            val distance = distanceText.replace(',', '.').toDoubleOrNull()
-            if (distance == null || !distance.isFinite() || distance <= 0.0) {
-                state = state.copy(message = "La longitud fija debe ser un número positivo y finito en mm.")
-                return
-            }
-        }
-        try {
-            val finalPoint = applyDistanceInput(start, resolved.point)
-            val finalNodeId = resolvedNodeId.takeIf { finalPoint == resolved.point }
-            val creation = BimWallEditorCommands.create(
-                document = state.document,
-                levelId = state.activeLevelId,
-                start = start,
-                end = finalPoint,
-                startNodeId = state.pendingWallStartNodeId,
-                endNodeId = finalNodeId
+        if (changesTopology(start) || changesTopology(end)) {
+            state = state.copy(
+                pendingConnection = BimPendingConnection(start, end),
+                previewPoint = end.point,
+                previewCandidate = candidate,
+                snapCandidate = marker,
+                message = "Revisa la conexión y confírmala o cancélala."
             )
+        } else {
+            createWall(start, end)
+        }
+    }
+
+    /** Publica en un único comando las divisiones, uniones y el muro previsualizados. */
+    fun confirmConnection() {
+        if (state.storageError != null || state.migrationRequired) return
+        val pending = state.pendingConnection ?: return
+        createWall(pending.start, pending.end)
+    }
+
+    /** Descarta la previsualización sin tocar documento, historial ni archivos. */
+    fun cancelConnection() {
+        state = state.copy(
+            pendingConnection = null,
+            previewPoint = null,
+            previewCandidate = null,
+            snapCandidate = null,
+            message = "Conexión cancelada. Toca otro punto final o cancela el muro."
+        )
+    }
+
+    /** Elige el nodo que se conserva entre varios coincidentes. */
+    fun chooseSurvivorNode(atStart: Boolean, nodeId: BimNodeId) {
+        updatePendingEnd(atStart) { it.copy(survivorId = nodeId) }
+    }
+
+    /** Incluye o excluye un anfitrión de un cruce. */
+    fun toggleHostWall(atStart: Boolean, wallId: BimWallId) {
+        updatePendingEnd(atStart) { end ->
+            val candidate = end.candidate as? BimConnectionCandidate.WallAxisIntersection
+                ?: return@updatePendingEnd end
+            val current = end.hostWallIds ?: candidate.hostWallIds
+            end.copy(hostWallIds = if (wallId in current) current - wallId else current + wallId)
+        }
+    }
+
+    private fun updatePendingEnd(atStart: Boolean, change: (BimWallEnd.Connected) -> BimWallEnd.Connected) {
+        val pending = state.pendingConnection ?: return
+        val end = (if (atStart) pending.start else pending.end) as? BimWallEnd.Connected ?: return
+        val updated = change(end)
+        state = state.copy(
+            pendingConnection = if (atStart) pending.copy(start = updated) else pending.copy(end = updated)
+        )
+    }
+
+    private fun createWall(start: BimWallEnd, end: BimWallEnd) {
+        try {
+            val creation = BimWallConnection.create(state.document, state.activeLevelId, start, end)
             val result = session.dispatch(creation.command, state.document.revision)
             commitDocument(
                 result.document,
@@ -196,8 +267,67 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             )
             state = state.copy(activeTool = BimEditorTool.SELECT)
         } catch (error: Exception) {
-            state = state.copy(message = error.message ?: "No se pudo crear el muro.")
+            state = state.copy(
+                pendingConnection = null,
+                previewPoint = null,
+                previewCandidate = null,
+                snapCandidate = null,
+                message = error.message ?: "No se pudo crear el muro."
+            )
         }
+    }
+
+    /**
+     * Extremo que produciría el puntero: conectado a un candidato si Snap está
+     * activo y hay uno compatible con la longitud fija; si no, libre.
+     */
+    private fun resolveEnd(
+        point: BimPoint2,
+        toleranceMm: Double,
+        gridSizeMm: Double
+    ): Pair<BimWallEnd, BimSnapCandidate?> {
+        val start = state.pendingWallStart
+        val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
+        val target = if (start == null) resolved.point else applyDistanceInput(start, resolved.point)
+        val marker = resolved.candidate.takeIf { target == resolved.point }
+        if (state.snapEnabled) {
+            val candidate = BimWallConnection.detect(state.document, state.activeLevelId, target, toleranceMm)
+            val fixedLength = start != null && state.distanceInputMm.isNotBlank()
+            if (candidate != null && (!fixedLength || candidate.point == target)) {
+                return BimWallEnd.Connected(candidate) to marker
+            }
+        }
+        return BimWallEnd.Free(captured(target, marker, start)) to marker
+    }
+
+    /**
+     * Un punto nuevo se registra a 0,001 mm para que su eje admita divisiones
+     * exactas. Las referencias explícitas y las coordenadas heredadas del inicio
+     * (Orto) se conservan tal cual.
+     */
+    private fun captured(point: BimPoint2, marker: BimSnapCandidate?, start: BimPoint2?): BimPoint2 {
+        when (marker?.kind) {
+            BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
+            BimSnapKind.CENTER, BimSnapKind.QUADRANT -> return point
+            else -> Unit
+        }
+        val x = if (point.xMm == start?.xMm) point.xMm else BimExactGeometry.capture(point.xMm)
+        val y = if (point.yMm == start?.yMm) point.yMm else BimExactGeometry.capture(point.yMm)
+        return BimPoint2(x, y)
+    }
+
+    private fun changesTopology(end: BimWallEnd): Boolean =
+        end is BimWallEnd.Connected && end.candidate !is BimConnectionCandidate.ExistingNode
+
+    private fun describe(candidate: BimConnectionCandidate): String = when (candidate) {
+        is BimConnectionCandidate.ExistingNode -> "Conectado a un nodo existente."
+        is BimConnectionCandidate.WallAxisPoint -> "Se dividirá el muro resaltado."
+        is BimConnectionCandidate.WallAxisIntersection -> "Se dividirán los muros del cruce."
+        is BimConnectionCandidate.AmbiguousCoincidentNodes -> "Hay varios nodos en el mismo punto."
+        is BimConnectionCandidate.CollinearOverlap ->
+            "Hay muros superpuestos: no se divide ninguno automáticamente."
+        is BimConnectionCandidate.NotRepresentable ->
+            "No hay un punto exacto sobre ese muro en este lugar. Desactiva Snap para dibujar sin conectar."
     }
 
     /** Publica un mensaje de validación de la interfaz sin tocar el documento. */
@@ -211,17 +341,19 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         toleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        val start = state.pendingWallStart
-        if (state.activeTool != BimEditorTool.WALL || start == null) return
+        if (state.activeTool != BimEditorTool.WALL || state.pendingWallStart == null ||
+            state.pendingConnection != null
+        ) return
         if (point == null) {
-            state = state.copy(previewPoint = null, snapCandidate = null)
+            state = state.copy(previewPoint = null, previewCandidate = null, snapCandidate = null)
             return
         }
-        val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
-        val preview = applyDistanceInput(start, resolved.point)
-        val marker = resolved.candidate.takeIf { preview == resolved.point }
-        if (state.previewPoint != preview || state.snapCandidate != marker) {
-            state = state.copy(previewPoint = preview, snapCandidate = marker)
+        val (end, marker) = resolveEnd(point, toleranceMm, gridSizeMm)
+        val candidate = (end as? BimWallEnd.Connected)?.candidate
+        if (state.previewPoint != end.point || state.snapCandidate != marker ||
+            state.previewCandidate != candidate
+        ) {
+            state = state.copy(previewPoint = end.point, previewCandidate = candidate, snapCandidate = marker)
         }
     }
 
@@ -248,7 +380,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         state = state.copy(polarStepDegrees = next, polarEnabled = true, orthoEnabled = false)
     }
     /** Actualiza la longitud fija temporal expresada en milímetros. */
-    fun setDistanceInput(value: String) { state = state.copy(distanceInputMm = value) }
+    fun setDistanceInput(value: String) {
+        state = state.copy(distanceInputMm = value, pendingConnection = null)
+    }
 
     private fun resolveDrawingPoint(
         point: BimPoint2,
@@ -370,7 +504,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 loadWarning = null,
                 selectedWallId = null,
                 pendingWallStart = null,
-                pendingWallStartNodeId = null,
+                pendingStart = null,
+                pendingConnection = null,
+                previewCandidate = null,
                 previewPoint = null,
                 snapCandidate = null,
                 canUndo = false,
@@ -468,7 +604,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             document = document,
             selectedWallId = selectedWallId?.takeIf { document.wall(it) != null },
             pendingWallStart = null,
-            pendingWallStartNodeId = null,
+            pendingStart = null,
+            pendingConnection = null,
+            previewCandidate = null,
             previewPoint = null,
             snapCandidate = null,
             distanceInputMm = "",

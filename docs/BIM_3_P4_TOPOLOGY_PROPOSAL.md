@@ -1,6 +1,9 @@
 # BIM-3 P4 — comandos topológicos y conexión de muros (propuesta)
 
-**Estado: propuesta, no aprobada ni implementada.** No autoriza código.
+**Estado: histórico.** El usuario autorizó P4 el 2026-12-25; lo implementado,
+incluidas las diferencias con esta propuesta (R1 se resuelve sin quiebros), está
+en `BIM_3_P4_TOPOLOGY.md`.
+Texto original:
 Aplica `BIM_3_CONTRACTS_RESOLVED.md` §3, §4 y §9 (paso 3) sin modificarlos.
 
 ## 1. Punto de partida

@@ -2,6 +2,14 @@
 
 ## Estado vigente — 2026-12-25
 
+- **BIM-3 P4 (comandos topológicos y conexión de muros), en
+  `bim/3-p4-topology-commands`, sin fusionar.** `SplitWall`, `ReverseWall`,
+  `JoinNodes`, `RehostOpening`, `ChangeSet` tipado, Undo/Redo con las exigencias
+  originales y conexión confirmable en el editor. Matriz: 90 aprobadas, 31 no
+  implementadas, 5 no aplican (corpus v4). CI: ver la PR. **Pendiente: prueba
+  física en el dispositivo** (`docs/BIM_3_P4_TOPOLOGY.md` §6). Límites en §5.
+- PR #10 y #11 (P3.1 y P3.2) fusionadas en `main` (`5359973`, CI post-merge
+  `51791420249` SUCCESS); las viñetas «sin fusionar» siguientes son anteriores.
 - **BIM-3 P3.2 (coordinación, invalidación y publicación de derivaciones), en
   `bim/3-p3-derivation-coordinator`, PR #11 sin fusionar** (incluye P3.1,
   PR #10). La planta del editor consume el coordinador; bandas y sólidos siguen

@@ -1,5 +1,9 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.bim.derivation.BimCommandDerivationPolicy
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationRequirement
+import com.personal.laserplan.geometry.bim.derivation.BimElementType
+import java.math.BigDecimal
 import java.util.Collections
 
 /**
@@ -19,6 +23,30 @@ sealed interface BimCommand {
     data class PutNode(val value: BimNode) : BimCommand
     /** Elimina un nodo si no está referenciado por muros o espacios. */
     data class RemoveNode(val id: BimNodeId) : BimCommand
+    /**
+     * Divide [wallId] en [at], que debe estar exactamente sobre su eje y
+     * estrictamente entre sus extremos. `[inicio, at]` conserva [wallId] y
+     * `[at, fin]` recibe [newWallId]. [newNodeId] puede ser un nodo existente
+     * situado exactamente en [at] (segundo anfitrión de un cruce).
+     */
+    data class SplitWall(
+        val wallId: BimWallId,
+        val at: BimPoint2,
+        val newNodeId: BimNodeId,
+        val newWallId: BimWallId
+    ) : BimCommand
+    /** Intercambia los extremos conservando identidad y posición física. */
+    data class ReverseWall(val wallId: BimWallId) : BimCommand
+    /** Migra toda referencia de [absorbedId] a [survivorId]; no mueve ningún nodo. */
+    data class JoinNodes(val survivorId: BimNodeId, val absorbedId: BimNodeId) : BimCommand
+    /** Cambia el anfitrión de un hueco a una ubicación indicada por completo. */
+    data class RehostOpening(
+        val openingId: BimOpeningId,
+        val hostWallId: BimWallId,
+        val offsetFromStartMm: Double,
+        val sillHeightMm: BimSillHeight,
+        val heightMm: Double
+    ) : BimCommand
     /** Crea o sustituye un segmento muro con sus nodos compartidos. */
     data class PutWall(val value: BimWall) : BimCommand
     /** Elimina un muro si antes se resuelven huecos y espacios dependientes. */
@@ -45,20 +73,6 @@ sealed interface BimCommand {
     data class RemoveParameterProvenance(val elementId: String, val parameterId: String) : BimCommand
 }
 
-/**
- * ChangeSet confirmado. Undo y Redo aplican el comando inverso/directo como
- * una revisión nueva; nunca rebobinan ni reescriben el historial del documento.
- */
-class BimChangeSet(
-    val sourceRevision: Long,
-    val committedRevision: Long,
-    val forwardCommand: BimCommand,
-    val inverseCommand: BimCommand,
-    changedElementIds: List<String>
-) {
-    val changedElementIds: List<String> = Collections.unmodifiableList(ArrayList(changedElementIds))
-}
-
 /** Resultado atómico de una edición validada, con el nuevo snapshot y sus diagnósticos. */
 class BimCommandResult(
     val document: BimDocument,
@@ -72,27 +86,44 @@ class BimCommandResult(
  * Motor único de comandos BIM. Construye un candidato aislado, valida el
  * documento completo y publica una revisión solo si todas las operaciones
  * del lote son válidas y la revisión de origen sigue siendo la esperada.
+ *
+ * `PutWall`, `PutNode` y `PutOpening` no pueden cambiar extremos, orientación,
+ * nivel ni anfitrión de una entidad existente: para eso están los comandos
+ * topológicos. Solo la compensación de Undo/Redo repone estados anteriores.
  */
 object BimCommandProcessor {
-    /** Ejecuta un comando si la revisión esperada coincide y publica un snapshot válido. */
+    /** Versión de las reglas transaccionales registrada en cada ChangeSet. */
+    const val RULES_VERSION: Int = 2
+
+    /**
+     * Ejecuta un comando si la revisión esperada coincide y publica un snapshot
+     * válido. [consumed] son las derivaciones que la intención declara exigir.
+     */
     fun execute(
         document: BimDocument,
         command: BimCommand,
-        expectedRevision: Long = document.revision
-    ): BimCommandResult = apply(document, command, expectedRevision, restoring = false)
+        expectedRevision: Long = document.revision,
+        consumed: List<BimDerivationRequirement> = emptyList()
+    ): BimCommandResult = apply(document, command, expectedRevision, consumed, compensated = null)
 
     /**
-     * Aplica el comando inverso de un cambio ya aceptado. Solo difiere en que puede
-     * reponer una ventana heredada sin alféizar; crear una nueva sigue prohibido.
+     * Aplica el inverso de un cambio ya aceptado. Repone el estado anterior, así
+     * que admite cambios topológicos por upsert y ventanas heredadas sin
+     * alféizar; hereda las exigencias de [compensated].
      */
-    internal fun restore(document: BimDocument, command: BimCommand): BimCommandResult =
-        apply(document, command, document.revision, restoring = true)
+    internal fun restore(
+        document: BimDocument,
+        compensated: BimChangeSet,
+        consumed: List<BimDerivationRequirement> = emptyList()
+    ): BimCommandResult =
+        apply(document, compensated.inverseCommand, document.revision, consumed, compensated)
 
     private fun apply(
         document: BimDocument,
         command: BimCommand,
         expectedRevision: Long,
-        restoring: Boolean
+        consumed: List<BimDerivationRequirement>,
+        compensated: BimChangeSet?
     ): BimCommandResult {
         if (document.revision != expectedRevision) {
             throw BimModelException(
@@ -101,172 +132,115 @@ object BimCommandProcessor {
             )
         }
         val commands = flatten(command)
-        if (commands.isEmpty()) throw BimModelException("Un comando vacío no crea una revisión.")
-        val levels = LinkedHashMap(document.levelStore)
-        val nodes = LinkedHashMap(document.nodeStore)
-        val walls = LinkedHashMap(document.wallStore)
-        val openings = LinkedHashMap(document.openingStore)
-        val spaces = LinkedHashMap(document.spaceStore)
-        val documentation = LinkedHashMap(document.documentationStore)
-        val drafting = LinkedHashMap(document.draftingStore)
-        val provenance = LinkedHashMap(document.parameterProvenanceStore)
-        val inverses = ArrayList<BimCommand>()
-        val changedIds = LinkedHashSet<String>()
+        val restoring = compensated != null
+        // La compensación de un comando sin efecto neto está vacía y sigue siendo válida.
+        if (commands.isEmpty() && !restoring) throw BimModelException("Un comando vacío no crea una revisión.")
+        val draft = Draft(document)
+        for (item in commands) draft.apply(item, restoring)
 
-        for (item in commands) {
-            when (item) {
-                is BimCommand.Batch -> error("Los lotes anidados deben aplanarse.")
-                is BimCommand.PutLevel -> {
-                    val previous = levels.put(item.value.id, item.value)
-                    inverses.add(if (previous == null) BimCommand.RemoveLevel(item.value.id) else BimCommand.PutLevel(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveLevel -> {
-                    val previous = levels.remove(item.id) ?: throw BimModelException("No existe el nivel " + item.id.value + ".")
-                    inverses.add(BimCommand.PutLevel(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutNode -> {
-                    val previous = nodes.put(item.value.id, item.value)
-                    inverses.add(if (previous == null) BimCommand.RemoveNode(item.value.id) else BimCommand.PutNode(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveNode -> {
-                    val previous = nodes.remove(item.id) ?: throw BimModelException("No existe el nodo " + item.id.value + ".")
-                    inverses.add(BimCommand.PutNode(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutWall -> {
-                    val previous = walls.put(item.value.id, item.value)
-                    inverses.add(if (previous == null) BimCommand.RemoveWall(item.value.id) else BimCommand.PutWall(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveWall -> {
-                    val previous = walls.remove(item.id) ?: throw BimModelException("No existe el muro " + item.id.value + ".")
-                    inverses.add(BimCommand.PutWall(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutOpening -> {
-                    val previous = openings[item.value.id]
-                    if (!restoring && previous == null && item.value.type == BimOpeningType.WINDOW &&
-                        item.value.sillHeightMm !is BimSillHeight.Defined
-                    ) throw BimModelException("Una ventana nueva requiere alféizar explícito.")
-                    if (item.value.type != BimOpeningType.WINDOW &&
-                        item.value.sillHeightMm != BimSillHeight.Defined(0.0)
-                    ) throw BimModelException("Puertas y pasos requieren alféizar definido en 0 mm.")
-                    openings[item.value.id] = item.value
-                    inverses.add(if (previous == null) BimCommand.RemoveOpening(item.value.id) else BimCommand.PutOpening(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveOpening -> {
-                    val previous = openings.remove(item.id) ?: throw BimModelException("No existe el hueco " + item.id.value + ".")
-                    inverses.add(BimCommand.PutOpening(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutSpace -> {
-                    val previous = spaces.put(item.value.id, item.value)
-                    inverses.add(if (previous == null) BimCommand.RemoveSpace(item.value.id) else BimCommand.PutSpace(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveSpace -> {
-                    val previous = spaces.remove(item.id) ?: throw BimModelException("No existe el espacio " + item.id.value + ".")
-                    inverses.add(BimCommand.PutSpace(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutDocumentation -> {
-                    val previous = documentation.put(item.value.id, item.value)
-                    inverses.add(if (previous == null) BimCommand.RemoveDocumentation(item.value.id) else BimCommand.PutDocumentation(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveDocumentation -> {
-                    val previous = documentation.remove(item.id) ?: throw BimModelException("No existe la anotación " + item.id.value + ".")
-                    inverses.add(BimCommand.PutDocumentation(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutDrafting -> {
-                    val previous = drafting.put(item.value.id, item.value)
-                    inverses.add(if (previous == null) BimCommand.RemoveDrafting(item.value.id) else BimCommand.PutDrafting(previous))
-                    changedIds.add(item.value.id.value)
-                }
-                is BimCommand.RemoveDrafting -> {
-                    val previous = drafting.remove(item.id) ?: throw BimModelException("No existe la primitiva gráfica " + item.id.value + ".")
-                    inverses.add(BimCommand.PutDrafting(previous))
-                    changedIds.add(item.id.value)
-                }
-                is BimCommand.PutParameterProvenance -> {
-                    val value = item.value
-                    val key = value.elementId to value.parameterId
-                    val previous = provenance.put(key, value)
-                    inverses.add(if (previous == null) {
-                        BimCommand.RemoveParameterProvenance(value.elementId, value.parameterId)
-                    } else BimCommand.PutParameterProvenance(previous))
-                    changedIds.add(value.elementId)
-                }
-                is BimCommand.RemoveParameterProvenance -> {
-                    val key = item.elementId to item.parameterId
-                    val previous = provenance.remove(key)
-                        ?: throw BimModelException("No existe procedencia para " + item.elementId + "/" + item.parameterId + ".")
-                    inverses.add(BimCommand.PutParameterProvenance(previous))
-                    changedIds.add(item.elementId)
-                }
+        val currentSources = BimNumericParameterIds.sourceValues(draft.document(emptyProvenance = true))
+        val originalSources = BimNumericParameterIds.sourceValues(document)
+        for (record in document.parameterProvenanceStore.values) {
+            val key = record.elementId to record.parameterId
+            if (draft.provenance[key] == record && originalSources[key] != currentSources[key]) {
+                draft.provenance.remove(key)
             }
         }
 
-        val currentSources = BimNumericParameterIds.sourceValues(
-            document.evolve(levels = levels, nodes = nodes, walls = walls, openings = openings,
-                spaces = spaces, documentation = documentation, drafting = drafting, parameterProvenance = emptyMap())
-        )
-        val originalSources = BimNumericParameterIds.sourceValues(document)
-        val invalidated = document.parameterProvenanceStore.values.filter { record ->
-            val key = record.elementId to record.parameterId
-            provenance[key] == record &&
-                originalSources[key] != currentSources[key]
-        }
-        for (record in invalidated) {
-            provenance.remove(record.elementId to record.parameterId)
-            inverses.add(BimCommand.PutParameterProvenance(record))
-        }
-
-        val candidate = document.evolve(
-            revision = document.nextRevision(),
-            levels = levels,
-            nodes = nodes,
-            walls = walls,
-            openings = openings,
-            spaces = spaces,
-            documentation = documentation,
-            drafting = drafting,
-            parameterProvenance = provenance
-        )
+        val candidate = draft.document(emptyProvenance = false)
         val diagnostics = BimDocumentValidator.validate(candidate)
         val errors = diagnostics.filter { it.severity == BimDiagnosticSeverity.ERROR }
         if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.code + ": " + it.message })
-        // Contrato BIM-3 §5: un conflicto UNSET heredado se conserva al cargar,
-        // pero ningún comando puede crear ni modificar un hueco que participe en él.
-        val newConflicts = diagnostics.filter { diagnostic ->
-            diagnostic.code == "OPENING_UNSET_CONFLICT" && diagnostic.elementIds.take(2).any {
-                val id = BimOpeningId(it)
-                candidate.openingStore[id] != document.openingStore[id]
+
+        val changes = BimChangeSetBuilder.changes(document, candidate)
+        if (!restoring) {
+            // Contrato BIM-3 §5: un conflicto UNSET heredado se conserva al cargar,
+            // pero ningún comando puede crear ni modificar un hueco que participe en él.
+            val newConflicts = diagnostics.filter { diagnostic ->
+                diagnostic.code == "OPENING_UNSET_CONFLICT" && diagnostic.elementIds.take(2).any {
+                    val id = BimOpeningId(it)
+                    candidate.openingStore[id] != document.openingStore[id]
+                }
+            }
+            if (newConflicts.isNotEmpty()) {
+                throw BimModelException(newConflicts.joinToString("; ") { it.code + ": " + it.message })
+            }
+            if (commands.any { it is BimCommand.SplitWall || it is BimCommand.JoinNodes }) {
+                BimContactGuard.requireNoNewPenetration(document, candidate)
             }
         }
-        if (newConflicts.isNotEmpty()) {
-            throw BimModelException(newConflicts.joinToString("; ") { it.code + ": " + it.message })
-        }
 
-        val forward = freezeCommand(command)
-        val inverseOrdered = inverses.asReversed().map(::freezeCommand)
-        val inverse = if (inverseOrdered.size == 1) inverseOrdered.single() else BimCommand.Batch(inverseOrdered)
+        val provenanceChanges = BimChangeSetBuilder.provenanceChanges(document, candidate)
+        val requirements = if (compensated == null) {
+            BimCommandDerivationPolicy.requiredBeforePublishing(command) + consumed
+        } else compensated.requirements + consumed
         return BimCommandResult(
             candidate,
             BimChangeSet(
                 sourceRevision = document.revision,
                 committedRevision = candidate.revision,
-                forwardCommand = forward,
-                inverseCommand = inverse,
-                changedElementIds = changedIds.toList()
+                forwardCommand = freezeCommand(command),
+                inverseCommand = inverse(document, changes, provenanceChanges),
+                changes = changes,
+                provenanceChanges = provenanceChanges,
+                relationChanges = BimChangeSetBuilder.relationChanges(document, candidate),
+                affectedDependents = BimChangeSetBuilder.affectedDependents(document, candidate, changes),
+                correspondences = Collections.unmodifiableList(
+                    compensated?.correspondences?.map { it.inverse() } ?: ArrayList(draft.correspondences)
+                ),
+                invalidatedDerivations = BimChangeSetBuilder.invalidated(document, candidate),
+                requirements = Collections.unmodifiableList(requirements.distinct()),
+                diagnostics = Collections.unmodifiableList(ArrayList(diagnostics)),
+                rulesVersion = RULES_VERSION
             ),
             diagnostics
         )
+    }
+
+    /** Lote que repone exactamente cada elemento que difiere, sea cual sea el comando. */
+    private fun inverse(
+        before: BimDocument,
+        changes: List<BimElementChange>,
+        provenance: List<BimProvenanceChange>
+    ): BimCommand {
+        val commands = ArrayList<BimCommand>()
+        for (change in changes) {
+            val id = change.element.id
+            val created = change.type == BimChangeType.CREATED
+            commands += when (change.element.type) {
+                BimElementType.LEVEL -> BimLevelId(id).let {
+                    if (created) BimCommand.RemoveLevel(it) else BimCommand.PutLevel(before.level(it)!!)
+                }
+                BimElementType.NODE -> BimNodeId(id).let {
+                    if (created) BimCommand.RemoveNode(it) else BimCommand.PutNode(before.node(it)!!)
+                }
+                BimElementType.WALL -> BimWallId(id).let {
+                    if (created) BimCommand.RemoveWall(it) else BimCommand.PutWall(before.wall(it)!!)
+                }
+                BimElementType.OPENING -> BimOpeningId(id).let {
+                    if (created) BimCommand.RemoveOpening(it) else BimCommand.PutOpening(before.opening(it)!!)
+                }
+                BimElementType.SPACE -> BimSpaceId(id).let {
+                    if (created) BimCommand.RemoveSpace(it) else BimCommand.PutSpace(before.space(it)!!)
+                }
+                BimElementType.DOCUMENTATION -> BimDocumentationId(id).let {
+                    if (created) BimCommand.RemoveDocumentation(it)
+                    else BimCommand.PutDocumentation(before.documentationStore.getValue(it))
+                }
+                BimElementType.DRAFTING -> BimDraftingId(id).let {
+                    if (created) BimCommand.RemoveDrafting(it)
+                    else BimCommand.PutDrafting(before.draftingStore.getValue(it))
+                }
+            }
+        }
+        for (change in provenance) {
+            commands += if (change.type == BimChangeType.CREATED) {
+                BimCommand.RemoveParameterProvenance(change.elementId, change.parameterId)
+            } else BimCommand.PutParameterProvenance(
+                before.parameterProvenanceStore.getValue(change.elementId to change.parameterId)
+            )
+        }
+        return freezeCommand(BimCommand.Batch(commands))
     }
 
     /** Revierte un ChangeSet como una revisión compensatoria nueva. */
@@ -274,7 +248,7 @@ object BimCommandProcessor {
         if (document.revision != changeSet.committedRevision) {
             throw BimModelException("Undo rechazado: el ChangeSet no corresponde a la revisión vigente.")
         }
-        return restore(document, changeSet.inverseCommand)
+        return restore(document, changeSet)
     }
 
     /** Reaplica el comando original como una revisión compensatoria nueva. */
@@ -282,7 +256,7 @@ object BimCommandProcessor {
         if (document.revision != undoChangeSet.committedRevision) {
             throw BimModelException("Redo rechazado: el ChangeSet de Undo no corresponde a la revisión vigente.")
         }
-        return restore(document, undoChangeSet.inverseCommand)
+        return restore(document, undoChangeSet)
     }
 
     private fun flatten(command: BimCommand): List<BimCommand> =
@@ -308,6 +282,298 @@ object BimCommandProcessor {
         }
         else -> command
     }
+
+    /** Copia de trabajo mutable del documento; solo vive dentro de [apply]. */
+    private class Draft(private val source: BimDocument) {
+        val levels = LinkedHashMap(source.levelStore)
+        val nodes = LinkedHashMap(source.nodeStore)
+        val walls = LinkedHashMap(source.wallStore)
+        val openings = LinkedHashMap(source.openingStore)
+        val spaces = LinkedHashMap(source.spaceStore)
+        val documentation = LinkedHashMap(source.documentationStore)
+        val drafting = LinkedHashMap(source.draftingStore)
+        val provenance = LinkedHashMap(source.parameterProvenanceStore)
+        val correspondences = ArrayList<BimCorrespondence>()
+
+        /** Construir el documento lo valida; un candidato inválido lanza aquí. */
+        fun document(emptyProvenance: Boolean): BimDocument = source.evolve(
+            revision = source.nextRevision(), levels = levels, nodes = nodes, walls = walls, openings = openings,
+            spaces = spaces, documentation = documentation, drafting = drafting,
+            parameterProvenance = if (emptyProvenance) emptyMap() else provenance
+        )
+
+        fun apply(item: BimCommand, restoring: Boolean) {
+            when (item) {
+                is BimCommand.Batch -> error("Los lotes anidados deben aplanarse.")
+                is BimCommand.PutLevel -> levels[item.value.id] = item.value
+                is BimCommand.RemoveLevel -> levels.remove(item.id)
+                    ?: throw BimModelException("No existe el nivel " + item.id.value + ".")
+                is BimCommand.PutNode -> {
+                    val previous = nodes[item.value.id] ?: source.nodeStore[item.value.id]
+                    if (!restoring && previous != null && previous.levelId != item.value.levelId) {
+                        requiresTopologyCommand("el nivel del nodo " + item.value.id.value)
+                    }
+                    nodes[item.value.id] = item.value
+                }
+                is BimCommand.RemoveNode -> nodes.remove(item.id)
+                    ?: throw BimModelException("No existe el nodo " + item.id.value + ".")
+                is BimCommand.PutWall -> {
+                    val previous = walls[item.value.id] ?: source.wallStore[item.value.id]
+                    if (!restoring && previous != null && (
+                            previous.startNodeId != item.value.startNodeId ||
+                                previous.endNodeId != item.value.endNodeId ||
+                                previous.levelId != item.value.levelId
+                            )
+                    ) requiresTopologyCommand("extremos, orientación o nivel del muro " + item.value.id.value)
+                    walls[item.value.id] = item.value
+                }
+                is BimCommand.RemoveWall -> walls.remove(item.id)
+                    ?: throw BimModelException("No existe el muro " + item.id.value + ".")
+                is BimCommand.PutOpening -> {
+                    val value = item.value
+                    val previous = openings[value.id] ?: source.openingStore[value.id]
+                    if (!restoring && previous != null && previous.hostWallId != value.hostWallId) {
+                        requiresTopologyCommand("el anfitrión del hueco " + value.id.value)
+                    }
+                    if (!restoring && previous == null && value.type == BimOpeningType.WINDOW &&
+                        value.sillHeightMm !is BimSillHeight.Defined
+                    ) throw BimModelException("Una ventana nueva requiere alféizar explícito.")
+                    requireDoorSill(value)
+                    openings[value.id] = value
+                }
+                is BimCommand.RemoveOpening -> openings.remove(item.id)
+                    ?: throw BimModelException("No existe el hueco " + item.id.value + ".")
+                is BimCommand.PutSpace -> spaces[item.value.id] = item.value
+                is BimCommand.RemoveSpace -> spaces.remove(item.id)
+                    ?: throw BimModelException("No existe el espacio " + item.id.value + ".")
+                is BimCommand.PutDocumentation -> documentation[item.value.id] = item.value
+                is BimCommand.RemoveDocumentation -> documentation.remove(item.id)
+                    ?: throw BimModelException("No existe la anotación " + item.id.value + ".")
+                is BimCommand.PutDrafting -> drafting[item.value.id] = item.value
+                is BimCommand.RemoveDrafting -> drafting.remove(item.id)
+                    ?: throw BimModelException("No existe la primitiva gráfica " + item.id.value + ".")
+                is BimCommand.PutParameterProvenance ->
+                    provenance[item.value.elementId to item.value.parameterId] = item.value
+                is BimCommand.RemoveParameterProvenance ->
+                    provenance.remove(item.elementId to item.parameterId) ?: throw BimModelException(
+                        "No existe procedencia para " + item.elementId + "/" + item.parameterId + "."
+                    )
+                is BimCommand.SplitWall -> split(item)
+                is BimCommand.ReverseWall -> reverse(item)
+                is BimCommand.JoinNodes -> join(item)
+                is BimCommand.RehostOpening -> rehost(item)
+            }
+        }
+
+        private fun requiresTopologyCommand(what: String): Nothing = reject(
+            "TOPOLOGY_REQUIRES_EXPLICIT_COMMAND",
+            "No se puede cambiar $what con un upsert; usa el comando topológico correspondiente."
+        )
+
+        private fun reject(code: String, message: String): Nothing = throw BimModelException("$code: $message")
+
+        private fun requireDoorSill(value: BimOpening) {
+            if (value.type != BimOpeningType.WINDOW && value.sillHeightMm != BimSillHeight.Defined(0.0)) {
+                throw BimModelException("Puertas y pasos requieren alféizar definido en 0 mm.")
+            }
+        }
+
+        private fun wall(id: BimWallId) =
+            walls[id] ?: reject("WALL_MISSING", "No existe el muro " + id.value + ".")
+
+        private fun position(id: BimNodeId) =
+            nodes[id]?.position ?: reject("NODE_MISSING", "No existe el nodo " + id.value + ".")
+
+        /** Literal decimal de origen si representa el valor; si no, el canónico. */
+        private fun sourceDecimal(id: String, parameter: String, value: Double): BigDecimal =
+            provenance[id to parameter]?.sourceDecimal?.let(::BigDecimal)?.takeIf { it.toDouble() == value }
+                ?: BigDecimal.valueOf(value)
+
+        private fun offsetOf(opening: BimOpening) =
+            sourceDecimal(opening.id.value, BimNumericParameterIds.OPENING_OFFSET, opening.offsetFromStartMm)
+
+        private fun widthOf(opening: BimOpening) =
+            sourceDecimal(opening.id.value, BimNumericParameterIds.OPENING_WIDTH, opening.widthMm)
+
+        private fun hosted(wallId: BimWallId) =
+            openings.values.filter { it.hostWallId == wallId }.sortedBy { it.id.value }
+
+        private fun remappedOffset(exact: BigDecimal, opening: BimOpening): Double =
+            BimExactGeometry.exactDouble(exact) ?: reject(
+                "OPENING_OFFSET_NOT_REPRESENTABLE",
+                "El nuevo desplazamiento del hueco " + opening.id.value + " no se puede representar exactamente."
+            )
+
+        private fun split(command: BimCommand.SplitWall) {
+            val wall = wall(command.wallId)
+            if (command.newWallId in walls || command.newWallId in source.wallStore) {
+                reject("SPLIT_WALL_ID_IN_USE", "El identificador del nuevo muro ya existe.")
+            }
+            val start = position(wall.startNodeId)
+            val end = position(wall.endNodeId)
+            if (!BimExactGeometry.isStrictlyInside(start, end, command.at)) {
+                reject("SPLIT_POINT_NOT_ON_AXIS", "El punto no está exactamente sobre el interior del eje.")
+            }
+            val existing = nodes[command.newNodeId]
+            if (existing != null) {
+                if (existing.levelId != wall.levelId || existing.position.xMm != command.at.xMm ||
+                    existing.position.yMm != command.at.yMm
+                ) reject("SPLIT_NODE_MISMATCH", "El nodo indicado no está en el punto de corte y nivel del muro.")
+            } else {
+                if (nodes.values.any { it.levelId == wall.levelId && it.position.xMm == command.at.xMm &&
+                        it.position.yMm == command.at.yMm }
+                ) reject("SPLIT_NODE_COINCIDENT", "Ya hay un nodo en ese punto; indícalo por su identificador.")
+                nodes[command.newNodeId] = BimNode(command.newNodeId, wall.levelId, command.at)
+            }
+
+            val stationSquared = BimExactGeometry.lengthSquared(start, command.at)
+            val station = BimExactGeometry.exactSqrt(stationSquared)
+            for (opening in hosted(wall.id)) {
+                val from = offsetOf(opening)
+                val to = from + widthOf(opening)
+                when {
+                    // Comparaciones exactas aunque la estación sea irracional.
+                    to * to <= stationSquared -> Unit
+                    from * from >= stationSquared -> {
+                        if (station == null) reject(
+                            "SPLIT_STATION_NOT_REPRESENTABLE",
+                            "La estación del corte es irracional y el hueco " + opening.id.value +
+                                " quedaría en el tramo final con un desplazamiento aproximado."
+                        )
+                        val offset = remappedOffset(from - station, opening)
+                        openings[opening.id] = opening.copy(
+                            hostWallId = command.newWallId, offsetFromStartMm = offset
+                        )
+                        correspondences += BimCorrespondence.OpeningRemap(
+                            opening.id, wall.id, command.newWallId, opening.offsetFromStartMm, offset
+                        )
+                    }
+                    else -> reject("SPLIT_CUTS_OPENING", "El corte atraviesa el hueco " + opening.id.value + ".")
+                }
+            }
+
+            walls[wall.id] = wall.copy(endNodeId = command.newNodeId)
+            walls[command.newWallId] = wall.copy(id = command.newWallId, startNodeId = command.newNodeId)
+            for (parameter in listOf(
+                BimNumericParameterIds.WALL_BASE_OFFSET, BimNumericParameterIds.WALL_THICKNESS,
+                BimNumericParameterIds.WALL_HEIGHT
+            )) {
+                provenance[wall.id.value to parameter]?.let {
+                    provenance[command.newWallId.value to parameter] = it.copy(elementId = command.newWallId.value)
+                }
+            }
+            for (space in spaces.values.filter { wall.id in it.boundaryWallIds }) {
+                spaces[space.id] = splitBoundary(space, wall, command)
+            }
+            correspondences += BimCorrespondence.WallSplit(
+                wall.id, command.newWallId, command.newNodeId,
+                start.distanceTo(command.at), start.distanceTo(end)
+            )
+        }
+
+        /** Inserta nodo y muro nuevos entre los extremos del muro dividido, en su sentido. */
+        private fun splitBoundary(space: BimSpace, wall: BimWall, command: BimCommand.SplitWall): BimSpace {
+            val ring = space.boundaryNodeIds
+            val index = ring.indices.singleOrNull {
+                val a = ring[it]
+                val b = ring[(it + 1) % ring.size]
+                a == wall.startNodeId && b == wall.endNodeId || a == wall.endNodeId && b == wall.startNodeId
+            } ?: reject("SPLIT_SPACE_BOUNDARY_AMBIGUOUS", "No se puede remapear el contorno de " + space.id.value + ".")
+            val forward = ring[index] == wall.startNodeId
+            val wallIds = ArrayList(space.boundaryWallIds)
+            wallIds.add(wallIds.indexOf(wall.id) + if (forward) 1 else 0, command.newWallId)
+            return space.copy(
+                boundaryNodeIds = ArrayList(ring).apply { add(index + 1, command.newNodeId) },
+                boundaryWallIds = wallIds
+            )
+        }
+
+        private fun reverse(command: BimCommand.ReverseWall) {
+            val wall = wall(command.wallId)
+            val hosted = hosted(wall.id)
+            if (hosted.isNotEmpty()) {
+                val length = BimExactGeometry.exactLength(position(wall.startNodeId), position(wall.endNodeId))
+                    ?: reject(
+                        "REVERSE_LENGTH_NOT_REPRESENTABLE",
+                        "La longitud del muro es irracional: sus huecos no conservarían la posición exacta."
+                    )
+                for (opening in hosted) {
+                    val offset = remappedOffset(length - (offsetOf(opening) + widthOf(opening)), opening)
+                    if (offset != opening.offsetFromStartMm) {
+                        openings[opening.id] = opening.copy(offsetFromStartMm = offset)
+                        correspondences += BimCorrespondence.OpeningRemap(
+                            opening.id, wall.id, wall.id, opening.offsetFromStartMm, offset
+                        )
+                    }
+                }
+            }
+            walls[wall.id] = wall.copy(startNodeId = wall.endNodeId, endNodeId = wall.startNodeId)
+            correspondences += BimCorrespondence.WallReversal(wall.id)
+        }
+
+        private fun join(command: BimCommand.JoinNodes) {
+            val survivorId = command.survivorId
+            val absorbedId = command.absorbedId
+            if (survivorId == absorbedId) reject("JOIN_SAME_NODE", "Hacen falta dos nodos distintos.")
+            val survivor = nodes[survivorId] ?: reject("NODE_MISSING", "No existe el nodo " + survivorId.value + ".")
+            val absorbed = nodes[absorbedId] ?: reject("NODE_MISSING", "No existe el nodo " + absorbedId.value + ".")
+            if (survivor.levelId != absorbed.levelId) {
+                reject("JOIN_LEVEL_MISMATCH", "Los nodos pertenecen a niveles distintos.")
+            }
+            if (survivor.position.xMm != absorbed.position.xMm || survivor.position.yMm != absorbed.position.yMm) {
+                reject("JOIN_POSITION_MISMATCH", "Los nodos no tienen coordenadas exactamente iguales.")
+            }
+            fun migrated(id: BimNodeId) = if (id == absorbedId) survivorId else id
+            val axes = HashMap<Set<BimNodeId>, BimWallId>()
+            for (wall in walls.values) {
+                if (absorbedId != wall.startNodeId && absorbedId != wall.endNodeId) {
+                    axes[setOf(wall.startNodeId, wall.endNodeId)] = wall.id
+                }
+            }
+            for (wall in walls.values.toList()) {
+                if (absorbedId != wall.startNodeId && absorbedId != wall.endNodeId) continue
+                val start = migrated(wall.startNodeId)
+                val end = migrated(wall.endNodeId)
+                if (start == end) reject("JOIN_DEGENERATE_WALL", "El muro " + wall.id.value + " quedaría degenerado.")
+                axes.put(setOf(start, end), wall.id)?.let {
+                    reject(
+                        "JOIN_DUPLICATE_AXIS",
+                        "Los muros " + it.value + " y " + wall.id.value + " quedarían sobre el mismo eje."
+                    )
+                }
+                walls[wall.id] = wall.copy(startNodeId = start, endNodeId = end)
+            }
+            for (space in spaces.values.toList()) {
+                if (absorbedId in space.boundaryNodeIds) {
+                    spaces[space.id] = space.copy(boundaryNodeIds = space.boundaryNodeIds.map(::migrated))
+                }
+            }
+            nodes.remove(absorbedId)
+            correspondences += BimCorrespondence.NodeMerge(survivorId, absorbedId)
+        }
+
+        private fun rehost(command: BimCommand.RehostOpening) {
+            val opening = openings[command.openingId]
+                ?: reject("OPENING_MISSING", "No existe el hueco " + command.openingId.value + ".")
+            wall(command.hostWallId)
+            if (opening.hostWallId == command.hostWallId) {
+                reject("REHOST_SAME_HOST", "El muro destino es el anfitrión actual.")
+            }
+            val moved = opening.copy(
+                hostWallId = command.hostWallId, offsetFromStartMm = command.offsetFromStartMm,
+                sillHeightMm = command.sillHeightMm, heightMm = command.heightMm
+            )
+            if (moved.type == BimOpeningType.WINDOW && moved.sillHeightMm !is BimSillHeight.Defined) {
+                reject("REHOST_SILL_REQUIRED", "El destino de una ventana requiere alféizar explícito.")
+            }
+            requireDoorSill(moved)
+            openings[moved.id] = moved
+            correspondences += BimCorrespondence.OpeningRemap(
+                moved.id, opening.hostWallId, moved.hostWallId,
+                opening.offsetFromStartMm, moved.offsetFromStartMm
+            )
+        }
+    }
 }
 
 /** Transición preparada del historial: nada cambia hasta que alguien la adopte. */
@@ -332,22 +598,22 @@ class BimHistory private constructor(
     val canRedo: Boolean get() = redoStack.isNotEmpty()
 
     /** Prepara un comando; adoptarlo invalida la pila Redo. */
-    fun execute(command: BimCommand): BimHistoryStep {
-        val result = BimCommandProcessor.execute(document, command)
+    fun execute(command: BimCommand, consumed: List<BimDerivationRequirement> = emptyList()): BimHistoryStep {
+        val result = BimCommandProcessor.execute(document, command, consumed = consumed)
         return step(result, (undoStack + result.changeSet).takeLast(maxDepth), emptyList())
     }
 
     /** Prepara deshacer la última operación, o devuelve null si no la hay. */
-    fun undo(): BimHistoryStep? {
+    fun undo(consumed: List<BimDerivationRequirement> = emptyList()): BimHistoryStep? {
         val previous = undoStack.lastOrNull() ?: return null
-        val result = BimCommandProcessor.restore(document, previous.inverseCommand)
+        val result = BimCommandProcessor.restore(document, previous, consumed)
         return step(result, undoStack.dropLast(1), redoStack + result.changeSet)
     }
 
     /** Prepara rehacer la última operación deshecha, o devuelve null. */
-    fun redo(): BimHistoryStep? {
+    fun redo(consumed: List<BimDerivationRequirement> = emptyList()): BimHistoryStep? {
         val previousUndo = redoStack.lastOrNull() ?: return null
-        val result = BimCommandProcessor.restore(document, previousUndo.inverseCommand)
+        val result = BimCommandProcessor.restore(document, previousUndo, consumed)
         return step(result, undoStack + result.changeSet, redoStack.dropLast(1))
     }
 
