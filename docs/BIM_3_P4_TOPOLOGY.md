@@ -102,10 +102,10 @@ Usar el APK de la ejecución CI correspondiente al SHA correctivo. Espesor de
 todos los muros: 150 mm. Confirmar que la vista no muestra contornos internos,
 triángulos de penetración, salientes ni escalones en los encuentros.
 
-**Nota:** el contrato v1 usa extremos perpendiculares sin inglete, así que en
-una esquina en L queda una muesca exterior (y, en ángulos, escalones similares).
-Es el comportamiento vigente, no un fallo de esta PR; unir las esquinas con
-inglete requiere una decisión aprobada.
+**Esquinas:** el usuario aprobó el 2026-12-25 el inglete en nodos de dos muros.
+Conservan el testero recto los nodos con extensiones verticales distintas,
+ángulos menores de 30°, inglete demasiado largo o un hueco dentro de la zona de
+corte, y los nodos de tres o más muros.
 
 1. **L:** dos muros a 90°. Confirmar que la esquina exterior e interior forman
    un contorno limpio. Probar descartar y confirmar la conexión.

@@ -312,7 +312,7 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
   aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
-**Corpus v6** (v5 más regresiones de trifurcación Y, cruces multi-anfitrión y proyecciones de grupos con cotas Z disjuntas): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+**Corpus v7** (v6 con esquinas de dos muros en inglete; v6: v5 más regresiones de trifurcación Y, cruces multi-anfitrión y proyecciones de grupos con cotas Z disjuntas): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
 caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
 parámetros, resultado esperado y oráculo. Configuración registrada: kernel 1,
 proyección de planta 2, JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla

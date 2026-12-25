@@ -34,12 +34,12 @@ class Bim3ReferenceCorpusTest {
         val t = halves + TestWall(2_000.0, 0.0, 2_000.0, 3_000.0)
         val cross = halves + TestWall(2_000.0, 0.0, 2_000.0, 1_500.0) + TestWall(2_000.0, 0.0, 2_000.0, -1_500.0)
 
-        for ((walls, area) in listOf(l to 697_500L, t to 695_000L, cross to 690_000L)) {
+        for ((walls, area) in listOf(l to 700_000L, t to 695_000L, cross to 690_000L)) {
             assertEquals(area.toDouble(), areaByOwners(testDocument(walls)).values.sum())
             assertEquals(six(area * 2_800), testDocument(walls).solids().sixVolume())
         }
         assertEquals(
-            mapOf(listOf("WH") to 397_500.0, listOf("WH", "WV") to 2_500.0, listOf("WV") to 297_500.0),
+            mapOf(listOf("WH") to 400_000.0, listOf("WV") to 300_000.0),
             areaByOwners(testDocument(l))
         )
     }

@@ -14,7 +14,9 @@ internal class Bim3PlanarWall(
     val bottomMm: Double,
     val topMm: Double,
     /** Huecos con alféizar definido: ID, inicio y fin medidos sobre el eje. */
-    val openings: List<Triple<String, Double, Double>>
+    val openings: List<Triple<String, Double, Double>>,
+    /** Tramos de todos los huecos sobre el eje, con o sin corte; limitan el inglete. */
+    val openingExtents: List<Pair<Double, Double>> = emptyList()
 )
 
 /** Caras del arreglo que ocupa una celda; referencia opaca para el kernel sólido. */
@@ -33,7 +35,7 @@ class Bim3PlanarFaces internal constructor(
  * bandas Z, en un solo [Bim3PlanarArrangement]. Cada banda selecciona caras.
  *
  * El contorno de cada muro es el rectángulo del eje ± medio espesor, sumado de
- * forma exacta, con las esquinas exteriores en inglete ([Bim3WallJoins]). Las jambas se definen sobre las caras del muro y el nodo
+ * forma exacta, con las esquinas de dos muros en inglete ([Bim3WallJoins]). Las jambas se definen sobre las caras del muro y el nodo
  * compartido sobre sus testeros, por construcción y no por búsqueda geométrica.
  */
 internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
@@ -61,10 +63,9 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
                 Bim3ExactPoint.of(ex + nx, ey + ny), Bim3ExactPoint.of(sx + nx, sy + ny)
             )
             corners[wall.wallId] = footprint
-            arms += Bim3WallJoins.Arm(wall, wall.startNodeId, wall.start, ex - sx, ey - sy, footprint, 3, 2, 0, 1)
-            arms += Bim3WallJoins.Arm(wall, wall.endNodeId, wall.end, sx - ex, sy - ey, footprint, 1, 0, 2, 3)
+            arms += Bim3WallJoins.Arm(wall, true, footprint)
+            arms += Bim3WallJoins.Arm(wall, false, footprint)
         }
-        val squareCorners = corners.mapValues { it.value.copyOf() }
         Bim3WallJoins.miter(arms)
         for (wall in walls.sortedBy { it.wallId.value }) {
             val length = wall.start.distanceTo(wall.end)
@@ -75,7 +76,6 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
             val ex = decimal(wall.end.xMm)
             val ey = decimal(wall.end.yMm)
             val footprint = corners.getValue(wall.wallId)
-            val square = squareCorners.getValue(wall.wallId)
             val (startRight, endRight, endLeft, startLeft) = footprint.toList()
             footprints[wall.wallId] = footprint.toList()
 
@@ -85,8 +85,7 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
                 chain.toList().zipWithNext().forEach { (a, b) -> segments += Bim3SourceSegment(a, b, key) }
             }
             fun cap(ring: String, nodeId: String, from: Bim3ExactPoint, to: Bim3ExactPoint, x: BigDecimal, y: BigDecimal) {
-                // Un testero en inglete ya no pasa por el nodo.
-                if (incidentNodes.getValue(nodeId) > 1 && from in square && to in square) add(ring, from, Bim3ExactPoint.of(x, y), to)
+                if (incidentNodes.getValue(nodeId) > 1) add(ring, from, Bim3ExactPoint.of(x, y), to)
                 else add(ring, from, to)
             }
             add("outline:0", startLeft, endLeft)

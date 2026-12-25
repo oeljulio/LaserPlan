@@ -1,66 +1,80 @@
 package com.personal.laserplan.geometry.bim
 
-import java.math.BigDecimal
+import kotlin.math.hypot
 
 /**
- * Inglete exterior de los encuentros con nodo compartido (mm, coordenadas del
- * modelo). Cuando dos brazos consecutivos de un nodo dejan un sector de más de
- * 180°, sus caras exteriores se prolongan hasta cortarse y cierran la muesca de
- * los extremos perpendiculares. Solo se prolonga, nunca se recorta: ejes, IDs,
- * huecos y uniones sin sector reflejo (T, cruz, Y) no cambian.
+ * Inglete de las esquinas: en un nodo con exactamente dos muros no colineales,
+ * ambos terminan en la diagonal que une el corte de sus caras exteriores con el
+ * de las interiores (mm, coordenadas del modelo, intersecciones exactas). La
+ * diagonal pasa por el nodo y los dos muros no se solapan. Ejes, IDs y huecos no
+ * cambian; los nodos con tres o más muros conservan el testero perpendicular.
  *
- * No se aplica, y queda el extremo perpendicular, si los dos muros no tienen la
- * misma extensión vertical o si la esquina quedaría a más de
- * [MITER_LIMIT] veces el mayor espesor del nodo (ángulos muy agudos).
+ * El nodo completo conserva el testero perpendicular si los muros no tienen la
+ * misma extensión vertical, forman menos de 30 grados, el inglete se aleja más
+ * de [MITER_LIMIT] veces el mayor espesor, consume media longitud de un muro o
+ * recortaría la jamba de un hueco.
  */
 internal object Bim3WallJoins {
     private const val MITER_LIMIT = 4.0
+    private const val MAX_COSINE = 0.8660254037844387
 
     /**
-     * Extremo de un muro visto desde su nodo: dirección de salida y caras
-     * izquierda y derecha según esa dirección. Cada cara va del testero del nodo
-     * al opuesto; [leftIndex] y [rightIndex] señalan su esquina en la huella.
+     * Extremo de un muro visto desde su nodo. [footprint] está en orden inicio
+     * derecha, fin derecha, fin izquierda, inicio izquierda.
      */
     class Arm(
         val wall: Bim3PlanarWall,
-        val nodeId: String,
-        val node: BimPoint2,
-        val dx: BigDecimal,
-        val dy: BigDecimal,
-        val footprint: Array<Bim3ExactPoint>,
-        val leftIndex: Int,
-        val leftFar: Int,
-        val rightIndex: Int,
-        val rightFar: Int
+        val atStart: Boolean,
+        val footprint: Array<Bim3ExactPoint>
     ) {
-        val half = if (dy.signum() > 0 || (dy.signum() == 0 && dx.signum() > 0)) 0 else 1
+        val nodeId = if (atStart) wall.startNodeId else wall.endNodeId
+        val node = if (atStart) wall.start else wall.end
+        private val opposite = if (atStart) wall.end else wall.start
+        val length = node.distanceTo(opposite)
+        val ux = (opposite.xMm - node.xMm) / length
+        val uy = (opposite.yMm - node.yMm) / length
+        /** Esquina y esquina opuesta de la cara izquierda, según la dirección de salida. */
+        val left = if (atStart) 3 else 1
+        val leftFar = if (atStart) 2 else 0
+        val right = if (atStart) 0 else 2
+        val rightFar = if (atStart) 1 else 3
+
+        /** El punto queda dentro del margen que este extremo puede moverse. */
+        fun admits(point: BimPoint2): Boolean {
+            val along = (point.xMm - node.xMm) * ux + (point.yMm - node.yMm) * uy
+            if (kotlin.math.abs(along) >= length / 2.0) return false
+            return wall.openingExtents.all { (from, to) ->
+                along <= 0.0 || (if (atStart) from >= along else length - to >= along)
+            }
+        }
     }
 
-    private fun cross(a: Arm, b: Arm): Int = (a.dx * b.dy - a.dy * b.dx).signum()
-
-    /** Sustituye en las huellas las esquinas exteriores por su intersección exacta. */
+    /** Sustituye en las huellas las esquinas de cada nodo de dos muros. */
     fun miter(arms: List<Arm>) {
-        arms.groupBy { it.nodeId }.toSortedMap().values.forEach { incident ->
-            if (incident.size < 2) return@forEach
-            val ordered = incident.sortedWith(
-                Comparator<Arm> { a, b -> if (a.half != b.half) a.half - b.half else -cross(a, b) }
-                    .thenBy { it.wall.wallId.value }
+        arms.groupBy { it.nodeId }.values.forEach { incident ->
+            if (incident.size != 2) return@forEach
+            val (a, b) = incident.sortedBy { it.wall.wallId.value }
+            if (a.wall.bottomMm != b.wall.bottomMm || a.wall.topMm != b.wall.topMm) return@forEach
+            val cross = a.ux * b.uy - a.uy * b.ux
+            val cosine = (a.ux * b.ux + a.uy * b.uy) / (hypot(a.ux, a.uy) * hypot(b.ux, b.uy))
+            if (cross == 0.0 || cosine > MAX_COSINE) return@forEach
+            // La cara izquierda de un brazo se encuentra con la derecha del otro.
+            val first = intersection(
+                a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]
             )
-            val maxThickness = ordered.maxOf { it.wall.thicknessMm }
-            for (index in ordered.indices) {
-                val arm = ordered[index]
-                val next = ordered[(index + 1) % ordered.size]
-                // Sector antihorario de arm a next mayor de 180 grados.
-                if (cross(arm, next) >= 0) continue
-                if (arm.wall.bottomMm != next.wall.bottomMm || arm.wall.topMm != next.wall.topMm) continue
-                val corner = intersection(
-                    arm.footprint[arm.leftIndex], arm.footprint[arm.leftFar],
-                    next.footprint[next.rightIndex], next.footprint[next.rightFar]
-                )
-                if (corner.rounded().distanceTo(arm.node) > MITER_LIMIT * maxThickness) continue
-                arm.footprint[arm.leftIndex] = corner
-                next.footprint[next.rightIndex] = corner
+            val second = intersection(
+                a.footprint[a.right], a.footprint[a.rightFar], b.footprint[b.left], b.footprint[b.leftFar]
+            )
+            val limit = MITER_LIMIT * maxOf(a.wall.thicknessMm, b.wall.thicknessMm)
+            val fits = listOf(first, second).all { corner ->
+                val point = corner.rounded()
+                point.distanceTo(a.node) <= limit && a.admits(point) && b.admits(point)
             }
+            if (!fits) return@forEach
+            a.footprint[a.left] = first
+            b.footprint[b.right] = first
+            a.footprint[a.right] = second
+            b.footprint[b.left] = second
         }
     }
 

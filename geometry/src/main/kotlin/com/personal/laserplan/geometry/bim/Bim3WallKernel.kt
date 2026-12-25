@@ -473,7 +473,9 @@ object Bim3WallKernel {
         wall.thicknessMm,
         wall.startNodeId.value, wall.endNodeId.value,
         span.bottomMm, span.topMm,
-        openingKeys.sorted().map { key ->
+        openingExtents = document.openings().filter { it.hostWallId == wall.id }
+            .map { it.offsetFromStartMm to it.offsetFromStartMm + it.widthMm },
+        openings = openingKeys.sorted().map { key ->
             val opening = document.opening(BimOpeningId(key))!!
             Triple(
                 key, opening.offsetFromStartMm,

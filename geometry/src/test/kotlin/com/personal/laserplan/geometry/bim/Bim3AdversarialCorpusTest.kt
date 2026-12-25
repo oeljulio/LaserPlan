@@ -45,13 +45,34 @@ class Bim3AdversarialCorpusTest {
                 box(wall, it.offset.toLong(), (it.offset + it.width).toLong(), sill, sill + it.height.toLong())
             }
         }
-        val boxes = material.flatMap { (solid, voids) -> voids + solid }
+        // Esquinas: dos muros perpendiculares de igual extensión cierran la muesca.
+        val notches = walls.flatMap { listOf((it.x0 to it.y0) to it, (it.x1 to it.y1) to it) }
+            .groupBy({ it.first }, { it.second }).mapNotNull { (node, incident) ->
+                if (incident.size != 2) return@mapNotNull null
+                val (a, b) = incident
+                val horizontal = incident.singleOrNull { it.y0 == it.y1 } ?: return@mapNotNull null
+                val vertical = incident.singleOrNull { it.x0 == it.x1 } ?: return@mapNotNull null
+                if (a.base != b.base || a.height != b.height) return@mapNotNull null
+                val x = node.first.toLong()
+                val y = node.second.toLong()
+                val outX = -(horizontal.x0 + horizontal.x1 - 2 * node.first).compareTo(0.0)
+                val outY = -(vertical.y0 + vertical.y1 - 2 * node.second).compareTo(0.0)
+                val dx = outX * (vertical.thickness.toLong() / 2)
+                val dy = outY * (horizontal.thickness.toLong() / 2)
+                val base = a.base.toLong()
+                Box(
+                    minOf(x, x + dx), maxOf(x, x + dx), minOf(y, y + dy), maxOf(y, y + dy),
+                    base, base + a.height.toLong()
+                ) to emptyList<Box>()
+            }
+        val solids = material + notches
+        val boxes = solids.flatMap { (solid, voids) -> voids + solid }
         val xs = boxes.flatMap { listOf(it.x0, it.x1) }.distinct().sorted()
         val ys = boxes.flatMap { listOf(it.y0, it.y1) }.distinct().sorted()
         val zs = boxes.flatMap { listOf(it.z0, it.z1) }.distinct().sorted()
         var total = 0L
         for (i in 0 until xs.lastIndex) for (j in 0 until ys.lastIndex) for (k in 0 until zs.lastIndex) {
-            val inside = material.any { (solid, voids) ->
+            val inside = solids.any { (solid, voids) ->
                 solid.covers(xs[i], ys[j], zs[k]) && voids.none { it.covers(xs[i], ys[j], zs[k]) }
             }
             if (inside) total += (xs[i + 1] - xs[i]) * (ys[j + 1] - ys[j]) * (zs[k + 1] - zs[k])
@@ -189,12 +210,56 @@ class Bim3AdversarialCorpusTest {
         }
     }
 
+    /** Planta esperada en Double: rectángulos con inglete donde solo se encuentran dos muros. */
+    private fun miteredOutlines(walls: List<TestWall>): List<List<BimPoint2>> {
+        class End(val wall: Int, val atStart: Boolean, val node: BimPoint2, val other: BimPoint2)
+        val ends = walls.flatMapIndexed { index, wall ->
+            val from = BimPoint2(wall.x0, wall.y0)
+            val to = BimPoint2(wall.x1, wall.y1)
+            listOf(End(index, true, from, to), End(index, false, to, from))
+        }
+        // Punto de la cara [side] (+1 izquierda según la salida) en el testero.
+        fun face(end: End, side: Int): Pair<BimPoint2, Pair<Double, Double>> {
+            val length = end.node.distanceTo(end.other)
+            val ux = (end.other.xMm - end.node.xMm) / length
+            val uy = (end.other.yMm - end.node.yMm) / length
+            val half = walls[end.wall].thickness / 2 * side
+            return BimPoint2(end.node.xMm - uy * half, end.node.yMm + ux * half) to (ux to uy)
+        }
+        val corners = HashMap<Triple<Int, Boolean, Int>, BimPoint2>()
+        for (incident in ends.groupBy { it.node }.values) {
+            if (incident.size != 2) continue
+            val (a, b) = incident
+            val (ax, ay) = face(a, 1).second
+            val (bx, by) = face(b, 1).second
+            if (ax * bx + ay * by > 0.8660254037844387 || ax * by - ay * bx == 0.0) continue
+            val found = listOf(1, -1).map { side ->
+                val (p, u) = face(a, side)
+                val (q, v) = face(b, -side)
+                val s = ((q.xMm - p.xMm) * v.second - (q.yMm - p.yMm) * v.first) /
+                    (u.first * v.second - u.second * v.first)
+                side to BimPoint2(p.xMm + u.first * s, p.yMm + u.second * s)
+            }
+            val limit = 4 * maxOf(walls[a.wall].thickness, walls[b.wall].thickness)
+            if (found.any { it.second.distanceTo(a.node) > limit }) continue
+            for ((side, point) in found) {
+                corners[Triple(a.wall, a.atStart, side)] = point
+                corners[Triple(b.wall, b.atStart, -side)] = point
+            }
+        }
+        return walls.indices.map { index ->
+            val (start, end) = ends.filter { it.wall == index }
+            fun corner(from: End, side: Int) = corners[Triple(index, from.atStart, side)] ?: face(from, side).first
+            listOf(corner(start, -1), corner(end, 1), corner(end, -1), corner(start, 1))
+        }
+    }
+
     @Test
     fun randomObliqueJunctionsAndRoomsMatchAnIndependentFloatingUnion() {
         for ((seed, walls) in (0 until 80).map { it to obliquePlan(it) } + (0 until 40).map { it to obliqueRoom(it) }) {
             val document = testDocument(walls)
             val result = document.solids()
-            val union = UnaryUnionOp.union(document.walls().map { ring(document.wallFootprint(it.id)) })
+            val union = UnaryUnionOp.union(miteredOutlines(walls).map(::ring))
             // JTS trabaja en Double: la cota relativa pertenece al oráculo, no al kernel.
             val expected = union.area * 2_800.0 * 6.0
             val six = result.sixVolume()

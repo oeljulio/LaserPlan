@@ -402,11 +402,12 @@ class Bim3WallKernelTest {
         val cells = result.bands.single().cells
 
         assertEquals(1, result.bands.size)
-        assertEquals(3, cells.size)
-        assertEquals(197_500.0, cells.sumOf { it.areaMm2 })
-        assertTrue(cells.any { it.contributingWallIds.toSet() == walls.map { wall -> wall.id }.toSet() })
+        // Inglete: una celda por muro, sin región compartida.
+        assertEquals(2, cells.size)
+        assertEquals(200_000.0, cells.sumOf { it.areaMm2 })
+        assertTrue(cells.all { it.contributingWallIds.size == 1 })
         assertEquals(1, result.connectedComponents.size)
-        assertEquals(3, result.connectedComponents.single().cells.size)
+        assertEquals(2, result.connectedComponents.single().cells.size)
         assertTrue(result.diagnostics.none { it.code == "DISCONNECTED_GROUP_OVERLAP" })
     }
 

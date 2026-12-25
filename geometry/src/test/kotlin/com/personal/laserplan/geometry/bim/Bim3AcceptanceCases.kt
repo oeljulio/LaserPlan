@@ -42,8 +42,8 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 6
-    const val ALGORITHM_VERSION = 1
+    const val VERSION = 7
+    const val ALGORITHM_VERSION = 2
     const val JTS_VERSION = "1.20.0"
 
     /**
@@ -261,10 +261,10 @@ internal object Bim3AcceptanceCases {
             assertEquals(original.solids().sixVolume(), inverted.solids().sixVolume())
         }
         solid(
-            "W-003/ele", "W-003", oracle = "400000 + 300000 - 2500",
+            "W-003/ele", "W-003", oracle = "inglete: 400000 + 300000 sin solape",
             spec = Solid(
-                lWalls, volumeMm3 = 697_500L * 2_800, bodies = 1,
-                areas = mapOf("a" to 397_500.0, "a+b" to 2_500.0, "b" to 297_500.0)
+                lWalls, volumeMm3 = 700_000L * 2_800, bodies = 1,
+                areas = mapOf("a" to 400_000.0, "b" to 300_000.0)
             )
         )
         solid(
@@ -302,11 +302,11 @@ internal object Bim3AcceptanceCases {
             }
         }
         solid(
-            "W-008/espesores", "W-008", oracle = "400000 + 900000 - 150×50",
+            "W-008/espesores", "W-008", oracle = "inglete: 400000 + 900000 sin solape",
             spec = Solid(
                 listOf(lWalls[0], lWalls[1].copy(thickness = 300.0)),
-                volumeMm3 = 1_292_500L * 2_800,
-                areas = mapOf("a" to 392_500.0, "a+b" to 7_500.0, "b" to 892_500.0)
+                volumeMm3 = 1_300_000L * 2_800,
+                areas = mapOf("a" to 400_000.0, "b" to 900_000.0)
             )
         )
         solid(
@@ -618,15 +618,17 @@ internal object Bim3AcceptanceCases {
                 )
             }
         }
+        // Un hueco que invade la zona del inglete deja la esquina con testero recto.
         for ((name, end, removed) in listOf(
             Triple("antes", 3_900.0, 90_000L), Triple("coincide", 3_950.0, 90_000L),
             Triple("atraviesa", 4_000.0, 87_500L)
         )) {
+            val union = if (end == 4_000.0) 697_500L else 700_000L
             solid(
-                "O-007/$name", "O-007", oracle = "unión 697500 menos la parte no ocluida, ×2100",
+                "O-007/$name", "O-007", oracle = "unión menos la parte no ocluida, ×2100",
                 spec = Solid(
                     lWalls, listOf(TestOpening(0, end - 900.0, 900.0, 0.0, 2_100.0)),
-                    volumeMm3 = 697_500L * 2_800 - removed * 2_100,
+                    volumeMm3 = union * 2_800 - removed * 2_100,
                     planarCodes = if (end == 4_000.0) listOf("OPENING_PARTIALLY_OCCLUDED") else emptyList()
                 )
             )
@@ -1009,13 +1011,13 @@ internal object Bim3AcceptanceCases {
 
     private fun solidsValidity() {
         solid(
-            "SOL-002/anillo", "SOL-002", oracle = "esquinas sin inglete: (4×400000 - 4×2500)×2800",
+            "SOL-002/anillo", "SOL-002", oracle = "esquinas en inglete: 4×400000×2800",
             spec = Solid(
                 listOf(
                     TestWall(0.0, 0.0, 4_000.0, 0.0), TestWall(4_000.0, 0.0, 4_000.0, 4_000.0),
                     TestWall(4_000.0, 4_000.0, 0.0, 4_000.0), TestWall(0.0, 4_000.0, 0.0, 0.0)
                 ),
-                volumeMm3 = 4_452_000_000, bodies = 1
+                volumeMm3 = 4_480_000_000, bodies = 1
             )
         )
         case("SOL-002/caras-interiores", "SOL-002", oracle = "el vacío conserva sus caras") {
@@ -1089,8 +1091,8 @@ internal object Bim3AcceptanceCases {
                 assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
                 return result.sixVolume()
             }
-            // Unión de 2000x100 y 1500x200 (solape 100x50), menos el hueco 600x800x100.
-            val base = (200_000L + 300_000 - 5_000) * 1_400 - 600L * 800 * 100
+            // Inglete de 2000x100 y 1500x200 (sin solape), menos el hueco 600x800x100.
+            val base = (200_000L + 300_000) * 1_400 - 600L * 800 * 100
 
             assertEquals(six(base), volume(1, 0.0))
             assertEquals(six(base), volume(1, -12_345.5))

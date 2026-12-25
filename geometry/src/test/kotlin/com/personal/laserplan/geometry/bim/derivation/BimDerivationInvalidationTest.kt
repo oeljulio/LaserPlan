@@ -109,7 +109,7 @@ class BimDerivationInvalidationTest {
     @Test
     fun eachDerivationIsInvalidatedOnlyByWhatItReads() {
         var document = F.document()
-        document = check(document, BimCommand.PutWall(F.w1.copy(heightMm = 2_900.0)), walls = true, plan = false)
+        document = check(document, BimCommand.PutWall(F.w1.copy(heightMm = 2_900.0)), walls = true, plan = true)
         document = check(document, BimCommand.PutWall(F.w1.copy(thicknessMm = 200.0)), walls = true, plan = true)
         document = check(
             document, BimCommand.PutOpening(F.door.copy(heightMm = 2_000.0)), walls = true, plan = false

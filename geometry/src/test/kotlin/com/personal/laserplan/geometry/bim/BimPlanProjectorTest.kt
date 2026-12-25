@@ -170,7 +170,7 @@ class BimPlanProjectorTest {
             Axis(0.0, 0.0, 1_000.0, 0.0, 150.0),
             Axis(0.0, 0.0, 0.0, 1_000.0, 150.0)
         ))
-        assertEquals(294_375.0, projectArea(l), 1e-4)
+        assertEquals(300_000.0, projectArea(l), 1e-4)
         assertEquals(438_750.0, projectArea(t), 1e-4)
     }
 

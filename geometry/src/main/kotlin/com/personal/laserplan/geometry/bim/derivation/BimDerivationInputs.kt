@@ -154,8 +154,11 @@ class BimDerivationInputs private constructor(
             if (document.level(levelId) != null) out[BimElementRef.of(levelId)] = emptyList()
             for (wall in document.walls()) {
                 if (wall.levelId != levelId) continue
-                out[BimElementRef.of(wall.id)] =
-                    listOf(wall.startNodeId.value, wall.endNodeId.value, number(wall.thicknessMm))
+                // La extensión vertical decide si una esquina se une en inglete.
+                out[BimElementRef.of(wall.id)] = listOf(
+                    wall.startNodeId.value, wall.endNodeId.value, number(wall.thicknessMm),
+                    number(wall.baseOffsetMm), number(wall.heightMm)
+                )
                 addEndNodes(document, wall, out)
             }
             for (opening in document.openings()) {
