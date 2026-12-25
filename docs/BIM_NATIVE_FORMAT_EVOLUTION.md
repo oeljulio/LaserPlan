@@ -8,6 +8,10 @@ BIM-1 implementó `laserplan-bim` con esquema v1, JSON UTF-8 determinista, diges
 
 El cierre BIM-1 sigue siendo válido para ese alcance. No se debe cambiar el lector v1 ni reinterpretar campos antiguos para introducir semánticas nuevas.
 
+**Esquema v4 implementado (etapa 2, APK 1):** añade `wallTypes` (`id`, `name`,
+`function`, `thicknessMm`) y `typeId` (o `null`) en cada muro. Solo se escribe si
+el documento tiene tipos; la copia previa a v3 del almacén se conserva igual.
+
 ## 2. Objetivos del formato evolucionado
 
 El formato futuro debe persistir el estado semántico suficiente para reconstruir el modelo y sus derivaciones:
