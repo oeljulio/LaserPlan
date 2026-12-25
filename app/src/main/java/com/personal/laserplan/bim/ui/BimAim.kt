@@ -260,7 +260,7 @@ internal fun BimSnapMenu(state: BimEditorUiState, viewModel: BimEditorViewModel,
         OutlinedButton(
             onClick = { open = true },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        ) { Text("Ajustes") }
+        ) { Text("Capturas") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(
                 text = { Text("Mira por encima del dedo") },
@@ -285,7 +285,6 @@ internal fun BimSnapMenu(state: BimEditorUiState, viewModel: BimEditorViewModel,
 internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewModel) {
     var thickness by remember { mutableStateOf(state.wallThicknessMm.toString().removeSuffix(".0")) }
     Column {
-        Text("Dibujar por", style = MaterialTheme.typography.labelSmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
                 BimWallReference.AXIS to "Eje",
@@ -299,6 +298,8 @@ internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewMod
                     modifier = Modifier.weight(1f)
                 )
             }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = thickness,
                 onValueChange = { text ->
@@ -310,6 +311,16 @@ internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewMod
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )
+            if (state.pendingWallStart != null) {
+                OutlinedTextField(
+                    value = state.distanceInputMm,
+                    onValueChange = viewModel::setDistanceInput,
+                    label = { Text("Longitud fija mm") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }

@@ -28,14 +28,15 @@ import com.personal.laserplan.bim.project.BimProjectsViewModel
 fun BimProjectBar(projects: BimProjectsViewModel) {
     var shown by remember { mutableStateOf(false) }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            projects.current.name,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(onClick = { shown = true }) { Text("Proyectos") }
+        // El nombre abre los proyectos.
+        TextButton(onClick = { shown = true }) {
+            Text(
+                projects.current.name + " ▾",
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
     if (!shown) return
     var name by remember { mutableStateOf("") }

@@ -3,6 +3,7 @@ package com.personal.laserplan.bim.ui
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -51,19 +52,19 @@ class BimEditorScreenTest {
     @Test
     fun mainActivityShowsAllPrecisionControlsOnCompactPhoneWidth() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
-        composeRule.onNodeWithText("Deshacer").assertIsDisplayed()
-        composeRule.onNodeWithText("Rehacer").assertIsDisplayed()
-        composeRule.onNodeWithText("Guardar").assertIsDisplayed()
-        composeRule.onNodeWithText("Ajustar").assertIsDisplayed()
-        composeRule.onNodeWithText("Snap").assertIsDisplayed()
-        composeRule.onNodeWithText("Orto").assertIsDisplayed()
-        composeRule.onNodeWithText("Rejilla").assertIsDisplayed()
-        composeRule.onNodeWithText("Polar").assertIsDisplayed()
-        composeRule.onNodeWithText("Paso 15°").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Deshacer").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Rehacer").assertIsDisplayed()
+        composeRule.onNodeWithText("Snap").assertDoesNotExist()
+
+        composeRule.onNodeWithText("Ayudas").performClick()
+        listOf("Snap", "Orto", "Rejilla", "Polar", "Paso 15°", "Capturas").forEach {
+            composeRule.onNodeWithText(it).assertIsDisplayed()
+        }
     }
 
     @Test
     fun precisionControlsExposeSelectionAndKeepOrthoAndPolarExclusive() {
+        composeRule.onNodeWithText("Ayudas").performClick()
         composeRule.onNodeWithText("Snap").assertIsSelected().performClick().assertIsNotSelected()
         composeRule.onNodeWithText("Orto").performClick().assertIsSelected()
         composeRule.onNodeWithText("Polar").performClick().assertIsSelected()
@@ -104,7 +105,7 @@ class BimEditorScreenTest {
             val wall = viewModel.state.document.walls().single()
             viewModel.selectWall(wall.id)
         }
-        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Editar").performClick()
         composeRule.onNodeWithTag("wall-length-field").performTextClearance()
         composeRule.onNodeWithTag("wall-length-field").performTextInput("3200")
         composeRule.onNodeWithTag("wall-thickness-field").performTextClearance()
@@ -133,7 +134,7 @@ class BimEditorScreenTest {
             viewModel.selectWall(wall.id)
             viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456, "150.123456", "2500.123456")
         }
-        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Editar").performClick()
         composeRule.onNodeWithTag("wall-length-field").assertTextContains("2000.123")
         composeRule.onNodeWithTag("wall-thickness-field").assertTextContains("150.123456")
         composeRule.onNodeWithTag("wall-height-field").assertTextContains("2500.123456")
@@ -151,6 +152,7 @@ class BimEditorScreenTest {
             viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(viewModel.state.document.walls().single().id)
         }
+        composeRule.onNodeWithText("Editar").performClick()
         composeRule.onNodeWithText("Mover o borrar").performClick()
         composeRule.onNodeWithTag("wall-move-↑").performClick()
         composeRule.runOnIdle {
@@ -170,7 +172,8 @@ class BimEditorScreenTest {
     @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
-        composeRule.onNodeWithText("Guardar").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Más opciones").performClick()
+        composeRule.onNodeWithText("Guardar").assertIsDisplayed().performClick()
 
         composeRule.onNodeWithText("Muro").performClick()
         composeRule.onNodeWithText("Cancelar").assertIsDisplayed()

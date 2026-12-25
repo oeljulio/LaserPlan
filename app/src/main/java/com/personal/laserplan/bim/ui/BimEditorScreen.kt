@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -107,56 +111,43 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        projectBar()
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (state.activeTool == BimEditorTool.WALL) {
-                    OutlinedButton(
-                        onClick = { viewModel.setTool(BimEditorTool.SELECT) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Cancelar") }
-                } else {
-                    Button(
-                        onClick = { viewModel.setTool(BimEditorTool.WALL) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Muro") }
-                }
+        var menuOpen by remember { mutableStateOf(false) }
+        var aidsOpen by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { projectBar() }
+            TextButton(
+                onClick = viewModel::undo,
+                enabled = state.canUndo,
+                modifier = Modifier.semantics { contentDescription = "Deshacer" }
+            ) { Text("↶", style = MaterialTheme.typography.titleLarge) }
+            TextButton(
+                onClick = viewModel::redo,
+                enabled = state.canRedo,
+                modifier = Modifier.semantics { contentDescription = "Rehacer" }
+            ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
+            Box {
                 TextButton(
-                    onClick = viewModel::undo,
-                    enabled = state.canUndo,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Deshacer") }
-                TextButton(
-                    onClick = viewModel::redo,
-                    enabled = state.canRedo,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Rehacer") }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                TextButton(
-                    onClick = viewModel::saveNow,
-                    enabled = state.storageError == null && !state.migrationRequired,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Guardar") }
-                TextButton(
-                    onClick = {
-                        if (canvasSize.width > 0 && canvasSize.height > 0) {
-                            viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), 48.0)
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.semantics { contentDescription = "Más opciones" }
+                ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Ajustar vista") },
+                        onClick = {
+                            menuOpen = false
+                            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                                viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), 48.0)
+                            }
                         }
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Ajustar") }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Guardar") },
+                        enabled = state.storageError == null && !state.migrationRequired,
+                        onClick = { menuOpen = false; viewModel.saveNow() }
+                    )
+                }
             }
+        }
             if (state.migrationRequired) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -175,75 +166,6 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     }
                 }
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.snapEnabled,
-                            onClick = viewModel::toggleSnap,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Snap") }
-                        )
-                        FilterChip(
-                            selected = state.orthoEnabled,
-                            onClick = viewModel::toggleOrtho,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Orto") }
-                        )
-                        FilterChip(
-                            selected = state.gridSnapEnabled,
-                            onClick = viewModel::toggleGridSnap,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Rejilla") }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.polarEnabled,
-                            onClick = viewModel::togglePolar,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Polar") }
-                        )
-                        OutlinedButton(
-                            onClick = viewModel::cyclePolarStep,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Paso ${state.polarStepDegrees.toInt()}°") }
-                        BimSnapMenu(state, viewModel, Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = state.document.name + " · " +
-                    (state.document.level(state.activeLevelId)?.name ?: "Nivel"),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                text = "Rev. " + state.document.revision,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (state.activeTool == BimEditorTool.WALL) BimWallOptions(state, viewModel)
 
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
@@ -456,20 +378,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
 
         state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
 
-        if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
-            state.pendingConnection == null
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Longitud fija (mm)", style = MaterialTheme.typography.labelSmall)
-                OutlinedTextField(
-                    value = state.distanceInputMm,
-                    onValueChange = viewModel::setDistanceInput,
-                    modifier = Modifier.weight(1f).height(54.dp),
-                    singleLine = true,
-                    placeholder = { Text("Opcional") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-            }
+        if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {
+            BimWallOptions(state, viewModel)
         }
 
         state.selectedWallId?.let { id ->
@@ -499,13 +409,78 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
         Text(
             text = state.saveStatus + " · " + state.message,
             color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 2
         )
-        Text(
-            "Unidades: mm · Snap captura referencias BIM; Orto restringe a 90°; Polar usa incrementos angulares.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
-        )
+        if (aidsOpen) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 1.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.snapEnabled,
+                            onClick = viewModel::toggleSnap,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Snap") }
+                        )
+                        FilterChip(
+                            selected = state.orthoEnabled,
+                            onClick = viewModel::toggleOrtho,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Orto") }
+                        )
+                        FilterChip(
+                            selected = state.gridSnapEnabled,
+                            onClick = viewModel::toggleGridSnap,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Rejilla") }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = state.polarEnabled,
+                            onClick = viewModel::togglePolar,
+                            modifier = Modifier.weight(1f),
+                            label = { Text("Polar") }
+                        )
+                        OutlinedButton(
+                            onClick = viewModel::cyclePolarStep,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Paso ${state.polarStepDegrees.toInt()}°") }
+                        BimSnapMenu(state, viewModel, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.activeTool == BimEditorTool.WALL) {
+                Button(
+                    onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Cancelar") }
+            } else {
+                Button(
+                    onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.WALL) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Muro") }
+            }
+            OutlinedButton(
+                onClick = { aidsOpen = !aidsOpen },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) { Text(if (aidsOpen) "Cerrar ayudas" else "Ayudas") }
+        }
     }
 }
 
@@ -643,17 +618,31 @@ private fun WallPropertiesPanel(
     var arranging by remember(wall.id) { mutableStateOf(false) }
     var moveText by remember { mutableStateOf("100") }
 
+    var expanded by remember(wall.id) { mutableStateOf(false) }
+    if (!expanded) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Muro " + formatMillimeters(length) + " × " + initialThicknessText + " mm",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = { expanded = true }) { Text("Editar") }
+        }
+        return
+    }
+
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Muro seleccionado (mm)",
+                    "Muro (mm)",
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = { arranging = !arranging }) {
                     Text(if (arranging) "Propiedades" else "Mover o borrar")
                 }
+                TextButton(onClick = { expanded = false }) { Text("Cerrar") }
             }
             if (arranging) {
                 OutlinedTextField(
@@ -716,11 +705,6 @@ private fun WallPropertiesPanel(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }
-            Text(
-                "La altura es una propiedad vertical; no se representa como altura en planta.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Button(
                 onClick = {
                     // Sin editar el texto se conserva la longitud exacta, sin moverla por redondeo.
