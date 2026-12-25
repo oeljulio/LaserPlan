@@ -2,6 +2,13 @@
 
 ## Estado vigente — 2026-12-25
 
+- **BIM-3 P3.2 (coordinación, invalidación y publicación de derivaciones), en
+  `bim/3-p3-derivation-coordinator`, PR #11 sin fusionar** (incluye P3.1,
+  PR #10). La planta del editor consume el coordinador; bandas y sólidos siguen
+  sin consumidor y las cantidades, deshabilitadas. Corrige el segundo Deshacer
+  consecutivo, que también está en `main`. Matriz: 68 aprobadas, 53 no
+  implementadas, 5 no aplican. BIM-3 sigue abierta. Detalle y límites:
+  `docs/BIM_3_P3_2_DERIVATION_COORDINATION.md`. CI: ver la PR.
 - **BIM-3 P3.1 (contratos e identidad de derivaciones), en rama propia y PR sin
   fusionar.** Solo tipos, reglas puras y pruebas en `:geometry`; sin
   coordinador, publicación ni consumidores; cantidades deshabilitadas.

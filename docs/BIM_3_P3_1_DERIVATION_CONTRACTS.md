@@ -111,6 +111,10 @@ no se detecta.
 
 ## 7. Pendiente para P3.2
 
+> Implementado en P3.2; ver `BIM_3_P3_2_DERIVATION_COORDINATION.md`. La lista y
+> el «sin coordinador» de la cabecera describen el estado al cerrar P3.1. La
+> calidad por grupo se añade a la agregada de §4.
+
 - Coordinador, agregado publicado y preparación pura del historial
   (`BimCommandHistory` muta al ejecutar).
 - Catálogo de derivaciones obligatorias por comando.

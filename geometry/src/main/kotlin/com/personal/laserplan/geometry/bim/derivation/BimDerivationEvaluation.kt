@@ -157,14 +157,8 @@ class BimKernelDerivationEvaluator internal constructor(
                 .map { it.code }
             group.copy(quality = qualities.maxBy { it.ordinal }, diagnosticCodes = codes.distinct().sorted())
         }
-        // Un fallo no atribuible a ningún grupo restringe a todos.
-        val attributed = groups.maxOfOrNull { it.quality.ordinal } ?: 0
         return BimDerivationOutcome.Computed(
-            BimDerivationValue.WallSolids(
-                result,
-                if (result.quality.ordinal > attributed) groups.map { it.copy(quality = result.quality) }
-                else groups
-            ),
+            BimDerivationValue.WallSolids(result, groups),
             result.quality,
             (planar.diagnostics + result.diagnostics).map(::diagnostic)
         )

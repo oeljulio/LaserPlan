@@ -301,7 +301,7 @@ La interpretación definitiva de topología, bandas, huecos, fallback y toleranc
 
 Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
 
-- `APROBADA`: al menos un caso del **corpus de aceptación v1** con resultado
+- `APROBADA`: al menos un caso del **corpus de aceptación v2** con resultado
   esperado explícito, ejecutado en GitHub Actions.
 - `NO IMPLEMENTADA`: depende de funciones fuera del alcance de PR #9. No se
   declara satisfecha y **no tiene fixture de aceptación**, así que §11 sigue
@@ -309,7 +309,7 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
   aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
-**Corpus v1:** `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+**Corpus v2** (v1 más los cinco casos de publicación de P3.2): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
 caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
 parámetros, resultado esperado y oráculo. Configuración registrada: algoritmo 1,
 JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
@@ -321,7 +321,7 @@ AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
 `Bim3TopologyTest` son evidencia complementaria.
 
-Recuento de filas: APROBADA: 63, NO IMPLEMENTADA: 58, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
+Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
@@ -383,14 +383,14 @@ Recuento de filas: APROBADA: 63, NO IMPLEMENTADA: 58, NO APLICA: 5 (126 filas co
 | S-008 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-009 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
-| T-001 | NO IMPLEMENTADA | Sin capa de derivaciones/invalidación |
-| T-002 | NO IMPLEMENTADA | No existe la capa que publica derivaciones (G0.4). Evidencia parcial, que no aprueba la fila: `T-002/comando-rechazado` (el validador semántico rechaza sin cambiar documento ni historial) y `T-002/comando-sin-geometria` (el comando se aplica y la derivación pura da `INVALID` con diagnóstico) |
+| T-001 | APROBADA | Corpus `T-001/dependencias`. Granularidad: derivación y nivel; dentro de una derivación de muros se recalculan todos los grupos |
+| T-002 | APROBADA | Corpus `T-002/publicacion`. Complementarios sin fila: `T-002/comando-rechazado`, `T-002/comando-sin-geometria`. Ningún comando de la app declara aún esa exigencia |
 | T-003 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-003/fallos-de-overlay`, fallos de overlay planar inyectados. No cubre publicación |
-| T-004 | NO IMPLEMENTADA | El comando rechaza revisiones obsoletas (`BimModelTest.staleRevisionIsRejected`), pero la fila exige descartar o recalcular derivaciones publicadas y esa capa (G0.4) no existe |
+| T-004 | APROBADA | Corpus `T-004/revision-obsoleta` |
 | T-005 | APROBADA | Corpus `T-005/undo-redo` |
 | T-006 | APROBADA | `:app` `BimEditorViewModelTest.saveFailureKeepsDocumentDirtyAndPreviousFilesIntact`; `BimNativeFileStoreTest` |
-| T-007 | NO IMPLEMENTADA | No existe estado NOT_REQUESTED |
-| T-008 | NO IMPLEMENTADA | No existen estados STALE/FAILED |
+| T-007 | APROBADA | Corpus `T-007/no-solicitada` |
+| T-008 | APROBADA | Corpus `T-008/ciclo-y-calidad`. No existen mediciones: se demuestra el bloqueo en la API de consumo |
 | T-009 | APROBADA | Corpus `T-009/fallback` |
 | T-010 | APROBADA | Corpus `O-004/unset` |
 | T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |

@@ -82,8 +82,8 @@ internal val overlappingWall: BimCommand = run {
     BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + BimCommand.PutWall(wall))
 }
 
-internal fun requireBands(vararg walls: BimWallId) = listOf(
-    BimDerivationRequirement(BimDerivationKind.WALL_BANDS, BimDerivationScope.Document, walls.toSet())
+internal fun requireBands(wall: BimWallId? = null) = listOf(
+    BimDerivationRequirement(BimDerivationKind.WALL_BANDS, BimDerivationScope.Document, setOfNotNull(wall))
 )
 
 class BimDerivationCoordinatorTest {
