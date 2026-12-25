@@ -130,9 +130,10 @@ La inspección de la PR #12 identificó tres defectos concretos:
    solo un subconjunto de los anfitriones detectados. Ahora exige el conjunto
    completo y ordena las divisiones determinísticamente.
 
-Regresiones añadidas: trifurcación Y con tres ramas de 150 mm comparada contra
-el área del kernel exacto; cruce de tres anfitriones con rechazo atómico de
-selección parcial y confirmación conjunta. La matriz incorpora T-034 y T-035.
+Regresiones añadidas: L/T/X y oblicuos de 150 mm; trifurcación Y de 150 mm
+comparada contra el área del kernel exacto; cruce de tres anfitriones con
+rechazo atómico de selección parcial; y rechazo de solapes entre grupos sin
+identidad compartida. La matriz incorpora T-034, T-035 y T-036.
 
 **Pendiente de demostrar:** CI sobre el SHA correctivo y repetición física de
 L/T/X/oblicuo/Y. Estos cambios no certifican todavía la aceptación de P4.
