@@ -185,7 +185,7 @@ class BimEditorViewModel(
         private set
 
     init {
-        preferences?.load()?.let { saved ->
+        preferences?.load(initialDocument.id.value)?.let { saved ->
             state = state.copy(
                 wallReference = saved.wallReference ?: state.wallReference,
                 wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
@@ -501,17 +501,21 @@ class BimEditorViewModel(
         savePreferences()
     }
 
-    /** Elige el tipo con el que dibujar o, con un muro seleccionado, el de ese muro. */
+    /**
+     * Elige el tipo con el que se dibuja desde ahora y, con un muro seleccionado,
+     * también el de ese muro. Tocar un muro, sin elegir tipo, no lo cambia.
+     */
     fun chooseWallType(typeId: BimWallTypeId?) {
         val selected = state.selectedWallId
         if (state.activeTool == BimEditorTool.SELECT && selected != null) {
             runSelectedWallEdit("Tipo del muro cambiado.") {
                 BimWallTypeCommands.assign(state.document, selected, typeId)
             }
+            state = state.copy(wallTypeId = typeId)
         } else {
             changePrecision(state.copy(wallTypeId = typeId))
-            savePreferences()
         }
+        savePreferences()
     }
 
     /** Crea un tipo con el grosor actual, lo usa y abre su editor. */
@@ -562,10 +566,11 @@ class BimEditorViewModel(
             }
         } else {
             runWallCommand(BimWallTypeCommands.create(state.document, type), message)
-            state = state.copy(wallTypeId = type.id)
+        }
+        if (state.document.wallType(type.id) != null) {
+            state = state.copy(wallTypeId = type.id, editingTypeId = type.id)
             savePreferences()
         }
-        if (state.document.wallType(type.id) != null) state = state.copy(editingTypeId = type.id)
     }
 
     /** Abre o cierra el editor de un tipo. */
@@ -600,7 +605,8 @@ class BimEditorViewModel(
             BimDrawingSettings(
                 state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds,
                 state.wallTypeId?.value
-            )
+            ),
+            state.document.id.value
         )
     }
 

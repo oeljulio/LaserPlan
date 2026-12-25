@@ -13,14 +13,14 @@ data class BimDrawingSettings(
     val wallThicknessMm: Double? = null,
     val offsetAim: Boolean? = null,
     val snapKinds: Set<BimSnapKind>? = null,
-    /** Identidad del último tipo de muro usado para dibujar. */
+    /** Identidad del tipo de muro elegido para dibujar; nulo es genérico. */
     val wallTypeId: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
 class BimDrawingPreferences(private val file: Path) {
     /** Preferencias guardadas; un archivo ausente o ilegible no cambia nada. */
-    fun load(): BimDrawingSettings {
+    fun load(projectId: String? = null): BimDrawingSettings {
         val values = Properties()
         try {
             Files.newInputStream(file).use(values::load)
@@ -35,18 +35,29 @@ class BimDrawingPreferences(private val file: Path) {
             offsetAim = values.getProperty("offsetAim")?.toBoolean(),
             snapKinds = values.getProperty("snaps")?.split(',')
                 ?.mapNotNull { name -> BimSnapKind.values().firstOrNull { it.name == name } }?.toSet(),
-            wallTypeId = values.getProperty("wallType")?.takeIf { it.isNotBlank() }
+            wallTypeId = projectId?.let { values.getProperty("wallType.$it") }
         )
     }
 
     /** Guarda las preferencias completas; si falla, solo duran esta sesión. */
-    fun save(settings: BimDrawingSettings) {
+    fun save(settings: BimDrawingSettings, projectId: String? = null) {
         val values = Properties()
+        // El tipo elegido es de cada proyecto: se conservan los de los demás.
+        try {
+            Files.newInputStream(file).use(values::load)
+        } catch (_: IOException) {
+            // Todavía no hay preferencias.
+        } catch (_: IllegalArgumentException) {
+            values.clear()
+        }
         settings.wallReference?.let { values.setProperty("reference", it.name) }
         settings.wallThicknessMm?.let { values.setProperty("thickness", it.toString()) }
         settings.offsetAim?.let { values.setProperty("offsetAim", it.toString()) }
         settings.snapKinds?.let { kinds -> values.setProperty("snaps", kinds.joinToString(",") { it.name }) }
-        settings.wallTypeId?.let { values.setProperty("wallType", it) }
+        if (projectId != null) {
+            val key = "wallType.$projectId"
+            settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)
+        }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }
         } catch (_: IOException) {
