@@ -29,7 +29,8 @@ Funciones previstas:
   (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
   BIM-3 P3.1/P3.2 (contratos, coordinador y publicación de derivaciones) en
   PR #11, fusionadas (`5359973`). BIM-3 P4 (comandos topológicos y conexión de
-  muros) en PR #12, todavía sin fusionar. La prueba física detectó fallos L/T/X,
+  muros) y muros enteros integrados en `main` el 2026-12-25 con aceptación
+  física del usuario (la PR #12 quedó sustituida). La prueba física detectó fallos L/T/X,
   oblicuos e Y; auditoría correctiva en la misma rama, pendiente de CI y nueva
   aceptación física (`docs/BIM_3_P4_TOPOLOGY.md`). El resto de BIM-3 (espacios sólidos, BVH,
   picking, snapping 3D y proyecciones ortogonales) no está implementado.

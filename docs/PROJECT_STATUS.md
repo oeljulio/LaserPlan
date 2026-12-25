@@ -2,6 +2,11 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Aceptación física e integración en `main`.** El usuario probó el APK de la
+  ejecución #373 (`e2fb70a`) y confirmó que va bien. Aprobó integrar
+  `bim/muros-enteros` en `main`, cerrar la PR #12 sin fusionar (sustituida) y
+  borrar las ramas de trabajo. Las notas «pendiente» o «sin fusionar» de las
+  entradas siguientes quedan superadas por esta.
 - **Muros enteros (rama `bim/muros-enteros`, sobre `bim/esquinas-limpias`; sin PR
   ni fusionar).** Aprobado por el usuario. Un muro dividido por encuentros se
   selecciona y edita como uno (`runId`); en T y cruce sigue entero el que ya lo
