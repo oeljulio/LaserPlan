@@ -2,6 +2,14 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Etapa 2, APK 2: materiales y capas (rama `bim/etapa-2-capas`, sin
+  fusionar).** Capas por tipo (material, grosor, función), plantillas, «Voltear»,
+  capas visibles en planta; en esquinas de tipos iguales se unen capa con capa y
+  en T la capa prioritaria atraviesa los acabados. Formato v5 solo si se usa.
+  Pendiente: esquinas entre tipos distintos (hoy inglete sin emparejar por
+  función), materiales propios y propiedades físicas (APK 3). CI SUCCESS sobre
+  `79ad107a58480626c633369714fabfd2d87c0482` (ejecución #386 `51852817521`,
+  artefacto `LaserPlan-debug` ID `17874118211`). **Pendiente: prueba física.**
 - **Etapa 2, APK 1: tipos de muro (rama `bim/etapa-2-tipos-de-muro`).** Crear, duplicar, asignar, editar y borrar tipos (nombre, función y
   grosor); cambiar un tipo cambia sus muros. Un muro sin tipo es genérico, con
   grosor libre, así que los planos anteriores no se reescriben; el formato v4

@@ -12,6 +12,10 @@ El cierre BIM-1 sigue siendo válido para ese alcance. No se debe cambiar el lec
 `function`, `thicknessMm`) y `typeId` (o `null`) en cada muro. Solo se escribe si
 el documento tiene tipos; la copia previa a v3 del almacén se conserva igual.
 
+**Esquema v5 (APK 2):** añade `materials` (`id`, `name`, `color`), `layers` en
+cada tipo y `flipped` en cada muro. Solo se escribe si hay materiales o muros
+volteados.
+
 ## 2. Objetivos del formato evolucionado
 
 El formato futuro debe persistir el estado semántico suficiente para reconstruir el modelo y sus derivaciones:
