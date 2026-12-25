@@ -216,22 +216,28 @@ class BimPlanProjectorTest {
     }
 
     @Test
-    fun trifurcationYUsesExactPlanarGroupFromKernel() {
-        val document = documentForAxes(listOf(
+    fun trifurcationYUsesExactPlanarGroupFromKernelAndIsInsertionOrderStable() {
+        val axes = listOf(
             Axis(0.0, 0.0, 2_000.0, 0.0, 150.0),
             Axis(0.0, 0.0, -1_000.0, 1_732.0, 150.0),
             Axis(0.0, 0.0, -1_000.0, -1_732.0, 150.0)
-        ))
+        )
+        val document = documentForAxes(axes)
         val projection = successfulProjection(document)
         val kernel = Bim3WallKernel.derive(document)
         val projectedArea = projection.wallRegions.sumOf { it.areaMm2 }
         val kernelArea = kernel.bands.sumOf { band -> band.cells.sumOf { it.areaMm2 } }
+        val reversed = successfulProjection(documentForAxes(axes.reversed()))
 
         assertEquals(Bim3DerivationQuality.VALID, kernel.quality, kernel.diagnostics.toString())
         assertEquals(1, kernel.groupQualities.size)
         assertEquals(3, projection.wallRegions.flatMap { it.contributingWallIds }.distinct().size)
         assertTrue(projection.wallRegions.any { it.contributingWallIds.size == 3 })
         assertEquals(kernelArea, projectedArea, 1e-4)
+        assertEquals(
+            projection.wallRegions.map { it.areaMm2 }.sorted(),
+            reversed.wallRegions.map { it.areaMm2 }.sorted()
+        )
     }
 
     @Test
