@@ -5,7 +5,14 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -44,6 +51,7 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimSnapKind
+import com.personal.laserplan.geometry.bim.BimWallReference
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -268,6 +276,40 @@ internal fun BimSnapMenu(state: BimEditorUiState, viewModel: BimEditorViewModel,
                     onClick = { viewModel.toggleSnapKinds(kinds) }
                 )
             }
+        }
+    }
+}
+
+/** Línea de trazado y grosor de los muros nuevos; ambos quedan guardados. */
+@Composable
+internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewModel) {
+    var thickness by remember { mutableStateOf(state.wallThicknessMm.toString().removeSuffix(".0")) }
+    Column {
+        Text("Dibujar por", style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(
+                BimWallReference.AXIS to "Eje",
+                BimWallReference.LEFT_FACE to "Cara izq.",
+                BimWallReference.RIGHT_FACE to "Cara der."
+            ).forEach { (reference, label) ->
+                FilterChip(
+                    selected = state.wallReference == reference,
+                    onClick = { viewModel.setWallReference(reference) },
+                    label = { Text(label) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            OutlinedTextField(
+                value = thickness,
+                onValueChange = { text ->
+                    thickness = text
+                    text.replace(',', '.').toDoubleOrNull()?.let(viewModel::setWallThickness)
+                },
+                label = { Text("Grosor mm") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

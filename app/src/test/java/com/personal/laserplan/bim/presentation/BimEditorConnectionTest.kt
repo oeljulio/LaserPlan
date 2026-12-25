@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.bim.project.BimDrawingPreferences
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimConnectionCandidate
 import com.personal.laserplan.geometry.bim.BimDocument
@@ -14,6 +15,7 @@ import com.personal.laserplan.geometry.bim.BimWall
 import com.personal.laserplan.geometry.bim.BimWallConnection
 import com.personal.laserplan.geometry.bim.BimWallEnd
 import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.BimWallReference
 import com.personal.laserplan.geometry.persistence.BimNativeFileStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -249,5 +251,23 @@ class BimEditorConnectionTest {
         assertNull(after.node(BimNodeId("high-a")))
         assertEquals(before.revision + 1, after.revision)
         assertEquals(BimNodeId("low-b"), after.wall(BimWallId("high"))!!.startNodeId)
+    }
+
+    @Test
+    fun theChosenFaceAndThicknessAreRememberedAndPlaceTheAxis() {
+        val file = Files.createTempDirectory("laserplan-bim-prefs").resolve("drawing.properties")
+        val preferences = BimDrawingPreferences(file)
+        BimEditorViewModel(Files.createTempDirectory("laserplan-bim-a"), preferences).apply {
+            setWallReference(BimWallReference.LEFT_FACE)
+            setWallThickness(200.0)
+        }
+
+        val viewModel = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-b"), preferences)
+        assertEquals(BimWallReference.LEFT_FACE, viewModel.state.wallReference)
+        viewModel.draw(BimPoint2(0.0, 0.0), BimPoint2(4_000.0, 0.0))
+
+        val wall = viewModel.state.document.walls().single()
+        assertEquals(200.0, wall.thicknessMm, 0.0)
+        assertEquals(BimPoint2(0.0, -100.0), viewModel.state.document.node(wall.startNodeId)!!.position)
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.key
+import com.personal.laserplan.bim.project.BimDrawingPreferences
 import com.personal.laserplan.bim.project.BimProjectStore
 import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.ui.BimEditorRoute
@@ -32,7 +33,10 @@ class MainActivity : ComponentActivity() {
             object : ViewModelProvider.Factory {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     @Suppress("UNCHECKED_CAST")
-                    return BimProjectsViewModel(BimProjectStore(filesDir.toPath())) as T
+                    return BimProjectsViewModel(
+                        BimProjectStore(filesDir.toPath()),
+                        BimDrawingPreferences(filesDir.toPath().resolve("drawing.properties"))
+                    ) as T
                 }
             }
         )[BimProjectsViewModel::class.java]

@@ -94,7 +94,9 @@ class BimSnapEngineTest {
     }
 
     @Test fun trackingAlignsWithNodesFarAway() {
-        val result = faceSnap(BimPoint2(1_004.0, 3_000.0), setOf(BimSnapKind.TRACKING))
+        val result = faceSnap(
+            BimPoint2(1_004.0, 3_000.0), setOf(BimSnapKind.TRACKING, BimSnapKind.NODE)
+        )
         assertEquals(BimSnapKind.TRACKING, result.candidate?.kind)
         assertEquals(BimPoint2(1_000.0, 3_000.0), result.point)
     }

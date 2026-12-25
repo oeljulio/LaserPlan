@@ -63,6 +63,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimWall
@@ -242,6 +243,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
             )
         }
 
+        if (state.activeTool == BimEditorTool.WALL) BimWallOptions(state, viewModel)
+
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -403,6 +406,23 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     val p = camera.modelToScreen(pending, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                     state.previewPoint?.let { preview ->
+                        // Contorno del muro que se creará, a un lado de la línea marcada.
+                        val (a, b) = BimWallReferenceBuilder.axis(
+                            pending, preview, state.wallReference, state.wallThicknessMm
+                        )
+                        val length = a.distanceTo(b)
+                        if (length > 0.0) {
+                            val half = state.wallThicknessMm / 2.0
+                            val nx = -(b.yMm - a.yMm) / length * half
+                            val ny = (b.xMm - a.xMm) / length * half
+                            val ring = listOf(
+                                BimPoint2(a.xMm + nx, a.yMm + ny), BimPoint2(b.xMm + nx, b.yMm + ny),
+                                BimPoint2(b.xMm - nx, b.yMm - ny), BimPoint2(a.xMm - nx, a.yMm - ny)
+                            )
+                            ring.indices.forEach {
+                                drawModelLine(camera, ring[it], ring[(it + 1) % 4], width, height, primaryColor, 1.5f)
+                            }
+                        }
                         val end = camera.modelToScreen(preview, width, height)
                         drawLine(
                             primaryColor,

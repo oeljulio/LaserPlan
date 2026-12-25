@@ -30,6 +30,11 @@ import com.personal.laserplan.geometry.bim.derivation.BimDerivationValue
 import com.personal.laserplan.geometry.bim.BimWallEditorCommands
 import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimWallConnection
+import com.personal.laserplan.geometry.bim.BimWallCreationCommand
+import com.personal.laserplan.geometry.bim.BimWallReference
+import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
+import com.personal.laserplan.bim.project.BimDrawingPreferences
+import com.personal.laserplan.bim.project.BimDrawingSettings
 import com.personal.laserplan.geometry.bim.BimWallEnd
 import com.personal.laserplan.geometry.bim.BimConnectionCandidate
 import com.personal.laserplan.geometry.bim.BimExactGeometry
@@ -61,6 +66,12 @@ val BIM_SNAP_OPTIONS: List<Pair<String, Set<BimSnapKind>>> = listOf(
     "Centro y cuadrante" to setOf(BimSnapKind.CENTER, BimSnapKind.QUADRANT)
 )
 
+/** Capturas del eje, que no se usan al dibujar por una cara. */
+private val AXIS_SNAP_KINDS = setOf(
+    BimSnapKind.NODE, BimSnapKind.MIDPOINT, BimSnapKind.ON_AXIS, BimSnapKind.INTERSECTION,
+    BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
+)
+
 /** Estado inmutable de presentación; no contiene un segundo modelo editable. */
 data class BimEditorUiState(
     val document: BimDocument,
@@ -74,6 +85,10 @@ data class BimEditorUiState(
     val snapKinds: Set<BimSnapKind> = BIM_SNAP_OPTIONS.flatMapTo(LinkedHashSet()) { it.second },
     /** Dibuja el punto por encima del dedo, para no taparlo. */
     val offsetAim: Boolean = true,
+    /** Línea del muro que se marca al dibujar. */
+    val wallReference: BimWallReference = BimWallReference.AXIS,
+    /** Grosor de los muros nuevos. */
+    val wallThicknessMm: Double = 150.0,
     val orthoEnabled: Boolean = false,
     val gridSnapEnabled: Boolean = false,
     val polarEnabled: Boolean = false,
@@ -107,7 +122,10 @@ data class BimEditorUiState(
  * proyección y el almacenamiento trabajan en colas independientes; la vista solo
  * muestra la planta que el agregado declara consumible para la revisión vigente.
  */
-class BimEditorViewModel(private val directory: Path) : ViewModel() {
+class BimEditorViewModel(
+    private val directory: Path,
+    private val preferences: BimDrawingPreferences? = null
+) : ViewModel() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val projectionExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "LaserPlan-BIM-projection").apply { isDaemon = true }
@@ -149,6 +167,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         private set
 
     init {
+        preferences?.load()?.let { saved ->
+            state = state.copy(
+                wallReference = saved.wallReference ?: state.wallReference,
+                wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
+                offsetAim = saved.offsetAim ?: state.offsetAim,
+                snapKinds = saved.snapKinds ?: state.snapKinds
+            )
+        }
         scheduleProjection()
     }
 
@@ -223,6 +249,10 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             )
             return
         }
+        if (state.wallReference != BimWallReference.AXIS) {
+            createReferencedWall(start.point, end.point)
+            return
+        }
         // El punto se fija al soltar. Solo se pregunta cuando hay varias soluciones.
         if (needsChoice(start) || needsChoice(end)) {
             state = state.copy(
@@ -292,8 +322,25 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     private fun createWall(start: BimWallEnd, end: BimWallEnd) {
+        publishWall {
+            BimWallConnection.create(
+                state.document, state.activeLevelId, start, end, state.wallThicknessMm
+            )
+        }
+    }
+
+    private fun createReferencedWall(start: BimPoint2, end: BimPoint2) {
+        publishWall {
+            BimWallReferenceBuilder.create(
+                state.document, state.activeLevelId, start, end,
+                state.wallReference, state.wallThicknessMm, state.snapEnabled
+            )
+        }
+    }
+
+    private fun publishWall(compose: () -> BimWallCreationCommand) {
         try {
-            val creation = BimWallConnection.create(state.document, state.activeLevelId, start, end)
+            val creation = compose()
             val result = session.dispatch(creation.command, state.document.revision)
             commitDocument(
                 result.document,
@@ -327,7 +374,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         val marker = resolved.candidate.takeIf { target == resolved.point }
         // Cara y esquina son puntos fuera del eje: se respetan, sin conectar.
         val onFace = marker?.kind == BimSnapKind.FACE || marker?.kind == BimSnapKind.FACE_CORNER
-        if (state.snapEnabled && !onFace) {
+        if (state.snapEnabled && !onFace && state.wallReference == BimWallReference.AXIS) {
             val candidate = BimWallConnection.detect(state.document, state.activeLevelId, target, toleranceMm)
             val fixedLength = start != null && state.distanceInputMm.isNotBlank()
             if (candidate != null && (!fixedLength || candidate.point == target)) {
@@ -400,10 +447,33 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     fun toggleSnapKinds(kinds: Set<BimSnapKind>) {
         val active = state.snapKinds.containsAll(kinds)
         changePrecision(state.copy(snapKinds = if (active) state.snapKinds - kinds else state.snapKinds + kinds))
+        savePreferences()
     }
 
     /** Alterna entre dibujar por encima del dedo o justo bajo él. */
-    fun toggleOffsetAim() { state = state.copy(offsetAim = !state.offsetAim) }
+    fun toggleOffsetAim() {
+        state = state.copy(offsetAim = !state.offsetAim)
+        savePreferences()
+    }
+
+    /** Elige y recuerda la línea por la que se dibujan los muros. */
+    fun setWallReference(reference: BimWallReference) {
+        changePrecision(state.copy(wallReference = reference))
+        savePreferences()
+    }
+
+    /** Cambia y recuerda el grosor de los muros nuevos. */
+    fun setWallThickness(thicknessMm: Double) {
+        if (!thicknessMm.isFinite() || thicknessMm <= 0.0) return
+        state = state.copy(wallThicknessMm = thicknessMm)
+        savePreferences()
+    }
+
+    private fun savePreferences() {
+        preferences?.save(
+            BimDrawingSettings(state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds)
+        )
+    }
 
     /** Activa/desactiva la restricción ortogonal de 90° y desactiva Polar. */
     fun toggleOrtho() { changePrecision(state.copy(orthoEnabled = !state.orthoEnabled, polarEnabled = false)) }
@@ -442,7 +512,10 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         gridSizeMm: Double
     ): BimSnapResult {
         val enabled = buildSet {
-            if (state.snapEnabled) addAll(state.snapKinds)
+            if (state.snapEnabled) addAll(
+                if (state.wallReference == BimWallReference.AXIS) state.snapKinds
+                else state.snapKinds - AXIS_SNAP_KINDS
+            )
             if (state.polarEnabled) add(BimSnapKind.ALIGNMENT)
         }
         val raw = if (state.snapEnabled || state.gridSnapEnabled || state.polarEnabled) {

@@ -200,7 +200,9 @@ object BimSnapEngine {
         }
 
         if (BimSnapKind.TRACKING in context.enabledKinds) {
-            val anchors = levelNodes.map { it.position } + listOfNotNull(context.referencePoint)
+            // Sin capturas de nodo se dibuja por caras: se alinea con las esquinas visibles.
+            val anchors = (if (BimSnapKind.NODE in context.enabledKinds) levelNodes.map { it.position }
+                else context.faceLoops.flatten()) + listOfNotNull(context.referencePoint)
             val x = anchors.map { it.xMm }.filter { kotlin.math.abs(it - cursor.xMm) <= toleranceMm }
                 .minByOrNull { kotlin.math.abs(it - cursor.xMm) }
             val y = anchors.map { it.yMm }.filter { kotlin.math.abs(it - cursor.yMm) <= toleranceMm }

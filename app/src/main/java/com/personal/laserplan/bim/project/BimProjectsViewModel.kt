@@ -7,13 +7,16 @@ import androidx.lifecycle.ViewModel
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 
 /** Mantiene abierto un único proyecto y su editor. */
-class BimProjectsViewModel(private val store: BimProjectStore) : ViewModel() {
+class BimProjectsViewModel(
+    private val store: BimProjectStore,
+    private val preferences: BimDrawingPreferences? = null
+) : ViewModel() {
     /** Proyecto abierto. */
     var current by mutableStateOf(store.current())
         private set
 
     /** Editor del proyecto abierto. */
-    var editor by mutableStateOf(BimEditorViewModel(current.directory))
+    var editor by mutableStateOf(BimEditorViewModel(current.directory, preferences))
         private set
 
     /** Lista actualizada de proyectos. */
@@ -25,7 +28,7 @@ class BimProjectsViewModel(private val store: BimProjectStore) : ViewModel() {
         val next = store.list().firstOrNull { it.id == id } ?: return
         editor.shutdown()
         store.select(id)
-        editor = BimEditorViewModel(next.directory)
+        editor = BimEditorViewModel(next.directory, preferences)
         current = next
     }
 
