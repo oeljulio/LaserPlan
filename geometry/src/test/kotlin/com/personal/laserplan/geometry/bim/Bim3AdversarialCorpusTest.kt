@@ -240,8 +240,14 @@ class Bim3AdversarialCorpusTest {
                     (u.first * v.second - u.second * v.first)
                 side to BimPoint2(p.xMm + u.first * s, p.yMm + u.second * s)
             }
-            val limit = 4 * maxOf(walls[a.wall].thickness, walls[b.wall].thickness)
-            if (found.any { it.second.distanceTo(a.node) > limit }) continue
+            val limit = 2 * maxOf(walls[a.wall].thickness, walls[b.wall].thickness)
+            // El inglete no puede consumir media longitud de ninguno de los dos muros.
+            fun fits(end: End, point: BimPoint2): Boolean {
+                val (ux, uy) = face(end, 1).second
+                val along = (point.xMm - end.node.xMm) * ux + (point.yMm - end.node.yMm) * uy
+                return kotlin.math.abs(along) < end.node.distanceTo(end.other) / 2
+            }
+            if (found.any { it.second.distanceTo(a.node) > limit || !fits(a, it.second) || !fits(b, it.second) }) continue
             for ((side, point) in found) {
                 corners[Triple(a.wall, a.atStart, side)] = point
                 corners[Triple(b.wall, b.atStart, -side)] = point

@@ -15,7 +15,7 @@ import kotlin.math.hypot
  * recortaría la jamba de un hueco.
  */
 internal object Bim3WallJoins {
-    private const val MITER_LIMIT = 4.0
+    private const val MITER_LIMIT = 2.0
     /** Cosenos entre brazos admitidos: entre 30 y 175 grados. */
     private const val MAX_COSINE = 0.8660254037844387
     private const val MIN_COSINE = -0.9961946980917455
