@@ -6,8 +6,8 @@
   y sin fusionar.** La auditoría física detectó fallos L/T/X, oblicuos e Y.
   Rama `bim/3-p4-topology-commands`: proyección y kernel comparten ahora el
   arreglo planar exacto; selección sin contornos de partición; cruces múltiples
-  exigen todos los anfitriones. Regresiones T-034/T-035; matriz v5: 92 aprobadas,
-  31 no implementadas y 5 no aplican (129 filas; corpus v6). **Pendientes: CI del SHA correctivo y
+  exigen todos los anfitriones. Regresiones T-034/T-035/T-036; matriz v6: 93
+  aprobadas, 31 no implementadas y 5 no aplican (129 filas). **Pendientes: CI del SHA correctivo y
   repetición física** (`docs/BIM_3_P4_TOPOLOGY.md` §§6–7). No fusionar.
 - PR #10 y #11 (P3.1 y P3.2) fusionadas en `main` (`5359973`, CI post-merge
   `51791420249` SUCCESS); las viñetas «sin fusionar» siguientes son anteriores.
@@ -4713,9 +4713,9 @@ permanece en borrador. Auditoría del HEAD inicial
 Correcciones preparadas en la rama P4: compartir el arreglo exacto entre kernel
 y proyección; mantener separados grupos topológicos distintos aunque sus proyecciones XY coincidan; resaltar
 selección sin trazar fronteras internas; exigir todos los anfitriones en un
-cruce múltiple. Se añaden regresiones T-034 (Y de 150 mm) y T-035 (cruce de tres
-anfitriones y atomicidad). Corpus/matriz pasa a 128 filas: 92 aprobadas, 31 no
-implementadas y 5 no aplican.
+cruce múltiple. Se añaden regresiones T-034 (Y de 150 mm), T-035 (cruce de tres anfitriones y
+atomicidad) y T-036 (grupos con cotas Z disjuntas). Corpus/matriz v6: 129 filas,
+93 aprobadas, 31 no implementadas y 5 no aplican.
 
 **Estado de verificación:** todavía pendiente CI del SHA correctivo y prueba
 física repetida. No declarar P4 cerrada ni fusionar PR #12 hasta demostrar
