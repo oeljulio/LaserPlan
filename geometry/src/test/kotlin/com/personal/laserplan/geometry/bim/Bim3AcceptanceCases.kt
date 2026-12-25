@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 5
+    const val VERSION = 6
     const val ALGORITHM_VERSION = 1
     const val JTS_VERSION = "1.20.0"
 
@@ -1130,6 +1130,10 @@ internal object Bim3AcceptanceCases {
             "geometry/src/test/kotlin/com/personal/laserplan/geometry/bim/BimPlanProjectorTest.kt" to
                 "trifurcationYUsesExactPlanarGroupFromKernel"
             ),
-        "T-035" to (CONNECTION_TEST to "multiHostIntersectionRejectsPartialSelectionAtomically")
+        "T-035" to (CONNECTION_TEST to "multiHostIntersectionRejectsPartialSelectionAtomically"),
+        "T-036" to (
+            "geometry/src/test/kotlin/com/personal/laserplan/geometry/bim/BimPlanProjectorTest.kt" to
+                "disconnectedOverlappingGroupsAreRejectedByPlanProjection"
+            )
     )
 }
