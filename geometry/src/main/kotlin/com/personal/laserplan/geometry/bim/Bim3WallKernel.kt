@@ -104,7 +104,8 @@ data class Bim3WallKernelResult(
  * anfitrionados y partición vertical exacta por cotas críticas.
  *
  * El kernel no cambia el documento, no crea conectividad por coordenadas y
- * no persiste perfiles/celdas. JTS permanece encapsulado en el adaptador 2D.
+ * no persiste perfiles/celdas. La partición usa el arreglo planar exacto de
+ * cada grupo; JTS permanece encapsulado en el adaptador 2D.
  */
 object Bim3WallKernel {
     const val ALGORITHM_VERSION: Int = 1

@@ -198,7 +198,7 @@ Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT
 | W-015 | T geométrica sin nodo compartido ni división del muro principal | No se crea conectividad ni unión; se diagnostica el cruce/solape desconectado. |
 | W-016 | T con muro principal dividido y nodo compartido | Tres segmentos conectados por IDs; perfiles unidos en las bandas Z comunes. |
 | W-017 | Cruz con ambos ejes divididos en nodo común | Cuatro brazos conectados; unión física única y procedencia por celdas exacta. |
-| W-018 | Dos componentes desconectados con solape XY/Z | No se fusionan topológicamente; conflicto y cantidad física agregada DEGRADED. |
+| W-018 | Dos componentes desconectados con solape XY/Z | No se fusionan topológicamente; conflicto diagnosticado y resultado INVALID, sin cuerpos consumibles ni cantidad física agregada. |
 | T-013 | SplitWall con huecos antes/después del corte | Huecos completamente a un lado conservan ubicación física y se remapean a anfitrión/offset correcto. |
 | T-014 | SplitWall atraviesa un hueco | Rechazo atómico; no divide ni desplaza el hueco. |
 | T-015 | ReverseWall | Misma ubicación física de cada hueco; offset transformado y anfitrión conservado. |
@@ -300,68 +300,78 @@ La interpretación definitiva de topología, bandas, huecos, fallback y toleranc
 ## 13. Estado de evidencia por fila — PR #9 (kernel de muros)
 
 Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
-`APROBADA`: prueba con resultado esperado explícito (analítico, metamórfico u
-oráculo independiente) ejecutada en GitHub Actions. `PARCIAL`: falta parte de la
-fila. `NO IMPLEMENTADA`: fuera del alcance de PR #9, pendiente en BIM-3 o
-posterior; no se declara satisfecha. `NO APLICA`: la técnica descrita no se usa.
 
-Configuración: JDK 17, JTS 1.20.0, algoritmo 1, comparaciones exactas salvo la
-cota 1e-9 del oráculo de unión oblicua. Pruebas en
-`geometry/src/test/.../bim/`. AM = `Bim3AcceptanceMatrixTest`, AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`,
-WK = `Bim3WallKernelTest`, SK = `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP = `Bim3TopologyTest`.
+- `APROBADA`: al menos un caso del **corpus de aceptación v1** con resultado
+  esperado explícito, ejecutado en GitHub Actions.
+- `NO IMPLEMENTADA`: depende de funciones fuera del alcance de PR #9. No se
+  declara satisfecha y **no tiene fixture**, así que §11 sigue incumplido para
+  esas filas.
+- `NO APLICA`: la técnica descrita no se usa.
 
-Recuento de filas: APROBADA: 58, PARCIAL: 8, NO IMPLEMENTADA: 55, NO APLICA: 5.
+**Corpus v1:** `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
+parámetros, resultado esperado y oráculo. Configuración registrada: algoritmo 1,
+JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
+si las filas `APROBADA` no coinciden exactamente con las cubiertas por casos, si
+queda alguna fila sin estado o si cambia la configuración. La única evidencia
+fuera de `:geometry` es `T-006`, en `:app`.
+
+AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
+`Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
+`Bim3TopologyTest` son evidencia complementaria.
+
+Recuento de filas: APROBADA: 64, NO IMPLEMENTADA: 57, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
-| W-001 | APROBADA | AM `W-001`: horizontal, vertical y diagonal, 10 mm a 1 km; volumen exacto, 6 caras, fuente intacta |
-| W-002 | APROBADA | AM `W-002` (mismos vértices al invertir, offsets transformados a mano); AD invariancia |
-| W-003 | APROBADA | REF `PROFILE-UNION-001`: área 697 500 y atribución exacta |
-| W-004 | APROBADA | AM `W-004 W-016 W-017 y SRC-008`: atribución por celda |
-| W-005 | APROBADA | REF `PROFILE-UNION-001`; WK `fourWayJunction…` |
-| W-006 | APROBADA | AD oblicuos y recintos frente a unión independiente; AM `W-006 y W-014` (permutación) |
-| W-007 | APROBADA | AM `W-007`; REF `TOPOLOGY-DISCONNECTED-001` |
-| W-008 | APROBADA | AD oráculo ortogonal con espesores 100–300; EX colineales de distinto espesor |
-| W-009 | APROBADA | AM `W-009` (base negativa); AD bases escalonadas; REF `Z-010` (elevación) |
-| W-010 | APROBADA | AD alturas aleatorias con oráculo de volumen; REF `Z-BANDS-001` |
-| W-011 | APROBADA | AM `W-011` (contacto y solape contra lateral); AM `W-001` (extremos libres) |
-| W-012 | APROBADA | AM `W-012` (dos pruebas): códigos de rechazo, también con huecos |
-| W-013 | APROBADA | Clasificación exacta sin tolerancias: REF `NUM-PRECISION-001`; SK solape/hueco ínfimo y casi colineales |
-| W-014 | APROBADA | AM `W-006 y W-014`: resultado sólido completo idéntico, con IDs y diagnósticos |
-| W-015 | APROBADA | REF `TOPOLOGY-DISCONNECTED-001` (el documento rechaza el cruce); AD contactos sin nodo |
-| W-016 | APROBADA | AM `W-004 W-016 W-017 y SRC-008`: un grupo y un componente sobre muros ya divididos; el comando SplitWall no existe |
-| W-017 | APROBADA | AM `W-004 W-016 W-017 y SRC-008` cruz sobre muros ya divididos |
-| W-018 | PARCIAL | WK `disconnectedGroupsThatOverlap…`: no se fusionan y se diagnostica, pero el kernel marca INVALID y la fila pide DEGRADED (divergencia más estricta) |
-| Z-001 | APROBADA | WK `isolatedWall…` |
-| Z-002 | APROBADA | REF `Z-BANDS-001`; AD bases escalonadas |
-| Z-003 | APROBADA | REF `Z-BANDS-001`; AD alturas variadas |
-| Z-004 | APROBADA | WK `verticallyAdjacentPrisms…` |
-| Z-005 | APROBADA | AM `Z-005`: dos cuerpos, volumen exacto, sin diagnósticos |
-| Z-006 | APROBADA | REF `Z-NARROW-001`; WK `distinctNearbyZBoundaries…` |
-| Z-007 | APROBADA | REF `Z-BANDS-001` (cinco bandas); AD bases escalonadas |
-| Z-008 | APROBADA | REF `BODY-INTERFACE-001` |
-| Z-009 | APROBADA | REF `Z-NARROW-001`; cantidades siempre deshabilitadas |
-| Z-010 | APROBADA | REF `Z-010` |
-| Z-011 | APROBADA | AM `Z-011` |
-| O-001 | APROBADA | AM `O-001` (dos puertas); WK `definedDoorCutsOnlyItsHost…` |
-| O-002 | APROBADA | AM `O-002` |
-| O-003 | APROBADA | AM `O-003` (dos pruebas: base negativa y dos niveles) |
-| O-004 | APROBADA | WK y SK `UNSET`; AM `O-004` (símbolo de planta); `BimNativeCodecTest.unsetSillIsPersisted…` |
-| O-005 | APROBADA | AM `O-005`: extremos exactos, fuera rechazado, comparación decimal |
-| O-006 | APROBADA | AM `O-006` (dos pruebas, con decimal de origen); REF `D4` |
-| O-007 | APROBADA | AM `O-007`: fin antes (3900), coincidente (3950) y atravesando la zona (4000) |
-| O-008 | APROBADA | REF `OPEN-OVERLAP-001`; AD huecos tangentes; AM `O-008` solape parcial |
-| O-009 | APROBADA | WK `anotherWallInsideOpening…`; REF `OCCLUSION-001` |
+| W-001 | APROBADA | Corpus `W-001/horizontal-corto`, `W-001/vertical-largo`, `W-001/diagonal-corto`, `W-001/diagonal-largo`, `W-001/seis-caras` |
+| W-002 | APROBADA | Corpus `W-002/inversion`. AD invariancia |
+| W-003 | APROBADA | Corpus `W-003/ele` |
+| W-004 | APROBADA | Corpus `W-004/te` |
+| W-005 | APROBADA | Corpus `W-005/cruz` |
+| W-006 | APROBADA | Corpus `W-006/permutacion`. AD oblicuos frente a unión JTS independiente |
+| W-007 | APROBADA | Corpus `W-007/nodos-distintos` |
+| W-008 | APROBADA | Corpus `W-008/espesores`. AD espesores 100–300; EX |
+| W-009 | APROBADA | Corpus `W-009/bases`. AD bases escalonadas |
+| W-010 | APROBADA | Corpus `W-010/alturas`. AD alturas aleatorias |
+| W-011 | APROBADA | Corpus `W-011/contacto-lateral`, `W-011/solape-lateral` |
+| W-012 | APROBADA | Corpus `W-012/degeneraciones` |
+| W-013 | APROBADA | Corpus `W-013/separacion-una-decima`, `W-013/rasgo-un-milimetro`. REF `NUM-PRECISION-001`; SK casi colineales |
+| W-014 | APROBADA | Corpus `W-006/permutacion` |
+| W-015 | APROBADA | Corpus `W-015/sin-nodo` |
+| W-016 | APROBADA | Corpus `W-004/te`, `W-016/un-grupo`. muros ya divididos; el comando SplitWall no existe |
+| W-017 | APROBADA | Corpus `W-005/cruz`, `W-016/un-grupo`. muros ya divididos |
+| W-018 | APROBADA | Corpus `W-018/desconectados-solapados`. INVALID, más estricto que la redacción original (DEGRADED); ver nota bajo la tabla |
+| Z-001 | APROBADA | Corpus `Z-001/una-banda` |
+| Z-002 | APROBADA | Corpus `Z-002/bases-escalonadas` |
+| Z-003 | APROBADA | Corpus `Z-003/coronaciones` |
+| Z-004 | APROBADA | Corpus `Z-004/interfaz-de-area`, `Z-004/solo-arista` |
+| Z-005 | APROBADA | Corpus `Z-005/disjuntas` |
+| Z-006 | APROBADA | Corpus `Z-006/banda-estrecha` |
+| Z-007 | APROBADA | Corpus `Z-007/cinco-bandas` |
+| Z-008 | APROBADA | Corpus `Z-008/interfaz-interna` |
+| Z-009 | APROBADA | Corpus `Z-006/banda-estrecha` |
+| Z-010 | APROBADA | Corpus `Z-010/cotas-iguales` |
+| Z-011 | APROBADA | Corpus `Z-011/no-representable` |
+| O-001 | APROBADA | Corpus `O-001/puertas` |
+| O-002 | APROBADA | Corpus `O-002/paso` |
+| O-003 | APROBADA | Corpus `O-003/base-negativa`, `O-003/varios-niveles` |
+| O-004 | APROBADA | Corpus `O-004/unset` |
+| O-005 | APROBADA | Corpus `O-005/limites-horizontales` |
+| O-006 | APROBADA | Corpus `O-006/limites-verticales`, `O-006/decimal-de-origen` |
+| O-007 | APROBADA | Corpus `O-007/antes`, `O-007/coincide`, `O-007/atraviesa` |
+| O-008 | APROBADA | Corpus `O-008/separados`, `O-008/tangentes`, `O-015/cotas-disjuntas`, `O-014/solape-de-area` |
+| O-009 | APROBADA | Corpus `O-009/anfitrion-compartido` |
 | O-010 | NO IMPLEMENTADA | ReverseWall/SplitWall pendientes |
-| O-011 | APROBADA | AM `O-011`: base, altura, espesor y nodo |
-| O-012 | APROBADA | REF `OCCLUSION-001` |
-| O-013 | APROBADA | AM `O-013`: áreas del anfitrión y del otro muro; REF `OCCLUSION-001` |
-| O-014 | APROBADA | REF `OPEN-OVERLAP-001`; `BimModelTest.overlappingOpenings…` |
-| O-015 | APROBADA | REF `OPEN-OVERLAP-001`; AM `O-008` |
-| O-016 | APROBADA | AD oráculo ortogonal (dos huecos por muro) |
-| O-017 | APROBADA | AD `touchingOpenings…` |
-| O-018 | APROBADA | AM `O-018 y O-019`: dato conservado, aviso, DEGRADED |
-| O-019 | APROBADA | AM `O-018 y O-019`; REF `OPEN-UNSET-001` |
+| O-011 | APROBADA | Corpus `O-011/cambio-de-muro` |
+| O-012 | APROBADA | Corpus `O-012/oclusion-parcial`, `O-012/areas` |
+| O-013 | APROBADA | Corpus `O-013/oclusion-total` |
+| O-014 | APROBADA | Corpus `O-014/solape-de-area` |
+| O-015 | APROBADA | Corpus `O-015/cotas-disjuntas` |
+| O-016 | APROBADA | Corpus `O-016/offsets-disjuntos`. AD oráculo ortogonal |
+| O-017 | APROBADA | Corpus `O-008/tangentes`, `O-017/borde-horizontal`. AD `touchingOpenings…` |
+| O-018 | APROBADA | Corpus `O-018/unset-solapado` |
+| O-019 | APROBADA | Corpus `O-018/unset-solapado` |
 | S-001 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-002 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-003 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
@@ -373,17 +383,17 @@ Recuento de filas: APROBADA: 58, PARCIAL: 8, NO IMPLEMENTADA: 55, NO APLICA: 5.
 | S-009 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | T-001 | NO IMPLEMENTADA | Sin capa de derivaciones/invalidación |
-| T-002 | PARCIAL | El documento rechaza el cambio (AM `O-011`); falta la política G0.4 por intención |
-| T-003 | APROBADA | WK fallos de partición, solape y conectividad inyectados |
-| T-004 | PARCIAL | `BimModelTest.staleRevisionIsRejected` en comandos; no hay caché de derivaciones |
-| T-005 | PARCIAL | `BimModelTest.undoAndRedo…`; la derivación es pura, sin caché |
-| T-006 | PARCIAL | `BimNativeFileStoreTest.failedAtomicReplacement…` conserva el destino; no afirma estado dirty ni backup en el mismo fallo |
+| T-002 | APROBADA | Corpus `T-002/comando-rechazado`, `T-002/comando-sin-geometria`. el comando que no consume geometría publica; la derivación aplica INVALID de G0.4 |
+| T-003 | APROBADA | Corpus `T-003/fallos-de-overlay` |
+| T-004 | NO IMPLEMENTADA | El comando rechaza revisiones obsoletas (`BimModelTest.staleRevisionIsRejected`), pero la fila exige descartar o recalcular derivaciones publicadas y esa capa (G0.4) no existe |
+| T-005 | APROBADA | Corpus `T-005/undo-redo` |
+| T-006 | APROBADA | `:app` `BimEditorViewModelTest.saveFailureKeepsDocumentDirtyAndPreviousFilesIntact`; `BimNativeFileStoreTest` |
 | T-007 | NO IMPLEMENTADA | No existe estado NOT_REQUESTED |
 | T-008 | NO IMPLEMENTADA | No existen estados STALE/FAILED |
-| T-009 | APROBADA | REF `FALLBACK-001` |
-| T-010 | APROBADA | WK y SK `UNSET` |
+| T-009 | APROBADA | Corpus `T-009/fallback` |
+| T-010 | APROBADA | Corpus `O-004/unset` |
 | T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |
-| T-012 | APROBADA | AM `T-012` |
+| T-012 | APROBADA | Corpus `T-012/sin-fallback` |
 | T-013 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
 | T-014 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
 | T-015 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
@@ -428,17 +438,24 @@ Recuento de filas: APROBADA: 58, PARCIAL: 8, NO IMPLEMENTADA: 55, NO APLICA: 5.
 | NUM-001 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
 | NUM-002 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
 | NUM-003 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
-| SRC-008 | APROBADA | AM `W-004 W-016 W-017 y SRC-008`: caras verticales iguales al perímetro de la unión |
-| SRC-009 | APROBADA | REF `OCCLUSION-001` |
+| SRC-008 | APROBADA | Corpus `W-004/te`, `W-005/cruz` |
+| SRC-009 | APROBADA | Corpus `O-012/oclusion-parcial`, `O-012/areas` |
 | SRC-010 | NO APLICA | No se usa Polygonizer; el arreglo nodea siempre |
-| SRC-011 | APROBADA | Sobre el arreglo exacto: EX `coverageRejects…` y AD oráculos |
-| SOL-001 | APROBADA | SK `isolatedWall…`; AM `W-001` |
-| SOL-002 | APROBADA | AM `SOL-002` |
-| SOL-003 | APROBADA | REF `BODY-INTERFACE-001` |
-| SOL-004 | APROBADA | REF `BODY-EDGE-001` (arista); AM `SOL-004` (punto); EX contactos |
-| SOL-005 | PARCIAL | TOP `tJunctionBetweenPatches…` detecta en el registro; el diagnóstico del kernel no se ejercita |
-| SOL-006 | PARCIAL | TOP `duplicatedOrInvertedFace…` y SK `signedVolume…`; el rechazo desde el kernel no se ejercita |
-| SOL-007 | APROBADA | AM `W-006 y W-014` |
-| SOL-008 | PARCIAL | SK triangulación con hueco; la malla de renderer es BIM-4 |
-| §9 metamorfismos | APROBADA | AD (orden, traslación, giro, inversión); AM `MET-009` (elevación y escala) |
+| SRC-011 | APROBADA | Corpus `W-005/cruz`. sobre el arreglo exacto; EX `coverageRejects…` |
+| SOL-001 | APROBADA | Corpus `W-001/horizontal-corto`, `W-001/vertical-largo`, `W-001/diagonal-corto`, `W-001/diagonal-largo`, `W-001/seis-caras` |
+| SOL-002 | APROBADA | Corpus `SOL-002/anillo`, `SOL-002/caras-interiores` |
+| SOL-003 | APROBADA | Corpus `Z-008/interfaz-interna` |
+| SOL-004 | APROBADA | Corpus `Z-004/solo-arista`, `SOL-004/un-punto` |
+| SOL-005 | APROBADA | Corpus `SOL-005/union-en-te`. fallo inyectado en la derivación completa; TOP `tJunctionBetweenPatches…` |
+| SOL-006 | APROBADA | Corpus `SOL-006/cara-duplicada`, `SOL-006/cara-invertida`. fallo inyectado en la derivación completa; TOP |
+| SOL-007 | APROBADA | Corpus `W-006/permutacion` |
+| SOL-008 | NO IMPLEMENTADA | Teselador de renderer: BIM-4, como Q-014. `doubleMesh()` publica caras poligonales; el triangulador exacto solo sirve a la validación y no garantiza el sentido 3D |
+| §9 metamorfismos | APROBADA | Corpus `MET-009/escala-y-elevacion`, `W-006/permutacion`, `W-002/inversion`; AD (traslación y giro) |
 | §10 G0.4 comando × derivación | NO IMPLEMENTADA | Sin publicación transaccional de derivaciones |
+
+**Nota sobre `W-018`.** La redacción original pedía `DEGRADED`. El kernel marca
+`INVALID` porque el volumen físico agregado de dos muros que se solapan sin
+relación topológica no está definido: no es una aproximación de menor calidad.
+`DEGRADED` se reserva para una representación diagnóstica derivada de perfiles
+cuando falla la unión (contratos §6). Los contratos §8 («cantidades físicas
+agregadas no se presentan como válidas») se cumplen; no se relaja nada.

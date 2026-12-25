@@ -109,7 +109,18 @@ data class Bim3WallSolidKernelResult(
  */
 object Bim3WallSolidKernel {
     /** Construye y verifica un cuerpo por componente; los grupos no VALID no reciben geometría. */
-    fun derive(source: Bim3WallKernelResult): Bim3WallSolidKernelResult {
+    fun derive(source: Bim3WallKernelResult): Bim3WallSolidKernelResult = derive(source) { it }
+
+    /**
+     * Igual que la derivación pública, pero permite a las pruebas del módulo
+     * alterar las caras de cada cuerpo antes de construir su topología. Sirve
+     * para demostrar que un parche defectuoso (unión en T, cara duplicada o
+     * invertida) se rechaza con diagnóstico; no repara ni suelda nada.
+     */
+    internal fun derive(
+        source: Bim3WallKernelResult,
+        boundaryFault: (List<Bim3SolidFace>) -> List<Bim3SolidFace>
+    ): Bim3WallSolidKernelResult {
         val diagnostics = ArrayList<Bim3KernelDiagnostic>()
         val bodies = ArrayList<Bim3WallSolidBody>()
         val qualityByGroup = source.groupQualities.associate { it.topologyGroupId to it.quality }
@@ -155,8 +166,8 @@ object Bim3WallSolidKernel {
                 val boundaryOrdinal = source.bands
                     .flatMap { listOf(it.interval.bottomMm, it.interval.topMm) }
                     .distinct().sorted().withIndex().associate { it.value to it.index }
-                val faces = solidFaces(
-                    group, facesByBand, bandIndices.map { it to source.bands[it].interval }.toMap()
+                val faces = boundaryFault(
+                    solidFaces(group, facesByBand, bandIndices.map { it to source.bands[it].interval }.toMap())
                 )
 
                 val scope = Bim3TopologyScope(

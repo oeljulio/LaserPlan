@@ -74,6 +74,7 @@ rechazará un documento con huecos apilados. Hoy la interfaz no crea huecos BIM.
 La evidencia oficial es la ejecución de GitHub Actions sobre el HEAD de la PR
 (SHA y recuentos en la descripción de PR #9 y en `PROJECT_STATUS.md`).
 
+- Corpus de aceptación v1: resultados esperados calculados a mano.
 - Oráculos: fórmulas calculadas a mano; compresión de coordenadas 3D en planos
   ortogonales; unión JTS con cota relativa 1e-9 en oblicuos (la cota es del
   oráculo, no del kernel); metamórficas de orden, giro, inversión, traslación,
@@ -95,8 +96,17 @@ La evidencia oficial es la ejecución de GitHub Actions sobre el HEAD de la PR
   tener malla `Double`, y BIM-4 necesitará resolver cómo dibujarlo.
 - Sin índice espacial: comparación por pares con filtro de cajas.
 
-## Pendiente de ratificación
+## Overlay 2D
 
-El contrato §7.1 nombra `OverlayNGRobust` para el overlay 2D. El kernel de
-muros usa en su lugar el arreglo exacto propio (decisión tomada durante P2 para
-cumplir el contrato de identidad); JTS sigue en la proyección de planta.
+El arreglo planar exacto sustituye a `OverlayNGRobust` en este kernel
+(ratificado; justificación y límites de exactitud en los contratos §7.1.1). El
+adaptador JTS conserva una ruta `OverlayNGRobust` para perfiles sin arreglo que
+el kernel no recorre.
+
+## Criterio de cierre
+
+Cada fila aprobada de la matriz tiene un caso parametrizado en el corpus de
+aceptación v1 (`Bim3AcceptanceCases`), salvo `T-006`, cuyo estado "pendiente de
+guardar" vive en `:app` y se prueba allí. Una prueba impide que matriz y corpus
+diverjan. Las filas `NO IMPLEMENTADA` no tienen fixture: el §11 de la matriz
+sigue incumplido para ellas y BIM-3 no está cerrada.

@@ -25,7 +25,8 @@ Funciones previstas:
 - **BIM-3 P2 (solo kernel de muros) en PR #9, sin fusionar.** Kernel JVM
   `Bim3WallKernel`/`Bim3WallSolidKernel`; la app no lo consume. Estado, límites y
   cambios del validador en `docs/BIM_3_P2_WALL_KERNEL.md`; matriz fila a fila en
-  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13. `isValidForQuantities=false`.
+  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v1
+  (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
   El resto de BIM-3 (espacios, comandos topológicos, BVH, picking, snapping,
   proyecciones, publicación de derivaciones) no está implementado.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
@@ -1870,7 +1871,8 @@ Actualizar ambos cuando corresponda. Añadir y mantener `docs/BIM_2_TECHNICAL_DE
 
 - BIM-0 está cerrada como contratos/diseño/evidencia, no como kernel productivo.
   Fuente vinculante: `docs/BIM_0_CLOSEOUT.md`.
-- Precisión: no rejilla fija global; usar `OverlayNGRobust` tras el adaptador
+- Precisión (BIM-0; el kernel de muros BIM-3 usa arreglo exacto, ver «BIM-3 —
+  reglas vigentes»): no rejilla fija global; usar `OverlayNGRobust` tras el adaptador
   JTS 2D y validar sus resultados. Ninguna tolerancia universal; conectividad
   solo por IDs/relaciones explícitas.
 - Bandas Z: intervalos `[zᵢ,zᵢ₊₁)`; muros activos cubren el intervalo entero;
@@ -1923,6 +1925,11 @@ longitud conserva el nodo compartido. Detalle en
 - **P1 cerrada:** formato nativo v2 y migración explícita v1→v2 (PR #8,
   `abadd813480dfea91e07825f1e7efc507b80b7b9`, CI post-merge `51484108258`
   SUCCESS). Nunca inferir decimal, resolución ni exactitud históricos.
+- **Overlay 2D del kernel de muros:** arreglo planar exacto propio, ratificado
+  en los contratos §7.1.1; no sustituirlo por overlay sobre `Double` sin
+  conservar identidad por arista.
+- **Matriz y corpus:** una fila solo es `APROBADA` con un caso en
+  `Bim3AcceptanceCases` (excepción registrada en él: `T-006`, probada en `:app`); cambiar parámetros o esperados sube su versión.
 - **Contratos normativos:** `docs/BIM_3_CONTRACTS_RESOLVED.md` prevalece sobre
   propuestas anteriores. Sin rejilla fija global ni epsilon universal; D5 usa
   `VERTICAL_MATCH_MM = 0.0001 mm` solo para un aviso no bloqueante.

@@ -86,9 +86,11 @@ internal interface Bim3PlanarOverlayOperations {
 /**
  * Frontera exclusiva de JTS para la proyección BIM 2D.
  *
- * Usa OverlayNGRobust sin rejilla fija global. JTS puede recurrir internamente
- * a estrategias de snapping de robustez; todos los resultados se validan y
- * cualquier fallo se propaga al núcleo como fallo de derivación.
+ * Los perfiles del kernel de muros llevan arreglo planar exacto y se particionan
+ * sobre él, sin JTS (contratos BIM-3 §7.1.1). La ruta OverlayNGRobust, sin
+ * rejilla fija global, solo atiende perfiles sin arreglo: JTS puede recurrir a
+ * snapping de robustez, así que sus resultados se validan. Cualquier fallo se
+ * propaga al núcleo como fallo de derivación.
  */
 internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
     private val factory = GeometryFactory()

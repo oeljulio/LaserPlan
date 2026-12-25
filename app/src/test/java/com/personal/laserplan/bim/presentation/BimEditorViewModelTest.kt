@@ -4,6 +4,8 @@ import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
+import android.os.Looper
+import org.robolectric.Shadows.shadowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -162,6 +164,53 @@ class BimEditorViewModelTest {
         assertEquals(0, viewModel.state.document.walls().size)
         assertEquals("damaged", Files.readString(directory.resolve("model.bim")))
     }
+    /**
+     * Fila T-006 de la matriz BIM-3: si el guardado falla, el documento en
+     * memoria sigue coherente y marcado como pendiente, y el principal y la
+     * copia anteriores quedan byte a byte.
+     */
+    @Test
+    fun saveFailureKeepsDocumentDirtyAndPreviousFilesIntact() {
+        val directory = Files.createTempDirectory("laserplan-bim-save-failure")
+        val viewModel = BimEditorViewModel(directory)
+        fun await(condition: () -> Boolean) {
+            repeat(1_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                if (condition()) return
+                Thread.sleep(10)
+            }
+            throw AssertionError("Sin respuesta del guardado: " + viewModel.state.saveStatus)
+        }
+        fun saved() = !viewModel.state.hasUnsavedChanges
+
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+        await(::saved)
+        viewModel.updateSelectedWall(3000.0, 200.0, 2700.0, "200", "2700")
+        await(::saved)
+
+        val main = directory.resolve("model.bim")
+        val backup = directory.resolve("model.bim.bak")
+        val mainBefore = Files.readAllBytes(main)
+        val backupBefore = Files.readAllBytes(backup)
+        assertTrue(directory.toFile().setWritable(false))
+        try {
+            // Precondición: con privilegios de superusuario el fallo no se produciría.
+            assertFalse(Files.isWritable(directory))
+            viewModel.updateSelectedWall(3000.0, 250.0, 2700.0, "250", "2700")
+            await { viewModel.state.saveStatus.startsWith("Error al guardar") }
+
+            assertTrue(viewModel.state.hasUnsavedChanges)
+            assertEquals(3L, viewModel.state.document.revision)
+            assertEquals(250.0, viewModel.state.document.walls().single().thicknessMm, 0.0)
+            assertTrue(mainBefore.contentEquals(Files.readAllBytes(main)))
+            assertTrue(backupBefore.contentEquals(Files.readAllBytes(backup)))
+        } finally {
+            directory.toFile().setWritable(true)
+        }
+    }
+
     private fun legacyV1(): String =
         """{"format":"laserplan-bim","integrity":"4389e13758c6f6b68c50d1eb8e797232bba2d7a3837ab9a1e48abbae35bc185d","payload":{"documentId":"doc-v1","documentation":[],"drafting":[],"levels":[{"elevationMm":0.0,"heightMm":null,"id":"level-0","name":"Nivel 0"}],"name":"Documento v1","nodes":[],"openings":[],"revision":0,"spaces":[],"walls":[]},"schemaVersion":1}"""
 

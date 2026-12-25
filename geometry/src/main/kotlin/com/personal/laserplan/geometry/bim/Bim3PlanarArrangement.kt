@@ -98,6 +98,11 @@ internal class Box(val minX: Double, val minY: Double, val maxX: Double, val max
  * aristas heredan las features de sus segmentos. Es inmutable y determinista:
  * no depende del orden de entrada.
  *
+ * Sustituye al overlay JTS en el kernel de muros (contratos BIM-3 §7.1.1):
+ * conserva la procedencia por arista y decide en enteros de precisión
+ * arbitraria, sin tolerancias. La exactitud se refiere a los segmentos
+ * recibidos, no a cómo se construyeron. Unidades: mm.
+ *
  * El grafo debe ser conexo y sin aristas colgantes (contornos cerrados); en
  * otro caso lanza [IllegalArgumentException].
  */
