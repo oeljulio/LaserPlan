@@ -128,26 +128,34 @@ internal object Bim3SelfIntersectionValidator {
         registry.faces().forEachIndexed { index, face ->
             triangles += triangulateFace(registry, face, index) ?: return true
         }
-        for (i in triangles.indices) {
-            for (j in i + 1 until triangles.size) {
-                val first = triangles[i]
-                val second = triangles[j]
-                if (first.faceIndex == second.faceIndex) continue
-                if (!boundsOverlap(first, second)) continue
-                if (intersectsBeyondSharedFeature(first, second)) return true
+        return anyPairOverlapping(triangles)
+    }
+
+    /** Barrido por cajas: el redondeo a Double es monótono y no descarta contactos reales. */
+    private class Bounds(val triangle: Triangle) {
+        val minX = minOf(triangle.a.xMm, triangle.b.xMm, triangle.c.xMm)
+        val maxX = maxOf(triangle.a.xMm, triangle.b.xMm, triangle.c.xMm)
+        val minY = minOf(triangle.a.yMm, triangle.b.yMm, triangle.c.yMm)
+        val maxY = maxOf(triangle.a.yMm, triangle.b.yMm, triangle.c.yMm)
+        val minZ = minOf(triangle.a.zMm, triangle.b.zMm, triangle.c.zMm)
+        val maxZ = maxOf(triangle.a.zMm, triangle.b.zMm, triangle.c.zMm)
+    }
+
+    private fun anyPairOverlapping(triangles: List<Triangle>): Boolean {
+        val bounds = triangles.map(::Bounds).sortedBy { it.minX }
+        for (i in bounds.indices) {
+            val first = bounds[i]
+            for (j in i + 1 until bounds.size) {
+                val second = bounds[j]
+                if (second.minX > first.maxX) break
+                if (second.triangle.faceIndex == first.triangle.faceIndex) continue
+                if (first.minY > second.maxY || second.minY > first.maxY ||
+                    first.minZ > second.maxZ || second.minZ > first.maxZ
+                ) continue
+                if (intersectsBeyondSharedFeature(first.triangle, second.triangle)) return true
             }
         }
         return false
-    }
-
-    private fun boundsOverlap(a: Triangle, b: Triangle): Boolean {
-        fun overlaps(axis: (Bim3Point3) -> Double): Boolean {
-            val av = a.points.map(axis)
-            val bv = b.points.map(axis)
-            return av.maxOrNull()!! >= bv.minOrNull()!! &&
-                bv.maxOrNull()!! >= av.minOrNull()!!
-        }
-        return overlaps { it.xMm } && overlaps { it.yMm } && overlaps { it.zMm }
     }
 
     private fun intersectsBeyondSharedFeature(a: Triangle, b: Triangle): Boolean {

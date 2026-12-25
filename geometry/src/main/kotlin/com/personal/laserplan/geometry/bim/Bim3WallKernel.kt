@@ -4,6 +4,8 @@ import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
 import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
+import com.personal.laserplan.geometry.jts.Bim3ContactFailure
+import java.math.BigDecimal
 
 /** Intervalo vertical semiabierto de una derivación constructiva, en milímetros. */
 data class Bim3ZBand(val bottomMm: Double, val topMm: Double) {
@@ -27,7 +29,23 @@ data class Bim3WallCell(
     /** Nodos BIM fuente por feature, para autorizar coincidencias topológicas explícitas. */
     val featureSourceNodeIds: Map<String, List<String>> = emptyMap(),
     /** Caras del arreglo planar exacto; el kernel sólido construye solo desde ellas. */
-    val planarFaces: Bim3PlanarFaces? = null
+    val planarFaces: Bim3PlanarFaces? = null,
+    /** False si los anillos Double dejan de ser un polígono simple: no usarlos como geometría. */
+    val isDoubleProjectionUsable: Boolean = true
+)
+
+/**
+ * Prisma de un muro aislado, sin unir, cuando falla la unión de su grupo.
+ *
+ * Capa exclusivamente diagnóstica (visualización): no participa en cuerpos,
+ * cantidades, picking, snapping ni edición.
+ */
+data class Bim3DiagnosticPrism(
+    val topologyGroupId: String,
+    val wallId: BimWallId,
+    val interval: Bim3ZBand,
+    val outerRing: List<BimPoint2>,
+    val innerRings: List<List<BimPoint2>>
 )
 
 /** Referencia estable a una celda prismática dentro del resultado derivado. */
@@ -73,8 +91,10 @@ data class Bim3WallKernelResult(
     val groupQualities: List<Bim3WallGroupQuality>,
     /** Medida intermedia de partición; no es una cantidad BIM publicable. */
     val partitionedMeasureMm3: Double,
-    /** Siempre false hasta validar cuerpos/superficies cerrados y su conectividad. */
-    val isValidForQuantities: Boolean
+    /** Siempre false: ninguna cantidad BIM está habilitada en BIM-3 P2. */
+    val isValidForQuantities: Boolean,
+    /** Fallback visible de grupos sin unión; vacío si todas las particiones terminan. */
+    val diagnosticPrisms: List<Bim3DiagnosticPrism> = emptyList()
 )
 
 /**
@@ -118,15 +138,24 @@ object Bim3WallKernel {
             if (quality.ordinal > current.ordinal) groupQuality[groupId] = quality
             groupDiagnosticCodes[groupId]?.add(code)
         }
-        val criticalZ = sortedSetOf<Double>()
+        // Cada cota es el redondeo de la suma decimal exacta: dos cotas iguales en
+        // decimal producen la misma frontera sea cual sea su descomposición.
+        val boundaries = sortedMapOf<BigDecimal, LinkedHashSet<BimWallId>>()
+        fun boundary(wallId: BimWallId, vararg terms: Double): Double {
+            val exact = terms.fold(BigDecimal.ZERO) { sum, term -> sum + BigDecimal.valueOf(term) }
+            boundaries.getOrPut(exact.stripTrailingZeros()) { LinkedHashSet() }.add(wallId)
+            return exact.toDouble()
+        }
+        val wallSpans = HashMap<BimWallId, Bim3ZBand>()
+        val openingSpans = HashMap<BimOpeningId, Bim3ZBand>()
         for (wall in walls) {
-            val base = document.wallBaseZMm(wall.id)
-            val top = base + wall.heightMm
+            val elevation = document.level(wall.levelId)!!.elevationMm
+            val base = boundary(wall.id, elevation, wall.baseOffsetMm)
+            val top = boundary(wall.id, elevation, wall.baseOffsetMm, wall.heightMm)
             require(base.isFinite() && top.isFinite() && base < top) {
                 "Extensión vertical no válida para el muro ${wall.id.value}."
             }
-            criticalZ += base
-            criticalZ += top
+            wallSpans[wall.id] = Bim3ZBand(base, top)
             for (opening in openingsByWall[wall.id].orEmpty()) {
                 when (val sill = opening.sillHeightMm) {
                     BimSillHeight.Unset -> {
@@ -139,109 +168,69 @@ object Bim3WallKernel {
                         )
                     }
                     is BimSillHeight.Defined -> {
-                        val bottom = base + sill.valueMm
-                        val openingTop = bottom + opening.heightMm
-                        require(bottom.isFinite() && openingTop.isFinite()) {
-                            "Cotas no finitas en el hueco ${opening.id.value}."
-                        }
-                        criticalZ += bottom
-                        criticalZ += openingTop
+                        openingSpans[opening.id] = Bim3ZBand(
+                            boundary(wall.id, elevation, wall.baseOffsetMm, sill.valueMm),
+                            boundary(wall.id, elevation, wall.baseOffsetMm, sill.valueMm, opening.heightMm)
+                        )
                     }
                 }
             }
+        }
+        boundaries.entries.groupBy { it.key.toDouble() }.filterValues { it.size > 1 }.forEach { (z, entries) ->
+            val code = "Z_BOUNDARY_NOT_REPRESENTABLE"
+            val ids = entries.flatMap { it.value }.distinct().sortedBy { it.value }
+            ids.forEach { markGroup(topologyGroupByWall.getValue(it), Bim3DerivationQuality.INVALID, code) }
+            diagnostics += Bim3KernelDiagnostic(
+                code, ids.map { it.value }, "Cotas decimales distintas se confunden en Double cerca de $z mm."
+            )
         }
 
         val planarGroups = walls.groupBy { topologyGroupByWall.getValue(it.id) }
             .mapValues { (_, groupWalls) ->
                 Bim3PlanarGroup(groupWalls.map { wall ->
-                    val base = document.wallBaseZMm(wall.id)
-                    Bim3PlanarWall(
-                        wall.id,
-                        document.node(wall.startNodeId)!!.position,
-                        document.node(wall.endNodeId)!!.position,
-                        wall.thicknessMm,
-                        wall.startNodeId.value, wall.endNodeId.value,
-                        base, base + wall.heightMm,
+                    planarWall(
+                        document, wall,
                         openingsByWall[wall.id].orEmpty()
                             .filter { it.sillHeightMm is BimSillHeight.Defined }
-                            .map {
-                                Triple(it.id.value, it.offsetFromStartMm, it.offsetFromStartMm + it.widthMm)
-                            }
-                            .sortedBy { it.first }
+                            .map { it.id.value },
+                        wallSpans.getValue(wall.id)
                     )
                 })
             }
 
-        val levels = criticalZ.toList()
+        val levels = boundaries.keys.map { it.toDouble() }.distinct()
         val bands = ArrayList<Bim3WallBand>()
-        val diagnosedOcclusions = LinkedHashSet<Pair<BimOpeningId, BimWallId>>()
+        val prisms = ArrayList<Bim3DiagnosticPrism>()
+        val occlusions = LinkedHashMap<BimOpeningId, Occlusion>()
         val diagnosedGroupOverlaps = LinkedHashSet<Triple<Int, String, String>>()
         for (index in 0 until levels.lastIndex) {
             val low = levels[index]
             val high = levels[index + 1]
-            if (low >= high) continue
             val profiles = walls.mapNotNull { wall ->
-                val base = document.wallBaseZMm(wall.id)
-                val top = base + wall.heightMm
-                if (base > low || top < high) return@mapNotNull null
+                val span = wallSpans.getValue(wall.id)
+                if (span.bottomMm > low || span.topMm < high) return@mapNotNull null
 
-                val cutouts = openingsByWall[wall.id].orEmpty().mapNotNull { opening ->
-                    val sill = opening.sillHeightMm as? BimSillHeight.Defined ?: return@mapNotNull null
-                    val openingBottom = base + sill.valueMm
-                    val openingTop = openingBottom + opening.heightMm
-                    // Las fronteras de cada hueco están incluidas en criticalZ:
-                    // solo se corta una banda completamente contenida en el hueco.
-                    if (openingBottom > low || openingTop < high) return@mapNotNull null
-                    opening.id.value to openingFootprint(document, wall, opening)
-                }.sortedBy { it.first }
+                // Las fronteras de cada hueco son cotas críticas: solo se corta
+                // una banda completamente contenida en el hueco.
+                val cutouts = openingsByWall[wall.id].orEmpty().filter { opening ->
+                    openingSpans[opening.id]?.let { it.bottomMm <= low && it.topMm >= high } == true
+                }.sortedBy { it.id.value }
                 BimJtsWallProfile(
-                    wall.id, document.wallFootprint(wall.id), cutouts.map { it.second },
-                    trackProvenance = true,
-                    sourceNodeIds = listOf(wall.startNodeId.value, wall.endNodeId.value).sorted(),
-                    cutoutKeys = cutouts.map { it.first },
+                    wall.id, document.wallFootprint(wall.id),
+                    cutouts.map { openingFootprint(document, wall, it) },
+                    cutoutKeys = cutouts.map { it.id.value },
                     planarGroup = planarGroups.getValue(topologyGroupByWall.getValue(wall.id))
                 )
             }
             if (profiles.isEmpty()) continue
-
-            // Un hueco solo recorta su anfitrión. Si otro muro ocupa materialmente
-            // esa región en la misma banda Z, se conserva y se diagnostica la oclusión.
-            for (host in walls) {
-                val hostBase = document.wallBaseZMm(host.id)
-                for (opening in openingsByWall[host.id].orEmpty()) {
-                    val sill = opening.sillHeightMm as? BimSillHeight.Defined ?: continue
-                    val openingBottom = hostBase + sill.valueMm
-                    val openingTop = openingBottom + opening.heightMm
-                    if (openingBottom > low || openingTop < high) continue
-                    val cutout = openingFootprint(document, host, opening)
-                    for (otherProfile in profiles) {
-                        if (otherProfile.wallId == host.id) continue
-                        val key = opening.id to otherProfile.wallId
-                        if (key in diagnosedOcclusions) continue
-                        val occluded = try {
-                            overlay.hasPositiveAreaIntersection(cutout, otherProfile)
-                        } catch (failure: Bim3OverlayFailure) {
-                            val code = "OVERLAY_OCCLUSION_CHECK_FAILED"
-                            markGroup(topologyGroupByWall.getValue(host.id), Bim3DerivationQuality.INVALID, code)
-                            markGroup(topologyGroupByWall.getValue(otherProfile.wallId), Bim3DerivationQuality.INVALID, code)
-                            diagnostics += Bim3KernelDiagnostic(
-                                code,
-                                listOf(opening.id.value, host.id.value, otherProfile.wallId.value),
-                                "Falló la comprobación geométrica de oclusión; los grupos afectados no son consumibles."
-                            )
-                            false
-                        }
-                        if (occluded) {
-                            diagnosedOcclusions += key
-                            diagnostics += Bim3KernelDiagnostic(
-                                "OPENING_OCCLUDED",
-                                listOf(opening.id.value, host.id.value, otherProfile.wallId.value),
-                                "Otro muro conserva geometría dentro del hueco; el hueco no lo recorta."
-                            )
-                        }
-                    }
-                }
+            if (BigDecimal.valueOf(high) - BigDecimal.valueOf(low) < BigDecimal.ONE) {
+                diagnostics += Bim3KernelDiagnostic(
+                    "Z_BAND_BELOW_MIN_FEATURE",
+                    profiles.map { it.wallId.value },
+                    "La banda [$low,$high) mide menos de 1 mm; se conserva sin colapsar ni redondear."
+                )
             }
+            diagnoseOcclusions(profiles, occlusions)
 
             // Cada grupo BIM se particiona por separado. La superposición entre
             // grupos no crea una unión topológica ni una celda con propietarios mezclados.
@@ -259,16 +248,39 @@ object Bim3WallKernel {
                                 region.outerSegmentFeatureKeys,
                                 region.holeSegmentFeatureKeys,
                                 region.featureSourceNodeIds,
-                                region.planarFaces
+                                region.planarFaces,
+                                region.isDoubleProjectionUsable
                             )
                         }
-                    } catch (failure: Bim3OverlayFailure) {
-                        val code = "OVERLAY_PARTITION_FAILED"
+                    } catch (failure: Bim3ContactFailure) {
+                        // Contrato de identidad: un contacto no permitido invalida,
+                        // sin fallback.
+                        val code = "TOPOLOGY_CONTACT_WITHOUT_SHARED_IDENTITY"
                         markGroup(groupId, Bim3DerivationQuality.INVALID, code)
                         diagnostics += Bim3KernelDiagnostic(
                             code,
                             groupProfiles.map { it.wallId.value }.sorted(),
-                            "Falló la partición de este grupo; se omite su geometría y no se aplica fallback no verificado. " +
+                            failure.message.orEmpty()
+                        )
+                        emptyList()
+                    } catch (failure: Bim3OverlayFailure) {
+                        val code = "OVERLAY_PARTITION_FAILED"
+                        // Fallback del contrato §6.3: prismas sin unir solo si
+                        // cada perfil se deriva por separado.
+                        val fallback = individualPrisms(
+                            document, groupId, Bim3ZBand(low, high), groupProfiles, overlay
+                        )
+                        prisms += fallback.orEmpty()
+                        markGroup(
+                            groupId,
+                            if (fallback == null) Bim3DerivationQuality.INVALID
+                            else Bim3DerivationQuality.DEGRADED,
+                            code
+                        )
+                        diagnostics += Bim3KernelDiagnostic(
+                            code,
+                            groupProfiles.map { it.wallId.value }.sorted(),
+                            "Falló la unión de este grupo; no se publican celdas ni cuerpos suyos. " +
                                 (failure.message ?: "Sin detalle geométrico.")
                         )
                         emptyList()
@@ -297,6 +309,15 @@ object Bim3WallKernel {
                 "Falló la comprobación de conectividad del grupo $groupId; se omiten sus componentes."
             )
         }
+        for ((openingId, occlusion) in occlusions) {
+            if (occlusion.occluders.isEmpty()) continue
+            diagnostics += Bim3KernelDiagnostic(
+                if (occlusion.alwaysFull) "OPENING_FULLY_OCCLUDED" else "OPENING_PARTIALLY_OCCLUDED",
+                listOf(openingId.value, occlusion.host.value) +
+                    occlusion.occluders.map { it.value }.sorted(),
+                "Otros muros conservan geometría dentro del hueco; el hueco no los recorta."
+            )
+        }
         val totalVolume = bands.sumOf { it.partitionedMeasureMm3 }
         val groupQualities = groupQuality.entries.sortedBy { it.key }.map { (groupId, quality) ->
             Bim3WallGroupQuality(groupId, quality, groupDiagnosticCodes.getValue(groupId).toList().sorted())
@@ -316,7 +337,8 @@ object Bim3WallKernel {
             overallQuality,
             groupQualities,
             totalVolume,
-            false
+            false,
+            prisms.toList()
         )
     }
 
@@ -355,6 +377,80 @@ object Bim3WallKernel {
 
     private fun Bim3WallCell.planar(): Bim3PlanarFaces =
         requireNotNull(planarFaces) { "La celda no procede del arreglo planar exacto." }
+
+    private class Occlusion(val host: BimWallId) {
+        val occluders = LinkedHashSet<BimWallId>()
+        /** Todas las bandas del hueco vistas hasta ahora quedaron totalmente ocupadas. */
+        var alwaysFull = true
+    }
+
+    /**
+     * Un hueco solo recorta a su anfitrión. Mide en exacto, en la banda, qué
+     * parte de su planta siguen ocupando otros muros, del grupo que sean.
+     */
+    private fun diagnoseOcclusions(
+        profiles: List<BimJtsWallProfile>,
+        occlusions: MutableMap<BimOpeningId, Occlusion>
+    ) {
+        for (host in profiles) {
+            for (key in host.cutoutKeys) {
+                val cutout = host.planarGroup!!.cutout(host.wallId, key)
+                var free = listOf(cutout)
+                val occlusion = occlusions.getOrPut(BimOpeningId(key)) { Occlusion(host.wallId) }
+                for (other in profiles) {
+                    if (other.wallId == host.wallId) continue
+                    val material = other.planarGroup!!.material(other.wallId, other.cutoutKeys)
+                    if (Bim3ConvexArea.doubleArea(Bim3ConvexArea.subtract(listOf(cutout), material)) !=
+                        cutout.doubleArea()
+                    ) {
+                        occlusion.occluders += other.wallId
+                        free = Bim3ConvexArea.subtract(free, material)
+                    }
+                }
+                if (free.isNotEmpty()) occlusion.alwaysFull = false
+            }
+        }
+    }
+
+    /** Prismas sin unir de un grupo, o null si algún perfil tampoco se puede derivar solo. */
+    private fun individualPrisms(
+        document: BimDocument,
+        groupId: String,
+        interval: Bim3ZBand,
+        profiles: List<BimJtsWallProfile>,
+        overlay: Bim3PlanarOverlayOperations
+    ): List<Bim3DiagnosticPrism>? = try {
+        profiles.flatMap { profile ->
+            val wall = document.wall(profile.wallId)!!
+            val alone = Bim3PlanarGroup(listOf(planarWall(document, wall, profile.cutoutKeys, interval)))
+            overlay.partition(listOf(profile.copy(planarGroup = alone))).map {
+                Bim3DiagnosticPrism(groupId, wall.id, interval, it.outerRing, it.holes)
+            }
+        }
+    } catch (failure: Bim3OverlayFailure) {
+        null
+    }
+
+    private fun planarWall(
+        document: BimDocument,
+        wall: BimWall,
+        openingKeys: List<String>,
+        span: Bim3ZBand
+    ) = Bim3PlanarWall(
+        wall.id,
+        document.node(wall.startNodeId)!!.position,
+        document.node(wall.endNodeId)!!.position,
+        wall.thicknessMm,
+        wall.startNodeId.value, wall.endNodeId.value,
+        span.bottomMm, span.topMm,
+        openingKeys.sorted().map { key ->
+            val opening = document.opening(BimOpeningId(key))!!
+            Triple(
+                key, opening.offsetFromStartMm,
+                (BigDecimal.valueOf(opening.offsetFromStartMm) + BigDecimal.valueOf(opening.widthMm)).toDouble()
+            )
+        }
+    )
 
     /** Informa solapes de área positiva entre grupos BIM que no comparten topología. */
     private fun diagnoseDisconnectedGroupOverlaps(

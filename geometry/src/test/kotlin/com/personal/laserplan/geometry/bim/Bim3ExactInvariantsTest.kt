@@ -59,7 +59,7 @@ class Bim3ExactInvariantsTest {
         )
         val body = result.bodies.single()
 
-        assertEquals(Bim3DerivationQuality.DEGRADED, body.quality)
+        assertEquals(Bim3DerivationQuality.VALID, body.quality)
         assertTrue(body.hasClosedOrientedEdgeIncidence && body.faces.isNotEmpty())
         assertNull(body.doubleMesh())
         assertTrue(result.diagnostics.any { it.code == "SOLID_DOUBLE_PROJECTION_DEGENERATE" })
@@ -106,7 +106,7 @@ class Bim3ExactInvariantsTest {
         )
         val result = solids(document(first, flush))
         assertEquals(2, result.bodies.size)
-        assertTrue(result.bodies.all { it.quality == Bim3DerivationQuality.DEGRADED })
+        assertTrue(result.bodies.all { it.quality == Bim3DerivationQuality.VALID })
     }
 
     @Test
@@ -119,7 +119,7 @@ class Bim3ExactInvariantsTest {
         val (isolated, overlapped) = result.bodies.partition { it.contributingWallIds == listOf(BimWallId("w2")) }
         assertEquals(2, overlapped.size)
         assertTrue(overlapped.all { it.quality == Bim3DerivationQuality.INVALID && it.doubleMesh() == null })
-        assertEquals(Bim3DerivationQuality.DEGRADED, isolated.single().quality)
+        assertEquals(Bim3DerivationQuality.VALID, isolated.single().quality)
     }
 
     @Test
@@ -157,7 +157,7 @@ class Bim3ExactInvariantsTest {
             assertEquals(5, ends.size)
             assertTrue(ends.all { Bim3ExactPoint.orientation(ends[0], ends[1], it) == 0 })
             val result = Bim3WallSolidKernel.derive(planar)
-            assertEquals(Bim3DerivationQuality.DEGRADED, result.quality)
+            assertEquals(Bim3DerivationQuality.VALID, result.quality)
         }
     }
 
@@ -174,7 +174,7 @@ class Bim3ExactInvariantsTest {
             )
 
             assertTrue(result.diagnostics.none { it.code.startsWith("OVERLAY") })
-            assertEquals(Bim3DerivationQuality.DEGRADED, result.quality)
+            assertEquals(Bim3DerivationQuality.VALID, result.quality)
         }
     }
 }

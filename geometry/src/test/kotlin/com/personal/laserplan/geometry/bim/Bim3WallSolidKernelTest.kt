@@ -27,7 +27,7 @@ class Bim3WallSolidKernelTest {
         val solids = Bim3WallSolidKernel.derive(planar)
 
         assertTrue(
-            solids.quality == Bim3DerivationQuality.DEGRADED,
+            solids.quality == Bim3DerivationQuality.VALID,
             solids.diagnostics.joinToString { "${it.code}: ${it.message}" }
         )
         assertEquals(1, solids.bodies.size)
@@ -35,8 +35,8 @@ class Bim3WallSolidKernelTest {
         assertTrue(body.hasClosedOrientedEdgeIncidence)
         assertTrue(body.hasSingleCycleVertexLinks)
         assertEquals(Bim3VolumeOrientation.OUTWARD, body.volumeOrientation)
-        assertFalse(body.isClosedManifold)
-        assertEquals(Bim3DerivationQuality.DEGRADED, body.quality)
+        assertTrue(body.isClosedManifold)
+        assertEquals(Bim3DerivationQuality.VALID, body.quality)
         assertEquals(6, body.faces.size)
         assertEquals(12, body.undirectedEdgeCount)
     }
@@ -63,14 +63,14 @@ class Bim3WallSolidKernelTest {
         val solids = Bim3WallSolidKernel.derive(Bim3WallKernel.derive(document))
 
         assertEquals(
-            Bim3DerivationQuality.DEGRADED, solids.quality,
+            Bim3DerivationQuality.VALID, solids.quality,
             solids.diagnostics.joinToString { "${it.code}: ${it.message}" }
         )
         assertEquals(1, solids.bodies.size)
         val body = solids.bodies.single()
         assertTrue(body.hasClosedOrientedEdgeIncidence)
         assertTrue(body.hasSingleCycleVertexLinks)
-        assertFalse(body.isClosedManifold)
+        assertTrue(body.isClosedManifold)
         assertTrue(body.faces.any { it.kind == Bim3SolidFaceKind.HORIZONTAL_POSITIVE_Z })
         assertTrue(body.faces.any { it.kind == Bim3SolidFaceKind.HORIZONTAL_NEGATIVE_Z })
     }
@@ -501,12 +501,12 @@ class Bim3WallSolidKernelTest {
 
     private fun assertClosedByIdentity(result: Bim3WallSolidKernelResult) {
         val report = result.diagnostics.joinToString { "${it.code}: ${it.message}" }
-        assertEquals(Bim3DerivationQuality.DEGRADED, result.quality, report)
+        assertEquals(Bim3DerivationQuality.VALID, result.quality, report)
         val body = result.bodies.single()
         assertTrue(body.hasClosedOrientedEdgeIncidence, report)
         assertTrue(body.hasSingleCycleVertexLinks, report)
         assertEquals(Bim3VolumeOrientation.OUTWARD, body.volumeOrientation)
-        assertFalse(body.isClosedManifold)
+        assertTrue(body.isClosedManifold)
         assertTrue(body.topologyIds.vertexIds.isNotEmpty())
     }
 
@@ -578,15 +578,15 @@ class Bim3WallSolidKernelTest {
 
         val report = result.diagnostics.joinToString { "${it.code}: ${it.message}" }
         assertEquals(Bim3DerivationQuality.INVALID, result.quality, report)
-        assertTrue(result.diagnostics.any { it.code == "SOLID_CONTACT_WITHOUT_SHARED_IDENTITY" }, report)
-        assertTrue(result.bodies.single().faces.isEmpty())
+        assertTrue(result.bodies.isEmpty(), report)
     }
 
     @Test
     fun coincidentFacesWithoutSharedNodeAreRejectedBeforeBuildingSolids() {
         val planar = Bim3WallKernel.derive(chainEndingAt(100.0))
 
-        assertTrue(planar.diagnostics.any { it.code == "OVERLAY_PARTITION_FAILED" })
+        assertTrue(planar.diagnostics.any { it.code == "TOPOLOGY_CONTACT_WITHOUT_SHARED_IDENTITY" })
+        assertTrue(planar.diagnosticPrisms.isEmpty())
         assertEquals(Bim3DerivationQuality.INVALID, Bim3WallSolidKernel.derive(planar).quality)
     }
 

@@ -46,6 +46,10 @@ class Bim3ExactPoint private constructor(
             return Bim3ExactPoint(x / divisor, y / divisor, w / divisor)
         }
 
+        /** Coeficientes (a, b, c) de la recta que pasa por dos puntos. */
+        fun line(a: Bim3ExactPoint, b: Bim3ExactPoint): Triple<BigInteger, BigInteger, BigInteger> =
+            Triple(a.y * b.w - a.w * b.y, a.w * b.x - a.x * b.w, a.x * b.y - a.y * b.x)
+
         /** Signo del giro a→b→c: positivo a la izquierda, cero si son colineales. */
         fun orientation(a: Bim3ExactPoint, b: Bim3ExactPoint, c: Bim3ExactPoint): Int =
             (a.x * (b.y * c.w - b.w * c.y) - a.y * (b.x * c.w - b.w * c.x) +
@@ -68,6 +72,22 @@ internal data class Bim3PlanarPolygon(
     val holes: List<List<Int>>,
     val faces: Set<Int>
 )
+
+/** Caja alineada en Double; filtro conservador previo a los predicados exactos. */
+internal class Box(val minX: Double, val minY: Double, val maxX: Double, val maxY: Double) {
+    fun touches(other: Box): Boolean =
+        minX <= other.maxX && other.minX <= maxX && minY <= other.maxY && other.minY <= maxY
+
+    companion object {
+        fun of(points: List<Bim3ExactPoint>): Box {
+            val rounded = points.map { it.rounded() }
+            return Box(
+                rounded.minOf { it.xMm }, rounded.minOf { it.yMm },
+                rounded.maxOf { it.xMm }, rounded.maxOf { it.yMm }
+            )
+        }
+    }
+}
 
 /**
  * Arreglo planar exacto de un conjunto de segmentos fuente.
@@ -95,12 +115,15 @@ internal class Bim3PlanarArrangement(source: List<Bim3SourceSegment>) {
     init {
         val segments = source.sortedBy { it.featureKey }
         val incident = segments.map { linkedSetOf(it.start, it.end) }
+        // Cajas redondeadas: el redondeo es monótono, así que nunca descartan un cruce real.
+        val boxes = segments.map { Box.of(listOf(it.start, it.end)) }
         for (i in segments.indices) {
             for (j in i + 1 until segments.size) {
+                if (!boxes[i].touches(boxes[j])) continue
                 val first = segments[i]
                 val second = segments[j]
-                val lineA = line(first)
-                val lineB = line(second)
+                val lineA = Bim3ExactPoint.line(first.start, first.end)
+                val lineB = Bim3ExactPoint.line(second.start, second.end)
                 val x = lineA.second * lineB.third - lineA.third * lineB.second
                 val y = lineA.third * lineB.first - lineA.first * lineB.third
                 val w = lineA.first * lineB.second - lineA.second * lineB.first
@@ -275,15 +298,9 @@ internal class Bim3PlanarArrangement(source: List<Bim3SourceSegment>) {
 
     private fun key(u: Int, v: Int): Pair<Int, Int> = if (u < v) u to v else v to u
 
-    private fun line(segment: Bim3SourceSegment): Triple<BigInteger, BigInteger, BigInteger> {
-        val a = segment.start
-        val b = segment.end
-        return Triple(a.y * b.w - a.w * b.y, a.w * b.x - a.x * b.w, a.x * b.y - a.y * b.x)
-    }
-
     /** El punto ya está en la recta; comprueba que cae entre los extremos. */
     private fun contains(segment: Bim3SourceSegment, point: Bim3ExactPoint): Boolean {
-        val (a, b, c) = line(segment)
+        val (a, b, c) = Bim3ExactPoint.line(segment.start, segment.end)
         if ((a * point.x + b * point.y + c * point.w).signum() != 0) return false
         fun between(value: (Bim3ExactPoint) -> BigInteger): Boolean {
             val fromStart = (value(point) * segment.start.w - value(segment.start) * point.w).signum()

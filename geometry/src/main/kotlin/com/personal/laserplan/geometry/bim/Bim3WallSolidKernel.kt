@@ -44,7 +44,13 @@ data class Bim3SolidFace(
     val innerVertexFeatureKeys: List<List<List<String>>> = emptyList()
 )
 
-/** Cuerpo candidato; el manifold se declara solo después de comprobar todas sus aristas. */
+/**
+ * Cuerpo derivado. [isClosedManifold] y calidad VALID exigen, a la vez y en
+ * exacto: cada arista con dos usos opuestos, enlace de cada vértice en un solo
+ * ciclo, ningún vértice distinto coincidente, volumen firmado positivo,
+ * ninguna intersección fuera de lo compartido por ID y volumen del grupo igual
+ * al de la unión calculada sin usar la B-rep. No habilita cantidades.
+ */
 data class Bim3WallSolidBody(
     val topologyGroupId: String,
     val componentIndex: Int,
@@ -61,7 +67,7 @@ data class Bim3WallSolidBody(
     val hasSingleCycleVertexLinks: Boolean,
     /** Orientación global según el volumen firmado de la frontera. */
     val volumeOrientation: Bim3VolumeOrientation,
-    /** Permanece false hasta validar también autointersecciones. */
+    /** True solo si el cuerpo supera todas las comprobaciones descritas en la clase. */
     val isClosedManifold: Boolean,
     val quality: Bim3DerivationQuality,
     /** Identidades derivadas del cuerpo; vacías si no llegó a construirse su topología. */
@@ -93,7 +99,7 @@ data class Bim3WallSolidKernelResult(
 /**
  * Construye la frontera poligonal de cuerpos de muros a partir de las regiones
  * particionadas. No habilita cantidades: verifica cierre, enlaces de vértice,
- * orientación volumétrica y autointersecciones sobre la topología por IDs.
+ * orientación y volumen y autointersecciones sobre la topología por IDs.
  *
  * Todos los vértices y aristas proceden del arreglo planar exacto del grupo, ya
  * subdividido; este kernel no interseca ni subdivide. La topología se construye
@@ -171,11 +177,11 @@ object Bim3WallSolidKernel {
                 // Volumen de la frontera frente a la suma de área por altura de las bandas.
                 val volumeMatches = volumeOrientation != Bim3VolumeOrientation.OUTWARD ||
                     signedSixVolume(faces) == sixPrismVolume(source, group, facesByBand)
-                val bodyQuality = if (
-                    manifold.closed && manifold.vertexLinksClosed &&
+                val isManifold = manifold.closed && manifold.vertexLinksClosed &&
                     volumeOrientation == Bim3VolumeOrientation.OUTWARD && !selfIntersections &&
                     !unsharedCoincidence && volumeMatches
-                ) Bim3DerivationQuality.DEGRADED else Bim3DerivationQuality.INVALID
+                val bodyQuality =
+                    if (isManifold) Bim3DerivationQuality.VALID else Bim3DerivationQuality.INVALID
                 val projectionUsable = bodyQuality != Bim3DerivationQuality.INVALID &&
                     isDoubleProjectionValid(faces, scope, boundaryOrdinal)
                 if (bodyQuality != Bim3DerivationQuality.INVALID && !projectionUsable) {
@@ -227,16 +233,10 @@ object Bim3WallSolidKernel {
                         wallIds.map { it.value },
                         "La triangulación de caras detecta intersección entre superficies que excede sus características topológicas compartidas."
                     )
-                } else if (!unsharedCoincidence && volumeMatches) {
-                    diagnostics += Bim3KernelDiagnostic(
-                        "SOLID_MANIFOLD_VALIDATION_INCOMPLETE",
-                        wallIds.map { it.value },
-                        "La frontera supera las comprobaciones implementadas de aristas, vértices, orientación volumétrica y autointersecciones; faltan otras pruebas de validez volumétrica."
-                    )
                 }
                 bodies += Bim3WallSolidBody(
                     groupId, componentIndex, wallIds, faces,
-                    manifold.edgeCount, manifold.closed, manifold.vertexLinksClosed, volumeOrientation, false, bodyQuality,
+                    manifold.edgeCount, manifold.closed, manifold.vertexLinksClosed, volumeOrientation, isManifold, bodyQuality,
                     Bim3BodyTopologyIds(
                         registry.vertices().map { it.id }.sortedBy { it.value },
                         registry.edges().map { it.id }.sortedBy { it.value },
@@ -277,30 +277,64 @@ object Bim3WallSolidKernel {
             }
         }
 
+        verifyGroupVolumes(source, bodies, diagnostics)
         diagnoseBodyContacts(source, bodies, diagnostics)
 
-        val quality = when {
-            bodies.any { it.quality == Bim3DerivationQuality.INVALID } -> Bim3DerivationQuality.INVALID
-            bodies.any { it.quality == Bim3DerivationQuality.DEGRADED } -> Bim3DerivationQuality.DEGRADED
-            source.quality != Bim3DerivationQuality.VALID -> source.quality
-            else -> Bim3DerivationQuality.VALID
-        }
+        // Un grupo sin unión no tiene cuerpos: la calidad de la partición también cuenta.
+        val quality = (bodies.map { it.quality } + source.quality).maxBy { it.ordinal }
         return Bim3WallSolidKernelResult(
             source.documentId, source.sourceRevision, source.algorithmVersion,
             bodies.toList(), diagnostics.toList(), quality
         )
     }
 
+    /**
+     * Compara, por grupo, el volumen de las fronteras construidas con el de la
+     * unión de perfiles de cada banda calculada por recorte convexo, que no
+     * comparte caras, aristas ni recorrido con la B-rep.
+     */
+    private fun verifyGroupVolumes(
+        source: Bim3WallKernelResult,
+        bodies: MutableList<Bim3WallSolidBody>,
+        diagnostics: MutableList<Bim3KernelDiagnostic>
+    ) {
+        for ((groupId, groupBodies) in bodies.groupBy { it.topologyGroupId }) {
+            if (groupBodies.any { it.quality != Bim3DerivationQuality.VALID }) continue
+            val expected = source.bands.fold(Bim3ExactGeometry.Rational.ZERO) { sum, band ->
+                val cell = band.cells.firstOrNull { it.topologyGroupId == groupId } ?: return@fold sum
+                sum + cell.planarFaces!!.bandUnionDoubleArea * height(band.interval) * THREE
+            }
+            val actual = groupBodies.fold(Bim3ExactGeometry.Rational.ZERO) { sum, body ->
+                sum + signedSixVolume(body.faces)
+            }
+            if (actual == expected) continue
+            diagnostics += Bim3KernelDiagnostic(
+                "SOLID_VOLUME_MISMATCH",
+                groupBodies.flatMap { it.contributingWallIds }.distinct().map { it.value }.sorted(),
+                "El volumen de los cuerpos del grupo $groupId no coincide con el de la unión de sus muros."
+            )
+            bodies.replaceAll {
+                if (it.topologyGroupId != groupId) it else it.copy(
+                    quality = Bim3DerivationQuality.INVALID,
+                    isClosedManifold = false, isDoubleProjectionUsable = false
+                )
+            }
+        }
+    }
+
+    private val THREE = Bim3ExactGeometry.Rational.of(BigInteger.valueOf(3))
+
+    private fun height(interval: Bim3ZBand) =
+        Bim3ExactGeometry.Rational.of(interval.topMm) - Bim3ExactGeometry.Rational.of(interval.bottomMm)
+
     private fun sixPrismVolume(
         source: Bim3WallKernelResult,
         group: Bim3PlanarGroup,
         facesByBand: Map<Int, Set<Int>>
     ): Bim3ExactGeometry.Rational = facesByBand.entries.fold(Bim3ExactGeometry.Rational.ZERO) { sum, (band, faces) ->
-        val interval = source.bands[band].interval
-        val height = Bim3ExactGeometry.Rational.of(interval.topMm) -
-            Bim3ExactGeometry.Rational.of(interval.bottomMm)
+        val height = height(source.bands[band].interval)
         val twiceArea = group.arrangement.doubleArea(faces.map { group.arrangement.faces[it] })
-        sum + twiceArea * height * Bim3ExactGeometry.Rational.of(java.math.BigInteger.valueOf(3))
+        sum + twiceArea * height * THREE
     }
 
     /** Repite las comprobaciones con las coordenadas redondeadas como únicas posiciones. */
@@ -351,7 +385,12 @@ object Bim3WallSolidKernel {
                 bodies.flatMap { it.contributingWallIds }.map { it.value }.distinct().sorted(),
                 "No se pudieron comprobar los contactos entre cuerpos."
             )
-            bodies.replaceAll { it.copy(quality = Bim3DerivationQuality.INVALID, isDoubleProjectionUsable = false) }
+            bodies.replaceAll {
+                it.copy(
+                    quality = Bim3DerivationQuality.INVALID,
+                    isClosedManifold = false, isDoubleProjectionUsable = false
+                )
+            }
             return
         }
         for (i in bodies.indices) {
@@ -372,7 +411,8 @@ object Bim3WallSolidKernel {
                 if (kind == Bim3BodyContacts.Kind.VOLUME) {
                     for (index in listOf(i, j)) {
                         bodies[index] = bodies[index].copy(
-                            quality = Bim3DerivationQuality.INVALID, isDoubleProjectionUsable = false
+                            quality = Bim3DerivationQuality.INVALID,
+                            isClosedManifold = false, isDoubleProjectionUsable = false
                         )
                     }
                 }
@@ -621,28 +661,19 @@ object Bim3WallSolidKernel {
         return result
     }
 
-    /**
-     * Resume las aristas que no tienen exactamente dos usos opuestos.
-     * La información es diagnóstica: nunca repara ni fusiona topología.
-     */
+    /** Cuenta las aristas sin dos usos opuestos; diagnóstico, nunca reparación. */
     private fun nonManifoldEdgeSummary(registry: Bim3TopologyRegistry): String {
-        val uses = registry.faces().flatMap { face ->
-            face.loops.flatMap { loop -> loop.uses.map { face.kind to it } }
-        }.groupBy { it.second.edgeId }
-        fun invalid(edge: Bim3EdgeRecord): Boolean {
-            val directions = uses[edge.id].orEmpty().map { it.second.forward }
-            return directions.size != 2 || directions[0] == directions[1]
-        }
-        val invalidEdges = registry.edges().filter(::invalid)
-        val sample = invalidEdges.take(12).joinToString("; ") { edge ->
+        val uses = registry.faces()
+            .flatMap { face -> face.loops.flatMap { it.uses } }
+            .groupBy({ it.edgeId }, { it.forward })
+        val invalid = registry.edges().filter { edge ->
             val directions = uses[edge.id].orEmpty()
-            val start = registry.vertex(edge.startVertexId)?.point
-            val end = registry.vertex(edge.endVertexId)?.point
-            edge.id.value.take(12) + "[" + start + " -> " + end + "] " +
-                "vertices=" + edge.startVertexId.value.takeLast(96) + "->" + edge.endVertexId.value.takeLast(96) +
-                " edgeProvenance=" + edge.provenance.stableKey.takeLast(240) + " uses=" +
-                directions.joinToString { it.first.toString() + ":" + if (it.second.forward) "F" else "R" }
+            directions.size != 2 || directions[0] == directions[1]
         }
-        return "Aristas no manifold=" + invalidEdges.size + "; muestra=" + sample
+        val sample = invalid.take(3).joinToString("; ") { edge ->
+            "${registry.vertex(edge.startVertexId)?.point?.exactXY} -> " +
+                "${registry.vertex(edge.endVertexId)?.point?.exactXY}"
+        }
+        return "Aristas no manifold=${invalid.size}; muestra=$sample"
     }
 }

@@ -20,7 +20,12 @@ internal class Bim3PlanarWall(
 /** Caras del arreglo que ocupa una celda; referencia opaca para el kernel sólido. */
 class Bim3PlanarFaces internal constructor(
     internal val group: Bim3PlanarGroup,
-    internal val faces: Set<Int>
+    internal val faces: Set<Int>,
+    /**
+     * Doble del área de la unión de todo el grupo en la banda, calculada por
+     * recorte convexo sin usar el arreglo. Referencia de volumen independiente.
+     */
+    internal val bandUnionDoubleArea: Bim3ExactGeometry.Rational
 )
 
 /**
@@ -116,26 +121,70 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
         return BigDecimal(axis.py.negate()) * factor to BigDecimal(axis.px) * factor
     }
 
+    /** Material de un muro en una banda: su huella menos sus huecos activos, en piezas convexas. */
+    fun material(wallId: BimWallId, openings: List<String>): List<Bim3ConvexArea.Convex> =
+        Bim3ConvexArea.subtract(
+            listOf(Bim3ConvexArea.Convex(footprints.getValue(wallId))),
+            openings.map { cutout(wallId, it) }
+        )
+
+    /** Volumen en planta que ocupa un hueco a través de su anfitrión. */
+    fun cutout(wallId: BimWallId, openingId: String): Bim3ConvexArea.Convex =
+        Bim3ConvexArea.Convex(cutouts.getValue(wallId to openingId))
+
     /**
      * Comprueba, sin usar las caras del arreglo como referencia, que las celdas
-     * cubren exactamente cada muro activo: su área es la de su huella menos la
-     * de sus huecos. Cada celda es (propietarios, bucles).
+     * cubren exactamente cada muro activo y que juntas miden lo mismo que la
+     * unión de todos ellos. Cada celda es (propietarios, bucles).
+     *
+     * @return doble del área exacta de la unión.
+     * @throws IllegalStateException si falta, sobra o se repite material.
      */
     fun requireCoverage(
         cells: List<Pair<Set<BimWallId>, List<List<Int>>>>,
         activeCutouts: Map<BimWallId, List<String>>
-    ) {
+    ): Bim3ExactGeometry.Rational {
         val areas = cells.map { it.first to arrangement.doubleArea(it.second) }
-        for ((wallId, openings) in activeCutouts) {
-            val expected = openings.fold(Bim3ExactGeometry.doubleArea(footprints.getValue(wallId))) { rest, id ->
-                rest - Bim3ExactGeometry.doubleArea(cutouts.getValue(wallId to id))
-            }
+        val materials = activeCutouts.entries.sortedBy { it.key.value }
+            .map { (wallId, openings) -> wallId to material(wallId, openings) }
+        for ((wallId, pieces) in materials) {
             val covered = areas.filter { wallId in it.first }
                 .fold(Bim3ExactGeometry.Rational.ZERO) { sum, cell -> sum + cell.second }
-            check(covered == expected) {
+            check(covered == Bim3ConvexArea.doubleArea(pieces)) {
                 "Las celdas no cubren exactamente el muro ${wallId.value}."
             }
         }
+        val union = Bim3ConvexArea.unionDoubleArea(materials.flatMap { it.second })
+        check(areas.fold(Bim3ExactGeometry.Rational.ZERO) { sum, cell -> sum + cell.second } == union) {
+            "Las celdas no miden lo mismo que la unión de los muros."
+        }
+        return union
+    }
+
+    /**
+     * Primer par de muros activos sin nodo compartido cuyo material ocupa área
+     * común. Un contacto así no tiene identidad topológica que lo autorice,
+     * aunque quede oculto dentro de la unión.
+     */
+    fun unsharedPenetration(activeCutouts: Map<BimWallId, List<String>>): Pair<BimWallId, BimWallId>? {
+        val materials = activeCutouts.entries.sortedBy { it.key.value }.map { (wallId, openings) ->
+            wallsById.getValue(wallId) to material(wallId, openings)
+        }
+        val boxes = materials.map { Box.of(footprints.getValue(it.first.wallId)) }
+        for (i in materials.indices) {
+            for (j in i + 1 until materials.size) {
+                if (!boxes[i].touches(boxes[j])) continue
+                val (first, pieces) = materials[i]
+                val (second, others) = materials[j]
+                val nodes = listOf(second.startNodeId, second.endNodeId)
+                if (first.startNodeId in nodes || first.endNodeId in nodes) continue
+                val remaining = Bim3ConvexArea.subtract(pieces, others)
+                if (Bim3ConvexArea.doubleArea(remaining) != Bim3ConvexArea.doubleArea(pieces)) {
+                    return first.wallId to second.wallId
+                }
+            }
+        }
+        return null
     }
 
     /** Se calcula una sola vez, al seleccionar la primera banda. */
@@ -147,9 +196,12 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
      */
     fun owners(activeCutouts: Map<BimWallId, List<String>>): Map<Int, Set<BimWallId>> {
         val result = LinkedHashMap<Int, Set<BimWallId>>()
+        val footprintBoxes = activeCutouts.keys.associateWith { Box.of(footprints.getValue(it)) }
         for (face in arrangement.faces.indices) {
+            val box = Box.of(arrangement.faces[face].map(arrangement::exactPoint))
             val owners = activeCutouts.entries.filter { (wallId, openings) ->
-                arrangement.isInside(face, footprints.getValue(wallId)) &&
+                footprintBoxes.getValue(wallId).touches(box) &&
+                    arrangement.isInside(face, footprints.getValue(wallId)) &&
                     openings.none { arrangement.isInside(face, cutouts.getValue(wallId to it)) }
             }.map { it.key }.sortedBy { it.value }
             if (owners.isNotEmpty()) result[face] = owners.toSet()
@@ -158,24 +210,33 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
     }
 
     /** Triángulos de una cara, con posiciones exactas. */
-    fun triangles(face: Int): List<List<Bim3Point3>> {
+    fun triangles(face: Int): List<List<Bim3Point3>> = faceTriangles.getOrPut(face) {
         val corners = arrangement.faces[face].map {
             val point = arrangement.points[it]
             Bim3Point3(point.xMm, point.yMm, 0.0, arrangement.exactPoint(it))
         }
         val plane = Bim3ExactGeometry.scaled(corners).map { Bim3ExactGeometry.V2(it.x, it.y) }
-        return Bim3ExactGeometry.triangulate(plane, listOf(corners.indices.toList()))
+        Bim3ExactGeometry.triangulate(plane, listOf(corners.indices.toList()))
             .map { triangle -> triangle.map(corners::get) }
     }
 
+    private val faceTriangles = HashMap<Int, List<List<Bim3Point3>>>()
+
     /** Área XY positiva entre caras de dos arreglos independientes, sin tolerancias. */
     fun overlaps(faces: Set<Int>, other: Bim3PlanarGroup, otherFaces: Set<Int>): Boolean {
-        val others = otherFaces.flatMap(other::triangles)
+        fun box(points: List<Bim3Point3>) = Box.of(points.map { it.exactXY })
+        val others = otherFaces.flatMap(other::triangles).map { box(it) to it }
+        if (others.isEmpty()) return false
+        val bounds = Box(
+            others.minOf { it.first.minX }, others.minOf { it.first.minY },
+            others.maxOf { it.first.maxX }, others.maxOf { it.first.maxY }
+        )
         return faces.flatMap(::triangles).any { first ->
-            others.any { second ->
-                val points = Bim3ExactGeometry.scaled(first + second)
+            val own = box(first)
+            own.touches(bounds) && others.any { (otherBox, second) ->
+                own.touches(otherBox) && Bim3ExactGeometry.scaled(first + second)
                     .map { Bim3ExactGeometry.V2(it.x, it.y) }
-                Bim3ExactGeometry.hasPositiveAreaOverlap(points.take(3), points.drop(3))
+                    .let { Bim3ExactGeometry.hasPositiveAreaOverlap(it.take(3), it.drop(3)) }
             }
         }
     }

@@ -123,67 +123,136 @@ internal object Bim3ExactGeometry {
     }
 
     /**
-     * Triangula un polígono con huecos sin añadir vértices: completa el grafo de
-     * contornos con diagonales interiores que no se cruzan y toma sus caras.
+     * Triangula un polígono con huecos sin añadir vértices: une cada hueco al
+     * contorno con un puente visible y recorta orejas. Todos los predicados son
+     * exactos; una oreja nunca contiene otro vértice ni en su borde, así que no
+     * se crean uniones en T.
      *
      * [loops] contiene índices de [points]; el primero es el contorno exterior.
      * Lanza [IllegalArgumentException] si los contornos se tocan o se cruzan.
      */
     fun triangulate(points: List<V2>, loops: List<List<Int>>): List<List<Int>> {
-        val edges = loops.flatMap { loop -> loop.indices.map { loop[it] to loop[(it + 1) % loop.size] } }
-        val vertices = edges.map { it.first }
+        val vertices = loops.flatten()
         require(vertices.map { points[it] }.distinct().size == vertices.size) {
             "Los contornos de la cara repiten una posición."
         }
-        fun blocked(from: Int, to: Int, segments: List<Pair<Int, Int>>): Boolean {
-            val a = points[from]
-            val b = points[to]
-            if (vertices.any { it != from && it != to && onSegment(points[it], a, b) }) return true
-            return segments.any { (c, d) ->
-                c != from && c != to && d != from && d != to &&
-                    segmentsIntersect(a, b, points[c], points[d])
-            }
-        }
-        require(edges.none { blocked(it.first, it.second, edges) }) { "Cara poligonal inválida." }
+        requireSimpleContours(points, loops)
 
-        /** Regla par-impar en el punto medio, con todas las coordenadas duplicadas. */
-        fun midpointInside(from: Int, to: Int): Boolean {
-            val two = BigInteger.valueOf(2)
-            val middle = V2(points[from].x + points[to].x, points[from].y + points[to].y)
-            var inside = false
-            for ((c, d) in edges) {
-                val start = V2(points[c].x * two, points[c].y * two)
-                val end = V2(points[d].x * two, points[d].y * two)
-                val above = start.y > middle.y
-                if (above == (end.y > middle.y)) continue
-                if (orientation(start, end, middle) == (if (above) -1 else 1)) inside = !inside
-            }
-            return inside
+        fun turn(a: Int, b: Int, c: Int) = orientation(points[a], points[b], points[c])
+        fun counterClockwise(loop: List<Int>): Boolean {
+            var twice = BigInteger.ZERO
+            for (i in loop.indices) twice += points[loop[i]].cross(points[loop[(i + 1) % loop.size]])
+            require(twice.signum() != 0) { "Contorno de área nula." }
+            return twice.signum() > 0
         }
+        val outer = loops.first().let { if (counterClockwise(it)) it else it.reversed() }
+        val holes = loops.drop(1).map { if (counterClockwise(it)) it.reversed() else it }
 
-        val segments = edges.toMutableList()
-        val used = edges.mapTo(HashSet()) { minOf(it.first, it.second) to maxOf(it.first, it.second) }
-        for (i in vertices.indices) {
-            for (j in i + 1 until vertices.size) {
-                val from = vertices[i]
-                val to = vertices[j]
-                if ((minOf(from, to) to maxOf(from, to)) in used) continue
-                if (blocked(from, to, segments) || !midpointInside(from, to)) continue
-                segments += from to to
-            }
+        /** La dirección hacia [target] entra en el interior (a la izquierda) en la posición [at]. */
+        fun entersInterior(polygon: List<Int>, at: Int, target: Int): Boolean {
+            val previous = polygon[(at + polygon.size - 1) % polygon.size]
+            val current = polygon[at]
+            val next = polygon[(at + 1) % polygon.size]
+            val afterNext = turn(current, next, target) > 0
+            val beforePrevious = turn(previous, current, target) > 0
+            return if (turn(previous, current, next) > 0) afterNext && beforePrevious
+            else afterNext || beforePrevious
+        }
+        fun crosses(from: Int, to: Int, loop: List<Int>): Boolean = loop.indices.any {
+            val c = loop[it]
+            val d = loop[(it + 1) % loop.size]
+            c != from && c != to && d != from && d != to &&
+                segmentsIntersect(points[from], points[to], points[c], points[d])
         }
 
-        fun exact(index: Int) = Bim3ExactPoint.reduced(points[index].x, points[index].y, BigInteger.ONE)
-        val arrangement = Bim3PlanarArrangement(
-            segments.mapIndexed { index, (from, to) ->
-                Bim3SourceSegment(exact(from), exact(to), index.toString())
+        var polygon = outer
+        val pending = holes.sortedWith { a, b -> compare(points[rightmost(points, b)], points[rightmost(points, a)]) }
+            .toMutableList()
+        while (pending.isNotEmpty()) {
+            val hole = pending.removeAt(0)
+            val start = hole.indexOf(rightmost(points, hole))
+            val from = hole[start]
+            val candidates = polygon.indices.sortedBy {
+                val delta = points[polygon[it]] - points[from]
+                delta.dot(delta)
             }
-        )
-        val indexByPoint = vertices.associateBy { exact(it) }
-        val holes = loops.drop(1).map { it.toSet() }
-        return arrangement.faces
-            .map { face -> face.map { indexByPoint.getValue(arrangement.exactPoint(it)) } }
-            .filterNot { face -> face.toSet() in holes }
-            .onEach { require(it.size == 3) { "La triangulación dejó una cara sin dividir." } }
+            val at = candidates.firstOrNull { index ->
+                val to = polygon[index]
+                entersInterior(polygon, index, from) && entersInterior(hole, start, to) &&
+                    (vertices.none { it != from && it != to && onSegment(points[it], points[from], points[to]) }) &&
+                    !crosses(from, to, polygon) && !crosses(from, to, hole) &&
+                    pending.none { crosses(from, to, it) }
+            }
+            requireNotNull(at) { "Un hueco de la cara no es visible desde su contorno." }
+            val cycle = hole.subList(start, hole.size) + hole.subList(0, start)
+            polygon = polygon.subList(0, at + 1) + cycle + from + polygon.subList(at, polygon.size)
+        }
+
+        val ring = ArrayList(polygon)
+        val result = ArrayList<List<Int>>(ring.size)
+        fun isEar(at: Int): Boolean {
+            val before = (at + ring.size - 1) % ring.size
+            val after = (at + 1) % ring.size
+            val a = ring[before]
+            val b = ring[at]
+            val c = ring[after]
+            if (a == c || turn(a, b, c) <= 0) return false
+            if (ring.any { it != a && it != b && it != c &&
+                    turn(a, b, it) >= 0 && turn(b, c, it) >= 0 && turn(c, a, it) >= 0 }
+            ) return false
+            return entersInterior(ring, before, c) && entersInterior(ring, after, a) && !crosses(a, c, ring)
+        }
+        var at = 0
+        var rejected = 0
+        while (ring.size > 3) {
+            if (at >= ring.size) at = 0
+            if (isEar(at)) {
+                result += listOf(ring[(at + ring.size - 1) % ring.size], ring[at], ring[(at + 1) % ring.size])
+                ring.removeAt(at)
+                rejected = 0
+                if (at > 0) at--
+            } else {
+                at++
+                require(++rejected <= ring.size) { "La triangulación dejó una cara sin dividir." }
+            }
+        }
+        require(ring.size == 3 && turn(ring[0], ring[1], ring[2]) > 0) {
+            "La triangulación dejó una cara sin dividir."
+        }
+        result += ring.toList()
+        return result
+    }
+
+    private fun compare(a: V2, b: V2): Int = a.x.compareTo(b.x).let { if (it != 0) it else a.y.compareTo(b.y) }
+
+    private fun rightmost(points: List<V2>, loop: List<Int>): Int =
+        loop.maxWith { a, b -> compare(points[a], points[b]) }
+
+    /** Ningún vértice toca una arista ajena y no hay aristas no adyacentes que se corten. */
+    private fun requireSimpleContours(points: List<V2>, loops: List<List<Int>>) {
+        val edges = loops.flatMap { loop -> loop.indices.map { loop[it] to loop[(it + 1) % loop.size] } }
+        val low = edges.map { (a, b) -> points[a].x.min(points[b].x) }
+        val high = edges.map { (a, b) -> points[a].x.max(points[b].x) }
+        val order = edges.indices.sortedBy { low[it] }
+        for (i in order.indices) {
+            val first = order[i]
+            val (a, b) = edges[first]
+            for (j in i + 1 until order.size) {
+                val second = order[j]
+                if (low[second] > high[first]) break
+                val (c, d) = edges[second]
+                val touching = when {
+                    a == c || a == d || b == c || b == d -> {
+                        val shared = if (a == c || a == d) a else b
+                        val own = if (shared == a) b else a
+                        val other = if (shared == c) d else c
+                        onSegment(points[own], points[shared], points[other]) ||
+                            onSegment(points[other], points[shared], points[own])
+                    }
+                    else -> segmentsIntersect(points[a], points[b], points[c], points[d])
+                }
+                require(!touching) { "Cara poligonal inválida." }
+            }
+        }
     }
 }

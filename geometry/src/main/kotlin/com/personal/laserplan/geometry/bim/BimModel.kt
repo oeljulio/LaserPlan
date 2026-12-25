@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.jts.BimJtsWallAxis
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import java.util.Collections
 import java.util.UUID
+import java.math.BigDecimal
 import kotlin.math.hypot
 
 /** Identificador estable del documento BIM; no depende de la ruta del fichero. */
@@ -432,6 +433,18 @@ class BimDocument internal constructor(
 
 /** Validador estructural y semántico del documento; no corrige ni normaliza datos. */
 object BimDocumentValidator {
+    /** Suma de los valores decimales almacenados, sin error de redondeo binario. */
+    private fun exactSum(first: Double, second: Double): BigDecimal =
+        BigDecimal.valueOf(first) + BigDecimal.valueOf(second)
+
+    private fun verticallyDisjoint(first: BimOpening, second: BimOpening): Boolean {
+        val a = (first.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: return false
+        val b = (second.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: return false
+        if (listOf(a, b, first.heightMm, second.heightMm).any { !it.isFinite() }) return false
+        return exactSum(a, first.heightMm) <= BigDecimal.valueOf(b) ||
+            exactSum(b, second.heightMm) <= BigDecimal.valueOf(a)
+    }
+
     /** Valida referencias, dominios y relaciones sin reparar ni normalizar el documento. */
     fun validate(document: BimDocument): List<BimDiagnostic> {
         val out = ArrayList<BimDiagnostic>()
@@ -599,7 +612,9 @@ object BimDocumentValidator {
                 is BimSillHeight.Defined -> {
                     if (!sill.valueMm.isFinite() || sill.valueMm < 0.0) {
                         error("OPENING_SILL_INVALID", "El alféizar debe ser finito y no negativo.", opening.id.value)
-                    } else if (sill.valueMm + height > wall.heightMm) {
+                    } else if (!height.isFinite() ||
+                        exactSum(sill.valueMm, height) > BigDecimal.valueOf(wall.heightMm)
+                    ) {
                         error("OPENING_TOP_OUTSIDE_HOST", "La coronación del hueco excede la altura local del muro.", opening.id.value, wall.id.value)
                     }
                     if (opening.type != BimOpeningType.WINDOW && sill.valueMm != 0.0) {
@@ -615,11 +630,16 @@ object BimDocumentValidator {
             val ordered = hostOpenings
                 .filter { it.offsetFromStartMm.isFinite() && it.widthMm.isFinite() && it.widthMm > 0.0 }
                 .sortedBy { it.offsetFromStartMm }
-            for (index in 1 until ordered.size) {
-                val previous = ordered[index - 1]
-                val current = ordered[index]
-                if (previous.offsetFromStartMm + previous.widthMm > current.offsetFromStartMm) {
-                    error("OPENINGS_OVERLAP", "Dos huecos se solapan sobre el mismo muro anfitrión.", previous.id.value, current.id.value, hostWallId.value)
+            // Contrato BIM-3 §5: rectángulos locales offset×alféizar. Solo el área
+            // positiva es solape; sin alféizar no puede demostrarse la separación.
+            for (index in ordered.indices) {
+                val first = ordered[index]
+                val end = exactSum(first.offsetFromStartMm, first.widthMm)
+                for (next in index + 1 until ordered.size) {
+                    val second = ordered[next]
+                    if (end <= BigDecimal.valueOf(second.offsetFromStartMm)) break
+                    if (verticallyDisjoint(first, second)) continue
+                    error("OPENINGS_OVERLAP", "Dos huecos se solapan sobre el mismo muro anfitrión.", first.id.value, second.id.value, hostWallId.value)
                 }
             }
         }

@@ -338,7 +338,7 @@ class Bim3WallKernelTest {
         val lowerBand = result.bands.first { it.interval == Bim3ZBand(0.0, 2_100.0) }
 
         assertTrue(result.diagnostics.any {
-            it.code == "OPENING_OCCLUDED" && otherWall.id.value in it.elementIds
+            it.code == "OPENING_PARTIALLY_OCCLUDED" && otherWall.id.value in it.elementIds
         })
         assertTrue(lowerBand.cells.any { otherWall.id in it.contributingWallIds })
         assertFalse(result.isValidForQuantities)

@@ -4,11 +4,13 @@ import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallId
-import com.personal.laserplan.geometry.bim.Bim3ProvenancePredicates
 import com.personal.laserplan.geometry.bim.Bim3PlanarFaces
 import com.personal.laserplan.geometry.bim.Bim3PlanarGroup
+import com.personal.laserplan.geometry.bim.Bim3ExactPoint
+import com.personal.laserplan.geometry.bim.Bim3ExactGeometry
 import org.locationtech.jts.algorithm.RobustLineIntersector
 import org.locationtech.jts.algorithm.distance.DiscreteHausdorffDistance
+import kotlin.math.abs
 import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryFactory
@@ -18,32 +20,20 @@ import org.locationtech.jts.operation.overlayng.OverlayNG
 import org.locationtech.jts.operation.overlayng.OverlayNGRobust
 import org.locationtech.jts.operation.valid.IsValidOp
 import java.util.Collections
-import kotlin.math.abs
 
 /** Perfil 2D de muro que entra en el adaptador; no contiene ni expone tipos JTS. */
 internal data class BimJtsWallProfile(
     val wallId: BimWallId,
     val outline: List<BimPoint2>,
     val cutouts: List<List<BimPoint2>> = emptyList(),
-    /** Solicita atribución semántica estricta para el kernel BIM-3; proyecciones 2D no la consumen. */
-    val trackProvenance: Boolean = false,
-    /** Identidades de nodos del eje; coordenadas coincidentes no sustituyen esta relación. */
-    val sourceNodeIds: List<String> = emptyList(),
     /**
-     * Identidad semántica de cada recorte (ID del hueco), alineada con [cutouts].
+     * Identidad semántica de cada recorte (ID del hueco) para el arreglo exacto.
      * La posición en la lista cambia entre bandas Z y no puede servir de identidad.
      */
     val cutoutKeys: List<String> = emptyList(),
     /** Arreglo exacto común del grupo; si existe, la partición no usa overlay JTS. */
     val planarGroup: Bim3PlanarGroup? = null
-) {
-    init {
-        require(!trackProvenance || (cutoutKeys.size == cutouts.size &&
-            cutoutKeys.distinct().size == cutoutKeys.size)) {
-            "Cada recorte con procedencia necesita una identidad propia."
-        }
-    }
-}
+)
 
 /** Eje topológico de muro y su intervalo vertical para validar encuentros. */
 internal data class BimJtsWallAxis(
@@ -73,11 +63,16 @@ internal data class BimJtsRegion(
     /** Nodos BIM fuente que autorizan compartir una frontera entre features coincidentes. */
     val featureSourceNodeIds: Map<String, List<String>> = emptyMap(),
     /** Caras del arreglo exacto que forman la región, cuando procede de él. */
-    val planarFaces: Bim3PlanarFaces? = null
+    val planarFaces: Bim3PlanarFaces? = null,
+    /** Los anillos Double siguen siendo un polígono simple tras el redondeo. */
+    val isDoubleProjectionUsable: Boolean = true
 )
 
 /** Fallo acotado de una operación geométrica JTS; no representa errores de programación o entrada. */
-internal class Bim3OverlayFailure(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+internal open class Bim3OverlayFailure(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+
+/** Muros que se tocan sin identidad compartida: la unión no está permitida, no es un fallo de cálculo. */
+internal class Bim3ContactFailure(message: String) : Bim3OverlayFailure(message)
 
 /** Operaciones planas que consume el kernel; permite probar fallos deterministas sin estado global. */
 internal interface Bim3PlanarOverlayOperations {
@@ -86,11 +81,6 @@ internal interface Bim3PlanarOverlayOperations {
     fun hasPositiveAreaOverlap(first: Bim3PlanarFaces, second: Bim3PlanarFaces): Boolean
     /** Las fronteras de dos celdas disjuntas de un mismo grupo comparten longitud positiva. */
     fun hasPositiveLengthBoundaryIntersection(first: Bim3PlanarFaces, second: Bim3PlanarFaces): Boolean
-    fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean
-    fun unionRegions(regions: List<BimJtsRegion>): List<BimJtsRegion>
-    fun differenceRegions(first: List<BimJtsRegion>, second: List<BimJtsRegion>): List<BimJtsRegion>
-    fun symmetricDifferenceRegions(first: List<BimJtsRegion>, second: List<BimJtsRegion>): List<BimJtsRegion>
-    fun nodeRing(ring: List<BimPoint2>, splitPoints: List<BimPoint2>): List<BimPoint2>
 }
 
 /**
@@ -186,21 +176,11 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 val holes = (0 until normalized.numInteriorRing).map { index ->
                     ring(normalized.getInteriorRingN(index).coordinates)
                 }
-                val sourceSegments = if (ordered.all { it.trackProvenance }) {
-                    profileSourceSegments(ordered)
-                } else {
-                    emptyList()
-                }
                 val region = BimJtsRegion(
                     outerRing = immutableList(outer),
                     holes = immutableList(holes.map(::immutableList)),
                     contributingWallIds = immutableList(cell.owners.sortedBy { it.value }),
-                    areaMm2 = normalized.area,
-                    outerSegmentFeatureKeys = if (sourceSegments.isEmpty()) emptyList()
-                        else segmentFeatureKeys(outer, sourceSegments),
-                    holeSegmentFeatureKeys = if (sourceSegments.isEmpty()) emptyList()
-                        else holes.map { segmentFeatureKeys(it, sourceSegments) },
-                    featureSourceNodeIds = sourceSegments.associate { it.featureKey to it.sourceNodeIds }
+                    areaMm2 = normalized.area
                 )
                 OrderedRegion(normalized.toText(), region)
             }
@@ -222,13 +202,18 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         }
         val arrangement = group.arrangement
         val active = profiles.associate { it.wallId to it.cutoutKeys }
+        group.unsharedPenetration(active)?.let { (first, second) ->
+            throw Bim3ContactFailure(
+                "Los muros ${first.value} y ${second.value} ocupan material común sin compartir nodo."
+            )
+        }
         val owned = group.owners(active)
         val cells = owned.entries.groupBy({ entry -> entry.value.map { it.value }.sorted() }, { it.key })
             .entries.sortedBy { it.key.joinToString("\u0000") }
             .flatMap { (_, faces) ->
                 arrangement.polygons(faces.toSet()).map { owned.getValue(faces.first()) to it }
             }
-        group.requireCoverage(
+        val bandUnion = group.requireCoverage(
             cells.map { (owners, polygon) -> owners to polygon.holes + listOf(polygon.outer) }, active
         )
         cells.map { (owners, polygon) ->
@@ -238,7 +223,7 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                     .filter { group.isActive(it, active.keys) }
                 if (features.isEmpty() || !group.explicitlyConnected(features)) {
                     val from = arrangement.points[loop[index]]
-                    throw Bim3OverlayFailure(
+                    throw Bim3ContactFailure(
                         "Una arista tiene procedencia ausente o ambigua en " +
                             "(${from.xMm},${from.yMm}): features=$features."
                     )
@@ -258,13 +243,32 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
                 holeSegmentFeatureKeys = holeKeys,
                 featureSourceNodeIds = (outerKeys + holeKeys.flatten()).flatten().distinct()
                     .associateWith { group.nodeIds(it) },
-                planarFaces = Bim3PlanarFaces(group, polygon.faces)
+                planarFaces = Bim3PlanarFaces(group, polygon.faces, bandUnion),
+                isDoubleProjectionUsable = isSimpleAfterRounding(listOf(outer) + holes)
             )
         }
     } catch (failure: IllegalArgumentException) {
         throw Bim3OverlayFailure("No se pudo construir el arreglo planar exacto: ${failure.message}", failure)
     } catch (failure: IllegalStateException) {
         throw Bim3OverlayFailure("No se pudo construir el arreglo planar exacto: ${failure.message}", failure)
+    }
+
+    private fun isSimpleAfterRounding(rings: List<List<BimPoint2>>): Boolean = try {
+        val points = rings.flatten().map {
+            Bim3ExactPoint.of(java.math.BigDecimal.valueOf(it.xMm), java.math.BigDecimal.valueOf(it.yMm))
+        }
+        val corners = points.map {
+            val rounded = it.rounded()
+            com.personal.laserplan.geometry.bim.Bim3Point3(rounded.xMm, rounded.yMm, 0.0, it)
+        }
+        var next = 0
+        Bim3ExactGeometry.triangulate(
+            Bim3ExactGeometry.scaled(corners).map { Bim3ExactGeometry.V2(it.x, it.y) },
+            rings.map { ring -> ring.map { next++ } }
+        )
+        true
+    } catch (failure: IllegalArgumentException) {
+        false
     }
 
     /**
@@ -340,193 +344,6 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         return first.group.arrangement.shareEdge(first.faces, second.faces)
     }
 
-    /** Comprueba área positiva contra el perfil efectivo del muro, incluidos sus propios huecos. */
-    override fun hasPositiveAreaIntersection(first: List<BimPoint2>, second: BimJtsWallProfile): Boolean {
-        val intersection = overlay(polygon(first), profileGeometry(second), OverlayNG.INTERSECTION)
-        validateOverlayResult(intersection)
-        return intersection.area > 0.0
-    }
-
-    /** Unión XY de regiones ya particionadas; conserva los anillos interiores. */
-    override fun unionRegions(regions: List<BimJtsRegion>): List<BimJtsRegion> {
-        if (regions.isEmpty()) return emptyList()
-        val geometries = regions.map(::regionGeometry)
-        val union = robustUnion(geometries)
-        validateOverlayResult(union)
-        return toRegions(union, regions.flatMap { it.contributingWallIds }.distinct(), regionSourceSegments(regions))
-    }
-
-    /** Diferencia regularizada A\\B entre dos conjuntos de regiones XY. */
-    override fun differenceRegions(
-        first: List<BimJtsRegion>,
-        second: List<BimJtsRegion>
-    ): List<BimJtsRegion> {
-        if (first.isEmpty()) return emptyList()
-        if (second.isEmpty()) return unionRegions(first)
-        val result = overlay(unionGeometry(first), unionGeometry(second), OverlayNG.DIFFERENCE)
-        validateOverlayResult(result)
-        return toRegions(result, first.flatMap { it.contributingWallIds }.distinct(), regionSourceSegments(first + second))
-    }
-
-    /** Diferencia simétrica XY, usada para superficies expuestas entre bandas. */
-    override fun symmetricDifferenceRegions(
-        first: List<BimJtsRegion>,
-        second: List<BimJtsRegion>
-    ): List<BimJtsRegion> {
-        if (first.isEmpty()) return unionRegions(second)
-        if (second.isEmpty()) return unionRegions(first)
-        val result = overlay(unionGeometry(first), unionGeometry(second), OverlayNG.SYMDIFFERENCE)
-        validateOverlayResult(result)
-        return toRegions(result, (first + second).flatMap { it.contributingWallIds }.distinct(), regionSourceSegments(first + second))
-    }
-
-    /** Inserta vértices de interfaz que pertenecen a cada segmento del anillo según la procedencia ULP. */
-    override fun nodeRing(ring: List<BimPoint2>, splitPoints: List<BimPoint2>): List<BimPoint2> {
-        if (ring.size < 3 || splitPoints.isEmpty()) return ring.toList()
-        val candidates = splitPoints.distinct()
-        val result = ArrayList<BimPoint2>()
-        for (index in ring.indices) {
-            val start = ring[index]
-            val end = ring[(index + 1) % ring.size]
-            result += start
-            val dx = end.xMm - start.xMm
-            val dy = end.yMm - start.yMm
-            val denominator = dx * dx + dy * dy
-            if (denominator == 0.0) continue
-            val onSegment = ArrayList<Pair<Double, BimPoint2>>()
-            for (candidate in candidates) {
-                if (candidate == start || candidate == end) continue
-                if (Bim3ProvenancePredicates.pointOnSourceSegment(
-                        candidate.xMm, candidate.yMm,
-                        start.xMm, start.yMm, end.xMm, end.yMm
-                    )
-                ) {
-                    val t = ((candidate.xMm - start.xMm) * dx +
-                        (candidate.yMm - start.yMm) * dy) / denominator
-                    if (t > 0.0 && t < 1.0) onSegment += t to candidate
-                }
-            }
-            result += onSegment.sortedBy { it.first }.map { it.second }
-        }
-        return result.distinctConsecutive()
-    }
-
-    private data class SourceSegment(
-        val start: BimPoint2,
-        val end: BimPoint2,
-        val featureKey: String,
-        val sourceNodeIds: List<String>
-    )
-
-    private fun profileSourceSegments(profiles: List<BimJtsWallProfile>): List<SourceSegment> =
-        profiles.flatMap { profile ->
-            fun segments(points: List<BimPoint2>, ringKey: String) =
-                points.indices.map { index ->
-                    SourceSegment(
-                        points[index], points[(index + 1) % points.size],
-                        "${profile.wallId.value.length}:${profile.wallId.value}:$ringKey:$index",
-                        profile.sourceNodeIds.distinct().sorted()
-                    )
-                }
-            segments(profile.outline, "outline") +
-                profile.cutouts.flatMapIndexed { index, ring ->
-                    val key = profile.cutoutKeys[index]
-                    segments(ring, "cutout:${key.length}:$key")
-                }
-        }
-
-    private fun regionSourceSegments(regions: List<BimJtsRegion>): List<SourceSegment> =
-        regions.flatMap { region ->
-            fun segments(points: List<BimPoint2>, keys: List<List<String>>) : List<SourceSegment> {
-                require(keys.size == points.size && keys.all { it.isNotEmpty() }) {
-                    "Una región sin procedencia de segmentos no puede alimentar otra operación topológica."
-                }
-                return points.indices.flatMap { index ->
-                    val start = points[index]
-                    val end = points[(index + 1) % points.size]
-                    keys[index].map { key ->
-                        SourceSegment(start, end, key, region.featureSourceNodeIds[key].orEmpty())
-                    }
-                }
-            }
-            segments(region.outerRing, region.outerSegmentFeatureKeys) +
-                region.holes.flatMapIndexed { index, ring ->
-                    segments(ring, region.holeSegmentFeatureKeys.getOrNull(index).orEmpty())
-                }
-        }
-
-    /** Atribuye puntos del overlay usando solo su cota de redondeo ULP, sin soldar topologia. */
-    private fun liesOnSegment(point: BimPoint2, segment: SourceSegment): Boolean =
-        Bim3ProvenancePredicates.pointOnSourceSegment(
-            point.xMm, point.yMm,
-            segment.start.xMm, segment.start.yMm,
-            segment.end.xMm, segment.end.yMm
-        )
-
-    /** Atribuye cada segmento de salida a features fuente; nunca inventa identidad por coordenadas. */
-    private fun segmentFeatureKeys(
-        ring: List<BimPoint2>,
-        sourceSegments: List<SourceSegment>
-    ): List<List<String>> = ring.indices.map { index ->
-        val start = ring[index]
-        val end = ring[(index + 1) % ring.size]
-        val matchingSegments = sourceSegments.filter { source ->
-            liesOnSegment(start, source) && liesOnSegment(end, source)
-        }.distinctBy { it.featureKey }
-        val matches = matchingSegments.map { it.featureKey }.distinct().sorted()
-        val explicitlyConnected = matchingSegments.map { it.sourceNodeIds.toSet() }
-            .reduceOrNull { common, nodes -> common intersect nodes }.orEmpty().isNotEmpty()
-        if (matches.isEmpty() || (matches.size > 1 && !explicitlyConnected)) {
-            throw Bim3OverlayFailure(
-                "Un segmento del overlay tiene procedencia ausente o ambigua: " +
-                    "inicio=(${start.xMm},${start.yMm}), fin=(${end.xMm},${end.yMm}), " +
-                    "features=${matchingSegments.joinToString { "${it.featureKey} nodes=${it.sourceNodeIds}" }}."
-            )
-        }
-        immutableList(matches)
-    }
-
-    private fun unionGeometry(regions: List<BimJtsRegion>): Geometry {
-        if (regions.isEmpty()) return factory.createPolygon()
-        val result = robustUnion(regions.map(::regionGeometry))
-        validateOverlayResult(result)
-        return result
-    }
-
-    private fun regionGeometry(region: BimJtsRegion): Geometry =
-        polygon(region.outerRing, region.holes)
-
-    private fun toRegions(
-        geometry: Geometry,
-        owners: List<BimWallId>,
-        sourceSegments: List<SourceSegment>
-    ): List<BimJtsRegion> =
-        polygons(geometry).map { source ->
-            val normalized = source.copy() as Polygon
-            normalized.normalize()
-            val outer = ring(normalized.exteriorRing.coordinates)
-            val holes = (0 until normalized.numInteriorRing).map { index ->
-                ring(normalized.getInteriorRingN(index).coordinates)
-            }
-            BimJtsRegion(
-                outerRing = immutableList(outer),
-                holes = immutableList(holes.map(::immutableList)),
-                contributingWallIds = immutableList(owners.sortedBy { it.value }),
-                areaMm2 = normalized.area,
-                outerSegmentFeatureKeys = segmentFeatureKeys(outer, sourceSegments),
-                holeSegmentFeatureKeys = holes.map { segmentFeatureKeys(it, sourceSegments) },
-                featureSourceNodeIds = sourceSegments.associate { it.featureKey to it.sourceNodeIds }
-            )
-        }.sortedBy { it.outerRing.joinToString(";") { point -> "${point.xMm},${point.yMm}" } }
-
-    private fun List<BimPoint2>.distinctConsecutive(): List<BimPoint2> {
-        if (isEmpty()) return this
-        val result = ArrayList<BimPoint2>()
-        for (point in this) if (result.lastOrNull() != point) result += point
-        if (result.size > 1 && result.first() == result.last()) result.removeAt(result.lastIndex)
-        return result
-    }
-
     /** Resta los recortes locales de un único anfitrión antes de particionar propietarios. */
     private fun profileGeometry(profile: BimJtsWallProfile): Geometry {
         var result: Geometry = polygon(profile.outline)
@@ -538,18 +355,14 @@ internal object BimPlanarOverlayAdapter : Bim3PlanarOverlayOperations {
         return result
     }
 
-    private fun polygon(points: List<BimPoint2>): Polygon = polygon(points, emptyList())
-
-    private fun polygon(outer: List<BimPoint2>, holes: List<List<BimPoint2>>): Polygon {
+    private fun polygon(points: List<BimPoint2>): Polygon {
         fun linearRing(points: List<BimPoint2>): org.locationtech.jts.geom.LinearRing {
             if (points.size < 3) throw IllegalArgumentException("Un anillo necesita al menos tres puntos.")
             val coordinates = points.map { Coordinate(it.xMm, it.yMm) }.toMutableList()
             coordinates += Coordinate(coordinates.first())
             return factory.createLinearRing(coordinates.toTypedArray())
         }
-        val shell = linearRing(outer)
-        val interiors = holes.map(::linearRing).toTypedArray()
-        val result = factory.createPolygon(shell, interiors)
+        val result = factory.createPolygon(linearRing(points))
         validatePolygonal(result)
         return result
     }
