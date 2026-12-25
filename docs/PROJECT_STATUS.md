@@ -10,6 +10,9 @@
   función), materiales propios y propiedades físicas (APK 3). CI SUCCESS sobre
   `79ad107a58480626c633369714fabfd2d87c0482` (ejecución #386 `51852817521`,
   artefacto `LaserPlan-debug` ID `17874118211`). **Pendiente: prueba física.**
+  Después: el tipo elegido (al dibujar o desde un muro) se mantiene, por
+  proyecto, hasta cambiarlo a mano; CI SUCCESS sobre
+  `6310ff3081239a8507fdee84cb4482bea64668d8` (#387, artefacto `17876483321`).
 - **Etapa 2, APK 1: tipos de muro (rama `bim/etapa-2-tipos-de-muro`).** Crear, duplicar, asignar, editar y borrar tipos (nombre, función y
   grosor); cambiar un tipo cambia sus muros. Un muro sin tipo es genérico, con
   grosor libre, así que los planos anteriores no se reescriben; el formato v4
