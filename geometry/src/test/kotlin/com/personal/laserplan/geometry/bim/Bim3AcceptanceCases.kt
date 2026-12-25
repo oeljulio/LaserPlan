@@ -1133,7 +1133,7 @@ internal object Bim3AcceptanceCases {
         "T-035" to (CONNECTION_TEST to "multiHostIntersectionRejectsPartialSelectionAtomically"),
         "T-036" to (
             "geometry/src/test/kotlin/com/personal/laserplan/geometry/bim/BimPlanProjectorTest.kt" to
-                "disconnectedOverlappingGroupsAreRejectedByPlanProjection"
+                "topologicallySeparateWallsAtDisjointHeightsRemainSeparateInPlan"
             )
     )
 }
