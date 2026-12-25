@@ -364,11 +364,14 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                         addModelRing(this, camera, region.outerRing, width, height)
                         region.holes.forEach { addModelRing(this, camera, it, width, height) }
                     }
-                    drawPath(path, Color(0xFFB8C6D9))
                     val selected = state.selectedWallId?.let { it in region.contributingWallIds } == true
-                    if (selected) {
-                        drawPath(path, primaryColor, style = Stroke(width = 3f))
-                    }
+                    // Las regiones se dividen por procedencia de contribuyentes.
+                    // Trazar su perímetro al seleccionar dibujaba esas fronteras
+                    // internas como si fueran juntas constructivas.
+                    drawPath(
+                        path,
+                        if (selected) primaryColor.copy(alpha = 0.24f) else Color(0xFFB8C6D9)
+                    )
                 }
 
                 projection?.spaces?.forEach { space ->
