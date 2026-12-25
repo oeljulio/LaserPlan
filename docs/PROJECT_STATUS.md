@@ -7,7 +7,8 @@
   mira quedan guardados. Por cara, una esquina ajusta el extremo libre del muro
   existente hasta el cruce de ejes y una T lo divide. El plano sigue guardando el
   eje: cambiar después el grosor mueve las dos caras (Revit conserva la línea
-  elegida; queda para los tipos de muro). **Pendiente: CI y prueba física.**
+  elegida; queda para los tipos de muro). CI SUCCESS sobre `0511491` (#380).
+  **Pendiente: prueba física.**
 - **Precisión táctil (misma rama `bim/etapa-1-manejo`).** Capturas nuevas de
   esquina de muro, cara, sobre el eje y alineado, seleccionables en «Ajustes»,
   con marca propia y nombre. Al dibujar: lupa, mira por encima del dedo
