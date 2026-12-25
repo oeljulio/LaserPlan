@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
@@ -240,6 +241,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.fillMaxSize()
+                    // El plano nunca se pinta sobre los controles.
+                    .clipToBounds()
                     .onSizeChanged { canvasSize = it }
                     .testTag("bim-plan-canvas")
                     .pointerInput(state.activeTool, state.document.revision, state.activeLevelId) {

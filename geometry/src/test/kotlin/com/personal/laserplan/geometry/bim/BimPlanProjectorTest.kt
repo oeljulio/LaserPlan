@@ -185,12 +185,9 @@ class BimPlanProjectorTest {
         ))
         val projection = successfulProjection(document)
         val expectedOverlap = 22_500.0 / sin(Math.PI / 4.0)
+        // El par continuo sigue entero y el otro termina en sus caras.
         assertEquals(600_000.0 - expectedOverlap, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
-        assertEquals(
-            expectedOverlap,
-            projection.wallRegions.filter { it.contributingWallIds.size == 2 }.sumOf { it.areaMm2 },
-            1e-4
-        )
+        assertTrue(projection.wallRegions.all { it.contributingWallIds.size == 1 })
     }
 
     @Test
@@ -205,14 +202,24 @@ class BimPlanProjectorTest {
             Axis(0.0, 0.0, 500.0, -diagonalY)
         ))
         val projection = successfulProjection(document)
-        val tripleArea = projection.wallRegions
-            .filter { it.contributingWallIds.size == 3 }
-            .sumOf { it.areaMm2 }
-        val expectedTripleArea = 2.0 * sqrt(3.0) * 2_500.0
+        val tripleArea = 2.0 * sqrt(3.0) * 2_500.0
         val pairArea = 10_000.0 / sin(Math.PI / 3.0)
-        val expectedUnion = 600_000.0 - 3.0 * pairArea + expectedTripleArea
-        assertEquals(expectedTripleArea, tripleArea, 1e-4)
+        val expectedUnion = 600_000.0 - 3.0 * pairArea + tripleArea
         assertEquals(expectedUnion, projection.wallRegions.sumOf { it.areaMm2 }, 1e-3)
+        assertTrue(projection.wallRegions.all { it.contributingWallIds.size == 1 })
+    }
+
+    @Test
+    fun oblicuoEnTeTerminaEnLaCaraDelMuroContinuo() {
+        val projection = successfulProjection(documentForAxes(listOf(
+            Axis(-1_000.0, 0.0, 0.0, 0.0, 150.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0, 150.0),
+            Axis(0.0, 0.0, 1_000.0, 1_000.0, 150.0)
+        )))
+        assertTrue(projection.wallRegions.all { it.contributingWallIds.size == 1 })
+        // Muro continuo más el brazo desde su cara (y = 75) hasta el testero.
+        val stem = 150.0 * (1_000.0 * sqrt(2.0) - 75.0 * sqrt(2.0))
+        assertEquals(300_000.0 + stem, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
     }
 
     @Test
@@ -232,14 +239,8 @@ class BimPlanProjectorTest {
         assertEquals(Bim3DerivationQuality.VALID, kernel.quality, kernel.diagnostics.toString())
         assertEquals(1, kernel.groupQualities.size)
         assertEquals(3, projection.wallRegions.flatMap { it.contributingWallIds }.distinct().size)
-        // Extremos perpendiculares en una Y: los tres perfiles solo coinciden en el nodo
-        // (área nula); el solape de área positiva es siempre entre dos muros.
-        assertTrue(projection.wallRegions.none { it.contributingWallIds.size == 3 })
-        assertEquals(
-            3,
-            projection.wallRegions.filter { it.contributingWallIds.size == 2 }
-                .map { it.contributingWallIds.toSet() }.distinct().size
-        )
+        // Cada brazo se corta por la línea del nodo al encuentro de sus caras.
+        assertTrue(projection.wallRegions.all { it.contributingWallIds.size == 1 })
         assertEquals(kernelArea, projectedArea, 1e-4)
         assertEquals(
             projection.wallRegions.map { it.areaMm2 }.sorted(),

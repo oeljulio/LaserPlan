@@ -1,24 +1,36 @@
 package com.personal.laserplan.geometry.bim
 
+import java.math.BigDecimal
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
 
 /**
- * Inglete de las esquinas: en un nodo con exactamente dos muros no colineales,
- * ambos terminan en la diagonal que une el corte de sus caras exteriores con el
- * de las interiores (mm, coordenadas del modelo, intersecciones exactas). La
- * diagonal pasa por el nodo y los dos muros no se solapan. Ejes, IDs y huecos no
- * cambian; los nodos con tres o más muros conservan el testero perpendicular.
+ * Uniones de muros en un nodo, sin solape entre sus huellas (mm, coordenadas del
+ * modelo, intersecciones exactas). Ejes, IDs y huecos no cambian.
  *
- * El nodo completo conserva el testero perpendicular si los muros no tienen la
- * misma extensión vertical, forman menos de 30 o más de 175 grados, el inglete se aleja más
- * de [MITER_LIMIT] veces el mayor espesor, consume media longitud de un muro o
- * recortaría la jamba de un hueco.
+ * - Dos muros: inglete; ambos terminan en la diagonal que une el corte de sus
+ *   caras exteriores con el de las interiores.
+ * - Tres o más: si hay dos muros colineales del mismo espesor, continúan enteros
+ *   (el par más grueso) y los demás terminan en su cara. Los muros contiguos de
+ *   un mismo lado, o todos si no hay par, se separan por la línea que va del
+ *   nodo al corte de sus caras. Solo se recorta: el hueco exterior que quede
+ *   cuando todos salen hacia un mismo lado no se rellena.
+ *
+ * El nodo completo conserva los testeros perpendiculares si los muros no tienen
+ * la misma extensión vertical, forman menos de 30 grados (o, con dos muros, más
+ * de 175), el corte consume media longitud de un muro o recortaría la jamba de
+ * un hueco, o, en inglete, se aleja más de [MITER_LIMIT] veces el mayor espesor.
  */
 internal object Bim3WallJoins {
     private const val MITER_LIMIT = 2.0
     /** Cosenos entre brazos admitidos: entre 30 y 175 grados. */
     private const val MAX_COSINE = 0.8660254037844387
     private const val MIN_COSINE = -0.9961946980917455
+    private const val MAX_GAP = 175.0 * PI / 180.0
+    /** Dos brazos opuestos se consideran el mismo muro continuo. */
+    private const val STRAIGHT_COSINE = -0.999999999
 
     /**
      * Extremo de un muro visto desde su nodo. [footprint] está en orden inicio
@@ -31,7 +43,7 @@ internal object Bim3WallJoins {
     ) {
         val nodeId = if (atStart) wall.startNodeId else wall.endNodeId
         val node = if (atStart) wall.start else wall.end
-        private val opposite = if (atStart) wall.end else wall.start
+        val opposite = if (atStart) wall.end else wall.start
         val length = node.distanceTo(opposite)
         val ux = (opposite.xMm - node.xMm) / length
         val uy = (opposite.yMm - node.yMm) / length
@@ -41,9 +53,12 @@ internal object Bim3WallJoins {
         val right = if (atStart) 0 else 2
         val rightFar = if (atStart) 1 else 3
 
+        /** Distancia firmada desde el nodo a lo largo del muro. */
+        fun along(point: BimPoint2): Double = (point.xMm - node.xMm) * ux + (point.yMm - node.yMm) * uy
+
         /** El punto queda dentro del margen que este extremo puede moverse. */
         fun admits(point: BimPoint2): Boolean {
-            val along = (point.xMm - node.xMm) * ux + (point.yMm - node.yMm) * uy
+            val along = along(point)
             if (kotlin.math.abs(along) >= length / 2.0) return false
             return wall.openingExtents.all { (from, to) ->
                 along <= 0.0 || (if (atStart) from >= along else length - to >= along)
@@ -78,6 +93,105 @@ internal object Bim3WallJoins {
             a.footprint[a.right] = second
             b.footprint[b.left] = second
         }
+    }
+
+    /** Lado de una huella: vértice y anillo de la arista que empieza en él. */
+    class Corner(val point: Bim3ExactPoint, val ring: Int)
+
+    private class Cut(
+        val arm: Arm, val from: Bim3ExactPoint, val to: Bim3ExactPoint, val keep: Int
+    )
+
+    /** Recorta las huellas de los nodos con tres o más muros. */
+    fun trim(arms: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+        arms.groupBy { it.nodeId }.values.forEach { incident ->
+            if (incident.size < 3) return@forEach
+            cuts(incident)?.forEach { cut ->
+                val id = cut.arm.wall.wallId
+                polygons[id] = clip(polygons.getValue(id), cut, if (cut.arm.atStart) 3 else 1)
+            }
+        }
+    }
+
+    /** Cortes del nodo, o nulo si debe conservar los testeros perpendiculares. */
+    private fun cuts(incident: List<Arm>): List<Cut>? {
+        val sorted = incident.sortedBy { it.wall.wallId.value }
+        val first = sorted.first().wall
+        if (sorted.any { it.wall.bottomMm != first.bottomMm || it.wall.topMm != first.topMm }) return null
+
+        val through = sorted.flatMapIndexed { i, a ->
+            sorted.drop(i + 1).filter { b ->
+                a.wall.thicknessMm == b.wall.thicknessMm && cosine(a, b) <= STRAIGHT_COSINE
+            }.map { a to it }
+        }.maxByOrNull { it.first.wall.thicknessMm }
+        val result = ArrayList<Cut>()
+        val others = sorted.filter { it !== through?.first && it !== through?.second }
+
+        if (through != null) {
+            val main = through.first
+            for (stem in others) {
+                if (cosine(main, stem) !in -MAX_COSINE..MAX_COSINE) return null
+                val onLeft = main.ux * stem.uy - main.uy * stem.ux > 0
+                val from = main.footprint[if (onLeft) main.left else main.right]
+                val to = main.footprint[if (onLeft) main.leftFar else main.rightFar]
+                val fits = listOf(
+                    intersection(from, to, stem.footprint[stem.left], stem.footprint[stem.leftFar]),
+                    intersection(from, to, stem.footprint[stem.right], stem.footprint[stem.rightFar])
+                ).all { stem.admits(it.rounded()) }
+                if (!fits) return null
+                result += Cut(stem, from, to, side(from, to, stem.opposite))
+            }
+        }
+
+        // Muros contiguos en orden angular antihorario.
+        val ring = sorted.sortedBy { atan2(it.uy, it.ux) }
+        for (i in ring.indices) {
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            if (through != null && (a !in others || b !in others)) continue
+            var gap = atan2(b.uy, b.ux) - atan2(a.uy, a.ux)
+            if (gap <= 0) gap += 2 * PI
+            // A partir de 175 grados los testeros no se solapan de forma apreciable.
+            if (gap >= MAX_GAP) continue
+            if (cos(gap) > MAX_COSINE) return null
+            val corner = intersection(
+                a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]
+            )
+            val point = corner.rounded()
+            if (!a.admits(point) || !b.admits(point) || a.along(point) < 0 || b.along(point) < 0) return null
+            val node = Bim3ExactPoint.of(
+                BigDecimal.valueOf(a.node.xMm), BigDecimal.valueOf(a.node.yMm)
+            )
+            result += Cut(a, node, corner, side(node, corner, a.opposite))
+            result += Cut(b, node, corner, side(node, corner, b.opposite))
+        }
+        return result
+    }
+
+    private fun cosine(a: Arm, b: Arm): Double =
+        (a.ux * b.ux + a.uy * b.uy) / (hypot(a.ux, a.uy) * hypot(b.ux, b.uy))
+
+    private fun side(from: Bim3ExactPoint, to: Bim3ExactPoint, point: BimPoint2): Int =
+        Bim3ExactPoint.orientation(
+            from, to, Bim3ExactPoint.of(BigDecimal.valueOf(point.xMm), BigDecimal.valueOf(point.yMm))
+        )
+
+    /** Parte del polígono convexo en el lado [Cut.keep] de la recta; sigue siendo convexa. */
+    private fun clip(polygon: List<Corner>, cut: Cut, cutRing: Int): List<Corner> {
+        val sides = polygon.map { Bim3ExactPoint.orientation(cut.from, cut.to, it.point) * cut.keep }
+        val result = ArrayList<Corner>()
+        for (i in polygon.indices) {
+            val j = (i + 1) % polygon.size
+            val here = polygon[i]
+            if (sides[i] >= 0) {
+                result += Corner(here.point, if (sides[i] == 0 && sides[j] < 0) cutRing else here.ring)
+            }
+            if (sides[i] * sides[j] < 0) {
+                val crossing = intersection(cut.from, cut.to, here.point, polygon[j].point)
+                result += Corner(crossing, if (sides[i] > 0) cutRing else here.ring)
+            }
+        }
+        return result
     }
 
     private fun intersection(

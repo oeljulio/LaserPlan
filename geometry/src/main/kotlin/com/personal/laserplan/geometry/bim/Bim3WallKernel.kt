@@ -108,7 +108,7 @@ data class Bim3WallKernelResult(
  * cada grupo; JTS permanece encapsulado en el adaptador 2D.
  */
 object Bim3WallKernel {
-    const val ALGORITHM_VERSION: Int = 2
+    const val ALGORITHM_VERSION: Int = 3
 
     /** Deriva bandas, celdas y componentes sin mutar el documento; determinista por IDs. */
     fun derive(document: BimDocument): Bim3WallKernelResult =
