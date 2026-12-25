@@ -2,6 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -49,6 +50,25 @@ class BimHistoryTest {
         history.undo()
         assertFalse(history.canUndo())
         assertEquals("A", name(history))
+    }
+
+    @Test
+    fun undoRestoresARemovedWindowWithoutSillButNeverCreatesOne() {
+        val source = testDocument(
+            listOf(TestWall(0.0, 0.0, 4_000.0, 0.0)),
+            listOf(TestOpening(0, 500.0, 900.0, 900.0, 1_200.0))
+        )
+        val window = source.openings().single()
+        val unset = window.copy(sillHeightMm = BimSillHeight.Unset)
+        val history = BimCommandHistory(source)
+        history.execute(BimCommand.PutOpening(unset))
+        history.execute(BimCommand.RemoveOpening(window.id))
+
+        history.undo()
+        assertEquals(unset, history.document.opening(window.id))
+        history.redo()
+        assertNull(history.document.opening(window.id))
+        assertFailsWith<BimModelException> { history.execute(BimCommand.PutOpening(unset)) }
     }
 
     @Test

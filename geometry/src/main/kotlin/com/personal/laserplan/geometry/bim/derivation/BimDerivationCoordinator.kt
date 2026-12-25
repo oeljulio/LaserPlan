@@ -310,8 +310,8 @@ class BimDerivationCoordinator(
             evaluator.evaluate(document, id.key.kind, id.key.scope)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (failure: RuntimeException) {
-            failure(failure)
+        } catch (cause: RuntimeException) {
+            failure(cause)
         }
 
     private fun failure(cause: Throwable) = BimDerivationOutcome.Failed(

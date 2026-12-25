@@ -79,6 +79,20 @@ object BimCommandProcessor {
         document: BimDocument,
         command: BimCommand,
         expectedRevision: Long = document.revision
+    ): BimCommandResult = apply(document, command, expectedRevision, restoring = false)
+
+    /**
+     * Aplica el comando inverso de un cambio ya aceptado. Solo difiere en que puede
+     * reponer una ventana heredada sin alféizar; crear una nueva sigue prohibido.
+     */
+    internal fun restore(document: BimDocument, command: BimCommand): BimCommandResult =
+        apply(document, command, document.revision, restoring = true)
+
+    private fun apply(
+        document: BimDocument,
+        command: BimCommand,
+        expectedRevision: Long,
+        restoring: Boolean
     ): BimCommandResult {
         if (document.revision != expectedRevision) {
             throw BimModelException(
@@ -134,7 +148,7 @@ object BimCommandProcessor {
                 }
                 is BimCommand.PutOpening -> {
                     val previous = openings[item.value.id]
-                    if (previous == null && item.value.type == BimOpeningType.WINDOW &&
+                    if (!restoring && previous == null && item.value.type == BimOpeningType.WINDOW &&
                         item.value.sillHeightMm !is BimSillHeight.Defined
                     ) throw BimModelException("Una ventana nueva requiere alféizar explícito.")
                     if (item.value.type != BimOpeningType.WINDOW &&
@@ -260,7 +274,7 @@ object BimCommandProcessor {
         if (document.revision != changeSet.committedRevision) {
             throw BimModelException("Undo rechazado: el ChangeSet no corresponde a la revisión vigente.")
         }
-        return execute(document, changeSet.inverseCommand, document.revision)
+        return restore(document, changeSet.inverseCommand)
     }
 
     /** Reaplica el comando original como una revisión compensatoria nueva. */
@@ -268,7 +282,7 @@ object BimCommandProcessor {
         if (document.revision != undoChangeSet.committedRevision) {
             throw BimModelException("Redo rechazado: el ChangeSet de Undo no corresponde a la revisión vigente.")
         }
-        return execute(document, undoChangeSet.inverseCommand, document.revision)
+        return restore(document, undoChangeSet.inverseCommand)
     }
 
     private fun flatten(command: BimCommand): List<BimCommand> =
@@ -326,14 +340,14 @@ class BimHistory private constructor(
     /** Prepara deshacer la última operación, o devuelve null si no la hay. */
     fun undo(): BimHistoryStep? {
         val previous = undoStack.lastOrNull() ?: return null
-        val result = BimCommandProcessor.execute(document, previous.inverseCommand)
+        val result = BimCommandProcessor.restore(document, previous.inverseCommand)
         return step(result, undoStack.dropLast(1), redoStack + result.changeSet)
     }
 
     /** Prepara rehacer la última operación deshecha, o devuelve null. */
     fun redo(): BimHistoryStep? {
         val previousUndo = redoStack.lastOrNull() ?: return null
-        val result = BimCommandProcessor.execute(document, previousUndo.inverseCommand)
+        val result = BimCommandProcessor.restore(document, previousUndo.inverseCommand)
         return step(result, undoStack + result.changeSet, redoStack.dropLast(1))
     }
 
