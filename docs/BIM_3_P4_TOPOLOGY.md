@@ -65,9 +65,7 @@ se sustituye en la exigencia por el que lo absorbe.
 Con Snap activo, cada extremo puede conectarse a un nodo, al interior de un eje o
 a un cruce. Un extremo libre o sobre un único nodo crea el muro como antes. Si la
 conexión cambia muros existentes (dividir o unir) aparece un panel con el muro
-resaltado y «Confirmar conexión» / «Descartar». Nodos coincidentes exigen elegir
-superviviente y un cruce, sus anfitriones. Cambiar Snap, Orto, Polar o Rejilla
-descarta la conexión pendiente. La confirmación es un comando y una revisión. «Atrás», «Cancelar»
+resaltado y «Confirmar conexión» / «Descartar». Nodos coincidentes exigen elegir superviviente. En cruces múltiples se deben seleccionar todos los anfitriones detectados; la operación rechaza atómicamente cualquier selección parcial. Cambiar Snap, Orto, Polar o Rejilla\ndescarta la conexión pendiente. La confirmación es un comando y una revisión. «Atrás», «Cancelar»
 y «Descartar» no dejan rastro. Snap desactivado dibuja sin conectar.
 
 Una T se crea terminando (o empezando) un muro sobre otro; una cruz, continuando
@@ -86,8 +84,8 @@ candidato se sigue rechazando (`WALL_INTERSECTION_NOT_SHARED`).
   §7.1.1); P4 no lo cambia.
 - Dividir a menos de medio espesor vecino de una esquina se rechaza.
 - `ReverseWall` y `RehostOpening` no tienen interfaz: la app no crea huecos.
-- En un cruce con anfitriones elegibles, los no elegidos siguen cruzando por el
-  mismo punto solo si sus cotas no solapan.
+- La selección parcial de anfitriones en un cruce múltiple se rechaza; no se
+  permite publicar una unión que deje ramas concurrentes sin dividir.
 - T-001 sigue sin granularidad por grupo y T-008 sin consumidor de mediciones
   (`BIM_3_P3_2_DERIVATION_COORDINATION.md` §10).
 - El coste del `ChangeSet` (comparación y relaciones del documento completo por
@@ -109,3 +107,29 @@ APK: artefacto `LaserPlan-debug` de la ejecución de CI de la PR.
 6. Intentar conectar a pocos centímetros de una esquina: se rechaza.
 7. Cerrar y abrir la app: el documento se conserva.
 8. Comprobar que el panel no tapa controles y que «Atrás» descarta la conexión.
+
+
+## 7. Auditoría correctiva de encuentros (2026-12-25)
+
+La inspección de la PR #12 identificó tres defectos concretos:
+
+1. **Dos rutas de geometría planar:** `BimPlanProjector` construía perfiles sin
+   `planarGroup`, por lo que usaba el overlay JTS robusto de perfiles aislados,
+   mientras `Bim3WallKernel` usaba el arreglo planar exacto compartido. La
+   proyección de planta ahora construye grupos exactos por identidad topológica
+   mediante `Bim3WallKernel.planProfiles`, particiona cada grupo con ese mismo
+   arreglo y rechaza solapes de área entre grupos desconectados.
+2. **Contornos internos al seleccionar:** la vista trazaba el perímetro de cada
+   región de atribución. Como esas regiones se separan por conjunto de muros
+   contribuyentes, el trazo exponía fronteras internas como falsas juntas. La
+   selección pasa a resaltar el relleno, sin trazar esos perímetros.
+3. **Conexiones múltiples parciales:** `BimWallConnection` permitía dividir
+   solo un subconjunto de los anfitriones detectados. Ahora exige el conjunto
+   completo y ordena las divisiones determinísticamente.
+
+Regresiones añadidas: trifurcación Y con tres ramas de 150 mm comparada contra
+el área del kernel exacto; cruce de tres anfitriones con rechazo atómico de
+selección parcial y confirmación conjunta. La matriz incorpora T-034 y T-035.
+
+**Pendiente de demostrar:** CI sobre el SHA correctivo y repetición física de
+L/T/X/oblicuo/Y. Estos cambios no certifican todavía la aceptación de P4.
