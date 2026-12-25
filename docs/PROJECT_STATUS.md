@@ -4692,3 +4692,30 @@ Esta sección registra ejecuciones locales en `/home/oel/proyectos/LaserPlan`, r
   - Configuration Cache reduce el coste de configuración; no acelera por sí solo la compilación de Kotlin.
 - **Aceptación física básica de la APK:** confirmada por el usuario el 2026-12-24 (instalada y probada; funciona correctamente). APK entregada en `/home/oel/Android/Documents/Andronix/LaserPlan/LaserPlan-BIM3-P2-debug.apk`, con el mismo SHA-256 que la salida de compilación. No constituye validación del kernel.
 - BIM-3 P2 permanece abierta. El registro topológico ya está cableado con el kernel y el validador (`95e9051`; las notas anteriores de CI #303/#306 sobre falta de integración son históricas), pero la conexión correcta de identidades de vértices y aristas sigue pendiente de completar y validar; no se habilitan cantidades ni manifold certificado.
+
+
+### Auditoría correctiva BIM-3 P4 — 2026-12-25
+
+El usuario autorizó corregir código y publicar commits en la rama de PR #12,
+sin modificar `main`, sin fusionar y minimizando ejecuciones CI. La PR #12
+permanece en borrador. Auditoría del HEAD inicial
+`05d8cbced3e1f848378edbec082e5dffc39013e7`:
+
+- La proyección de planta construía perfiles sin `planarGroup` y usaba la ruta
+  JTS robusta independiente, a diferencia del arreglo planar exacto de
+  `Bim3WallKernel`.
+- La selección trazaba cada región de atribución; las fronteras entre regiones
+  se convertían en líneas interiores visibles.
+- La conexión de cruces múltiples admitía seleccionar solo algunos anfitriones,
+  dejando ramas sin dividir dentro del mismo encuentro.
+
+Correcciones preparadas en la rama P4: compartir el arreglo exacto entre kernel
+y proyección; rechazar solapes entre grupos topológicos distintos; resaltar
+selección sin trazar fronteras internas; exigir todos los anfitriones en un
+cruce múltiple. Se añaden regresiones T-034 (Y de 150 mm) y T-035 (cruce de tres
+anfitriones y atomicidad). Corpus/matriz pasa a 128 filas: 92 aprobadas, 31 no
+implementadas y 5 no aplican.
+
+**Estado de verificación:** todavía pendiente CI del SHA correctivo y prueba
+física repetida. No declarar P4 cerrada ni fusionar PR #12 hasta demostrar
+ambos criterios.
