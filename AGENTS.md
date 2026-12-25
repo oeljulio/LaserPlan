@@ -1929,7 +1929,10 @@ longitud conserva el nodo compartido. Detalle en
   en los contratos §7.1.1; no sustituirlo por overlay sobre `Double` sin
   conservar identidad por arista.
 - **Matriz y corpus:** una fila solo es `APROBADA` con un caso en
-  `Bim3AcceptanceCases` (excepción registrada en él: `T-006`, probada en `:app`); cambiar parámetros o esperados sube su versión.
+  `Bim3AcceptanceCases` (excepción registrada en él: `T-006`, probada en
+  `:app`). Un caso sin filas es evidencia parcial y no aprueba (`T-002`: falta
+  publicar derivaciones). Cambiar parámetros o esperados sube la versión del
+  corpus.
 - **Contratos normativos:** `docs/BIM_3_CONTRACTS_RESOLVED.md` prevalece sobre
   propuestas anteriores. Sin rejilla fija global ni epsilon universal; D5 usa
   `VERTICAL_MATCH_MM = 0.0001 mm` solo para un aviso no bloqueante.

@@ -27,7 +27,10 @@ internal object Bim3AcceptanceCases {
     const val ALGORITHM_VERSION = 1
     const val JTS_VERSION = "1.20.0"
 
-    /** Caso ejecutable; [rows] son las filas de la matriz que demuestra. */
+    /**
+     * Caso ejecutable; [rows] son las filas de la matriz que demuestra. Sin filas
+     * es evidencia complementaria o parcial y no aprueba ningún criterio.
+     */
     class Case(val id: String, val rows: List<String>, val oracle: String, val verify: () -> Unit) {
         override fun toString() = id
     }
@@ -722,7 +725,9 @@ internal object Bim3AcceptanceCases {
     }
 
     private fun transactions() {
-        case("T-002/comando-rechazado", "T-002", oracle = "documento, revisión e historial intactos") {
+        // Evidencia parcial de T-002: sin fila asignada porque el contrato exige publicar
+        // derivaciones (G0.4) y esa capa no existe. Estos casos no aprueban el criterio.
+        case("T-002/comando-rechazado", oracle = "documento, revisión e historial intactos") {
             val history = BimCommandHistory(
                 testDocument(single, listOf(TestOpening(0, 3_000.0, 900.0, 900.0, 1_200.0)))
             )
@@ -733,7 +738,7 @@ internal object Bim3AcceptanceCases {
             assertTrue(before === history.document)
             assertTrue(history.undo() == null)
         }
-        case("T-002/comando-sin-geometria", "T-002", oracle = "se publica; la derivación diagnostica INVALID") {
+        case("T-002/comando-sin-geometria", oracle = "el comando se aplica; la derivación pura diagnostica INVALID") {
             val history = BimCommandHistory(
                 testDocument(
                     listOf(TestWall(0.0, 0.0, 1_000.0, 0.0, id = "host")),

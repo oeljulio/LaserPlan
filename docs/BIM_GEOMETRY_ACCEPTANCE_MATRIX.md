@@ -304,8 +304,9 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
 - `APROBADA`: al menos un caso del **corpus de aceptación v1** con resultado
   esperado explícito, ejecutado en GitHub Actions.
 - `NO IMPLEMENTADA`: depende de funciones fuera del alcance de PR #9. No se
-  declara satisfecha y **no tiene fixture**, así que §11 sigue incumplido para
-  esas filas.
+  declara satisfecha y **no tiene fixture de aceptación**, así que §11 sigue
+  incumplido para esas filas. Puede conservar evidencia parcial, que no la
+  aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
 **Corpus v1:** `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
@@ -320,7 +321,7 @@ AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
 `Bim3TopologyTest` son evidencia complementaria.
 
-Recuento de filas: APROBADA: 64, NO IMPLEMENTADA: 57, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
+Recuento de filas: APROBADA: 63, NO IMPLEMENTADA: 58, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
@@ -383,7 +384,7 @@ Recuento de filas: APROBADA: 64, NO IMPLEMENTADA: 57, NO APLICA: 5 (126 filas co
 | S-009 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | T-001 | NO IMPLEMENTADA | Sin capa de derivaciones/invalidación |
-| T-002 | APROBADA | Corpus `T-002/comando-rechazado`, `T-002/comando-sin-geometria`. el comando que no consume geometría publica; la derivación aplica INVALID de G0.4 |
+| T-002 | NO IMPLEMENTADA | No existe la capa que publica derivaciones (G0.4). Evidencia parcial, que no aprueba la fila: `T-002/comando-rechazado` (el validador semántico rechaza sin cambiar documento ni historial) y `T-002/comando-sin-geometria` (el comando se aplica y la derivación pura da `INVALID` con diagnóstico) |
 | T-003 | APROBADA | Corpus `T-003/fallos-de-overlay` |
 | T-004 | NO IMPLEMENTADA | El comando rechaza revisiones obsoletas (`BimModelTest.staleRevisionIsRejected`), pero la fila exige descartar o recalcular derivaciones publicadas y esa capa (G0.4) no existe |
 | T-005 | APROBADA | Corpus `T-005/undo-redo` |
@@ -459,3 +460,9 @@ relación topológica no está definido: no es una aproximación de menor calida
 `DEGRADED` se reserva para una representación diagnóstica derivada de perfiles
 cuando falla la unión (contratos §6). Los contratos §8 («cantidades físicas
 agregadas no se presentan como válidas») se cumplen; no se relaja nada.
+
+**Pendiente de decisión: `T-003` y `T-012`.** Figuran `APROBADA` porque el
+resultado del kernel ante el fallo nunca es `VALID`, que es lo que ejecutan sus
+casos. Su texto habla además de no **publicar** resultados parciales, y la capa
+de publicación (G0.4) no existe. Con el criterio aplicado a `T-002` podrían pasar
+a `NO IMPLEMENTADA` (61 aprobadas, 60 no implementadas); no se ha decidido.

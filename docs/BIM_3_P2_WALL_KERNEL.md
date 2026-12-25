@@ -108,5 +108,7 @@ el kernel no recorre.
 Cada fila aprobada de la matriz tiene un caso parametrizado en el corpus de
 aceptación v1 (`Bim3AcceptanceCases`), salvo `T-006`, cuyo estado "pendiente de
 guardar" vive en `:app` y se prueba allí. Una prueba impide que matriz y corpus
-diverjan. Las filas `NO IMPLEMENTADA` no tienen fixture: el §11 de la matriz
-sigue incumplido para ellas y BIM-3 no está cerrada.
+diverjan. Las filas `NO IMPLEMENTADA` no tienen fixture de aceptación: el §11 de
+la matriz sigue incumplido para ellas y BIM-3 no está cerrada. `T-002` es una de
+ellas: el contrato exige publicar derivaciones y esa capa no existe; sus dos
+casos del corpus son evidencia parcial y no la aprueban.

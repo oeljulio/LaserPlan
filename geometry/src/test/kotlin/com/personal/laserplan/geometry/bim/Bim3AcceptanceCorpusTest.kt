@@ -71,6 +71,24 @@ class Bim3AcceptanceTraceabilityTest {
     }
 
     @Test
+    fun `T-002 sigue sin implementar aunque tenga evidencia parcial`() {
+        assertEquals("NO IMPLEMENTADA", status.toMap().getValue("T-002"))
+        val partial = Bim3AcceptanceCases.all.filter { it.id.startsWith("T-002/") }
+        assertEquals(2, partial.size)
+        assertTrue(partial.all { it.rows.isEmpty() })
+        val row = matrix.substringAfter("\n## 13. ").lines().single { it.startsWith("| T-002 |") }
+        assertTrue(partial.all { "`${it.id}`" in row })
+    }
+
+    @Test
+    fun `el recuento publicado coincide con la tabla`() {
+        val count = status.groupingBy { it.second }.eachCount()
+        val expected = listOf("APROBADA", "NO IMPLEMENTADA", "NO APLICA")
+            .joinToString { "$it: ${count[it] ?: 0}" }
+        assertTrue(expected, "Recuento de filas: $expected (${status.size} filas con ID" in matrix)
+    }
+
+    @Test
     fun `la configuracion registrada coincide con la ejecutada`() {
         assertEquals(1, Bim3AcceptanceCases.VERSION)
         assertEquals(Bim3AcceptanceCases.ALGORITHM_VERSION, Bim3WallKernel.ALGORITHM_VERSION)
