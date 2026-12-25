@@ -65,8 +65,10 @@ se sustituye en la exigencia por el que lo absorbe.
 Con Snap activo, cada extremo puede conectarse a un nodo, al interior de un eje o
 a un cruce. Un extremo libre o sobre un único nodo crea el muro como antes. Si la
 conexión cambia muros existentes (dividir o unir) aparece un panel con el muro
-resaltado y «Confirmar conexión» / «Descartar». Nodos coincidentes exigen elegir superviviente. En cruces múltiples se deben seleccionar todos los anfitriones detectados; la operación rechaza atómicamente cualquier selección parcial. Cambiar Snap, Orto, Polar o Rejilla
-descarta la conexión pendiente. La confirmación es un comando y una revisión. «Atrás», «Cancelar»
+resaltado y «Confirmar conexión» / «Descartar». Nodos coincidentes exigen elegir
+superviviente. En cruces múltiples se deben seleccionar todos los anfitriones
+detectados; la operación rechaza atómicamente cualquier selección parcial.
+Cambiar Snap, Orto, Polar o Rejilla descarta la conexión pendiente. La confirmación es un comando y una revisión. «Atrás», «Cancelar»
 y «Descartar» no dejan rastro. Snap desactivado dibuja sin conectar.
 
 Una T se crea terminando (o empezando) un muro sobre otro; una cruz, continuando
