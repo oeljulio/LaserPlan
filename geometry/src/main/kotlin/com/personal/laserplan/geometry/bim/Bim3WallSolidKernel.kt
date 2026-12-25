@@ -108,6 +108,9 @@ data class Bim3WallSolidKernelResult(
  * completa antes de publicarse: un fallo no deja un cuerpo parcial.
  */
 object Bim3WallSolidKernel {
+    /** Versión propia; forma parte de la identidad de la derivación junto a la del kernel planar. */
+    const val ALGORITHM_VERSION: Int = 1
+
     /** Construye y verifica un cuerpo por componente; los grupos no VALID no reciben geometría. */
     fun derive(source: Bim3WallKernelResult): Bim3WallSolidKernelResult = derive(source) { it }
 

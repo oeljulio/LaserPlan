@@ -2,6 +2,13 @@
 
 ## Estado vigente — 2026-12-25
 
+- **BIM-3 P3.1 (contratos e identidad de derivaciones), en rama propia y PR sin
+  fusionar.** Solo tipos, reglas puras y pruebas en `:geometry`; sin
+  coordinador, publicación ni consumidores; cantidades deshabilitadas.
+  Ver `docs/BIM_3_P3_1_DERIVATION_CONTRACTS.md`.
+- **PR #9 fusionada** en `main` (`2b3fc1b38019ebd023826859f852c12235322b3b`,
+  CI post-merge `51759969314` SUCCESS); las notas «sin fusionar» de abajo son
+  anteriores a la fusión.
 - **Repositorio público** por autorización del usuario. Auditoría previa de
   historial, PR, logs y artefactos: sin secretos ni claves. Quedan públicos, con
   aceptación del usuario, el correo de los autores en commits anteriores, rutas
