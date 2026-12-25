@@ -16,7 +16,9 @@ data class BimDrawingSettings(
     /** Identidad del tipo de muro elegido para dibujar; nulo es genérico. */
     val wallTypeId: String? = null,
     /** Zona climática del proyecto. */
-    val climateZone: String? = null
+    val climateZone: String? = null,
+    /** Medidas de huecos elegidas en el proyecto, como «DOOR:900:2100:0;…». */
+    val openingSizes: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -38,7 +40,8 @@ class BimDrawingPreferences(private val file: Path) {
             snapKinds = values.getProperty("snaps")?.split(',')
                 ?.mapNotNull { name -> BimSnapKind.values().firstOrNull { it.name == name } }?.toSet(),
             wallTypeId = projectId?.let { values.getProperty("wallType.$it") },
-            climateZone = projectId?.let { values.getProperty("zone.$it") }
+            climateZone = projectId?.let { values.getProperty("zone.$it") },
+            openingSizes = projectId?.let { values.getProperty("openings.$it") }
         )
     }
 
@@ -62,6 +65,7 @@ class BimDrawingPreferences(private val file: Path) {
             settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)
             val zone = "zone.$projectId"
             settings.climateZone?.let { values.setProperty(zone, it) } ?: values.remove(zone)
+            settings.openingSizes?.let { values.setProperty("openings.$projectId", it) }
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }

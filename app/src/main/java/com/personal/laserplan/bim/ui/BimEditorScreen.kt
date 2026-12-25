@@ -110,7 +110,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
         }.orEmpty()
     }
 
-    BackHandler(enabled = state.activeTool == BimEditorTool.WALL) {
+    BackHandler(enabled = state.activeTool != BimEditorTool.SELECT) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
         else viewModel.setTool(BimEditorTool.SELECT)
     }
@@ -192,6 +192,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     .then(
                         if (state.activeTool == BimEditorTool.WALL) {
                             Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
+                        } else if (state.activeTool == BimEditorTool.OPENING) {
+                            Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
                             Modifier
                                 .pointerInput(state.document.revision, state.activeLevelId) {
@@ -302,9 +304,12 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
                 }
 
-                projection?.openings?.forEach { opening ->
-                    drawModelLine(camera, opening.start, opening.end, width, height, Color.White, 4f)
+                projection?.openings?.forEach { mark ->
+                    val opening = state.document.opening(mark.openingId) ?: return@forEach
+                    val ink = if (opening.id == state.selectedOpeningId) primaryColor else Color(0xFF344054)
+                    drawOpening(state, opening, surfaceColor, ink)
                 }
+                state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
 
                 state.document.nodes().filter { it.levelId == state.activeLevelId }.forEach { node ->
                     val p = camera.modelToScreen(node.position, width, height)
@@ -389,6 +394,9 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                 }
             }
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            state.openingPreview?.let {
+                BimOpeningReadout(state.document, it, Modifier.align(Alignment.TopCenter).padding(8.dp))
+            }
             if (state.projection == null && state.projectionError == null) {
                 Text(
                     "Preparando vista…",
@@ -429,7 +437,15 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         WallPropertiesPanel(state, edited, viewModel)
                         return@Column
                     }
+                    val opening = state.selectedOpeningId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                        ?.let(state.document::opening)
+                    if (opening != null) {
+                        BimOpeningProperties(state, opening, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                    if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
 
                     if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {
                         BimWallOptions(state, viewModel)
@@ -504,16 +520,20 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.activeTool == BimEditorTool.WALL) {
+                        if (state.activeTool != BimEditorTool.SELECT) {
                             Button(
                                 onClick = { viewModel.setTool(BimEditorTool.SELECT) },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Cancelar") }
+                            ) { Text(if (state.activeTool == BimEditorTool.WALL) "Cancelar" else "Terminar") }
                         } else {
                             Button(
                                 onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.WALL) },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Muro") }
+                            Button(
+                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.OPENING) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Hueco") }
                         }
                         OutlinedButton(
                             onClick = { aidsOpen = !aidsOpen },

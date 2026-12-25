@@ -523,8 +523,11 @@ object BimCommandProcessor {
                     )
                 for (opening in hosted) {
                     val offset = remappedOffset(length - (offsetOf(opening) + widthOf(opening)), opening)
+                    openings[opening.id] = opening.copy(
+                        offsetFromStartMm = offset,
+                        hingeAtEnd = !opening.hingeAtEnd, opensRight = !opening.opensRight
+                    )
                     if (offset != opening.offsetFromStartMm) {
-                        openings[opening.id] = opening.copy(offsetFromStartMm = offset)
                         correspondences += BimCorrespondence.OpeningRemap(
                             opening.id, wall.id, wall.id, opening.offsetFromStartMm, offset
                         )

@@ -178,7 +178,8 @@ internal object BimChangeSetBuilder {
                 BimNumericParameterIds.OPENING_OFFSET to it.offsetFromStartMm,
                 BimNumericParameterIds.OPENING_WIDTH to it.widthMm,
                 BimNumericParameterIds.OPENING_SILL to it.sillHeightMm,
-                BimNumericParameterIds.OPENING_HEIGHT to it.heightMm
+                BimNumericParameterIds.OPENING_HEIGHT to it.heightMm,
+                "opening.hingeAtEnd" to it.hingeAtEnd, "opening.opensRight" to it.opensRight
             )
         }
         collect(before.spaceStore, after.spaceStore, BimElementType.SPACE, { it.value }) {

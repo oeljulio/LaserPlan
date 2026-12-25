@@ -48,7 +48,7 @@ class BimNativeFormatException(message: String, cause: Throwable? = null) : Ille
 /**
  * Codec determinista del formato nativo laserplan-bim, con lectura compatible v1.
  * Escribe v2; usa v3 si el documento necesita identidad de muro entero y v4 si
- * tiene tipos de muro; v5 si tiene materiales, capas o muros volteados; v6 con datos físicos.
+ * tiene tipos de muro; v5 si tiene materiales, capas o muros volteados; v6 con datos físicos; v7 con hojas volteadas.
  *
  * Persiste entidades, parámetros, relaciones e identidades. Nunca serializa
  * escenas, huellas, sólidos, mallas ni otras geometrías derivadas.
@@ -65,10 +65,13 @@ object BimNativeCodec {
     const val LAYERS_SCHEMA_VERSION = 5
     /** Versión necesaria solo con propiedades físicas. */
     const val PHYSICS_SCHEMA_VERSION = 6
+    /** Versión necesaria solo si algún hueco cambia la bisagra o el lado de apertura. */
+    const val SWING_SCHEMA_VERSION = 7
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val physics = document.materials().any { it.properties.isNotEmpty() || it.fireClass != null } ||
+        val swing = document.openings().any { it.hingeAtEnd || it.opensRight }
+        val physics = swing || document.materials().any { it.properties.isNotEmpty() || it.fireClass != null } ||
             document.wallTypes().any { it.acousticRaDba != null || it.fireResistance != null }
         val layered = physics || document.materials().isNotEmpty() || document.walls().any { it.flipped }
         val typed = layered || document.wallTypes().isNotEmpty()
@@ -122,7 +125,12 @@ object BimNativeCodec {
                     "widthMm" to it.widthMm,
                     "sillHeight" to sill,
                     "heightMm" to it.heightMm
-                )
+                ).apply {
+                    if (swing) {
+                        put("hingeAtEnd", it.hingeAtEnd)
+                        put("opensRight", it.opensRight)
+                    }
+                }
             },
             "spaces" to document.spaces().sortedBy { it.id.value }.map {
                 val extent = when (val value = it.verticalExtent) {
@@ -223,7 +231,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -269,7 +277,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..PHYSICS_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..SWING_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -344,7 +352,10 @@ object BimNativeCodec {
                 val path = "payload.openings[" + index + "]"
                 val item = objectValue(raw, path)
                 exactKeys(item, setOf("id", "hostWallId", "type", "offsetFromStartMm",
-                    "widthMm", "sillHeight", "heightMm"), path)
+                    "widthMm", "sillHeight", "heightMm") +
+                    if (version >= SWING_SCHEMA_VERSION) setOf("hingeAtEnd", "opensRight") else emptySet(), path)
+                fun flag(key: String) = version >= SWING_SCHEMA_VERSION && (item[key] as? Boolean
+                    ?: throw BimNativeFormatException(path + "." + key + " debe ser verdadero o falso."))
                 val sillObject = objectValue(item["sillHeight"], path + ".sillHeight")
                 val sillKind = string(sillObject, "kind", path + ".sillHeight")
                 val sill = when (sillKind) {
@@ -365,7 +376,9 @@ object BimNativeCodec {
                     number(item, "offsetFromStartMm", path),
                     number(item, "widthMm", path),
                     sill,
-                    number(item, "heightMm", path)
+                    number(item, "heightMm", path),
+                    flag("hingeAtEnd"),
+                    flag("opensRight")
                 )
             }
             val spaces = array(payload, "spaces", "payload").mapIndexed { index, raw ->

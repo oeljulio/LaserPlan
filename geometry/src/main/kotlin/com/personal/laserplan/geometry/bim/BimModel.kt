@@ -217,6 +217,8 @@ sealed interface BimSillHeight {
  * Hueco nativo asociado a un único muro anfitrión.
  * offsetFromStartMm se mide sobre el eje del muro desde startNodeId.
  * sillHeightMm es relativo a la base real del muro, incluido baseOffsetMm.
+ * [hingeAtEnd] pone la bisagra en el extremo más alejado del nodo inicial y
+ * [opensRight] abre la hoja hacia la derecha del muro, mirando de inicio a fin.
  */
 data class BimOpening(
     val id: BimOpeningId,
@@ -225,7 +227,9 @@ data class BimOpening(
     val offsetFromStartMm: Double,
     val widthMm: Double,
     val sillHeightMm: BimSillHeight,
-    val heightMm: Double
+    val heightMm: Double,
+    val hingeAtEnd: Boolean = false,
+    val opensRight: Boolean = false
 )
 
 /** Extensión vertical de un espacio conforme a D5. */
