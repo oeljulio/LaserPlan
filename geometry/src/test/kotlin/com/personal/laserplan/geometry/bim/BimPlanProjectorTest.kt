@@ -232,7 +232,14 @@ class BimPlanProjectorTest {
         assertEquals(Bim3DerivationQuality.VALID, kernel.quality, kernel.diagnostics.toString())
         assertEquals(1, kernel.groupQualities.size)
         assertEquals(3, projection.wallRegions.flatMap { it.contributingWallIds }.distinct().size)
-        assertTrue(projection.wallRegions.any { it.contributingWallIds.size == 3 })
+        // Extremos perpendiculares en una Y: los tres perfiles solo coinciden en el nodo
+        // (área nula); el solape de área positiva es siempre entre dos muros.
+        assertTrue(projection.wallRegions.none { it.contributingWallIds.size == 3 })
+        assertEquals(
+            3,
+            projection.wallRegions.filter { it.contributingWallIds.size == 2 }
+                .map { it.contributingWallIds.toSet() }.distinct().size
+        )
         assertEquals(kernelArea, projectedArea, 1e-4)
         assertEquals(
             projection.wallRegions.map { it.areaMm2 }.sorted(),
