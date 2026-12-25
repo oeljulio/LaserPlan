@@ -2,6 +2,13 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Etapa 3, APK 1: huecos (rama `bim/etapa-3-huecos`).** Puertas, ventanas y
+  pasos: colocar deslizando sobre el muro, editar medidas y distancias, voltear,
+  borrar y corte visible en planta. Sin tipos todavía. Formato v7 solo si una
+  puerta cambia bisagra o lado. CI SUCCESS sobre
+  `97d1d690ce5c04cc27365678d0013271dbcdc6c8` (ejecución #392 `51862214610`,
+  artefacto `LaserPlan-debug` ID `17878651471`). **Pendiente: prueba física.**
+  Sin comprobar: un muro nuevo unido junto a un hueco puede invadirlo.
 - **Etapa 2, APK 3: propiedades físicas (rama `bim/etapa-2-fisicas`).** Datos por
   material con su fuente y «sin dato», materiales propios, RA y EI por tipo,
   masa y U de la sección (sin puentes térmicos) y aviso orientativo del límite
