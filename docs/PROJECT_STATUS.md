@@ -7,7 +7,7 @@
   Rama `bim/3-p4-topology-commands`: proyección y kernel comparten ahora el
   arreglo planar exacto; selección sin contornos de partición; cruces múltiples
   exigen todos los anfitriones. Regresiones T-034/T-035; matriz v5: 92 aprobadas,
-  31 no implementadas y 5 no aplican. **Pendientes: CI del SHA correctivo y
+  31 no implementadas y 5 no aplican (129 filas; corpus v6). **Pendientes: CI del SHA correctivo y
   repetición física** (`docs/BIM_3_P4_TOPOLOGY.md` §§6–7). No fusionar.
 - PR #10 y #11 (P3.1 y P3.2) fusionadas en `main` (`5359973`, CI post-merge
   `51791420249` SUCCESS); las viñetas «sin fusionar» siguientes son anteriores.
