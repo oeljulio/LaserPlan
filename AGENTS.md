@@ -25,7 +25,7 @@ Funciones previstas:
 - **BIM-3 P2 (solo kernel de muros): PR #9 fusionada (`2b3fc1b`).** Kernel JVM
   `Bim3WallKernel`/`Bim3WallSolidKernel`; la app no lo consume. Estado, límites y
   cambios del validador en `docs/BIM_3_P2_WALL_KERNEL.md`; matriz fila a fila en
-  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v2
+  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v3
   (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
   BIM-3 P3.1/P3.2 (contratos, coordinador y publicación de derivaciones) en
   PR #11, sin fusionar. El resto de BIM-3 (espacios, comandos topológicos, BVH,
@@ -1931,7 +1931,10 @@ longitud conserva el nodo compartido. Detalle en
   `BimDerivationInputs` y la versión del algoritmo. Consumir exige `usability` o
   `groupUsability`, nunca el valor de un estado. Contratos:
   `docs/BIM_3_P3_1_DERIVATION_CONTRACTS.md` y
-  `docs/BIM_3_P3_2_DERIVATION_COORDINATION.md`.
+  `docs/BIM_3_P3_2_DERIVATION_COORDINATION.md`. Límites: invalidación sin
+  granularidad por grupo y bloqueo de cantidades solo en la API de consumo.
+  Siguiente etapa **propuesta, no aprobada**:
+  `docs/BIM_3_P4_TOPOLOGY_PROPOSAL.md`.
 - **P1 cerrada:** formato nativo v2 y migración explícita v1→v2 (PR #8,
   `abadd813480dfea91e07825f1e7efc507b80b7b9`, CI post-merge `51484108258`
   SUCCESS). Nunca inferir decimal, resolución ni exactitud históricos.

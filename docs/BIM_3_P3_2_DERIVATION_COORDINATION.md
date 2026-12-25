@@ -103,3 +103,25 @@ eliminado. Se mantiene que no puede restaurar un conflicto `UNSET` resuelto.
 - La cancelación es cooperativa: los kernels no la consultan.
 - No hay reintento automático ni interfaz para conflictos; quedan en
   `BimPublishedState.conflicts`.
+
+## 10. Evidencia de T-001, T-002, T-004, T-007 y T-008 (corpus v3)
+
+Los casos de T-002, T-004, T-007 y T-008 se reforzaron: el cambio de T-002 ocupa
+por completo un hueco; T-004 cubre la respuesta tardía y la publicación durante
+el cálculo; T-008 cubre la finalidad `QUANTITIES` sobre un resultado `VALID`.
+
+**T-001 — sin granularidad por grupo.** «Solo dependencias afectadas» se cumple
+por derivación y, en planta, por nivel. `WALL_BANDS` y `WALL_SOLIDS` dependen de
+todos los muros: editar uno recalcula todos los grupos, también los
+independientes, y `WALL_SOLIDS` vuelve a calcular las bandas. La calidad por
+grupo afecta al consumo, no al cálculo. Recalcular por grupo exigiría cambiar el
+kernel, porque las bandas Z son globales.
+
+**T-008 — no hay consumidor de mediciones.** La app no mide, no calcula
+cantidades ni consume bandas o sólidos. La fila se demuestra en la API:
+`usability` y `groupUsability` bloquean `STALE`, `FAILED`, `DEGRADED` y la
+finalidad `QUANTITIES`. El bloqueo es una regla de uso: el valor de un estado
+`Current` es público y un consumidor que lo lea directamente la saltaría. Antes
+de añadir mediciones hay que cerrar ese acceso y probarlo con el consumidor real.
+
+Pendientes contractuales: `BIM_3_P4_TOPOLOGY_PROPOSAL.md` §1.1.

@@ -301,7 +301,7 @@ La interpretación definitiva de topología, bandas, huecos, fallback y toleranc
 
 Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
 
-- `APROBADA`: al menos un caso del **corpus de aceptación v2** con resultado
+- `APROBADA`: al menos un caso del **corpus de aceptación v3** con resultado
   esperado explícito, ejecutado en GitHub Actions.
 - `NO IMPLEMENTADA`: depende de funciones fuera del alcance de PR #9. No se
   declara satisfecha y **no tiene fixture de aceptación**, así que §11 sigue
@@ -309,7 +309,7 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
   aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
-**Corpus v2** (v1 más los cinco casos de publicación de P3.2): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+**Corpus v3** (v1 más los casos de publicación de P3.2, reforzados): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
 caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
 parámetros, resultado esperado y oráculo. Configuración registrada: algoritmo 1,
 JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
@@ -383,14 +383,14 @@ Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas co
 | S-008 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-009 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
-| T-001 | APROBADA | Corpus `T-001/dependencias`. Granularidad: derivación y nivel; dentro de una derivación de muros se recalculan todos los grupos |
+| T-001 | APROBADA | Corpus `T-001/dependencias`. **Sin granularidad por grupo:** solo derivación y nivel; editar un muro recalcula todos los grupos de muros |
 | T-002 | APROBADA | Corpus `T-002/publicacion`. Complementarios sin fila: `T-002/comando-rechazado`, `T-002/comando-sin-geometria`. Ningún comando de la app declara aún esa exigencia |
 | T-003 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-003/fallos-de-overlay`, fallos de overlay planar inyectados. No cubre publicación |
 | T-004 | APROBADA | Corpus `T-004/revision-obsoleta` |
 | T-005 | APROBADA | Corpus `T-005/undo-redo` |
 | T-006 | APROBADA | `:app` `BimEditorViewModelTest.saveFailureKeepsDocumentDirtyAndPreviousFilesIntact`; `BimNativeFileStoreTest` |
 | T-007 | APROBADA | Corpus `T-007/no-solicitada` |
-| T-008 | APROBADA | Corpus `T-008/ciclo-y-calidad`. No existen mediciones: se demuestra el bloqueo en la API de consumo |
+| T-008 | APROBADA | Corpus `T-008/ciclo-y-calidad`. **Sin consumidor de mediciones:** se demuestra el bloqueo en `usability`/`groupUsability`; la app no mide ni calcula cantidades |
 | T-009 | APROBADA | Corpus `T-009/fallback` |
 | T-010 | APROBADA | Corpus `O-004/unset` |
 | T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |
@@ -452,7 +452,7 @@ Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas co
 | SOL-007 | APROBADA | Corpus `W-006/permutacion` |
 | SOL-008 | NO IMPLEMENTADA | Teselador de renderer: BIM-4, como Q-014. `doubleMesh()` publica caras poligonales; el triangulador exacto solo sirve a la validación y no garantiza el sentido 3D |
 | §9 metamorfismos | APROBADA | Corpus `MET-009/escala-y-elevacion`, `W-006/permutacion`, `W-002/inversion`; AD (traslación y giro) |
-| §10 G0.4 comando × derivación | NO IMPLEMENTADA | Sin publicación transaccional de derivaciones |
+| §10 G0.4 comando × derivación | NO IMPLEMENTADA | La publicación existe desde P3.2; falta una prueba por cada fila de `BIM_COMMAND_DERIVATION_MATRIX.md` |
 
 **Nota sobre `W-018`.** La redacción original pedía `DEGRADED`. El kernel marca
 `INVALID` porque el volumen físico agregado de dos muros que se solapan sin

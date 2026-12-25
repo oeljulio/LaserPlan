@@ -873,6 +873,9 @@ internal object Bim3AcceptanceCases {
             assertEquals(listOf(groundPlan, bandsView), stale())
             deriveAll()
             assertEquals(6, probe.calls.get())
+            for (target in targets) {
+                assertTrue(coordinator.state.usability(target) is BimDerivationUsability.Usable)
+            }
         }
         case("T-002/publicacion", "T-002", oracle = "con derivación exigida no publica; sin ella, diagnostica") {
             val coordinator = BimDerivationCoordinator(
@@ -904,6 +907,7 @@ internal object Bim3AcceptanceCases {
             assertTrue(before === coordinator.state)
 
             coordinator.execute(occlude)
+            assertEquals(before.document.revision + 1, coordinator.state.document.revision)
             coordinator.derive(bandsView)
             assertEquals(
                 BimDerivationUsability.Unavailable(BimDerivationUnavailability.Quality.INVALID),
