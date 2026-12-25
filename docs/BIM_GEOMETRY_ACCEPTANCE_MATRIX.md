@@ -385,7 +385,7 @@ Recuento de filas: APROBADA: 63, NO IMPLEMENTADA: 58, NO APLICA: 5 (126 filas co
 | S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
 | T-001 | NO IMPLEMENTADA | Sin capa de derivaciones/invalidación |
 | T-002 | NO IMPLEMENTADA | No existe la capa que publica derivaciones (G0.4). Evidencia parcial, que no aprueba la fila: `T-002/comando-rechazado` (el validador semántico rechaza sin cambiar documento ni historial) y `T-002/comando-sin-geometria` (el comando se aplica y la derivación pura da `INVALID` con diagnóstico) |
-| T-003 | APROBADA | Corpus `T-003/fallos-de-overlay` |
+| T-003 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-003/fallos-de-overlay`, fallos de overlay planar inyectados. No cubre publicación |
 | T-004 | NO IMPLEMENTADA | El comando rechaza revisiones obsoletas (`BimModelTest.staleRevisionIsRejected`), pero la fila exige descartar o recalcular derivaciones publicadas y esa capa (G0.4) no existe |
 | T-005 | APROBADA | Corpus `T-005/undo-redo` |
 | T-006 | APROBADA | `:app` `BimEditorViewModelTest.saveFailureKeepsDocumentDirtyAndPreviousFilesIntact`; `BimNativeFileStoreTest` |
@@ -394,7 +394,7 @@ Recuento de filas: APROBADA: 63, NO IMPLEMENTADA: 58, NO APLICA: 5 (126 filas co
 | T-009 | APROBADA | Corpus `T-009/fallback` |
 | T-010 | APROBADA | Corpus `O-004/unset` |
 | T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |
-| T-012 | APROBADA | Corpus `T-012/sin-fallback` |
+| T-012 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-012/sin-fallback`, `INVALID` y sin cuerpos. No cubre publicación |
 | T-013 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
 | T-014 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
 | T-015 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
@@ -461,8 +461,9 @@ relación topológica no está definido: no es una aproximación de menor calida
 cuando falla la unión (contratos §6). Los contratos §8 («cantidades físicas
 agregadas no se presentan como válidas») se cumplen; no se relaja nada.
 
-**Pendiente de decisión: `T-003` y `T-012`.** Figuran `APROBADA` porque el
-resultado del kernel ante el fallo nunca es `VALID`, que es lo que ejecutan sus
-casos. Su texto habla además de no **publicar** resultados parciales, y la capa
-de publicación (G0.4) no existe. Con el criterio aplicado a `T-002` podrían pasar
-a `NO IMPLEMENTADA` (61 aprobadas, 60 no implementadas); no se ha decidido.
+**Alcance de `T-003` y `T-012` (decidido).** Están `APROBADA`
+**exclusivamente como garantías negativas del kernel**: ante un fallo de
+derivación, el kernel no entrega la geometría afectada como `VALID`. La
+aprobación no cubre la parte de «publicar» del texto de esas filas: no existe
+capa de publicación transaccional, ni estados de derivación, ni consumidores.
+Definición exacta en `BIM_3_CONTRACTS_RESOLVED.md` §2.5.

@@ -1933,6 +1933,11 @@ longitud conserva el nodo compartido. Detalle en
   `:app`). Un caso sin filas es evidencia parcial y no aprueba (`T-002`: falta
   publicar derivaciones). Cambiar parámetros o esperados sube la versión del
   corpus.
+- **`T-003`/`T-012`:** aprobadas solo como garantías negativas del kernel (no
+  entrega geometría afectada por un fallo como `VALID`). Publicación
+  transaccional, estados de derivación y consumidores siguen pendientes
+  (contratos §2.5); no presentarlos como cubiertos. **BIM-3 sigue abierta e
+  incompleta:** 63 filas aprobadas, 58 no implementadas, 5 no aplican.
 - **Contratos normativos:** `docs/BIM_3_CONTRACTS_RESOLVED.md` prevalece sobre
   propuestas anteriores. Sin rejilla fija global ni epsilon universal; D5 usa
   `VERTICAL_MATCH_MM = 0.0001 mm` solo para un aviso no bloqueante.

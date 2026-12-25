@@ -103,6 +103,13 @@ El arreglo planar exacto sustituye a `OverlayNGRobust` en este kernel
 adaptador JTS conserva una ruta `OverlayNGRobust` para perfiles sin arreglo que
 el kernel no recorre.
 
+## Lo que el kernel garantiza y lo que no
+
+`T-003` y `T-012` están aprobadas solo como garantías negativas: la geometría
+afectada por un fallo no se entrega como `VALID`. No existe publicación
+transaccional, estados de derivación ni consumidores; definición exacta en
+`BIM_3_CONTRACTS_RESOLVED.md` §2.5. **BIM-3 sigue abierta e incompleta.**
+
 ## Criterio de cierre
 
 Cada fila aprobada de la matriz tiene un caso parametrizado en el corpus de

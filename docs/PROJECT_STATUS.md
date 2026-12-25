@@ -15,6 +15,9 @@
   no implementadas, 5 no aplican, 0 parciales), arreglo exacto ratificado
   (contratos §7.1.1) y `W-018` ajustada a `INVALID`. `T-002` queda no
   implementada: falta la publicación de derivaciones.
+- `T-003` y `T-012`: aprobadas solo como garantías negativas del kernel
+  (contratos §2.5). Publicación transaccional, estados de derivación y
+  consumidores pendientes. **BIM-3 sigue abierta e incompleta.**
 - Verificación oficial: GitHub Actions sobre el HEAD de la PR; SHA, run y
   artefactos en la descripción de PR #9.
 - Resto de BIM-3 (espacios, comandos topológicos, BVH, picking, snapping,

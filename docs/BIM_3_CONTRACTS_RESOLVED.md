@@ -84,6 +84,40 @@ Documento, ChangeSet e historial se publican mediante un único snapshot inmutab
 
 El escritor de persistencia exige mismo `documentId` y revisión estrictamente creciente. Una revisión inferior se rechaza como obsoleta; misma revisión y mismo digest es idempotente; misma revisión con digest distinto es conflicto. Un fallo de guardado deja el snapshot en memoria coherente y marcado dirty; no revierte silenciosamente el documento. El archivo previo/backup se conserva conforme al contrato atómico actual.
 
+### 2.5 Alcance vigente en PR #9: garantías del kernel y lo pendiente
+
+§2.1–§2.4 siguen siendo el contrato objetivo. PR #9 implementa solo la
+derivación pura de muros (`Bim3WallKernel`, `Bim3WallSolidKernel`).
+
+**Garantía del kernel (filas `T-003` y `T-012`, negativa):** ante un fallo de
+derivación, la geometría afectada no se entrega como `VALID`.
+
+- El grupo topológico afectado queda `DEGRADED` o `INVALID` y la calidad del
+  resultado nunca es `VALID`.
+- El kernel sólido no da caras consumibles a un grupo que no sea `VALID`.
+- Los grupos independientes sin fallo conservan su `VALID` (§6.3): la garantía
+  no es «todo o nada».
+- El resultado planar puede contener celdas de un grupo afectado (otras bandas,
+  o fallo en las comprobaciones de solape o conectividad). Quien lo lea debe
+  atender a la calidad del grupo y del resultado.
+- Los prismas de `diagnosticPrisms` son representación diagnóstica `DEGRADED`.
+
+La evidencia de esas filas inyecta fallos en el overlay planar; no enumera todos
+los fallos posibles. Un error de programación se propaga como excepción.
+
+**Pendiente, sin implementar:**
+
+- **Publicación transaccional:** preparar R+1, validar derivaciones obligatorias
+  y publicar o descartar documento, ChangeSet, historial y derivaciones (§2.1).
+- **Estados de derivación:** `NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED`, y
+  descarte de resultados obsoletos (`T-004`, `T-007`, `T-008`).
+- **Consumidores:** viewport, mediciones, cantidades, picking, snapping y BVH.
+  Ninguno consume hoy el kernel, así que su exclusión de resultados no válidos
+  no está demostrada.
+
+`T-002` queda `NO IMPLEMENTADA` porque exige publicación. BIM-3 sigue **abierta e
+incompleta**.
+
 ## 3. Contrato topológico de muros
 
 ### 3.1 SplitWall
