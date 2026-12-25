@@ -51,8 +51,28 @@ value class BimMaterialId(val value: String) {
     init { require(value.isNotBlank()) }
 }
 
+/** Propiedad física numérica de un material, con su unidad. */
+enum class BimMaterialProperty(val label: String, val unit: String) {
+    THERMAL_CONDUCTIVITY("Conductividad λ", "W/m·K"),
+    DENSITY("Densidad ρ", "kg/m³"),
+    SPECIFIC_HEAT("Calor específico cp", "J/kg·K"),
+    VAPOUR_FACTOR("Difusión de vapor μ", ""),
+    ELASTIC_MODULUS("Módulo elástico E", "MPa"),
+    STRENGTH("Resistencia fk / fck", "MPa")
+}
+
+/** Valor de una propiedad y de dónde sale. Lo que no se sabe no tiene entrada. */
+data class BimPropertyValue(val value: Double, val source: String)
+
 /** Material de una capa. [color] es «#RRGGBB» y solo sirve para representarlo. */
-data class BimMaterial(val id: BimMaterialId, val name: String, val color: String)
+data class BimMaterial(
+    val id: BimMaterialId,
+    val name: String,
+    val color: String,
+    val properties: Map<BimMaterialProperty, BimPropertyValue> = emptyMap(),
+    /** Clase de reacción al fuego, tal como se declara; nulo es «sin dato». */
+    val fireClass: String? = null
+)
 
 /** Función de una capa; [priority] decide qué capa atraviesa a cuál en un encuentro. */
 enum class BimLayerFunction(val priority: Int) {
@@ -80,7 +100,11 @@ data class BimWallType(
     val function: BimWallFunction,
     val thicknessMm: Double,
     /** Vacío: tipo de una sola pieza. Si no, [thicknessMm] es la suma de las capas. */
-    val layers: List<BimWallLayer> = emptyList()
+    val layers: List<BimWallLayer> = emptyList(),
+    /** Aislamiento acústico RA declarado para la solución (dBA). */
+    val acousticRaDba: Double? = null,
+    /** Resistencia al fuego declarada, por ejemplo «EI 90». */
+    val fireResistance: String? = null
 )
 
 /** Identificador semántico de un hueco anfitrionado. */
@@ -602,6 +626,9 @@ object BimDocumentValidator {
             if (!material.color.matches(Regex("#[0-9A-F]{6}"))) {
                 error("MATERIAL_COLOR_INVALID", "El color del material no es válido.", material.id.value)
             }
+            if (material.properties.values.any { !it.value.isFinite() || it.value <= 0.0 }) {
+                error("MATERIAL_PROPERTY_INVALID", "Las propiedades deben ser mayores que cero.", material.id.value)
+            }
         }
         val typeNames = HashSet<String>()
         for (type in document.wallTypeStore.values.sortedBy { it.id.value }) {
@@ -611,6 +638,9 @@ object BimDocumentValidator {
             }
             if (!type.thicknessMm.isFinite() || type.thicknessMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
                 error("WALL_TYPE_THICKNESS_INVALID", "El grosor del tipo debe ser de al menos 1 mm.", type.id.value)
+            }
+            if (type.acousticRaDba?.let { !it.isFinite() || it <= 0.0 } == true) {
+                error("WALL_TYPE_ACOUSTIC_INVALID", "El aislamiento acústico debe ser mayor que cero.", type.id.value)
             }
             if (type.layers.isNotEmpty()) {
                 if (type.layers.any { !it.thicknessMm.isFinite() || it.thicknessMm <= 0.0 }) {

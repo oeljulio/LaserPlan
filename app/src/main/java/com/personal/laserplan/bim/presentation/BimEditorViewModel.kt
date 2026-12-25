@@ -44,6 +44,7 @@ import com.personal.laserplan.geometry.bim.BimWallTypeId
 import com.personal.laserplan.geometry.bim.BimWallTypeCommands
 import com.personal.laserplan.geometry.bim.BimWallFunction
 import com.personal.laserplan.geometry.bim.BimWallCatalog
+import com.personal.laserplan.geometry.bim.BimMaterial
 import com.personal.laserplan.geometry.bim.BimWallLayer
 import com.personal.laserplan.geometry.bim.layersThicknessMm
 import java.nio.file.Path
@@ -98,6 +99,8 @@ data class BimEditorUiState(
     val wallThicknessMm: Double = 150.0,
     /** Tipo de los muros nuevos; nulo (o ausente en este plano) es genérico. */
     val wallTypeId: BimWallTypeId? = null,
+    /** Zona climática de invierno (α, A-E) elegida para el proyecto. */
+    val climateZone: String? = null,
     /** Tipo abierto en su editor. */
     val editingTypeId: BimWallTypeId? = null,
     val orthoEnabled: Boolean = false,
@@ -190,6 +193,7 @@ class BimEditorViewModel(
                 wallReference = saved.wallReference ?: state.wallReference,
                 wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
                 wallTypeId = saved.wallTypeId?.let(::BimWallTypeId),
+                climateZone = saved.climateZone,
                 offsetAim = saved.offsetAim ?: state.offsetAim,
                 snapKinds = saved.snapKinds ?: state.snapKinds
             )
@@ -531,7 +535,7 @@ class BimEditorViewModel(
     /** Copia independiente de un tipo, que pasa a ser el usado. */
     fun duplicateWallType(typeId: BimWallTypeId) {
         val source = state.document.wallType(typeId) ?: return
-        createWallType(source.name, source.function, source.thicknessMm, source.layers)
+        createWallType(source.name, source.function, source.thicknessMm, source.layers, source)
     }
 
     /** Crea un tipo a partir de una solución predefinida. */
@@ -551,12 +555,13 @@ class BimEditorViewModel(
         baseName: String,
         function: BimWallFunction,
         thicknessMm: Double,
-        layers: List<BimWallLayer> = emptyList()
+        layers: List<BimWallLayer> = emptyList(),
+        source: BimWallType? = null
     ) {
         if (state.storageError != null || state.migrationRequired) return
         val type = BimWallType(
             BimWallTypeId.generate(), BimWallTypeCommands.freeName(state.document, baseName),
-            function, thicknessMm, layers
+            function, thicknessMm, layers, source?.acousticRaDba, source?.fireResistance
         )
         val selected = state.selectedWallId?.takeIf { state.activeTool == BimEditorTool.SELECT }
         val message = "Tipo «" + type.name + "» creado."
@@ -571,6 +576,17 @@ class BimEditorViewModel(
             state = state.copy(wallTypeId = type.id, editingTypeId = type.id)
             savePreferences()
         }
+    }
+
+    /** Zona climática de invierno del proyecto; solo orienta el valor U. */
+    fun setClimateZone(zone: String?) {
+        state = state.copy(climateZone = zone)
+        savePreferences()
+    }
+
+    /** Guarda un material y sus datos; afecta a todos los tipos que lo usan. */
+    fun saveMaterial(material: BimMaterial) {
+        runWallCommand(BimCommand.PutMaterial(material), "Material «" + material.name + "» guardado.")
     }
 
     /** Abre o cierra el editor de un tipo. */
@@ -604,7 +620,7 @@ class BimEditorViewModel(
         preferences?.save(
             BimDrawingSettings(
                 state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds,
-                state.wallTypeId?.value
+                state.wallTypeId?.value, state.climateZone
             ),
             state.document.id.value
         )
