@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
+import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -86,7 +87,7 @@ class BimEditorScreenTest {
             up()
         }
         composeRule.runOnIdle {
-            val viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
             assertEquals(1, viewModel.state.document.walls().size)
             assertFalse(composeRule.activity.isFinishing)
         }
@@ -96,7 +97,7 @@ class BimEditorScreenTest {
     fun wallPropertiesRemainEditableAndApplyThroughTheBimDocument() {
         lateinit var viewModel: BimEditorViewModel
         composeRule.runOnIdle {
-            viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
             viewModel.setTool(BimEditorTool.WALL)
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
@@ -124,7 +125,7 @@ class BimEditorScreenTest {
     fun wallPropertiesPreserveSourceDecimalsAndFormatDerivedLength() {
         lateinit var viewModel: BimEditorViewModel
         composeRule.runOnIdle {
-            viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
             viewModel.setTool(BimEditorTool.WALL)
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(2000.123456, 0.0))
@@ -139,6 +140,34 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun selectedWallCanBeMovedAndDeletedAndAnotherProjectStartsEmpty() {
+        lateinit var projects: BimProjectsViewModel
+        composeRule.runOnIdle {
+            projects = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java]
+            val viewModel = projects.editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectWall(viewModel.state.document.walls().single().id)
+        }
+        composeRule.onNodeWithText("Mover o borrar").performClick()
+        composeRule.onNodeWithTag("wall-move-↑").performClick()
+        composeRule.runOnIdle {
+            assertEquals(listOf(100.0, 100.0), projects.editor.state.document.nodes().map { it.position.yMm })
+        }
+        composeRule.onNodeWithText("Borrar muro").performClick()
+        composeRule.runOnIdle {
+            assertEquals(0, projects.editor.state.document.walls().size)
+            projects.editor.undo()
+            projects.create("Casa")
+            assertEquals(0, projects.editor.state.document.walls().size)
+            projects.open("principal")
+            assertEquals(1, projects.editor.state.document.walls().size)
+        }
+    }
+
+    @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
         composeRule.onNodeWithText("Guardar").assertIsDisplayed()
@@ -146,7 +175,7 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("Muro").performClick()
         composeRule.onNodeWithText("Cancelar").assertIsDisplayed()
         composeRule.runOnIdle {
-            val viewModel = ViewModelProvider(composeRule.activity)[BimEditorViewModel::class.java]
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
             assertEquals(BimEditorTool.WALL, viewModel.state.activeTool)
         }
     }
