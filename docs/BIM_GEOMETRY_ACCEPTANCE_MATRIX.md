@@ -255,7 +255,7 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
 | T-034 | Trifurcación Y de tres ramas a 150 mm | La proyección comparte el arreglo planar exacto del kernel y conserva la unión sin doble área ni solapes. |
 | T-035 | Cruce concurrente de tres anfitriones | La confirmación exige dividir todos los anfitriones en el mismo nodo; selección parcial rechazada atómicamente. |
-| T-036 | Grupos topológicos distintos con solape positivo en planta | La proyección falla explícitamente; no publica una unión geométrica sin identidad compartida. |
+| T-036 | Grupos topológicos distintos con solape XY y cotas Z disjuntas | La proyección conserva ambas regiones separadas; no las fusiona por coincidencia en planta. |
 
 ## Addendum — solape bidimensional de huecos
 
@@ -421,7 +421,7 @@ Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas co
 | T-033 | APROBADA | Corpus `T-033/undo-redo` |
 | T-034 | APROBADA | `:geometry` `BimPlanProjectorTest.trifurcationYUsesExactPlanarGroupFromKernel` |
 | T-035 | APROBADA | `:app` `BimEditorConnectionTest.multiHostIntersectionRejectsPartialSelectionAtomically` |
-| T-036 | APROBADA | `:geometry` `BimPlanProjectorTest.disconnectedOverlappingGroupsAreRejectedByPlanProjection` |
+| T-036 | APROBADA | `:geometry` `BimPlanProjectorTest.topologicallySeparateWallsAtDisjointHeightsRemainSeparateInPlan` |
 | Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-003 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
