@@ -2,6 +2,12 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Esquinas en inglete, rama `bim/esquinas-limpias` (parte de PR #12, sin PR
+  propia ni fusionar).** Aprobado por el usuario. Nodos de dos muros unidos en
+  diagonal y planta pintada sin costuras. CI SUCCESS sobre
+  `77c08d3f0040f11aa35ecc70ad0821f69ab22205` (ejecución #367 `51817364955`,
+  artefacto `LaserPlan-debug` ID `17861455474`). **Pendiente: prueba física.**
+  Límites en `Bim3WallJoins` y `docs/BIM_3_P4_TOPOLOGY.md` §6.
 - **BIM-3 P4 (comandos topológicos y conexión de muros), PR #12 en borrador
   y sin fusionar.** La auditoría física detectó fallos L/T/X, oblicuos e Y.
   Rama `bim/3-p4-topology-commands`: proyección y kernel comparten ahora el
