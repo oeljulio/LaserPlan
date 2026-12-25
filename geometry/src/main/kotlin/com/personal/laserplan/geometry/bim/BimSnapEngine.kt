@@ -6,7 +6,15 @@ import kotlin.math.sin
 /** Tipos de referencia disponibles al capturar puntos del documento BIM. */
 enum class BimSnapKind {
     NODE, VERTEX, ENDPOINT, DRAFTING_POINT, MIDPOINT, CENTER, QUADRANT,
-    INTERSECTION, PERPENDICULAR, EXTENSION, PARALLEL, ALIGNMENT, GRID
+    INTERSECTION, PERPENDICULAR, EXTENSION, PARALLEL, ALIGNMENT, GRID,
+    /** Esquina visible de un muro, en sus caras. */
+    FACE_CORNER,
+    /** Punto sobre una cara de muro. */
+    FACE,
+    /** Punto sobre el eje de un muro. */
+    ON_AXIS,
+    /** Alineado en horizontal o vertical con un nodo o con el inicio del trazo. */
+    TRACKING
 }
 
 /** Candidato de captura derivado del documento; nunca crea conectividad por sí mismo. */
@@ -29,7 +37,9 @@ data class BimSnapContext(
     val gridEnabled: Boolean = false,
     val gridMm: Double = 100.0,
     val extensionLimitMm: Double = 500.0,
-    val alignmentAnglesDeg: List<Double> = emptyList()
+    val alignmentAnglesDeg: List<Double> = emptyList(),
+    /** Contornos visibles de la planta, para las capturas de cara y esquina. */
+    val faceLoops: List<List<BimPoint2>> = emptyList()
 )
 
 /** Punto resuelto y candidato visual opcional. */
@@ -59,6 +69,13 @@ object BimSnapEngine {
     private const val PARALLEL_PRIORITY = 60
     private const val ALIGNMENT_PRIORITY = 25
     private const val GRID_PRIORITY = 20
+    private const val FACE_CORNER_PRIORITY = 98
+    private const val ON_AXIS_PRIORITY = 55
+    private const val FACE_PRIORITY = 50
+    private const val OUTSIDE_AXIS_PRIORITY = 45
+    private const val TRACKING_PRIORITY = 30
+    /** Un vértice de contorno a esta distancia de un nodo es el propio eje, no una esquina. */
+    private const val NODE_CORNER_MM = 0.5
 
     /**
      * Devuelve el candidato BIM de mayor prioridad dentro de la tolerancia.
@@ -165,6 +182,36 @@ object BimSnapEngine {
                 }
             }
 
+        val levelNodes = document.nodes().filter { it.levelId == levelId }
+        context.faceLoops.forEach { loop ->
+            loop.indices.forEach { index ->
+                val start = loop[index]
+                val end = loop[(index + 1) % loop.size]
+                if (BimSnapKind.FACE_CORNER in context.enabledKinds &&
+                    cursor.distanceTo(start) <= toleranceMm &&
+                    levelNodes.none { it.position.distanceTo(start) <= NODE_CORNER_MM }
+                ) {
+                    consider(start, BimSnapKind.FACE_CORNER, FACE_CORNER_PRIORITY)
+                }
+                if (BimSnapKind.FACE in context.enabledKinds) {
+                    consider(projectSegment(cursor, start, end), BimSnapKind.FACE, FACE_PRIORITY)
+                }
+            }
+        }
+
+        if (BimSnapKind.TRACKING in context.enabledKinds) {
+            // Sin capturas de nodo se dibuja por caras: se alinea con las esquinas visibles.
+            val anchors = (if (BimSnapKind.NODE in context.enabledKinds) levelNodes.map { it.position }
+                else context.faceLoops.flatten()) + listOfNotNull(context.referencePoint)
+            val x = anchors.map { it.xMm }.filter { kotlin.math.abs(it - cursor.xMm) <= toleranceMm }
+                .minByOrNull { kotlin.math.abs(it - cursor.xMm) }
+            val y = anchors.map { it.yMm }.filter { kotlin.math.abs(it - cursor.yMm) <= toleranceMm }
+                .minByOrNull { kotlin.math.abs(it - cursor.yMm) }
+            if (x != null || y != null) {
+                consider(BimPoint2(x ?: cursor.xMm, y ?: cursor.yMm), BimSnapKind.TRACKING, TRACKING_PRIORITY)
+            }
+        }
+
         val walls = document.walls().filter { it.levelId == levelId }
         val nearWalls = ArrayList<WallAxis>()
         for (wall in walls) {
@@ -176,6 +223,12 @@ object BimSnapEngine {
             val midpoint = BimPoint2((start.xMm + end.xMm) / 2.0, (start.yMm + end.yMm) / 2.0)
             consider(midpoint, BimSnapKind.MIDPOINT, MIDPOINT_PRIORITY, listOf(wall.id.value))
             val projected = projectSegment(cursor, start, end)
+            // Dentro del cuerpo del muro manda el eje; fuera de él, la cara.
+            val insideBody = cursor.distanceTo(projected) <= wall.thicknessMm / 2.0
+            consider(
+                projected, BimSnapKind.ON_AXIS,
+                if (insideBody) ON_AXIS_PRIORITY else OUTSIDE_AXIS_PRIORITY, listOf(wall.id.value)
+            )
             if (cursor.distanceTo(projected) <= toleranceMm + EPS) nearWalls.add(axis)
 
             context.referencePoint?.let { reference ->

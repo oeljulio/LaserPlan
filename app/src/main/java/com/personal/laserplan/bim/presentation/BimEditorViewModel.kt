@@ -30,6 +30,11 @@ import com.personal.laserplan.geometry.bim.derivation.BimDerivationValue
 import com.personal.laserplan.geometry.bim.BimWallEditorCommands
 import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimWallConnection
+import com.personal.laserplan.geometry.bim.BimWallCreationCommand
+import com.personal.laserplan.geometry.bim.BimWallReference
+import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
+import com.personal.laserplan.bim.project.BimDrawingPreferences
+import com.personal.laserplan.bim.project.BimDrawingSettings
 import com.personal.laserplan.geometry.bim.BimWallEnd
 import com.personal.laserplan.geometry.bim.BimConnectionCandidate
 import com.personal.laserplan.geometry.bim.BimExactGeometry
@@ -44,6 +49,29 @@ enum class BimEditorTool { SELECT, WALL }
 /** Dos extremos a la espera de confirmación; no ha creado identidades ni cambios. */
 data class BimPendingConnection(val start: BimWallEnd, val end: BimWallEnd)
 
+/** Capturas que el usuario puede activar, con su nombre visible y en el orden del menú. */
+val BIM_SNAP_OPTIONS: List<Pair<String, Set<BimSnapKind>>> = listOf(
+    "Extremo / nodo" to setOf(
+        BimSnapKind.NODE, BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT
+    ),
+    "Punto medio" to setOf(BimSnapKind.MIDPOINT),
+    "Intersección" to setOf(BimSnapKind.INTERSECTION),
+    "Perpendicular" to setOf(BimSnapKind.PERPENDICULAR),
+    "Sobre el eje" to setOf(BimSnapKind.ON_AXIS),
+    "Esquina de muro" to setOf(BimSnapKind.FACE_CORNER),
+    "Cara de muro" to setOf(BimSnapKind.FACE),
+    "Alineado (horizontal / vertical)" to setOf(BimSnapKind.TRACKING),
+    "Extensión" to setOf(BimSnapKind.EXTENSION),
+    "Paralelo" to setOf(BimSnapKind.PARALLEL),
+    "Centro y cuadrante" to setOf(BimSnapKind.CENTER, BimSnapKind.QUADRANT)
+)
+
+/** Capturas del eje, que no se usan al dibujar por una cara. */
+private val AXIS_SNAP_KINDS = setOf(
+    BimSnapKind.NODE, BimSnapKind.MIDPOINT, BimSnapKind.ON_AXIS, BimSnapKind.INTERSECTION,
+    BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
+)
+
 /** Estado inmutable de presentación; no contiene un segundo modelo editable. */
 data class BimEditorUiState(
     val document: BimDocument,
@@ -53,6 +81,14 @@ data class BimEditorUiState(
     val projectionRevision: Long? = null,
     val activeTool: BimEditorTool = BimEditorTool.SELECT,
     val snapEnabled: Boolean = true,
+    /** Capturas activas cuando Snap está encendido. */
+    val snapKinds: Set<BimSnapKind> = BIM_SNAP_OPTIONS.flatMapTo(LinkedHashSet()) { it.second },
+    /** Dibuja el punto por encima del dedo, para no taparlo. */
+    val offsetAim: Boolean = true,
+    /** Línea del muro que se marca al dibujar. */
+    val wallReference: BimWallReference = BimWallReference.AXIS,
+    /** Grosor de los muros nuevos. */
+    val wallThicknessMm: Double = 150.0,
     val orthoEnabled: Boolean = false,
     val gridSnapEnabled: Boolean = false,
     val polarEnabled: Boolean = false,
@@ -68,6 +104,8 @@ data class BimEditorUiState(
     val previewCandidate: BimConnectionCandidate? = null,
     val previewPoint: BimPoint2? = null,
     val selectedWallId: BimWallId? = null,
+    /** El usuario tocó el muro seleccionado: se muestran solo sus propiedades. */
+    val propertiesOpen: Boolean = false,
     val viewport: BimViewportTransform = BimViewportTransform(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -86,7 +124,10 @@ data class BimEditorUiState(
  * proyección y el almacenamiento trabajan en colas independientes; la vista solo
  * muestra la planta que el agregado declara consumible para la revisión vigente.
  */
-class BimEditorViewModel(private val directory: Path) : ViewModel() {
+class BimEditorViewModel(
+    private val directory: Path,
+    private val preferences: BimDrawingPreferences? = null
+) : ViewModel() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val projectionExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "LaserPlan-BIM-projection").apply { isDaemon = true }
@@ -128,6 +169,14 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         private set
 
     init {
+        preferences?.load()?.let { saved ->
+            state = state.copy(
+                wallReference = saved.wallReference ?: state.wallReference,
+                wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
+                offsetAim = saved.offsetAim ?: state.offsetAim,
+                snapKinds = saved.snapKinds ?: state.snapKinds
+            )
+        }
         scheduleProjection()
     }
 
@@ -202,24 +251,51 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             )
             return
         }
-        if (changesTopology(start) || changesTopology(end)) {
+        val byFace = state.snapEnabled && state.distanceInputMm.isBlank() &&
+            (restsOnWall(start) || restsOnWall(end))
+        if (state.wallReference != BimWallReference.AXIS || byFace) {
+            createReferencedWall(start.point, end.point)
+            return
+        }
+        // El punto se fija al soltar. Solo se pregunta cuando hay varias soluciones.
+        if (needsChoice(start) || needsChoice(end)) {
             state = state.copy(
-                pendingConnection = BimPendingConnection(start, end),
+                pendingConnection = BimPendingConnection(allHosts(start), allHosts(end)),
                 previewPoint = end.point,
                 previewCandidate = candidate,
                 snapCandidate = marker,
-                message = "Revisa la conexión y confírmala o descártala."
+                message = "Hay varios nodos en ese punto: elige cuál conservar."
             )
         } else {
-            createWall(start, end)
+            createWall(allHosts(start), allHosts(end))
         }
     }
+
+    /** Extremo suelto apoyado en la cara o el cuerpo de un muro: se une a su eje. */
+    private fun restsOnWall(end: BimWallEnd): Boolean =
+        end is BimWallEnd.Free && state.document.walls().any { wall ->
+            if (wall.levelId != state.activeLevelId) return@any false
+            val start = state.document.node(wall.startNodeId)?.position ?: return@any false
+            val stop = state.document.node(wall.endNodeId)?.position ?: return@any false
+            distanceToSegment(end.point, start, stop) <= wall.thicknessMm / 2.0 + 0.5
+        }
 
     /** Publica en un único comando las divisiones, uniones y el muro previsualizados. */
     fun confirmConnection() {
         if (state.storageError != null || state.migrationRequired) return
         val pending = state.pendingConnection ?: return
         createWall(pending.start, pending.end)
+    }
+
+    private fun needsChoice(end: BimWallEnd): Boolean =
+        end is BimWallEnd.Connected && end.candidate is BimConnectionCandidate.AmbiguousCoincidentNodes
+
+    /** En un cruce la única solución válida es dividir todos los muros que pasan por él. */
+    private fun allHosts(end: BimWallEnd): BimWallEnd {
+        val candidate = (end as? BimWallEnd.Connected)?.candidate
+        return if (candidate is BimConnectionCandidate.WallAxisIntersection) {
+            end.copy(hostWallIds = candidate.hostWallIds)
+        } else end
     }
 
     /** Descarta la previsualización sin tocar documento, historial ni archivos. */
@@ -259,15 +335,32 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     private fun createWall(start: BimWallEnd, end: BimWallEnd) {
+        publishWall {
+            BimWallConnection.create(
+                state.document, state.activeLevelId, start, end, state.wallThicknessMm
+            )
+        }
+    }
+
+    private fun createReferencedWall(start: BimPoint2, end: BimPoint2) {
+        publishWall {
+            BimWallReferenceBuilder.create(
+                state.document, state.activeLevelId, start, end,
+                state.wallReference, state.wallThicknessMm, state.snapEnabled
+            )
+        }
+    }
+
+    private fun publishWall(compose: () -> BimWallCreationCommand) {
         try {
-            val creation = BimWallConnection.create(state.document, state.activeLevelId, start, end)
+            val creation = compose()
             val result = session.dispatch(creation.command, state.document.revision)
             commitDocument(
                 result.document,
                 selectedWallId = creation.wallId,
                 message = "Muro creado en la revisión " + result.document.revision + "."
             )
-            state = state.copy(activeTool = BimEditorTool.SELECT)
+            state = state.copy(activeTool = BimEditorTool.SELECT, propertiesOpen = false)
         } catch (error: Exception) {
             state = state.copy(
                 pendingConnection = null,
@@ -292,7 +385,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
         val target = if (start == null) resolved.point else applyDistanceInput(start, resolved.point)
         val marker = resolved.candidate.takeIf { target == resolved.point }
-        if (state.snapEnabled) {
+        // Cara y esquina son puntos fuera del eje: se respetan, sin conectar.
+        val onFace = marker?.kind == BimSnapKind.FACE || marker?.kind == BimSnapKind.FACE_CORNER
+        if (state.snapEnabled && !onFace && state.wallReference == BimWallReference.AXIS) {
             val candidate = BimWallConnection.detect(state.document, state.activeLevelId, target, toleranceMm)
             val fixedLength = start != null && state.distanceInputMm.isNotBlank()
             if (candidate != null && (!fixedLength || candidate.point == target)) {
@@ -343,8 +438,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         toleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        if (state.activeTool != BimEditorTool.WALL || state.pendingWallStart == null ||
-            state.pendingConnection != null
+        if (state.activeTool != BimEditorTool.WALL || state.pendingConnection != null
         ) return
         if (point == null) {
             state = state.copy(previewPoint = null, previewCandidate = null, snapCandidate = null)
@@ -361,6 +455,38 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
 
     /** Activa/desactiva las capturas geométricas del documento BIM. */
     fun toggleSnap() { changePrecision(state.copy(snapEnabled = !state.snapEnabled)) }
+
+    /** Activa o desactiva un grupo de capturas. */
+    fun toggleSnapKinds(kinds: Set<BimSnapKind>) {
+        val active = state.snapKinds.containsAll(kinds)
+        changePrecision(state.copy(snapKinds = if (active) state.snapKinds - kinds else state.snapKinds + kinds))
+        savePreferences()
+    }
+
+    /** Alterna entre dibujar por encima del dedo o justo bajo él. */
+    fun toggleOffsetAim() {
+        state = state.copy(offsetAim = !state.offsetAim)
+        savePreferences()
+    }
+
+    /** Elige y recuerda la línea por la que se dibujan los muros. */
+    fun setWallReference(reference: BimWallReference) {
+        changePrecision(state.copy(wallReference = reference))
+        savePreferences()
+    }
+
+    /** Cambia y recuerda el grosor de los muros nuevos. */
+    fun setWallThickness(thicknessMm: Double) {
+        if (!thicknessMm.isFinite() || thicknessMm <= 0.0) return
+        state = state.copy(wallThicknessMm = thicknessMm)
+        savePreferences()
+    }
+
+    private fun savePreferences() {
+        preferences?.save(
+            BimDrawingSettings(state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds)
+        )
+    }
 
     /** Activa/desactiva la restricción ortogonal de 90° y desactiva Polar. */
     fun toggleOrtho() { changePrecision(state.copy(orthoEnabled = !state.orthoEnabled, polarEnabled = false)) }
@@ -399,11 +525,10 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         gridSizeMm: Double
     ): BimSnapResult {
         val enabled = buildSet {
-            if (state.snapEnabled) addAll(setOf(
-                BimSnapKind.NODE, BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
-                BimSnapKind.MIDPOINT, BimSnapKind.CENTER, BimSnapKind.QUADRANT,
-                BimSnapKind.INTERSECTION, BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
-            ))
+            if (state.snapEnabled) addAll(
+                if (state.wallReference == BimWallReference.AXIS) state.snapKinds
+                else state.snapKinds - AXIS_SNAP_KINDS
+            )
             if (state.polarEnabled) add(BimSnapKind.ALIGNMENT)
         }
         val raw = if (state.snapEnabled || state.gridSnapEnabled || state.polarEnabled) {
@@ -412,6 +537,8 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 BimSnapContext(
                     enabledKinds = enabled,
                     referencePoint = state.pendingWallStart,
+                    faceLoops = state.projection?.wallRegions.orEmpty()
+                        .flatMap { listOf(it.outerRing) + it.holes },
                     gridEnabled = state.gridSnapEnabled,
                     gridMm = gridSizeMm,
                     alignmentAnglesDeg = if (state.polarEnabled) {
@@ -436,6 +563,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     fun selectWall(id: BimWallId?) {
         state = state.copy(
             selectedWallId = id,
+            propertiesOpen = id != null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
         )
     }
@@ -509,6 +637,38 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo aplicar el cambio.")
         }
+    }
+
+    /** Borra el muro entero seleccionado. */
+    fun deleteSelectedWall() {
+        val selected = state.selectedWallId ?: return
+        runSelectedWallEdit("Muro borrado. Pulsa Deshacer para recuperarlo.") {
+            BimWallEditorCommands.delete(state.document, selected)
+        }
+    }
+
+    /** Desplaza el muro entero seleccionado, en milímetros del modelo. */
+    fun moveSelectedWall(dxMm: Double, dyMm: Double) {
+        val selected = state.selectedWallId ?: return
+        runSelectedWallEdit("Muro movido.") {
+            BimWallEditorCommands.move(state.document, selected, dxMm, dyMm)
+        }
+    }
+
+    private fun runSelectedWallEdit(message: String, command: () -> BimCommand) {
+        try {
+            runWallCommand(command(), message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo aplicar el cambio.")
+        }
+    }
+
+    /** Libera los recursos al cambiar de proyecto, esperando los guardados en cola. */
+    fun shutdown() {
+        if (closed) return
+        closed = true
+        projectionExecutor.shutdown()
+        session.closeAndWait()
     }
 
     /** Deshace la última operación como una revisión compensatoria nueva. */
@@ -718,9 +878,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     override fun onCleared() {
-        closed = true
-        projectionExecutor.shutdown()
-        session.close()
+        shutdown()
         super.onCleared()
     }
 }

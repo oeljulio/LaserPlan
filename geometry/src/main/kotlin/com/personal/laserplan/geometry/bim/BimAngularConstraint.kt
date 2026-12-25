@@ -61,7 +61,7 @@ object BimAngularConstraint {
 
     /**
      * Una referencia geométrica explícita prevalece sobre Orto/Polar.
-     * Rejilla y alineación son referencias auxiliares y sí se restringen.
+     * Rejilla, alineación, eje y cara son referencias auxiliares y sí se restringen.
      */
     fun applyToSnap(
         reference: BimPoint2?,
@@ -72,7 +72,11 @@ object BimAngularConstraint {
     ): BimSnapResult {
         if (reference == null || (!orthoEnabled && !polarEnabled)) return result
         val kind = result.candidate?.kind
-        if (kind != null && kind != BimSnapKind.GRID && kind != BimSnapKind.ALIGNMENT) return result
+        val auxiliary = setOf(
+            BimSnapKind.GRID, BimSnapKind.ALIGNMENT, BimSnapKind.ON_AXIS,
+            BimSnapKind.FACE, BimSnapKind.TRACKING
+        )
+        if (kind != null && kind !in auxiliary) return result
         val constrained = if (orthoEnabled) ortho(reference, result.point)
             else polar(reference, result.point, polarStepDegrees)
         val candidate = result.candidate?.takeIf { it.point.distanceTo(constrained) <= EPS }

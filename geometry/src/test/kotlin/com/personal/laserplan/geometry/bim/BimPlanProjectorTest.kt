@@ -65,6 +65,23 @@ class BimPlanProjectorTest {
     private fun projectArea(document: BimDocument): Double =
         successfulProjection(document).wallRegions.sumOf { it.areaMm2 }
 
+    /** Muro a unos 24° que llega a otro continuo: debe terminar en su cara. */
+    @Test
+    fun acuteStemStopsAtTheFaceOfTheContinuousWall() {
+        val result = successfulProjection(
+            documentForAxes(
+                listOf(
+                    Axis(0.0, -2_000.0, 0.0, 0.0, 150.0),
+                    Axis(0.0, 0.0, 0.0, 2_000.0, 150.0),
+                    Axis(0.0, 0.0, -1_000.0, 2_200.0, 150.0)
+                )
+            )
+        )
+        val stem = result.wallRegions.filter { BimWallId("axis-wall-2") in it.contributingWallIds }
+        assertTrue(stem.isNotEmpty())
+        assertTrue(stem.flatMap { it.outerRing }.all { it.xMm <= -75.0 + 1e-6 })
+    }
+
     @Test
     fun crossingWallsArePartitionedWithExactContributorsAndNoDoubleArea() {
         val document = crossDocument()

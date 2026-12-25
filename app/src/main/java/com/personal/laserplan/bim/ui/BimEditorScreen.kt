@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,6 +68,8 @@ import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
+import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimWall
 import com.personal.laserplan.geometry.bim.BimWallId
@@ -78,8 +85,8 @@ import java.util.Locale
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
-fun BimEditorRoute(viewModel: BimEditorViewModel) {
-    BimEditorScreen(viewModel)
+fun BimEditorRoute(viewModel: BimEditorViewModel, projectBar: @Composable () -> Unit = {}) {
+    BimEditorScreen(viewModel, projectBar)
 }
 
 /**
@@ -87,7 +94,7 @@ fun BimEditorRoute(viewModel: BimEditorViewModel) {
  * Los gestos se convierten en comandos del ViewModel; el Canvas nunca se edita.
  */
 @Composable
-fun BimEditorScreen(viewModel: BimEditorViewModel) {
+fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () -> Unit = {}) {
     val state = viewModel.state
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx().toDouble() }
@@ -105,55 +112,48 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (state.activeTool == BimEditorTool.WALL) {
-                    OutlinedButton(
-                        onClick = { viewModel.setTool(BimEditorTool.SELECT) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Cancelar") }
-                } else {
-                    Button(
-                        onClick = { viewModel.setTool(BimEditorTool.WALL) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text("Muro") }
-                }
+        var menuOpen by remember { mutableStateOf(false) }
+        var aidsOpen by remember { mutableStateOf(false) }
+        var overlayHeight by remember { mutableStateOf(0) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { projectBar() }
+            TextButton(
+                onClick = viewModel::undo,
+                enabled = state.canUndo,
+                modifier = Modifier.semantics { contentDescription = "Deshacer" }
+            ) { Text("↶", style = MaterialTheme.typography.titleLarge) }
+            TextButton(
+                onClick = viewModel::redo,
+                enabled = state.canRedo,
+                modifier = Modifier.semantics { contentDescription = "Rehacer" }
+            ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
+            Box {
                 TextButton(
-                    onClick = viewModel::undo,
-                    enabled = state.canUndo,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Deshacer") }
-                TextButton(
-                    onClick = viewModel::redo,
-                    enabled = state.canRedo,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Rehacer") }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                TextButton(
-                    onClick = viewModel::saveNow,
-                    enabled = state.storageError == null && !state.migrationRequired,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Guardar") }
-                TextButton(
-                    onClick = {
-                        if (canvasSize.width > 0 && canvasSize.height > 0) {
-                            viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), 48.0)
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.semantics { contentDescription = "Más opciones" }
+                ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Ajustar vista") },
+                        onClick = {
+                            menuOpen = false
+                            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                                // El margen deja el plano por encima de los paneles flotantes.
+                                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
+                                viewModel.fitViewport(
+                                    canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin
+                                )
+                            }
                         }
-                    },
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Ajustar") }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Guardar") },
+                        enabled = state.storageError == null && !state.migrationRequired,
+                        onClick = { menuOpen = false; viewModel.saveNow() }
+                    )
+                }
             }
+        }
             if (state.migrationRequired) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -172,73 +172,9 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     }
                 }
             }
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.medium,
-                tonalElevation = 1.dp
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.snapEnabled,
-                            onClick = viewModel::toggleSnap,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Snap") }
-                        )
-                        FilterChip(
-                            selected = state.orthoEnabled,
-                            onClick = viewModel::toggleOrtho,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Orto") }
-                        )
-                        FilterChip(
-                            selected = state.gridSnapEnabled,
-                            onClick = viewModel::toggleGridSnap,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Rejilla") }
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilterChip(
-                            selected = state.polarEnabled,
-                            onClick = viewModel::togglePolar,
-                            modifier = Modifier.weight(1f),
-                            label = { Text("Polar") }
-                        )
-                        OutlinedButton(
-                            onClick = viewModel::cyclePolarStep,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text("Paso ${state.polarStepDegrees.toInt()}°") }
-                    }
-                }
-            }
-        }
 
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = state.document.name + " · " +
-                    (state.document.level(state.activeLevelId)?.name ?: "Nivel"),
-                style = MaterialTheme.typography.titleSmall
-            )
-            Text(
-                text = "Rev. " + state.document.revision,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
+        var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
+        BimSnapHaptics(state, aimFinger != null)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.fillMaxSize()
@@ -246,70 +182,31 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     .clipToBounds()
                     .onSizeChanged { canvasSize = it }
                     .testTag("bim-plan-canvas")
-                    .pointerInput(state.activeTool, state.document.revision, state.activeLevelId) {
-                        detectTapGestures { offset ->
-                            val currentState = latestState.value
-                            val width = size.width.toDouble()
-                            val height = size.height.toDouble()
-                            val point = currentState.viewport.screenToModel(
-                                offset.x.toDouble(), offset.y.toDouble(), width, height
-                            )
-                            val scale = currentState.viewport.scaleFor(width, height)
-                            val hitToleranceMm = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
-                            val gridMm = when {
-                                scale * 100.0 < 12.0 -> 1000.0
-                                scale * 100.0 < 28.0 -> 500.0
-                                else -> 100.0
-                            }
-                            viewModel.onCanvasTap(point, hitToleranceMm, gridMm)
+                    .then(
+                        if (state.activeTool == BimEditorTool.WALL) {
+                            Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
+                        } else {
+                            Modifier
+                                .pointerInput(state.document.revision, state.activeLevelId) {
+                                    detectTapGestures { offset ->
+                                        tapModel(viewModel, latestState.value, offset, snapTolerancePx)
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { centroid, pan, zoom, _ ->
+                                        viewModel.transformViewport(
+                                            zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                            centroid.x - size.width / 2.0, centroid.y - size.height / 2.0
+                                        )
+                                    }
+                                }
                         }
-                    }
-                    .pointerInput(state.activeTool, state.pendingWallStart, state.pendingConnection == null) {
-    if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
-        state.pendingConnection == null
-    ) {
-        var lastPointerPosition: Offset? = null
-        fun updatePreview(position: Offset) {
-            lastPointerPosition = position
-            val currentState = latestState.value
-            val width = size.width.toDouble()
-            val height = size.height.toDouble()
-            val point = currentState.viewport.screenToModel(position.x.toDouble(), position.y.toDouble(), width, height)
-            val scale = currentState.viewport.scaleFor(width, height)
-            val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
-            val gridMm = when { scale * 100.0 < 12.0 -> 1000.0; scale * 100.0 < 28.0 -> 500.0; else -> 100.0 }
-            viewModel.updatePreviewPoint(point, tolerance, gridMm)
-        }
-        detectDragGestures(
-            onDragStart = ::updatePreview,
-            onDrag = { change, _ -> change.consume(); updatePreview(change.position) },
-            onDragEnd = {
-                val currentState = latestState.value
-                val position = lastPointerPosition
-                if (position != null) {
-                    val width = size.width.toDouble(); val height = size.height.toDouble()
-                    val point = currentState.viewport.screenToModel(position.x.toDouble(), position.y.toDouble(), width, height)
-                    val scale = currentState.viewport.scaleFor(width, height)
-                    val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
-                    val gridMm = when { scale * 100.0 < 12.0 -> 1000.0; scale * 100.0 < 28.0 -> 500.0; else -> 100.0 }
-                    viewModel.onCanvasTap(point, tolerance, gridMm)
-                }
-            },
-            onDragCancel = { viewModel.updatePreviewPoint(null) }
-        )
-    }
-}
-.pointerInput(state.activeTool) {
-    if (state.activeTool == BimEditorTool.SELECT) {
-        detectTransformGestures { centroid, pan, zoom, _ ->
-            viewModel.transformViewport(zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(), centroid.x - size.width / 2.0, centroid.y - size.height / 2.0)
-        }
-    }
-}
+                    )
             ) {
                 // The IME can temporarily collapse the weighted canvas to zero height.
                 // Do not call scaleFor/modelToScreen until the viewport is measurable.
                 if (!BimViewportTransform.hasRenderableArea(size.width.toDouble(), size.height.toDouble())) return@Canvas
+                val scene: DrawScope.() -> Unit = scene@{
                 drawRect(surfaceColor)
                 val width = size.width.toDouble()
                 val height = size.height.toDouble()
@@ -409,18 +306,51 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     drawCircle(hostColor, 10f, Offset(marker.xPx.toFloat(), marker.yPx.toFloat()))
                 }
 
+                state.snapCandidate?.takeIf { it.kind == BimSnapKind.TRACKING }?.let { candidate ->
+                    // Guía hasta el punto con el que se está alineando.
+                    val anchors = state.document.nodes().filter { it.levelId == state.activeLevelId }
+                        .map { it.position } + listOfNotNull(state.pendingWallStart)
+                    val to = candidate.point
+                    listOfNotNull(
+                        anchors.firstOrNull { it != to && it.xMm == to.xMm },
+                        anchors.firstOrNull { it != to && it.yMm == to.yMm }
+                    ).forEach { anchor ->
+                        val a = camera.modelToScreen(anchor, width, height)
+                        val b = camera.modelToScreen(to, width, height)
+                        drawLine(
+                            primaryColor, Offset(a.xPx.toFloat(), a.yPx.toFloat()),
+                            Offset(b.xPx.toFloat(), b.yPx.toFloat()), 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
+                        )
+                    }
+                }
+
                 state.snapCandidate?.let { candidate ->
                     val marker = camera.modelToScreen(candidate.point, width, height)
-                    val center = Offset(marker.xPx.toFloat(), marker.yPx.toFloat())
-                    drawCircle(primaryColor, 8f, center, style = Stroke(width = 2f))
-                    drawLine(primaryColor, Offset(center.x - 11f, center.y), Offset(center.x + 11f, center.y), 1.5f)
-                    drawLine(primaryColor, Offset(center.x, center.y - 11f), Offset(center.x, center.y + 11f), 1.5f)
+                    drawSnapMarker(candidate.kind, Offset(marker.xPx.toFloat(), marker.yPx.toFloat()), primaryColor)
                 }
 
                 state.pendingWallStart?.let { pending ->
                     val p = camera.modelToScreen(pending, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                     state.previewPoint?.let { preview ->
+                        // Contorno del muro que se creará, a un lado de la línea marcada.
+                        val (a, b) = BimWallReferenceBuilder.axis(
+                            pending, preview, state.wallReference, state.wallThicknessMm
+                        )
+                        val length = a.distanceTo(b)
+                        if (length > 0.0) {
+                            val half = state.wallThicknessMm / 2.0
+                            val nx = -(b.yMm - a.yMm) / length * half
+                            val ny = (b.xMm - a.xMm) / length * half
+                            val ring = listOf(
+                                BimPoint2(a.xMm + nx, a.yMm + ny), BimPoint2(b.xMm + nx, b.yMm + ny),
+                                BimPoint2(b.xMm - nx, b.yMm - ny), BimPoint2(a.xMm - nx, a.yMm - ny)
+                            )
+                            ring.indices.forEach {
+                                drawModelLine(camera, ring[it], ring[(it + 1) % 4], width, height, primaryColor, 1.5f)
+                            }
+                        }
                         val end = camera.modelToScreen(preview, width, height)
                         drawLine(
                             primaryColor,
@@ -431,7 +361,18 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                         )
                     }
                 }
+                }
+                scene()
+                aimFinger?.let { finger ->
+                    val shown = state.previewPoint ?: return@let
+                    val camera = state.viewport
+                    val target = camera.modelToScreen(shown, size.width.toDouble(), size.height.toDouble())
+                    drawAimAndLoupe(
+                        finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor, scene
+                    )
+                }
             }
+            if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             if (state.projection == null && state.projectionError == null) {
                 Text(
                     "Preparando vista…",
@@ -439,60 +380,128 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     style = MaterialTheme.typography.labelSmall
                 )
             }
-        }
+            // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
+            Surface(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .onSizeChanged { overlayHeight = it.height },
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 1.dp
+            ) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    state.storageError?.let {
+                        Text("Edición bloqueada: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.loadWarning?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.projectionError?.let {
+                        Text("No se pudo derivar la planta: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    val edited = state.selectedWallId?.takeIf {
+                        state.propertiesOpen && state.activeTool == BimEditorTool.SELECT
+                    }?.let { state.document.wall(it) }
+                    if (edited != null) {
+                        // Con un objeto tocado solo se ven sus propiedades.
+                        WallPropertiesPanel(state, edited, viewModel)
+                        return@Column
+                    }
+                    state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
 
-        state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                    if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {
+                        BimWallOptions(state, viewModel)
+                    }
 
-        if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
-            state.pendingConnection == null
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Longitud fija (mm)", style = MaterialTheme.typography.labelSmall)
-                OutlinedTextField(
-                    value = state.distanceInputMm,
-                    onValueChange = viewModel::setDistanceInput,
-                    modifier = Modifier.weight(1f).height(54.dp),
-                    singleLine = true,
-                    placeholder = { Text("Opcional") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
+                    val canMerge = remember(state.document, state.activeLevelId) {
+                        BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) != null
+                    }
+                    if (canMerge && !state.migrationRequired && state.storageError == null) {
+                        OutlinedButton(
+                            onClick = viewModel::mergeAlignedWalls,
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Unir tramos alineados en un solo muro") }
+                    }
+
+                    Text(
+                        text = state.saveStatus + " · " + state.message,
+                        color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 2
+                    )
+                    if (aidsOpen) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.medium,
+                            tonalElevation = 1.dp
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = state.snapEnabled,
+                                        onClick = viewModel::toggleSnap,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("Snap") }
+                                    )
+                                    FilterChip(
+                                        selected = state.orthoEnabled,
+                                        onClick = viewModel::toggleOrtho,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("Orto") }
+                                    )
+                                    FilterChip(
+                                        selected = state.gridSnapEnabled,
+                                        onClick = viewModel::toggleGridSnap,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("Rejilla") }
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FilterChip(
+                                        selected = state.polarEnabled,
+                                        onClick = viewModel::togglePolar,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("Polar") }
+                                    )
+                                    OutlinedButton(
+                                        onClick = viewModel::cyclePolarStep,
+                                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    ) { Text("Paso ${state.polarStepDegrees.toInt()}°") }
+                                    BimSnapMenu(state, viewModel, Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (state.activeTool == BimEditorTool.WALL) {
+                            Button(
+                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Cancelar") }
+                        } else {
+                            Button(
+                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.WALL) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Muro") }
+                        }
+                        OutlinedButton(
+                            onClick = { aidsOpen = !aidsOpen },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text(if (aidsOpen) "Cerrar ayudas" else "Ayudas") }
+                    }
+                }
             }
         }
-
-        state.selectedWallId?.let { id ->
-            val wall = state.document.wall(id)
-            if (wall != null) WallPropertiesPanel(state, wall, viewModel)
-        }
-
-        val canMerge = remember(state.document, state.activeLevelId) {
-            BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) != null
-        }
-        if (canMerge && !state.migrationRequired && state.storageError == null) {
-            OutlinedButton(
-                onClick = viewModel::mergeAlignedWalls,
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Unir tramos alineados en un solo muro") }
-        }
-
-        state.storageError?.let {
-            Text("Edición bloqueada: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        state.loadWarning?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        state.projectionError?.let {
-            Text("No se pudo derivar la planta: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
-        Text(
-            text = state.saveStatus + " · " + state.message,
-            color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
-        )
-        Text(
-            "Unidades: mm · Snap captura referencias BIM; Orto restringe a 90°; Polar usa incrementos angulares.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelSmall
-        )
     }
 }
 
@@ -627,9 +636,57 @@ private fun WallPropertiesPanel(
         mutableStateOf(initialHeightText)
     }
 
+    var arranging by remember(wall.id) { mutableStateOf(false) }
+    var moveText by remember { mutableStateOf("100") }
+
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Muro seleccionado · propiedades (mm)", style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Muro (mm)",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { arranging = !arranging }) {
+                    Text(if (arranging) "Propiedades" else "Mover o borrar")
+                }
+                TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
+            }
+            if (arranging) {
+                OutlinedTextField(
+                    value = moveText,
+                    onValueChange = { moveText = it },
+                    modifier = Modifier.fillMaxWidth().testTag("wall-move-field"),
+                    label = { Text("Distancia a mover") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        Triple("←", -1.0, 0.0), Triple("→", 1.0, 0.0),
+                        Triple("↑", 0.0, 1.0), Triple("↓", 0.0, -1.0)
+                    ).forEach { (arrow, x, y) ->
+                        OutlinedButton(
+                            onClick = {
+                                val value = moveText.toDoubleFlexible()
+                                if (value != null && value > 0.0) {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
+                                    viewModel.moveSelectedWall(x * value, y * value)
+                                } else {
+                                    viewModel.showMessage("Introduce una distancia positiva en milímetros.")
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wall-move-$arrow")
+                        ) { Text(arrow) }
+                    }
+                }
+                OutlinedButton(
+                    onClick = viewModel::deleteSelectedWall,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Borrar muro", color = MaterialTheme.colorScheme.error) }
+                return@Column
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = lengthText,
@@ -656,11 +713,6 @@ private fun WallPropertiesPanel(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }
-            Text(
-                "La altura es una propiedad vertical; no se representa como altura en planta.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
             Button(
                 onClick = {
                     // Sin editar el texto se conserva la longitud exacta, sin moverla por redondeo.
@@ -707,7 +759,7 @@ private fun formatMillimeters(value: Double): String =
 
 private fun String.toDoubleFlexible(): Double? = trim().replace(',', '.').toDoubleOrNull()
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawModelLine(
+private fun DrawScope.drawModelLine(
     camera: com.personal.laserplan.bim.presentation.BimViewportTransform,
     start: BimPoint2,
     end: BimPoint2,

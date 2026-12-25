@@ -2,6 +2,38 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Cruces, uniones y propiedades (rama `bim/etapa-1-manejo`).** Ningún muro
+  atraviesa a otro: el existente sigue entero y el nuevo queda en dos; «Este muro
+  manda» los intercambia. Por Eje, un extremo apoyado en una cara se une al eje.
+  En muros inclinados el corte admite hasta 0,001 mm de quiebro (antes exigía un
+  punto exacto y fallaba). Los paneles flotan sobre el plano, que ya no se mueve;
+  al tocar un muro salen solo sus propiedades. Los cruces ya guardados en planos
+  anteriores no se modifican solos. CI SUCCESS sobre `44794d1` (#382).
+  **Pendiente: prueba física.**
+- **Corrección tras prueba física (rama `bim/etapa-1-manejo`).** Los muros que
+  llegan a menos de 30° no se recortaban: el límite de unión pasa a 5° y una
+  esquina muy aguda se resuelve a tope. Pantalla despejada: una barra arriba,
+  plano, y «Muro» / «Ayudas» abajo; propiedades en una línea hasta tocar
+  «Editar». CI SUCCESS (#381). **Pendiente: prueba física.**
+- **Línea de trazado de muros (rama `bim/etapa-1-manejo`).** Se dibuja por el eje,
+  cara izquierda o cara derecha, con grosor elegido antes; ambos, los ajustes y la
+  mira quedan guardados. Por cara, una esquina ajusta el extremo libre del muro
+  existente hasta el cruce de ejes y una T lo divide. El plano sigue guardando el
+  eje: cambiar después el grosor mueve las dos caras (Revit conserva la línea
+  elegida; queda para los tipos de muro). CI SUCCESS sobre `0511491` (#380).
+  **Pendiente: prueba física.**
+- **Precisión táctil (misma rama `bim/etapa-1-manejo`).** Capturas nuevas de
+  esquina de muro, cara, sobre el eje y alineado, seleccionables en «Ajustes»,
+  con marca propia y nombre. Al dibujar: lupa, mira por encima del dedo
+  (desactivable), dos dedos para desplazar y acercar. El punto se fija al soltar;
+  solo se pregunta si hay varios nodos coincidentes. Los cruces dividen todos los
+  muros afectados. Cara y esquina colocan el punto sin unirlo al eje.
+  CI SUCCESS sobre `c43fb8267136c4a7050c6ed80705c8c3ed288a8d` (ejecución #379).
+  **Pendiente: prueba física.**
+- **Etapa 1, manejo básico (rama `bim/etapa-1-manejo`, sin fusionar).** Borrar y
+  mover el muro entero (los unidos se estiran sin girar) y varios proyectos
+  locales (`bim/` sigue siendo el principal). Sin borrar proyectos todavía.
+  Pendiente: firma estable del APK (requiere autorización) y prueba física.
 - **Aceptación física e integración en `main`.** El usuario probó el APK de la
   ejecución #373 (`e2fb70a`) y confirmó que va bien. Aprobó integrar
   `bim/muros-enteros` en `main`, cerrar la PR #12 sin fusionar (sustituida) y

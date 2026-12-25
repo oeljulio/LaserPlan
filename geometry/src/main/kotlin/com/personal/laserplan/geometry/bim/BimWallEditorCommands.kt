@@ -124,4 +124,79 @@ object BimWallEditorCommands {
         }
         return BimCommand.Batch(commands)
     }
+
+    /**
+     * Borra el muro entero con su procedencia numérica y los nodos que queden
+     * sin uso, en un solo paso. Se rechaza si tiene huecos o delimita espacios.
+     */
+    fun delete(document: BimDocument, wallId: BimWallId): BimCommand {
+        val run = BimWallRuns.of(document, wallId)
+        requireWithoutDependents(document, run.wallIds.toSet())
+        val ids = run.wallIds.map { it.value }.toSet()
+        val commands = ArrayList<BimCommand>()
+        document.parameterProvenance().filter { it.elementId in ids }.forEach {
+            commands += BimCommand.RemoveParameterProvenance(it.elementId, it.parameterId)
+        }
+        run.wallIds.forEach { commands += BimCommand.RemoveWall(it) }
+        val remaining = document.walls().filter { it.id !in run.wallIds }
+        runNodes(document, run).filter { node ->
+            remaining.none { it.startNodeId == node || it.endNodeId == node } &&
+                document.spaces().none { node in it.boundaryNodeIds }
+        }.forEach { commands += BimCommand.RemoveNode(it) }
+        return BimCommand.Batch(commands)
+    }
+
+    /**
+     * Desplaza el muro entero [dxMm], [dyMm]. Los muros unidos se estiran o
+     * acortan sin girar: cada uno debe ser paralelo al desplazamiento y conservar
+     * su sentido; en otro caso se rechaza todo el movimiento.
+     */
+    fun move(document: BimDocument, wallId: BimWallId, dxMm: Double, dyMm: Double): BimCommand {
+        val distance = kotlin.math.hypot(dxMm, dyMm)
+        if (!distance.isFinite() || distance < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
+            throw BimModelException("La distancia debe ser finita y de al menos 1 mm.")
+        }
+        val run = BimWallRuns.of(document, wallId)
+        val moved = runNodes(document, run)
+        val neighbours = document.walls().filter {
+            it.id !in run.wallIds && (it.startNodeId in moved || it.endNodeId in moved)
+        }
+        requireWithoutDependents(document, (run.wallIds + neighbours.map { it.id }).toSet())
+        fun target(id: BimNodeId): BimPoint2 {
+            val position = document.node(id)!!.position
+            return if (id in moved) BimPoint2(position.xMm + dxMm, position.yMm + dyMm) else position
+        }
+        neighbours.forEach { wall ->
+            val start = document.node(wall.startNodeId)!!.position
+            val end = document.node(wall.endNodeId)!!.position
+            val x = end.xMm - start.xMm
+            val y = end.yMm - start.yMm
+            val length = kotlin.math.hypot(x, y)
+            if (kotlin.math.abs(x * dyMm - y * dxMm) > PARALLEL_SINE * length * distance) {
+                throw BimModelException(
+                    "No se puede mover así: deformaría un muro unido. Muévelo en la dirección de ese muro."
+                )
+            }
+            val newStart = target(wall.startNodeId)
+            val newEnd = target(wall.endNodeId)
+            val kept = ((newEnd.xMm - newStart.xMm) * x + (newEnd.yMm - newStart.yMm) * y) / length
+            if (kept < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
+                throw BimModelException("No se puede mover tanto: un muro unido desaparecería.")
+            }
+        }
+        return BimCommand.Batch(moved.map { BimCommand.PutNode(document.node(it)!!.copy(position = target(it))) })
+    }
+
+    private fun runNodes(document: BimDocument, run: BimWallRun): Set<BimNodeId> =
+        run.wallIds.flatMap { id -> document.wall(id)!!.let { listOf(it.startNodeId, it.endNodeId) } }.toSet()
+
+    private fun requireWithoutDependents(document: BimDocument, walls: Set<BimWallId>) {
+        if (document.openings().any { it.hostWallId in walls } ||
+            document.spaces().any { space -> space.boundaryWallIds.any { it in walls } }
+        ) {
+            throw BimModelException("El muro tiene huecos o habitaciones asociadas; todavía no puede cambiarse así.")
+        }
+    }
+
+    private const val PARALLEL_SINE = 1e-9
 }

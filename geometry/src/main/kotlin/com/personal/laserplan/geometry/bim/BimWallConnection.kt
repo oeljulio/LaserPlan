@@ -172,26 +172,23 @@ object BimWallConnection {
         heightMm: Double = 2500.0
     ): BimWallCreationCommand {
         if (document.level(levelId) == null) throw BimModelException("El nivel activo no existe.")
-        val commands = ArrayList<BimCommand>()
-        val first = resolve(document, levelId, start, commands)
-        val second = resolve(document, levelId, end, commands)
+        val draft = BimWallDraft(document)
+        val first = resolve(document, levelId, start, draft)
+        val second = resolve(document, levelId, end, draft)
         if (first == second) throw BimModelException("El inicio y el final no pueden ser el mismo nodo.")
-        val wallId = BimWallId.generate()
-        commands += BimCommand.PutWall(
-            BimWall(wallId, first, second, levelId, 0.0, thicknessMm, heightMm)
-        )
-        return BimWallCreationCommand(wallId, BimCommand.Batch(commands))
+        val wallId = draft.placeWall(first, second, levelId, thicknessMm, heightMm)
+        return BimWallCreationCommand(wallId, BimCommand.Batch(draft.commands))
     }
 
     private fun resolve(
         document: BimDocument,
         levelId: BimLevelId,
         end: BimWallEnd,
-        commands: MutableList<BimCommand>
+        draft: BimWallDraft
     ): BimNodeId {
         if (end is BimWallEnd.Free) {
             val node = BimNode(BimNodeId.generate(), levelId, end.point)
-            commands += BimCommand.PutNode(node)
+            draft.apply(BimCommand.PutNode(node))
             return node.id
         }
         val connected = end as BimWallEnd.Connected
@@ -205,7 +202,7 @@ object BimWallConnection {
             is BimConnectionCandidate.ExistingNode -> candidate.nodeId
             is BimConnectionCandidate.WallAxisPoint -> {
                 val nodeId = BimNodeId.generate()
-                commands += BimCommand.SplitWall(candidate.wallId, candidate.point, nodeId, BimWallId.generate())
+                draft.apply(BimCommand.SplitWall(candidate.wallId, candidate.point, nodeId, BimWallId.generate()))
                 nodeId
             }
             is BimConnectionCandidate.WallAxisIntersection -> {
@@ -219,7 +216,7 @@ object BimWallConnection {
                 }
                 val nodeId = BimNodeId.generate()
                 candidate.hostWallIds.sortedBy { it.value }.forEach {
-                    commands += BimCommand.SplitWall(it, candidate.point, nodeId, BimWallId.generate())
+                    draft.apply(BimCommand.SplitWall(it, candidate.point, nodeId, BimWallId.generate()))
                 }
                 nodeId
             }
@@ -227,7 +224,7 @@ object BimWallConnection {
                 val survivor = connected.survivorId?.takeIf { it in candidate.nodeIds }
                     ?: throw BimModelException("Hay varios nodos en ese punto: elige cuál se conserva.")
                 candidate.nodeIds.filter { it != survivor }.forEach {
-                    commands += BimCommand.JoinNodes(survivor, it)
+                    draft.apply(BimCommand.JoinNodes(survivor, it))
                 }
                 survivor
             }

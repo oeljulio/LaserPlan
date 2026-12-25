@@ -1122,9 +1122,9 @@ internal object Bim3AcceptanceCases {
                 "saveFailureKeepsDocumentDirtyAndPreviousFilesIntact"
             ),
         "T-017" to (CONNECTION_TEST to "axisSnapOffersATypedCandidateWithoutChangingTheDocument"),
-        "T-018" to (CONNECTION_TEST to "confirmingABranchSplitsAndCreatesInOneRevision"),
-        "T-019" to (CONNECTION_TEST to "confirmingACrossingSplitsBothHostsWithOneSharedNode"),
-        "T-020" to (CONNECTION_TEST to "crossingWithoutAcceptingACandidateConnectsNothing"),
+        "T-018" to (CONNECTION_TEST to "releasingOnAnAxisSplitsAndCreatesInOneRevision"),
+        "T-019" to (CONNECTION_TEST to "releasingOnACrossingSplitsBothHostsWithOneSharedNode"),
+        "T-020" to (CONNECTION_TEST to "crossingAWallSplitsTheNewOneIntoTwoIndependentWalls"),
         "T-021" to (CONNECTION_TEST to "cancellingThePreviewLeavesNoTrace"),
         "T-022" to (CONNECTION_TEST to "connectingThroughAnOpeningIsRejectedAtomically"),
         "T-027" to (CONNECTION_TEST to "coincidentNodesAreNotJoinedWithoutAnExplicitChoice"),
@@ -1132,7 +1132,7 @@ internal object Bim3AcceptanceCases {
             "geometry/src/test/kotlin/com/personal/laserplan/geometry/bim/BimPlanProjectorTest.kt" to
                 "trifurcationYUsesExactPlanarGroupFromKernel"
             ),
-        "T-035" to (CONNECTION_TEST to "multiHostIntersectionRejectsPartialSelectionAtomically"),
+        "T-035" to (CONNECTION_TEST to "releasingOnATripleCrossingSplitsEveryHost"),
         "T-036" to (
             "geometry/src/test/kotlin/com/personal/laserplan/geometry/bim/BimPlanProjectorTest.kt" to
                 "topologicallySeparateWallsAtDisjointHeightsRemainSeparateInPlan"

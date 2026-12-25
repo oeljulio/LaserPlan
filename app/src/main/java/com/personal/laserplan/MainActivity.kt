@@ -12,11 +12,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import androidx.compose.runtime.key
+import com.personal.laserplan.bim.project.BimDrawingPreferences
+import com.personal.laserplan.bim.project.BimProjectStore
+import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.ui.BimEditorRoute
-import java.io.File
+import com.personal.laserplan.bim.ui.BimProjectBar
 
-/** Activity raíz: inicia una única sesión documental BIM offline. */
+/** Activity raíz: mantiene abierta una sesión documental BIM offline, la del proyecto actual. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,16 +28,18 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         )
 
-        val documentDirectory = File(filesDir, "bim").toPath()
-        val editorViewModel = ViewModelProvider(
+        val projects = ViewModelProvider(
             this,
             object : ViewModelProvider.Factory {
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     @Suppress("UNCHECKED_CAST")
-                    return BimEditorViewModel(documentDirectory) as T
+                    return BimProjectsViewModel(
+                        BimProjectStore(filesDir.toPath()),
+                        BimDrawingPreferences(filesDir.toPath().resolve("drawing.properties"))
+                    ) as T
                 }
             }
-        )[BimEditorViewModel::class.java]
+        )[BimProjectsViewModel::class.java]
 
         setContent {
             MaterialTheme {
@@ -42,7 +47,10 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    BimEditorRoute(editorViewModel)
+                    // key() descarta todo el estado de pantalla al cambiar de proyecto.
+                    key(projects.current.id) {
+                        BimEditorRoute(projects.editor) { BimProjectBar(projects) }
+                    }
                 }
             }
         }

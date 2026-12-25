@@ -23,7 +23,7 @@ import kotlin.math.hypot
  * cruce manda el muro que ya era entero.
  *
  * El nodo completo conserva los testeros perpendiculares si los muros no tienen
- * la misma extensión vertical, forman menos de 30 grados (o, con dos muros, más
+ * la misma extensión vertical, forman menos de 5 grados (o, con dos muros, más
  * de 175), el corte consume media longitud de un muro o recortaría la jamba de
  * un hueco, o, en inglete, se aleja más de [MITER_LIMIT] veces el mayor espesor.
  */
@@ -32,6 +32,8 @@ internal object Bim3WallJoins {
     /** Cosenos entre brazos admitidos: entre 30 y 175 grados. */
     private const val MAX_COSINE = 0.8660254037844387
     private const val MIN_COSINE = -0.9961946980917455
+    /** Cinco grados: por debajo, las caras son casi paralelas. */
+    private const val ACUTE_COSINE = 0.9961946980917455
     private const val MAX_GAP = 175.0 * PI / 180.0
     /** Dos brazos opuestos se consideran el mismo muro continuo. */
     private const val STRAIGHT_COSINE = -0.999999999
@@ -80,7 +82,7 @@ internal object Bim3WallJoins {
             if (a.wall.bottomMm != b.wall.bottomMm || a.wall.topMm != b.wall.topMm) return@forEach
             val cosine = (a.ux * b.ux + a.uy * b.uy) / (hypot(a.ux, a.uy) * hypot(b.ux, b.uy))
             // Fuera del rango las caras son casi paralelas o el pico es desmesurado.
-            if (cosine !in MIN_COSINE..MAX_COSINE) return@forEach
+            if (cosine !in MIN_COSINE..ACUTE_COSINE) return@forEach
             if (a.chosen != b.chosen) {
                 butt(if (a.chosen) a else b, if (a.chosen) b else a)
                 return@forEach
@@ -97,7 +99,13 @@ internal object Bim3WallJoins {
                 val point = corner.rounded()
                 point.distanceTo(a.node) <= limit && a.admits(point) && b.admits(point)
             }
-            if (!fits) return@forEach
+            if (!fits) {
+                // Esquina muy aguda: el inglete sería un pico; el muro largo manda y el otro se une a tope.
+                if (cosine > MAX_COSINE) {
+                    if (a.length >= b.length) butt(a, b) else butt(b, a)
+                }
+                return@forEach
+            }
             a.footprint[a.left] = first
             b.footprint[b.right] = first
             a.footprint[a.right] = second
@@ -230,7 +238,7 @@ internal object Bim3WallJoins {
         if (through != null) {
             val main = through.first
             for (stem in others) {
-                if (cosine(main, stem) !in -MAX_COSINE..MAX_COSINE) return null
+                if (cosine(main, stem) !in -ACUTE_COSINE..ACUTE_COSINE) return null
                 val onLeft = main.ux * stem.uy - main.uy * stem.ux > 0
                 val from = main.footprint[if (onLeft) main.left else main.right]
                 val to = main.footprint[if (onLeft) main.leftFar else main.rightFar]
@@ -253,7 +261,7 @@ internal object Bim3WallJoins {
             if (gap <= 0) gap += 2 * PI
             // A partir de 175 grados los testeros no se solapan de forma apreciable.
             if (gap >= MAX_GAP) continue
-            if (cos(gap) > MAX_COSINE) return null
+            if (cos(gap) > ACUTE_COSINE) return null
             val corner = intersection(
                 a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]
             )
