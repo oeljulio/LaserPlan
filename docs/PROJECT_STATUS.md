@@ -2,20 +2,23 @@
 
 ## Estado vigente — 2026-12-25
 
-- El repositorio es **público** por autorización del usuario. Auditoría previa de
-  historial completo (ramas y refs de PR), textos de PR, logs y artefactos: sin
-  secretos ni claves. Quedan públicos, con aceptación del usuario, el correo de
-  los autores en commits anteriores, rutas locales de la documentación y los APK
-  Debug de Actions. Sin LICENSE propio.
-- **BIM-3 P2 (kernel de muros), PR #9, sin fusionar.** Cambios del día en
-  `docs/BIM_3_P2_WALL_KERNEL.md` («Estado vigente — 2026-12-25»). La evidencia
-  oficial es la ejecución de Actions sobre el HEAD de la PR.
-- El resto del alcance BIM-3 (espacios, comandos topológicos, BVH, picking,
-  snapping, proyecciones) no está implementado. BIM-4 no iniciada.
+- **Repositorio público** por autorización del usuario. Auditoría previa de
+  historial, PR, logs y artefactos: sin secretos ni claves. Quedan públicos, con
+  aceptación del usuario, el correo de los autores en commits anteriores, rutas
+  locales de la documentación y los APK Debug. Sin LICENSE propio.
+- **BIM-3 P2 (solo kernel de muros): PR #9, sin fusionar.** Estado en
+  `docs/BIM_3_P2_WALL_KERNEL.md`; matriz fila a fila en
+  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13. Cantidades deshabilitadas.
+- El validador del documento cambia respecto a `main`: huecos apilados, encaje
+  en decimal y conservación del conflicto `UNSET`.
+- Verificación oficial: GitHub Actions sobre el HEAD de la PR; `080437f`, run
+  `51701060655`, 684 pruebas de geometría sin fallos, pruebas de app, lint y APK.
+- Resto de BIM-3 (espacios, comandos topológicos, BVH, picking, snapping,
+  proyecciones, publicación de derivaciones) no implementado. BIM-4 no iniciada.
 
 Las secciones siguientes son históricas.
 
-## Estado vigente — 2026-12-24
+## Histórico — estado a 2026-12-24 (superado)
 
 - `main` integra BIM-0, BIM-1, BIM-2 y BIM-2.1, incluida la corrección móvil PR #7. Commit de integración PR #7: `642e8421c29f01a42791662963a8a5f962cc88c5`.
 - CI post-merge #214 (`51438967454`): SUCCESS sobre el commit exacto `642e8421c29f01a42791662963a8a5f962cc88c5`; pasó tests JVM/Android, lint, `assembleDebug` y publicación de artefactos.

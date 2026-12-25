@@ -62,6 +62,53 @@ class Bim3AcceptanceMatrixTest {
         }
     }
 
+    private fun Bim3WallSolidKernelResult.vertices() = bodies.flatMap { body ->
+        body.faces.flatMap { face -> (listOf(face.outerLoop) + face.innerLoops).flatten() }
+    }.map { it.exactXY to it.zMm }.toSet()
+
+    @Test
+    fun `W-002 invertir los ejes conserva los mismos vertices`() {
+        val walls = listOf(
+            TestWall(0.0, 0.0, 4_000.0, 0.0),
+            TestWall(4_000.0, 0.0, 4_000.0, 3_000.0, thickness = 200.0),
+            TestWall(0.0, 0.0, -3_000.0, -4_000.0, thickness = 120.0)
+        )
+        val reversed = walls.map { it.copy(x0 = it.x1, y0 = it.y1, x1 = it.x0, y1 = it.y0) }
+
+        val original = testDocument(walls, listOf(TestOpening(0, 500.0, 900.0, 900.0, 1_000.0))).solids()
+        val inverted = testDocument(reversed, listOf(TestOpening(0, 2_600.0, 900.0, 900.0, 1_000.0))).solids()
+
+        assertValid(original)
+        assertValid(inverted)
+        assertEquals(original.vertices(), inverted.vertices())
+        assertEquals(original.sixVolume(), inverted.sixVolume())
+    }
+
+    @Test
+    fun `MET-009 escalar y elevar la planta transforma el volumen de forma exacta`() {
+        fun volume(factor: Int, elevation: Double): Bim3ExactGeometry.Rational {
+            val source = testDocument(
+                listOf(
+                    TestWall(0.0, 0.0, 2_000.0 * factor, 0.0, 100.0 * factor, 1_400.0 * factor),
+                    TestWall(0.0, 0.0, 0.0, 1_500.0 * factor, 200.0 * factor, 1_400.0 * factor)
+                ),
+                listOf(TestOpening(0, 500.0 * factor, 600.0 * factor, 300.0 * factor, 800.0 * factor))
+            )
+            val document = BimCommandProcessor.execute(
+                source, BimCommand.PutLevel(source.levels().single().copy(elevationMm = elevation))
+            ).document
+            val result = document.solids()
+            assertValid(result)
+            return result.sixVolume()
+        }
+        // Unión de 2000x100 y 1500x200 (solape 100x50), menos el hueco 600x800x100.
+        val base = (200_000L + 300_000 - 5_000) * 1_400 - 600L * 800 * 100
+
+        assertEquals(six(base), volume(1, 0.0))
+        assertEquals(six(base), volume(1, -12_345.5))
+        assertEquals(six(base * 27), volume(3, 7_000.0))
+    }
+
     @Test
     fun `W-006 y W-014 el orden de entrada no cambia solidos identidades ni diagnosticos`() {
         val oblique = listOf(

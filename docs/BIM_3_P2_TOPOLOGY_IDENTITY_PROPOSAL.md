@@ -4,6 +4,9 @@
 
 ## Hallazgo comprobado
 
+> Descripción del estado anterior a la implementación. El kernel vigente decide
+> la conectividad por IDs; véase `BIM_3_P2_WALL_KERNEL.md`.
+
 La representación actual usa `Bim3Point3(xMm, yMm, zMm)` tanto como coordenada geométrica como identidad topológica:
 
 - `Bim3SolidFace` almacena puntos en los bucles, no IDs de vértices/aristas.
@@ -43,4 +46,4 @@ Por tanto, una coincidencia de coordenadas puede convertirse implícitamente en 
 
 ## Decisión aprobada
 
-El usuario aprobó expresamente este contrato el 2026-12-24. Es vinculante para BIM-3 P2. La implementación debe conservar las puertas de seguridad: completar la identidad topológica no habilita por sí sola `isClosedManifold`, cantidades, picking, snapping ni edición geométrica. Hasta verificar toda la cadena, las comprobaciones actuales basadas en coordenadas siguen sin demostrar conectividad topológica explícita.
+El usuario aprobó expresamente este contrato el 2026-12-24. Es vinculante para BIM-3 P2. La implementación debe conservar las puertas de seguridad: completar la identidad topológica no habilita por sí sola `isClosedManifold`, cantidades, picking, snapping ni edición geométrica. Hasta verificar toda la cadena no se habilitan esas capacidades.

@@ -132,12 +132,12 @@ Las mediciones de tiempos proceden de la sesión de trabajo del 2026-12-24 y no 
 
 - **No afirmar que Configuration Cache acelera la compilación de Kotlin:** reduce el coste de configuración; las tareas de compilación y prueba siguen ejecutándose según sus entradas.
 - Lint Debug informa 0 errores y 15 advertencias (`lint-results-debug.txt`).
-- `isClosedManifold=false` e `isValidForQuantities=false` en BIM-3 P2; el kernel no genera sólidos manifold válidos ni habilita cantidades BIM.
+- El estado del kernel BIM-3 está en `BIM_3_P2_WALL_KERNEL.md`; las cantidades BIM siguen deshabilitadas.
 - Las ejecuciones locales no constituyen evidencia oficial de CI.
-- GitHub Actions está temporalmente suspendido por limitación de cuota; las verificaciones oficiales se reanudarán al restaurarse la cuota.
+- GitHub Actions está operativo (repositorio público) y es la verificación oficial.
 - Robolectric 4.12 en Linux aarch64 requiere `@ConscryptMode(ConscryptMode.Mode.OFF)` en pruebas que inicializan el entorno Android (aplicado en `BimEditorViewModelTest`, igual que el resto de pruebas Robolectric del proyecto).
 
-## 10. Resultados locales del 2026-12-24 (no CI oficial)
+## 10. Resultados locales históricos del 2026-12-24 (no CI oficial)
 
 | Verificación | Resultado |
 |---|---|

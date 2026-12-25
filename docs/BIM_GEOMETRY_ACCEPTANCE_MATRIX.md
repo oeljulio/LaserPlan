@@ -157,6 +157,8 @@ La matriz inventaría casos requeridos; no afirma que estén todos materializado
 
 ## 12. Puerta de cierre
 
+> Texto original de diseño. El estado de evidencia vigente está en §13.
+
 BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfiles, bandas Z, huecos, espacios, procedencia y atomicidad estén materializados, ejecutados y revisados. La revisión especializada se registra como ejecutada o no disponible; nunca se presume.
 
 ## Addendum — pruebas de matriz comando × derivación
@@ -294,3 +296,149 @@ Se materializó un primer corpus concreto de 20 fixtures en `docs/bim3-corpus/v1
 Esto no significa que la matriz completa esté ejecutada ni que el kernel productivo esté validado. Los casos de la matriz que no aparecen en los fixtures continúan DECLARED. JTS 1.20.0 y el futuro kernel no se ejecutaron en esta revisión.
 
 La interpretación definitiva de topología, bandas, huecos, fallback y tolerancias es `BIM_3_CONTRACTS_RESOLVED.md`.
+
+## 13. Estado de evidencia por fila — PR #9 (kernel de muros)
+
+Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
+`APROBADA`: prueba con resultado esperado explícito (analítico, metamórfico u
+oráculo independiente) ejecutada en GitHub Actions. `PARCIAL`: falta parte de la
+fila. `NO IMPLEMENTADA`: fuera del alcance de PR #9, pendiente en BIM-3 o
+posterior; no se declara satisfecha. `NO APLICA`: la técnica descrita no se usa.
+
+Configuración: JDK 17, JTS 1.20.0, algoritmo 1, comparaciones exactas salvo la
+cota 1e-9 del oráculo de unión oblicua. Pruebas en
+`geometry/src/test/.../bim/`. AM = `Bim3AcceptanceMatrixTest`, AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`,
+WK = `Bim3WallKernelTest`, SK = `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP = `Bim3TopologyTest`.
+
+Recuento de filas: APROBADA: 62, NO IMPLEMENTADA: 55, PARCIAL: 4, NO APLICA: 5.
+
+| ID | Estado | Evidencia o motivo |
+|---|---|---|
+| W-001 | APROBADA | AM `W-001`: horizontal, vertical y diagonal, 10 mm a 1 km; volumen exacto, 6 caras, fuente intacta |
+| W-002 | APROBADA | AM `W-002` (mismos vértices al invertir, offsets transformados a mano); AD invariancia |
+| W-003 | APROBADA | REF `PROFILE-UNION-001`: área 697 500 y atribución exacta |
+| W-004 | APROBADA | REF `PROFILE-UNION-001`; WK `tJunction…` |
+| W-005 | APROBADA | REF `PROFILE-UNION-001`; WK `fourWayJunction…` |
+| W-006 | APROBADA | AD oblicuos y recintos frente a unión independiente; AM `W-006 y W-014` (permutación) |
+| W-007 | APROBADA | AM `W-007`; REF `TOPOLOGY-DISCONNECTED-001` |
+| W-008 | APROBADA | AD oráculo ortogonal con espesores 100–300; EX colineales de distinto espesor |
+| W-009 | APROBADA | AM `W-009` (base negativa); AD bases escalonadas; REF `Z-010` (elevación) |
+| W-010 | APROBADA | AD alturas aleatorias con oráculo de volumen; REF `Z-BANDS-001` |
+| W-011 | APROBADA | AM `W-011` (contacto y solape contra lateral); AM `W-001` (extremos libres) |
+| W-012 | APROBADA | AM `W-012` (dos pruebas): códigos de rechazo, también con huecos |
+| W-013 | APROBADA | Clasificación exacta sin tolerancias: REF `NUM-PRECISION-001`; SK solape/hueco ínfimo y casi colineales |
+| W-014 | APROBADA | AM `W-006 y W-014`: resultado sólido completo idéntico, con IDs y diagnósticos |
+| W-015 | APROBADA | REF `TOPOLOGY-DISCONNECTED-001` (el documento rechaza el cruce); AD contactos sin nodo |
+| W-016 | APROBADA | REF `PROFILE-UNION-001` sobre muros ya divididos; el comando SplitWall no existe |
+| W-017 | APROBADA | REF `PROFILE-UNION-001` cruz sobre muros ya divididos |
+| W-018 | APROBADA | WK `disconnectedGroupsThatOverlap…`. Más estricto que la fila: INVALID en vez de DEGRADED |
+| Z-001 | APROBADA | WK `isolatedWall…` |
+| Z-002 | APROBADA | REF `Z-BANDS-001`; AD bases escalonadas |
+| Z-003 | APROBADA | REF `Z-BANDS-001`; AD alturas variadas |
+| Z-004 | APROBADA | WK `verticallyAdjacentPrisms…` |
+| Z-005 | APROBADA | AM `Z-005`: dos cuerpos, volumen exacto, sin diagnósticos |
+| Z-006 | APROBADA | REF `Z-NARROW-001`; WK `distinctNearbyZBoundaries…` |
+| Z-007 | APROBADA | REF `Z-BANDS-001` (cinco bandas); AD bases escalonadas |
+| Z-008 | APROBADA | REF `BODY-INTERFACE-001` |
+| Z-009 | APROBADA | REF `Z-NARROW-001`; cantidades siempre deshabilitadas |
+| Z-010 | APROBADA | REF `Z-010` |
+| Z-011 | APROBADA | AM `Z-011` |
+| O-001 | APROBADA | WK `definedDoorCutsOnlyItsHost…` |
+| O-002 | APROBADA | AM `O-002` |
+| O-003 | APROBADA | AM `O-003` (nivel elevado y base negativa) |
+| O-004 | APROBADA | WK y SK `UNSET`; `BimNativeCodecTest.unsetSillIsPersisted…` |
+| O-005 | APROBADA | AM `O-005`: extremos exactos, fuera rechazado, comparación decimal |
+| O-006 | APROBADA | AM `O-006` (dos pruebas, con decimal de origen); REF `D4` |
+| O-007 | APROBADA | AM `O-007`: antes, coincidente y dentro de la unión, con volumen |
+| O-008 | APROBADA | REF `OPEN-OVERLAP-001`; AD huecos tangentes; AM `O-008` solape parcial |
+| O-009 | APROBADA | WK `anotherWallInsideOpening…`; REF `OCCLUSION-001` |
+| O-010 | NO IMPLEMENTADA | ReverseWall/SplitWall pendientes |
+| O-011 | APROBADA | AM `O-011`: base, altura, espesor y nodo |
+| O-012 | APROBADA | REF `OCCLUSION-001` |
+| O-013 | APROBADA | REF `OCCLUSION-001` oclusión total |
+| O-014 | APROBADA | REF `OPEN-OVERLAP-001`; `BimModelTest.overlappingOpenings…` |
+| O-015 | APROBADA | REF `OPEN-OVERLAP-001`; AM `O-008` |
+| O-016 | APROBADA | AD oráculo ortogonal (dos huecos por muro) |
+| O-017 | APROBADA | AD `touchingOpenings…` |
+| O-018 | APROBADA | AM `O-018 y O-019`: dato conservado, aviso, DEGRADED |
+| O-019 | APROBADA | AM `O-018 y O-019`; REF `OPEN-UNSET-001` |
+| S-001 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-002 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-003 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-004 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-005 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-006 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-007 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-008 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-009 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| T-001 | NO IMPLEMENTADA | Sin capa de derivaciones/invalidación |
+| T-002 | PARCIAL | El documento rechaza el cambio (AM `O-011`); falta la política G0.4 por intención |
+| T-003 | APROBADA | WK fallos de partición, solape y conectividad inyectados |
+| T-004 | PARCIAL | `BimModelTest.staleRevisionIsRejected` en comandos; no hay caché de derivaciones |
+| T-005 | PARCIAL | `BimModelTest.undoAndRedo…`; la derivación es pura, sin caché |
+| T-006 | APROBADA | `BimNativeFileStoreTest.failedAtomicReplacement…` (BIM-1) |
+| T-007 | NO IMPLEMENTADA | No existe estado NOT_REQUESTED |
+| T-008 | NO IMPLEMENTADA | No existen estados STALE/FAILED |
+| T-009 | APROBADA | REF `FALLBACK-001` |
+| T-010 | APROBADA | WK y SK `UNSET` |
+| T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |
+| T-012 | APROBADA | AM `T-012` |
+| T-013 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-014 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-015 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-016 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-017 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-018 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-019 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-020 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-021 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-022 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-023 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-024 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-025 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-026 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-027 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-028 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-029 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-030 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-031 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-032 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-033 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-003 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-004 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-005 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-006 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-007 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-008 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-009 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-010 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-011 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-012 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-013 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-014 | NO IMPLEMENTADA | Teselación de renderer: BIM-4 |
+| Q-015 | NO APLICA | No hay consultas 3D ni STRtree 3D |
+| P-001 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-002 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-003 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-004 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-005 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| NUM-001 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
+| NUM-002 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
+| NUM-003 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
+| SRC-008 | APROBADA | REF `PROFILE-UNION-001` y `BODY-INTERFACE-001` |
+| SRC-009 | APROBADA | REF `OCCLUSION-001` |
+| SRC-010 | NO APLICA | No se usa Polygonizer; el arreglo nodea siempre |
+| SRC-011 | APROBADA | Sobre el arreglo exacto: EX `coverageRejects…` y AD oráculos |
+| SOL-001 | APROBADA | SK `isolatedWall…`; AM `W-001` |
+| SOL-002 | APROBADA | AM `SOL-002` |
+| SOL-003 | APROBADA | REF `BODY-INTERFACE-001` |
+| SOL-004 | APROBADA | REF `BODY-EDGE-001`; EX contactos |
+| SOL-005 | APROBADA | TOP `tJunctionBetweenPatches…` |
+| SOL-006 | APROBADA | TOP `duplicatedOrInvertedFace…`; SK `signedVolume…` |
+| SOL-007 | APROBADA | AM `W-006 y W-014` |
+| SOL-008 | PARCIAL | SK triangulación con hueco; la malla de renderer es BIM-4 |
+| §9 metamorfismos | APROBADA | AD (orden, traslación, giro, inversión); AM `MET-009` (elevación y escala) |
+| §10 G0.4 comando × derivación | NO IMPLEMENTADA | Sin publicación transaccional de derivaciones |

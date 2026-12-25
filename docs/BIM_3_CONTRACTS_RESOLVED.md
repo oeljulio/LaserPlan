@@ -2,6 +2,11 @@
 
 **Estado:** contratos de diseño cerrados en esta revisión; BIM-3 NO INICIADA. No se ha modificado código, dependencias, módulos, configuración ni workflows. Este documento concreta G0.1–G0.5 y D4/D5 sin reabrir BIM-0/1/2/2.1.
 
+> **Nota de vigencia (2026-12-25).** «BIM-3 NO INICIADA» y la puerta de §9
+> describen el momento del diseño. Los contratos siguen siendo normativos; el
+> estado de implementación está en `BIM_3_P2_WALL_KERNEL.md`, incluida una
+> desviación de §7.1 pendiente de ratificación.
+
 **Autoridad:** prevalecen las decisiones aprobadas D1–D11, el cierre BIM-0 y los invariantes transversales. Este documento decide detalles operativos dentro de esos límites; no cambia el dominio aprobado ni declara conformidad del futuro kernel.
 
 ## 1. Decisiones ejecutivas
