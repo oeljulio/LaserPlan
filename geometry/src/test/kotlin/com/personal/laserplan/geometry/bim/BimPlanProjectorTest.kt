@@ -216,7 +216,7 @@ class BimPlanProjectorTest {
     }
 
     @Test
-    fun trifurcationYUsesExactPlanarGroupFromKernelAndIsInsertionOrderStable() {
+    fun trifurcationYUsesExactPlanarGroupFromKernel() {
         val axes = listOf(
             Axis(0.0, 0.0, 2_000.0, 0.0, 150.0),
             Axis(0.0, 0.0, -1_000.0, 1_732.0, 150.0),
