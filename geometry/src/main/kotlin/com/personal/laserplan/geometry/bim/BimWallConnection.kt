@@ -210,11 +210,15 @@ object BimWallConnection {
             }
             is BimConnectionCandidate.WallAxisIntersection -> {
                 val hosts = connected.hostWallIds.orEmpty()
-                if (hosts.isEmpty() || !candidate.hostWallIds.containsAll(hosts)) {
-                    throw BimModelException("Elige al menos un anfitrión del cruce.")
+                if (hosts.size != candidate.hostWallIds.size ||
+                    hosts.toSet() != candidate.hostWallIds.toSet()
+                ) {
+                    throw BimModelException(
+                        "Selecciona todos los muros que concurren en el cruce; no se admiten uniones parciales."
+                    )
                 }
                 val nodeId = BimNodeId.generate()
-                hosts.forEach {
+                candidate.hostWallIds.sortedBy { it.value }.forEach {
                     commands += BimCommand.SplitWall(it, candidate.point, nodeId, BimWallId.generate())
                 }
                 nodeId
