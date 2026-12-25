@@ -11,6 +11,7 @@ import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimSillHeight
 import com.personal.laserplan.geometry.bim.BimWall
+import com.personal.laserplan.geometry.bim.BimWallConnection
 import com.personal.laserplan.geometry.bim.BimWallEnd
 import com.personal.laserplan.geometry.bim.BimWallId
 import com.personal.laserplan.geometry.persistence.BimNativeFileStore
@@ -18,6 +19,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -143,6 +145,21 @@ class BimEditorConnectionTest {
                 wall(it, "diagonal", BimPoint2(-2_000.0, 2_000.0), BimPoint2(2_000.0, -2_000.0), base = 1_000.0, height = 500.0)
         }
         val before = viewModel.state.document
+        // Una selección parcial de anfitriones no divide nada.
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.onCanvasTap(BimPoint2(3_000.0, 3_000.0))
+        viewModel.updatePreviewPoint(BimPoint2(0.0, 0.0))
+        val candidate = viewModel.state.previewCandidate as BimConnectionCandidate.WallAxisIntersection
+        assertEquals(3, candidate.hostWallIds.size)
+        assertThrows(Exception::class.java) {
+            BimWallConnection.create(
+                before, viewModel.state.activeLevelId,
+                BimWallEnd.Free(BimPoint2(3_000.0, 3_000.0)),
+                BimWallEnd.Connected(candidate, hostWallIds = candidate.hostWallIds.take(2))
+            )
+        }
+        assertSame(before, viewModel.state.document)
+        viewModel.setTool(BimEditorTool.SELECT)
 
         viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(0.0, 0.0))
 

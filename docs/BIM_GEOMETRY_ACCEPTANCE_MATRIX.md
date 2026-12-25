@@ -222,13 +222,15 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | Q-013 | Cambio de revisión | BVH anterior STALE; no se usa para selección/snapping. |
 | Q-014 | Teselación para renderer | Pertenece a BIM-4; no altera IDs, procedencia ni resultados analíticos BIM-3. |
 
+Desde el 2026-12-25, por decisión del usuario, el punto se fija al soltar sin paso de confirmación; solo se pregunta cuando hay varios nodos coincidentes (T-017 a T-019, T-021 y T-035).
+
 ## Addendum — captura explícita de conectividad en el editor
 
 | ID | Escenario | Resultado esperado |
 |---|---|---|
-| T-017 | Snap a punto interior de un muro | Candidato tipado contiene wallId/estación; no muta documento antes de confirmar. |
-| T-018 | Confirmar rama T desde preview | SplitWall + nodo compartido + muro nuevo en una única transacción y revisión. |
-| T-019 | Snap a intersección interior de dos muros | La confirmación divide ambos anfitriones y crea un nodo compartido único. |
+| T-017 | Snap a punto interior de un muro | Candidato tipado contiene wallId/estación; no muta documento antes de soltar el dedo. |
+| T-018 | Soltar en una rama T desde preview | SplitWall + nodo compartido + muro nuevo en una única transacción y revisión. |
+| T-019 | Snap a intersección interior de dos muros | Al soltar se dividen ambos anfitriones y crea un nodo compartido único. |
 | T-020 | Cruce visual sin aceptar candidato | No se divide ni conecta ningún muro. |
 | T-021 | Cancelar preview de conexión | Sin cambios de documento, IDs, huecos, historial ni persistencia. |
 | T-022 | Snap/creación con hueco atravesando el punto de división | La operación se rechaza atómicamente; no divide ni desplaza el hueco. |
@@ -254,7 +256,7 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-032 | RehostOpening explícito | Requiere muro destino y ubicación destino explícitos; no se infiere ni se transforma silenciosamente. |
 | T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
 | T-034 | Trifurcación Y de tres ramas a 150 mm | La proyección comparte el arreglo planar exacto del kernel y conserva la unión sin doble área ni solapes. |
-| T-035 | Cruce concurrente de tres anfitriones | La confirmación exige dividir todos los anfitriones en el mismo nodo; selección parcial rechazada atómicamente. |
+| T-035 | Cruce concurrente de tres anfitriones | Al soltar se dividen todos los anfitriones en el mismo nodo; una selección parcial se rechaza atómicamente. |
 | T-036 | Grupos topológicos distintos con solape XY y cotas Z disjuntas | La proyección conserva ambas regiones separadas; no las fusiona por coincidencia en planta. |
 
 ## Addendum — solape bidimensional de huecos
@@ -403,8 +405,8 @@ Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas co
 | T-015 | APROBADA | Corpus `T-015/invertir` |
 | T-016 | APROBADA | Corpus `T-016/undo-redo` |
 | T-017 | APROBADA | `:app` `BimEditorConnectionTest.axisSnapOffersATypedCandidateWithoutChangingTheDocument` |
-| T-018 | APROBADA | `:app` `BimEditorConnectionTest.confirmingABranchSplitsAndCreatesInOneRevision` |
-| T-019 | APROBADA | `:app` `BimEditorConnectionTest.confirmingACrossingSplitsBothHostsWithOneSharedNode`. Muros en planta cruzados sin solape vertical; cruce sin punto exacto: rechazo |
+| T-018 | APROBADA | `:app` `BimEditorConnectionTest.releasingOnAnAxisSplitsAndCreatesInOneRevision` |
+| T-019 | APROBADA | `:app` `BimEditorConnectionTest.releasingOnACrossingSplitsBothHostsWithOneSharedNode`. Muros en planta cruzados sin solape vertical; cruce sin punto exacto: rechazo |
 | T-020 | APROBADA | `:app` `BimEditorConnectionTest.crossingWithoutAcceptingACandidateConnectsNothing` |
 | T-021 | APROBADA | `:app` `BimEditorConnectionTest.cancellingThePreviewLeavesNoTrace` |
 | T-022 | APROBADA | `:app` `BimEditorConnectionTest.connectingThroughAnOpeningIsRejectedAtomically` |
@@ -420,7 +422,7 @@ Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas co
 | T-032 | APROBADA | Corpus `T-032/cambio-de-anfitrion` |
 | T-033 | APROBADA | Corpus `T-033/undo-redo` |
 | T-034 | APROBADA | `:geometry` `BimPlanProjectorTest.trifurcationYUsesExactPlanarGroupFromKernel` |
-| T-035 | APROBADA | `:app` `BimEditorConnectionTest.multiHostIntersectionRejectsPartialSelectionAtomically` |
+| T-035 | APROBADA | `:app` `BimEditorConnectionTest.releasingOnATripleCrossingSplitsEveryHost` |
 | T-036 | APROBADA | `:geometry` `BimPlanProjectorTest.topologicallySeparateWallsAtDisjointHeightsRemainSeparateInPlan` |
 | Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
