@@ -2,8 +2,7 @@
 
 ## Estado vigente — 2026-12-25
 
-- **Etapa 2, APK 2: materiales y capas (rama `bim/etapa-2-capas`, sin
-  fusionar).** Capas por tipo (material, grosor, función), plantillas, «Voltear»,
+- **Etapa 2, APK 2: materiales y capas (rama `bim/etapa-2-capas`).** Capas por tipo (material, grosor, función), plantillas, «Voltear»,
   capas visibles en planta; en esquinas de tipos iguales se unen capa con capa y
   en T la capa prioritaria atraviesa los acabados. Formato v5 solo si se usa.
   Pendiente: esquinas entre tipos distintos (hoy inglete sin emparejar por
@@ -13,6 +12,7 @@
   Después: el tipo elegido (al dibujar o desde un muro) se mantiene, por
   proyecto, hasta cambiarlo a mano; CI SUCCESS sobre
   `6310ff3081239a8507fdee84cb4482bea64668d8` (#387, artefacto `17876483321`).
+  **APK 2 aceptado por el usuario en dispositivo e integrado en `main`.**
 - **Etapa 2, APK 1: tipos de muro (rama `bim/etapa-2-tipos-de-muro`).** Crear, duplicar, asignar, editar y borrar tipos (nombre, función y
   grosor); cambiar un tipo cambia sus muros. Un muro sin tipo es genérico, con
   grosor libre, así que los planos anteriores no se reescriben; el formato v4
