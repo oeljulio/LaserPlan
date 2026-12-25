@@ -4711,7 +4711,7 @@ permanece en borrador. Auditoría del HEAD inicial
   dejando ramas sin dividir dentro del mismo encuentro.
 
 Correcciones preparadas en la rama P4: compartir el arreglo exacto entre kernel
-y proyección; rechazar solapes entre grupos topológicos distintos; resaltar
+y proyección; mantener separados grupos topológicos distintos aunque sus proyecciones XY coincidan; resaltar
 selección sin trazar fronteras internas; exigir todos los anfitriones en un
 cruce múltiple. Se añaden regresiones T-034 (Y de 150 mm) y T-035 (cruce de tres
 anfitriones y atomicidad). Corpus/matriz pasa a 128 filas: 92 aprobadas, 31 no
