@@ -63,7 +63,7 @@ sealed interface BimWallEnd {
 
     /**
      * Extremo conectado a un candidato aceptado. [survivorId] es obligatorio con
-     * nodos coincidentes y [hostWallIds], los anfitriones elegidos, en un cruce.
+     * nodos coincidentes; [hostWallIds] debe contener todos los anfitriones del cruce.
      */
     data class Connected(
         val candidate: BimConnectionCandidate,
