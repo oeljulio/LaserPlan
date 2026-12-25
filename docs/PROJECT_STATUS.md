@@ -8,7 +8,8 @@
   (desactivable), dos dedos para desplazar y acercar. El punto se fija al soltar;
   solo se pregunta si hay varios nodos coincidentes. Los cruces dividen todos los
   muros afectados. Cara y esquina colocan el punto sin unirlo al eje.
-  **Pendiente: CI y prueba física.**
+  CI SUCCESS sobre `c43fb8267136c4a7050c6ed80705c8c3ed288a8d` (ejecución #379).
+  **Pendiente: prueba física.**
 - **Etapa 1, manejo básico (rama `bim/etapa-1-manejo`, sin fusionar).** Borrar y
   mover el muro entero (los unidos se estiran sin girar) y varios proyectos
   locales (`bim/` sigue siendo el principal). Sin borrar proyectos todavía.
