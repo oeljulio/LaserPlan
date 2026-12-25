@@ -114,6 +114,32 @@ object Bim3WallKernel {
     fun derive(document: BimDocument): Bim3WallKernelResult =
         derive(document, BimPlanarOverlayAdapter)
 
+    /**
+     * Perfiles exactos de planta agrupados por identidad topológica. La vista 2D
+     * y el kernel constructivo comparten el mismo arreglo planar.
+     */
+    internal fun planProfiles(document: BimDocument, levelId: BimLevelId): List<BimJtsWallProfile> {
+        val walls = document.walls().filter { it.levelId == levelId }.sortedBy { it.id.value }
+        if (walls.isEmpty()) return emptyList()
+        val topology = topologyGroups(walls)
+        val groups = walls.groupBy { topology.getValue(it.id) }.mapValues { (_, members) ->
+            Bim3PlanarGroup(members.map { wall ->
+                val level = document.level(wall.levelId)
+                    ?: throw IllegalStateException("Falta el nivel del muro ${wall.id.value}.")
+                val base = BigDecimal.valueOf(level.elevationMm) + BigDecimal.valueOf(wall.baseOffsetMm)
+                val top = base + BigDecimal.valueOf(wall.heightMm)
+                planarWall(document, wall, emptyList(), Bim3ZBand(base.toDouble(), top.toDouble()))
+            })
+        }
+        return walls.map { wall ->
+            BimJtsWallProfile(
+                wall.id,
+                document.wallFootprint(wall.id),
+                planarGroup = groups.getValue(topology.getValue(wall.id))
+            )
+        }
+    }
+
     /** Sobrecarga interna para inyectar fallos deterministas en pruebas, sin estado global. */
     internal fun derive(
         document: BimDocument,
