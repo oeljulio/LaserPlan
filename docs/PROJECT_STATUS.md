@@ -2,6 +2,11 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Esquina exterior cerrada (misma rama).** Cuando los muros de un nodo salen
+  hacia un mismo lado, los extremos se prolongan en inglete. CI SUCCESS sobre
+  `ceea700cbb35f3129483421485a6e1da524fabf4` (ejecución #371 `51828404688`,
+  artefacto `LaserPlan-debug` ID `17864493335`). **Pendiente: prueba física** y
+  decidir si un muro debe seguir entero en los encuentros (hoy se parte en dos).
 - **Uniones de tres o más muros (misma rama).** Tras la prueba física de #367:
   en T y cruce continúa el par colineal y el resto termina en su cara; en Y se
   separan por la línea del nodo; la planta ya no se pinta sobre los controles.
