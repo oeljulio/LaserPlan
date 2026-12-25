@@ -6,7 +6,7 @@
   llegan a menos de 30° no se recortaban: el límite de unión pasa a 5° y una
   esquina muy aguda se resuelve a tope. Pantalla despejada: una barra arriba,
   plano, y «Muro» / «Ayudas» abajo; propiedades en una línea hasta tocar
-  «Editar». **Pendiente: CI y prueba física.**
+  «Editar». CI SUCCESS (#381). **Pendiente: prueba física.**
 - **Línea de trazado de muros (rama `bim/etapa-1-manejo`).** Se dibuja por el eje,
   cara izquierda o cara derecha, con grosor elegido antes; ambos, los ajustes y la
   mira quedan guardados. Por cara, una esquina ajusta el extremo libre del muro
