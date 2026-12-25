@@ -90,7 +90,7 @@ La inspección de los archivos fuente confirma que la base actual es coherente c
 - `geometry.bim.BimModel`: `BimWall` conserva IDs de nodos inicial/final, nivel, desplazamiento de base, espesor y altura. La geometría de planta se calcula desde el eje y el espesor. El documento contiene entidades semánticas, pero aún no geometría sólida 3D productiva.
 - `BimPlanProjector`: deriva regiones de planta mediante perfiles 2D/JTS, marcas semánticas de huecos y contornos de espacios. Los huecos se publican como marcas 2D; el corte del sólido anfitrión se reserva expresamente a BIM-3.
 - `BimWallEditorCommands.create`: reutiliza nodos solo cuando sus IDs se seleccionan explícitamente; la coincidencia/proximidad de coordenadas no crea conectividad y esta fábrica no implementa por sí sola el split/trim de intersecciones. Snap de intersección es un candidato de captura, no una unión topológica automática.
-- `BimPlanProjectionCache`: cachea derivaciones inmutables por documento, revisión, nivel y versión del algoritmo.
+- `BimDerivationCoordinator`: publica las derivaciones y reutiliza resultados por fingerprint de sus entradas (`BIM_3_P3_2_DERIVATION_COORDINATION.md`).
 - `BimDocumentSession`: mantiene documento único, comandos, historial Undo/Redo y persistencia serializada.
 - `BimEditorViewModel` y `BimEditorScreen`: la ruta activa es un editor de planta con selección de muros, creación por toque/arrastre, Snap y edición de propiedades. El Canvas dibuja la proyección; no es un editor 2D autónomo.
 - `BimViewportTransform`: cámara 2D XY con zoom y desplazamiento; no constituye aún un sistema genérico de planos de vista 3D.

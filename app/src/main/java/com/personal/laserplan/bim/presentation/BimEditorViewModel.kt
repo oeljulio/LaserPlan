@@ -22,12 +22,15 @@ import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimSnapCandidate
 import com.personal.laserplan.geometry.bim.BimSnapResult
 import com.personal.laserplan.geometry.bim.BimAngularConstraint
-import com.personal.laserplan.geometry.bim.BimProjectionOutcome
+import com.personal.laserplan.geometry.bim.derivation.BimCancellation
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationState
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationUsability
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationValue
 import com.personal.laserplan.geometry.bim.BimWallEditorCommands
 import com.personal.laserplan.geometry.bim.BimWallId
 import java.nio.file.Path
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
@@ -67,17 +70,15 @@ data class BimEditorUiState(
 /**
  * Adaptador MVVM de la sesión documental BIM-2.
  *
- * El historial serializa los comandos sobre un único snapshot. La proyección
- * y el almacenamiento trabajan en colas independientes; cada resultado de
- * proyección se publica solo si conserva documento, revisión y nivel vigentes.
+ * El coordinador de la sesión publica documento, historial y derivaciones. La
+ * proyección y el almacenamiento trabajan en colas independientes; la vista solo
+ * muestra la planta que el agregado declara consumible para la revisión vigente.
  */
 class BimEditorViewModel(private val directory: Path) : ViewModel() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val projectionExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "LaserPlan-BIM-projection").apply { isDaemon = true }
     }
-    private val projectionGeneration = AtomicLong(0L)
-    private val projectionCache = BimPlanProjectionCache()
     @Volatile private var closed = false
 
     private val session = BimDocumentSession.open(directory)
@@ -115,7 +116,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         private set
 
     init {
-        scheduleProjection(initialDocument, initialLevelId)
+        scheduleProjection()
     }
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */
@@ -187,7 +188,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 startNodeId = state.pendingWallStartNodeId,
                 endNodeId = finalNodeId
             )
-            val result = session.dispatch(creation.command)
+            val result = session.dispatch(creation.command, state.document.revision)
             commitDocument(
                 result.document,
                 selectedWallId = creation.wallId,
@@ -325,7 +326,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 ))
             }
             val command = BimCommand.Batch(commands)
-            val result = session.dispatch(command)
+            val result = session.dispatch(command, state.document.revision)
             commitDocument(
                 result.document,
                 selectedWallId = selected,
@@ -339,15 +340,23 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
         if (state.storageError != null || state.migrationRequired) return
-        val result = session.undo() ?: return
-        commitDocument(result.document, state.selectedWallId, "Cambio deshecho.")
+        try {
+            val result = session.undo(state.document.revision) ?: return
+            commitDocument(result.document, state.selectedWallId, "Cambio deshecho.")
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo deshacer.")
+        }
     }
 
     /** Rehace la última operación deshecha. */
     fun redo() {
         if (state.storageError != null || state.migrationRequired) return
-        val result = session.redo() ?: return
-        commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
+        try {
+            val result = session.redo(state.document.revision) ?: return
+            commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo rehacer.")
+        }
     }
 
     /** Ejecuta la migración v1→v2 solo tras una acción explícita del usuario. */
@@ -373,7 +382,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 projectionRevision = null,
                 projectionError = null
             )
-            scheduleProjection(migrated, state.activeLevelId)
+            scheduleProjection()
         } catch (error: Exception) {
             state = state.copy(
                 saveStatus = "Error de migración",
@@ -472,35 +481,38 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             projectionRevision = null,
             projectionError = null
         )
-        scheduleProjection(document, state.activeLevelId)
+        scheduleProjection()
         enqueueSave(document)
     }
 
-    /** Deriva fuera del hilo UI y descarta respuestas obsoletas por generación/revisión. */
-    private fun scheduleProjection(document: BimDocument, levelId: BimLevelId) {
-        val generation = projectionGeneration.incrementAndGet()
+    /** Solicita la planta vigente y la deriva fuera del hilo UI si hace falta. */
+    private fun scheduleProjection() {
+        val job = session.requestDerivation(BimDerivationTarget.planView(state.activeLevelId))
+        showProjection()
+        if (job == null) return
         projectionExecutor.execute {
-            val outcome = projectionCache.project(document, levelId)
-            mainHandler.post {
-                if (closed || generation != projectionGeneration.get()) return@post
-                if (state.document.id != document.id ||
-                    state.document.revision != document.revision ||
-                    state.activeLevelId != levelId
-                ) return@post
-                when (outcome) {
-                    is BimProjectionOutcome.Success -> state = state.copy(
-                        projection = outcome.projection,
-                        projectionRevision = outcome.projection.sourceRevision,
-                        projectionError = null
-                    )
-                    is BimProjectionOutcome.Failure -> state = state.copy(
-                        projection = null,
-                        projectionRevision = null,
-                        projectionError = outcome.diagnostic.message
-                    )
-                }
-            }
+            session.runDerivation(job, BimCancellation { closed })
+            mainHandler.post { if (!closed) showProjection() }
         }
+    }
+
+    /** Refleja el agregado publicado; nunca conserva una planta de otra revisión. */
+    private fun showProjection() {
+        val published = session.published
+        if (published.document !== state.document) return
+        val target = BimDerivationTarget.planView(state.activeLevelId)
+        val value = when (val usability = published.usability(target)) {
+            is BimDerivationUsability.Usable -> usability.value
+            is BimDerivationUsability.DiagnosticOnly -> usability.value
+            is BimDerivationUsability.Unavailable -> null
+        }
+        val projection = (value as? BimDerivationValue.Plan)?.projection
+        state = state.copy(
+            projection = projection,
+            // La planta reutilizada conserva su revisión de cálculo; esta es la vigente.
+            projectionRevision = projection?.let { published.document.revision },
+            projectionError = (published.derivation(target) as? BimDerivationState.Failed)?.diagnostic?.message
+        )
     }
 
     /** Encola el snapshot en el escritor FIFO propiedad de la sesión documental. */
@@ -529,7 +541,6 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
 
     override fun onCleared() {
         closed = true
-        projectionGeneration.incrementAndGet()
         projectionExecutor.shutdown()
         session.close()
         super.onCleared()

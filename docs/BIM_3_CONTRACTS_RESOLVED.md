@@ -105,7 +105,8 @@ derivación, la geometría afectada no se entrega como `VALID`.
 La evidencia de esas filas inyecta fallos en el overlay planar; no enumera todos
 los fallos posibles. Un error de programación se propaga como excepción.
 
-**Pendiente, sin implementar:**
+**Pendiente al cerrar PR #9** (publicación y estados: implementados en P3.2,
+`BIM_3_P3_2_DERIVATION_COORDINATION.md`):
 
 - **Publicación transaccional:** preparar R+1, validar derivaciones obligatorias
   y publicar o descartar documento, ChangeSet, historial y derivaciones (§2.1).

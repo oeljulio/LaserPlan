@@ -47,6 +47,41 @@ class BimEditorViewModelTest {
     }
 
     @Test
+    fun consecutiveUndoRedoShowsOnlyThePlanOfTheCurrentRevision() {
+        val viewModel = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-multi-undo"))
+        fun awaitPlan(walls: Int) {
+            repeat(1_000) {
+                shadowOf(Looper.getMainLooper()).idle()
+                val state = viewModel.state
+                if (state.projection != null) {
+                    assertEquals(state.document.revision, state.projectionRevision)
+                    assertEquals(walls, state.projection!!.wallRegions.flatMap { it.contributingWallIds }.toSet().size)
+                    return
+                }
+                Thread.sleep(10)
+            }
+            throw AssertionError("Sin planta: " + viewModel.state.projectionError)
+        }
+        fun wall(y: Double) {
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, y))
+            viewModel.onCanvasTap(BimPoint2(3000.0, y))
+        }
+        awaitPlan(0)
+        wall(0.0)
+        wall(2000.0)
+        awaitPlan(2)
+        viewModel.undo()
+        viewModel.undo()
+        awaitPlan(0)
+        assertFalse(viewModel.state.canUndo)
+        viewModel.redo()
+        viewModel.redo()
+        awaitPlan(2)
+        assertEquals(6L, viewModel.state.document.revision)
+    }
+
+    @Test
     fun wallPreviewIsTransientAndDoesNotAdvanceDocumentRevision() {
         val directory = Files.createTempDirectory("laserplan-bim-preview")
         val viewModel = BimEditorViewModel(directory)

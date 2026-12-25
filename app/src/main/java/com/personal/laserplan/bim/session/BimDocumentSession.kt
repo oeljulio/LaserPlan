@@ -1,10 +1,17 @@
 package com.personal.laserplan.bim.session
 
 import com.personal.laserplan.geometry.bim.BimCommand
-import com.personal.laserplan.geometry.bim.BimCommandHistory
 import com.personal.laserplan.geometry.bim.BimCommandResult
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimModelException
+import com.personal.laserplan.geometry.bim.derivation.BimCancellation
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationCoordinator
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationDisposition
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationJob
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationRequirement
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
+import com.personal.laserplan.geometry.bim.derivation.BimPublishedState
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import com.personal.laserplan.geometry.persistence.BimNativeFileStore
 import com.personal.laserplan.geometry.persistence.BimNativeFileStoreException
 import com.personal.laserplan.geometry.persistence.BimNativeLoad
@@ -16,14 +23,15 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Sesión documental única de una aplicación/proyecto BIM.
  *
- * Posee el historial y el escritor FIFO del documento. No contiene cámara,
- * selección, herramientas, geometría de vista ni dependencias Android.
+ * Posee el coordinador (único propietario de historial y derivaciones) y el
+ * escritor FIFO del documento. No contiene cámara, selección, herramientas ni
+ * dependencias Android.
  */
 class BimDocumentSession private constructor(
     private val directory: Path,
     loadResult: Result<BimNativeLoad>
 ) : AutoCloseable {
-    private var history: BimCommandHistory
+    private var coordinator: BimDerivationCoordinator
     private val saveExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "LaserPlan-BIM-document-writer").apply { isDaemon = true }
     }
@@ -50,34 +58,57 @@ class BimDocumentSession private constructor(
         "El documento BIM no contiene niveles; la edición queda bloqueada."
     } else null
 
+    /** Último snapshot admitido para guardar; solo lo escribe el escritor y la migración. */
+    @Volatile
+    private var acceptedSnapshot: BimDocument = initialDocument
+
     init {
-        history = BimCommandHistory(initialDocument)
+        coordinator = BimDerivationCoordinator(initialDocument)
     }
+
+    /** Agregado publicado vigente: documento, historial y derivaciones. */
+    val published: BimPublishedState
+        @Synchronized get() = coordinator.state
 
     /** Snapshot inmutable vigente de la sesión. */
     val document: BimDocument
-        @Synchronized get() = history.document
+        get() = published.document
 
-    /** Ejecuta un comando semántico como una única transacción y revisión. */
+    /**
+     * Ejecuta un comando como una única transacción y revisión. [required] son las
+     * derivaciones que la intención consume y deben ser válidas para publicar.
+     */
     @Synchronized
-    fun dispatch(command: BimCommand): BimCommandResult {
+    fun dispatch(
+        command: BimCommand,
+        expectedRevision: Long? = null,
+        required: List<BimDerivationRequirement> = emptyList()
+    ): BimCommandResult {
         ensureWritable()
-        return history.execute(command)
+        return coordinator.execute(command, required, expectedRevision)
     }
 
     /** Deshace la última transacción como una revisión compensatoria. */
     @Synchronized
-    fun undo(): BimCommandResult? {
+    fun undo(expectedRevision: Long? = null): BimCommandResult? {
         ensureWritable()
-        return history.undo()
+        return coordinator.undo(expectedRevision = expectedRevision)
     }
 
     /** Rehace la última transacción deshecha. */
     @Synchronized
-    fun redo(): BimCommandResult? {
+    fun redo(expectedRevision: Long? = null): BimCommandResult? {
         ensureWritable()
-        return history.redo()
+        return coordinator.redo(expectedRevision = expectedRevision)
     }
+
+    /** Solicita una derivación; ver [BimDerivationCoordinator.request]. */
+    @Synchronized
+    fun requestDerivation(target: BimDerivationTarget): BimDerivationJob? = coordinator.request(target)
+
+    /** Calcula en el hilo llamador, sin bloquear la sesión mientras deriva. */
+    fun runDerivation(job: BimDerivationJob, cancellation: BimCancellation): BimDerivationDisposition =
+        synchronized(this) { coordinator }.run(job, cancellation)
 
     /**
      * Migra la copia que la carga seleccionó (principal o backup) y reemplaza
@@ -87,25 +118,26 @@ class BimDocumentSession private constructor(
     fun migrateToV2(): BimDocument {
         if (storageError != null) throw BimNativeFileStoreException(storageError)
         if (closed.get()) throw BimModelException("La sesión documental está cerrada.")
-        if (!migrationRequired) return history.document
+        if (!migrationRequired) return coordinator.state.document
         BimNativeFileStore.migrateLoadedToV2(directory)
         val migrated = BimNativeFileStore.load(directory).document
-        history = BimCommandHistory(migrated)
+        coordinator = BimDerivationCoordinator(migrated)
+        acceptedSnapshot = migrated
         migrationRequired = false
         return migrated
     }
 
     /** Indica si el historial contiene una transacción reversible. */
-    @Synchronized
-    fun canUndo(): Boolean = history.canUndo()
+    fun canUndo(): Boolean = published.canUndo
 
     /** Indica si el historial contiene una transacción reejecutable. */
-    @Synchronized
-    fun canRedo(): Boolean = history.canRedo()
+    fun canRedo(): Boolean = published.canRedo
 
     /**
      * Encola un snapshot inmutable para guardado. Un único escritor FIFO garantiza
-     * que una revisión anterior no pueda terminar sobrescribiendo una posterior.
+     * que las escrituras no se entremezclen, y antes de escribir se rechazan otro
+     * documento, una revisión anterior a la ya admitida o la misma revisión con
+     * otro contenido. Reintentar el mismo contenido está permitido.
      * El callback se ejecuta en el hilo del escritor y debe despachar a UI si procede.
      */
     fun saveAsync(
@@ -127,7 +159,10 @@ class BimDocumentSession private constructor(
             return
         }
         saveExecutor.execute {
-            val failure = runCatching { BimNativeFileStore.save(directory, snapshot) }.exceptionOrNull()
+            val failure = runCatching {
+                admit(snapshot)
+                BimNativeFileStore.save(directory, snapshot)
+            }.exceptionOrNull()
             onComplete(snapshot.revision, failure)
         }
     }
@@ -135,6 +170,27 @@ class BimDocumentSession private constructor(
     /** Cierra la sesión sin interrumpir guardados que ya están encolados. */
     override fun close() {
         if (closed.compareAndSet(false, true)) saveExecutor.shutdown()
+    }
+
+    /** Guardia de monotonía por revisión y contenido (contratos BIM-3 §2.4). */
+    private fun admit(snapshot: BimDocument) {
+        val accepted = acceptedSnapshot
+        if (snapshot.id != accepted.id) {
+            throw BimNativeFileStoreException("El snapshot pertenece a otro documento.")
+        }
+        if (snapshot.revision < accepted.revision) {
+            throw BimNativeFileStoreException(
+                "Revisión obsoleta " + snapshot.revision + "; ya se admitió " + accepted.revision + "."
+            )
+        }
+        if (snapshot.revision == accepted.revision && snapshot !== accepted &&
+            BimNativeCodec.encode(snapshot) != BimNativeCodec.encode(accepted)
+        ) {
+            throw BimNativeFileStoreException(
+                "Conflicto: otro contenido con la revisión " + snapshot.revision + "."
+            )
+        }
+        acceptedSnapshot = snapshot
     }
 
     private fun ensureWritable() {

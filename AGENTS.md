@@ -22,13 +22,14 @@ Funciones previstas:
 - **BIM-2.1 CERRADA:** Snap, Orto, Polar, rejilla y precisión; corrección móvil integrada por PR #7.
 - **PR #7 integrada en main:** squash `642e8421c29f01a42791662963a8a5f962cc88c5`. CI post-merge #214 (`51438967454`) SUCCESS sobre ese SHA. El usuario confirmó que la aplicación funciona correctamente en el dispositivo.
 - **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2.
-- **BIM-3 P2 (solo kernel de muros) en PR #9, sin fusionar.** Kernel JVM
+- **BIM-3 P2 (solo kernel de muros): PR #9 fusionada (`2b3fc1b`).** Kernel JVM
   `Bim3WallKernel`/`Bim3WallSolidKernel`; la app no lo consume. Estado, límites y
   cambios del validador en `docs/BIM_3_P2_WALL_KERNEL.md`; matriz fila a fila en
-  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v1
+  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v3
   (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
-  El resto de BIM-3 (espacios, comandos topológicos, BVH, picking, snapping,
-  proyecciones, publicación de derivaciones) no está implementado.
+  BIM-3 P3.1/P3.2 (contratos, coordinador y publicación de derivaciones) en
+  PR #11, sin fusionar. El resto de BIM-3 (espacios, comandos topológicos, BVH,
+  picking, snapping y proyecciones ortogonales) no está implementado.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
 - **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Principio paramétrico transversal:** los elementos BIM nativos son objetos semánticos con parámetros/propiedades tipadas, relaciones y geometría derivada; no todos son instancias de familias personalizadas. D7 (componentes reutilizables declarativos) es un sistema adicional, con capacidades v1 HOST_ATTACH/HOST_OPENING, sin duplicar Wall/Opening ni mutar topología directamente. No está implementado. Auditoría: docs/BIM_PARAMETRIC_AUDIT.md; catálogo: docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md.
@@ -1922,6 +1923,18 @@ longitud conserva el nodo compartido. Detalle en
 
 ## BIM-3 — reglas vigentes
 
+- **P3 (derivaciones):** `BimDerivationCoordinator` es el único propietario del
+  documento publicado, historial y derivaciones; la app edita solo a través de
+  `BimDocumentSession`. No crear historiales ni cachés de derivaciones paralelos.
+  Un comando nuevo declara sus derivaciones obligatorias en
+  `BimCommandDerivationPolicy`; quien cambie lo que lee un kernel actualiza
+  `BimDerivationInputs` y la versión del algoritmo. Consumir exige `usability` o
+  `groupUsability`, nunca el valor de un estado. Contratos:
+  `docs/BIM_3_P3_1_DERIVATION_CONTRACTS.md` y
+  `docs/BIM_3_P3_2_DERIVATION_COORDINATION.md`. Límites: invalidación sin
+  granularidad por grupo y bloqueo de cantidades solo en la API de consumo.
+  Siguiente etapa **propuesta, no aprobada**:
+  `docs/BIM_3_P4_TOPOLOGY_PROPOSAL.md`.
 - **P1 cerrada:** formato nativo v2 y migración explícita v1→v2 (PR #8,
   `abadd813480dfea91e07825f1e7efc507b80b7b9`, CI post-merge `51484108258`
   SUCCESS). Nunca inferir decimal, resolución ni exactitud históricos.
@@ -1930,14 +1943,13 @@ longitud conserva el nodo compartido. Detalle en
   conservar identidad por arista.
 - **Matriz y corpus:** una fila solo es `APROBADA` con un caso en
   `Bim3AcceptanceCases` (excepción registrada en él: `T-006`, probada en
-  `:app`). Un caso sin filas es evidencia parcial y no aprueba (`T-002`: falta
-  publicar derivaciones). Cambiar parámetros o esperados sube la versión del
+  `:app`). Un caso sin filas es evidencia parcial y no aprueba. Cambiar parámetros o esperados sube la versión del
   corpus.
 - **`T-003`/`T-012`:** aprobadas solo como garantías negativas del kernel (no
-  entrega geometría afectada por un fallo como `VALID`). Publicación
-  transaccional, estados de derivación y consumidores siguen pendientes
-  (contratos §2.5); no presentarlos como cubiertos. **BIM-3 sigue abierta e
-  incompleta:** 63 filas aprobadas, 58 no implementadas, 5 no aplican.
+  entrega geometría afectada por un fallo como `VALID`). La publicación y los
+  estados de derivación llegan con P3.2; bandas y sólidos siguen sin consumidor
+  en la app; no presentarlo como cubierto. **BIM-3 sigue abierta e
+  incompleta:** 68 filas aprobadas, 53 no implementadas, 5 no aplican.
 - **Contratos normativos:** `docs/BIM_3_CONTRACTS_RESOLVED.md` prevalece sobre
   propuestas anteriores. Sin rejilla fija global ni epsilon universal; D5 usa
   `VERTICAL_MATCH_MM = 0.0001 mm` solo para un aviso no bloqueante.

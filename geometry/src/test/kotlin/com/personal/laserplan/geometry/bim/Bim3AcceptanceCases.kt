@@ -1,5 +1,24 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationCoordinator
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationDisposition
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationPurpose
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationState
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationUnavailability
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationUsability
+import com.personal.laserplan.geometry.bim.derivation.BimPublicationException
+import com.personal.laserplan.geometry.bim.derivation.ProbeEvaluator
+import com.personal.laserplan.geometry.bim.derivation.bandsView
+import com.personal.laserplan.geometry.bim.derivation.derive
+import com.personal.laserplan.geometry.bim.derivation.failingUnion
+import com.personal.laserplan.geometry.bim.derivation.groundPlan
+import com.personal.laserplan.geometry.bim.derivation.height
+import com.personal.laserplan.geometry.bim.derivation.renameGround
+import com.personal.laserplan.geometry.bim.derivation.requireBands
+import com.personal.laserplan.geometry.bim.derivation.solidsQuery
+import com.personal.laserplan.geometry.bim.derivation.thickness
+import com.personal.laserplan.geometry.bim.derivation.upperPlan
+import com.personal.laserplan.geometry.bim.derivation.BimDerivationFixtures as F
 import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
 import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
 import com.personal.laserplan.geometry.jts.BimJtsRegion
@@ -23,7 +42,7 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 1
+    const val VERSION = 3
     const val ALGORITHM_VERSION = 1
     const val JTS_VERSION = "1.20.0"
 
@@ -725,8 +744,8 @@ internal object Bim3AcceptanceCases {
     }
 
     private fun transactions() {
-        // Evidencia parcial de T-002: sin fila asignada porque el contrato exige publicar
-        // derivaciones (G0.4) y esa capa no existe. Estos casos no aprueban el criterio.
+        // Casos sin fila: cubren el validador y el kernel puros. La fila T-002 la
+        // aprueba T-002/publicacion, que ejercita la publicación.
         case("T-002/comando-rechazado", oracle = "documento, revisión e historial intactos") {
             val history = BimCommandHistory(
                 testDocument(single, listOf(TestOpening(0, 3_000.0, 900.0, 900.0, 1_200.0)))
@@ -833,6 +852,148 @@ internal object Bim3AcceptanceCases {
             assertTrue(planar.diagnosticPrisms.isEmpty() && planar.bands.all { it.cells.isEmpty() })
             assertEquals(Bim3DerivationQuality.INVALID, solids.quality)
             assertTrue(solids.bodies.isEmpty())
+        }
+    }
+
+    private fun derivationPublication() {
+        case("T-001/dependencias", "T-001", oracle = "solo se invalida la derivación que lee el parámetro") {
+            val probe = ProbeEvaluator()
+            val coordinator = BimDerivationCoordinator(F.document(), probe)
+            val targets = listOf(groundPlan, upperPlan, bandsView)
+            fun stale() = targets.filter { coordinator.state.derivation(it) is BimDerivationState.Stale }
+            fun deriveAll() = targets.forEach { coordinator.derive(it) }
+            deriveAll()
+
+            coordinator.execute(renameGround(coordinator.state.document))
+            assertEquals(emptyList(), stale())
+            coordinator.execute(height(2_900.0))
+            assertEquals(listOf(bandsView), stale())
+            deriveAll()
+            coordinator.execute(thickness(200.0))
+            assertEquals(listOf(groundPlan, bandsView), stale())
+            deriveAll()
+            assertEquals(6, probe.calls.get())
+            for (target in targets) {
+                assertTrue(coordinator.state.usability(target) is BimDerivationUsability.Usable)
+            }
+        }
+        case("T-002/publicacion", "T-002", oracle = "con derivación exigida no publica; sin ella, diagnostica") {
+            val coordinator = BimDerivationCoordinator(
+                testDocument(
+                    listOf(TestWall(0.0, 0.0, 1_000.0, 0.0, id = "host")),
+                    listOf(TestOpening(0, 400.0, 200.0, 0.0, 2_800.0, id = "hole"))
+                )
+            )
+            val host = BimWallId("host")
+            val level = coordinator.state.document.levels().single().id
+            val nodes = listOf(BimPoint2(300.0, 1.0), BimPoint2(700.0, 1.0))
+                .mapIndexed { i, point -> BimNode(BimNodeId("m$i"), level, point) }
+            // El muro nuevo ocupa todo el hueco del anfitrión.
+            val occlude = BimCommand.Batch(
+                nodes.map { BimCommand.PutNode(it) } +
+                    BimCommand.PutWall(BimWall(BimWallId("other"), nodes[0].id, nodes[1].id, level, 0.0, 200.0, 2_800.0))
+            )
+            fun occluded(diagnostics: List<BimDiagnostic>) =
+                diagnostics.any { it.code == "OPENING_FULLY_OCCLUDED" && "hole" in it.elementIds }
+            coordinator.derive(bandsView)
+            assertTrue(coordinator.state.usability(bandsView) is BimDerivationUsability.Usable)
+
+            val before = coordinator.state
+            val rejection = assertFailsWith<BimPublicationException.Rejected> {
+                coordinator.execute(occlude, requireBands(host))
+            }
+            assertEquals(BimDerivationUnavailability.Quality.INVALID, rejection.reason)
+            assertTrue(occluded(rejection.diagnostics))
+            assertTrue(before === coordinator.state)
+
+            coordinator.execute(occlude)
+            assertEquals(before.document.revision + 1, coordinator.state.document.revision)
+            coordinator.derive(bandsView)
+            assertEquals(
+                BimDerivationUsability.Unavailable(BimDerivationUnavailability.Quality.INVALID),
+                coordinator.state.usability(bandsView)
+            )
+            val slot = coordinator.state.derivation(bandsView) as BimDerivationState.Current
+            assertTrue(occluded(slot.computed.diagnostics))
+        }
+        case("T-004/revision-obsoleta", "T-004", oracle = "la respuesta antigua se descarta y no pisa la nueva") {
+            val probe = ProbeEvaluator()
+            val coordinator = BimDerivationCoordinator(F.document(), probe)
+            fun stale() = coordinator.state.derivation(bandsView) is BimDerivationState.Stale
+            fun recomputed() {
+                coordinator.derive(bandsView)
+                val slot = coordinator.state.derivation(bandsView) as BimDerivationState.Current
+                assertEquals(coordinator.state.document.revision, slot.computedId.sourceRevision)
+            }
+            val old = coordinator.request(bandsView)!!
+            coordinator.execute(height(2_900.0))
+            assertEquals(BimDerivationDisposition.DISCARDED_OBSOLETE, coordinator.run(old))
+            assertTrue(stale())
+            recomputed()
+            val fresh = coordinator.state
+            assertEquals(BimDerivationDisposition.DISCARDED_OBSOLETE, coordinator.run(old))
+            assertTrue(fresh === coordinator.state)
+
+            coordinator.execute(height(2_700.0))
+            val running = coordinator.request(bandsView)!!
+            probe.before = {
+                probe.before = {}
+                coordinator.execute(height(2_600.0))
+            }
+            assertEquals(BimDerivationDisposition.DISCARDED_OBSOLETE, coordinator.run(running))
+            assertTrue(stale())
+            recomputed()
+            assertFailsWith<BimPublicationException.Conflict> {
+                coordinator.execute(height(2_500.0), expectedRevision = 0L)
+            }
+        }
+        case("T-007/no-solicitada", "T-007", oracle = "NOT_REQUESTED y ningún cálculo") {
+            val probe = ProbeEvaluator()
+            val coordinator = BimDerivationCoordinator(F.document(), probe)
+            coordinator.execute(height(2_900.0))
+            assertTrue(coordinator.state.derivation(solidsQuery) is BimDerivationState.NotRequested)
+            assertEquals(
+                BimDerivationUsability.Unavailable(BimDerivationUnavailability.Lifecycle.NOT_REQUESTED),
+                coordinator.state.usability(solidsQuery)
+            )
+            assertEquals(0, probe.calls.get())
+            assertEquals(
+                BimDerivationUsability.Unavailable(BimDerivationUnavailability.Lifecycle.NOT_REQUESTED),
+                coordinator.state.groupUsability(solidsQuery, F.w1.id)
+            )
+            // Exigir una precondición no solicita las derivaciones de otras finalidades.
+            coordinator.execute(height(2_700.0), requireBands())
+            assertTrue(coordinator.state.derivation(bandsView) is BimDerivationState.NotRequested)
+            assertTrue(coordinator.state.derivation(solidsQuery) is BimDerivationState.NotRequested)
+        }
+        case("T-008/ciclo-y-calidad", "T-008", oracle = "STALE/FAILED son ciclo de vida, no calidad; no consumibles") {
+            val probe = ProbeEvaluator(failingUnion)
+            val coordinator = BimDerivationCoordinator(F.document(), probe)
+            fun reason() =
+                (coordinator.state.usability(solidsQuery) as BimDerivationUsability.Unavailable).reason
+            probe.before = { error("fallo") }
+            coordinator.derive(solidsQuery)
+            assertEquals(BimDerivationUnavailability.Lifecycle.FAILED, reason())
+            probe.before = {}
+            coordinator.derive(solidsQuery)
+            assertEquals(BimDerivationUnavailability.Quality.DEGRADED, reason())
+            coordinator.execute(height(2_900.0))
+            assertEquals(BimDerivationUnavailability.Lifecycle.STALE, reason())
+            assertEquals(
+                BimDerivationUsability.Unavailable(BimDerivationUnavailability.Lifecycle.STALE),
+                coordinator.state.groupUsability(solidsQuery, F.w3.id)
+            )
+
+            // Medición: la finalidad QUANTITIES no consume ni un resultado VALID.
+            val measured = BimDerivationCoordinator(F.document())
+            val quantities = bandsView.copy(purpose = BimDerivationPurpose.QUANTITIES)
+            measured.derive(quantities)
+            val slot = measured.state.derivation(quantities) as BimDerivationState.Current
+            assertEquals(Bim3DerivationQuality.VALID, slot.computed.quality)
+            val blocked =
+                BimDerivationUsability.Unavailable(BimDerivationUnavailability.Policy.PURPOSE_NOT_ENABLED)
+            assertEquals(blocked, measured.state.usability(quantities))
+            assertEquals(blocked, measured.state.groupUsability(quantities, F.w1.id))
         }
     }
 
@@ -945,6 +1106,7 @@ internal object Bim3AcceptanceCases {
         openings()
         transactions()
         solidsValidity()
+        derivationPublication()
         cases.toList()
     }
 

@@ -47,7 +47,7 @@ La longitud, el espesor y la altura se envían como un único comando. La longit
 ### 3.3 Sesión, concurrencia y guardado
 
 - `BimDocumentSession` posee `BimCommandHistory` y serializa `dispatch`, Undo y Redo; `BimEditorViewModel` mantiene únicamente el estado de presentación y delega las mutaciones a la sesión.
-- La derivación de planta usa `BimPlanProjectionCache` LRU, indexada por documento/revisión/nivel/versión de algoritmo, y un ejecutor dedicado. Cada solicitud recibe una generación; la publicación exige que generación, documento, revisión y nivel sigan vigentes.
+- La derivación de planta usa `BimPlanProjectionCache` LRU, indexada por documento/revisión/nivel/versión de algoritmo, y un ejecutor dedicado. Cada solicitud recibe una generación; la publicación exige que generación, documento, revisión y nivel sigan vigentes. **Sustituido en BIM-3 P3.2** por `BimDerivationCoordinator` (`BIM_3_P3_2_DERIVATION_COORDINATION.md`).
 - El guardado usa un ejecutor FIFO único. Cada tarea captura un snapshot inmutable; al terminar solo actualiza el estado visual si corresponde a la revisión vigente. La cola evita que un snapshot antiguo termine sobrescribiendo una revisión más nueva.
 - `BimNativeFileStore` conserva la garantía BIM-1: temporal, sincronización de bytes, `ATOMIC_MOVE + REPLACE_EXISTING`, backup y recuperación. Si la carga detecta que principal y backup son inválidos, la sesión bloquea la edición y no sobrescribe la evidencia dañada.
 - La cámara, herramienta, selección y previsualización temporal (eje provisional de muro) son estado de vista; no se serializan dentro de `BimDocument`.

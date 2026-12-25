@@ -88,7 +88,9 @@ enum class BimDerivationDisposition {
     DISCARDED_OBSOLETE,
     DISCARDED_NOT_REQUESTED,
     /** Pertenece a otra derivación. */
-    DISCARDED_OTHER_SLOT
+    DISCARDED_OTHER_SLOT,
+    /** El cálculo se canceló; nada se incorpora. */
+    CANCELLED
 }
 
 /** Estado resultante de ofrecer una respuesta. */
@@ -203,7 +205,9 @@ sealed interface BimDerivationUnavailability {
     enum class Policy : BimDerivationUnavailability {
         /** Vigente para otra identidad que la que exige el consumidor. */
         IDENTITY_MISMATCH,
-        PURPOSE_NOT_ENABLED
+        PURPOSE_NOT_ENABLED,
+        /** El muro pedido no pertenece a ningún grupo del resultado. */
+        UNKNOWN_GROUP
     }
 }
 
@@ -221,29 +225,46 @@ sealed interface BimDerivationUsability<out T> {
 }
 
 /**
- * Aplica ciclo de vida, identidad, calidad y finalidad, en ese orden. [expected]
- * es la identidad de esta derivación en el snapshot que se está consumiendo.
- *
- * La calidad es la agregada del resultado: un solo grupo no VALID restringe todo
- * el resultado, aunque el valor conserve la calidad por grupo.
+ * Motivo por el que un estado no puede consumirse antes de mirar la calidad:
+ * ciclo de vida, identidad y finalidad, en ese orden; null si ninguno lo impide.
  */
-fun <T> BimDerivationState<T>.usability(expected: BimDerivationId): BimDerivationUsability<T> {
-    fun no(reason: BimDerivationUnavailability) = BimDerivationUsability.Unavailable(reason)
-    return when (this) {
-        is BimDerivationState.NotRequested -> no(BimDerivationUnavailability.Lifecycle.NOT_REQUESTED)
-        is BimDerivationState.Pending -> no(BimDerivationUnavailability.Lifecycle.PENDING)
-        is BimDerivationState.Stale -> no(BimDerivationUnavailability.Lifecycle.STALE)
-        is BimDerivationState.Failed -> no(BimDerivationUnavailability.Lifecycle.FAILED)
+internal fun BimDerivationState<*>.blockedFor(expected: BimDerivationId): BimDerivationUnavailability? =
+    when (this) {
+        is BimDerivationState.NotRequested -> BimDerivationUnavailability.Lifecycle.NOT_REQUESTED
+        is BimDerivationState.Pending -> BimDerivationUnavailability.Lifecycle.PENDING
+        is BimDerivationState.Stale -> BimDerivationUnavailability.Lifecycle.STALE
+        is BimDerivationState.Failed -> BimDerivationUnavailability.Lifecycle.FAILED
         is BimDerivationState.Current -> when {
-            id != expected -> no(BimDerivationUnavailability.Policy.IDENTITY_MISMATCH)
+            id != expected -> BimDerivationUnavailability.Policy.IDENTITY_MISMATCH
             key.purpose == BimDerivationPurpose.QUANTITIES ->
-                no(BimDerivationUnavailability.Policy.PURPOSE_NOT_ENABLED)
-            computed.quality == Bim3DerivationQuality.INVALID ->
-                no(BimDerivationUnavailability.Quality.INVALID)
-            computed.quality == Bim3DerivationQuality.VALID -> BimDerivationUsability.Usable(computed.value)
-            key.purpose == BimDerivationPurpose.PRESENTATION ->
-                BimDerivationUsability.DiagnosticOnly(computed.value, computed.diagnostics)
-            else -> no(BimDerivationUnavailability.Quality.DEGRADED)
+                BimDerivationUnavailability.Policy.PURPOSE_NOT_ENABLED
+            else -> null
         }
     }
+
+/** Política de calidad por finalidad, común al resultado completo y a un grupo. */
+internal fun <T> consume(
+    value: T,
+    quality: Bim3DerivationQuality,
+    purpose: BimDerivationPurpose,
+    diagnostics: List<BimDiagnostic>
+): BimDerivationUsability<T> = when {
+    quality == Bim3DerivationQuality.VALID -> BimDerivationUsability.Usable(value)
+    quality == Bim3DerivationQuality.INVALID ->
+        BimDerivationUsability.Unavailable(BimDerivationUnavailability.Quality.INVALID)
+    purpose == BimDerivationPurpose.PRESENTATION -> BimDerivationUsability.DiagnosticOnly(value, diagnostics)
+    else -> BimDerivationUsability.Unavailable(BimDerivationUnavailability.Quality.DEGRADED)
+}
+
+/**
+ * Aplica ciclo de vida, identidad, finalidad y calidad. [expected] es la
+ * identidad de esta derivación en el snapshot que se está consumiendo.
+ *
+ * La calidad es la agregada del resultado completo. Para consumir solo el grupo
+ * de un muro, [groupUsability].
+ */
+fun <T> BimDerivationState<T>.usability(expected: BimDerivationId): BimDerivationUsability<T> {
+    blockedFor(expected)?.let { return BimDerivationUsability.Unavailable(it) }
+    val current = this as BimDerivationState.Current<T>
+    return consume(current.computed.value, current.computed.quality, key.purpose, current.computed.diagnostics)
 }
