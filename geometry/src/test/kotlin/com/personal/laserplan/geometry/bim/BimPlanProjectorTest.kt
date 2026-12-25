@@ -72,23 +72,12 @@ class BimPlanProjectorTest {
 
         assertEquals(document.revision, result.sourceRevision)
         assertEquals(190_000.0, result.wallRegions.sumOf { it.areaMm2 }, 1e-6)
-        val shared = result.wallRegions.filter { it.contributingWallIds.size == 2 }
-        assertEquals(4, shared.size)
-        assertEquals(10_000.0, shared.sumOf { it.areaMm2 }, 1e-6)
-        assertEquals(
-            setOf(
-                setOf(BimWallId("wall-a"), BimWallId("wall-c")),
-                setOf(BimWallId("wall-a"), BimWallId("wall-d")),
-                setOf(BimWallId("wall-b"), BimWallId("wall-c")),
-                setOf(BimWallId("wall-b"), BimWallId("wall-d"))
-            ),
-            shared.map { it.contributingWallIds.toSet() }.toSet()
-        )
+        // Un par continúa entero y los otros dos muros terminan en sus caras.
+        assertTrue(result.wallRegions.all { it.contributingWallIds.size == 1 })
 
         val thick = successfulProjection(crossDocument(thicknessMm = 150.0))
-        val thickShared = thick.wallRegions.filter { it.contributingWallIds.size == 2 }
         assertEquals(277_500.0, thick.wallRegions.sumOf { it.areaMm2 }, 1e-4)
-        assertEquals(22_500.0, thickShared.sumOf { it.areaMm2 }, 1e-4)
+        assertTrue(thick.wallRegions.all { it.contributingWallIds.size == 1 })
     }
 
     @Test

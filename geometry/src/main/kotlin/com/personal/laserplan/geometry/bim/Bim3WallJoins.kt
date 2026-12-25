@@ -162,10 +162,24 @@ internal object Bim3WallJoins {
             val node = Bim3ExactPoint.of(
                 BigDecimal.valueOf(a.node.xMm), BigDecimal.valueOf(a.node.yMm)
             )
-            result += Cut(a, node, corner, side(node, corner, a.opposite))
-            result += Cut(b, node, corner, side(node, corner, b.opposite))
+            val forA = Cut(a, node, corner, side(node, corner, a.opposite))
+            val forB = Cut(b, node, corner, side(node, corner, b.opposite))
+            // Solo se quita a un muro lo que su vecino ya cubre.
+            if (!covered(forA, b) || !covered(forB, a)) return null
+            result += forA
+            result += forB
         }
         return result
+    }
+
+    private fun covered(cut: Cut, by: Arm): Boolean {
+        val quad = by.footprint
+        return clip(cut.arm.footprint.map { Corner(it, 0) }, Cut(cut.arm, cut.from, cut.to, -cut.keep), 0)
+            .all { removed ->
+                quad.indices.all { i ->
+                    Bim3ExactPoint.orientation(quad[i], quad[(i + 1) % quad.size], removed.point) >= 0
+                }
+            }
     }
 
     private fun cosine(a: Arm, b: Arm): Double =

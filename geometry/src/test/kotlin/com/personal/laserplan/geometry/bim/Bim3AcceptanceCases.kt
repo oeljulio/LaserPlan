@@ -42,8 +42,8 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 7
-    const val ALGORITHM_VERSION = 2
+    const val VERSION = 8
+    const val ALGORITHM_VERSION = 3
     const val JTS_VERSION = "1.20.0"
 
     /**
@@ -174,13 +174,12 @@ internal object Bim3AcceptanceCases {
         TestWall(2_000.0, 0.0, 2_000.0, -1_500.0, id = "d")
     private val tSpec = Solid(
         tWalls, volumeMm3 = 695_000L * 2_800, bodies = 1, lateralPerimeterMm = 14_100.0,
-        areas = mapOf("a" to 197_500.0, "b" to 197_500.0, "c" to 295_000.0, "a+c" to 2_500.0, "b+c" to 2_500.0)
+        areas = mapOf("a" to 200_000.0, "b" to 200_000.0, "c" to 295_000.0)
     )
     private val crossSpec = Solid(
         crossWalls, volumeMm3 = 690_000L * 2_800, bodies = 1, lateralPerimeterMm = 14_000.0,
         areas = mapOf(
-            "a" to 195_000.0, "b" to 195_000.0, "c" to 145_000.0, "d" to 145_000.0,
-            "a+c" to 2_500.0, "a+d" to 2_500.0, "b+c" to 2_500.0, "b+d" to 2_500.0
+            "a" to 200_000.0, "b" to 200_000.0, "c" to 145_000.0, "d" to 145_000.0
         )
     )
     private val oblique = listOf(
