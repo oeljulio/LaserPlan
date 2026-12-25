@@ -65,6 +65,7 @@ internal object Bim3ExactGeometry {
         fun isZero(): Boolean = x.signum() == 0 && y.signum() == 0 && z.signum() == 0
     }
 
+    /** Vector o punto entero en planta, en la escala común de [scaled]. */
     data class V2(val x: BigInteger, val y: BigInteger) {
         operator fun minus(other: V2) = V2(x - other.x, y - other.y)
         fun dot(other: V2): BigInteger = x * other.x + y * other.y
@@ -90,6 +91,7 @@ internal object Bim3ExactGeometry {
         }
     }
 
+    /** Signo del giro a→b→c: 1 antihorario, -1 horario, 0 colineal; sin tolerancia. */
     fun orientation(a: V2, b: V2, c: V2): Int = (b - a).cross(c - a).signum()
 
     /** El punto está sobre el segmento cerrado [start]–[end]. */
@@ -98,6 +100,7 @@ internal object Bim3ExactGeometry {
             point.x >= start.x.min(end.x) && point.x <= start.x.max(end.x) &&
             point.y >= start.y.min(end.y) && point.y <= start.y.max(end.y)
 
+    /** Los segmentos cerrados a–b y c–d comparten al menos un punto. */
     fun segmentsIntersect(a: V2, b: V2, c: V2, d: V2): Boolean {
         val o1 = orientation(a, b, c)
         val o2 = orientation(a, b, d)

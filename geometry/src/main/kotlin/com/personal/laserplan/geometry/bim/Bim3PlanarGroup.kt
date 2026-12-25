@@ -241,6 +241,7 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
         }
     }
 
+    /** Nodos BIM (ordenados) del muro que aporta la feature. */
     fun nodeIds(featureKey: String): List<String> = featureWall.getValue(featureKey).let {
         listOf(it.startNodeId, it.endNodeId).sorted()
     }
@@ -249,9 +250,11 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
     fun reaches(featureKey: String, z: Double): Boolean =
         featureWall.getValue(featureKey).let { z >= it.bottomMm && z <= it.topMm }
 
+    /** El muro de la feature pertenece a [activeWalls]. */
     fun isActive(featureKey: String, activeWalls: Set<BimWallId>): Boolean =
         featureWall.getValue(featureKey).wallId in activeWalls
 
+    /** El muro pertenece a este grupo topológico. */
     fun contains(wallId: BimWallId): Boolean = wallId in wallsById
 
     /** Verdadero si cada par de muros de las features comparte un nodo BIM. */

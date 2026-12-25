@@ -10,6 +10,7 @@ internal object Bim3BodyContacts {
     /** De menor a mayor gravedad. */
     enum class Kind { LINE_OR_POINT, FACE, VOLUME }
 
+    /** Material de una banda de un cuerpo: intervalo Z en mm y triángulos en planta. */
     class Prism(val bottomMm: Double, val topMm: Double, val triangles: List<List<Bim3Point3>>)
 
     private enum class Plan { NONE, POINT, LENGTH, AREA }

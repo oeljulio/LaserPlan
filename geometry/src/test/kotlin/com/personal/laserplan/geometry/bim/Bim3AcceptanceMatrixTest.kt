@@ -1,5 +1,10 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.jts.Bim3OverlayFailure
+import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
+import com.personal.laserplan.geometry.jts.BimJtsRegion
+import com.personal.laserplan.geometry.jts.BimJtsWallProfile
+import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import java.math.BigInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -282,7 +287,7 @@ class Bim3AcceptanceMatrixTest {
     }
 
     @Test
-    fun `O-018 un UNSET solapado con un hueco definido no puede construirse`() {
+    fun `O-018 y O-019 un UNSET solapado se conserva y no admite huecos nuevos`() {
         val source = testDocument(listOf(TestWall(0.0, 0.0, 5_000.0, 0.0, id = "host")))
         fun opening(id: String, sill: BimSillHeight) = BimOpening(
             BimOpeningId(id), BimWallId("host"), BimOpeningType.WINDOW, 900.0, 600.0, sill, 1_000.0
@@ -290,15 +295,92 @@ class Bim3AcceptanceMatrixTest {
         val both = listOf(
             opening("legacy", BimSillHeight.Unset), opening("new", BimSillHeight.Defined(1_500.0))
         )
+        val loaded = BimDocument(
+            source.id, source.name, source.revision,
+            source.levels().associateBy { it.id }, source.nodes().associateBy { it.id },
+            source.walls().associateBy { it.id }, both.associateBy { it.id },
+            emptyMap(), emptyMap(), emptyMap()
+        )
 
-        rejected("OPENINGS_OVERLAP") {
-            BimDocument(
-                source.id, source.name, source.revision,
-                source.levels().associateBy { it.id }, source.nodes().associateBy { it.id },
-                source.walls().associateBy { it.id }, both.associateBy { it.id },
-                emptyMap(), emptyMap(), emptyMap()
+        assertEquals(both.toSet(), loaded.openings().toSet())
+        assertEquals(
+            listOf("OPENING_SILL_UNSET", "OPENING_UNSET_CONFLICT"),
+            BimDocumentValidator.validate(loaded).map { it.code }
+        )
+        assertEquals(Bim3DerivationQuality.DEGRADED, Bim3WallKernel.derive(loaded).quality)
+        rejected("OPENING_UNSET_CONFLICT") {
+            BimCommandProcessor.execute(
+                loaded, BimCommand.PutOpening(opening("third", BimSillHeight.Defined(100.0)).copy(heightMm = 200.0))
             )
         }
+        rejected("OPENING_UNSET_CONFLICT") {
+            BimCommandProcessor.execute(loaded, BimCommand.PutOpening(both[1].copy(widthMm = 500.0)))
+        }
+        // Un cambio ajeno al conflicto y su resolución explícita siguen permitidos.
+        val wall = loaded.walls().single()
+        BimCommandProcessor.execute(loaded, BimCommand.PutWall(wall.copy(thicknessMm = 150.0)))
+        BimCommandProcessor.execute(loaded, BimCommand.RemoveOpening(BimOpeningId("legacy")))
+    }
+
+    @Test
+    fun `O-008 solape longitudinal parcial con intervalos verticales disjuntos`() {
+        val result = testDocument(
+            listOf(TestWall(0.0, 0.0, 4_000.0, 0.0)),
+            listOf(TestOpening(0, 500.0, 500.0, 0.0, 1_000.0), TestOpening(0, 800.0, 500.0, 1_200.0, 400.0))
+        ).solids()
+
+        assertValid(result)
+        assertEquals(six((4_000L * 2_800 - 500 * 1_000 - 500 * 400) * 100), result.sixVolume())
+    }
+
+    @Test
+    fun `O-006 el encaje usa el decimal de origen cuando existe`() {
+        val source = testDocument(listOf(TestWall(0.0, 0.0, 4_000.0, 0.0, height = 2_300.0, id = "host")))
+        val opening = BimOpening(
+            BimOpeningId("o"), BimWallId("host"), BimOpeningType.WINDOW,
+            500.0, 500.0, BimSillHeight.Defined(0.0), 2_300.0
+        )
+        fun source(id: String, parameter: String, decimal: String) = BimCommand.PutParameterProvenance(
+            BimParameterProvenance(id, parameter, BimNumericOrigin.MANUAL, decimal)
+        )
+        // Ambos literales redondean a 2300.0; solo el decimal de origen distingue el exceso.
+        rejected("OPENING_TOP_OUTSIDE_HOST") {
+            BimCommandProcessor.execute(
+                source,
+                BimCommand.Batch(listOf(
+                    BimCommand.PutOpening(opening),
+                    source("host", BimNumericParameterIds.WALL_HEIGHT, "2300.0000000000000000001"),
+                    source("o", BimNumericParameterIds.OPENING_HEIGHT, "2300.000000000000000005")
+                ))
+            )
+        }
+    }
+
+    @Test
+    fun `W-012 altura de muro no finita con huecos se rechaza con diagnostico`() {
+        for (height in listOf(Double.NaN, Double.POSITIVE_INFINITY)) {
+            rejected("WALL_HEIGHT_INVALID") {
+                testDocument(
+                    listOf(TestWall(0.0, 0.0, 4_000.0, 0.0, height = height)),
+                    listOf(TestOpening(0, 500.0, 500.0, 0.0, 1_000.0))
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `T-012 si tampoco deriva cada perfil el grupo queda INVALID sin fallback`() {
+        val failing = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
+            override fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> =
+                throw Bim3OverlayFailure("synthetic profile failure")
+        }
+        val planar = Bim3WallKernel.derive(testDocument(listOf(TestWall(0.0, 0.0, 1_000.0, 0.0))), failing)
+        val solids = Bim3WallSolidKernel.derive(planar)
+
+        assertEquals(Bim3DerivationQuality.INVALID, planar.quality)
+        assertTrue(planar.diagnosticPrisms.isEmpty() && planar.bands.all { it.cells.isEmpty() })
+        assertEquals(Bim3DerivationQuality.INVALID, solids.quality)
+        assertTrue(solids.bodies.isEmpty())
     }
 
     @Test
@@ -314,6 +396,8 @@ class Bim3AcceptanceMatrixTest {
 
         assertValid(result)
         assertTrue(result.bodies.single().faces.any { it.kind == Bim3SolidFaceKind.VERTICAL_INNER })
-        assertEquals(six((4_100L * 4_100 - 3_900L * 3_900) * 2_800), result.sixVolume())
+        // Extremos perpendiculares, sin ingletes (contrato): cada esquina deja
+        // sin material un cuadrado exterior de 50 x 50 mm.
+        assertEquals(six((4 * 400_000L - 4 * 2_500L) * 2_800), result.sixVolume())
     }
 }

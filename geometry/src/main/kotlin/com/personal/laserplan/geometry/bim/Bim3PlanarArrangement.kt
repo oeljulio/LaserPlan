@@ -75,6 +75,7 @@ internal data class Bim3PlanarPolygon(
 
 /** Caja alineada en Double; filtro conservador previo a los predicados exactos. */
 internal class Box(val minX: Double, val minY: Double, val maxX: Double, val maxY: Double) {
+    /** Las cajas cerradas se tocan; un falso descarta cualquier intersección exacta. */
     fun touches(other: Box): Boolean =
         minX <= other.maxX && other.minX <= maxX && minY <= other.maxY && other.minY <= maxY
 
@@ -199,6 +200,7 @@ internal class Bim3PlanarArrangement(source: List<Bim3SourceSegment>) {
         faceByDirectedEdge = owner
     }
 
+    /** Posición exacta del vértice del arreglo. */
     fun exactPoint(vertex: Int): Bim3ExactPoint = exact[vertex]
 
     /**
@@ -212,6 +214,7 @@ internal class Bim3PlanarArrangement(source: List<Bim3SourceSegment>) {
             .toDouble()
     }
 
+    /** Dos veces el área orientada exacta (mm²) de los bucles; los huecos restan. */
     fun doubleArea(loops: List<List<Int>>): Bim3ExactGeometry.Rational =
         loops.fold(Bim3ExactGeometry.Rational.ZERO) { sum, loop ->
             sum + Bim3ExactGeometry.doubleArea(loop.map { exact[it] })

@@ -11,9 +11,11 @@ import java.util.Collections
 @JvmInline
 value class Bim3VertexId(val value: String)
 
+/** Identidad derivada de una arista, ligada a [Bim3TopologyScope]. */
 @JvmInline
 value class Bim3EdgeId(val value: String)
 
+/** Identidad derivada de una cara, ligada a [Bim3TopologyScope]. */
 @JvmInline
 value class Bim3FaceId(val value: String)
 
@@ -44,6 +46,7 @@ private fun topologyKey(kind: String, vararg parts: String): String = buildStrin
 sealed interface Bim3VertexProvenance {
     val stableKey: String
 
+    /** Vértice originado en un nodo BIM, por lado de perfil y frontera Z. */
     data class SourceNode(
         val nodeId: String,
         val zBoundaryKey: String,
@@ -52,6 +55,7 @@ sealed interface Bim3VertexProvenance {
         override val stableKey = topologyKey("node", nodeId, zBoundaryKey, profileSideKey)
     }
 
+    /** Intersección de dos features en orden canónico en una frontera Z. */
     data class SourceFeatureIntersection(
         val firstFeatureKey: String,
         val secondFeatureKey: String,
@@ -96,6 +100,7 @@ sealed interface Bim3VertexProvenance {
             "PlanarJunction(featureKeys=$featureKeys, zBoundaryKey=$zBoundaryKey)"
     }
 
+    /** Vértice de una sola feature en una frontera Z. */
     data class BandBoundary(
         val featureKey: String,
         val zBoundaryKey: String
@@ -103,6 +108,7 @@ sealed interface Bim3VertexProvenance {
         override val stableKey = topologyKey("band", featureKey, zBoundaryKey)
     }
 
+    /** Vértice creado por una operación explícita identificada. */
     data class Operation(
         val operationId: String,
         val localOrdinal: Int
@@ -116,6 +122,7 @@ sealed interface Bim3VertexProvenance {
 sealed interface Bim3EdgeProvenance {
     val stableKey: String
 
+    /** Tramo de contorno de una feature fuente. */
     data class SourceBoundary(
         val featureKey: String,
         val boundaryKey: String,
@@ -125,6 +132,7 @@ sealed interface Bim3EdgeProvenance {
         override val stableKey = topologyKey("boundary", featureKey, boundaryKey, segmentOrdinal.toString())
     }
 
+    /** Hija ordinal de una arista subdividida explícitamente. */
     data class Subdivision(
         val parentEdgeId: Bim3EdgeId,
         val childOrdinal: Int
@@ -133,6 +141,7 @@ sealed interface Bim3EdgeProvenance {
         override val stableKey = topologyKey("subedge", parentEdgeId.value, childOrdinal.toString())
     }
 
+    /** Arista del arreglo, por features, frontera Z y par canónico de vértices. */
     class DerivedBoundary(
         featureKeys: List<String>,
         val boundaryKey: String,
@@ -164,6 +173,7 @@ sealed interface Bim3EdgeProvenance {
                 firstVertexId.hashCode()) * 31 + secondVertexId.hashCode())
     }
 
+    /** Arista creada por una operación explícita identificada. */
     data class Operation(
         val operationId: String,
         val localOrdinal: Int
@@ -173,12 +183,14 @@ sealed interface Bim3EdgeProvenance {
     }
 }
 
+/** Vértice registrado: identidad, posición y procedencia. */
 data class Bim3VertexRecord(
     val id: Bim3VertexId,
     val point: Bim3Point3,
     val provenance: Bim3VertexProvenance
 )
 
+/** Arista registrada entre dos vértices distintos. */
 data class Bim3EdgeRecord(
     val id: Bim3EdgeId,
     val startVertexId: Bim3VertexId,
@@ -194,10 +206,12 @@ data class Bim3OrientedEdgeUse(
     val forward: Boolean
 )
 
+/** Bucle cerrado de al menos tres usos orientados. */
 data class Bim3TopologicalLoop(val uses: List<Bim3OrientedEdgeUse>) {
     init { require(uses.size >= 3) }
 }
 
+/** Cara registrada: bucle exterior y anillos interiores. */
 data class Bim3TopologicalFace(
     val id: Bim3FaceId,
     val kind: Bim3SolidFaceKind,
@@ -217,6 +231,7 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
     private val edges = LinkedHashMap<Bim3EdgeId, Bim3EdgeRecord>()
     private val faces = LinkedHashMap<Bim3FaceId, Bim3TopologicalFace>()
 
+    /** Registra o reutiliza un vértice por procedencia; rechaza reutilizarla con otra posición. */
     fun registerVertex(
         provenance: Bim3VertexProvenance,
         point: Bim3Point3
@@ -231,6 +246,7 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
         return candidate
     }
 
+    /** Registra o reutiliza una arista entre vértices ya registrados. */
     fun registerEdge(
         provenance: Bim3EdgeProvenance,
         startVertexId: Bim3VertexId,
@@ -410,10 +426,15 @@ class Bim3TopologyRegistry(val scope: Bim3TopologyScope) {
         return vertices.values.any { !positions.add(it.point.exactXY to canonical(it.point.zMm)) }
     }
 
+    /** Vértice por identidad, o null. */
     fun vertex(id: Bim3VertexId): Bim3VertexRecord? = vertices[id]
+    /** Arista por identidad, o null. */
     fun edge(id: Bim3EdgeId): Bim3EdgeRecord? = edges[id]
+    /** Copia de las caras en orden de registro. */
     fun faces(): List<Bim3TopologicalFace> = faces.values.toList()
+    /** Copia de los vértices en orden de registro. */
     fun vertices(): List<Bim3VertexRecord> = vertices.values.toList()
+    /** Copia de las aristas en orden de registro. */
     fun edges(): List<Bim3EdgeRecord> = edges.values.toList()
 
     private fun isClosedLoop(

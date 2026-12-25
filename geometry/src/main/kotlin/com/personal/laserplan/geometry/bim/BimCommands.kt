@@ -227,6 +227,17 @@ object BimCommandProcessor {
         val diagnostics = BimDocumentValidator.validate(candidate)
         val errors = diagnostics.filter { it.severity == BimDiagnosticSeverity.ERROR }
         if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.code + ": " + it.message })
+        // Contrato BIM-3 §5: un conflicto UNSET heredado se conserva al cargar,
+        // pero ningún comando puede crear ni modificar un hueco que participe en él.
+        val newConflicts = diagnostics.filter { diagnostic ->
+            diagnostic.code == "OPENING_UNSET_CONFLICT" && diagnostic.elementIds.take(2).any {
+                val id = BimOpeningId(it)
+                candidate.openingStore[id] != document.openingStore[id]
+            }
+        }
+        if (newConflicts.isNotEmpty()) {
+            throw BimModelException(newConflicts.joinToString("; ") { it.code + ": " + it.message })
+        }
 
         val forward = freezeCommand(command)
         val inverseOrdered = inverses.asReversed().map(::freezeCommand)

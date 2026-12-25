@@ -20,8 +20,10 @@ data class Bim3Point3(
     init { require(xMm.isFinite() && yMm.isFinite() && zMm.isFinite()) }
 }
 
+/** Signo del volumen de una frontera cerrada. */
 enum class Bim3VolumeOrientation { NOT_CHECKED, OUTWARD, INWARD, DEGENERATE }
 
+/** Rol de una cara respecto a las bandas y al material. */
 enum class Bim3SolidFaceKind {
     BOTTOM_CAP,
     TOP_CAP,
@@ -106,6 +108,7 @@ data class Bim3WallSolidKernelResult(
  * completa antes de publicarse: un fallo no deja un cuerpo parcial.
  */
 object Bim3WallSolidKernel {
+    /** Construye y verifica un cuerpo por componente; los grupos no VALID no reciben geometría. */
     fun derive(source: Bim3WallKernelResult): Bim3WallSolidKernelResult {
         val diagnostics = ArrayList<Bim3KernelDiagnostic>()
         val bodies = ArrayList<Bim3WallSolidBody>()

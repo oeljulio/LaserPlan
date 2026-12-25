@@ -68,8 +68,10 @@ data class Bim3KernelDiagnostic(
     val message: String
 )
 
+/** Calidad de una derivación, de mejor a peor. DEGRADED e INVALID nunca alimentan cantidades. */
 enum class Bim3DerivationQuality { VALID, DEGRADED, INVALID }
 
+/** Calidad y códigos de diagnóstico de un grupo topológico. */
 data class Bim3WallGroupQuality(
     val topologyGroupId: String,
     val quality: Bim3DerivationQuality,
@@ -107,6 +109,7 @@ data class Bim3WallKernelResult(
 object Bim3WallKernel {
     const val ALGORITHM_VERSION: Int = 1
 
+    /** Deriva bandas, celdas y componentes sin mutar el documento; determinista por IDs. */
     fun derive(document: BimDocument): Bim3WallKernelResult =
         derive(document, BimPlanarOverlayAdapter)
 
