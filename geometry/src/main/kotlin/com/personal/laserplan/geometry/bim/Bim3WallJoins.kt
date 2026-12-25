@@ -107,20 +107,30 @@ internal object Bim3WallJoins {
         arms.groupBy { it.nodeId }.values.forEach { incident ->
             if (incident.size < 3) return@forEach
             val cuts = cuts(incident) ?: return@forEach
-            outerCorner(incident, polygons)
-            cuts.forEach { cut ->
-                val id = cut.arm.wall.wallId
-                polygons[id] = clip(polygons.getValue(id), cut, if (cut.arm.atStart) 3 else 1)
+            fun cut(source: Map<BimWallId, List<Corner>>): Map<BimWallId, List<Corner>> {
+                val result = incident.associate { it.wall.wallId to source.getValue(it.wall.wallId) }
+                    .toMutableMap()
+                cuts.forEach {
+                    val id = it.arm.wall.wallId
+                    result[id] = clip(result.getValue(id), it, if (it.arm.atStart) 3 else 1)
+                }
+                return result
             }
+            // La prolongación exterior solo vale si, tras los cortes, todo sigue convexo.
+            val closed = cut(outerCorner(incident, polygons))
+            polygons.putAll(if (closed.values.all(::convex)) closed else cut(polygons))
         }
     }
 
     /**
      * Cierra la esquina exterior cuando entre dos muros contiguos quedan más de
-     * 185 grados: ambos se prolongan hasta el corte de sus caras exteriores.
-     * No hace nada si el corte se aleja demasiado o la huella dejaría de ser convexa.
+     * 185 grados: ambos se prolongan hasta el corte de sus caras exteriores,
+     * salvo que este se aleje demasiado. Devuelve las huellas del nodo.
      */
-    private fun outerCorner(incident: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+    private fun outerCorner(
+        incident: List<Arm>, source: Map<BimWallId, List<Corner>>
+    ): Map<BimWallId, List<Corner>> {
+        val polygons = incident.associate { it.wall.wallId to source.getValue(it.wall.wallId) }.toMutableMap()
         val ring = incident.sortedBy { atan2(it.uy, it.ux) }
         for (i in ring.indices) {
             val a = ring[i]
@@ -134,12 +144,12 @@ internal object Bim3WallJoins {
             val point = corner.rounded()
             val limit = MITER_LIMIT * maxOf(a.wall.thicknessMm, b.wall.thicknessMm)
             if (point.distanceTo(a.node) > limit || !a.admits(point) || !b.admits(point)) continue
-            val first = extend(polygons.getValue(a.wall.wallId), a, a.left, corner, after = true)
-            val second = extend(polygons.getValue(b.wall.wallId), b, b.right, corner, after = false)
-            if (!convex(first) || !convex(second)) continue
-            polygons[a.wall.wallId] = first
-            polygons[b.wall.wallId] = second
+            polygons[a.wall.wallId] =
+                extend(polygons.getValue(a.wall.wallId), a, a.left, corner, after = true)
+            polygons[b.wall.wallId] =
+                extend(polygons.getValue(b.wall.wallId), b, b.right, corner, after = false)
         }
+        return polygons
     }
 
     /** Lleva la esquina [index] hasta [corner] y declara el nodo en el testero. */
