@@ -44,16 +44,18 @@ class BimEditorConnectionTest {
         return BimEditorViewModel(directory)
     }
 
-    private fun wall(document: BimDocument, id: String, from: BimPoint2, to: BimPoint2, base: Double = 0.0) =
-        document.levels().single().id.let { level ->
-            listOf(
-                BimCommand.PutNode(BimNode(BimNodeId("$id-a"), level, from)),
-                BimCommand.PutNode(BimNode(BimNodeId("$id-b"), level, to)),
-                BimCommand.PutWall(
-                    BimWall(BimWallId(id), BimNodeId("$id-a"), BimNodeId("$id-b"), level, base, 100.0, 1_000.0)
-                )
+    private fun wall(
+        document: BimDocument, id: String, from: BimPoint2, to: BimPoint2,
+        base: Double = 0.0, thickness: Double = 100.0, height: Double = 1_000.0
+    ) = document.levels().single().id.let { level ->
+        listOf(
+            BimCommand.PutNode(BimNode(BimNodeId("$id-a"), level, from)),
+            BimCommand.PutNode(BimNode(BimNodeId("$id-b"), level, to)),
+            BimCommand.PutWall(
+                BimWall(BimWallId(id), BimNodeId("$id-a"), BimNodeId("$id-b"), level, base, thickness, height)
             )
-        }
+        )
+    }
 
     private fun hostEditor() = editor { wall(it, "host", BimPoint2(0.0, 0.0), BimPoint2(4_000.0, 0.0)) }
 
@@ -144,6 +146,46 @@ class BimEditorConnectionTest {
         val node = after.wall(viewModel.state.selectedWallId!!)!!.endNodeId
         assertEquals(BimPoint2(2_000.0, 0.0), after.node(node)!!.position)
         assertEquals(5, after.walls().count { it.startNodeId == node || it.endNodeId == node })
+    }
+
+    @Test
+    fun multiHostIntersectionRejectsPartialSelectionAtomically() {
+        val viewModel = editor {
+            wall(it, "horizontal", BimPoint2(-2_000.0, 0.0), BimPoint2(2_000.0, 0.0), height = 500.0) +
+                wall(it, "vertical", BimPoint2(0.0, -2_000.0), BimPoint2(0.0, 2_000.0), base = 500.0, height = 500.0) +
+                wall(it, "diagonal", BimPoint2(-2_000.0, 2_000.0), BimPoint2(2_000.0, -2_000.0), base = 1_000.0, height = 500.0)
+        }
+        val before = viewModel.state.document
+
+        fun chooseCandidateAndDraw(): BimConnectionCandidate.WallAxisIntersection {
+            viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(0.0, 0.0))
+            return ((viewModel.state.pendingConnection!!.end as BimWallEnd.Connected)
+                .candidate as BimConnectionCandidate.WallAxisIntersection)
+        }
+
+        val candidate = chooseCandidateAndDraw()
+        assertEquals(3, candidate.hostWallIds.size)
+        candidate.hostWallIds.take(2).forEach {
+            viewModel.toggleHostWall(atStart = false, wallId = it)
+        }
+        viewModel.confirmConnection()
+
+        assertSame(before, viewModel.state.document)
+        assertTrue(viewModel.state.message, "todos los muros" in viewModel.state.message)
+
+        val retry = chooseCandidateAndDraw()
+        retry.hostWallIds.forEach {
+            viewModel.toggleHostWall(atStart = false, wallId = it)
+        }
+        viewModel.confirmConnection()
+
+        val after = viewModel.state.document
+        assertEquals(before.revision + 1, after.revision)
+        assertEquals(7, after.walls().size)
+        val sharedNode = after.wall(viewModel.state.selectedWallId!!)!!.endNodeId
+        assertEquals(7, after.walls().count {
+            it.startNodeId == sharedNode || it.endNodeId == sharedNode
+        })
     }
 
     @Test
