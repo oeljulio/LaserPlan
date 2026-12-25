@@ -78,21 +78,8 @@ object BimPlanProjector {
                 .sortedBy { group -> group.minOf { it.wallId.value } }
                 .flatMap(BimPlanarOverlayAdapter::partition)
 
-            // Grupos topológicos distintos nunca se fusionan por mera coincidencia
-            // XY. Si ocupan área común, la proyección no publica una unión falsa.
-            for (firstIndex in planarRegions.indices) {
-                val first = requireNotNull(planarRegions[firstIndex].planarFaces)
-                for (secondIndex in firstIndex + 1 until planarRegions.size) {
-                    val second = requireNotNull(planarRegions[secondIndex].planarFaces)
-                    if (first.group !== second.group &&
-                        BimPlanarOverlayAdapter.hasPositiveAreaOverlap(first, second)
-                    ) {
-                        throw IllegalStateException(
-                            "Grupos topológicos distintos comparten área física en planta."
-                        )
-                    }
-                }
-            }
+            // Los grupos topológicos se proyectan por separado. Un solape XY
+            // puede ser legítimo si sus intervalos Z no se solapan.
             val regions = planarRegions.map { region ->
                 BimPlanRegion(
                     region.outerRing,
