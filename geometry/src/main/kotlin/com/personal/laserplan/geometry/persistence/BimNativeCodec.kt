@@ -12,6 +12,10 @@ import com.personal.laserplan.geometry.bim.BimWallId
 import com.personal.laserplan.geometry.bim.BimWallType
 import com.personal.laserplan.geometry.bim.BimWallTypeId
 import com.personal.laserplan.geometry.bim.BimWallFunction
+import com.personal.laserplan.geometry.bim.BimWallLayer
+import com.personal.laserplan.geometry.bim.BimLayerFunction
+import com.personal.laserplan.geometry.bim.BimMaterial
+import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningId
 import com.personal.laserplan.geometry.bim.BimOpeningType
@@ -42,7 +46,7 @@ class BimNativeFormatException(message: String, cause: Throwable? = null) : Ille
 /**
  * Codec determinista del formato nativo laserplan-bim, con lectura compatible v1.
  * Escribe v2; usa v3 si el documento necesita identidad de muro entero y v4 si
- * tiene tipos de muro.
+ * tiene tipos de muro; v5 si tiene materiales, capas o muros volteados.
  *
  * Persiste entidades, parámetros, relaciones e identidades. Nunca serializa
  * escenas, huellas, sólidos, mallas ni otras geometrías derivadas.
@@ -55,10 +59,13 @@ object BimNativeCodec {
     const val RUNS_SCHEMA_VERSION = 3
     /** Versión necesaria solo cuando el documento tiene tipos de muro. */
     const val TYPES_SCHEMA_VERSION = 4
+    /** Versión necesaria solo con materiales, capas o muros volteados. */
+    const val LAYERS_SCHEMA_VERSION = 5
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val typed = document.wallTypes().isNotEmpty()
+        val layered = document.materials().isNotEmpty() || document.walls().any { it.flipped }
+        val typed = layered || document.wallTypes().isNotEmpty()
         val runs = typed || document.walls().any { it.runId != it.id.value } ||
             document.nodes().any { it.throughRunId != null }
         val payload = linkedMapOf<String, Any?>(
@@ -93,6 +100,7 @@ object BimNativeCodec {
                 ).apply {
                     if (runs) put("runId", it.runId)
                     if (typed) put("typeId", it.typeId?.value)
+                    if (layered) put("flipped", it.flipped)
                 }
             },
             "openings" to document.openings().sortedBy { it.id.value }.map {
@@ -181,12 +189,22 @@ object BimNativeCodec {
             linkedMapOf<String, Any?>(
                 "id" to it.id.value, "name" to it.name,
                 "function" to it.function.name, "thicknessMm" to it.thicknessMm
-            )
+            ).apply {
+                if (layered) put("layers", it.layers.map { layer ->
+                    linkedMapOf<String, Any?>(
+                        "materialId" to layer.materialId.value, "thicknessMm" to layer.thicknessMm,
+                        "function" to layer.function.name
+                    )
+                })
+            }
+        }
+        if (layered) payload["materials"] = document.materials().map {
+            linkedMapOf<String, Any?>("id" to it.id.value, "name" to it.name, "color" to it.color)
         }
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -232,7 +250,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..TYPES_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..LAYERS_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -250,7 +268,8 @@ object BimNativeCodec {
             val expectedPayloadKeys = setOf("documentId", "name", "revision", "levels", "nodes", "walls",
                 "openings", "spaces", "documentation", "drafting") +
                 (if (version >= 2L) setOf("parameterProvenance") else emptySet()) +
-                if (version >= TYPES_SCHEMA_VERSION) setOf("wallTypes") else emptySet()
+                (if (version >= TYPES_SCHEMA_VERSION) setOf("wallTypes") else emptySet()) +
+                if (version >= LAYERS_SCHEMA_VERSION) setOf("materials") else emptySet()
             exactKeys(payload, expectedPayloadKeys, "payload")
             val id = BimDocumentId(string(payload, "documentId", "payload"))
             val name = string(payload, "name", "payload")
@@ -286,7 +305,8 @@ object BimNativeCodec {
                 val runKeys = if (version >= RUNS_SCHEMA_VERSION) setOf("runId") else emptySet()
                 val typeKeys = if (version >= TYPES_SCHEMA_VERSION) setOf("typeId") else emptySet()
                 exactKeys(item, setOf("id", "startNodeId", "endNodeId", "levelId",
-                    "baseOffsetMm", "thicknessMm", "heightMm") + runKeys + typeKeys, path)
+                    "baseOffsetMm", "thicknessMm", "heightMm") + runKeys + typeKeys +
+                    if (version >= LAYERS_SCHEMA_VERSION) setOf("flipped") else emptySet(), path)
                 BimWall(
                     BimWallId(string(item, "id", path)),
                     BimNodeId(string(item, "startNodeId", path)),
@@ -296,7 +316,9 @@ object BimNativeCodec {
                     number(item, "thicknessMm", path),
                     number(item, "heightMm", path),
                     if (version >= RUNS_SCHEMA_VERSION) string(item, "runId", path) else string(item, "id", path),
-                    nullableString(item["typeId"], path + ".typeId")?.let(::BimWallTypeId)
+                    nullableString(item["typeId"], path + ".typeId")?.let(::BimWallTypeId),
+                    version >= LAYERS_SCHEMA_VERSION && (item["flipped"] as? Boolean
+                        ?: throw BimNativeFormatException(path + ".flipped debe ser verdadero o falso."))
                 )
             }
             val openings = array(payload, "openings", "payload").mapIndexed { index, raw ->
@@ -434,17 +456,43 @@ object BimNativeCodec {
                 array(payload, "wallTypes", "payload").mapIndexed { index, raw ->
                     val path = "payload.wallTypes[" + index + "]"
                     val item = objectValue(raw, path)
-                    exactKeys(item, setOf("id", "name", "function", "thicknessMm"), path)
+                    exactKeys(item, setOf("id", "name", "function", "thicknessMm") +
+                        if (version >= LAYERS_SCHEMA_VERSION) setOf("layers") else emptySet(), path)
+                    val layers = if (version >= LAYERS_SCHEMA_VERSION) {
+                        array(item, "layers", path).mapIndexed { layerIndex, layerRaw ->
+                            val layerPath = path + ".layers[" + layerIndex + "]"
+                            val layer = objectValue(layerRaw, layerPath)
+                            exactKeys(layer, setOf("materialId", "thicknessMm", "function"), layerPath)
+                            BimWallLayer(
+                                BimMaterialId(string(layer, "materialId", layerPath)),
+                                number(layer, "thicknessMm", layerPath),
+                                enumValue(string(layer, "function", layerPath), BimLayerFunction.values(),
+                                    layerPath + ".function")
+                            )
+                        }
+                    } else emptyList()
                     BimWallType(
                         BimWallTypeId(string(item, "id", path)),
                         string(item, "name", path),
                         enumValue(string(item, "function", path), BimWallFunction.values(), path + ".function"),
-                        number(item, "thicknessMm", path)
+                        number(item, "thicknessMm", path),
+                        layers
+                    )
+                }
+            } else emptyList()
+            val materials = if (version >= LAYERS_SCHEMA_VERSION) {
+                array(payload, "materials", "payload").mapIndexed { index, raw ->
+                    val path = "payload.materials[" + index + "]"
+                    val item = objectValue(raw, path)
+                    exactKeys(item, setOf("id", "name", "color"), path)
+                    BimMaterial(
+                        BimMaterialId(string(item, "id", path)), string(item, "name", path),
+                        string(item, "color", path)
                     )
                 }
             } else emptyList()
             return BimDocument.restore(id, name, revision, levels, nodes, walls, openings,
-                spaces, documentation, drafting, provenance, wallTypes)
+                spaces, documentation, drafting, provenance, wallTypes, materials)
         } catch (error: BimNativeFormatException) {
             throw error
         } catch (error: BimModelException) {

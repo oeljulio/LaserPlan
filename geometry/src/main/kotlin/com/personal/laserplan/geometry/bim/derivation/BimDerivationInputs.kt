@@ -30,7 +30,8 @@ enum class BimElementType(val code: String) {
     SPACE("space"),
     DOCUMENTATION("documentation"),
     DRAFTING("drafting"),
-    WALL_TYPE("wall-type")
+    WALL_TYPE("wall-type"),
+    MATERIAL("material")
 }
 
 /**

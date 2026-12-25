@@ -43,6 +43,9 @@ import com.personal.laserplan.geometry.bim.BimWallType
 import com.personal.laserplan.geometry.bim.BimWallTypeId
 import com.personal.laserplan.geometry.bim.BimWallTypeCommands
 import com.personal.laserplan.geometry.bim.BimWallFunction
+import com.personal.laserplan.geometry.bim.BimWallCatalog
+import com.personal.laserplan.geometry.bim.BimWallLayer
+import com.personal.laserplan.geometry.bim.layersThicknessMm
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
@@ -524,14 +527,32 @@ class BimEditorViewModel(
     /** Copia independiente de un tipo, que pasa a ser el usado. */
     fun duplicateWallType(typeId: BimWallTypeId) {
         val source = state.document.wallType(typeId) ?: return
-        createWallType(source.name, source.function, source.thicknessMm)
+        createWallType(source.name, source.function, source.thicknessMm, source.layers)
     }
 
-    private fun createWallType(baseName: String, function: BimWallFunction, thicknessMm: Double) {
+    /** Crea un tipo a partir de una solución predefinida. */
+    fun newWallTypeFromTemplate(template: BimWallCatalog.Template) {
+        createWallType(
+            template.name, template.function, layersThicknessMm(template.layers), template.layers
+        )
+    }
+
+    /** Cambia de lado la cara exterior del muro seleccionado. */
+    fun flipSelectedWall() {
+        val selected = state.selectedWallId ?: return
+        runSelectedWallEdit("Muro volteado.") { BimWallTypeCommands.flip(state.document, selected) }
+    }
+
+    private fun createWallType(
+        baseName: String,
+        function: BimWallFunction,
+        thicknessMm: Double,
+        layers: List<BimWallLayer> = emptyList()
+    ) {
         if (state.storageError != null || state.migrationRequired) return
         val type = BimWallType(
             BimWallTypeId.generate(), BimWallTypeCommands.freeName(state.document, baseName),
-            function, thicknessMm
+            function, thicknessMm, layers
         )
         val selected = state.selectedWallId?.takeIf { state.activeTool == BimEditorTool.SELECT }
         val message = "Tipo «" + type.name + "» creado."
@@ -540,7 +561,7 @@ class BimEditorViewModel(
                 BimWallTypeCommands.assign(state.document, selected, type.id, type)
             }
         } else {
-            runWallCommand(BimCommand.PutWallType(type), message)
+            runWallCommand(BimWallTypeCommands.create(state.document, type), message)
             state = state.copy(wallTypeId = type.id)
             savePreferences()
         }

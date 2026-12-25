@@ -19,9 +19,26 @@ object BimWallTypeCommands {
         if (document.wallType(type.id) == null) throw BimModelException("El tipo de muro ya no existe.")
         val changed = document.walls().filter { it.typeId == type.id && it.thicknessMm != type.thicknessMm }
         return BimCommand.Batch(
-            listOf(BimCommand.PutWallType(type)) + retype(document, changed, type.id, type.thicknessMm)
+            missingMaterials(document, type) + BimCommand.PutWallType(type) +
+                retype(document, changed, type.id, type.thicknessMm)
         )
     }
+
+    /** Crea un tipo junto con los materiales del catálogo que aún no estén en el plano. */
+    fun create(document: BimDocument, type: BimWallType): BimCommand =
+        BimCommand.Batch(missingMaterials(document, type) + BimCommand.PutWallType(type))
+
+    private fun missingMaterials(document: BimDocument, type: BimWallType): List<BimCommand> =
+        type.layers.map { it.materialId }.distinct().filter { document.material(it) == null }
+            .mapNotNull { BimWallCatalog.material(it) }.map { BimCommand.PutMaterial(it) }
+
+    /** Cambia de lado la cara exterior de todo el muro entero. */
+    fun flip(document: BimDocument, wallId: BimWallId): BimCommand = BimCommand.Batch(
+        BimWallRuns.of(document, wallId).wallIds.map {
+            val wall = document.wall(it)!!
+            BimCommand.PutWall(wall.copy(flipped = !wall.flipped))
+        }
+    )
 
     /**
      * Asigna [typeId] al muro entero de [wallId]. Con nulo pasa a genérico y
@@ -39,7 +56,7 @@ object BimWallTypeCommands {
                 ?: throw BimModelException("El tipo de muro ya no existe.")
         }
         return BimCommand.Batch(
-            listOfNotNull(newType?.let { BimCommand.PutWallType(it) }) +
+            (newType?.let { missingMaterials(document, it) + BimCommand.PutWallType(it) } ?: emptyList()) +
                 retype(document, walls, typeId, type?.thicknessMm)
         )
     }
