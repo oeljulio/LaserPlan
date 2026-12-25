@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 4
+    const val VERSION = 5
     const val ALGORITHM_VERSION = 1
     const val JTS_VERSION = "1.20.0"
 
@@ -1125,6 +1125,11 @@ internal object Bim3AcceptanceCases {
         "T-020" to (CONNECTION_TEST to "crossingWithoutAcceptingACandidateConnectsNothing"),
         "T-021" to (CONNECTION_TEST to "cancellingThePreviewLeavesNoTrace"),
         "T-022" to (CONNECTION_TEST to "connectingThroughAnOpeningIsRejectedAtomically"),
-        "T-027" to (CONNECTION_TEST to "coincidentNodesAreNotJoinedWithoutAnExplicitChoice")
+        "T-027" to (CONNECTION_TEST to "coincidentNodesAreNotJoinedWithoutAnExplicitChoice"),
+        "T-034" to (
+            "geometry/src/test/kotlin/com/personal/laserplan/geometry/bim/BimPlanProjectorTest.kt" to
+                "trifurcationYUsesExactPlanarGroupFromKernel"
+            ),
+        "T-035" to (CONNECTION_TEST to "multiHostIntersectionRejectsPartialSelectionAtomically")
     )
 }
