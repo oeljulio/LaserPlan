@@ -248,6 +248,21 @@ class BimPlanProjectorTest {
     }
 
     @Test
+    fun esquinaEnLCierraLaMuescaExterior() {
+        val axes = listOf(
+            Axis(0.0, 0.0, 2_000.0, 0.0, 150.0),
+            Axis(0.0, 0.0, 0.0, 2_000.0, 150.0)
+        )
+
+        val projection = successfulProjection(documentForAxes(axes))
+
+        // Unión limpia: espesor por la suma de las longitudes de eje.
+        assertEquals(600_000.0, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+        val points = projection.wallRegions.flatMap { it.outerRing }
+        assertTrue(points.any { it.xMm == -75.0 && it.yMm == -75.0 })
+    }
+
+    @Test
     fun openingIsProjectedAsAHostRelativeMark() {
         val source = crossDocument()
         val opening = BimOpening(

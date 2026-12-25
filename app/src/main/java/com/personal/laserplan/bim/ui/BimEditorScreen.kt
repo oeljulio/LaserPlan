@@ -53,6 +53,7 @@ import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.geometry.bim.BimPlanRegion
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingLine
 import com.personal.laserplan.geometry.bim.BimDraftingPoint
@@ -358,20 +359,24 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     }
                 }
 
-                projection?.wallRegions?.forEach { region ->
-                    val path = Path().apply {
-                        fillType = PathFillType.EvenOdd
-                        addModelRing(this, camera, region.outerRing, width, height)
-                        region.holes.forEach { addModelRing(this, camera, it, width, height) }
+                // Un único trazado por capa: pintar cada región por separado deja
+                // costuras de suavizado entre ellas. NonZero funde las regiones
+                // (exterior antihorario, huecos horarios) sin líneas internas.
+                projection?.wallRegions?.let { regions ->
+                    fun union(included: List<BimPlanRegion>) = Path().apply {
+                        fillType = PathFillType.NonZero
+                        included.forEach { region ->
+                            addModelRing(this, camera, region.outerRing, width, height)
+                            region.holes.forEach { addModelRing(this, camera, it, width, height) }
+                        }
                     }
-                    val selected = state.selectedWallId?.let { it in region.contributingWallIds } == true
-                    // Las regiones se dividen por procedencia de contribuyentes.
-                    // Trazar su perímetro al seleccionar dibujaba esas fronteras
-                    // internas como si fueran juntas constructivas.
-                    drawPath(
-                        path,
-                        if (selected) primaryColor.copy(alpha = 0.24f) else Color(0xFFB8C6D9)
-                    )
+                    drawPath(union(regions), Color(0xFFB8C6D9))
+                    state.selectedWallId?.let { selectedId ->
+                        drawPath(
+                            union(regions.filter { selectedId in it.contributingWallIds }),
+                            primaryColor.copy(alpha = 0.4f)
+                        )
+                    }
                 }
 
                 projection?.spaces?.forEach { space ->
