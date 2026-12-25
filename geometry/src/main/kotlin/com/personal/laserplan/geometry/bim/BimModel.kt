@@ -104,7 +104,13 @@ data class BimLevel(
 }
 
 /** Nodo XY perteneciente a un nivel; la identidad, no la igualdad numérica, define conectividad. */
-data class BimNode(val id: BimNodeId, val levelId: BimLevelId, val position: BimPoint2)
+data class BimNode(
+    val id: BimNodeId,
+    val levelId: BimLevelId,
+    val position: BimPoint2,
+    /** [BimWall.runId] del muro que el usuario eligió para mandar en este encuentro. */
+    val throughRunId: String? = null
+)
 
 /**
  * Muro vertical nativo. Su eje se define por dos nodos compartibles.
@@ -117,7 +123,9 @@ data class BimWall(
     val levelId: BimLevelId,
     val baseOffsetMm: Double,
     val thicknessMm: Double,
-    val heightMm: Double
+    val heightMm: Double,
+    /** Identidad del muro entero; los tramos de una división la comparten. */
+    val runId: String = id.value
 )
 
 /** Tipología semántica cerrada de huecos BIM v1. */

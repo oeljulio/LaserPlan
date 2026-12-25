@@ -18,6 +18,10 @@ import kotlin.math.hypot
  *   nodo al corte de sus caras. Si todos salen hacia un mismo lado, los dos
  *   extremos se prolongan en inglete por fuera para cerrar la esquina.
  *
+ * El usuario puede elegir el muro que manda en una esquina de dos (que entonces
+ * se une a tope) o en un cruce de dos muros continuos. Sin elección, en T y
+ * cruce manda el muro que ya era entero.
+ *
  * El nodo completo conserva los testeros perpendiculares si los muros no tienen
  * la misma extensión vertical, forman menos de 30 grados (o, con dos muros, más
  * de 175), el corte consume media longitud de un muro o recortaría la jamba de
@@ -42,6 +46,8 @@ internal object Bim3WallJoins {
         val footprint: Array<Bim3ExactPoint>
     ) {
         val nodeId = if (atStart) wall.startNodeId else wall.endNodeId
+        /** Este extremo pertenece al muro elegido para mandar en su nodo. */
+        val chosen = (if (atStart) wall.startThroughRunId else wall.endThroughRunId) == wall.runId
         val node = if (atStart) wall.start else wall.end
         val opposite = if (atStart) wall.end else wall.start
         val length = node.distanceTo(opposite)
@@ -75,6 +81,10 @@ internal object Bim3WallJoins {
             val cosine = (a.ux * b.ux + a.uy * b.uy) / (hypot(a.ux, a.uy) * hypot(b.ux, b.uy))
             // Fuera del rango las caras son casi paralelas o el pico es desmesurado.
             if (cosine !in MIN_COSINE..MAX_COSINE) return@forEach
+            if (a.chosen != b.chosen) {
+                butt(if (a.chosen) a else b, if (a.chosen) b else a)
+                return@forEach
+            }
             // La cara izquierda de un brazo se encuentra con la derecha del otro.
             val first = intersection(
                 a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]
@@ -93,6 +103,28 @@ internal object Bim3WallJoins {
             a.footprint[a.right] = second
             b.footprint[b.left] = second
         }
+    }
+
+    /** Unión a tope: [main] llega hasta la cara exterior de [other], que termina en la de [main]. */
+    private fun butt(main: Arm, other: Arm) {
+        val mainIsLeft = other.ux * main.uy - other.uy * main.ux > 0
+        val outer = if (mainIsLeft) other.right to other.rightFar else other.left to other.leftFar
+        val otherIsLeft = main.ux * other.uy - main.uy * other.ux > 0
+        val face = if (otherIsLeft) main.left to main.leftFar else main.right to main.rightFar
+        fun cross(arm: Arm, near: Int, far: Int, line: Arm, ends: Pair<Int, Int>) = intersection(
+            arm.footprint[near], arm.footprint[far], line.footprint[ends.first], line.footprint[ends.second]
+        )
+        val mainLeft = cross(main, main.left, main.leftFar, other, outer)
+        val mainRight = cross(main, main.right, main.rightFar, other, outer)
+        val otherLeft = cross(other, other.left, other.leftFar, main, face)
+        val otherRight = cross(other, other.right, other.rightFar, main, face)
+        if (!listOf(mainLeft, mainRight).all { main.admits(it.rounded()) } ||
+            !listOf(otherLeft, otherRight).all { other.admits(it.rounded()) }
+        ) return
+        main.footprint[main.left] = mainLeft
+        main.footprint[main.right] = mainRight
+        other.footprint[other.left] = otherLeft
+        other.footprint[other.right] = otherRight
     }
 
     /** Lado de una huella: vértice y anillo de la arista que empieza en él. */
@@ -184,7 +216,14 @@ internal object Bim3WallJoins {
             sorted.drop(i + 1).filter { b ->
                 a.wall.thicknessMm == b.wall.thicknessMm && cosine(a, b) <= STRAIGHT_COSINE
             }.map { a to it }
-        }.maxByOrNull { it.first.wall.thicknessMm }
+        }.maxWithOrNull(
+            // Manda el elegido; si no, el que ya era un muro entero; si no, el más grueso.
+            compareBy<Pair<Arm, Arm>>(
+                { it.first.chosen && it.second.chosen },
+                { it.first.wall.runId == it.second.wall.runId },
+                { it.first.wall.thicknessMm }
+            )
+        )
         val result = ArrayList<Cut>()
         val others = sorted.filter { it !== through?.first && it !== through?.second }
 

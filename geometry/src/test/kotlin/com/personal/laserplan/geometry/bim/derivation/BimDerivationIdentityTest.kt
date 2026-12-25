@@ -87,7 +87,7 @@ class BimDerivationIdentityTest {
             listOf("wall-kernel", "wall-solid"),
             id(document, kind = BimDerivationKind.WALL_SOLIDS).algorithmVersions.map { it.component }
         )
-        assertFalseSameInputs(base, base.copy(algorithmVersions = listOf(BimComponentVersion("wall-kernel", 3))))
+        assertFalseSameInputs(base, base.copy(algorithmVersions = listOf(BimComponentVersion("wall-kernel", 4))))
         assertFalseSameInputs(
             plan(document),
             id(document, BimDerivationKind.PLAN_PROJECTION, BimDerivationScope.Level(F.upper))

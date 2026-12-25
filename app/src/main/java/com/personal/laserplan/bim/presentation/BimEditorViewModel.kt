@@ -28,6 +28,7 @@ import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationUsability
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationValue
 import com.personal.laserplan.geometry.bim.BimWallEditorCommands
+import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimWallConnection
 import com.personal.laserplan.geometry.bim.BimWallEnd
 import com.personal.laserplan.geometry.bim.BimConnectionCandidate
@@ -455,17 +456,19 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                     state.document, selected, lengthMm, thicknessMm, heightMm
                 )
             )
-            thicknessSourceDecimal?.let { source ->
-                commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
-                    selected.value, BimNumericParameterIds.WALL_THICKNESS,
-                    BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
-                ))
-            }
-            heightSourceDecimal?.let { source ->
-                commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
-                    selected.value, BimNumericParameterIds.WALL_HEIGHT,
-                    BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
-                ))
+            BimWallRuns.of(state.document, selected).wallIds.forEach { segment ->
+                thicknessSourceDecimal?.let { source ->
+                    commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
+                        segment.value, BimNumericParameterIds.WALL_THICKNESS,
+                        BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
+                    ))
+                }
+                heightSourceDecimal?.let { source ->
+                    commands += BimCommand.PutParameterProvenance(BimParameterProvenance(
+                        segment.value, BimNumericParameterIds.WALL_HEIGHT,
+                        BimNumericOrigin.MANUAL, source.trim().replace(',', '.')
+                    ))
+                }
             }
             val command = BimCommand.Batch(commands)
             val result = session.dispatch(command, state.document.revision)
@@ -476,6 +479,35 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             )
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudieron aplicar las propiedades.")
+        }
+    }
+
+    /** Convierte en un solo muro los tramos alineados del nivel activo, a petición del usuario. */
+    fun mergeAlignedWalls() {
+        val command = BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) ?: return
+        runWallCommand(command, "Tramos alineados unidos en un solo muro.")
+    }
+
+    /** Alterna si el muro seleccionado manda en sus encuentros. */
+    fun toggleSelectedWallDominance() {
+        val selected = state.selectedWallId ?: return
+        try {
+            runWallCommand(
+                BimWallRuns.toggleDominanceCommand(state.document, selected),
+                "Encuentros del muro actualizados."
+            )
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo cambiar el encuentro.")
+        }
+    }
+
+    private fun runWallCommand(command: BimCommand, message: String) {
+        if (state.storageError != null || state.migrationRequired) return
+        try {
+            val result = session.dispatch(command, state.document.revision)
+            commitDocument(result.document, selectedWallId = state.selectedWallId, message = message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo aplicar el cambio.")
         }
     }
 

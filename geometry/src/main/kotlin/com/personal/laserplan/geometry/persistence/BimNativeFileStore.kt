@@ -152,7 +152,7 @@ object BimNativeFileStore {
         val loaded = load(directory)
         val version = loaded.schemaVersion
             ?: throw BimNativeFileStoreException("No existe un documento nativo que migrar.")
-        if (version == BimNativeCodec.SCHEMA_VERSION) return false
+        if (version >= BimNativeCodec.SCHEMA_VERSION) return false
         if (version != 1) {
             throw BimNativeFileStoreException("Versión nativa no migrable: " + version + ".")
         }

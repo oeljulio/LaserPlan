@@ -16,7 +16,11 @@ internal class Bim3PlanarWall(
     /** Huecos con alféizar definido: ID, inicio y fin medidos sobre el eje. */
     val openings: List<Triple<String, Double, Double>>,
     /** Tramos de todos los huecos sobre el eje, con o sin corte; limitan el inglete. */
-    val openingExtents: List<Pair<Double, Double>> = emptyList()
+    val openingExtents: List<Pair<Double, Double>> = emptyList(),
+    val runId: String = wallId.value,
+    /** Muro entero elegido para mandar en cada extremo. */
+    val startThroughRunId: String? = null,
+    val endThroughRunId: String? = null
 )
 
 /** Caras del arreglo que ocupa una celda; referencia opaca para el kernel sólido. */

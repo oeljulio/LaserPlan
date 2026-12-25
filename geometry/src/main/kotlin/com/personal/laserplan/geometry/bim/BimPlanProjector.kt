@@ -63,7 +63,7 @@ sealed interface BimProjectionOutcome {
  * sólido anfitrión pertenece a BIM-3 y no se simula en esta fase.
  */
 object BimPlanProjector {
-    const val ALGORITHM_VERSION: Int = 5
+    const val ALGORITHM_VERSION: Int = 6
 
     /** Proyecta un nivel concreto desde un snapshot validado. */
     fun project(document: BimDocument, levelId: BimLevelId): BimProjectionOutcome {

@@ -55,6 +55,7 @@ import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimPlanRegion
+import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingLine
 import com.personal.laserplan.geometry.bim.BimDraftingPoint
@@ -374,9 +375,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                         }
                     }
                     drawPath(union(regions), Color(0xFFB8C6D9))
-                    state.selectedWallId?.let { selectedId ->
+                    state.selectedWallId?.takeIf { state.document.wall(it) != null }?.let { selectedId ->
+                        val segments = BimWallRuns.of(state.document, selectedId).wallIds.toSet()
                         drawPath(
-                            union(regions.filter { selectedId in it.contributingWallIds }),
+                            union(regions.filter { region -> region.contributingWallIds.any { it in segments } }),
                             primaryColor.copy(alpha = 0.4f)
                         )
                     }
@@ -460,6 +462,16 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         state.selectedWallId?.let { id ->
             val wall = state.document.wall(id)
             if (wall != null) WallPropertiesPanel(state, wall, viewModel)
+        }
+
+        val canMerge = remember(state.document, state.activeLevelId) {
+            BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) != null
+        }
+        if (canMerge && !state.migrationRequired && state.storageError == null) {
+            OutlinedButton(
+                onClick = viewModel::mergeAlignedWalls,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Unir tramos alineados en un solo muro") }
         }
 
         state.storageError?.let {
@@ -595,7 +607,8 @@ private fun WallPropertiesPanel(
     wall: BimWall,
     viewModel: BimEditorViewModel
 ) {
-    val length = runCatching { state.document.wallLengthMm(wall.id) }.getOrDefault(0.0)
+    // Longitud del muro entero, no del tramo tocado.
+    val length = runCatching { BimWallRuns.of(state.document, wall.id).lengthMm }.getOrDefault(0.0)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var lengthText by remember(wall.id, length) { mutableStateOf(formatMillimeters(length)) }
@@ -650,7 +663,9 @@ private fun WallPropertiesPanel(
             )
             Button(
                 onClick = {
-                    val lengthValue = lengthText.toDoubleFlexible()
+                    // Sin editar el texto se conserva la longitud exacta, sin moverla por redondeo.
+                    val lengthValue = if (lengthText == formatMillimeters(length)) length
+                        else lengthText.toDoubleFlexible()
                     val thicknessValue = thicknessText.toDoubleFlexible()
                     val heightValue = heightText.toDoubleFlexible()
                     if (lengthValue != null && thicknessValue != null && heightValue != null) {
@@ -669,6 +684,20 @@ private fun WallPropertiesPanel(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
+            if (remember(state.document, wall.id) {
+                    BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()
+                }
+            ) {
+                OutlinedButton(
+                    onClick = viewModel::toggleSelectedWallDominance,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (BimWallRuns.dominates(state.document, wall.id)) "Quitar prioridad en encuentros"
+                        else "Este muro manda en sus encuentros"
+                    )
+                }
+            }
         }
     }
 }

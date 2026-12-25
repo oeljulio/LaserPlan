@@ -108,7 +108,7 @@ data class Bim3WallKernelResult(
  * cada grupo; JTS permanece encapsulado en el adaptador 2D.
  */
 object Bim3WallKernel {
-    const val ALGORITHM_VERSION: Int = 4
+    const val ALGORITHM_VERSION: Int = 5
 
     /** Deriva bandas, celdas y componentes sin mutar el documento; determinista por IDs. */
     fun derive(document: BimDocument): Bim3WallKernelResult =
@@ -475,6 +475,9 @@ object Bim3WallKernel {
         span.bottomMm, span.topMm,
         openingExtents = document.openings().filter { it.hostWallId == wall.id }
             .map { it.offsetFromStartMm to it.offsetFromStartMm + it.widthMm },
+        runId = wall.runId,
+        startThroughRunId = document.node(wall.startNodeId)!!.throughRunId,
+        endThroughRunId = document.node(wall.endNodeId)!!.throughRunId,
         openings = openingKeys.sorted().map { key ->
             val opening = document.opening(BimOpeningId(key))!!
             Triple(

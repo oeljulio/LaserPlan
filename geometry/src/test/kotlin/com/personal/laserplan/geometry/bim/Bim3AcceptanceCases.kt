@@ -42,8 +42,8 @@ import kotlin.test.assertTrue
  * exige subir [VERSION].
  */
 internal object Bim3AcceptanceCases {
-    const val VERSION = 9
-    const val ALGORITHM_VERSION = 4
+    const val VERSION = 10
+    const val ALGORITHM_VERSION = 5
     const val JTS_VERSION = "1.20.0"
 
     /**
