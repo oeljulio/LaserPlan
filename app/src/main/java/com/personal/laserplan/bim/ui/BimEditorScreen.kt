@@ -504,10 +504,11 @@ private fun ConnectionPanel(
     // Las elecciones que no se infieren deben estar hechas antes de confirmar.
     val ready = ends.all { (_, end) ->
         val connected = end as? BimWallEnd.Connected
-        when (connected?.candidate) {
+        val candidate = connected?.candidate
+        when (candidate) {
             is BimConnectionCandidate.WallAxisIntersection ->
-                connected.hostWallIds.orEmpty().toSet() == candidate.hostWallIds.toSet()
-            is BimConnectionCandidate.AmbiguousCoincidentNodes -> connected.survivorId != null
+                connected?.hostWallIds.orEmpty().toSet() == candidate.hostWallIds.toSet()
+            is BimConnectionCandidate.AmbiguousCoincidentNodes -> connected?.survivorId != null
             else -> true
         }
     }
