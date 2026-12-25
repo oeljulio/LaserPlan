@@ -102,6 +102,11 @@ Usar el APK de la ejecución CI correspondiente al SHA correctivo. Espesor de
 todos los muros: 150 mm. Confirmar que la vista no muestra contornos internos,
 triángulos de penetración, salientes ni escalones en los encuentros.
 
+**Nota:** el contrato v1 usa extremos perpendiculares sin inglete, así que en
+una esquina en L queda una muesca exterior (y, en ángulos, escalones similares).
+Es el comportamiento vigente, no un fallo de esta PR; unir las esquinas con
+inglete requiere una decisión aprobada.
+
 1. **L:** dos muros a 90°. Confirmar que la esquina exterior e interior forman
    un contorno limpio. Probar descartar y confirmar la conexión.
 2. **T:** terminar una rama sobre el centro de un muro horizontal. Confirmar,
@@ -146,5 +151,9 @@ rechazo atómico de selección parcial; y conservación separada de grupos
 con proyección XY coincidente y cotas Z disjuntas. La matriz incorpora T-034,
 T-035 y T-036.
 
-**Pendiente de demostrar:** CI sobre el SHA correctivo y repetición física de
+La regresión de la Y esperaba una región común a los tres muros, que con
+extremos perpendiculares tiene área nula; ahora exige solapes por parejas.
+CI SUCCESS sobre `ae04746` (ejecución `51812726737`).
+
+**Pendiente de demostrar:** repetición física de
 L/T/X/oblicuo/Y. Estos cambios no certifican todavía la aceptación de P4.
