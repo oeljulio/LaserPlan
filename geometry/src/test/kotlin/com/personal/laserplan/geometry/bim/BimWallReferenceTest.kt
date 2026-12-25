@@ -63,4 +63,15 @@ class BimWallReferenceTest {
             BimWallReferenceBuilder.axis(from, to, BimWallReference.RIGHT_FACE, 200.0).first
         )
     }
+
+    @Test fun anAxisWallEndingOnAFaceReachesTheAxisOfAnInclinedHost() {
+        var document = draw(
+            BimDocument.empty(), BimPoint2(0.0, 0.0), BimPoint2(1_234.0, 3_021.0), BimWallReference.AXIS
+        )
+        // Acaba dentro del cuerpo del muro inclinado, sin llegar a su eje.
+        document = draw(document, BimPoint2(3_000.0, 1_500.0), BimPoint2(690.0, 1_500.0), BimWallReference.AXIS)
+
+        assertEquals(3, document.walls().size)
+        assertEquals(4, document.nodes().size)
+    }
 }

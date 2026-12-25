@@ -120,11 +120,25 @@ class BimWallRunsTest {
         // El muro horizontal ya era entero: sus dos tramos llegan al nodo.
         assertEquals(100_000.0, cross.areaOf(host), 1e-4)
 
-        val merged = cross.run(assertNotNull(BimWallRuns.mergeAlignedCommand(cross, level)))
-        assertEquals(2, BimWallRuns.of(merged, v1).wallIds.size)
-        val chosen = merged.run(BimWallRuns.toggleDominanceCommand(merged, v1))
+        // Unir tramos no puede cruzar el muro horizontal, que ya pasa entero.
+        assertNull(BimWallRuns.mergeAlignedCommand(cross, level))
+        // Al elegir el vertical pasa a ser entero y el horizontal queda partido.
+        val chosen = cross.run(BimWallRuns.toggleDominanceCommand(cross, v1))
+        assertEquals(2, BimWallRuns.of(chosen, v1).wallIds.size)
+        assertEquals(1, BimWallRuns.of(chosen, host).wallIds.size)
         assertEquals(100_000.0, chosen.areaOf(v1), 1e-4)
         assertEquals(100_000.0, chosen.areaOf(v2), 1e-4)
         assertEquals(95_000.0, chosen.areaOf(host), 1e-4)
+    }
+
+    @Test
+    fun unMuroDibujadoATravesDeOtroQuedaEnDosMurosIndependientes() {
+        val (base, host) = empty.draw(BimPoint2(-1_000.0, 0.0), BimPoint2(1_000.0, 0.0))
+        val (document, first) = base.draw(BimPoint2(-200.0, -1_000.0), BimPoint2(300.0, 1_000.0))
+
+        assertEquals(4, document.walls().size)
+        assertEquals(2, BimWallRuns.of(document, host).wallIds.size)
+        assertEquals(1, BimWallRuns.of(document, first).wallIds.size)
+        assertEquals(3, document.walls().map { it.runId }.distinct().size)
     }
 }

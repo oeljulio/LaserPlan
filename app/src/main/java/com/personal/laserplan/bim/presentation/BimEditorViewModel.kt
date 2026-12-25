@@ -104,6 +104,8 @@ data class BimEditorUiState(
     val previewCandidate: BimConnectionCandidate? = null,
     val previewPoint: BimPoint2? = null,
     val selectedWallId: BimWallId? = null,
+    /** El usuario tocó el muro seleccionado: se muestran solo sus propiedades. */
+    val propertiesOpen: Boolean = false,
     val viewport: BimViewportTransform = BimViewportTransform(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -249,7 +251,9 @@ class BimEditorViewModel(
             )
             return
         }
-        if (state.wallReference != BimWallReference.AXIS) {
+        val byFace = state.snapEnabled && state.distanceInputMm.isBlank() &&
+            (restsOnWall(start) || restsOnWall(end))
+        if (state.wallReference != BimWallReference.AXIS || byFace) {
             createReferencedWall(start.point, end.point)
             return
         }
@@ -266,6 +270,15 @@ class BimEditorViewModel(
             createWall(allHosts(start), allHosts(end))
         }
     }
+
+    /** Extremo suelto apoyado en la cara o el cuerpo de un muro: se une a su eje. */
+    private fun restsOnWall(end: BimWallEnd): Boolean =
+        end is BimWallEnd.Free && state.document.walls().any { wall ->
+            if (wall.levelId != state.activeLevelId) return@any false
+            val start = state.document.node(wall.startNodeId)?.position ?: return@any false
+            val stop = state.document.node(wall.endNodeId)?.position ?: return@any false
+            distanceToSegment(end.point, start, stop) <= wall.thicknessMm / 2.0 + 0.5
+        }
 
     /** Publica en un único comando las divisiones, uniones y el muro previsualizados. */
     fun confirmConnection() {
@@ -347,7 +360,7 @@ class BimEditorViewModel(
                 selectedWallId = creation.wallId,
                 message = "Muro creado en la revisión " + result.document.revision + "."
             )
-            state = state.copy(activeTool = BimEditorTool.SELECT)
+            state = state.copy(activeTool = BimEditorTool.SELECT, propertiesOpen = false)
         } catch (error: Exception) {
             state = state.copy(
                 pendingConnection = null,
@@ -550,6 +563,7 @@ class BimEditorViewModel(
     fun selectWall(id: BimWallId?) {
         state = state.copy(
             selectedWallId = id,
+            propertiesOpen = id != null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
         )
     }

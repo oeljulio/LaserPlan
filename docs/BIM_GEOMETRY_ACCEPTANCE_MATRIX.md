@@ -231,7 +231,7 @@ Desde el 2026-12-25, por decisión del usuario, el punto se fija al soltar sin p
 | T-017 | Snap a punto interior de un muro | Candidato tipado contiene wallId/estación; no muta documento antes de soltar el dedo. |
 | T-018 | Soltar en una rama T desde preview | SplitWall + nodo compartido + muro nuevo en una única transacción y revisión. |
 | T-019 | Snap a intersección interior de dos muros | Al soltar se dividen ambos anfitriones y crea un nodo compartido único. |
-| T-020 | Cruce visual sin aceptar candidato | No se divide ni conecta ningún muro. |
+| T-020 | Muro dibujado a través de otro | El existente sigue entero y el nuevo queda en dos muros independientes unidos en el cruce (decisión del usuario, 2026-12-25). |
 | T-021 | Cancelar preview de conexión | Sin cambios de documento, IDs, huecos, historial ni persistencia. |
 | T-022 | Snap/creación con hueco atravesando el punto de división | La operación se rechaza atómicamente; no divide ni desplaza el hueco. |
 
@@ -407,7 +407,7 @@ Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas co
 | T-017 | APROBADA | `:app` `BimEditorConnectionTest.axisSnapOffersATypedCandidateWithoutChangingTheDocument` |
 | T-018 | APROBADA | `:app` `BimEditorConnectionTest.releasingOnAnAxisSplitsAndCreatesInOneRevision` |
 | T-019 | APROBADA | `:app` `BimEditorConnectionTest.releasingOnACrossingSplitsBothHostsWithOneSharedNode`. Muros en planta cruzados sin solape vertical; cruce sin punto exacto: rechazo |
-| T-020 | APROBADA | `:app` `BimEditorConnectionTest.crossingWithoutAcceptingACandidateConnectsNothing` |
+| T-020 | APROBADA | `:app` `BimEditorConnectionTest.crossingAWallSplitsTheNewOneIntoTwoIndependentWalls` |
 | T-021 | APROBADA | `:app` `BimEditorConnectionTest.cancellingThePreviewLeavesNoTrace` |
 | T-022 | APROBADA | `:app` `BimEditorConnectionTest.connectingThroughAnOpeningIsRejectedAtomically` |
 | T-023 | APROBADA | Corpus `T-023/union-exacta` |

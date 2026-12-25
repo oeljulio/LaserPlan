@@ -53,29 +53,25 @@ object BimWallReferenceBuilder {
             throw BimModelException("El inicio y el final no pueden ser el mismo punto.")
         }
         val (a, b) = axis(start, end, reference, thicknessMm)
-        val commands = ArrayList<BimCommand>()
-        var working = document
-
-        fun apply(command: BimCommand) {
-            commands += command
-            working = BimCommandProcessor.execute(working, command).document
-        }
+        val draft = BimWallDraft(document)
 
         fun node(touch: BimPoint2, onAxis: BimPoint2): BimNodeId {
             if (connect) {
-                join(working, levelId, touch, onAxis, a, b, thicknessMm, ::apply)?.let { return it }
+                draft.document.nodes()
+                    .firstOrNull { it.levelId == levelId && it.position.distanceTo(onAxis) <= TOUCH_MM }
+                    ?.let { return it.id }
+                join(draft.document, levelId, touch, onAxis, a, b, thicknessMm, draft::apply)?.let { return it }
             }
             val created = BimNode(BimNodeId.generate(), levelId, onAxis)
-            apply(BimCommand.PutNode(created))
+            draft.apply(BimCommand.PutNode(created))
             return created.id
         }
 
         val first = node(start, a)
         val second = node(end, b)
         if (first == second) throw BimModelException("El inicio y el final no pueden ser el mismo nodo.")
-        val wallId = BimWallId.generate()
-        apply(BimCommand.PutWall(BimWall(wallId, first, second, levelId, 0.0, thicknessMm, heightMm)))
-        return BimWallCreationCommand(wallId, BimCommand.Batch(commands))
+        val wallId = draft.placeWall(first, second, levelId, thicknessMm, heightMm)
+        return BimWallCreationCommand(wallId, BimCommand.Batch(draft.commands))
     }
 
     private class Host(

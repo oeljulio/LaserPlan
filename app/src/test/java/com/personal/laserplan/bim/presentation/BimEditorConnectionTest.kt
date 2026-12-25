@@ -175,14 +175,19 @@ class BimEditorConnectionTest {
     }
 
     @Test
-    fun crossingWithoutAcceptingACandidateConnectsNothing() {
+    fun crossingAWallSplitsTheNewOneIntoTwoIndependentWalls() {
         val viewModel = hostEditor()
         val before = viewModel.state.document
         viewModel.draw(BimPoint2(2_000.0, -2_000.0), BimPoint2(2_000.0, 2_000.0))
 
+        val after = viewModel.state.document
         assertNull(viewModel.state.pendingConnection)
-        assertSame(before, viewModel.state.document)
-        assertTrue(viewModel.state.message, "WALL_INTERSECTION_NOT_SHARED" in viewModel.state.message)
+        assertEquals(before.revision + 1, after.revision)
+        assertEquals(4, after.walls().size)
+        // El muro existente sigue entero; el nuevo son dos muros.
+        assertEquals(3, after.walls().map { it.runId }.distinct().size)
+        viewModel.undo()
+        assertEquals(before.walls(), viewModel.state.document.walls())
     }
 
     @Test

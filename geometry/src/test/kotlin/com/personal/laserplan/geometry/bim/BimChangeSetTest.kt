@@ -92,19 +92,16 @@ class BimChangeSetTest {
     }
 
     @Test
-    fun aMeetingWithoutExactCoordinatesIsOfferedButNeverConfirmed() {
+    fun anAxisWithoutExactPointsIsSplitWithinCaptureResolution() {
         // Los extremos con mantisa completa no dejan ningún punto representable en el eje.
         val document = testDocument(listOf(TestWall(0.1, 0.2, 1_000.0000000000001, 333.3333333333333)))
         val level = document.levels().single().id
-        val cursor = BimPoint2(333.4, 111.2)
-        val candidate = BimWallConnection.detect(document, level, cursor, 10.0)
-        assertTrue(candidate is BimConnectionCandidate.NotRepresentable, candidate.toString())
-        val failure = assertFailsWith<BimModelException> {
-            BimWallConnection.create(
-                document, level, BimWallEnd.Free(BimPoint2(0.0, 900.0)), BimWallEnd.Connected(candidate)
-            )
-        }
-        assertTrue("CONNECTION_POINT_NOT_REPRESENTABLE" in failure.message.orEmpty(), failure.message)
+        val candidate = BimWallConnection.detect(document, level, BimPoint2(333.4, 111.2), 10.0)
+        assertTrue(candidate is BimConnectionCandidate.WallAxisPoint, candidate.toString())
+        val creation = BimWallConnection.create(
+            document, level, BimWallEnd.Free(BimPoint2(0.0, 900.0)), BimWallEnd.Connected(candidate)
+        )
+        assertEquals(3, BimCommandProcessor.execute(document, creation.command).document.walls().size)
     }
 
     @Test

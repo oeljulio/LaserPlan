@@ -21,19 +21,21 @@ dependencias ni cambios de formato (schema v2 intacto).
 
 ## 2. Reglas de exactitud
 
-No se ajusta ni se aproxima geometría. Las coordenadas `Double` se leen por su
+No se mueve geometría existente. Las coordenadas `Double` se leen por su
 decimal más corto, como en el kernel.
 
-- **Punto de corte:** exactamente sobre el eje. En ejes alineados siempre existe.
-  En oblicuos se busca el parámetro decimal más fino representable; si no hay, se
-  rechaza. Con el punto exacto, los dos tramos tienen la misma dirección
-  primitiva y por tanto las mismas caras: la unión no cambia. Esto resuelve el
-  riesgo R1 de la propuesta sin aceptar quiebros.
+- **Punto de corte:** sobre el eje o a no más de 0,001 mm (la resolución de
+  captura). Se prefiere el punto exacto; en ejes oblicuos, donde casi nunca
+  existe, se usa la proyección capturada y los dos tramos pueden quebrar como
+  máximo esa distancia (cambio del 2026-12-25, tras fallos al unir en la prueba
+  física). Sustituye la exigencia anterior de colinealidad exacta.
 - **Offsets:** `offset - s` (división) y `L - (offset + anchura)` (inversión)
   solo si `s` o `L` son decimales exactos; si son irracionales y afectan a un
   hueco, se rechaza. La clasificación a cada lado del corte compara cuadrados y
   es exacta siempre.
-- **Cruce de ejes:** se conecta solo si su punto tiene coordenadas exactas.
+- **Cruce de ejes:** ningún muro atraviesa a otro. Al dibujar, el existente
+  sigue entero y el nuevo queda en muros independientes; «Este muro manda» los
+  intercambia.
 - **Procedencia:** un offset recalculado queda sin procedencia (desconocida); los
   parámetros de muro se copian al tramo nuevo; Undo restaura los registros.
 - **Captura:** el editor registra los puntos nuevos a 0,001 mm (no modifica los
@@ -71,18 +73,14 @@ detectados; la operación rechaza atómicamente cualquier selección parcial.
 Cambiar Snap, Orto, Polar o Rejilla descarta la conexión pendiente. La confirmación es un comando y una revisión. «Atrás», «Cancelar»
 y «Descartar» no dejan rastro. Snap desactivado dibuja sin conectar.
 
-Una T se crea terminando (o empezando) un muro sobre otro; una cruz, continuando
-desde el nodo de la T hacia el otro lado. Un muro que atraviesa otro sin aceptar
-candidato se sigue rechazando (`WALL_INTERSECTION_NOT_SHARED`).
+Una T se crea terminando (o empezando) un muro sobre su eje o su cara; una cruz,
+dibujando a través de otro muro. El núcleo sigue rechazando un documento con ejes
+cruzados sin nodo (`WALL_INTERSECTION_NOT_SHARED`).
 
 ## 5. Limitaciones conocidas
 
-- Un muro oblicuo cuyos extremos tienen mantisa completa (dibujado antes de P4 a
-  mano alzada, o alargado con «Longitud») puede no admitir ningún punto de corte:
-  la conexión se rechaza con diagnóstico.
 - En oblicuos de longitud irracional no se puede dividir dejando huecos en el
   tramo final, ni invertir un muro con huecos.
-- Los cruces oblicuos entre muros existentes casi nunca tienen punto exacto.
 - En oblicuos el kernel sigue aproximando la anchura y las jambas (contratos
   §7.1.1); P4 no lo cambia.
 - Dividir a menos de medio espesor vecino de una esquina se rechaza.

@@ -1124,7 +1124,7 @@ internal object Bim3AcceptanceCases {
         "T-017" to (CONNECTION_TEST to "axisSnapOffersATypedCandidateWithoutChangingTheDocument"),
         "T-018" to (CONNECTION_TEST to "releasingOnAnAxisSplitsAndCreatesInOneRevision"),
         "T-019" to (CONNECTION_TEST to "releasingOnACrossingSplitsBothHostsWithOneSharedNode"),
-        "T-020" to (CONNECTION_TEST to "crossingWithoutAcceptingACandidateConnectsNothing"),
+        "T-020" to (CONNECTION_TEST to "crossingAWallSplitsTheNewOneIntoTwoIndependentWalls"),
         "T-021" to (CONNECTION_TEST to "cancellingThePreviewLeavesNoTrace"),
         "T-022" to (CONNECTION_TEST to "connectingThroughAnOpeningIsRejectedAtomically"),
         "T-027" to (CONNECTION_TEST to "coincidentNodesAreNotJoinedWithoutAnExplicitChoice"),

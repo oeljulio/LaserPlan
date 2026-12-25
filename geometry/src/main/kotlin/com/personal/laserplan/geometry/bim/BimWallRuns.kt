@@ -53,8 +53,9 @@ object BimWallRuns {
 
     /**
      * Comando que convierte en un solo muro los tramos alineados de un nivel que
-     * comparten nodo, espesor, altura y base; nulo si no hay ninguno. Solo cambia
-     * la identidad de muro, nunca la geometría.
+     * comparten nodo, espesor, altura y base; nulo si no hay ninguno. Donde ya
+     * pasa un muro entero no une otro, para que no se crucen. Solo cambia la
+     * identidad de muro, nunca la geometría.
      */
     fun mergeAlignedCommand(document: BimDocument, levelId: BimLevelId): BimCommand? {
         val walls = document.walls().filter { it.levelId == levelId }.sortedBy { it.id.value }
@@ -66,7 +67,9 @@ object BimWallRuns {
             atNode.getOrPut(it.endNodeId) { ArrayList() } += it
         }
         atNode.forEach { (node, incident) ->
+            var passes = incident.groupBy { root(it.runId) }.any { it.value.size >= 2 }
             for (i in incident.indices) for (j in i + 1 until incident.size) {
+                if (passes) continue
                 val a = incident[i]
                 val b = incident[j]
                 if (a.thicknessMm != b.thicknessMm || a.heightMm != b.heightMm ||
@@ -74,7 +77,10 @@ object BimWallRuns {
                 ) continue
                 val first = root(a.runId)
                 val second = root(b.runId)
-                if (first != second) parent[maxOf(first, second)] = minOf(first, second)
+                if (first != second) {
+                    parent[maxOf(first, second)] = minOf(first, second)
+                    passes = true
+                }
             }
         }
         val changed = walls.filter { root(it.runId) != it.runId }
@@ -114,7 +120,55 @@ object BimWallRuns {
         val nodes = dominanceNodes(document, wallId)
         if (nodes.isEmpty()) throw BimModelException("Este muro no tiene encuentros donde elegir.")
         val value = if (dominates(document, wallId)) null else runId
-        return BimCommand.Batch(nodes.map { BimCommand.PutNode(document.node(it)!!.copy(throughRunId = value)) })
+        var working = document
+        val commands = ArrayList<BimCommand>()
+        fun apply(command: BimCommand) {
+            working = BimCommandProcessor.execute(working, command).document
+            commands += command
+        }
+        nodes.forEach { node ->
+            if (value != null) passThrough(working, node, runId).forEach { apply(it) }
+            apply(BimCommand.PutNode(working.node(node)!!.copy(throughRunId = value)))
+        }
+        return BimCommand.Batch(commands)
+    }
+
+    /**
+     * Cambios de identidad para que el muro [runId] sea el entero en [node] y el
+     * que pasaba por él quede partido en dos; ninguno si ya lo es o no hay cruce.
+     */
+    private fun passThrough(document: BimDocument, node: BimNodeId, runId: String): List<BimCommand> {
+        val incident = document.walls()
+            .filter { it.startNodeId == node || it.endNodeId == node }.sortedBy { it.id.value }
+        val own = incident.filter { it.runId == runId }.singleOrNull() ?: return emptyList()
+        val partner = incident.firstOrNull {
+            it.id != own.id && cosine(document, node, own, it) <= STRAIGHT_COSINE
+        } ?: return emptyList()
+        val changed = LinkedHashMap<BimWallId, BimWall>()
+        of(document, partner.id).wallIds.forEach { changed[it] = document.wall(it)!!.copy(runId = runId) }
+        incident.filter { it.id != own.id && it.id != partner.id }
+            .groupBy { it.runId }.values.filter { it.size >= 2 }.forEach { through ->
+                val old = through.first().runId
+                val sides = through.map { side(document, node, it) }
+                val detached = sides.firstOrNull { side -> side.none { it.value == old } } ?: return@forEach
+                val fresh = detached.first().value
+                detached.forEach { changed[it] = document.wall(it)!!.copy(runId = fresh) }
+            }
+        return changed.values.map { BimCommand.PutWall(it) }
+    }
+
+    /** Tramos del mismo muro que salen de [node] empezando por [first]. */
+    private fun side(document: BimDocument, node: BimNodeId, first: BimWall): List<BimWallId> {
+        val ids = arrayListOf(first.id)
+        var at = if (first.startNodeId == node) first.endNodeId else first.startNodeId
+        while (at != node) {
+            val next = document.walls().singleOrNull {
+                it.runId == first.runId && it.id !in ids && (it.startNodeId == at || it.endNodeId == at)
+            } ?: break
+            ids += next.id
+            at = if (next.startNodeId == at) next.endNodeId else next.startNodeId
+        }
+        return ids
     }
 
     private fun cosine(document: BimDocument, node: BimNodeId, a: BimWall, b: BimWall): Double {

@@ -302,7 +302,7 @@ internal object Bim3TopologyCommandCases {
             val result = roundTrip(source, split(point))
             assertEquals(Bim3DerivationQuality.VALID, result.solids().quality, result.solids().report())
             assertEquals(source.solids().sixVolume(), result.solids().sixVolume())
-            rejected(source, "SPLIT_POINT_NOT_ON_AXIS", split(BimPoint2(1_000.0, 1_000.0 / 3.0)))
+            rejected(source, "SPLIT_POINT_NOT_ON_AXIS", split(BimPoint2(1_000.0, 333.34)))
         },
         case("SPLIT/estacion-irracional", oracle = "no se aproxima un offset: raíz de 2 500 000 es irracional") {
             fun oblique(offset: Double) = testDocument(

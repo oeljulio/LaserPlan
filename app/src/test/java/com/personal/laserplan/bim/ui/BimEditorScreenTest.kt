@@ -105,7 +105,9 @@ class BimEditorScreenTest {
             val wall = viewModel.state.document.walls().single()
             viewModel.selectWall(wall.id)
         }
-        composeRule.onNodeWithText("Editar").performClick()
+        // Con el muro tocado solo quedan sus propiedades.
+        composeRule.onNodeWithText("Muro").assertDoesNotExist()
+        composeRule.onNodeWithText("Ayudas").assertDoesNotExist()
         composeRule.onNodeWithTag("wall-length-field").performTextClearance()
         composeRule.onNodeWithTag("wall-length-field").performTextInput("3200")
         composeRule.onNodeWithTag("wall-thickness-field").performTextClearance()
@@ -134,7 +136,6 @@ class BimEditorScreenTest {
             viewModel.selectWall(wall.id)
             viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456, "150.123456", "2500.123456")
         }
-        composeRule.onNodeWithText("Editar").performClick()
         composeRule.onNodeWithTag("wall-length-field").assertTextContains("2000.123")
         composeRule.onNodeWithTag("wall-thickness-field").assertTextContains("150.123456")
         composeRule.onNodeWithTag("wall-height-field").assertTextContains("2500.123456")
@@ -152,7 +153,6 @@ class BimEditorScreenTest {
             viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(viewModel.state.document.walls().single().id)
         }
-        composeRule.onNodeWithText("Editar").performClick()
         composeRule.onNodeWithText("Mover o borrar").performClick()
         composeRule.onNodeWithTag("wall-move-↑").performClick()
         composeRule.runOnIdle {

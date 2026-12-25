@@ -411,8 +411,8 @@ object BimCommandProcessor {
             }
             val start = position(wall.startNodeId)
             val end = position(wall.endNodeId)
-            if (!BimExactGeometry.isStrictlyInside(start, end, command.at)) {
-                reject("SPLIT_POINT_NOT_ON_AXIS", "El punto no está exactamente sobre el interior del eje.")
+            if (!BimExactGeometry.isOnAxis(start, end, command.at)) {
+                reject("SPLIT_POINT_NOT_ON_AXIS", "El punto no está sobre el interior del eje.")
             }
             val existing = nodes[command.newNodeId]
             if (existing != null) {

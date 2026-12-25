@@ -21,6 +21,15 @@ object BimExactGeometry {
     /** Cifras decimales máximas del parámetro de un punto sobre un eje oblicuo. */
     private const val PARAMETER_DECIMALS = 12
 
+    /**
+     * Separación máxima, en mm, entre un eje y un punto de corte: la resolución
+     * de captura. Los ejes oblicuos rara vez tienen puntos interiores exactos.
+     */
+    const val AXIS_TOLERANCE_MM: Double = 0.001
+
+    /** Cuánto puede alejarse el punto exacto del pedido antes de preferir el capturado. */
+    private const val EXACT_REACH_MM = 0.01
+
     fun decimal(value: Double): BigDecimal = BigDecimal.valueOf(value)
 
     /** El `Double` cuyo decimal es exactamente [value], o null si no existe. */
@@ -74,12 +83,27 @@ object BimExactGeometry {
         return dot.signum() > 0 && dot < dx * dx + dy * dy
     }
 
+    /** [point] está entre los extremos y a no más de [AXIS_TOLERANCE_MM] del eje. */
+    fun isOnAxis(start: BimPoint2, end: BimPoint2, point: BimPoint2): Boolean {
+        val dx = decimal(end.xMm) - decimal(start.xMm)
+        val dy = decimal(end.yMm) - decimal(start.yMm)
+        val px = decimal(point.xMm) - decimal(start.xMm)
+        val py = decimal(point.yMm) - decimal(start.yMm)
+        val lengthSquared = dx * dx + dy * dy
+        val dot = dx * px + dy * py
+        if (dot.signum() <= 0 || dot >= lengthSquared) return false
+        val cross = dx * py - dy * px
+        val tolerance = decimal(AXIS_TOLERANCE_MM)
+        return cross * cross <= tolerance * tolerance * lengthSquared
+    }
+
     /**
      * Punto interior del eje, exactamente sobre él, elegido junto a la proyección
      * de [near]: es la estación que pide el puntero, no geometría existente. En
      * ejes alineados toma la coordenada de [near] a la resolución de captura; en
      * oblicuos, el parámetro decimal más fino cuyo punto sea representable.
-     * Devuelve null si no encuentra ninguno.
+     * Si no hay ninguno junto a [near], devuelve la proyección capturada, a no
+     * más de [AXIS_TOLERANCE_MM] del eje, o null si no es interior.
      */
     fun pointOnAxis(start: BimPoint2, end: BimPoint2, near: BimPoint2): BimPoint2? {
         fun inside(point: BimPoint2) = point.takeIf { isStrictlyInside(start, end, it) }
@@ -91,14 +115,18 @@ object BimExactGeometry {
         val dy = decimal(end.yMm) - sy
         val parameter = ((decimal(near.xMm) - sx) * dx + (decimal(near.yMm) - sy) * dy)
             .divide(dx * dx + dy * dy, MathContext.DECIMAL128)
+        val wantedX = (sx + parameter * dx).toDouble()
+        val wantedY = (sy + parameter * dy).toDouble()
         for (decimals in PARAMETER_DECIMALS downTo 1) {
             val t = parameter.setScale(decimals, RoundingMode.HALF_EVEN)
             if (t.signum() <= 0 || t >= BigDecimal.ONE) continue
             val x = exactDouble(sx + t * dx) ?: continue
             val y = exactDouble(sy + t * dy) ?: continue
+            if (BimPoint2(x, y).distanceTo(BimPoint2(wantedX, wantedY)) > EXACT_REACH_MM) break
             return BimPoint2(x, y)
         }
-        return null
+        val captured = BimPoint2(capture(wantedX), capture(wantedY))
+        return captured.takeIf { isOnAxis(start, end, it) }
     }
 
     /** Relación exacta entre dos segmentos cerrados. */
