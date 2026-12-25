@@ -1,0 +1,74 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimLayerBand
+import com.personal.laserplan.geometry.jts.BimLayerGeometry
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BimWallLayerTest {
+    private val level = BimLevelId("level-0")
+    private val template = BimWallCatalog.templates.first { it.name == "Tabique cerámico" }
+    private val type = BimWallType(
+        BimWallTypeId("t1"), template.name, template.function,
+        layersThicknessMm(template.layers), template.layers
+    )
+
+    private fun BimDocument.run(command: BimCommand) = BimCommandProcessor.execute(this, command).document
+
+    private fun BimDocument.wallTo(from: BimPoint2, to: BimPoint2): Pair<BimDocument, BimWallId> {
+        val creation = BimWallConnection.create(
+            this, level,
+            BimWallConnection.detect(this, level, from, 1.0)?.let { BimWallEnd.Connected(it) }
+                ?: BimWallEnd.Free(from),
+            BimWallEnd.Free(to), type.thicknessMm, typeId = type.id
+        )
+        return run(creation.command) to creation.wallId
+    }
+
+    private fun typed() = BimDocument.empty().run(BimWallTypeCommands.create(BimDocument.empty(), type))
+
+    private fun bands(document: BimDocument): List<BimLayerBand> =
+        (BimPlanProjector.project(document, level) as BimProjectionOutcome.Success)
+            .let { BimLayerGeometry.bands(document, it.projection.wallRegions) }
+
+    private fun area(band: BimLayerBand): Double = band.outerRing.indices.sumOf {
+        val a = band.outerRing[it]
+        val b = band.outerRing[(it + 1) % band.outerRing.size]
+        a.xMm * b.yMm - b.xMm * a.yMm
+    }.let { kotlin.math.abs(it) / 2.0 }
+
+    private fun areaOf(bands: List<BimLayerBand>, material: String) =
+        bands.filter { it.materialId.value == material }.sumOf(::area)
+
+    @Test
+    fun aStraightWallSplitsIntoItsLayers() {
+        val (document, _) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0))
+        val result = bands(document)
+        assertEquals(3000.0 * 30.0, areaOf(result, "yeso"), 1.0)
+        assertEquals(3000.0 * 70.0, areaOf(result, "ladrillo-hueco"), 1.0)
+    }
+
+    @Test
+    fun theStructureOfATeeGoesThroughTheFinishOfTheContinuousWall() {
+        val (host, _) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0))
+        val (document, branch) = host.wallTo(BimPoint2(2000.0, 0.0), BimPoint2(2000.0, 2000.0))
+        val core = bands(document).filter { it.wallId == branch && it.materialId.value == "ladrillo-hueco" }
+        // El eje del muro continuo está en 0 y su ladrillo llega hasta 35 mm.
+        assertEquals(35.0, core.flatMap { it.outerRing }.minOf { it.yMm }, 0.01)
+    }
+
+    @Test
+    fun layersAndFlippedWallsAreStoredInVersionFive() {
+        val (straight, wallId) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0))
+        val document = straight.run(BimWallTypeCommands.flip(straight, wallId))
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(5, BimNativeCodec.schemaVersionOf(encoded))
+        val decoded = BimNativeCodec.decode(encoded)
+        assertEquals(document.walls(), decoded.walls())
+        assertEquals(document.wallTypes(), decoded.wallTypes())
+        assertEquals(document.materials(), decoded.materials())
+        assertTrue(decoded.walls().single().flipped)
+    }
+}

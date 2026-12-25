@@ -24,6 +24,33 @@ import java.nio.file.Files
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class BimEditorViewModelTest {
     @Test
+    fun theChosenWallTypeStaysUntilChangedByHand() {
+        val viewModel = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-type"))
+        fun wall(y: Double) {
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, y))
+            viewModel.onCanvasTap(BimPoint2(3000.0, y))
+        }
+        wall(0.0)
+        val first = viewModel.state.selectedWallId!!
+        // Elegido desde un muro ya colocado.
+        viewModel.selectWall(first)
+        viewModel.newWallType()
+        val type = viewModel.state.wallTypeId!!
+        wall(2000.0)
+        wall(4000.0)
+        assertEquals(3, viewModel.state.document.walls().count { it.typeId == type })
+
+        // Tocar un muro no cambia el tipo de dibujo; elegir genérico sí.
+        viewModel.selectWall(first)
+        assertEquals(type, viewModel.state.wallTypeId)
+        viewModel.setTool(BimEditorTool.WALL)
+        viewModel.chooseWallType(null)
+        wall(6000.0)
+        assertNull(viewModel.state.document.wall(viewModel.state.selectedWallId!!)!!.typeId)
+    }
+
+    @Test
     fun wallCreationUndoRedoUsesSingleDocumentHistory() {
         val directory = Files.createTempDirectory("laserplan-bim-session")
         val viewModel = BimEditorViewModel(directory)

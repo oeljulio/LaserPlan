@@ -45,6 +45,31 @@ value class BimWallTypeId(val value: String) {
 /** Función constructiva de un tipo de muro. */
 enum class BimWallFunction { FACADE, PARTY, PARTITION, LOADBEARING, RETAINING }
 
+/** Identificador semántico de un material. */
+@JvmInline
+value class BimMaterialId(val value: String) {
+    init { require(value.isNotBlank()) }
+}
+
+/** Material de una capa. [color] es «#RRGGBB» y solo sirve para representarlo. */
+data class BimMaterial(val id: BimMaterialId, val name: String, val color: String)
+
+/** Función de una capa; [priority] decide qué capa atraviesa a cuál en un encuentro. */
+enum class BimLayerFunction(val priority: Int) {
+    STRUCTURE(5), INSULATION(4), WATERPROOFING(3), CAVITY(2), FINISH(1)
+}
+
+/** Capa de un tipo de muro; las capas se ordenan de exterior a interior. */
+data class BimWallLayer(
+    val materialId: BimMaterialId,
+    val thicknessMm: Double,
+    val function: BimLayerFunction
+)
+
+/** Grosor total: suma decimal exacta de las capas. */
+fun layersThicknessMm(layers: List<BimWallLayer>): Double =
+    layers.fold(BigDecimal.ZERO) { sum, layer -> sum + BigDecimal.valueOf(layer.thicknessMm) }.toDouble()
+
 /**
  * Tipo de muro: parámetros comunes a todos sus muros. Cambiarlos cambia todos
  * los muros que lo usan, en un solo comando.
@@ -53,7 +78,9 @@ data class BimWallType(
     val id: BimWallTypeId,
     val name: String,
     val function: BimWallFunction,
-    val thicknessMm: Double
+    val thicknessMm: Double,
+    /** Vacío: tipo de una sola pieza. Si no, [thicknessMm] es la suma de las capas. */
+    val layers: List<BimWallLayer> = emptyList()
 )
 
 /** Identificador semántico de un hueco anfitrionado. */
@@ -148,7 +175,9 @@ data class BimWall(
     /** Identidad del muro entero; los tramos de una división la comparten. */
     val runId: String = id.value,
     /** Tipo asignado; nulo es el tipo genérico, con grosor libre en el propio muro. */
-    val typeId: BimWallTypeId? = null
+    val typeId: BimWallTypeId? = null,
+    /** La cara exterior es la izquierda del sentido inicio-fin; volteado, la derecha. */
+    val flipped: Boolean = false
 )
 
 /** Tipología semántica cerrada de huecos BIM v1. */
@@ -294,8 +323,10 @@ class BimDocument internal constructor(
     documentation: Map<BimDocumentationId, BimDocumentationItem>,
     drafting: Map<BimDraftingId, BimDraftingItem>,
     parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = emptyMap(),
-    wallTypes: Map<BimWallTypeId, BimWallType> = emptyMap()
+    wallTypes: Map<BimWallTypeId, BimWallType> = emptyMap(),
+    materials: Map<BimMaterialId, BimMaterial> = emptyMap()
 ) {
+    internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
     internal val wallTypeStore: Map<BimWallTypeId, BimWallType> = immutableMap(wallTypes)
     internal val levelStore: Map<BimLevelId, BimLevel> = immutableMap(levels)
     internal val nodeStore: Map<BimNodeId, BimNode> = immutableMap(nodes)
@@ -332,6 +363,10 @@ class BimDocument internal constructor(
     fun nodes(): List<BimNode> = immutableList(nodeStore.values.sortedBy { it.id.value })
     /** Devuelve segmentos muro en orden estable por ID. */
     fun walls(): List<BimWall> = immutableList(wallStore.values.sortedBy { it.id.value })
+    /** Devuelve los materiales en orden estable por ID. */
+    fun materials(): List<BimMaterial> = immutableList(materialStore.values.sortedBy { it.id.value })
+    /** Busca un material por su identidad. */
+    fun material(id: BimMaterialId): BimMaterial? = materialStore[id]
     /** Devuelve los tipos de muro en orden estable por ID. */
     fun wallTypes(): List<BimWallType> = immutableList(wallTypeStore.values.sortedBy { it.id.value })
     /** Busca un tipo de muro por su identidad. */
@@ -406,10 +441,11 @@ class BimDocument internal constructor(
         documentation: Map<BimDocumentationId, BimDocumentationItem> = documentationStore,
         drafting: Map<BimDraftingId, BimDraftingItem> = draftingStore,
         parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = parameterProvenanceStore,
-        wallTypes: Map<BimWallTypeId, BimWallType> = wallTypeStore
+        wallTypes: Map<BimWallTypeId, BimWallType> = wallTypeStore,
+        materials: Map<BimMaterialId, BimMaterial> = materialStore
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes
+        wallTypes, materials
     )
 
     internal fun nextRevision(): Long {
@@ -438,7 +474,8 @@ class BimDocument internal constructor(
             documentation: List<BimDocumentationItem>,
             drafting: List<BimDraftingItem>,
             parameterProvenance: List<BimParameterProvenance> = emptyList(),
-            wallTypes: List<BimWallType> = emptyList()
+            wallTypes: List<BimWallType> = emptyList(),
+            materials: List<BimMaterial> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -457,7 +494,8 @@ class BimDocument internal constructor(
                 uniqueMap(documentation, { it.id }, "anotación"),
                 uniqueMap(drafting, { it.id }, "primitiva gráfica"),
                 provenance,
-                uniqueMap(wallTypes, { it.id }, "tipo de muro")
+                uniqueMap(wallTypes, { it.id }, "tipo de muro"),
+                uniqueMap(materials, { it.id }, "material")
             )
         }
 
@@ -559,6 +597,12 @@ object BimDocumentValidator {
             ) error("NODE_OUT_OF_RANGE", "El nodo excede el dominio local X/Y.", node.id.value)
         }
 
+        for (material in document.materialStore.values.sortedBy { it.id.value }) {
+            if (material.name.isBlank()) error("MATERIAL_NAME_EMPTY", "El material necesita un nombre.", material.id.value)
+            if (!material.color.matches(Regex("#[0-9A-F]{6}"))) {
+                error("MATERIAL_COLOR_INVALID", "El color del material no es válido.", material.id.value)
+            }
+        }
         val typeNames = HashSet<String>()
         for (type in document.wallTypeStore.values.sortedBy { it.id.value }) {
             if (type.name.isBlank()) error("WALL_TYPE_NAME_EMPTY", "El tipo de muro necesita un nombre.", type.id.value)
@@ -567,6 +611,16 @@ object BimDocumentValidator {
             }
             if (!type.thicknessMm.isFinite() || type.thicknessMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
                 error("WALL_TYPE_THICKNESS_INVALID", "El grosor del tipo debe ser de al menos 1 mm.", type.id.value)
+            }
+            if (type.layers.isNotEmpty()) {
+                if (type.layers.any { !it.thicknessMm.isFinite() || it.thicknessMm <= 0.0 }) {
+                    error("WALL_LAYER_THICKNESS_INVALID", "Cada capa necesita un grosor mayor que cero.", type.id.value)
+                } else if (layersThicknessMm(type.layers) != type.thicknessMm) {
+                    error("WALL_TYPE_LAYERS_MISMATCH", "El grosor del tipo es la suma de sus capas.", type.id.value)
+                }
+                if (type.layers.any { it.materialId !in document.materialStore }) {
+                    error("MATERIAL_MISSING", "El material está en uso o no existe.", type.id.value)
+                }
             }
         }
 

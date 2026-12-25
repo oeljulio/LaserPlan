@@ -17,6 +17,10 @@ sealed interface BimCommand {
     }
     /** Crea o sustituye un nivel identificado. */
     data class PutLevel(val value: BimLevel) : BimCommand
+    /** Crea o sustituye un material. */
+    data class PutMaterial(val value: BimMaterial) : BimCommand
+    /** Elimina un material que ninguna capa use. */
+    data class RemoveMaterial(val id: BimMaterialId) : BimCommand
     /** Crea o sustituye un tipo de muro; sus muros deben quedar con su grosor. */
     data class PutWallType(val value: BimWallType) : BimCommand
     /** Elimina un tipo de muro que ningún muro use. */
@@ -218,6 +222,9 @@ object BimCommandProcessor {
                 BimElementType.NODE -> BimNodeId(id).let {
                     if (created) BimCommand.RemoveNode(it) else BimCommand.PutNode(before.node(it)!!)
                 }
+                BimElementType.MATERIAL -> BimMaterialId(id).let {
+                    if (created) BimCommand.RemoveMaterial(it) else BimCommand.PutMaterial(before.material(it)!!)
+                }
                 BimElementType.WALL_TYPE -> BimWallTypeId(id).let {
                     if (created) BimCommand.RemoveWallType(it) else BimCommand.PutWallType(before.wallType(it)!!)
                 }
@@ -301,6 +308,7 @@ object BimCommandProcessor {
         val drafting = LinkedHashMap(source.draftingStore)
         val provenance = LinkedHashMap(source.parameterProvenanceStore)
         val wallTypes = LinkedHashMap(source.wallTypeStore)
+        val materials = LinkedHashMap(source.materialStore)
         val correspondences = ArrayList<BimCorrespondence>()
 
         /** Construir el documento lo valida; un candidato inválido lanza aquí. */
@@ -308,12 +316,16 @@ object BimCommandProcessor {
             revision = source.nextRevision(), levels = levels, nodes = nodes, walls = walls, openings = openings,
             spaces = spaces, documentation = documentation, drafting = drafting,
             parameterProvenance = if (emptyProvenance) emptyMap() else provenance,
-            wallTypes = wallTypes
+            wallTypes = wallTypes,
+            materials = materials
         )
 
         fun apply(item: BimCommand, restoring: Boolean) {
             when (item) {
                 is BimCommand.Batch -> error("Los lotes anidados deben aplanarse.")
+                is BimCommand.PutMaterial -> materials[item.value.id] = item.value
+                is BimCommand.RemoveMaterial -> materials.remove(item.id)
+                    ?: throw BimModelException("No existe el material " + item.id.value + ".")
                 is BimCommand.PutWallType -> wallTypes[item.value.id] = item.value
                 is BimCommand.RemoveWallType -> wallTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo de muro " + item.id.value + ".")
@@ -519,7 +531,9 @@ object BimCommandProcessor {
                     }
                 }
             }
-            walls[wall.id] = wall.copy(startNodeId = wall.endNodeId, endNodeId = wall.startNodeId)
+            walls[wall.id] = wall.copy(
+                startNodeId = wall.endNodeId, endNodeId = wall.startNodeId, flipped = !wall.flipped
+            )
             correspondences += BimCorrespondence.WallReversal(wall.id)
         }
 

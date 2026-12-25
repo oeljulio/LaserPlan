@@ -1,6 +1,9 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,12 +27,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimLayerFunction
+import com.personal.laserplan.geometry.bim.BimMaterialId
+import com.personal.laserplan.geometry.bim.BimWallCatalog
+import com.personal.laserplan.geometry.bim.BimWallLayer
+import com.personal.laserplan.geometry.bim.layersThicknessMm
 import com.personal.laserplan.geometry.bim.BimWallFunction
 import com.personal.laserplan.geometry.bim.BimWallType
 import com.personal.laserplan.geometry.bim.BimWallTypeId
@@ -78,17 +87,108 @@ internal fun BimWallTypeSelector(
                 text = { Text("Nuevo tipo") },
                 onClick = { open = false; viewModel.newWallType() }
             )
+            BimWallCatalog.templates.forEach { template ->
+                DropdownMenuItem(
+                    text = { Text("Plantilla: " + template.name) },
+                    onClick = { open = false; viewModel.newWallTypeFromTemplate(template) }
+                )
+            }
+        }
+    }
+}
+
+private data class LayerDraft(val materialId: BimMaterialId, val thickness: String, val function: BimLayerFunction)
+
+private fun BimLayerFunction.label(): String = when (this) {
+    BimLayerFunction.STRUCTURE -> "Estructura"
+    BimLayerFunction.INSULATION -> "Aislamiento"
+    BimLayerFunction.WATERPROOFING -> "Impermeable"
+    BimLayerFunction.CAVITY -> "Cámara"
+    BimLayerFunction.FINISH -> "Acabado"
+}
+
+/** Color «#RRGGBB» de un material. */
+internal fun materialColor(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))
+
+@Composable
+private fun LayerRow(
+    draft: LayerDraft,
+    index: Int,
+    document: BimDocument,
+    onChange: (LayerDraft) -> Unit,
+    onUp: () -> Unit,
+    onRemove: () -> Unit
+) {
+    var materialsOpen by remember { mutableStateOf(false) }
+    var functionsOpen by remember { mutableStateOf(false) }
+    fun material(id: BimMaterialId) = document.material(id) ?: BimWallCatalog.material(id)
+    val current = material(draft.materialId)
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(16.dp).background(materialColor(current?.color ?: "#FFFFFF"))
+                    .border(1.dp, MaterialTheme.colorScheme.outline)
+            )
+            Box(Modifier.weight(1f)) {
+                TextButton(onClick = { materialsOpen = true }) { Text((current?.name ?: "Material") + "  ▾") }
+                DropdownMenu(expanded = materialsOpen, onDismissRequest = { materialsOpen = false }) {
+                    BimWallCatalog.materials.forEach { item ->
+                        DropdownMenuItem(
+                            text = { Text(item.name) },
+                            onClick = { materialsOpen = false; onChange(draft.copy(materialId = item.id)) }
+                        )
+                    }
+                }
+            }
+            TextButton(onClick = onUp, enabled = index > 0) { Text("↑") }
+            TextButton(onClick = onRemove) { Text("✕") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = draft.thickness,
+                onValueChange = { onChange(draft.copy(thickness = it)) },
+                label = { Text("mm") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f).testTag("layer-thickness-$index")
+            )
+            Box(Modifier.weight(1f)) {
+                OutlinedButton(onClick = { functionsOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text(draft.function.label() + "  ▾")
+                }
+                DropdownMenu(expanded = functionsOpen, onDismissRequest = { functionsOpen = false }) {
+                    BimLayerFunction.values().forEach { item ->
+                        DropdownMenuItem(
+                            text = { Text(item.label()) },
+                            onClick = { functionsOpen = false; onChange(draft.copy(function = item)) }
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
 /** Editor de un tipo: sus cambios afectan a todos los muros que lo usan. */
 @Composable
-internal fun BimWallTypeEditor(type: BimWallType, uses: Int, viewModel: BimEditorViewModel) {
+internal fun BimWallTypeEditor(
+    document: BimDocument,
+    type: BimWallType,
+    viewModel: BimEditorViewModel
+) {
+    val uses = document.walls().count { it.typeId == type.id }
     var name by remember(type.id, type.name) { mutableStateOf(type.name) }
     var thickness by remember(type.id, type.thicknessMm) { mutableStateOf(millimeters(type.thicknessMm)) }
     var function by remember(type.id, type.function) { mutableStateOf(type.function) }
     var functionsOpen by remember { mutableStateOf(false) }
+    var layers by remember(type.id, type.layers) {
+        mutableStateOf(type.layers.map { LayerDraft(it.materialId, millimeters(it.thicknessMm), it.function) })
+    }
+    fun parsed(): List<BimWallLayer>? = layers.map { draft ->
+        val value = draft.thickness.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 && it.isFinite() }
+            ?: return null
+        BimWallLayer(draft.materialId, value, draft.function)
+    }
     val focusManager = LocalFocusManager.current
 
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
@@ -124,21 +224,57 @@ internal fun BimWallTypeEditor(type: BimWallType, uses: Int, viewModel: BimEdito
                     }
                 }
                 OutlinedTextField(
-                    value = thickness,
+                    value = if (layers.isEmpty()) thickness
+                        else parsed()?.let { millimeters(layersThicknessMm(it)) } ?: "—",
                     onValueChange = { thickness = it },
-                    label = { Text("Grosor mm") },
+                    readOnly = layers.isNotEmpty(),
+                    label = { Text(if (layers.isEmpty()) "Grosor mm" else "Total mm") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f).testTag("wall-type-thickness")
                 )
             }
+            if (layers.isNotEmpty()) {
+                Text("Capas, de exterior a interior", style = MaterialTheme.typography.labelSmall)
+            }
+            layers.forEachIndexed { index, draft ->
+                LayerRow(
+                    draft = draft,
+                    index = index,
+                    document = document,
+                    onChange = { changed -> layers = layers.toMutableList().also { it[index] = changed } },
+                    onUp = {
+                        if (index > 0) layers = layers.toMutableList().also {
+                            it[index] = it[index - 1]
+                            it[index - 1] = draft
+                        }
+                    },
+                    onRemove = { layers = layers.filterIndexed { i, _ -> i != index } }
+                )
+            }
+            OutlinedButton(
+                onClick = {
+                    // La primera capa parte del grosor que ya tenía el tipo.
+                    layers = layers + LayerDraft(
+                        BimWallCatalog.materials.first().id,
+                        if (layers.isEmpty()) thickness else "10",
+                        if (layers.isEmpty()) BimLayerFunction.STRUCTURE else BimLayerFunction.FINISH
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Añadir capa") }
             Button(
                 onClick = {
-                    val value = thickness.trim().replace(',', '.').toDoubleOrNull()
-                    if (value == null) viewModel.showMessage("Introduce un grosor válido en milímetros.")
-                    else {
+                    val drafted = parsed()
+                    val value = if (layers.isEmpty()) thickness.trim().replace(',', '.').toDoubleOrNull()
+                        else drafted?.let(::layersThicknessMm)
+                    if (value == null || drafted == null) {
+                        viewModel.showMessage("Introduce un grosor válido en milímetros.")
+                    } else {
                         focusManager.clearFocus(force = true)
-                        viewModel.saveWallType(type.copy(name = name, function = function, thicknessMm = value))
+                        viewModel.saveWallType(
+                            type.copy(name = name, function = function, thicknessMm = value, layers = drafted)
+                        )
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

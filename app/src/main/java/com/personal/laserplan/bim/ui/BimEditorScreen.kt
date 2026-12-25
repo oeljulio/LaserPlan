@@ -60,6 +60,7 @@ import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimPlanRegion
+import com.personal.laserplan.geometry.jts.BimLayerGeometry
 import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingLine
@@ -102,6 +103,12 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
     val surfaceColor = MaterialTheme.colorScheme.surface
     val primaryColor = MaterialTheme.colorScheme.primary
     val hostColor = MaterialTheme.colorScheme.tertiary
+    // Representación derivada; si fallara, el muro se sigue viendo macizo.
+    val layerBands = remember(state.document, state.projection) {
+        state.projection?.let {
+            runCatching { BimLayerGeometry.bands(state.document, it.wallRegions) }.getOrNull()
+        }.orEmpty()
+    }
 
     BackHandler(enabled = state.activeTool == BimEditorTool.WALL) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
@@ -272,6 +279,15 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         }
                     }
                     drawPath(union(regions), Color(0xFFB8C6D9))
+                    layerBands.forEach { band ->
+                        val path = Path().apply {
+                            fillType = PathFillType.EvenOdd
+                            addModelRing(this, camera, band.outerRing, width, height)
+                            band.holes.forEach { addModelRing(this, camera, it, width, height) }
+                        }
+                        state.document.material(band.materialId)?.let { drawPath(path, materialColor(it.color)) }
+                        drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
+                    }
                     state.selectedWallId?.takeIf { state.document.wall(it) != null }?.let { selectedId ->
                         val segments = BimWallRuns.of(state.document, selectedId).wallIds.toSet()
                         drawPath(
@@ -401,7 +417,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         Text("No se pudo derivar la planta: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                     }
                     state.editingTypeId?.let(state.document::wallType)?.let { type ->
-                        BimWallTypeEditor(type, state.document.walls().count { it.typeId == type.id }, viewModel)
+                        BimWallTypeEditor(state.document, type, viewModel)
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
@@ -694,7 +710,12 @@ private fun WallPropertiesPanel(
             }
             BimWallTypeSelector(state.document, wall.typeId, viewModel)
             wall.typeId?.let { typeId ->
-                TextButton(onClick = { viewModel.editWallType(typeId) }) { Text("Editar tipo") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { viewModel.editWallType(typeId) }) { Text("Editar tipo") }
+                    if (state.document.wallType(typeId)?.layers?.isNotEmpty() == true) {
+                        TextButton(onClick = viewModel::flipSelectedWall) { Text("Voltear cara exterior") }
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
