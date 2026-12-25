@@ -223,7 +223,7 @@ class Bim3AcceptanceMatrixTest {
         val mark = (outcome as BimProjectionOutcome.Success).projection.openings.single()
 
         assertEquals(legacy, loaded.openings().single())
-        assertEquals(legacy.id, mark.id)
+        assertEquals(legacy.id, mark.openingId)
         assertEquals(BimSillHeight.Unset, mark.sillHeightMm)
     }
 
