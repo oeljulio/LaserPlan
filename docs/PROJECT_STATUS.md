@@ -8,7 +8,8 @@
   En muros inclinados el corte admite hasta 0,001 mm de quiebro (antes exigía un
   punto exacto y fallaba). Los paneles flotan sobre el plano, que ya no se mueve;
   al tocar un muro salen solo sus propiedades. Los cruces ya guardados en planos
-  anteriores no se modifican solos. **Pendiente: prueba física.**
+  anteriores no se modifican solos. CI SUCCESS sobre `44794d1` (#382).
+  **Pendiente: prueba física.**
 - **Corrección tras prueba física (rama `bim/etapa-1-manejo`).** Los muros que
   llegan a menos de 30° no se recortaban: el límite de unión pasa a 5° y una
   esquina muy aguda se resuelve a tope. Pantalla despejada: una barra arriba,
