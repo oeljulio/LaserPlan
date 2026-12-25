@@ -10,13 +10,15 @@ import kotlin.math.hypot
  * cambian; los nodos con tres o más muros conservan el testero perpendicular.
  *
  * El nodo completo conserva el testero perpendicular si los muros no tienen la
- * misma extensión vertical, forman menos de 30 grados, el inglete se aleja más
+ * misma extensión vertical, forman menos de 30 o más de 175 grados, el inglete se aleja más
  * de [MITER_LIMIT] veces el mayor espesor, consume media longitud de un muro o
  * recortaría la jamba de un hueco.
  */
 internal object Bim3WallJoins {
     private const val MITER_LIMIT = 4.0
+    /** Cosenos entre brazos admitidos: entre 30 y 175 grados. */
     private const val MAX_COSINE = 0.8660254037844387
+    private const val MIN_COSINE = -0.9961946980917455
 
     /**
      * Extremo de un muro visto desde su nodo. [footprint] está en orden inicio
@@ -55,9 +57,9 @@ internal object Bim3WallJoins {
             if (incident.size != 2) return@forEach
             val (a, b) = incident.sortedBy { it.wall.wallId.value }
             if (a.wall.bottomMm != b.wall.bottomMm || a.wall.topMm != b.wall.topMm) return@forEach
-            val cross = a.ux * b.uy - a.uy * b.ux
             val cosine = (a.ux * b.ux + a.uy * b.uy) / (hypot(a.ux, a.uy) * hypot(b.ux, b.uy))
-            if (cross == 0.0 || cosine > MAX_COSINE) return@forEach
+            // Fuera del rango las caras son casi paralelas o el pico es desmesurado.
+            if (cosine !in MIN_COSINE..MAX_COSINE) return@forEach
             // La cara izquierda de un brazo se encuentra con la derecha del otro.
             val first = intersection(
                 a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]

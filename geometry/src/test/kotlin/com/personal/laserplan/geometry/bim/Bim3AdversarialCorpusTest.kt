@@ -232,7 +232,7 @@ class Bim3AdversarialCorpusTest {
             val (a, b) = incident
             val (ax, ay) = face(a, 1).second
             val (bx, by) = face(b, 1).second
-            if (ax * bx + ay * by > 0.8660254037844387 || ax * by - ay * bx == 0.0) continue
+            if (ax * bx + ay * by !in -0.9961946980917455..0.8660254037844387) continue
             val found = listOf(1, -1).map { side ->
                 val (p, u) = face(a, side)
                 val (q, v) = face(b, -side)

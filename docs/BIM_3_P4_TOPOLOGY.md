@@ -104,7 +104,7 @@ triángulos de penetración, salientes ni escalones en los encuentros.
 
 **Esquinas:** el usuario aprobó el 2026-12-25 el inglete en nodos de dos muros.
 Conservan el testero recto los nodos con extensiones verticales distintas,
-ángulos menores de 30°, inglete demasiado largo o un hueco dentro de la zona de
+ángulos menores de 30° o mayores de 175°, inglete demasiado largo o un hueco dentro de la zona de
 corte, y los nodos de tres o más muros.
 
 1. **L:** dos muros a 90°. Confirmar que la esquina exterior e interior forman

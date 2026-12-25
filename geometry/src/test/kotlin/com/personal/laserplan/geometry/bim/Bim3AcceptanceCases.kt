@@ -868,13 +868,14 @@ internal object Bim3AcceptanceCases {
 
             coordinator.execute(renameGround(coordinator.state.document))
             assertEquals(emptyList(), stale())
+            // La altura interviene en la planta: decide el inglete de las esquinas.
             coordinator.execute(height(2_900.0))
-            assertEquals(listOf(bandsView), stale())
+            assertEquals(listOf(groundPlan, bandsView), stale())
             deriveAll()
             coordinator.execute(thickness(200.0))
             assertEquals(listOf(groundPlan, bandsView), stale())
             deriveAll()
-            assertEquals(6, probe.calls.get())
+            assertEquals(7, probe.calls.get())
             for (target in targets) {
                 assertTrue(coordinator.state.usability(target) is BimDerivationUsability.Usable)
             }

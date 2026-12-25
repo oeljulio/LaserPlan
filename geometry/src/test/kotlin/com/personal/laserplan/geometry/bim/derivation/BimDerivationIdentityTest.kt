@@ -47,7 +47,7 @@ class BimDerivationIdentityTest {
             id(document).fingerprint.value
         )
         assertEquals(
-            "b5b2b1e48c7d7e585c77c090a4913fa98b00280e030d87f813878210f73e0667",
+            "39a4bbe726efdb3d52df1df3b5557fdc88049d0eac517cdfd44ca4112c9fd5c8",
             plan(document).fingerprint.value
         )
     }
