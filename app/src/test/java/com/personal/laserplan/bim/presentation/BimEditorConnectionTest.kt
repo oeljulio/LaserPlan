@@ -82,11 +82,12 @@ class BimEditorConnectionTest {
     fun axisSnapOffersATypedCandidateWithoutChangingTheDocument() {
         val viewModel = hostEditor()
         val before = viewModel.state.document
+        viewModel.setTool(BimEditorTool.WALL)
         // Lejos de la referencia perpendicular (x = 1000), que tiene prioridad propia.
-        viewModel.draw(BimPoint2(1_000.0, 2_000.0), BimPoint2(1_300.0, 40.0))
+        viewModel.onCanvasTap(BimPoint2(1_000.0, 2_000.0))
+        viewModel.updatePreviewPoint(BimPoint2(1_300.0, 40.0))
 
-        val end = viewModel.state.pendingConnection!!.end as BimWallEnd.Connected
-        val candidate = end.candidate as BimConnectionCandidate.WallAxisPoint
+        val candidate = viewModel.state.previewCandidate as BimConnectionCandidate.WallAxisPoint
         assertEquals(BimWallId("host"), candidate.wallId)
         assertEquals(1_300.0, candidate.stationMm, 0.0)
         assertEquals(BimPoint2(1_300.0, 0.0), candidate.point)
@@ -95,11 +96,10 @@ class BimEditorConnectionTest {
     }
 
     @Test
-    fun confirmingABranchSplitsAndCreatesInOneRevision() {
+    fun releasingOnAnAxisSplitsAndCreatesInOneRevision() {
         val viewModel = hostEditor()
         val before = viewModel.state.document
         viewModel.draw(BimPoint2(2_000.0, 2_000.0), BimPoint2(2_000.0, 0.0))
-        viewModel.confirmConnection()
 
         val after = viewModel.state.document
         assertEquals(before.revision + 1, after.revision)
@@ -119,26 +119,13 @@ class BimEditorConnectionTest {
 
     /** Dos muros que se cruzan en planta sin solapar en altura. */
     @Test
-    fun confirmingACrossingSplitsBothHostsWithOneSharedNode() {
+    fun releasingOnACrossingSplitsBothHostsWithOneSharedNode() {
         val viewModel = editor {
             wall(it, "low", BimPoint2(0.0, 0.0), BimPoint2(4_000.0, 0.0)) +
                 wall(it, "high", BimPoint2(2_000.0, -2_000.0), BimPoint2(2_000.0, 2_000.0), base = 2_000.0)
         }
         val before = viewModel.state.document
         viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(2_010.0, 10.0))
-        val candidate = (viewModel.state.pendingConnection!!.end as BimWallEnd.Connected).candidate
-        assertEquals(
-            listOf(BimWallId("high"), BimWallId("low")),
-            (candidate as BimConnectionCandidate.WallAxisIntersection).hostWallIds
-        )
-        // Sin elegir anfitriones no se divide nada.
-        viewModel.confirmConnection()
-        assertSame(before, viewModel.state.document)
-
-        viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(2_010.0, 10.0))
-        viewModel.toggleHostWall(atStart = false, wallId = BimWallId("high"))
-        viewModel.toggleHostWall(atStart = false, wallId = BimWallId("low"))
-        viewModel.confirmConnection()
 
         val after = viewModel.state.document
         assertEquals(before.revision + 1, after.revision)
@@ -149,7 +136,7 @@ class BimEditorConnectionTest {
     }
 
     @Test
-    fun multiHostIntersectionRejectsPartialSelectionAtomically() {
+    fun releasingOnATripleCrossingSplitsEveryHost() {
         val viewModel = editor {
             wall(it, "horizontal", BimPoint2(-2_000.0, 0.0), BimPoint2(2_000.0, 0.0), height = 500.0) +
                 wall(it, "vertical", BimPoint2(0.0, -2_000.0), BimPoint2(0.0, 2_000.0), base = 500.0, height = 500.0) +
@@ -157,27 +144,7 @@ class BimEditorConnectionTest {
         }
         val before = viewModel.state.document
 
-        fun chooseCandidateAndDraw(): BimConnectionCandidate.WallAxisIntersection {
-            viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(0.0, 0.0))
-            return ((viewModel.state.pendingConnection!!.end as BimWallEnd.Connected)
-                .candidate as BimConnectionCandidate.WallAxisIntersection)
-        }
-
-        val candidate = chooseCandidateAndDraw()
-        assertEquals(3, candidate.hostWallIds.size)
-        candidate.hostWallIds.take(2).forEach {
-            viewModel.toggleHostWall(atStart = false, wallId = it)
-        }
-        viewModel.confirmConnection()
-
-        assertSame(before, viewModel.state.document)
-        assertTrue(viewModel.state.message, "todos los muros" in viewModel.state.message)
-
-        val retry = chooseCandidateAndDraw()
-        retry.hostWallIds.forEach {
-            viewModel.toggleHostWall(atStart = false, wallId = it)
-        }
-        viewModel.confirmConnection()
+        viewModel.draw(BimPoint2(3_000.0, 3_000.0), BimPoint2(0.0, 0.0))
 
         val after = viewModel.state.document
         assertEquals(before.revision + 1, after.revision)
@@ -201,7 +168,11 @@ class BimEditorConnectionTest {
 
     @Test
     fun cancellingThePreviewLeavesNoTrace() {
-        val viewModel = hostEditor()
+        // Solo quedan pendientes las conexiones con varias soluciones.
+        val viewModel = editor {
+            wall(it, "low", BimPoint2(0.0, 0.0), BimPoint2(2_000.0, 0.0)) +
+                wall(it, "high", BimPoint2(2_000.0, 0.0), BimPoint2(4_000.0, 0.0), base = 2_000.0)
+        }
         val before = viewModel.state.document
         viewModel.draw(BimPoint2(2_000.0, 2_000.0), BimPoint2(2_000.0, 0.0))
         assertNotNull(viewModel.state.pendingConnection)
@@ -231,7 +202,6 @@ class BimEditorConnectionTest {
         }
         val before = viewModel.state.document
         viewModel.draw(BimPoint2(2_000.0, 2_000.0), BimPoint2(2_000.0, 0.0))
-        viewModel.confirmConnection()
 
         assertSame(before, viewModel.state.document)
         assertEquals(false, viewModel.state.canUndo)

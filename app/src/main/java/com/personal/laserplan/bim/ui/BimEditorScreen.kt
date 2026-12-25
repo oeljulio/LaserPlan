@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
@@ -63,6 +63,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimWall
 import com.personal.laserplan.geometry.bim.BimWallId
@@ -219,6 +220,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                             onClick = viewModel::cyclePolarStep,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) { Text("Paso ${state.polarStepDegrees.toInt()}°") }
+                        BimSnapMenu(state, viewModel, Modifier.weight(1f))
                     }
                 }
             }
@@ -240,6 +242,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
             )
         }
 
+        var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
+        BimSnapHaptics(state, aimFinger != null)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.fillMaxSize()
@@ -247,70 +251,31 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     .clipToBounds()
                     .onSizeChanged { canvasSize = it }
                     .testTag("bim-plan-canvas")
-                    .pointerInput(state.activeTool, state.document.revision, state.activeLevelId) {
-                        detectTapGestures { offset ->
-                            val currentState = latestState.value
-                            val width = size.width.toDouble()
-                            val height = size.height.toDouble()
-                            val point = currentState.viewport.screenToModel(
-                                offset.x.toDouble(), offset.y.toDouble(), width, height
-                            )
-                            val scale = currentState.viewport.scaleFor(width, height)
-                            val hitToleranceMm = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
-                            val gridMm = when {
-                                scale * 100.0 < 12.0 -> 1000.0
-                                scale * 100.0 < 28.0 -> 500.0
-                                else -> 100.0
-                            }
-                            viewModel.onCanvasTap(point, hitToleranceMm, gridMm)
+                    .then(
+                        if (state.activeTool == BimEditorTool.WALL) {
+                            Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
+                        } else {
+                            Modifier
+                                .pointerInput(state.document.revision, state.activeLevelId) {
+                                    detectTapGestures { offset ->
+                                        tapModel(viewModel, latestState.value, offset, snapTolerancePx)
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { centroid, pan, zoom, _ ->
+                                        viewModel.transformViewport(
+                                            zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                            centroid.x - size.width / 2.0, centroid.y - size.height / 2.0
+                                        )
+                                    }
+                                }
                         }
-                    }
-                    .pointerInput(state.activeTool, state.pendingWallStart, state.pendingConnection == null) {
-    if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
-        state.pendingConnection == null
-    ) {
-        var lastPointerPosition: Offset? = null
-        fun updatePreview(position: Offset) {
-            lastPointerPosition = position
-            val currentState = latestState.value
-            val width = size.width.toDouble()
-            val height = size.height.toDouble()
-            val point = currentState.viewport.screenToModel(position.x.toDouble(), position.y.toDouble(), width, height)
-            val scale = currentState.viewport.scaleFor(width, height)
-            val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
-            val gridMm = when { scale * 100.0 < 12.0 -> 1000.0; scale * 100.0 < 28.0 -> 500.0; else -> 100.0 }
-            viewModel.updatePreviewPoint(point, tolerance, gridMm)
-        }
-        detectDragGestures(
-            onDragStart = ::updatePreview,
-            onDrag = { change, _ -> change.consume(); updatePreview(change.position) },
-            onDragEnd = {
-                val currentState = latestState.value
-                val position = lastPointerPosition
-                if (position != null) {
-                    val width = size.width.toDouble(); val height = size.height.toDouble()
-                    val point = currentState.viewport.screenToModel(position.x.toDouble(), position.y.toDouble(), width, height)
-                    val scale = currentState.viewport.scaleFor(width, height)
-                    val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
-                    val gridMm = when { scale * 100.0 < 12.0 -> 1000.0; scale * 100.0 < 28.0 -> 500.0; else -> 100.0 }
-                    viewModel.onCanvasTap(point, tolerance, gridMm)
-                }
-            },
-            onDragCancel = { viewModel.updatePreviewPoint(null) }
-        )
-    }
-}
-.pointerInput(state.activeTool) {
-    if (state.activeTool == BimEditorTool.SELECT) {
-        detectTransformGestures { centroid, pan, zoom, _ ->
-            viewModel.transformViewport(zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(), centroid.x - size.width / 2.0, centroid.y - size.height / 2.0)
-        }
-    }
-}
+                    )
             ) {
                 // The IME can temporarily collapse the weighted canvas to zero height.
                 // Do not call scaleFor/modelToScreen until the viewport is measurable.
                 if (!BimViewportTransform.hasRenderableArea(size.width.toDouble(), size.height.toDouble())) return@Canvas
+                val scene: DrawScope.() -> Unit = scene@{
                 drawRect(surfaceColor)
                 val width = size.width.toDouble()
                 val height = size.height.toDouble()
@@ -410,12 +375,28 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     drawCircle(hostColor, 10f, Offset(marker.xPx.toFloat(), marker.yPx.toFloat()))
                 }
 
+                state.snapCandidate?.takeIf { it.kind == BimSnapKind.TRACKING }?.let { candidate ->
+                    // Guía hasta el punto con el que se está alineando.
+                    val anchors = state.document.nodes().filter { it.levelId == state.activeLevelId }
+                        .map { it.position } + listOfNotNull(state.pendingWallStart)
+                    val to = candidate.point
+                    listOfNotNull(
+                        anchors.firstOrNull { it != to && it.xMm == to.xMm },
+                        anchors.firstOrNull { it != to && it.yMm == to.yMm }
+                    ).forEach { anchor ->
+                        val a = camera.modelToScreen(anchor, width, height)
+                        val b = camera.modelToScreen(to, width, height)
+                        drawLine(
+                            primaryColor, Offset(a.xPx.toFloat(), a.yPx.toFloat()),
+                            Offset(b.xPx.toFloat(), b.yPx.toFloat()), 1.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 8f))
+                        )
+                    }
+                }
+
                 state.snapCandidate?.let { candidate ->
                     val marker = camera.modelToScreen(candidate.point, width, height)
-                    val center = Offset(marker.xPx.toFloat(), marker.yPx.toFloat())
-                    drawCircle(primaryColor, 8f, center, style = Stroke(width = 2f))
-                    drawLine(primaryColor, Offset(center.x - 11f, center.y), Offset(center.x + 11f, center.y), 1.5f)
-                    drawLine(primaryColor, Offset(center.x, center.y - 11f), Offset(center.x, center.y + 11f), 1.5f)
+                    drawSnapMarker(candidate.kind, Offset(marker.xPx.toFloat(), marker.yPx.toFloat()), primaryColor)
                 }
 
                 state.pendingWallStart?.let { pending ->
@@ -432,7 +413,18 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         )
                     }
                 }
+                }
+                scene()
+                aimFinger?.let { finger ->
+                    val shown = state.previewPoint ?: return@let
+                    val camera = state.viewport
+                    val target = camera.modelToScreen(shown, size.width.toDouble(), size.height.toDouble())
+                    drawAimAndLoupe(
+                        finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor, scene
+                    )
+                }
             }
+            if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             if (state.projection == null && state.projectionError == null) {
                 Text(
                     "Preparando vista…",
@@ -755,7 +747,7 @@ private fun formatMillimeters(value: Double): String =
 
 private fun String.toDoubleFlexible(): Double? = trim().replace(',', '.').toDoubleOrNull()
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawModelLine(
+private fun DrawScope.drawModelLine(
     camera: com.personal.laserplan.bim.presentation.BimViewportTransform,
     start: BimPoint2,
     end: BimPoint2,

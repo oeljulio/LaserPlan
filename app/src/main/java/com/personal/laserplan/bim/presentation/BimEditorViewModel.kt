@@ -44,6 +44,23 @@ enum class BimEditorTool { SELECT, WALL }
 /** Dos extremos a la espera de confirmación; no ha creado identidades ni cambios. */
 data class BimPendingConnection(val start: BimWallEnd, val end: BimWallEnd)
 
+/** Capturas que el usuario puede activar, con su nombre visible y en el orden del menú. */
+val BIM_SNAP_OPTIONS: List<Pair<String, Set<BimSnapKind>>> = listOf(
+    "Extremo / nodo" to setOf(
+        BimSnapKind.NODE, BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT
+    ),
+    "Punto medio" to setOf(BimSnapKind.MIDPOINT),
+    "Intersección" to setOf(BimSnapKind.INTERSECTION),
+    "Perpendicular" to setOf(BimSnapKind.PERPENDICULAR),
+    "Sobre el eje" to setOf(BimSnapKind.ON_AXIS),
+    "Esquina de muro" to setOf(BimSnapKind.FACE_CORNER),
+    "Cara de muro" to setOf(BimSnapKind.FACE),
+    "Alineado (horizontal / vertical)" to setOf(BimSnapKind.TRACKING),
+    "Extensión" to setOf(BimSnapKind.EXTENSION),
+    "Paralelo" to setOf(BimSnapKind.PARALLEL),
+    "Centro y cuadrante" to setOf(BimSnapKind.CENTER, BimSnapKind.QUADRANT)
+)
+
 /** Estado inmutable de presentación; no contiene un segundo modelo editable. */
 data class BimEditorUiState(
     val document: BimDocument,
@@ -53,6 +70,10 @@ data class BimEditorUiState(
     val projectionRevision: Long? = null,
     val activeTool: BimEditorTool = BimEditorTool.SELECT,
     val snapEnabled: Boolean = true,
+    /** Capturas activas cuando Snap está encendido. */
+    val snapKinds: Set<BimSnapKind> = BIM_SNAP_OPTIONS.flatMapTo(LinkedHashSet()) { it.second },
+    /** Dibuja el punto por encima del dedo, para no taparlo. */
+    val offsetAim: Boolean = true,
     val orthoEnabled: Boolean = false,
     val gridSnapEnabled: Boolean = false,
     val polarEnabled: Boolean = false,
@@ -202,16 +223,17 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
             )
             return
         }
-        if (changesTopology(start) || changesTopology(end)) {
+        // El punto se fija al soltar. Solo se pregunta cuando hay varias soluciones.
+        if (needsChoice(start) || needsChoice(end)) {
             state = state.copy(
-                pendingConnection = BimPendingConnection(start, end),
+                pendingConnection = BimPendingConnection(allHosts(start), allHosts(end)),
                 previewPoint = end.point,
                 previewCandidate = candidate,
                 snapCandidate = marker,
-                message = "Revisa la conexión y confírmala o descártala."
+                message = "Hay varios nodos en ese punto: elige cuál conservar."
             )
         } else {
-            createWall(start, end)
+            createWall(allHosts(start), allHosts(end))
         }
     }
 
@@ -220,6 +242,17 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         if (state.storageError != null || state.migrationRequired) return
         val pending = state.pendingConnection ?: return
         createWall(pending.start, pending.end)
+    }
+
+    private fun needsChoice(end: BimWallEnd): Boolean =
+        end is BimWallEnd.Connected && end.candidate is BimConnectionCandidate.AmbiguousCoincidentNodes
+
+    /** En un cruce la única solución válida es dividir todos los muros que pasan por él. */
+    private fun allHosts(end: BimWallEnd): BimWallEnd {
+        val candidate = (end as? BimWallEnd.Connected)?.candidate
+        return if (candidate is BimConnectionCandidate.WallAxisIntersection) {
+            end.copy(hostWallIds = candidate.hostWallIds)
+        } else end
     }
 
     /** Descarta la previsualización sin tocar documento, historial ni archivos. */
@@ -292,7 +325,9 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
         val target = if (start == null) resolved.point else applyDistanceInput(start, resolved.point)
         val marker = resolved.candidate.takeIf { target == resolved.point }
-        if (state.snapEnabled) {
+        // Cara y esquina son puntos fuera del eje: se respetan, sin conectar.
+        val onFace = marker?.kind == BimSnapKind.FACE || marker?.kind == BimSnapKind.FACE_CORNER
+        if (state.snapEnabled && !onFace) {
             val candidate = BimWallConnection.detect(state.document, state.activeLevelId, target, toleranceMm)
             val fixedLength = start != null && state.distanceInputMm.isNotBlank()
             if (candidate != null && (!fixedLength || candidate.point == target)) {
@@ -343,8 +378,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         toleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        if (state.activeTool != BimEditorTool.WALL || state.pendingWallStart == null ||
-            state.pendingConnection != null
+        if (state.activeTool != BimEditorTool.WALL || state.pendingConnection != null
         ) return
         if (point == null) {
             state = state.copy(previewPoint = null, previewCandidate = null, snapCandidate = null)
@@ -361,6 +395,15 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
 
     /** Activa/desactiva las capturas geométricas del documento BIM. */
     fun toggleSnap() { changePrecision(state.copy(snapEnabled = !state.snapEnabled)) }
+
+    /** Activa o desactiva un grupo de capturas. */
+    fun toggleSnapKinds(kinds: Set<BimSnapKind>) {
+        val active = state.snapKinds.containsAll(kinds)
+        changePrecision(state.copy(snapKinds = if (active) state.snapKinds - kinds else state.snapKinds + kinds))
+    }
+
+    /** Alterna entre dibujar por encima del dedo o justo bajo él. */
+    fun toggleOffsetAim() { state = state.copy(offsetAim = !state.offsetAim) }
 
     /** Activa/desactiva la restricción ortogonal de 90° y desactiva Polar. */
     fun toggleOrtho() { changePrecision(state.copy(orthoEnabled = !state.orthoEnabled, polarEnabled = false)) }
@@ -399,11 +442,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         gridSizeMm: Double
     ): BimSnapResult {
         val enabled = buildSet {
-            if (state.snapEnabled) addAll(setOf(
-                BimSnapKind.NODE, BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
-                BimSnapKind.MIDPOINT, BimSnapKind.CENTER, BimSnapKind.QUADRANT,
-                BimSnapKind.INTERSECTION, BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
-            ))
+            if (state.snapEnabled) addAll(state.snapKinds)
             if (state.polarEnabled) add(BimSnapKind.ALIGNMENT)
         }
         val raw = if (state.snapEnabled || state.gridSnapEnabled || state.polarEnabled) {
@@ -412,6 +451,8 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
                 BimSnapContext(
                     enabledKinds = enabled,
                     referencePoint = state.pendingWallStart,
+                    faceLoops = state.projection?.wallRegions.orEmpty()
+                        .flatMap { listOf(it.outerRing) + it.holes },
                     gridEnabled = state.gridSnapEnabled,
                     gridMm = gridSizeMm,
                     alignmentAnglesDeg = if (state.polarEnabled) {

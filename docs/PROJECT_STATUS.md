@@ -2,6 +2,13 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Precisión táctil (misma rama `bim/etapa-1-manejo`).** Capturas nuevas de
+  esquina de muro, cara, sobre el eje y alineado, seleccionables en «Ajustes»,
+  con marca propia y nombre. Al dibujar: lupa, mira por encima del dedo
+  (desactivable), dos dedos para desplazar y acercar. El punto se fija al soltar;
+  solo se pregunta si hay varios nodos coincidentes. Los cruces dividen todos los
+  muros afectados. Cara y esquina colocan el punto sin unirlo al eje.
+  **Pendiente: CI y prueba física.**
 - **Etapa 1, manejo básico (rama `bim/etapa-1-manejo`, sin fusionar).** Borrar y
   mover el muro entero (los unidos se estiran sin girar) y varios proyectos
   locales (`bim/` sigue siendo el principal). Sin borrar proyectos todavía.

@@ -65,6 +65,40 @@ class BimSnapEngineTest {
         assertNull(result.candidate)
     }
 
+    /** Muro horizontal de 100 mm con su contorno visible. */
+    private fun faceSnap(cursor: BimPoint2, kinds: Set<BimSnapKind>): BimSnapResult {
+        val doc = document(listOf(BimPoint2(0.0, 0.0) to BimPoint2(1_000.0, 0.0)))
+        val loop = listOf(
+            BimPoint2(0.0, -50.0), BimPoint2(1_000.0, -50.0), BimPoint2(1_000.0, 50.0), BimPoint2(0.0, 50.0)
+        )
+        return BimSnapEngine.snap(
+            doc, doc.levels().single().id, cursor, 100.0,
+            BimSnapContext(enabledKinds = kinds, faceLoops = listOf(loop))
+        )
+    }
+
+    @Test fun visibleCornerOfAWallIsCaptured() {
+        val result = faceSnap(BimPoint2(1_010.0, 60.0), setOf(BimSnapKind.FACE_CORNER))
+        assertEquals(BimSnapKind.FACE_CORNER, result.candidate?.kind)
+        assertEquals(BimPoint2(1_000.0, 50.0), result.point)
+    }
+
+    @Test fun axisWinsInsideTheWallBodyAndFaceWinsOutside() {
+        val kinds = setOf(BimSnapKind.FACE, BimSnapKind.ON_AXIS)
+        val inside = faceSnap(BimPoint2(300.0, 40.0), kinds)
+        assertEquals(BimSnapKind.ON_AXIS, inside.candidate?.kind)
+        assertEquals(BimPoint2(300.0, 0.0), inside.point)
+        val outside = faceSnap(BimPoint2(300.0, 80.0), kinds)
+        assertEquals(BimSnapKind.FACE, outside.candidate?.kind)
+        assertEquals(BimPoint2(300.0, 50.0), outside.point)
+    }
+
+    @Test fun trackingAlignsWithNodesFarAway() {
+        val result = faceSnap(BimPoint2(1_004.0, 3_000.0), setOf(BimSnapKind.TRACKING))
+        assertEquals(BimSnapKind.TRACKING, result.candidate?.kind)
+        assertEquals(BimPoint2(1_000.0, 3_000.0), result.point)
+    }
+
     @Test fun orthoAndPolarUseDeterministicDirections() {
         val origin = BimPoint2(0.0, 0.0)
         assertEquals(BimPoint2(100.0, 0.0), BimAngularConstraint.ortho(origin, BimPoint2(100.0, 12.0)))
