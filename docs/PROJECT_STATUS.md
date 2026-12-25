@@ -2,13 +2,13 @@
 
 ## Estado vigente — 2026-12-25
 
-- **Etapa 2, APK 1: tipos de muro (rama `bim/etapa-2-tipos-de-muro`, sin
-  fusionar).** Crear, duplicar, asignar, editar y borrar tipos (nombre, función y
+- **Etapa 2, APK 1: tipos de muro (rama `bim/etapa-2-tipos-de-muro`).** Crear, duplicar, asignar, editar y borrar tipos (nombre, función y
   grosor); cambiar un tipo cambia sus muros. Un muro sin tipo es genérico, con
   grosor libre, así que los planos anteriores no se reescriben; el formato v4
   solo se usa cuando hay tipos. Sin capas ni materiales todavía. CI SUCCESS sobre
   `c3505571cba7fffb9d5b8a54ee5ce7a380f2f2a9` (ejecución #384 `51850450973`,
-  artefacto `LaserPlan-debug` ID `17872724482`). **Pendiente: prueba física.**
+  artefacto `LaserPlan-debug` ID `17872724482`). **Aceptado por el usuario en
+  dispositivo e integrado en `main`.**
 - **Etapa 1 integrada en `main`** (`1b5b59c`, CI SUCCESS, ejecución #383).
 - **Cruces, uniones y propiedades (rama `bim/etapa-1-manejo`).** Ningún muro
   atraviesa a otro: el existente sigue entero y el nuevo queda en dos; «Este muro
