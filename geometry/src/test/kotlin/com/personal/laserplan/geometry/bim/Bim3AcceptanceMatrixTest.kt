@@ -109,6 +109,158 @@ class Bim3AcceptanceMatrixTest {
         assertEquals(six(base * 27), volume(3, 7_000.0))
     }
 
+    /** T y cruz: atribución por celda, grupo único y solo superficies exteriores. */
+    @Test
+    fun `W-004 W-016 W-017 y SRC-008 atribucion por celda sin caras interiores`() {
+        fun halves() = listOf(
+            TestWall(0.0, 0.0, 2_000.0, 0.0, id = "a"), TestWall(2_000.0, 0.0, 4_000.0, 0.0, id = "b")
+        )
+        val t = halves() + TestWall(2_000.0, 0.0, 2_000.0, 3_000.0, id = "c")
+        val cross = halves() + TestWall(2_000.0, 0.0, 2_000.0, 1_500.0, id = "c") +
+            TestWall(2_000.0, 0.0, 2_000.0, -1_500.0, id = "d")
+        val expected = listOf(
+            Triple(t, 14_100.0, mapOf(
+                "a" to 197_500.0, "b" to 197_500.0, "c" to 295_000.0, "a+c" to 2_500.0, "b+c" to 2_500.0
+            )),
+            Triple(cross, 14_000.0, mapOf(
+                "a" to 195_000.0, "b" to 195_000.0, "c" to 145_000.0, "d" to 145_000.0,
+                "a+c" to 2_500.0, "a+d" to 2_500.0, "b+c" to 2_500.0, "b+d" to 2_500.0
+            ))
+        )
+        for ((walls, perimeter, owners) in expected) {
+            val document = testDocument(walls)
+            val planar = Bim3WallKernel.derive(document)
+            val cells = planar.bands.single().cells
+
+            assertEquals(owners, cells.groupBy { cell -> cell.contributingWallIds.joinToString("+") { it.value } }
+                .mapValues { (_, group) -> group.sumOf { it.areaMm2 } })
+            assertEquals(1, cells.map { it.topologyGroupId }.distinct().size)
+            assertEquals(1, planar.connectedComponents.size)
+
+            val result = Bim3WallSolidKernel.derive(planar)
+            assertValid(result)
+            // La longitud de las caras verticales es el perímetro de la unión:
+            // ninguna frontera entre celdas aparece como superficie.
+            val lateral = result.bodies.single().faces.filter {
+                it.kind == Bim3SolidFaceKind.VERTICAL_OUTER || it.kind == Bim3SolidFaceKind.VERTICAL_INNER
+            }.sumOf { kotlin.math.hypot(
+                it.outerLoop[1].xMm - it.outerLoop[0].xMm, it.outerLoop[1].yMm - it.outerLoop[0].yMm
+            ) }
+            assertEquals(perimeter, lateral)
+        }
+    }
+
+    @Test
+    fun `O-001 puertas de distintos anchos y alturas desde la base`() {
+        val source = testDocument(listOf(TestWall(0.0, 0.0, 4_000.0, 0.0, id = "host")))
+        fun door(id: String, offset: Double, width: Double, height: Double) = BimCommand.PutOpening(
+            BimOpening(
+                BimOpeningId(id), BimWallId("host"), BimOpeningType.DOOR,
+                offset, width, BimSillHeight.Defined(0.0), height
+            )
+        )
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(listOf(door("narrow", 200.0, 600.0, 1_900.0), door("full", 1_500.0, 1_200.0, 2_800.0)))
+        ).document
+
+        val result = document.solids()
+
+        assertValid(result)
+        assertEquals(six((4_000L * 2_800 - 600 * 1_900 - 1_200 * 2_800) * 100), result.sixVolume())
+    }
+
+    @Test
+    fun `O-003 ventanas en varios niveles usan la base de cada muro`() {
+        val source = BimDocument.empty()
+        val lower = source.levels().single()
+        val upper = BimLevel(BimLevelId("level-1"), "Nivel 1", 3_000.0, null)
+        val commands = mutableListOf<BimCommand>(BimCommand.PutLevel(upper))
+        for ((i, level) in listOf(lower, upper).withIndex()) {
+            val start = BimNode(BimNodeId("s$i"), level.id, BimPoint2(0.0, 0.0))
+            val end = BimNode(BimNodeId("e$i"), level.id, BimPoint2(4_000.0, 0.0))
+            commands += BimCommand.PutNode(start)
+            commands += BimCommand.PutNode(end)
+            commands += BimCommand.PutWall(
+                BimWall(BimWallId("w$i"), start.id, end.id, level.id, 0.0, 100.0, 2_800.0)
+            )
+            commands += BimCommand.PutOpening(
+                BimOpening(
+                    BimOpeningId("o$i"), BimWallId("w$i"), BimOpeningType.WINDOW,
+                    1_000.0, 900.0, BimSillHeight.Defined(900.0), 1_000.0
+                )
+            )
+        }
+        val document = BimCommandProcessor.execute(source, BimCommand.Batch(commands)).document
+
+        assertEquals(
+            listOf(
+                0.0 to 900.0, 900.0 to 1_900.0, 1_900.0 to 2_800.0,
+                3_000.0 to 3_900.0, 3_900.0 to 4_900.0, 4_900.0 to 5_800.0
+            ),
+            Bim3WallKernel.derive(document).bands.map { it.interval.bottomMm to it.interval.topMm }
+        )
+        val result = document.solids()
+        assertValid(result)
+        assertEquals(six(2L * (4_000L * 2_800 - 900 * 1_000) * 100), result.sixVolume())
+    }
+
+    @Test
+    fun `O-004 la planta conserva el simbolo de una ventana UNSET`() {
+        val source = testDocument(listOf(TestWall(0.0, 0.0, 4_000.0, 0.0, id = "host")))
+        val legacy = BimOpening(
+            BimOpeningId("legacy"), BimWallId("host"), BimOpeningType.WINDOW,
+            900.0, 600.0, BimSillHeight.Unset, 1_000.0
+        )
+        val loaded = BimDocument(
+            source.id, source.name, source.revision,
+            source.levels().associateBy { it.id }, source.nodes().associateBy { it.id },
+            source.walls().associateBy { it.id }, mapOf(legacy.id to legacy),
+            emptyMap(), emptyMap(), emptyMap()
+        )
+
+        val outcome = BimPlanProjector.project(loaded, loaded.levels().single().id)
+        val mark = (outcome as BimProjectionOutcome.Success).projection.openings.single()
+
+        assertEquals(legacy, loaded.openings().single())
+        assertEquals(legacy.id, mark.id)
+        assertEquals(BimSillHeight.Unset, mark.sillHeightMm)
+    }
+
+    @Test
+    fun `O-013 la oclusion total no elimina ni recorta el otro muro`() {
+        val result = Bim3WallKernel.derive(
+            testDocument(
+                listOf(
+                    TestWall(0.0, 0.0, 1_000.0, 0.0, id = "host"),
+                    TestWall(300.0, 1.0, 700.0, 1.0, thickness = 200.0, id = "other")
+                ),
+                listOf(TestOpening(0, 400.0, 200.0, 0.0, 2_800.0))
+            )
+        )
+        val areas = result.bands.single().cells
+            .groupBy { it.contributingWallIds.single().value }
+            .mapValues { (_, cells) -> cells.sumOf { it.areaMm2 } }
+
+        assertEquals(mapOf("host" to 80_000.0, "other" to 80_000.0), areas)
+        assertEquals(Bim3DerivationQuality.INVALID, result.quality)
+        assertTrue(result.diagnostics.any { it.code == "OPENING_FULLY_OCCLUDED" })
+    }
+
+    @Test
+    fun `SOL-004 contacto en un solo punto mantiene dos cuerpos`() {
+        val result = testDocument(
+            listOf(
+                TestWall(0.0, 50.0, 100.0, 50.0, height = 10.0),
+                TestWall(100.0, 150.0, 200.0, 150.0, height = 10.0, base = 10.0)
+            )
+        ).solids()
+
+        assertValid(result)
+        assertEquals(2, result.bodies.size)
+        assertEquals(listOf("SOLID_BODY_EDGE_CONTACT"), codes(result))
+    }
+
     @Test
     fun `W-006 y W-014 el orden de entrada no cambia solidos identidades ni diagnosticos`() {
         val oblique = listOf(
