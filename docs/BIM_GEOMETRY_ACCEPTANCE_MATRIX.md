@@ -255,6 +255,7 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
 | T-034 | Trifurcación Y de tres ramas a 150 mm | La proyección comparte el arreglo planar exacto del kernel y conserva la unión sin doble área ni solapes. |
 | T-035 | Cruce concurrente de tres anfitriones | La confirmación exige dividir todos los anfitriones en el mismo nodo; selección parcial rechazada atómicamente. |
+| T-036 | Grupos topológicos distintos con solape positivo en planta | La proyección falla explícitamente; no publica una unión geométrica sin identidad compartida. |
 
 ## Addendum — solape bidimensional de huecos
 
@@ -311,19 +312,19 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
   aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
-**Corpus v5** (v4 más regresiones de encuentros Y y cruces multi-anfitrión, además de los comandos topológicos de P4): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+**Corpus v6** (v4 más regresiones de encuentros Y y cruces multi-anfitrión, además de los comandos topológicos de P4): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
 caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
 parámetros, resultado esperado y oráculo. Configuración registrada: kernel 1,
 proyección de planta 2, JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
 si las filas `APROBADA` no coinciden exactamente con las cubiertas por casos, si
 queda alguna fila sin estado o si cambia la configuración. La evidencia fuera del corpus principal incluye `T-006`, `T-017`–`T-022`,
-`T-027` y `T-035` en `:app`; `T-034` está en `:geometry`.
+`T-027` y `T-035` en `:app`; `T-034` y `T-036` están en `:geometry`.
 
 AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
 `Bim3TopologyTest` son evidencia complementaria.
 
-Recuento de filas: APROBADA: 92, NO IMPLEMENTADA: 31, NO APLICA: 5 (128 filas con ID; las filas de sección §9 y §10 no se cuentan).
+Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
@@ -420,6 +421,7 @@ Recuento de filas: APROBADA: 92, NO IMPLEMENTADA: 31, NO APLICA: 5 (128 filas co
 | T-033 | APROBADA | Corpus `T-033/undo-redo` |
 | T-034 | APROBADA | `:geometry` `BimPlanProjectorTest.trifurcationYUsesExactPlanarGroupFromKernel` |
 | T-035 | APROBADA | `:app` `BimEditorConnectionTest.multiHostIntersectionRejectsPartialSelectionAtomically` |
+| T-036 | APROBADA | `:geometry` `BimPlanProjectorTest.disconnectedOverlappingGroupsAreRejectedByPlanProjection` |
 | Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-003 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
