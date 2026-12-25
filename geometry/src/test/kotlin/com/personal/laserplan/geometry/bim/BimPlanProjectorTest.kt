@@ -14,7 +14,7 @@ class BimPlanProjectorTest {
         val thicknessMm: Double = 100.0
     )
 
-    private fun crossDocument(reverseInsertion: Boolean = false): BimDocument {
+    private fun crossDocument(reverseInsertion: Boolean = false, thicknessMm: Double = 100.0): BimDocument {
         val document = BimDocument.empty()
         val levelId = document.levels().single().id
         val nodes = listOf(
@@ -25,10 +25,10 @@ class BimPlanProjectorTest {
             BimNode(BimNodeId("v-end"), levelId, BimPoint2(0.0, 500.0))
         )
         val walls = listOf(
-            BimWall(BimWallId("wall-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("wall-b"), nodes[1].id, nodes[2].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("wall-c"), nodes[3].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("wall-d"), nodes[1].id, nodes[4].id, levelId, 0.0, 100.0, 2_700.0)
+            BimWall(BimWallId("wall-a"), nodes[0].id, nodes[1].id, levelId, 0.0, thicknessMm, 2_700.0),
+            BimWall(BimWallId("wall-b"), nodes[1].id, nodes[2].id, levelId, 0.0, thicknessMm, 2_700.0),
+            BimWall(BimWallId("wall-c"), nodes[3].id, nodes[1].id, levelId, 0.0, thicknessMm, 2_700.0),
+            BimWall(BimWallId("wall-d"), nodes[1].id, nodes[4].id, levelId, 0.0, thicknessMm, 2_700.0)
         )
         val orderedWalls = if (reverseInsertion) walls.reversed() else walls
         return BimCommandProcessor.execute(
@@ -84,6 +84,11 @@ class BimPlanProjectorTest {
             ),
             shared.map { it.contributingWallIds.toSet() }.toSet()
         )
+
+        val thick = successfulProjection(crossDocument(thicknessMm = 150.0))
+        val thickShared = thick.wallRegions.filter { it.contributingWallIds.size == 2 }
+        assertEquals(277_500.0, thick.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+        assertEquals(22_500.0, thickShared.sumOf { it.areaMm2 }, 1e-4)
     }
 
     @Test
@@ -157,30 +162,30 @@ class BimPlanProjectorTest {
     @Test
     fun lAndTJunctionsMatchIndependentRectangleAreaOracles() {
         val l = documentForAxes(listOf(
-            Axis(0.0, 0.0, 1_000.0, 0.0),
-            Axis(1_000.0, 0.0, 1_000.0, 1_000.0)
+            Axis(0.0, 0.0, 1_000.0, 0.0, 150.0),
+            Axis(1_000.0, 0.0, 1_000.0, 1_000.0, 150.0)
         ))
         val t = documentForAxes(listOf(
-            Axis(-1_000.0, 0.0, 0.0, 0.0),
-            Axis(0.0, 0.0, 1_000.0, 0.0),
-            Axis(0.0, 0.0, 0.0, 1_000.0)
+            Axis(-1_000.0, 0.0, 0.0, 0.0, 150.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0, 150.0),
+            Axis(0.0, 0.0, 0.0, 1_000.0, 150.0)
         ))
-        assertEquals(197_500.0, projectArea(l), 1e-6)
-        assertEquals(295_000.0, projectArea(t), 1e-6)
+        assertEquals(294_375.0, projectArea(l), 1e-4)
+        assertEquals(438_750.0, projectArea(t), 1e-4)
     }
 
     @Test
     fun obliqueIntersectionMatchesAnalyticStripOracle() {
         val halfDiagonal = 707.1067811865476
         val document = documentForAxes(listOf(
-            Axis(-1_000.0, 0.0, 0.0, 0.0),
-            Axis(0.0, 0.0, 1_000.0, 0.0),
-            Axis(-halfDiagonal, -halfDiagonal, 0.0, 0.0),
-            Axis(0.0, 0.0, halfDiagonal, halfDiagonal)
+            Axis(-1_000.0, 0.0, 0.0, 0.0, 150.0),
+            Axis(0.0, 0.0, 1_000.0, 0.0, 150.0),
+            Axis(-halfDiagonal, -halfDiagonal, 0.0, 0.0, 150.0),
+            Axis(0.0, 0.0, halfDiagonal, halfDiagonal, 150.0)
         ))
         val projection = successfulProjection(document)
-        val expectedOverlap = 10_000.0 / sin(Math.PI / 4.0)
-        assertEquals(400_000.0 - expectedOverlap, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+        val expectedOverlap = 22_500.0 / sin(Math.PI / 4.0)
+        assertEquals(600_000.0 - expectedOverlap, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
         assertEquals(
             expectedOverlap,
             projection.wallRegions.filter { it.contributingWallIds.size == 2 }.sumOf { it.areaMm2 },
