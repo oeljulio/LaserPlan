@@ -11,8 +11,9 @@
   `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13. Cantidades deshabilitadas.
 - El validador del documento cambia respecto a `main`: huecos apilados, encaje
   en decimal y conservación del conflicto `UNSET`.
-- Verificación oficial: GitHub Actions sobre el HEAD de la PR; `080437f`, run
-  `51701060655`, 684 pruebas de geometría sin fallos, pruebas de app, lint y APK.
+- Verificación oficial: GitHub Actions sobre el HEAD de la PR; código en
+  `dfaa224`, run `51703227164`, 692 pruebas de geometría sin fallos, pruebas de
+  app, lint y APK. El SHA final documental figura en la descripción de PR #9.
 - Resto de BIM-3 (espacios, comandos topológicos, BVH, picking, snapping,
   proyecciones, publicación de derivaciones) no implementado. BIM-4 no iniciada.
 

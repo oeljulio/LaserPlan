@@ -310,14 +310,14 @@ cota 1e-9 del oráculo de unión oblicua. Pruebas en
 `geometry/src/test/.../bim/`. AM = `Bim3AcceptanceMatrixTest`, AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`,
 WK = `Bim3WallKernelTest`, SK = `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP = `Bim3TopologyTest`.
 
-Recuento de filas: APROBADA: 62, NO IMPLEMENTADA: 55, PARCIAL: 4, NO APLICA: 5.
+Recuento de filas: APROBADA: 58, PARCIAL: 8, NO IMPLEMENTADA: 55, NO APLICA: 5.
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
 | W-001 | APROBADA | AM `W-001`: horizontal, vertical y diagonal, 10 mm a 1 km; volumen exacto, 6 caras, fuente intacta |
 | W-002 | APROBADA | AM `W-002` (mismos vértices al invertir, offsets transformados a mano); AD invariancia |
 | W-003 | APROBADA | REF `PROFILE-UNION-001`: área 697 500 y atribución exacta |
-| W-004 | APROBADA | REF `PROFILE-UNION-001`; WK `tJunction…` |
+| W-004 | APROBADA | AM `W-004 W-016 W-017 y SRC-008`: atribución por celda |
 | W-005 | APROBADA | REF `PROFILE-UNION-001`; WK `fourWayJunction…` |
 | W-006 | APROBADA | AD oblicuos y recintos frente a unión independiente; AM `W-006 y W-014` (permutación) |
 | W-007 | APROBADA | AM `W-007`; REF `TOPOLOGY-DISCONNECTED-001` |
@@ -329,9 +329,9 @@ Recuento de filas: APROBADA: 62, NO IMPLEMENTADA: 55, PARCIAL: 4, NO APLICA: 5.
 | W-013 | APROBADA | Clasificación exacta sin tolerancias: REF `NUM-PRECISION-001`; SK solape/hueco ínfimo y casi colineales |
 | W-014 | APROBADA | AM `W-006 y W-014`: resultado sólido completo idéntico, con IDs y diagnósticos |
 | W-015 | APROBADA | REF `TOPOLOGY-DISCONNECTED-001` (el documento rechaza el cruce); AD contactos sin nodo |
-| W-016 | APROBADA | REF `PROFILE-UNION-001` sobre muros ya divididos; el comando SplitWall no existe |
-| W-017 | APROBADA | REF `PROFILE-UNION-001` cruz sobre muros ya divididos |
-| W-018 | APROBADA | WK `disconnectedGroupsThatOverlap…`. Más estricto que la fila: INVALID en vez de DEGRADED |
+| W-016 | APROBADA | AM `W-004 W-016 W-017 y SRC-008`: un grupo y un componente sobre muros ya divididos; el comando SplitWall no existe |
+| W-017 | APROBADA | AM `W-004 W-016 W-017 y SRC-008` cruz sobre muros ya divididos |
+| W-018 | PARCIAL | WK `disconnectedGroupsThatOverlap…`: no se fusionan y se diagnostica, pero el kernel marca INVALID y la fila pide DEGRADED (divergencia más estricta) |
 | Z-001 | APROBADA | WK `isolatedWall…` |
 | Z-002 | APROBADA | REF `Z-BANDS-001`; AD bases escalonadas |
 | Z-003 | APROBADA | REF `Z-BANDS-001`; AD alturas variadas |
@@ -343,19 +343,19 @@ Recuento de filas: APROBADA: 62, NO IMPLEMENTADA: 55, PARCIAL: 4, NO APLICA: 5.
 | Z-009 | APROBADA | REF `Z-NARROW-001`; cantidades siempre deshabilitadas |
 | Z-010 | APROBADA | REF `Z-010` |
 | Z-011 | APROBADA | AM `Z-011` |
-| O-001 | APROBADA | WK `definedDoorCutsOnlyItsHost…` |
+| O-001 | APROBADA | AM `O-001` (dos puertas); WK `definedDoorCutsOnlyItsHost…` |
 | O-002 | APROBADA | AM `O-002` |
-| O-003 | APROBADA | AM `O-003` (nivel elevado y base negativa) |
-| O-004 | APROBADA | WK y SK `UNSET`; `BimNativeCodecTest.unsetSillIsPersisted…` |
+| O-003 | APROBADA | AM `O-003` (dos pruebas: base negativa y dos niveles) |
+| O-004 | APROBADA | WK y SK `UNSET`; AM `O-004` (símbolo de planta); `BimNativeCodecTest.unsetSillIsPersisted…` |
 | O-005 | APROBADA | AM `O-005`: extremos exactos, fuera rechazado, comparación decimal |
 | O-006 | APROBADA | AM `O-006` (dos pruebas, con decimal de origen); REF `D4` |
-| O-007 | APROBADA | AM `O-007`: antes, coincidente y dentro de la unión, con volumen |
+| O-007 | APROBADA | AM `O-007`: fin antes (3900), coincidente (3950) y atravesando la zona (4000) |
 | O-008 | APROBADA | REF `OPEN-OVERLAP-001`; AD huecos tangentes; AM `O-008` solape parcial |
 | O-009 | APROBADA | WK `anotherWallInsideOpening…`; REF `OCCLUSION-001` |
 | O-010 | NO IMPLEMENTADA | ReverseWall/SplitWall pendientes |
 | O-011 | APROBADA | AM `O-011`: base, altura, espesor y nodo |
 | O-012 | APROBADA | REF `OCCLUSION-001` |
-| O-013 | APROBADA | REF `OCCLUSION-001` oclusión total |
+| O-013 | APROBADA | AM `O-013`: áreas del anfitrión y del otro muro; REF `OCCLUSION-001` |
 | O-014 | APROBADA | REF `OPEN-OVERLAP-001`; `BimModelTest.overlappingOpenings…` |
 | O-015 | APROBADA | REF `OPEN-OVERLAP-001`; AM `O-008` |
 | O-016 | APROBADA | AD oráculo ortogonal (dos huecos por muro) |
@@ -377,7 +377,7 @@ Recuento de filas: APROBADA: 62, NO IMPLEMENTADA: 55, PARCIAL: 4, NO APLICA: 5.
 | T-003 | APROBADA | WK fallos de partición, solape y conectividad inyectados |
 | T-004 | PARCIAL | `BimModelTest.staleRevisionIsRejected` en comandos; no hay caché de derivaciones |
 | T-005 | PARCIAL | `BimModelTest.undoAndRedo…`; la derivación es pura, sin caché |
-| T-006 | APROBADA | `BimNativeFileStoreTest.failedAtomicReplacement…` (BIM-1) |
+| T-006 | PARCIAL | `BimNativeFileStoreTest.failedAtomicReplacement…` conserva el destino; no afirma estado dirty ni backup en el mismo fallo |
 | T-007 | NO IMPLEMENTADA | No existe estado NOT_REQUESTED |
 | T-008 | NO IMPLEMENTADA | No existen estados STALE/FAILED |
 | T-009 | APROBADA | REF `FALLBACK-001` |
@@ -428,16 +428,16 @@ Recuento de filas: APROBADA: 62, NO IMPLEMENTADA: 55, PARCIAL: 4, NO APLICA: 5.
 | NUM-001 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
 | NUM-002 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
 | NUM-003 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
-| SRC-008 | APROBADA | REF `PROFILE-UNION-001` y `BODY-INTERFACE-001` |
+| SRC-008 | APROBADA | AM `W-004 W-016 W-017 y SRC-008`: caras verticales iguales al perímetro de la unión |
 | SRC-009 | APROBADA | REF `OCCLUSION-001` |
 | SRC-010 | NO APLICA | No se usa Polygonizer; el arreglo nodea siempre |
 | SRC-011 | APROBADA | Sobre el arreglo exacto: EX `coverageRejects…` y AD oráculos |
 | SOL-001 | APROBADA | SK `isolatedWall…`; AM `W-001` |
 | SOL-002 | APROBADA | AM `SOL-002` |
 | SOL-003 | APROBADA | REF `BODY-INTERFACE-001` |
-| SOL-004 | APROBADA | REF `BODY-EDGE-001`; EX contactos |
-| SOL-005 | APROBADA | TOP `tJunctionBetweenPatches…` |
-| SOL-006 | APROBADA | TOP `duplicatedOrInvertedFace…`; SK `signedVolume…` |
+| SOL-004 | APROBADA | REF `BODY-EDGE-001` (arista); AM `SOL-004` (punto); EX contactos |
+| SOL-005 | PARCIAL | TOP `tJunctionBetweenPatches…` detecta en el registro; el diagnóstico del kernel no se ejercita |
+| SOL-006 | PARCIAL | TOP `duplicatedOrInvertedFace…` y SK `signedVolume…`; el rechazo desde el kernel no se ejercita |
 | SOL-007 | APROBADA | AM `W-006 y W-014` |
 | SOL-008 | PARCIAL | SK triangulación con hueco; la malla de renderer es BIM-4 |
 | §9 metamorfismos | APROBADA | AD (orden, traslación, giro, inversión); AM `MET-009` (elevación y escala) |
