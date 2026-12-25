@@ -96,21 +96,30 @@ candidato se sigue rechazando (`WALL_INTERSECTION_NOT_SHARED`).
 - La fila «§10 G0.4 comando × derivación» sigue sin implementar.
 - Sin sólidos de espacios, picking 3D, mediciones ni cantidades.
 
-## 6. Prueba física en el dispositivo (pendiente)
+## 6. Prueba física en el dispositivo (pendiente tras las correcciones)
 
-APK: artefacto `LaserPlan-debug` de la ejecución de CI de la PR.
+Usar el APK de la ejecución CI correspondiente al SHA correctivo. Espesor de
+todos los muros: 150 mm. Confirmar que la vista no muestra contornos internos,
+triángulos de penetración, salientes ni escalones en los encuentros.
 
-1. Dibujar un muro horizontal (Orto). Dibujar otro que termine en su mitad:
-   aparece el panel; «Descartar» no cambia la revisión; repetir y confirmar. Se
-   ve una T unida y la revisión sube en 1.
-2. Deshacer: vuelve el muro entero. Rehacer: vuelve la T.
-3. Desde el nodo de la T dibujar hacia el otro lado: cruz unida.
-4. Repetir la T sobre un muro oblicuo dibujado con esta versión.
-5. Dibujar un muro que atraviese otro de parte a parte: se rechaza con mensaje.
-6. Intentar conectar a pocos centímetros de una esquina: se rechaza.
-7. Cerrar y abrir la app: el documento se conserva.
-8. Comprobar que el panel no tapa controles y que «Atrás» descarta la conexión.
-
+1. **L:** dos muros a 90°. Confirmar que la esquina exterior e interior forman
+   un contorno limpio. Probar descartar y confirmar la conexión.
+2. **T:** terminar una rama sobre el centro de un muro horizontal. Confirmar,
+   deshacer y rehacer; la geometría debe permanecer idéntica en cada estado.
+3. **X:** conectar dos muros que se cruzan. Seleccionar todos los anfitriones
+   mostrados en el panel y confirmar; las cuatro ramas deben compartir el nodo.
+4. **Oblicuo:** conectar una rama a 45° contra un muro horizontal con Polar a
+   45°. No debe penetrar ni dejar un pequeño vértice o aristas interiores.
+5. **Y:** crear tres ramas angulares concurrentes con Polar a 45°. Seleccionar
+   todos los anfitriones requeridos y confirmar; el centro debe quedar limpio.
+6. **Cruce múltiple:** intentar confirmar con un anfitrión sin seleccionar.
+   La acción debe quedar bloqueada o rechazarse sin modificar documento ni
+   revisión. Seleccionar todos y confirmar; todas las ramas deben dividirse.
+7. Repetir Undo/Redo en al menos una conexión y comprobar que la geometría
+   restaurada es exactamente la misma.
+8. Cerrar y abrir la app: el documento se conserva y los encuentros siguen
+   limpios. Comprobar que el panel no tapa controles y que «Atrás» descarta
+   una conexión pendiente.
 
 ## 7. Auditoría correctiva de encuentros (2026-12-25)
 
