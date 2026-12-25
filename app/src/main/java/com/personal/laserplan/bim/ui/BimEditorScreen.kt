@@ -505,7 +505,8 @@ private fun ConnectionPanel(
     val ready = ends.all { (_, end) ->
         val connected = end as? BimWallEnd.Connected
         when (connected?.candidate) {
-            is BimConnectionCandidate.WallAxisIntersection ->\n                connected.hostWallIds.orEmpty().toSet() == candidate.hostWallIds.toSet()
+            is BimConnectionCandidate.WallAxisIntersection ->
+                connected.hostWallIds.orEmpty().toSet() == candidate.hostWallIds.toSet()
             is BimConnectionCandidate.AmbiguousCoincidentNodes -> connected.survivorId != null
             else -> true
         }
