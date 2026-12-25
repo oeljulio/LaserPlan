@@ -1,6 +1,5 @@
 package com.personal.laserplan.geometry.bim
 
-import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import java.util.Collections
 
@@ -55,16 +54,16 @@ sealed interface BimProjectionOutcome {
 }
 
 /**
- * Deriva planta desde el documento BIM. Los perfiles de muro se particionan
- * por conjuntos exactos de contribuyentes; el área física se contabiliza una
- * sola vez incluso cuando varios muros se solapan.
+ * Deriva planta desde el mismo arreglo planar exacto que utiliza el kernel BIM-3.
+ * La partición por contribuyentes conserva procedencia, pero no introduce una
+ * segunda construcción geométrica ni conecta grupos sin identidad compartida.
  *
- * Toda operación JTS reside en geometry.jts; este contrato no expone tipos JTS.
+ * Toda operación planar reside en geometry.jts; este contrato no expone tipos JTS.
  * Los huecos se publican como marcas semánticas 2D; el corte constructivo del
  * sólido anfitrión pertenece a BIM-3 y no se simula en esta fase.
  */
 object BimPlanProjector {
-    const val ALGORITHM_VERSION: Int = 1
+    const val ALGORITHM_VERSION: Int = 2
 
     /** Proyecta un nivel concreto desde un snapshot validado. */
     fun project(document: BimDocument, levelId: BimLevelId): BimProjectionOutcome {
@@ -74,11 +73,27 @@ object BimPlanProjector {
             )
         }
         return try {
-            val profiles = document.walls()
-                .filter { it.levelId == levelId }
-                .sortedBy { it.id.value }
-                .map { wall -> BimJtsWallProfile(wall.id, document.wallFootprint(wall.id)) }
-            val regions = BimPlanarOverlayAdapter.partition(profiles).map { region ->
+            val profiles = Bim3WallKernel.planProfiles(document, levelId)
+            val planarRegions = profiles.groupBy { it.planarGroup }.values
+                .sortedBy { group -> group.minOf { it.wallId.value } }
+                .flatMap(BimPlanarOverlayAdapter::partition)
+
+            // Grupos topológicos distintos nunca se fusionan por mera coincidencia
+            // XY. Si ocupan área común, la proyección no publica una unión falsa.
+            for (firstIndex in planarRegions.indices) {
+                val first = requireNotNull(planarRegions[firstIndex].planarFaces)
+                for (secondIndex in firstIndex + 1 until planarRegions.size) {
+                    val second = requireNotNull(planarRegions[secondIndex].planarFaces)
+                    if (first.group !== second.group &&
+                        BimPlanarOverlayAdapter.hasPositiveAreaOverlap(first, second)
+                    ) {
+                        throw IllegalStateException(
+                            "Grupos topológicos distintos comparten área física en planta."
+                        )
+                    }
+                }
+            }
+            val regions = planarRegions.map { region ->
                 BimPlanRegion(
                     region.outerRing,
                     region.holes,
