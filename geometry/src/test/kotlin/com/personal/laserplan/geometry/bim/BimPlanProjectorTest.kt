@@ -9,7 +9,10 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 class BimPlanProjectorTest {
-    private data class Axis(\n        val startX: Double, val startY: Double, val endX: Double, val endY: Double,\n        val thicknessMm: Double = 100.0\n    )
+    private data class Axis(
+        val startX: Double, val startY: Double, val endX: Double, val endY: Double,
+        val thicknessMm: Double = 100.0
+    )
 
     private fun crossDocument(reverseInsertion: Boolean = false): BimDocument {
         val document = BimDocument.empty()
