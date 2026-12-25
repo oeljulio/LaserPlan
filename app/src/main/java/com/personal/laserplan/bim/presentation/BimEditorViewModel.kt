@@ -39,6 +39,10 @@ import com.personal.laserplan.geometry.bim.BimWallEnd
 import com.personal.laserplan.geometry.bim.BimConnectionCandidate
 import com.personal.laserplan.geometry.bim.BimExactGeometry
 import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.BimWallType
+import com.personal.laserplan.geometry.bim.BimWallTypeId
+import com.personal.laserplan.geometry.bim.BimWallTypeCommands
+import com.personal.laserplan.geometry.bim.BimWallFunction
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
@@ -87,8 +91,12 @@ data class BimEditorUiState(
     val offsetAim: Boolean = true,
     /** Línea del muro que se marca al dibujar. */
     val wallReference: BimWallReference = BimWallReference.AXIS,
-    /** Grosor de los muros nuevos. */
+    /** Grosor de los muros nuevos genéricos. */
     val wallThicknessMm: Double = 150.0,
+    /** Tipo de los muros nuevos; nulo (o ausente en este plano) es genérico. */
+    val wallTypeId: BimWallTypeId? = null,
+    /** Tipo abierto en su editor. */
+    val editingTypeId: BimWallTypeId? = null,
     val orthoEnabled: Boolean = false,
     val gridSnapEnabled: Boolean = false,
     val polarEnabled: Boolean = false,
@@ -115,7 +123,12 @@ data class BimEditorUiState(
     val migrationRequired: Boolean = false,
     val storageError: String? = null,
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
-)
+) {
+    /** Tipo con el que se dibuja en este plano. */
+    val drawingType: BimWallType? get() = wallTypeId?.let(document::wallType)
+    /** Grosor del muro que se va a dibujar. */
+    val drawingThicknessMm: Double get() = drawingType?.thicknessMm ?: wallThicknessMm
+}
 
 /**
  * Adaptador MVVM de la sesión documental BIM-2.
@@ -173,6 +186,7 @@ class BimEditorViewModel(
             state = state.copy(
                 wallReference = saved.wallReference ?: state.wallReference,
                 wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
+                wallTypeId = saved.wallTypeId?.let(::BimWallTypeId),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
                 snapKinds = saved.snapKinds ?: state.snapKinds
             )
@@ -337,7 +351,8 @@ class BimEditorViewModel(
     private fun createWall(start: BimWallEnd, end: BimWallEnd) {
         publishWall {
             BimWallConnection.create(
-                state.document, state.activeLevelId, start, end, state.wallThicknessMm
+                state.document, state.activeLevelId, start, end, state.drawingThicknessMm,
+                typeId = state.drawingType?.id
             )
         }
     }
@@ -346,7 +361,8 @@ class BimEditorViewModel(
         publishWall {
             BimWallReferenceBuilder.create(
                 state.document, state.activeLevelId, start, end,
-                state.wallReference, state.wallThicknessMm, state.snapEnabled
+                state.wallReference, state.drawingThicknessMm, state.snapEnabled,
+                typeId = state.drawingType?.id
             )
         }
     }
@@ -482,9 +498,88 @@ class BimEditorViewModel(
         savePreferences()
     }
 
+    /** Elige el tipo con el que dibujar o, con un muro seleccionado, el de ese muro. */
+    fun chooseWallType(typeId: BimWallTypeId?) {
+        val selected = state.selectedWallId
+        if (state.activeTool == BimEditorTool.SELECT && selected != null) {
+            runSelectedWallEdit("Tipo del muro cambiado.") {
+                BimWallTypeCommands.assign(state.document, selected, typeId)
+            }
+        } else {
+            changePrecision(state.copy(wallTypeId = typeId))
+            savePreferences()
+        }
+    }
+
+    /** Crea un tipo con el grosor actual, lo usa y abre su editor. */
+    fun newWallType() {
+        val selected = state.selectedWallId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+        val wall = selected?.let(state.document::wall)
+        createWallType(
+            "Tipo de muro", wall?.typeId?.let(state.document::wallType)?.function ?: BimWallFunction.PARTITION,
+            wall?.thicknessMm ?: state.drawingThicknessMm
+        )
+    }
+
+    /** Copia independiente de un tipo, que pasa a ser el usado. */
+    fun duplicateWallType(typeId: BimWallTypeId) {
+        val source = state.document.wallType(typeId) ?: return
+        createWallType(source.name, source.function, source.thicknessMm)
+    }
+
+    private fun createWallType(baseName: String, function: BimWallFunction, thicknessMm: Double) {
+        if (state.storageError != null || state.migrationRequired) return
+        val type = BimWallType(
+            BimWallTypeId.generate(), BimWallTypeCommands.freeName(state.document, baseName),
+            function, thicknessMm
+        )
+        val selected = state.selectedWallId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+        val message = "Tipo «" + type.name + "» creado."
+        if (selected != null) {
+            runSelectedWallEdit(message) {
+                BimWallTypeCommands.assign(state.document, selected, type.id, type)
+            }
+        } else {
+            runWallCommand(BimCommand.PutWallType(type), message)
+            state = state.copy(wallTypeId = type.id)
+            savePreferences()
+        }
+        if (state.document.wallType(type.id) != null) state = state.copy(editingTypeId = type.id)
+    }
+
+    /** Abre o cierra el editor de un tipo. */
+    fun editWallType(typeId: BimWallTypeId?) {
+        state = state.copy(editingTypeId = typeId)
+    }
+
+    /** Guarda el tipo y actualiza todos sus muros en un solo paso. */
+    fun saveWallType(type: BimWallType) {
+        try {
+            runWallCommand(
+                BimWallTypeCommands.update(state.document, type.copy(name = type.name.trim())),
+                "Tipo «" + type.name.trim() + "» guardado."
+            )
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo guardar el tipo.")
+        }
+    }
+
+    /** Borra un tipo que no use ningún muro. */
+    fun deleteWallType(typeId: BimWallTypeId) {
+        if (state.document.walls().any { it.typeId == typeId }) {
+            state = state.copy(message = "Hay muros con este tipo: cámbialos antes de borrarlo.")
+            return
+        }
+        runWallCommand(BimCommand.RemoveWallType(typeId), "Tipo borrado.")
+        if (state.document.wallType(typeId) == null) state = state.copy(editingTypeId = null)
+    }
+
     private fun savePreferences() {
         preferences?.save(
-            BimDrawingSettings(state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds)
+            BimDrawingSettings(
+                state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds,
+                state.wallTypeId?.value
+            )
         )
     }
 
@@ -564,6 +659,7 @@ class BimEditorViewModel(
         state = state.copy(
             selectedWallId = id,
             propertiesOpen = id != null,
+            editingTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
         )
     }

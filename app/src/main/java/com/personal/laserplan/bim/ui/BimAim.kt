@@ -299,8 +299,9 @@ internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewMod
                 )
             }
         }
+        BimWallTypeSelector(state.document, state.drawingType?.id, viewModel)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
+            if (state.drawingType == null) OutlinedTextField(
                 value = thickness,
                 onValueChange = { text ->
                     thickness = text

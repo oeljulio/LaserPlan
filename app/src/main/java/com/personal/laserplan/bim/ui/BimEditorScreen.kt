@@ -336,11 +336,11 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     state.previewPoint?.let { preview ->
                         // Contorno del muro que se creará, a un lado de la línea marcada.
                         val (a, b) = BimWallReferenceBuilder.axis(
-                            pending, preview, state.wallReference, state.wallThicknessMm
+                            pending, preview, state.wallReference, state.drawingThicknessMm
                         )
                         val length = a.distanceTo(b)
                         if (length > 0.0) {
-                            val half = state.wallThicknessMm / 2.0
+                            val half = state.drawingThicknessMm / 2.0
                             val nx = -(b.yMm - a.yMm) / length * half
                             val ny = (b.xMm - a.xMm) / length * half
                             val ring = listOf(
@@ -399,6 +399,11 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     }
                     state.projectionError?.let {
                         Text("No se pudo derivar la planta: " + it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.editingTypeId?.let(state.document::wallType)?.let { type ->
+                        BimWallTypeEditor(type, state.document.walls().count { it.typeId == type.id }, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
                     }
                     val edited = state.selectedWallId?.takeIf {
                         state.propertiesOpen && state.activeTool == BimEditorTool.SELECT
@@ -687,6 +692,10 @@ private fun WallPropertiesPanel(
                 ) { Text("Borrar muro", color = MaterialTheme.colorScheme.error) }
                 return@Column
             }
+            BimWallTypeSelector(state.document, wall.typeId, viewModel)
+            wall.typeId?.let { typeId ->
+                TextButton(onClick = { viewModel.editWallType(typeId) }) { Text("Editar tipo") }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = lengthText,
@@ -699,6 +708,7 @@ private fun WallPropertiesPanel(
                 OutlinedTextField(
                     value = thicknessText,
                     onValueChange = { thicknessText = it },
+                    readOnly = wall.typeId != null,
                     modifier = Modifier.weight(1f).testTag("wall-thickness-field"),
                     label = { Text("Espesor") },
                     singleLine = true,

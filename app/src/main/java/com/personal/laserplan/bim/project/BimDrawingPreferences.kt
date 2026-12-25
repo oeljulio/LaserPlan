@@ -12,7 +12,9 @@ data class BimDrawingSettings(
     val wallReference: BimWallReference? = null,
     val wallThicknessMm: Double? = null,
     val offsetAim: Boolean? = null,
-    val snapKinds: Set<BimSnapKind>? = null
+    val snapKinds: Set<BimSnapKind>? = null,
+    /** Identidad del último tipo de muro usado para dibujar. */
+    val wallTypeId: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -32,7 +34,8 @@ class BimDrawingPreferences(private val file: Path) {
             wallThicknessMm = values.getProperty("thickness")?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 },
             offsetAim = values.getProperty("offsetAim")?.toBoolean(),
             snapKinds = values.getProperty("snaps")?.split(',')
-                ?.mapNotNull { name -> BimSnapKind.values().firstOrNull { it.name == name } }?.toSet()
+                ?.mapNotNull { name -> BimSnapKind.values().firstOrNull { it.name == name } }?.toSet(),
+            wallTypeId = values.getProperty("wallType")?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -43,6 +46,7 @@ class BimDrawingPreferences(private val file: Path) {
         settings.wallThicknessMm?.let { values.setProperty("thickness", it.toString()) }
         settings.offsetAim?.let { values.setProperty("offsetAim", it.toString()) }
         settings.snapKinds?.let { kinds -> values.setProperty("snaps", kinds.joinToString(",") { it.name }) }
+        settings.wallTypeId?.let { values.setProperty("wallType", it) }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }
         } catch (_: IOException) {

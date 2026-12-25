@@ -46,7 +46,8 @@ object BimWallReferenceBuilder {
         reference: BimWallReference,
         thicknessMm: Double,
         connect: Boolean,
-        heightMm: Double = 2500.0
+        heightMm: Double = 2500.0,
+        typeId: BimWallTypeId? = null
     ): BimWallCreationCommand {
         if (document.level(levelId) == null) throw BimModelException("El nivel activo no existe.")
         if (start.distanceTo(end) <= TOUCH_MM) {
@@ -70,7 +71,7 @@ object BimWallReferenceBuilder {
         val first = node(start, a)
         val second = node(end, b)
         if (first == second) throw BimModelException("El inicio y el final no pueden ser el mismo nodo.")
-        val wallId = draft.placeWall(first, second, levelId, thicknessMm, heightMm)
+        val wallId = draft.placeWall(first, second, levelId, thicknessMm, heightMm, typeId)
         return BimWallCreationCommand(wallId, BimCommand.Batch(draft.commands))
     }
 

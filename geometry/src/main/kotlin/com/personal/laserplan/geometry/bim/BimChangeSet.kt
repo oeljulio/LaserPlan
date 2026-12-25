@@ -155,12 +155,15 @@ internal object BimChangeSetBuilder {
                 BimNumericParameterIds.NODE_Y to it.position.yMm
             )
         }
+        collect(before.wallTypeStore, after.wallTypeStore, BimElementType.WALL_TYPE, { it.value }) {
+            mapOf("wallType.name" to it.name, "wallType.function" to it.function, "wallType.thicknessMm" to it.thicknessMm)
+        }
         collect(before.wallStore, after.wallStore, BimElementType.WALL, { it.value }) {
             mapOf(
                 "wall.startNodeId" to it.startNodeId, "wall.endNodeId" to it.endNodeId, "wall.levelId" to it.levelId,
                 BimNumericParameterIds.WALL_BASE_OFFSET to it.baseOffsetMm,
                 BimNumericParameterIds.WALL_THICKNESS to it.thicknessMm,
-                BimNumericParameterIds.WALL_HEIGHT to it.heightMm
+                BimNumericParameterIds.WALL_HEIGHT to it.heightMm, "wall.typeId" to it.typeId
             )
         }
         collect(before.openingStore, after.openingStore, BimElementType.OPENING, { it.value }) {
