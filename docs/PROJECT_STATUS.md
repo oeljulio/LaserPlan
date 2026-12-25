@@ -1,12 +1,49 @@
 # LaserPlan — Estado del proyecto
 
-## Estado vigente — 2026-12-24
+## Estado vigente — 2026-12-25
+
+- **Repositorio público** por autorización del usuario. Auditoría previa de
+  historial, PR, logs y artefactos: sin secretos ni claves. Quedan públicos, con
+  aceptación del usuario, el correo de los autores en commits anteriores, rutas
+  locales de la documentación y los APK Debug. Sin LICENSE propio.
+- **BIM-3 P2 (solo kernel de muros): PR #9, sin fusionar.** Estado en
+  `docs/BIM_3_P2_WALL_KERNEL.md`; matriz fila a fila en
+  `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13. Cantidades deshabilitadas.
+- El validador del documento cambia respecto a `main`: huecos apilados, encaje
+  en decimal y conservación del conflicto `UNSET`.
+- Cierre de criterios de P2: corpus de aceptación v1 (63 filas aprobadas, 58
+  no implementadas, 5 no aplican, 0 parciales), arreglo exacto ratificado
+  (contratos §7.1.1) y `W-018` ajustada a `INVALID`. `T-002` queda no
+  implementada: falta la publicación de derivaciones.
+- `T-003` y `T-012`: aprobadas solo como garantías negativas del kernel
+  (contratos §2.5). Publicación transaccional, estados de derivación y
+  consumidores pendientes. **BIM-3 sigue abierta e incompleta.**
+- Verificación oficial: GitHub Actions sobre el HEAD de la PR; SHA, run y
+  artefactos en la descripción de PR #9.
+- Resto de BIM-3 (espacios, comandos topológicos, BVH, picking, snapping,
+  proyecciones, publicación de derivaciones) no implementado. BIM-4 no iniciada.
+
+Las secciones siguientes son históricas.
+
+## Histórico — estado a 2026-12-24 (superado)
 
 - `main` integra BIM-0, BIM-1, BIM-2 y BIM-2.1, incluida la corrección móvil PR #7. Commit de integración PR #7: `642e8421c29f01a42791662963a8a5f962cc88c5`.
 - CI post-merge #214 (`51438967454`): SUCCESS sobre el commit exacto `642e8421c29f01a42791662963a8a5f962cc88c5`; pasó tests JVM/Android, lint, `assembleDebug` y publicación de artefactos.
 - Aceptación física: el usuario confirmó que la aplicación funciona correctamente en el dispositivo tras la corrección móvil.
 - **BIM-0, BIM-1, BIM-2 y BIM-2.1: CERRADAS.** Sus alcances y límites históricos se detallan en las secciones inferiores y documentos de cierre.
-- **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`; CI post-merge #244 (`51484108258`) SUCCESS sobre ese commit. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2. **BIM-3 P2 (kernel geométrico constructivo 3D) aún no iniciada**; no existen todavía sólidos BIM 3D productivos.
+- **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`; CI post-merge #244 (`51484108258`) SUCCESS sobre ese commit. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2.
+- **BIM-3 P2 EN DESARROLLO en PR #9**: kernel JVM de muros con perfiles/bandas Z, recortes host-scoped, atribución planar, grupos topológicos explícitos, diagnósticos de calidad, conectividad prismática y B-rep poligonal candidata. CI #292 (run `51599956375`) validó exactamente el HEAD `299b45e9bc7546ba5b370373133e8b6f5f2d8ebb`: 62 suites / 597 pruebas geométricas, 0 fallos, 0 errores y 0 omitidas; `Bim3WallSolidKernelTest` 18/18 y `Bim3WallKernelTest` 21/21. Incluye pruebas seleccionadas de cruce casi coplanar, cara degenerada rechazada y contacto vértice-arista sin vértice compartido. Tests app, lint, `assembleDebug` y publicación de artefactos correctos; APK artefacto `17773018678`, informes `17772934004`. Los predicados coplanares usan SAT/orientación/intersección de segmentos con `BigDecimal` sobre las representaciones decimales canónicas de los `Double` almacenados; JTS permanece para triangulación restringida. Auditoría detectó que la B-rep actual confunde igualdad de coordenadas con identidad topológica en validación de aristas/vértices y autointersecciones; contrato de `docs/BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md` aprobado el 2026-12-24 (este hallazgo describe el estado de CI #292; ver la viñeta de identidad topológica). Las comprobaciones de CI #292 no demuestran conectividad topológica explícita. No es una certificación universal: faltan corpus adversarial ampliado, validación volumétrica completa y evaluación de escalabilidad espacial. `isClosedManifold=false` e `isValidForQuantities=false`; no se autorizan cantidades BIM. Véase `docs/BIM_3_P2_WALL_KERNEL.md`.
+- **Correcciones locales de BIM-3 P2 en `bim/3-p2-wall-kernel` (2026-12-24, no publicadas en GitHub):**
+  - `nodeRing()` en `BimPlanarOverlayAdapter.kt` ahora usa `Bim3ProvenancePredicates.pointOnSourceSegment` en lugar de `RobustLineIntersector.getIntersection()`, que no inicializaba el punto de intersección y por tanto nunca insertaba vértices de interfaz.
+  - Los filtros de noding de las tapas horizontal (`BOTTOM_CAP`/`TOP_CAP`) se corrigieron (`key.first == firstBandIndex` / `key.second == lastBandIndex`).
+  - `addHorizontalFaces()` para `regions.upperOnly` ahora recibe `vertexFeatureContext` (faltaba el parámetro; causaba el error de compilación `No value passed for parameter 'vertexFeatureContext'` en CI #339).
+  - Pruebas locales (sin CI oficial): `:geometry:test` 614/614 (incluido `windowOpeningProducesClosedBoundaryWithTwoExposedHorizontalReturns`, `isolatedWallProducesClosedSixFaceBoundary`, `obliqueJunctionKeepsExplicitTopologyAndCompleteOwnerAttribution`), `:app:testDebugUnitTest` 446/446, `:app:lintDebug` sin errores, `:app:assembleDebug` correcto (APK 15.312.996 bytes, SHA-256 `4e5d18dec1f91f95d21202998e2375ac03a6f3a3e3b50e1d971f358f9b086f5e`). Las ejecuciones locales no sustituyen las verificaciones oficiales de CI. GitHub Actions está temporalmente suspendido por limitación de cuota.
+- **Aceptación física básica (2026-12-24):** el usuario confirmó que la APK Debug local, instalada y probada, funciona correctamente. No valida el kernel BIM-3, que `app/src/main` no referencia.
+- **BIM-3 P2 publicada en PR #9 con `[skip ci]` (2026-12-24; estado vigente; sin CI oficial):** contactos por cara/arista entre cuerpos permitidos e informativos, sin unión automática; el solape volumétrico invalida los cuerpos afectados. Geometría 641/641. **BIM-3 P2 abierta; cantidades deshabilitadas.** Bloqueos en el resumen final de `docs/BIM_3_P2_WALL_KERNEL.md`. Las viñetas siguientes son registro histórico, incluido su estado «no publicada».
+- **Auditoría de la geometría exacta (2026-12-24):** malla `Double` retenida cuando no es usable, cobertura y volumen exactos, contactos entre cuerpos diagnosticados, jambas y normales corregidas; geometría 640/640. **P2 abierta.** Detalle al final de `docs/BIM_3_P2_WALL_KERNEL.md`; sustituye las viñetas siguientes.
+- **Posiciones exactas en toda la cadena (2026-12-24, local):** los muros casi colineales ya cierran sin soldar vértices; geometría 634/634, app 446/446, lint 0 errores. **P2 abierta:** contactos entre cuerpos, validación volumétrica, corpus adversarial y rendimiento. Detalle al final de `docs/BIM_3_P2_WALL_KERNEL.md`; sustituye las cifras y pendientes de las viñetas siguientes.
+- **Cálculo único de intersecciones (2026-12-24, local):** arreglo planar exacto por grupo; geometría 630/630, app 446/446, lint 0 errores. La unión triple oblicua ya cierra. **P2 abierta:** muros casi colineales quedan `INVALID` (regresión frente a la soldadura de JTS, pendiente de decisión), además de contactos entre cuerpos y validación volumétrica. Resumen de continuidad al final de `docs/BIM_3_P2_WALL_KERNEL.md`; sustituye las cifras y pendientes de la viñeta siguiente.
+- **Identidad topológica explícita integrada (local, sin CI oficial):** kernel y validador deciden conectividad por IDs, con subdivisión explícita propagada y rechazo de contactos sin nodo compartido. Geometría 625/625, app 446/446, lint 0 errores. **BIM-3 P2 sigue abierta**: pendientes la unión triple oblicua (hoy `INVALID`), contactos entre cuerpos, corpus adversarial y validación volumétrica. Sin manifold ni cantidades. Detalle y continuidad en `docs/BIM_3_P2_WALL_KERNEL.md`, sección final. Sustituye a las notas anteriores de identidad de este documento.
 - **BIM-4: NO INICIADA.** Renderer Filament y edición 3D, sujetos a las verificaciones técnicas ya establecidas en D8/D9.
 - **Arquitectura de vistas aclarada el 2026-12-23:** modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables por comandos comunes; representación técnica/documentación separada. Especificación: `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Auditoría paramétrica transversal completada:** docs/BIM_PARAMETRIC_AUDIT.md. BIM-0/1/2/2.1 se conservan; el modelo tiene objetos nativos tipados y derivaciones específicas, pero no un sistema general de parámetros/dependencias ni persistencia D7. P1 añade al formato v2 la procedencia numérica tipada; no implementa todavía tipos constructivos, materiales ni el evaluador paramétrico general. D7 está aprobada arquitectónicamente, pero no implementada.
@@ -4570,3 +4607,63 @@ Referencia normativa de diseño: `docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`, decis
 - Artefacto de informes: `G0.1-geometry-test-reports`, ID `17727330629`, 212.672 bytes (ZIP).
 - Run #243 (`51484083835`, evento `pull_request`) también terminó SUCCESS sobre SHA `fe1e8482efa3ca9519af3b2df96ae8c0e2e13ae5`; #244 es la verificación decisiva del commit integrado en `main`.
 - Con esta verificación queda confirmada la integración de BIM-3 P1. No acredita todavía el kernel geométrico constructivo 3D de BIM-3 P2.
+
+
+### Aprobación del contrato de identidad topológica — 2026-12-24
+
+El usuario aprueba expresamente el contrato de `docs/BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`. Pasa de propuesta pendiente a contrato arquitectónico vinculante para BIM-3 P2. Se exige separar identidad topológica y coordenadas: IDs tipados de vértices/aristas, usos orientados, registro canónico con procedencia determinista, prohibición de soldar por coincidencia geométrica, subdivisión explícita propagada a todas las incidencias y validadores basados en IDs para manifold, enlaces de vértices y características compartidas en autointersecciones. Los IDs derivados quedan ligados a documento, revisión y versión de algoritmo; no se persisten en el formato nativo v2 si se regeneran determinísticamente.
+
+La aprobación autoriza implementar y probar este contrato dentro de la PR #9. No autoriza merge. No habilita por sí sola `isClosedManifold`, cantidades BIM, picking/snapping 3D ni edición geométrica. Estas capacidades siguen bloqueadas hasta superar todas las puertas geométricas y volumétricas con evidencia.
+
+
+### BIM-3 P2 — primera infraestructura de identidad topológica (2026-12-24)
+
+Tras la aprobación del contrato, se añadió `Bim3Topology.kt` con IDs tipados de vértices/aristas/caras, procedencia semántica, ámbito ligado a documento/revisión/algoritmo, registro canónico, bucles de usos orientados, subdivisión explícita propagada, validación exacta de puntos interiores sobre aristas y comprobaciones de incidencia de aristas/enlaces de vértices por ID. `Bim3TopologyTest.kt` añade casos adversariales para IDs coincidentes/no coincidentes, aristas con extremos coincidentes, orientación compartida, subdivisión propagada, subdivisiones fuera de arista/desordenadas y shells pinzados por un único vértice.
+
+**Estado:** infraestructura inicial añadida a PR #9; todavía no está conectada a `Bim3WallSolidKernel` ni a `Bim3SelfIntersectionValidator`. La B-rep productiva candidata aún usa coordenadas como identidad, por lo que el hallazgo de auditoría permanece abierto. CI #303 (run `51602722837`) verificó exactamente el SHA de código `173bc65f2c59e92937e7b592db0e31a25bb78077`: SUCCESS. Informes descargados e inspeccionados: 63 suites / 606 pruebas, 0 fallos, 0 errores y 0 omitidas; `Bim3TopologyTest` 9/9. Tests JVM, tests Android, lint, `assembleDebug` y publicación de artefactos: SUCCESS. APK artefacto `17774703538` (15.296.612 bytes), SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`; informes `17775281948`. No habilitar cantidades, manifold certificado, picking/snapping ni edición geométrica.
+
+
+### Verificación CI #303 — infraestructura inicial de identidad topológica (2026-12-24)
+
+- Run #303: `51602722837`, evento `pull_request`, SUCCESS sobre SHA exacto de código `173bc65f2c59e92937e7b592db0e31a25bb78077`.
+- 63 suites / 606 pruebas de geometría; 0 fallos, 0 errores y 0 omitidas. `Bim3TopologyTest`: 9/9; `Bim3WallKernelTest`: 21/21; `Bim3WallSolidKernelTest`: 18/18.
+- Tests JVM, tests Android, lint, `assembleDebug` y publicación de artefactos: SUCCESS.
+- Artefacto de informes ID `17775281948`, SHA-256 `a020b5431589c364c9a557638209b19e0e4b37fdc2652884b6e4ecb080c7674e`.
+- APK artefacto ID `17774703538`, 15.296.612 bytes; SHA-256 `8ad8f1bf77746ec0dc564902cc01e67c5561adbf3fb7484e0f5bfebf519c634b`.
+- El SHA de código verificado precede a los commits documentales posteriores; no hubo cambios de código después de ese SHA.
+- Esta CI verifica solo la infraestructura de registro topológico inicial. No demuestra que la B-rep productiva haya dejado de usar coordenadas como identidad; la integración sigue pendiente.
+
+
+### Verificación CI #306 — registro topológico atómico (2026-12-24)
+
+- Run #306: `51604439477`, evento `pull_request`, SUCCESS sobre SHA exacto `0766ca475c927215922f557cac833a43d141d62b`, PR #9 contra base `main` en `69de4a9f93485d043a42b636239242d432fb8ad6`.
+- Job completo: JDK 17, Android SDK, Gradle, tests JVM/Android, lint, `assembleDebug` y publicación de informes/APK: SUCCESS en todos los pasos.
+- Informes JUnit descargados e inspeccionados: 63 suites / 608 pruebas, 0 fallos, 0 errores y 0 omitidas. `Bim3TopologyTest`: 11/11; `Bim3WallKernelTest`: 21/21; `Bim3WallSolidKernelTest`: 18/18.
+- Artefacto de informes ID `17776671616`, ZIP 221.075 bytes, SHA-256 `f573a9c11114f98f5ca220cd7dee5e477172579af830e13de089c92e80aca85a`.
+- Artefacto APK ID `17776412479`, ZIP 14.547.801 bytes; APK extraída 15.296.612 bytes, SHA-256 `eafe1821f78de89973913dcabd8098956d4c5bad3f21638c33fee1ca7695c93a`.
+- La mejora verificada incluye preparación atómica de subdivisiones antes de mutar el registro, comprobación de pertenencia/orden exacto de puntos interiores, eliminación de la arista padre al confirmar, y rechazo de registros con aristas/vértices huérfanos. Los fallos de subdivisión no dejan mutaciones parciales.
+- Esta CI verifica el registro topológico explícito y su atomicidad, no su integración con el constructor B-rep ni con el validador de autointersecciones. La identidad topológica productiva sigue pendiente; no habilitar manifold, cantidades, picking/snapping 3D ni edición geométrica.
+
+
+### Verificación local de correcciones BIM-3 P2 — 2026-12-24 (no CI oficial)
+
+Esta sección registra ejecuciones locales en `/home/oel/proyectos/LaserPlan`, rama `bim/3-p2-wall-kernel`, HEAD `be3b1ebafda53c9bf327de4cf1a8fc61881b56b5`. **No son verificaciones de CI oficial**; GitHub Actions está temporalmente suspendido por limitación de cuota. No sustituyen a las verificaciones oficiales ni avanzan la fase.
+
+- **Causa raíz confirmada (CI #339, run `51638075310`, falló compilando Kotlin):** `No value passed for parameter 'vertexFeatureContext'` en `geometry/src/main/kotlin/com/personal/laserplan/geometry/bim/Bim3WallSolidKernel.kt:174`. La llamada a `addHorizontalFaces()` para `regions.upperOnly` no pasaba `vertexFeatureContext`.
+- **Archivos modificados (locales, sin publicar):**
+  - `geometry/src/main/kotlin/com/personal/laserplan/geometry/bim/Bim3WallSolidKernel.kt`: se pasa `vertexFeatureContext` a la cara horizontal `regions.upperOnly`; se corrigen los filtros de noding de tapas inferior/superior (`key.first == firstBandIndex`, `key.second == lastBandIndex`).
+  - `geometry/src/main/kotlin/com/personal/laserplan/geometry/jts/BimPlanarOverlayAdapter.kt`: `nodeRing()` usa `Bim3ProvenancePredicates.pointOnSourceSegment` en lugar de `RobustLineIntersector.getIntersection()` (que no inicializaba el punto de intersección y nunca insertaba vértices de interfaz). No se introducen tolerancias geométricas nuevas ni soldadura por coordenadas.
+  - `app/src/test/java/com/personal/laserplan/bim/presentation/BimEditorViewModelTest.kt`: se añade `@ConscryptMode(ConscryptMode.Mode.OFF)` por limitación de Robolectric 4.12 en Linux aarch64 (igual que el resto de pruebas Robolectric del proyecto); no altera aserciones ni código de producción.
+  - `gradle.properties`: se añade `org.gradle.configuration-cache=true`.
+- **Resultados de pruebas locales:**
+  - `:geometry:test`: **614/614** (64 suites; 0 fallos, 0 errores, 0 omitidas). `Bim3WallSolidKernelTest` 18/18; `Bim3WallKernelTest` 21/21; `Bim3TopologyTest` 13/13; `Bim3ProvenancePredicatesTest` 4/4. Incluyen `windowOpeningProducesClosedBoundaryWithTwoExposedHorizontalReturns` y `obliqueJunctionKeepsExplicitTopologyAndCompleteOwnerAttribution`.
+  - `:app:testDebugUnitTest`: **446/446** (62 suites; 0 fallos, 0 errores, 0 omitidas).
+  - `:app:lintDebug`: **BUILD SUCCESSFUL**, 15 resultados informativos/avisos, sin errores.
+  - `:app:assembleDebug`: **BUILD SUCCESSFUL**. APK `app/build/outputs/apk/debug/app-debug.apk`, 15.312.996 bytes, SHA-256 `4e5d18dec1f91f95d21202998e2375ac03a6f3a3e3b50e1d971f358f9b086f5e`.
+- **Mediciones de compilación (con Configuration Cache):**
+  - Primera ejecución completa (almacena entrada CC): ~46,9 s.
+  - Ejecución consecutiva (reutiliza CC): ~5,7–6,4 s.
+  - Sin Configuration Cache (misma condición, todo UP-TO-DATE): ~9,4 s consecutivo.
+  - Configuration Cache reduce el coste de configuración; no acelera por sí solo la compilación de Kotlin.
+- **Aceptación física básica de la APK:** confirmada por el usuario el 2026-12-24 (instalada y probada; funciona correctamente). APK entregada en `/home/oel/Android/Documents/Andronix/LaserPlan/LaserPlan-BIM3-P2-debug.apk`, con el mismo SHA-256 que la salida de compilación. No constituye validación del kernel.
+- BIM-3 P2 permanece abierta. El registro topológico ya está cableado con el kernel y el validador (`95e9051`; las notas anteriores de CI #303/#306 sobre falta de integración son históricas), pero la conexión correcta de identidades de vértices y aristas sigue pendiente de completar y validar; no se habilitan cantidades ni manifold certificado.

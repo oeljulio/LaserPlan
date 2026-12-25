@@ -157,6 +157,8 @@ La matriz inventaría casos requeridos; no afirma que estén todos materializado
 
 ## 12. Puerta de cierre
 
+> Texto original de diseño. El estado de evidencia vigente está en §13.
+
 BIM-3 no comienza código hasta que los casos bloqueantes de topología, perfiles, bandas Z, huecos, espacios, procedencia y atomicidad estén materializados, ejecutados y revisados. La revisión especializada se registra como ejecutada o no disponible; nunca se presume.
 
 ## Addendum — pruebas de matriz comando × derivación
@@ -196,7 +198,7 @@ Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT
 | W-015 | T geométrica sin nodo compartido ni división del muro principal | No se crea conectividad ni unión; se diagnostica el cruce/solape desconectado. |
 | W-016 | T con muro principal dividido y nodo compartido | Tres segmentos conectados por IDs; perfiles unidos en las bandas Z comunes. |
 | W-017 | Cruz con ambos ejes divididos en nodo común | Cuatro brazos conectados; unión física única y procedencia por celdas exacta. |
-| W-018 | Dos componentes desconectados con solape XY/Z | No se fusionan topológicamente; conflicto y cantidad física agregada DEGRADED. |
+| W-018 | Dos componentes desconectados con solape XY/Z | No se fusionan topológicamente; conflicto diagnosticado y resultado INVALID, sin cuerpos consumibles ni cantidad física agregada. |
 | T-013 | SplitWall con huecos antes/después del corte | Huecos completamente a un lado conservan ubicación física y se remapean a anfitrión/offset correcto. |
 | T-014 | SplitWall atraviesa un hueco | Rechazo atómico; no divide ni desplaza el hueco. |
 | T-015 | ReverseWall | Misma ubicación física de cada hueco; offset transformado y anfitrión conservado. |
@@ -294,3 +296,174 @@ Se materializó un primer corpus concreto de 20 fixtures en `docs/bim3-corpus/v1
 Esto no significa que la matriz completa esté ejecutada ni que el kernel productivo esté validado. Los casos de la matriz que no aparecen en los fixtures continúan DECLARED. JTS 1.20.0 y el futuro kernel no se ejecutaron en esta revisión.
 
 La interpretación definitiva de topología, bandas, huecos, fallback y tolerancias es `BIM_3_CONTRACTS_RESOLVED.md`.
+
+## 13. Estado de evidencia por fila — PR #9 (kernel de muros)
+
+Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
+
+- `APROBADA`: al menos un caso del **corpus de aceptación v1** con resultado
+  esperado explícito, ejecutado en GitHub Actions.
+- `NO IMPLEMENTADA`: depende de funciones fuera del alcance de PR #9. No se
+  declara satisfecha y **no tiene fixture de aceptación**, así que §11 sigue
+  incumplido para esas filas. Puede conservar evidencia parcial, que no la
+  aprueba.
+- `NO APLICA`: la técnica descrita no se usa.
+
+**Corpus v1:** `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
+parámetros, resultado esperado y oráculo. Configuración registrada: algoritmo 1,
+JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
+si las filas `APROBADA` no coinciden exactamente con las cubiertas por casos, si
+queda alguna fila sin estado o si cambia la configuración. La única evidencia
+fuera de `:geometry` es `T-006`, en `:app`.
+
+AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
+`Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
+`Bim3TopologyTest` son evidencia complementaria.
+
+Recuento de filas: APROBADA: 63, NO IMPLEMENTADA: 58, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
+
+| ID | Estado | Evidencia o motivo |
+|---|---|---|
+| W-001 | APROBADA | Corpus `W-001/horizontal-corto`, `W-001/vertical-largo`, `W-001/diagonal-corto`, `W-001/diagonal-largo`, `W-001/seis-caras` |
+| W-002 | APROBADA | Corpus `W-002/inversion`. AD invariancia |
+| W-003 | APROBADA | Corpus `W-003/ele` |
+| W-004 | APROBADA | Corpus `W-004/te` |
+| W-005 | APROBADA | Corpus `W-005/cruz` |
+| W-006 | APROBADA | Corpus `W-006/permutacion`. AD oblicuos frente a unión JTS independiente |
+| W-007 | APROBADA | Corpus `W-007/nodos-distintos` |
+| W-008 | APROBADA | Corpus `W-008/espesores`. AD espesores 100–300; EX |
+| W-009 | APROBADA | Corpus `W-009/bases`. AD bases escalonadas |
+| W-010 | APROBADA | Corpus `W-010/alturas`. AD alturas aleatorias |
+| W-011 | APROBADA | Corpus `W-011/contacto-lateral`, `W-011/solape-lateral` |
+| W-012 | APROBADA | Corpus `W-012/degeneraciones` |
+| W-013 | APROBADA | Corpus `W-013/separacion-una-decima`, `W-013/rasgo-un-milimetro`. REF `NUM-PRECISION-001`; SK casi colineales |
+| W-014 | APROBADA | Corpus `W-006/permutacion` |
+| W-015 | APROBADA | Corpus `W-015/sin-nodo` |
+| W-016 | APROBADA | Corpus `W-004/te`, `W-016/un-grupo`. muros ya divididos; el comando SplitWall no existe |
+| W-017 | APROBADA | Corpus `W-005/cruz`, `W-016/un-grupo`. muros ya divididos |
+| W-018 | APROBADA | Corpus `W-018/desconectados-solapados`. INVALID, más estricto que la redacción original (DEGRADED); ver nota bajo la tabla |
+| Z-001 | APROBADA | Corpus `Z-001/una-banda` |
+| Z-002 | APROBADA | Corpus `Z-002/bases-escalonadas` |
+| Z-003 | APROBADA | Corpus `Z-003/coronaciones` |
+| Z-004 | APROBADA | Corpus `Z-004/interfaz-de-area`, `Z-004/solo-arista` |
+| Z-005 | APROBADA | Corpus `Z-005/disjuntas` |
+| Z-006 | APROBADA | Corpus `Z-006/banda-estrecha` |
+| Z-007 | APROBADA | Corpus `Z-007/cinco-bandas` |
+| Z-008 | APROBADA | Corpus `Z-008/interfaz-interna` |
+| Z-009 | APROBADA | Corpus `Z-006/banda-estrecha` |
+| Z-010 | APROBADA | Corpus `Z-010/cotas-iguales` |
+| Z-011 | APROBADA | Corpus `Z-011/no-representable` |
+| O-001 | APROBADA | Corpus `O-001/puertas` |
+| O-002 | APROBADA | Corpus `O-002/paso` |
+| O-003 | APROBADA | Corpus `O-003/base-negativa`, `O-003/varios-niveles` |
+| O-004 | APROBADA | Corpus `O-004/unset` |
+| O-005 | APROBADA | Corpus `O-005/limites-horizontales` |
+| O-006 | APROBADA | Corpus `O-006/limites-verticales`, `O-006/decimal-de-origen` |
+| O-007 | APROBADA | Corpus `O-007/antes`, `O-007/coincide`, `O-007/atraviesa` |
+| O-008 | APROBADA | Corpus `O-008/separados`, `O-008/tangentes`, `O-015/cotas-disjuntas`, `O-014/solape-de-area` |
+| O-009 | APROBADA | Corpus `O-009/anfitrion-compartido` |
+| O-010 | NO IMPLEMENTADA | ReverseWall/SplitWall pendientes |
+| O-011 | APROBADA | Corpus `O-011/cambio-de-muro` |
+| O-012 | APROBADA | Corpus `O-012/oclusion-parcial`, `O-012/areas` |
+| O-013 | APROBADA | Corpus `O-013/oclusion-total` |
+| O-014 | APROBADA | Corpus `O-014/solape-de-area` |
+| O-015 | APROBADA | Corpus `O-015/cotas-disjuntas` |
+| O-016 | APROBADA | Corpus `O-016/offsets-disjuntos`. AD oráculo ortogonal |
+| O-017 | APROBADA | Corpus `O-008/tangentes`, `O-017/borde-horizontal`. AD `touchingOpenings…` |
+| O-018 | APROBADA | Corpus `O-018/unset-solapado` |
+| O-019 | APROBADA | Corpus `O-018/unset-solapado` |
+| S-001 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-002 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-003 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-004 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-005 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-006 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-007 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-008 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-009 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| S-010 | NO IMPLEMENTADA | Sólidos de espacios fuera de PR #9 (BIM-1 solo valida el documento) |
+| T-001 | NO IMPLEMENTADA | Sin capa de derivaciones/invalidación |
+| T-002 | NO IMPLEMENTADA | No existe la capa que publica derivaciones (G0.4). Evidencia parcial, que no aprueba la fila: `T-002/comando-rechazado` (el validador semántico rechaza sin cambiar documento ni historial) y `T-002/comando-sin-geometria` (el comando se aplica y la derivación pura da `INVALID` con diagnóstico) |
+| T-003 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-003/fallos-de-overlay`, fallos de overlay planar inyectados. No cubre publicación |
+| T-004 | NO IMPLEMENTADA | El comando rechaza revisiones obsoletas (`BimModelTest.staleRevisionIsRejected`), pero la fila exige descartar o recalcular derivaciones publicadas y esa capa (G0.4) no existe |
+| T-005 | APROBADA | Corpus `T-005/undo-redo` |
+| T-006 | APROBADA | `:app` `BimEditorViewModelTest.saveFailureKeepsDocumentDirtyAndPreviousFilesIntact`; `BimNativeFileStoreTest` |
+| T-007 | NO IMPLEMENTADA | No existe estado NOT_REQUESTED |
+| T-008 | NO IMPLEMENTADA | No existen estados STALE/FAILED |
+| T-009 | APROBADA | Corpus `T-009/fallback` |
+| T-010 | APROBADA | Corpus `O-004/unset` |
+| T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |
+| T-012 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-012/sin-fallback`, `INVALID` y sin cuerpos. No cubre publicación |
+| T-013 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-014 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-015 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-016 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
+| T-017 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-018 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-019 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-020 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-021 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-022 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
+| T-023 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-024 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-025 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-026 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-027 | NO IMPLEMENTADA | JoinNodes pendiente |
+| T-028 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-029 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-030 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-031 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-032 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-033 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-003 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-004 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-005 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-006 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-007 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-008 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-009 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-010 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-011 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-012 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-013 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
+| Q-014 | NO IMPLEMENTADA | Teselación de renderer: BIM-4 |
+| Q-015 | NO APLICA | No hay consultas 3D ni STRtree 3D |
+| P-001 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-002 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-003 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-004 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| P-005 | NO IMPLEMENTADA | Proyecciones desde sólidos pendientes |
+| NUM-001 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
+| NUM-002 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
+| NUM-003 | NO APLICA | El kernel de muros no usa overlay JTS ni rejillas; ver desviación §7.1 |
+| SRC-008 | APROBADA | Corpus `W-004/te`, `W-005/cruz` |
+| SRC-009 | APROBADA | Corpus `O-012/oclusion-parcial`, `O-012/areas` |
+| SRC-010 | NO APLICA | No se usa Polygonizer; el arreglo nodea siempre |
+| SRC-011 | APROBADA | Corpus `W-005/cruz`. sobre el arreglo exacto; EX `coverageRejects…` |
+| SOL-001 | APROBADA | Corpus `W-001/horizontal-corto`, `W-001/vertical-largo`, `W-001/diagonal-corto`, `W-001/diagonal-largo`, `W-001/seis-caras` |
+| SOL-002 | APROBADA | Corpus `SOL-002/anillo`, `SOL-002/caras-interiores` |
+| SOL-003 | APROBADA | Corpus `Z-008/interfaz-interna` |
+| SOL-004 | APROBADA | Corpus `Z-004/solo-arista`, `SOL-004/un-punto` |
+| SOL-005 | APROBADA | Corpus `SOL-005/union-en-te`. fallo inyectado en la derivación completa; TOP `tJunctionBetweenPatches…` |
+| SOL-006 | APROBADA | Corpus `SOL-006/cara-duplicada`, `SOL-006/cara-invertida`. fallo inyectado en la derivación completa; TOP |
+| SOL-007 | APROBADA | Corpus `W-006/permutacion` |
+| SOL-008 | NO IMPLEMENTADA | Teselador de renderer: BIM-4, como Q-014. `doubleMesh()` publica caras poligonales; el triangulador exacto solo sirve a la validación y no garantiza el sentido 3D |
+| §9 metamorfismos | APROBADA | Corpus `MET-009/escala-y-elevacion`, `W-006/permutacion`, `W-002/inversion`; AD (traslación y giro) |
+| §10 G0.4 comando × derivación | NO IMPLEMENTADA | Sin publicación transaccional de derivaciones |
+
+**Nota sobre `W-018`.** La redacción original pedía `DEGRADED`. El kernel marca
+`INVALID` porque el volumen físico agregado de dos muros que se solapan sin
+relación topológica no está definido: no es una aproximación de menor calidad.
+`DEGRADED` se reserva para una representación diagnóstica derivada de perfiles
+cuando falla la unión (contratos §6). Los contratos §8 («cantidades físicas
+agregadas no se presentan como válidas») se cumplen; no se relaja nada.
+
+**Alcance de `T-003` y `T-012` (decidido).** Están `APROBADA`
+**exclusivamente como garantías negativas del kernel**: ante un fallo de
+derivación, el kernel no entrega la geometría afectada como `VALID`. La
+aprobación no cubre la parte de «publicar» del texto de esas filas: no existe
+capa de publicación transaccional, ni estados de derivación, ni consumidores.
+Definición exacta en `BIM_3_CONTRACTS_RESOLVED.md` §2.5.

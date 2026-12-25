@@ -2,6 +2,11 @@
 
 **Estado:** contratos de diseño cerrados en esta revisión; BIM-3 NO INICIADA. No se ha modificado código, dependencias, módulos, configuración ni workflows. Este documento concreta G0.1–G0.5 y D4/D5 sin reabrir BIM-0/1/2/2.1.
 
+> **Nota de vigencia (2026-12-25).** «BIM-3 NO INICIADA» y la puerta de §9
+> describen el momento del diseño. Los contratos siguen siendo normativos; el
+> estado de implementación está en `BIM_3_P2_WALL_KERNEL.md`. La desviación de
+> §7.1 se ratificó en §7.1.1.
+
 **Autoridad:** prevalecen las decisiones aprobadas D1–D11, el cierre BIM-0 y los invariantes transversales. Este documento decide detalles operativos dentro de esos límites; no cambia el dominio aprobado ni declara conformidad del futuro kernel.
 
 ## 1. Decisiones ejecutivas
@@ -12,7 +17,7 @@
 4. **Huecos:** el solape se define como intersección de área positiva entre rectángulos locales offset×sill. El contacto exacto por borde se permite. `UNSET` se preserva, no corta y degrada cantidades; una apertura nueva que no pueda demostrar compatibilidad se rechaza.
 5. **Bandas:** se adopta la partición G0.2 con intervalos semiabiertos `[zᵢ,zᵢ₊₁)`, sin epsilon de fusión. Interfaces internas se eliminan sobre intersección XY de área positiva; las diferencias simétricas forman escalones. Contacto solo por arista/punto no une cuerpos.
 6. **Fallback:** solo representación diagnóstica explícita `DEGRADED`, nunca cantidades, picking, snap ni edición geométrica. Sin perfiles/procedencia fiables, `INVALID`.
-7. **Precisión:** Double en mm, sin rejilla fija global ni redondeo geométrico; JTS 1.20.0 `OverlayNGRobust` encapsulado para overlay 2D, con validación posterior. No hay epsilon universal. Las tolerancias métricas no calibradas permanecen sin valor y bloquean la declaración `VALID` de las operaciones que dependan de ellas.
+7. **Precisión:** Double en mm, sin rejilla fija global ni redondeo geométrico; JTS 1.20.0 `OverlayNGRobust` encapsulado para overlay 2D, con validación posterior. No hay epsilon universal. Las tolerancias métricas no calibradas permanecen sin valor y bloquean la declaración `VALID` de las operaciones que dependan de ellas. El kernel de muros usa en su lugar un arreglo exacto propio (§7.1.1, ratificado el 2026-12-25).
 8. **Corpus:** corpus de referencia v1 materializado con 20 fixtures. 14 resultados tienen oráculo matemático independiente y 6 verifican contratos/estados. No se ejecutó JTS ni el kernel productivo.
 9. **Procedencia numérica:** G0.1 exige conservar el valor decimal de origen, resolución declarada y procedencia cuando existan. Se establece como prerrequisito de BIM-3 la evolución nativa v1→v2 con metadatos numéricos tipados; los documentos v1 migran con origen desconocido, sin inventar datos.
 
@@ -78,6 +83,40 @@ El ChangeSet BIM-3 deberá registrar, con tipos y sin mapas `String → Any`:
 Documento, ChangeSet e historial se publican mediante un único snapshot inmutable. Undo/Redo son comandos compensatorios y conservan/restauran IDs y parámetros; no recuperan cachés antiguas a ciegas.
 
 El escritor de persistencia exige mismo `documentId` y revisión estrictamente creciente. Una revisión inferior se rechaza como obsoleta; misma revisión y mismo digest es idempotente; misma revisión con digest distinto es conflicto. Un fallo de guardado deja el snapshot en memoria coherente y marcado dirty; no revierte silenciosamente el documento. El archivo previo/backup se conserva conforme al contrato atómico actual.
+
+### 2.5 Alcance vigente en PR #9: garantías del kernel y lo pendiente
+
+§2.1–§2.4 siguen siendo el contrato objetivo. PR #9 implementa solo la
+derivación pura de muros (`Bim3WallKernel`, `Bim3WallSolidKernel`).
+
+**Garantía del kernel (filas `T-003` y `T-012`, negativa):** ante un fallo de
+derivación, la geometría afectada no se entrega como `VALID`.
+
+- El grupo topológico afectado queda `DEGRADED` o `INVALID` y la calidad del
+  resultado nunca es `VALID`.
+- El kernel sólido no da caras consumibles a un grupo que no sea `VALID`.
+- Los grupos independientes sin fallo conservan su `VALID` (§6.3): la garantía
+  no es «todo o nada».
+- El resultado planar puede contener celdas de un grupo afectado (otras bandas,
+  o fallo en las comprobaciones de solape o conectividad). Quien lo lea debe
+  atender a la calidad del grupo y del resultado.
+- Los prismas de `diagnosticPrisms` son representación diagnóstica `DEGRADED`.
+
+La evidencia de esas filas inyecta fallos en el overlay planar; no enumera todos
+los fallos posibles. Un error de programación se propaga como excepción.
+
+**Pendiente, sin implementar:**
+
+- **Publicación transaccional:** preparar R+1, validar derivaciones obligatorias
+  y publicar o descartar documento, ChangeSet, historial y derivaciones (§2.1).
+- **Estados de derivación:** `NOT_REQUESTED/PENDING/CURRENT/STALE/FAILED`, y
+  descarte de resultados obsoletos (`T-004`, `T-007`, `T-008`).
+- **Consumidores:** viewport, mediciones, cantidades, picking, snapping y BVH.
+  Ninguno consume hoy el kernel, así que su exclusión de resultados no válidos
+  no está demostrada.
+
+`T-002` queda `NO IMPLEMENTADA` porque exige publicación. BIM-3 sigue **abierta e
+incompleta**.
 
 ## 3. Contrato topológico de muros
 
@@ -208,10 +247,51 @@ Si dos grupos BIM desconectados se cruzan geométricamente, no se fusionan topol
 
 - Coordenadas internas mm, Double para cálculo, rechazar NaN/infinito y no redondear durante edición/derivación.
 - Sin rejilla fija global, sin reducción automática de precisión y sin `PrecisionModel(FIXED)` como política de producto.
-- JTS 1.20.0 `OverlayNGRobust` para overlay 2D encapsulado. Su robustez es una estrategia de cálculo, no una garantía de conservación de rasgos: validar cada resultado y rechazar/diagnosticar si altera invariantes.
+- Overlay 2D: el kernel de muros usa el **arreglo planar exacto propio** (§7.1.1). JTS 1.20.0 `OverlayNGRobust` sigue admitido, encapsulado, donde no se exija identidad por arista; validar cada resultado y rechazar/diagnosticar si altera invariantes.
 - `RobustLineIntersector`/predicados robustos de orientación para intersecciones de segmentos; clasificar NO_INTERSECTION, POINT_INTERSECTION y COLLINEAR_INTERSECTION. No convertir intersecciones colineales en puntos arbitrarios.
 - Polygonizer solo recibe linework completamente noded; dangles, cut edges e invalid rings no explicados impiden aceptar partición/procedencia completa.
 - No usar STRtree 2D como BVH 3D; el índice BIM-3 debe tener bounds XYZ y apuntar a caras/celdas analíticas.
+
+#### 7.1.1 Arreglo planar exacto del kernel de muros (ratificado el 2026-12-25)
+
+**Decisión.** El kernel de muros particiona cada grupo topológico con
+`Bim3PlanarArrangement`, no con `OverlayNGRobust`. Sustituye, solo para este
+kernel, lo que decía §7.1 sobre el overlay 2D.
+
+**Identidad topológica.** El contrato exige que cada vértice y arista derivados
+conserven las features de las que proceden y que nada se conecte por
+proximidad. El arreglo calcula cada intersección una vez y todas las caras
+reutilizan ese vértice; las aristas heredan las features por construcción. Un
+overlay sobre `Double` devuelve coordenadas redondeadas, puede recurrir a
+snapping y no devuelve procedencia por arista: habría que reconstruirla por
+geometría, que es lo que el contrato prohíbe.
+
+**Robustez.** Intersecciones, orientación, igualdad de puntos, área y
+adyacencia se deciden con enteros de precisión arbitraria en coordenadas
+homogéneas: sin desbordamiento, tolerancia ni rejilla.
+
+**Exactitud: qué es y qué no.** Las decisiones topológicas son exactas respecto
+de la geometría de entrada ya construida. Esa construcción no es exacta en:
+
+- las coordenadas `Double` de entrada se toman por su decimal más corto;
+- el medio espesor de un muro usa un único escalar `Double`
+  (`espesor / 2 / longitud primitiva`); la anchura oblicua es aproximada, aunque
+  las caras quedan exactamente paralelas al eje;
+- las jambas de un hueco usan `offset / longitud primitiva` en `Double`
+  (exacto en ejes horizontales y verticales);
+- las cotas Z son el redondeo de su suma decimal; dos cotas que colisionan se
+  diagnostican (`Z_BOUNDARY_NOT_REPRESENTABLE`);
+- las posiciones y áreas publicadas se redondean a `Double` y no deciden
+  identidad; las cajas `Double` solo filtran candidatos.
+
+**Evidencia.** Corpus de aceptación v1; `Bim3AdversarialCorpusTest` (oráculo por
+compresión de coordenadas y unión JTS en oblicuos), `Bim3ExactInvariantsTest` y
+`Bim3WallSolidKernelTest` (vértices separados 1e-30 mm, escalas que no caben en
+`Double`, casi colineales).
+
+**Coste aceptado.** Comparación por pares con filtro de cajas, sin índice
+espacial, y enteros que crecen con la diversidad de denominadores. No hay
+medición de rendimiento en Android.
 
 ### 7.2 Tolerancias por finalidad
 

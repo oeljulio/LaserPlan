@@ -4,6 +4,7 @@ import com.personal.laserplan.geometry.jts.BimJtsWallAxis
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import java.util.Collections
 import java.util.UUID
+import java.math.BigDecimal
 import kotlin.math.hypot
 
 /** Identificador estable del documento BIM; no depende de la ruta del fichero. */
@@ -432,6 +433,30 @@ class BimDocument internal constructor(
 
 /** Validador estructural y semántico del documento; no corrige ni normaliza datos. */
 object BimDocumentValidator {
+    /**
+     * Valor decimal de un parámetro fuente finito: el literal de origen cuando
+     * existe y representa ese Double (contrato BIM-3 §5 y §7.2); si no, la forma
+     * decimal canónica del Double almacenado.
+     */
+    private fun decimalOf(document: BimDocument, id: String, parameter: String, value: Double): BigDecimal =
+        document.parameterProvenanceStore[id to parameter]?.sourceDecimal
+            ?.let(::BigDecimal)?.takeIf { it.toDouble() == value }
+            ?: BigDecimal.valueOf(value)
+
+    /** Extremo longitudinal decimal del hueco, medido desde el nodo inicial. */
+    private fun endOf(document: BimDocument, opening: BimOpening): BigDecimal =
+        decimalOf(document, opening.id.value, BimNumericParameterIds.OPENING_OFFSET, opening.offsetFromStartMm) +
+            decimalOf(document, opening.id.value, BimNumericParameterIds.OPENING_WIDTH, opening.widthMm)
+
+    /** Intervalo vertical decimal relativo a la base del muro, o null si no puede demostrarse. */
+    private fun verticalOf(document: BimDocument, opening: BimOpening): Pair<BigDecimal, BigDecimal>? {
+        val sill = (opening.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: return null
+        if (!sill.isFinite() || !opening.heightMm.isFinite()) return null
+        val bottom = decimalOf(document, opening.id.value, BimNumericParameterIds.OPENING_SILL, sill)
+        return bottom to bottom +
+            decimalOf(document, opening.id.value, BimNumericParameterIds.OPENING_HEIGHT, opening.heightMm)
+    }
+
     /** Valida referencias, dominios y relaciones sin reparar ni normalizar el documento. */
     fun validate(document: BimDocument): List<BimDiagnostic> {
         val out = ArrayList<BimDiagnostic>()
@@ -585,7 +610,11 @@ object BimDocumentValidator {
             val wallLength = if (nodes[wall.startNodeId] != null && nodes[wall.endNodeId] != null) {
                 nodes.getValue(wall.startNodeId).position.distanceTo(nodes.getValue(wall.endNodeId).position)
             } else Double.NaN
-            if (offset.isFinite() && width.isFinite() && offset + width > wallLength) {
+            // Contrato BIM-3 §5: el encaje se compara sobre los decimales almacenados;
+            // en Double, 1024.4 + 48.9 supera a 1073.3.
+            if (offset.isFinite() && width.isFinite() && wallLength.isFinite() &&
+                endOf(document, opening) > BigDecimal.valueOf(wallLength)
+            ) {
                 error("OPENING_OUTSIDE_HOST", "El hueco excede el eje de su muro anfitrión.", opening.id.value, wall.id.value)
             }
             when (val sill = opening.sillHeightMm) {
@@ -599,7 +628,11 @@ object BimDocumentValidator {
                 is BimSillHeight.Defined -> {
                     if (!sill.valueMm.isFinite() || sill.valueMm < 0.0) {
                         error("OPENING_SILL_INVALID", "El alféizar debe ser finito y no negativo.", opening.id.value)
-                    } else if (sill.valueMm + height > wall.heightMm) {
+                    } else if (!height.isFinite() || (wall.heightMm.isFinite() &&
+                            verticalOf(document, opening)!!.second > decimalOf(
+                                document, wall.id.value, BimNumericParameterIds.WALL_HEIGHT, wall.heightMm
+                            ))
+                    ) {
                         error("OPENING_TOP_OUTSIDE_HOST", "La coronación del hueco excede la altura local del muro.", opening.id.value, wall.id.value)
                     }
                     if (opening.type != BimOpeningType.WINDOW && sill.valueMm != 0.0) {
@@ -614,12 +647,28 @@ object BimDocumentValidator {
             val hostOpenings = openings.values.filter { it.hostWallId == hostWallId }
             val ordered = hostOpenings
                 .filter { it.offsetFromStartMm.isFinite() && it.widthMm.isFinite() && it.widthMm > 0.0 }
-                .sortedBy { it.offsetFromStartMm }
-            for (index in 1 until ordered.size) {
-                val previous = ordered[index - 1]
-                val current = ordered[index]
-                if (previous.offsetFromStartMm + previous.widthMm > current.offsetFromStartMm) {
-                    error("OPENINGS_OVERLAP", "Dos huecos se solapan sobre el mismo muro anfitrión.", previous.id.value, current.id.value, hostWallId.value)
+                .sortedWith(compareBy<BimOpening>({ it.offsetFromStartMm }, { it.id.value }))
+            // Contrato BIM-3 §5: rectángulos locales offset×alféizar. Solo el área
+            // positiva es solape. Sin alféizar no puede demostrarse la separación:
+            // el dato heredado se conserva con aviso y el procesador de comandos
+            // impide crear o modificar ese conflicto.
+            for (index in ordered.indices) {
+                val first = ordered[index]
+                val end = endOf(document, first)
+                for (next in index + 1 until ordered.size) {
+                    val second = ordered[next]
+                    val start = decimalOf(
+                        document, second.id.value, BimNumericParameterIds.OPENING_OFFSET, second.offsetFromStartMm
+                    )
+                    if (end <= start) break
+                    if (first.sillHeightMm == BimSillHeight.Unset || second.sillHeightMm == BimSillHeight.Unset) {
+                        warning("OPENING_UNSET_CONFLICT", "Sin alféizar no puede demostrarse que los huecos no se solapen.", first.id.value, second.id.value, hostWallId.value)
+                        continue
+                    }
+                    val a = verticalOf(document, first)
+                    val b = verticalOf(document, second)
+                    if (a != null && b != null && (a.second <= b.first || b.second <= a.first)) continue
+                    error("OPENINGS_OVERLAP", "Dos huecos se solapan sobre el mismo muro anfitrión.", first.id.value, second.id.value, hostWallId.value)
                 }
             }
         }

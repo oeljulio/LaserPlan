@@ -10,3 +10,11 @@ dependencies {
     implementation(libs.jts.core)
     testImplementation(libs.kotlin.test)
 }
+
+// Bim3AcceptanceTraceabilityTest lee estos archivos: deben invalidar la caché de la tarea.
+tasks.test {
+    inputs.files(
+        rootProject.file("docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md"),
+        rootProject.file("app/src/test/java/com/personal/laserplan/bim/presentation/BimEditorViewModelTest.kt")
+    ).withPathSensitivity(PathSensitivity.RELATIVE)
+}
