@@ -311,13 +311,13 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
   aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
-**Corpus v4** (v3 más los comandos topológicos de P4, `Bim3TopologyCommandCases.kt`): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+**Corpus v5** (v4 más regresiones de encuentros Y y cruces multi-anfitrión, además de los comandos topológicos de P4): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
 caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
-parámetros, resultado esperado y oráculo. Configuración registrada: algoritmo 1,
-JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
+parámetros, resultado esperado y oráculo. Configuración registrada: kernel 1,
+proyección de planta 2, JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
 si las filas `APROBADA` no coinciden exactamente con las cubiertas por casos, si
-queda alguna fila sin estado o si cambia la configuración. La evidencia
-fuera de `:geometry` es `T-006`, `T-017`–`T-022` y `T-027`, en `:app`.
+queda alguna fila sin estado o si cambia la configuración. La evidencia fuera del corpus principal incluye `T-006`, `T-017`–`T-022`,
+`T-027` y `T-035` en `:app`; `T-034` está en `:geometry`.
 
 AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
