@@ -35,8 +35,8 @@ object BimWallCatalog {
         1000.0, 10.0, "Catálogo CTE, fábrica de ½ pie")
     private val lightClayBlock = m("bloque-ceramico", "Bloque cerámico aligerado", "#C9785A", 0.42, 1090.0,
         1000.0, 10.0, "Catálogo CTE, fábrica de 240 mm")
-    private val concreteBlock = m("bloque-hormigon", "Bloque de hormigón", "#A7A7A7", 0.91, 1100.0,
-        1000.0, 10.0, "Catálogo CTE, fábrica de 200 mm")
+    private val concreteBlock = m("bloque-hormigon", "Bloque de hormigón", "#A7A7A7", 0.86, 1100.0,
+        1000.0, 10.0, "Catálogo CTE, fábrica de 190 mm")
     private val reinforcedConcrete = m("hormigon-armado", "Hormigón armado", "#7F858C", 2.30, 2400.0,
         1000.0, 80.0, "Catálogo CTE, ρ 2300-2500")
     private val mortar = m("mortero", "Mortero", "#D6CFC0", 1.80, 2100.0, 1000.0, 10.0,
