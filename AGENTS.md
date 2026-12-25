@@ -29,8 +29,9 @@ Funciones previstas:
   (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
   BIM-3 P3.1/P3.2 (contratos, coordinador y publicación de derivaciones) en
   PR #11, fusionadas (`5359973`). BIM-3 P4 (comandos topológicos y conexión de
-  muros) en `bim/3-p4-topology-commands`, pendiente de fusión y de prueba física
-  (`docs/BIM_3_P4_TOPOLOGY.md`). El resto de BIM-3 (espacios sólidos, BVH,
+  muros) en PR #12, todavía sin fusionar. La prueba física detectó fallos L/T/X,
+  oblicuos e Y; auditoría correctiva en la misma rama, pendiente de CI y nueva
+  aceptación física (`docs/BIM_3_P4_TOPOLOGY.md`). El resto de BIM-3 (espacios sólidos, BVH,
   picking, snapping 3D y proyecciones ortogonales) no está implementado.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
 - **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
