@@ -121,7 +121,8 @@ La inspección de la PR #12 identificó tres defectos concretos:
    mientras `Bim3WallKernel` usaba el arreglo planar exacto compartido. La
    proyección de planta ahora construye grupos exactos por identidad topológica
    mediante `Bim3WallKernel.planProfiles`, particiona cada grupo con ese mismo
-   arreglo y mantiene separados los grupos sin identidad compartida, incluso si sus proyecciones XY coinciden y sus intervalos Z no se solapan.
+   arreglo y mantiene separados los grupos sin identidad compartida, incluso si
+   sus proyecciones XY coinciden y sus intervalos Z no se solapan.
 2. **Contornos internos al seleccionar:** la vista trazaba el perímetro de cada
    región de atribución. Como esas regiones se separan por conjunto de muros
    contribuyentes, el trazo exponía fronteras internas como falsas juntas. La
@@ -132,7 +133,9 @@ La inspección de la PR #12 identificó tres defectos concretos:
 
 Regresiones añadidas: L/T/X y oblicuos de 150 mm; trifurcación Y de 150 mm
 comparada contra el área del kernel exacto; cruce de tres anfitriones con
-rechazo atómico de selección parcial; y conservación separada de grupos topológicos con proyección XY coincidente y cotas Z disjuntas. La matriz incorpora T-034, T-035 y T-036.
+rechazo atómico de selección parcial; y conservación separada de grupos
+con proyección XY coincidente y cotas Z disjuntas. La matriz incorpora T-034,
+T-035 y T-036.
 
 **Pendiente de demostrar:** CI sobre el SHA correctivo y repetición física de
 L/T/X/oblicuo/Y. Estos cambios no certifican todavía la aceptación de P4.
