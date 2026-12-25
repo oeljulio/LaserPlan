@@ -3,6 +3,7 @@ package com.personal.laserplan.geometry.bim.derivation
 import com.personal.laserplan.geometry.bim.BimChangeSet
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimCommandResult
+import com.personal.laserplan.geometry.bim.BimCorrespondence
 import com.personal.laserplan.geometry.bim.BimDiagnostic
 import com.personal.laserplan.geometry.bim.BimDiagnosticSeverity
 import com.personal.laserplan.geometry.bim.BimDocument
@@ -126,21 +127,21 @@ class BimDerivationCoordinator(
         expectedRevision: Long? = null,
         cancellation: BimCancellation = BimCancellation.NONE
     ): BimCommandResult =
-        publish(consumed, expectedRevision, cancellation) { it.execute(command) }!!
+        publish(expectedRevision, cancellation) { it.execute(command, consumed) }!!
 
     /** Como [execute] para deshacer; null si no hay nada que deshacer. */
     fun undo(
         consumed: List<BimDerivationRequirement> = emptyList(),
         expectedRevision: Long? = null,
         cancellation: BimCancellation = BimCancellation.NONE
-    ): BimCommandResult? = publish(consumed, expectedRevision, cancellation) { it.undo() }
+    ): BimCommandResult? = publish(expectedRevision, cancellation) { it.undo(consumed) }
 
     /** Como [execute] para rehacer; null si no hay nada que rehacer. */
     fun redo(
         consumed: List<BimDerivationRequirement> = emptyList(),
         expectedRevision: Long? = null,
         cancellation: BimCancellation = BimCancellation.NONE
-    ): BimCommandResult? = publish(consumed, expectedRevision, cancellation) { it.redo() }
+    ): BimCommandResult? = publish(expectedRevision, cancellation) { it.redo(consumed) }
 
     /**
      * Solicita una derivación de la revisión vigente. Devuelve el trabajo que hay
@@ -228,7 +229,6 @@ class BimDerivationCoordinator(
     }
 
     private fun publish(
-        consumed: List<BimDerivationRequirement>,
         expectedRevision: Long?,
         cancellation: BimCancellation,
         prepare: (BimHistory) -> BimHistoryStep?
@@ -243,8 +243,11 @@ class BimDerivationCoordinator(
             if (cancellation.isCancelled()) throw BimPublicationException.Cancelled()
         }
 
-        val required =
-            BimCommandDerivationPolicy.requiredBeforePublishing(step.result.changeSet.forwardCommand) + consumed
+        // El ChangeSet ya reúne las exigencias del comando, las declaradas y, en
+        // Undo/Redo, las de la operación compensada.
+        val required = step.result.changeSet.requirements.mapNotNull {
+            applicable(it, document, step.result.changeSet.correspondences)
+        }
         val computed = LinkedHashMap<BimDerivationKey, BimDerivationState.Current<BimDerivationValue>>()
         for (requirement in required) {
             checkCancelled()
@@ -273,6 +276,26 @@ class BimDerivationCoordinator(
             )
         }
         return step.result
+    }
+
+    /**
+     * Adapta una exigencia al candidato: un muro que la compensación fusionó se
+     * sustituye por el que lo absorbe; lo que deja de existir no se comprueba.
+     */
+    private fun applicable(
+        requirement: BimDerivationRequirement,
+        document: BimDocument,
+        correspondences: List<BimCorrespondence>
+    ): BimDerivationRequirement? {
+        val scope = requirement.scope
+        if (scope is BimDerivationScope.Level && document.level(scope.levelId) == null) return null
+        if (requirement.walls.isEmpty()) return requirement
+        val walls = requirement.walls.mapNotNull { id ->
+            val merged = correspondences.filterIsInstance<BimCorrespondence.WallMerge>()
+                .firstOrNull { it.removedWallId == id }?.wallId ?: id
+            merged.takeIf { document.wall(it) != null }
+        }.toSet()
+        return if (walls.isEmpty()) null else requirement.copy(walls = walls)
     }
 
     private fun currentFor(

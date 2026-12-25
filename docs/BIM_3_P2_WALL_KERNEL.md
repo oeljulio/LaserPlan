@@ -29,7 +29,8 @@ mutan ni persisten el documento. Algoritmo versión 1.
   diagnostica como parcial o total. `UNSET` no corta y degrada el grupo.
 - **Planta:** un arreglo planar exacto (racionales enteros) por grupo, con
   procedencia por arista y vértice. Muros de extremos perpendiculares, sin
-  ingletes: en una esquina queda la muesca exterior que fija el contrato.
+  ingletes en P2; desde el 2026-12-25 las esquinas de dos muros usan inglete
+  (`Bim3WallJoins`), aprobado por el usuario.
 - **Sólidos:** B-rep con identidad por IDs. Cuerpo `VALID` e
   `isClosedManifold=true` solo tras incidencia doble orientada, enlace de cada
   vértice en un ciclo, orientación exterior, ausencia de coincidencias sin ID

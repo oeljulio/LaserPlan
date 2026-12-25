@@ -28,8 +28,12 @@ Funciones previstas:
   `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v3
   (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
   BIM-3 P3.1/P3.2 (contratos, coordinador y publicación de derivaciones) en
-  PR #11, sin fusionar. El resto de BIM-3 (espacios, comandos topológicos, BVH,
-  picking, snapping y proyecciones ortogonales) no está implementado.
+  PR #11, fusionadas (`5359973`). BIM-3 P4 (comandos topológicos y conexión de
+  muros) y muros enteros integrados en `main` el 2026-12-25 con aceptación
+  física del usuario (la PR #12 quedó sustituida). La prueba física detectó fallos L/T/X,
+  oblicuos e Y; auditoría correctiva en la misma rama, pendiente de CI y nueva
+  aceptación física (`docs/BIM_3_P4_TOPOLOGY.md`). El resto de BIM-3 (espacios sólidos, BVH,
+  picking, snapping 3D y proyecciones ortogonales) no está implementado.
 - **BIM-4 NO INICIADA:** renderer Filament y edición 3D; mantiene las verificaciones técnicas/licencia/compatibilidad documentadas.
 - **Aclaración arquitectónica de vistas (2026-12-23):** un modelo BIM 3D único; vistas geométricas 2D/3D derivadas y editables mediante comandos comunes; motor de representación técnica/documentación separado. Véase `docs/BIM_VIEWS_AND_REPRESENTATION.md`.
 - **Principio paramétrico transversal:** los elementos BIM nativos son objetos semánticos con parámetros/propiedades tipadas, relaciones y geometría derivada; no todos son instancias de familias personalizadas. D7 (componentes reutilizables declarativos) es un sistema adicional, con capacidades v1 HOST_ATTACH/HOST_OPENING, sin duplicar Wall/Opening ni mutar topología directamente. No está implementado. Auditoría: docs/BIM_PARAMETRIC_AUDIT.md; catálogo: docs/BIM_TOOLING_AND_PARAMETRIC_COMPONENTS.md.
@@ -1933,8 +1937,6 @@ longitud conserva el nodo compartido. Detalle en
   `docs/BIM_3_P3_1_DERIVATION_CONTRACTS.md` y
   `docs/BIM_3_P3_2_DERIVATION_COORDINATION.md`. Límites: invalidación sin
   granularidad por grupo y bloqueo de cantidades solo en la API de consumo.
-  Siguiente etapa **propuesta, no aprobada**:
-  `docs/BIM_3_P4_TOPOLOGY_PROPOSAL.md`.
 - **P1 cerrada:** formato nativo v2 y migración explícita v1→v2 (PR #8,
   `abadd813480dfea91e07825f1e7efc507b80b7b9`, CI post-merge `51484108258`
   SUCCESS). Nunca inferir decimal, resolución ni exactitud históricos.
@@ -1949,7 +1951,7 @@ longitud conserva el nodo compartido. Detalle en
   entrega geometría afectada por un fallo como `VALID`). La publicación y los
   estados de derivación llegan con P3.2; bandas y sólidos siguen sin consumidor
   en la app; no presentarlo como cubierto. **BIM-3 sigue abierta e
-  incompleta:** 68 filas aprobadas, 53 no implementadas, 5 no aplican.
+  incompleta:** 90 filas aprobadas, 31 no implementadas, 5 no aplican.
 - **Contratos normativos:** `docs/BIM_3_CONTRACTS_RESOLVED.md` prevalece sobre
   propuestas anteriores. Sin rejilla fija global ni epsilon universal; D5 usa
   `VERTICAL_MATCH_MM = 0.0001 mm` solo para un aviso no bloqueante.
@@ -1960,9 +1962,13 @@ longitud conserva el nodo compartido. Detalle en
   tipados, usos orientados, subdivisión explícita y contacto sin nodo rechazado
   (`docs/BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md`). No habilita cantidades,
   picking, snapping ni edición geométrica.
-- **Pendiente antes de los comandos topológicos:** `PutWall` genérico no debe
-  cambiar extremos, orientación ni nivel; T y cruz exigen SplitWall y nodo
-  compartido; JoinNodes explícito, sin proximidad.
+- **P4 (comandos topológicos):** `PutWall`/`PutNode`/`PutOpening` no cambian
+  extremos, orientación, nivel ni anfitrión; para eso están `SplitWall`,
+  `ReverseWall`, `JoinNodes` y `RehostOpening`. T y cruz exigen nodo compartido,
+  sin soldar por proximidad. **No se aproxima geometría:** punto de corte,
+  offsets remapeados y cruces deben ser exactos en decimal o la operación se
+  rechaza (`BimExactGeometry`). El editor captura puntos nuevos a 0,001 mm.
+  Detalle y límites: `docs/BIM_3_P4_TOPOLOGY.md`.
 - **Principio paramétrico aprobado:** separar tipo e instancia, clasificar los
   parámetros y no duplicar valores derivados
   (`docs/BIM_PARAMETRIC_OBJECT_CONTRACT.md`); sin mapas genéricos para objetos

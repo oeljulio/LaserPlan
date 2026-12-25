@@ -2,6 +2,44 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Aceptación física e integración en `main`.** El usuario probó el APK de la
+  ejecución #373 (`e2fb70a`) y confirmó que va bien. Aprobó integrar
+  `bim/muros-enteros` en `main`, cerrar la PR #12 sin fusionar (sustituida) y
+  borrar las ramas de trabajo. Las notas «pendiente» o «sin fusionar» de las
+  entradas siguientes quedan superadas por esta.
+- **Muros enteros (rama `bim/muros-enteros`, sobre `bim/esquinas-limpias`; sin PR
+  ni fusionar).** Aprobado por el usuario. Un muro dividido por encuentros se
+  selecciona y edita como uno (`runId`); en T y cruce sigue entero el que ya lo
+  era y puede elegirse quién manda (`throughRunId`); los tramos de planos
+  anteriores se unen solo al pulsar el botón. **Pendiente: prueba física.**
+- **Esquina exterior cerrada (misma rama).** Cuando los muros de un nodo salen
+  hacia un mismo lado, los extremos se prolongan en inglete. CI SUCCESS sobre
+  `ceea700cbb35f3129483421485a6e1da524fabf4` (ejecución #371 `51828404688`,
+  artefacto `LaserPlan-debug` ID `17864493335`). **Pendiente: prueba física** y
+  decidir si un muro debe seguir entero en los encuentros (hoy se parte en dos).
+- **Uniones de tres o más muros (misma rama).** Tras la prueba física de #367:
+  en T y cruce continúa el par colineal y el resto termina en su cara; en Y se
+  separan por la línea del nodo; la planta ya no se pinta sobre los controles.
+  CI SUCCESS sobre `d07ab69aee1bf5037a212c5f86007a7c689dd8cc` (ejecución #369
+  `51820095002`, segundo intento; artefacto `LaserPlan-debug` ID `17862461379`).
+  **Pendiente: prueba física.**
+- **Esquinas en inglete, rama `bim/esquinas-limpias` (parte de PR #12, sin PR
+  propia ni fusionar).** Aprobado por el usuario. Nodos de dos muros unidos en
+  diagonal y planta pintada sin costuras. CI SUCCESS sobre
+  `77c08d3f0040f11aa35ecc70ad0821f69ab22205` (ejecución #367 `51817364955`,
+  artefacto `LaserPlan-debug` ID `17861455474`). **Pendiente: prueba física.**
+  Límites en `Bim3WallJoins` y `docs/BIM_3_P4_TOPOLOGY.md` §6.
+- **BIM-3 P4 (comandos topológicos y conexión de muros), PR #12 en borrador
+  y sin fusionar.** La auditoría física detectó fallos L/T/X, oblicuos e Y.
+  Rama `bim/3-p4-topology-commands`: proyección y kernel comparten ahora el
+  arreglo planar exacto; selección sin contornos de partición; cruces múltiples
+  exigen todos los anfitriones. Regresiones T-034/T-035/T-036; matriz v6: 93
+  aprobadas, 31 no implementadas y 5 no aplican (129 filas). CI SUCCESS sobre
+  `ae04746c3e06d3f63dc2f5cbb585eb6370f2693d` (ejecución `51812726737`, artefacto
+  `LaserPlan-debug` ID `17858648365`). **Pendiente: repetición física**
+  (`docs/BIM_3_P4_TOPOLOGY.md` §§6–7). No fusionar.
+- PR #10 y #11 (P3.1 y P3.2) fusionadas en `main` (`5359973`, CI post-merge
+  `51791420249` SUCCESS); las viñetas «sin fusionar» siguientes son anteriores.
 - **BIM-3 P3.2 (coordinación, invalidación y publicación de derivaciones), en
   `bim/3-p3-derivation-coordinator`, PR #11 sin fusionar** (incluye P3.1,
   PR #10). La planta del editor consume el coordinador; bandas y sólidos siguen
@@ -4684,3 +4722,30 @@ Esta sección registra ejecuciones locales en `/home/oel/proyectos/LaserPlan`, r
   - Configuration Cache reduce el coste de configuración; no acelera por sí solo la compilación de Kotlin.
 - **Aceptación física básica de la APK:** confirmada por el usuario el 2026-12-24 (instalada y probada; funciona correctamente). APK entregada en `/home/oel/Android/Documents/Andronix/LaserPlan/LaserPlan-BIM3-P2-debug.apk`, con el mismo SHA-256 que la salida de compilación. No constituye validación del kernel.
 - BIM-3 P2 permanece abierta. El registro topológico ya está cableado con el kernel y el validador (`95e9051`; las notas anteriores de CI #303/#306 sobre falta de integración son históricas), pero la conexión correcta de identidades de vértices y aristas sigue pendiente de completar y validar; no se habilitan cantidades ni manifold certificado.
+
+
+### Auditoría correctiva BIM-3 P4 — 2026-12-25
+
+El usuario autorizó corregir código y publicar commits en la rama de PR #12,
+sin modificar `main`, sin fusionar y minimizando ejecuciones CI. La PR #12
+permanece en borrador. Auditoría del HEAD inicial
+`05d8cbced3e1f848378edbec082e5dffc39013e7`:
+
+- La proyección de planta construía perfiles sin `planarGroup` y usaba la ruta
+  JTS robusta independiente, a diferencia del arreglo planar exacto de
+  `Bim3WallKernel`.
+- La selección trazaba cada región de atribución; las fronteras entre regiones
+  se convertían en líneas interiores visibles.
+- La conexión de cruces múltiples admitía seleccionar solo algunos anfitriones,
+  dejando ramas sin dividir dentro del mismo encuentro.
+
+Correcciones preparadas en la rama P4: compartir el arreglo exacto entre kernel
+y proyección; mantener separados grupos topológicos distintos aunque sus proyecciones XY coincidan; resaltar
+selección sin trazar fronteras internas; exigir todos los anfitriones en un
+cruce múltiple. Se añaden regresiones T-034 (Y de 150 mm), T-035 (cruce de tres anfitriones y
+atomicidad) y T-036 (grupos con cotas Z disjuntas). Corpus/matriz v6: 129 filas,
+93 aprobadas, 31 no implementadas y 5 no aplican.
+
+**Estado de verificación:** todavía pendiente CI del SHA correctivo y prueba
+física repetida. No declarar P4 cerrada ni fusionar PR #12 hasta demostrar
+ambos criterios.

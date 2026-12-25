@@ -1,6 +1,9 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
@@ -50,6 +54,8 @@ import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.geometry.bim.BimPlanRegion
+import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingLine
 import com.personal.laserplan.geometry.bim.BimDraftingPoint
@@ -59,6 +65,10 @@ import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimWall
+import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.BimWallEnd
+import com.personal.laserplan.geometry.bim.BimConnectionCandidate
+import com.personal.laserplan.bim.presentation.BimPendingConnection
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -84,6 +94,12 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     val latestState = rememberUpdatedState(state)
     val surfaceColor = MaterialTheme.colorScheme.surface
     val primaryColor = MaterialTheme.colorScheme.primary
+    val hostColor = MaterialTheme.colorScheme.tertiary
+
+    BackHandler(enabled = state.activeTool == BimEditorTool.WALL) {
+        if (state.pendingConnection != null) viewModel.cancelConnection()
+        else viewModel.setTool(BimEditorTool.SELECT)
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -226,6 +242,8 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.fillMaxSize()
+                    // El plano nunca se pinta sobre los controles.
+                    .clipToBounds()
                     .onSizeChanged { canvasSize = it }
                     .testTag("bim-plan-canvas")
                     .pointerInput(state.activeTool, state.document.revision, state.activeLevelId) {
@@ -243,11 +261,13 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                                 scale * 100.0 < 28.0 -> 500.0
                                 else -> 100.0
                             }
-                            viewModel.onCanvasTap(point, null, hitToleranceMm, gridMm)
+                            viewModel.onCanvasTap(point, hitToleranceMm, gridMm)
                         }
                     }
-                    .pointerInput(state.activeTool, state.pendingWallStart) {
-    if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null) {
+                    .pointerInput(state.activeTool, state.pendingWallStart, state.pendingConnection == null) {
+    if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
+        state.pendingConnection == null
+    ) {
         var lastPointerPosition: Offset? = null
         fun updatePreview(position: Offset) {
             lastPointerPosition = position
@@ -272,7 +292,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     val scale = currentState.viewport.scaleFor(width, height)
                     val tolerance = (snapTolerancePx / scale).coerceIn(1.0, 1000.0)
                     val gridMm = when { scale * 100.0 < 12.0 -> 1000.0; scale * 100.0 < 28.0 -> 500.0; else -> 100.0 }
-                    viewModel.onCanvasTap(point, null, tolerance, gridMm)
+                    viewModel.onCanvasTap(point, tolerance, gridMm)
                 }
             },
             onDragCancel = { viewModel.updatePreviewPoint(null) }
@@ -343,16 +363,24 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                     }
                 }
 
-                projection?.wallRegions?.forEach { region ->
-                    val path = Path().apply {
-                        fillType = PathFillType.EvenOdd
-                        addModelRing(this, camera, region.outerRing, width, height)
-                        region.holes.forEach { addModelRing(this, camera, it, width, height) }
+                // Un único trazado por capa: pintar cada región por separado deja
+                // costuras de suavizado entre ellas. NonZero funde las regiones
+                // (exterior antihorario, huecos horarios) sin líneas internas.
+                projection?.wallRegions?.let { regions ->
+                    fun union(included: List<BimPlanRegion>) = Path().apply {
+                        fillType = PathFillType.NonZero
+                        included.forEach { region ->
+                            addModelRing(this, camera, region.outerRing, width, height)
+                            region.holes.forEach { addModelRing(this, camera, it, width, height) }
+                        }
                     }
-                    drawPath(path, Color(0xFFB8C6D9))
-                    val selected = state.selectedWallId?.let { it in region.contributingWallIds } == true
-                    if (selected) {
-                        drawPath(path, primaryColor, style = Stroke(width = 3f))
+                    drawPath(union(regions), Color(0xFFB8C6D9))
+                    state.selectedWallId?.takeIf { state.document.wall(it) != null }?.let { selectedId ->
+                        val segments = BimWallRuns.of(state.document, selectedId).wallIds.toSet()
+                        drawPath(
+                            union(regions.filter { region -> region.contributingWallIds.any { it in segments } }),
+                            primaryColor.copy(alpha = 0.4f)
+                        )
                     }
                 }
 
@@ -368,6 +396,17 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
                 state.document.nodes().filter { it.levelId == state.activeLevelId }.forEach { node ->
                     val p = camera.modelToScreen(node.position, width, height)
                     drawCircle(Color(0xFF344054), 3.5f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                }
+
+                highlightedWalls(state).forEach { wallId ->
+                    val wall = state.document.wall(wallId) ?: return@forEach
+                    val from = state.document.node(wall.startNodeId)?.position ?: return@forEach
+                    val to = state.document.node(wall.endNodeId)?.position ?: return@forEach
+                    drawModelLine(camera, from, to, width, height, hostColor, 6f)
+                }
+                (state.previewCandidate as? BimConnectionCandidate.WallAxisPoint)?.let { candidate ->
+                    val marker = camera.modelToScreen(candidate.point, width, height)
+                    drawCircle(hostColor, 10f, Offset(marker.xPx.toFloat(), marker.yPx.toFloat()))
                 }
 
                 state.snapCandidate?.let { candidate ->
@@ -402,7 +441,11 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
             }
         }
 
-        if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null) {
+        state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+
+        if (state.activeTool == BimEditorTool.WALL && state.pendingWallStart != null &&
+            state.pendingConnection == null
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Longitud fija (mm)", style = MaterialTheme.typography.labelSmall)
                 OutlinedTextField(
@@ -419,6 +462,16 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         state.selectedWallId?.let { id ->
             val wall = state.document.wall(id)
             if (wall != null) WallPropertiesPanel(state, wall, viewModel)
+        }
+
+        val canMerge = remember(state.document, state.activeLevelId) {
+            BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) != null
+        }
+        if (canMerge && !state.migrationRequired && state.storageError == null) {
+            OutlinedButton(
+                onClick = viewModel::mergeAlignedWalls,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Unir tramos alineados en un solo muro") }
         }
 
         state.storageError?.let {
@@ -443,13 +496,119 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
     }
 }
 
+private fun highlightedWalls(state: BimEditorUiState): Set<BimWallId> {
+    val pending = state.pendingConnection
+    val ends = if (pending != null) listOf(pending.start, pending.end) else listOfNotNull(state.pendingStart)
+    val candidates = ends.filterIsInstance<BimWallEnd.Connected>().map { it.candidate to it.hostWallIds } +
+        listOfNotNull(state.previewCandidate.takeIf { pending == null }).map { it to null }
+    return candidates.flatMapTo(LinkedHashSet()) { (candidate, hosts) ->
+        when (candidate) {
+            is BimConnectionCandidate.WallAxisPoint -> listOf(candidate.wallId)
+            is BimConnectionCandidate.WallAxisIntersection -> hosts?.takeIf { it.isNotEmpty() } ?: candidate.hostWallIds
+            is BimConnectionCandidate.CollinearOverlap -> candidate.wallIds
+            is BimConnectionCandidate.NotRepresentable -> candidate.wallIds
+            is BimConnectionCandidate.ExistingNode -> emptyList()
+            is BimConnectionCandidate.AmbiguousCoincidentNodes -> emptyList()
+        }
+    }
+}
+
+/** Describe la conexión pendiente y recoge las elecciones que no se infieren. */
+@Composable
+private fun ConnectionPanel(
+    state: BimEditorUiState,
+    pending: BimPendingConnection,
+    viewModel: BimEditorViewModel
+) {
+    val ends = listOf(true to pending.start, false to pending.end)
+    // Las elecciones que no se infieren deben estar hechas antes de confirmar.
+    val ready = ends.all { (_, end) ->
+        val connected = end as? BimWallEnd.Connected
+        val candidate = connected?.candidate
+        when (candidate) {
+            is BimConnectionCandidate.WallAxisIntersection ->
+                connected?.hostWallIds.orEmpty().toSet() == candidate.hostWallIds.toSet()
+            is BimConnectionCandidate.AmbiguousCoincidentNodes -> connected?.survivorId != null
+            else -> true
+        }
+    }
+    Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth().testTag("connection-panel")) {
+        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ends.forEach { (atStart, end) ->
+                val connected = end as? BimWallEnd.Connected ?: return@forEach
+                val label = if (atStart) "Inicio" else "Final"
+                when (val candidate = connected.candidate) {
+                    is BimConnectionCandidate.WallAxisPoint -> Text(
+                        "$label: dividir el muro resaltado a " + formatMillimeters(candidate.stationMm) +
+                            " mm de su inicio.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    is BimConnectionCandidate.WallAxisIntersection -> {
+                        val hosts = connected.hostWallIds.orEmpty()
+                        Text("$label: cruce. Selecciona todos los anfitriones para dividirlos en el mismo nodo.", style = MaterialTheme.typography.bodySmall)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            candidate.hostWallIds.forEachIndexed { index, wallId ->
+                                FilterChip(
+                                    selected = wallId in hosts,
+                                    onClick = { viewModel.toggleHostWall(atStart, wallId) },
+                                    label = {
+                                        Text("Muro " + (index + 1) + " · " +
+                                            formatMillimeters(candidate.stationsMm[index]) + " mm")
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    is BimConnectionCandidate.AmbiguousCoincidentNodes -> {
+                        Text(
+                            "$label: hay varios nodos en este punto. Elige cuál se conserva; los demás se unen a él.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            candidate.nodeIds.forEachIndexed { index, nodeId ->
+                                val walls = state.document.walls().count {
+                                    it.startNodeId == nodeId || it.endNodeId == nodeId
+                                }
+                                FilterChip(
+                                    selected = connected.survivorId == nodeId,
+                                    onClick = { viewModel.chooseSurvivorNode(atStart, nodeId) },
+                                    label = { Text("Nodo " + (index + 1) + " · $walls muros") }
+                                )
+                            }
+                        }
+                    }
+                    else -> Unit
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(
+                    onClick = viewModel::confirmConnection,
+                    enabled = ready,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Confirmar conexión") }
+                OutlinedButton(
+                    onClick = viewModel::cancelConnection,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                ) { Text("Descartar") }
+            }
+        }
+    }
+}
+
 @Composable
 private fun WallPropertiesPanel(
     state: BimEditorUiState,
     wall: BimWall,
     viewModel: BimEditorViewModel
 ) {
-    val length = runCatching { state.document.wallLengthMm(wall.id) }.getOrDefault(0.0)
+    // Longitud del muro entero, no del tramo tocado.
+    val length = runCatching { BimWallRuns.of(state.document, wall.id).lengthMm }.getOrDefault(0.0)
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     var lengthText by remember(wall.id, length) { mutableStateOf(formatMillimeters(length)) }
@@ -504,7 +663,9 @@ private fun WallPropertiesPanel(
             )
             Button(
                 onClick = {
-                    val lengthValue = lengthText.toDoubleFlexible()
+                    // Sin editar el texto se conserva la longitud exacta, sin moverla por redondeo.
+                    val lengthValue = if (lengthText == formatMillimeters(length)) length
+                        else lengthText.toDoubleFlexible()
                     val thicknessValue = thicknessText.toDoubleFlexible()
                     val heightValue = heightText.toDoubleFlexible()
                     if (lengthValue != null && thicknessValue != null && heightValue != null) {
@@ -523,6 +684,20 @@ private fun WallPropertiesPanel(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
+            if (remember(state.document, wall.id) {
+                    BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()
+                }
+            ) {
+                OutlinedButton(
+                    onClick = viewModel::toggleSelectedWallDominance,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (BimWallRuns.dominates(state.document, wall.id)) "Quitar prioridad en encuentros"
+                        else "Este muro manda en sus encuentros"
+                    )
+                }
+            }
         }
     }
 }

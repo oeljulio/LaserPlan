@@ -253,6 +253,9 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-031 | PutWall cambia nivel de muro existente | Rechazo salvo operación explícita de reasignación que migre nodos y dependencias en un lote. |
 | T-032 | RehostOpening explícito | Requiere muro destino y ubicación destino explícitos; no se infiere ni se transforma silenciosamente. |
 | T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
+| T-034 | Trifurcación Y de tres ramas a 150 mm | La proyección comparte el arreglo planar exacto del kernel y conserva la unión sin doble área ni solapes. |
+| T-035 | Cruce concurrente de tres anfitriones | La confirmación exige dividir todos los anfitriones en el mismo nodo; selección parcial rechazada atómicamente. |
+| T-036 | Grupos topológicos distintos con solape XY y cotas Z disjuntas | La proyección conserva ambas regiones separadas; no las fusiona por coincidencia en planta. |
 
 ## Addendum — solape bidimensional de huecos
 
@@ -301,7 +304,7 @@ La interpretación definitiva de topología, bandas, huecos, fallback y toleranc
 
 Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
 
-- `APROBADA`: al menos un caso del **corpus de aceptación v3** con resultado
+- `APROBADA`: al menos un caso del **corpus de aceptación v4** con resultado
   esperado explícito, ejecutado en GitHub Actions.
 - `NO IMPLEMENTADA`: depende de funciones fuera del alcance de PR #9. No se
   declara satisfecha y **no tiene fixture de aceptación**, así que §11 sigue
@@ -309,19 +312,19 @@ Sustituye a la nota «Estado del corpus materializado v1» para las filas listad
   aprueba.
 - `NO APLICA`: la técnica descrita no se usa.
 
-**Corpus v3** (v1 más los casos de publicación de P3.2, reforzados): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
+**Corpus v7** (v6 con esquinas de dos muros en inglete; v6: v5 más regresiones de trifurcación Y, cruces multi-anfitrión y proyecciones de grupos con cotas Z disjuntas): `geometry/src/test/kotlin/.../bim/Bim3AcceptanceCases.kt`, un
 caso parametrizado por ID (`Bim3AcceptanceCorpusTest`). Cada caso declara
-parámetros, resultado esperado y oráculo. Configuración registrada: algoritmo 1,
-JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
+parámetros, resultado esperado y oráculo. Configuración registrada: kernel 1,
+proyección de planta 2, JTS 1.20.0, JDK 17, comparación exacta. `Bim3AcceptanceTraceabilityTest` falla
 si las filas `APROBADA` no coinciden exactamente con las cubiertas por casos, si
-queda alguna fila sin estado o si cambia la configuración. La única evidencia
-fuera de `:geometry` es `T-006`, en `:app`.
+queda alguna fila sin estado o si cambia la configuración. La evidencia fuera del corpus principal incluye `T-006`, `T-017`–`T-022`,
+`T-027` y `T-035` en `:app`; `T-034` y `T-036` están en `:geometry`.
 
 AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
 `Bim3TopologyTest` son evidencia complementaria.
 
-Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
+Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
@@ -340,7 +343,7 @@ Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas co
 | W-013 | APROBADA | Corpus `W-013/separacion-una-decima`, `W-013/rasgo-un-milimetro`. REF `NUM-PRECISION-001`; SK casi colineales |
 | W-014 | APROBADA | Corpus `W-006/permutacion` |
 | W-015 | APROBADA | Corpus `W-015/sin-nodo` |
-| W-016 | APROBADA | Corpus `W-004/te`, `W-016/un-grupo`. muros ya divididos; el comando SplitWall no existe |
+| W-016 | APROBADA | Corpus `W-004/te`, `W-016/un-grupo`. muros ya divididos |
 | W-017 | APROBADA | Corpus `W-005/cruz`, `W-016/un-grupo`. muros ya divididos |
 | W-018 | APROBADA | Corpus `W-018/desconectados-solapados`. INVALID, más estricto que la redacción original (DEGRADED); ver nota bajo la tabla |
 | Z-001 | APROBADA | Corpus `Z-001/una-banda` |
@@ -363,7 +366,7 @@ Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas co
 | O-007 | APROBADA | Corpus `O-007/antes`, `O-007/coincide`, `O-007/atraviesa` |
 | O-008 | APROBADA | Corpus `O-008/separados`, `O-008/tangentes`, `O-015/cotas-disjuntas`, `O-014/solape-de-area` |
 | O-009 | APROBADA | Corpus `O-009/anfitrion-compartido` |
-| O-010 | NO IMPLEMENTADA | ReverseWall/SplitWall pendientes |
+| O-010 | APROBADA | Corpus `O-010/dividir-e-invertir` |
 | O-011 | APROBADA | Corpus `O-011/cambio-de-muro` |
 | O-012 | APROBADA | Corpus `O-012/oclusion-parcial`, `O-012/areas` |
 | O-013 | APROBADA | Corpus `O-013/oclusion-total` |
@@ -395,27 +398,30 @@ Recuento de filas: APROBADA: 68, NO IMPLEMENTADA: 53, NO APLICA: 5 (126 filas co
 | T-010 | APROBADA | Corpus `O-004/unset` |
 | T-011 | NO IMPLEMENTADA | Ningún viewport consume el kernel |
 | T-012 | APROBADA | Solo garantía negativa del kernel (nota bajo la tabla): corpus `T-012/sin-fallback`, `INVALID` y sin cuerpos. No cubre publicación |
-| T-013 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
-| T-014 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
-| T-015 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
-| T-016 | NO IMPLEMENTADA | SplitWall/ReverseWall pendientes |
-| T-017 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
-| T-018 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
-| T-019 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
-| T-020 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
-| T-021 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
-| T-022 | NO IMPLEMENTADA | Snap tipado y conexión desde el editor pendientes |
-| T-023 | NO IMPLEMENTADA | JoinNodes pendiente |
-| T-024 | NO IMPLEMENTADA | JoinNodes pendiente |
-| T-025 | NO IMPLEMENTADA | JoinNodes pendiente |
-| T-026 | NO IMPLEMENTADA | JoinNodes pendiente |
-| T-027 | NO IMPLEMENTADA | JoinNodes pendiente |
-| T-028 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
-| T-029 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
-| T-030 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
-| T-031 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
-| T-032 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
-| T-033 | NO IMPLEMENTADA | Comandos topológicos pendientes; hoy `PutWall` aún admite cambiar extremos o nivel |
+| T-013 | APROBADA | Corpus `T-013/huecos-a-cada-lado`, `T-013/oblicuo-3-4-5`. Oblicuo irracional: rechazo (`SPLIT/estacion-irracional`) |
+| T-014 | APROBADA | Corpus `T-014/corte-en-hueco` |
+| T-015 | APROBADA | Corpus `T-015/invertir` |
+| T-016 | APROBADA | Corpus `T-016/undo-redo` |
+| T-017 | APROBADA | `:app` `BimEditorConnectionTest.axisSnapOffersATypedCandidateWithoutChangingTheDocument` |
+| T-018 | APROBADA | `:app` `BimEditorConnectionTest.confirmingABranchSplitsAndCreatesInOneRevision` |
+| T-019 | APROBADA | `:app` `BimEditorConnectionTest.confirmingACrossingSplitsBothHostsWithOneSharedNode`. Muros en planta cruzados sin solape vertical; cruce sin punto exacto: rechazo |
+| T-020 | APROBADA | `:app` `BimEditorConnectionTest.crossingWithoutAcceptingACandidateConnectsNothing` |
+| T-021 | APROBADA | `:app` `BimEditorConnectionTest.cancellingThePreviewLeavesNoTrace` |
+| T-022 | APROBADA | `:app` `BimEditorConnectionTest.connectingThroughAnOpeningIsRejectedAtomically` |
+| T-023 | APROBADA | Corpus `T-023/union-exacta` |
+| T-024 | APROBADA | Corpus `T-024/posiciones-distintas` |
+| T-025 | APROBADA | Corpus `T-025/eje-duplicado`. El muro degenerado no es construible desde un documento válido |
+| T-026 | APROBADA | Corpus `T-026/varios-espacios` |
+| T-027 | APROBADA | `:app` `BimEditorConnectionTest.coincidentNodesAreNotJoinedWithoutAnExplicitChoice` |
+| T-028 | APROBADA | Corpus `T-028/upsert-invertido` |
+| T-029 | APROBADA | Corpus `T-015/invertir` |
+| T-030 | APROBADA | Corpus `T-030/upsert-extremos` |
+| T-031 | APROBADA | Corpus `T-031/upsert-nivel` |
+| T-032 | APROBADA | Corpus `T-032/cambio-de-anfitrion` |
+| T-033 | APROBADA | Corpus `T-033/undo-redo` |
+| T-034 | APROBADA | `:geometry` `BimPlanProjectorTest.trifurcationYUsesExactPlanarGroupFromKernel` |
+| T-035 | APROBADA | `:app` `BimEditorConnectionTest.multiHostIntersectionRejectsPartialSelectionAtomically` |
+| T-036 | APROBADA | `:geometry` `BimPlanProjectorTest.topologicallySeparateWallsAtDisjointHeightsRemainSeparateInPlan` |
 | Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-003 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |

@@ -63,6 +63,9 @@ object BimCommandDerivationPolicy {
         is BimCommand.PutSpace, is BimCommand.RemoveSpace,
         is BimCommand.PutDocumentation, is BimCommand.RemoveDocumentation,
         is BimCommand.PutDrafting, is BimCommand.RemoveDrafting,
-        is BimCommand.PutParameterProvenance, is BimCommand.RemoveParameterProvenance -> emptyList()
+        is BimCommand.PutParameterProvenance, is BimCommand.RemoveParameterProvenance,
+        // Contratos BIM-3 §2.2: los comandos topológicos solo consumen topología.
+        is BimCommand.SplitWall, is BimCommand.ReverseWall,
+        is BimCommand.JoinNodes, is BimCommand.RehostOpening -> emptyList()
     }
 }

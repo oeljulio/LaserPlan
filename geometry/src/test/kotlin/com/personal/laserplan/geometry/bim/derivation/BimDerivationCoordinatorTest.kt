@@ -352,7 +352,8 @@ class BimDerivationCoordinatorTest {
         probe.before = { kind ->
             if (kind == BimDerivationKind.WALL_BANDS) coordinator.derive(groundPlan)
         }
-        coordinator.execute(height(2_900.0), requireBands())
+        // Cambiar el alto de una puerta afecta a las bandas, no a la planta.
+        coordinator.execute(BimCommand.PutOpening(F.door.copy(heightMm = 2_000.0)), requireBands())
         plan()
     }
 

@@ -88,18 +88,27 @@ class BimDocumentSession private constructor(
         return coordinator.execute(command, required, expectedRevision)
     }
 
-    /** Deshace la última transacción como una revisión compensatoria. */
+    /**
+     * Deshace la última transacción como una revisión compensatoria. Hereda las
+     * derivaciones que exigió la operación original y añade [required].
+     */
     @Synchronized
-    fun undo(expectedRevision: Long? = null): BimCommandResult? {
+    fun undo(
+        expectedRevision: Long? = null,
+        required: List<BimDerivationRequirement> = emptyList()
+    ): BimCommandResult? {
         ensureWritable()
-        return coordinator.undo(expectedRevision = expectedRevision)
+        return coordinator.undo(required, expectedRevision)
     }
 
-    /** Rehace la última transacción deshecha. */
+    /** Rehace la última transacción deshecha, con las mismas exigencias. */
     @Synchronized
-    fun redo(expectedRevision: Long? = null): BimCommandResult? {
+    fun redo(
+        expectedRevision: Long? = null,
+        required: List<BimDerivationRequirement> = emptyList()
+    ): BimCommandResult? {
         ensureWritable()
-        return coordinator.redo(expectedRevision = expectedRevision)
+        return coordinator.redo(required, expectedRevision)
     }
 
     /** Solicita una derivación; ver [BimDerivationCoordinator.request]. */

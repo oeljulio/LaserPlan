@@ -14,7 +14,13 @@ internal class Bim3PlanarWall(
     val bottomMm: Double,
     val topMm: Double,
     /** Huecos con alféizar definido: ID, inicio y fin medidos sobre el eje. */
-    val openings: List<Triple<String, Double, Double>>
+    val openings: List<Triple<String, Double, Double>>,
+    /** Tramos de todos los huecos sobre el eje, con o sin corte; limitan el inglete. */
+    val openingExtents: List<Pair<Double, Double>> = emptyList(),
+    val runId: String = wallId.value,
+    /** Muro entero elegido para mandar en cada extremo. */
+    val startThroughRunId: String? = null,
+    val endThroughRunId: String? = null
 )
 
 /** Caras del arreglo que ocupa una celda; referencia opaca para el kernel sólido. */
@@ -33,7 +39,7 @@ class Bim3PlanarFaces internal constructor(
  * bandas Z, en un solo [Bim3PlanarArrangement]. Cada banda selecciona caras.
  *
  * El contorno de cada muro es el rectángulo del eje ± medio espesor, sumado de
- * forma exacta. Las jambas se definen sobre las caras del muro y el nodo
+ * forma exacta, y recortado en las uniones ([Bim3WallJoins]). Las jambas se definen sobre las caras del muro y el nodo
  * compartido sobre sus testeros, por construcción y no por búsqueda geométrica.
  */
 internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
@@ -47,6 +53,30 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
         val incidentNodes = walls.flatMap { listOf(it.startNodeId, it.endNodeId) }
             .groupingBy { it }.eachCount()
         fun decimal(value: Double) = BigDecimal.valueOf(value)
+        val corners = HashMap<BimWallId, Array<Bim3ExactPoint>>()
+        val arms = ArrayList<Bim3WallJoins.Arm>()
+        for (wall in walls) {
+            val (nx, ny) = halfThicknessNormal(wall, axis(wall))
+            val sx = decimal(wall.start.xMm)
+            val sy = decimal(wall.start.yMm)
+            val ex = decimal(wall.end.xMm)
+            val ey = decimal(wall.end.yMm)
+            // Orden antihorario: inicio derecha, fin derecha, fin izquierda, inicio izquierda.
+            val footprint = arrayOf(
+                Bim3ExactPoint.of(sx - nx, sy - ny), Bim3ExactPoint.of(ex - nx, ey - ny),
+                Bim3ExactPoint.of(ex + nx, ey + ny), Bim3ExactPoint.of(sx + nx, sy + ny)
+            )
+            corners[wall.wallId] = footprint
+            arms += Bim3WallJoins.Arm(wall, true, footprint)
+            arms += Bim3WallJoins.Arm(wall, false, footprint)
+        }
+        Bim3WallJoins.miter(arms)
+        // Contorno antihorario; el anillo 2 es la cara derecha, 1 el testero final,
+        // 0 la cara izquierda y 3 el testero inicial.
+        val polygons = corners.mapValuesTo(HashMap()) { (_, four) ->
+            four.zip(listOf(2, 1, 0, 3)).map { Bim3WallJoins.Corner(it.first, it.second) }
+        }
+        Bim3WallJoins.trim(arms, polygons)
         for (wall in walls.sortedBy { it.wallId.value }) {
             val length = wall.start.distanceTo(wall.end)
             val axis = axis(wall)
@@ -55,25 +85,35 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
             val sy = decimal(wall.start.yMm)
             val ex = decimal(wall.end.xMm)
             val ey = decimal(wall.end.yMm)
-            val startLeft = Bim3ExactPoint.of(sx + nx, sy + ny)
-            val endLeft = Bim3ExactPoint.of(ex + nx, ey + ny)
-            val endRight = Bim3ExactPoint.of(ex - nx, ey - ny)
-            val startRight = Bim3ExactPoint.of(sx - nx, sy - ny)
-            footprints[wall.wallId] = listOf(startRight, endRight, endLeft, startLeft)
+            val polygon = polygons.getValue(wall.wallId)
+            footprints[wall.wallId] = polygon.map { it.point }
 
             fun add(ring: String, vararg chain: Bim3ExactPoint) {
                 val key = "${wall.wallId.value.length}:${wall.wallId.value}:$ring"
                 featureWall[key] = wall
                 chain.toList().zipWithNext().forEach { (a, b) -> segments += Bim3SourceSegment(a, b, key) }
             }
-            fun cap(ring: String, nodeId: String, from: Bim3ExactPoint, to: Bim3ExactPoint, x: BigDecimal, y: BigDecimal) {
-                if (incidentNodes.getValue(nodeId) > 1) add(ring, from, Bim3ExactPoint.of(x, y), to)
-                else add(ring, from, to)
+            // El nodo compartido se declara como vértice del testero que lo atraviesa.
+            fun passes(from: Bim3ExactPoint, node: Bim3ExactPoint, to: Bim3ExactPoint): Boolean {
+                if (node == from || node == to || Bim3ExactPoint.orientation(from, to, node) != 0) return false
+                val a = from.rounded()
+                val b = to.rounded()
+                val n = node.rounded()
+                return (a.xMm - n.xMm) * (b.xMm - n.xMm) + (a.yMm - n.yMm) * (b.yMm - n.yMm) < 0
             }
-            add("outline:0", startLeft, endLeft)
-            cap("outline:1", wall.endNodeId, endLeft, endRight, ex, ey)
-            add("outline:2", endRight, startRight)
-            cap("outline:3", wall.startNodeId, startRight, startLeft, sx, sy)
+            for (ring in 0..3) {
+                val nodeId = if (ring == 1) wall.endNodeId else wall.startNodeId
+                val node = if (ring == 1) Bim3ExactPoint.of(ex, ey) else Bim3ExactPoint.of(sx, sy)
+                val split = ring % 2 == 1 && incidentNodes.getValue(nodeId) > 1
+                for (i in polygon.indices) {
+                    if (polygon[i].ring != ring) continue
+                    // Las features se recorren en sentido horario.
+                    val from = polygon[(i + 1) % polygon.size].point
+                    val to = polygon[i].point
+                    if (split && passes(from, node, to)) add("outline:$ring", from, node, to)
+                    else add("outline:$ring", from, to)
+                }
+            }
 
             for ((openingId, from, to) in wall.openings) {
                 fun jamb(offset: Double): Pair<Bim3ExactPoint, Bim3ExactPoint> {

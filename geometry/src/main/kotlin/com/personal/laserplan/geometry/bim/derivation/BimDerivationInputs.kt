@@ -130,7 +130,7 @@ class BimDerivationInputs private constructor(
                 out[BimElementRef.of(wall.id)] = listOf(
                     wall.startNodeId.value, wall.endNodeId.value, wall.levelId.value,
                     number(wall.baseOffsetMm), number(wall.thicknessMm), number(wall.heightMm)
-                )
+                ) + joinRecords(document, wall)
                 document.level(wall.levelId)?.let {
                     out[BimElementRef.of(it.id)] = listOf(number(it.elevationMm))
                 }
@@ -144,6 +144,13 @@ class BimDerivationInputs private constructor(
             }
         }
 
+        /** Identidad de muro entero y encuentros elegidos; vacío en el caso por defecto. */
+        private fun joinRecords(document: BimDocument, wall: BimWall): List<String> = listOfNotNull(
+            wall.runId.takeIf { it != wall.id.value }?.let { "run:$it" },
+            document.node(wall.startNodeId)?.throughRunId?.let { "through-start:$it" },
+            document.node(wall.endNodeId)?.throughRunId?.let { "through-end:$it" }
+        )
+
         /** Lo que lee la proyección de planta de un nivel. */
         private fun planRecords(
             document: BimDocument,
@@ -154,8 +161,11 @@ class BimDerivationInputs private constructor(
             if (document.level(levelId) != null) out[BimElementRef.of(levelId)] = emptyList()
             for (wall in document.walls()) {
                 if (wall.levelId != levelId) continue
-                out[BimElementRef.of(wall.id)] =
-                    listOf(wall.startNodeId.value, wall.endNodeId.value, number(wall.thicknessMm))
+                // La extensión vertical decide si una esquina se une en inglete.
+                out[BimElementRef.of(wall.id)] = listOf(
+                    wall.startNodeId.value, wall.endNodeId.value, number(wall.thicknessMm),
+                    number(wall.baseOffsetMm), number(wall.heightMm)
+                ) + joinRecords(document, wall)
                 addEndNodes(document, wall, out)
             }
             for (opening in document.openings()) {

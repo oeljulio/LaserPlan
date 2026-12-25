@@ -38,7 +38,8 @@ No basta con invalidar una caché después de publicar. Si una derivación oblig
 ## 3. Reglas ya vinculantes
 
 - Conectividad por IDs/relaciones; proximidad no crea topología.
-- Perfil de muro centrado en eje, extremos perpendiculares; sin mitras/biseles en v1.
+- Perfil de muro centrado en eje, extremos perpendiculares, salvo inglete en los
+  nodos de dos muros (aprobado el 2026-12-25; límites en `Bim3WallJoins`).
 - Huecos recortan solo la contribución del muro anfitrión.
 - Hueco UNSET no genera corte/volumen 3D y produce diagnóstico; no inventar alféizar.
 - Espacios LevelHeight/Unconnected según D5; discrepancias verticales con muros son no bloqueantes y no provocan autoajuste.

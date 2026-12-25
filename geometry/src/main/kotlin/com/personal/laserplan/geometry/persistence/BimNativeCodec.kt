@@ -37,7 +37,8 @@ import java.security.MessageDigest
 class BimNativeFormatException(message: String, cause: Throwable? = null) : IllegalArgumentException(message, cause)
 
 /**
- * Codec determinista del formato nativo laserplan-bim v2, con lectura compatible v1.
+ * Codec determinista del formato nativo laserplan-bim, con lectura compatible v1.
+ * Escribe v2 y solo usa v3 si el documento necesita identidad de muro entero.
  *
  * Persiste entidades, parámetros, relaciones e identidades. Nunca serializa
  * escenas, huellas, sólidos, mallas ni otras geometrías derivadas.
@@ -46,9 +47,13 @@ class BimNativeFormatException(message: String, cause: Throwable? = null) : Ille
 object BimNativeCodec {
     const val FORMAT_ID = "laserplan-bim"
     const val SCHEMA_VERSION = 2
+    /** Versión necesaria solo cuando hay muros de varios tramos o encuentros elegidos. */
+    const val RUNS_SCHEMA_VERSION = 3
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
+        val runs = document.walls().any { it.runId != it.id.value } ||
+            document.nodes().any { it.throughRunId != null }
         val payload = linkedMapOf<String, Any?>(
             "documentId" to document.id.value,
             "name" to document.name,
@@ -67,7 +72,7 @@ object BimNativeCodec {
                     "levelId" to it.levelId.value,
                     "xMm" to it.position.xMm,
                     "yMm" to it.position.yMm
-                )
+                ).apply { if (runs) put("throughRunId", it.throughRunId) }
             },
             "walls" to document.walls().sortedBy { it.id.value }.map {
                 linkedMapOf<String, Any?>(
@@ -78,7 +83,7 @@ object BimNativeCodec {
                     "baseOffsetMm" to it.baseOffsetMm,
                     "thicknessMm" to it.thicknessMm,
                     "heightMm" to it.heightMm
-                )
+                ).apply { if (runs) put("runId", it.runId) }
             },
             "openings" to document.openings().sortedBy { it.id.value }.map {
                 val sill = when (val value = it.sillHeightMm) {
@@ -165,7 +170,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to SCHEMA_VERSION,
+            "schemaVersion" to if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -211,7 +216,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version != 1L && version != SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..RUNS_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -228,7 +233,7 @@ object BimNativeCodec {
 
             val expectedPayloadKeys = setOf("documentId", "name", "revision", "levels", "nodes", "walls",
                 "openings", "spaces", "documentation", "drafting") +
-                if (version == 2L) setOf("parameterProvenance") else emptySet()
+                if (version >= 2L) setOf("parameterProvenance") else emptySet()
             exactKeys(payload, expectedPayloadKeys, "payload")
             val id = BimDocumentId(string(payload, "documentId", "payload"))
             val name = string(payload, "name", "payload")
@@ -249,18 +254,21 @@ object BimNativeCodec {
             val nodes = array(payload, "nodes", "payload").mapIndexed { index, raw ->
                 val path = "payload.nodes[" + index + "]"
                 val item = objectValue(raw, path)
-                exactKeys(item, setOf("id", "levelId", "xMm", "yMm"), path)
+                val runKeys = if (version >= RUNS_SCHEMA_VERSION) setOf("throughRunId") else emptySet()
+                exactKeys(item, setOf("id", "levelId", "xMm", "yMm") + runKeys, path)
                 BimNode(
                     BimNodeId(string(item, "id", path)),
                     BimLevelId(string(item, "levelId", path)),
-                    BimPoint2(number(item, "xMm", path), number(item, "yMm", path))
+                    BimPoint2(number(item, "xMm", path), number(item, "yMm", path)),
+                    nullableString(item["throughRunId"], path + ".throughRunId")
                 )
             }
             val walls = array(payload, "walls", "payload").mapIndexed { index, raw ->
                 val path = "payload.walls[" + index + "]"
                 val item = objectValue(raw, path)
+                val runKeys = if (version >= RUNS_SCHEMA_VERSION) setOf("runId") else emptySet()
                 exactKeys(item, setOf("id", "startNodeId", "endNodeId", "levelId",
-                    "baseOffsetMm", "thicknessMm", "heightMm"), path)
+                    "baseOffsetMm", "thicknessMm", "heightMm") + runKeys, path)
                 BimWall(
                     BimWallId(string(item, "id", path)),
                     BimNodeId(string(item, "startNodeId", path)),
@@ -268,7 +276,8 @@ object BimNativeCodec {
                     BimLevelId(string(item, "levelId", path)),
                     number(item, "baseOffsetMm", path),
                     number(item, "thicknessMm", path),
-                    number(item, "heightMm", path)
+                    number(item, "heightMm", path),
+                    if (version >= RUNS_SCHEMA_VERSION) string(item, "runId", path) else string(item, "id", path)
                 )
             }
             val openings = array(payload, "openings", "payload").mapIndexed { index, raw ->
@@ -386,7 +395,7 @@ object BimNativeCodec {
                     else -> throw BimNativeFormatException(path + ".kind no reconocido.")
                 }
             }
-            val provenance = if (version == 2L) {
+            val provenance = if (version >= 2L) {
                 array(payload, "parameterProvenance", "payload").mapIndexed { index, raw ->
                     val path = "payload.parameterProvenance[" + index + "]"
                     val item = objectValue(raw, path)
