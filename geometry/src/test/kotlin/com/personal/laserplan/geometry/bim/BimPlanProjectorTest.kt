@@ -248,35 +248,34 @@ class BimPlanProjectorTest {
     }
 
     @Test
-    fun disconnectedOverlappingGroupsAreRejectedByPlanProjection() {
+    fun topologicallySeparateWallsAtDisjointHeightsRemainSeparateInPlan() {
         val source = BimDocument.empty()
         val levelId = source.levels().single().id
         val nodes = listOf(
-            BimNode(BimNodeId("overlap-a0"), levelId, BimPoint2(0.0, 0.0)),
-            BimNode(BimNodeId("overlap-a1"), levelId, BimPoint2(1_000.0, 0.0)),
-            BimNode(BimNodeId("overlap-b0"), levelId, BimPoint2(0.0, 50.0)),
-            BimNode(BimNodeId("overlap-b1"), levelId, BimPoint2(1_000.0, 50.0))
+            BimNode(BimNodeId("stack-a0"), levelId, BimPoint2(0.0, 0.0)),
+            BimNode(BimNodeId("stack-a1"), levelId, BimPoint2(1_000.0, 0.0)),
+            BimNode(BimNodeId("stack-b0"), levelId, BimPoint2(0.0, 50.0)),
+            BimNode(BimNodeId("stack-b1"), levelId, BimPoint2(1_000.0, 50.0))
         )
         val walls = listOf(
-            BimWall(BimWallId("overlap-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 2_700.0),
-            BimWall(BimWallId("overlap-b"), nodes[2].id, nodes[3].id, levelId, 0.0, 100.0, 2_700.0)
+            BimWall(BimWallId("stack-a"), nodes[0].id, nodes[1].id, levelId, 0.0, 100.0, 500.0),
+            BimWall(BimWallId("stack-b"), nodes[2].id, nodes[3].id, levelId, 500.0, 100.0, 500.0)
         )
-        // Snapshot heredado deliberadamente inválido: no se permite que el
-        // proyector convierta dos grupos sin identidad en una unión aparente.
-        val document = BimDocument(
-            source.id, source.name, source.revision,
-            source.levels().associateBy { it.id },
-            nodes.associateBy { it.id },
-            walls.associateBy { it.id },
-            emptyMap(), emptyMap(), emptyMap(), emptyMap()
+        val document = BimCommandProcessor.execute(
+            source,
+            BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) })
+        ).document
+
+        val projection = successfulProjection(document)
+        val kernel = Bim3WallKernel.derive(document)
+
+        assertEquals(Bim3DerivationQuality.VALID, kernel.quality, kernel.diagnostics.toString())
+        assertEquals(2, projection.wallRegions.size)
+        assertEquals(200_000.0, projection.wallRegions.sumOf { it.areaMm2 }, 1e-4)
+        assertEquals(
+            setOf(setOf(BimWallId("stack-a")), setOf(BimWallId("stack-b"))),
+            projection.wallRegions.map { it.contributingWallIds.toSet() }.toSet()
         )
-
-        val outcome = BimPlanProjector.project(document, levelId)
-
-        assertIs<BimProjectionOutcome.Failure>(outcome)
-        val diagnostic = (outcome as BimProjectionOutcome.Failure).diagnostic
-        assertEquals("PLAN_DERIVATION_FAILED", diagnostic.code)
-        assertTrue(diagnostic.message.contains("Grupos topológicos distintos"))
     }
 
     @Test
