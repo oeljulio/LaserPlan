@@ -9,7 +9,8 @@
   v6 solo si hay datos físicos. La zona climática se guarda en las preferencias
   del proyecto, no en el plano. CI SUCCESS sobre
   `22ac48e4393fcfb2237da026b0d0d282bc00cab8` (ejecución #390 `51859585139`,
-  artefacto `LaserPlan-debug` ID `17876749574`). **Pendiente: prueba física.**
+  artefacto `LaserPlan-debug` ID `17876749574`). **Aceptado por el usuario en
+  dispositivo e integrado en `main`. Etapa 2 completa.**
 - **Etapa 2, APK 2: materiales y capas (rama `bim/etapa-2-capas`).** Capas por tipo (material, grosor, función), plantillas, «Voltear»,
   capas visibles en planta; en esquinas de tipos iguales se unen capa con capa y
   en T la capa prioritaria atraviesa los acabados. Formato v5 solo si se usa.
