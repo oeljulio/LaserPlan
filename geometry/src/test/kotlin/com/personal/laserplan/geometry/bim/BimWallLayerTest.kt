@@ -60,11 +60,11 @@ class BimWallLayerTest {
     }
 
     @Test
-    fun layersAndFlippedWallsAreStoredInVersionFive() {
+    fun layersFlippedWallsAndMaterialDataSurviveSaving() {
         val (straight, wallId) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0))
         val document = straight.run(BimWallTypeCommands.flip(straight, wallId))
         val encoded = BimNativeCodec.encode(document)
-        assertEquals(5, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(6, BimNativeCodec.schemaVersionOf(encoded))
         val decoded = BimNativeCodec.decode(encoded)
         assertEquals(document.walls(), decoded.walls())
         assertEquals(document.wallTypes(), decoded.wallTypes())

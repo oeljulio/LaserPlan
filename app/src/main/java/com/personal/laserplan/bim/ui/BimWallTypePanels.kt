@@ -38,6 +38,7 @@ import com.personal.laserplan.geometry.bim.BimLayerFunction
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimWallCatalog
 import com.personal.laserplan.geometry.bim.BimWallLayer
+import com.personal.laserplan.geometry.bim.BimWallPhysics
 import com.personal.laserplan.geometry.bim.layersThicknessMm
 import com.personal.laserplan.geometry.bim.BimWallFunction
 import com.personal.laserplan.geometry.bim.BimWallType
@@ -117,7 +118,8 @@ private fun LayerRow(
     document: BimDocument,
     onChange: (LayerDraft) -> Unit,
     onUp: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onData: () -> Unit
 ) {
     var materialsOpen by remember { mutableStateOf(false) }
     var functionsOpen by remember { mutableStateOf(false) }
@@ -132,7 +134,8 @@ private fun LayerRow(
             Box(Modifier.weight(1f)) {
                 TextButton(onClick = { materialsOpen = true }) { Text((current?.name ?: "Material") + "  ▾") }
                 DropdownMenu(expanded = materialsOpen, onDismissRequest = { materialsOpen = false }) {
-                    BimWallCatalog.materials.forEach { item ->
+                    (document.materials() + BimWallCatalog.materials.filter { document.material(it.id) == null })
+                        .forEach { item ->
                         DropdownMenuItem(
                             text = { Text(item.name) },
                             onClick = { materialsOpen = false; onChange(draft.copy(materialId = item.id)) }
@@ -140,6 +143,7 @@ private fun LayerRow(
                     }
                 }
             }
+            TextButton(onClick = onData) { Text("Datos") }
             TextButton(onClick = onUp, enabled = index > 0) { Text("↑") }
             TextButton(onClick = onRemove) { Text("✕") }
         }
@@ -176,6 +180,11 @@ internal fun BimWallTypeEditor(
     type: BimWallType,
     viewModel: BimEditorViewModel
 ) {
+    var acoustic by remember(type.id, type.acousticRaDba) {
+        mutableStateOf(type.acousticRaDba?.let(::millimeters) ?: "")
+    }
+    var fire by remember(type.id, type.fireResistance) { mutableStateOf(type.fireResistance ?: "") }
+    var materialId by remember(type.id) { mutableStateOf<BimMaterialId?>(null) }
     val uses = document.walls().count { it.typeId == type.id }
     var name by remember(type.id, type.name) { mutableStateOf(type.name) }
     var thickness by remember(type.id, type.thicknessMm) { mutableStateOf(millimeters(type.thicknessMm)) }
@@ -249,7 +258,8 @@ internal fun BimWallTypeEditor(
                             it[index - 1] = draft
                         }
                     },
-                    onRemove = { layers = layers.filterIndexed { i, _ -> i != index } }
+                    onRemove = { layers = layers.filterIndexed { i, _ -> i != index } },
+                    onData = { materialId = draft.materialId }
                 )
             }
             OutlinedButton(
@@ -263,17 +273,59 @@ internal fun BimWallTypeEditor(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Añadir capa") }
+            parsed()?.takeIf { it.isNotEmpty() }?.let { current ->
+                val preview = type.copy(
+                    function = function, layers = current, thicknessMm = layersThicknessMm(current)
+                )
+                BimWallResults(
+                    BimWallPhysics.analyze(preview) { document.material(it) ?: BimWallCatalog.material(it) },
+                    viewModel.state.climateZone,
+                    viewModel::setClimateZone
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(
+                    value = acoustic, onValueChange = { acoustic = it }, label = { Text("RA dBA") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = fire, onValueChange = { fire = it }, label = { Text("Fuego EI") },
+                    singleLine = true, modifier = Modifier.weight(1f)
+                )
+            }
+            materialId?.let { id ->
+                (document.material(id) ?: BimWallCatalog.material(id))?.let { material ->
+                    BimMaterialDialog(
+                        material = material,
+                        onSave = { saved ->
+                            viewModel.saveMaterial(saved)
+                            // Un material nuevo sustituye al anterior en las capas abiertas.
+                            layers = layers.map {
+                                if (it.materialId == id) it.copy(materialId = saved.id) else it
+                            }
+                            materialId = null
+                        },
+                        onDismiss = { materialId = null }
+                    )
+                }
+            }
             Button(
                 onClick = {
                     val drafted = parsed()
                     val value = if (layers.isEmpty()) thickness.trim().replace(',', '.').toDoubleOrNull()
                         else drafted?.let(::layersThicknessMm)
-                    if (value == null || drafted == null) {
-                        viewModel.showMessage("Introduce un grosor válido en milímetros.")
+                    val ra = acoustic.trim().replace(',', '.').toDoubleOrNull()
+                    if (value == null || drafted == null || (acoustic.isNotBlank() && ra == null)) {
+                        viewModel.showMessage("Revisa los números del tipo.")
                     } else {
                         focusManager.clearFocus(force = true)
                         viewModel.saveWallType(
-                            type.copy(name = name, function = function, thicknessMm = value, layers = drafted)
+                            type.copy(
+                                name = name, function = function, thicknessMm = value, layers = drafted,
+                                acousticRaDba = ra, fireResistance = fire.trim().ifEmpty { null }
+                            )
                         )
                     }
                 },

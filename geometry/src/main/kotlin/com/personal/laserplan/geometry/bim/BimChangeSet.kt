@@ -156,11 +156,13 @@ internal object BimChangeSetBuilder {
             )
         }
         collect(before.materialStore, after.materialStore, BimElementType.MATERIAL, { it.value }) {
-            mapOf("material.name" to it.name, "material.color" to it.color)
+            mapOf("material.name" to it.name, "material.color" to it.color,
+                "material.properties" to it.properties, "material.fireClass" to it.fireClass)
         }
         collect(before.wallTypeStore, after.wallTypeStore, BimElementType.WALL_TYPE, { it.value }) {
             mapOf("wallType.name" to it.name, "wallType.function" to it.function, "wallType.thicknessMm" to it.thicknessMm,
-                "wallType.layers" to it.layers)
+                "wallType.layers" to it.layers,
+                "wallType.acousticRaDba" to it.acousticRaDba, "wallType.fireResistance" to it.fireResistance)
         }
         collect(before.wallStore, after.wallStore, BimElementType.WALL, { it.value }) {
             mapOf(

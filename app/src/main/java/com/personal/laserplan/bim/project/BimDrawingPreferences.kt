@@ -14,7 +14,9 @@ data class BimDrawingSettings(
     val offsetAim: Boolean? = null,
     val snapKinds: Set<BimSnapKind>? = null,
     /** Identidad del tipo de muro elegido para dibujar; nulo es genérico. */
-    val wallTypeId: String? = null
+    val wallTypeId: String? = null,
+    /** Zona climática del proyecto. */
+    val climateZone: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -35,7 +37,8 @@ class BimDrawingPreferences(private val file: Path) {
             offsetAim = values.getProperty("offsetAim")?.toBoolean(),
             snapKinds = values.getProperty("snaps")?.split(',')
                 ?.mapNotNull { name -> BimSnapKind.values().firstOrNull { it.name == name } }?.toSet(),
-            wallTypeId = projectId?.let { values.getProperty("wallType.$it") }
+            wallTypeId = projectId?.let { values.getProperty("wallType.$it") },
+            climateZone = projectId?.let { values.getProperty("zone.$it") }
         )
     }
 
@@ -57,6 +60,8 @@ class BimDrawingPreferences(private val file: Path) {
         if (projectId != null) {
             val key = "wallType.$projectId"
             settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)
+            val zone = "zone.$projectId"
+            settings.climateZone?.let { values.setProperty(zone, it) } ?: values.remove(zone)
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }

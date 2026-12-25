@@ -27,7 +27,8 @@ data class BimLayerBand(
 /**
  * Capas en planta a partir de las huellas ya unidas de la proyección: cada muro
  * reparte su huella en franjas, así que dos muros iguales en esquina se unen
- * capa con capa. En una T, la capa del muro que llega atraviesa las capas de
+ * capa con capa. En esquina de tipos distintos la junta es una quebrada que
+ * empareja caras y núcleos estructurales. En una T, la capa del muro que llega atraviesa las capas de
  * menor prioridad de la cara del muro que sigue.
  */
 object BimLayerGeometry {
@@ -46,10 +47,12 @@ object BimLayerGeometry {
             areas.getOrPut(owner) { ArrayList() } += polygon(region.outerRing, region.holes)
         }
         val frames = layered.mapValues { (_, wall) -> Frame(document, wall) }
+        val shapes = LinkedHashMap<BimWallId, Geometry>()
+        areas.forEach { (id, parts) -> shapes[id] = UnaryUnionOp.union(parts) }
+        matchCorners(document, frames, shapes)
         val pieces = LinkedHashMap<BimWallId, MutableList<Geometry>>()
-        areas.forEach { (id, parts) ->
+        shapes.forEach { (id, area) ->
             val frame = frames.getValue(id)
-            val area = UnaryUnionOp.union(parts)
             pieces[id] = frame.strips.indices.map { area.intersection(frame.strip(it)) }.toMutableList()
         }
 
@@ -91,6 +94,102 @@ object BimLayerGeometry {
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Reparte de nuevo la zona de cada esquina de dos muros: la junta pasa por el
+     * encuentro de las caras exteriores, los bordes del núcleo y las caras interiores.
+     */
+    private fun matchCorners(
+        document: BimDocument,
+        frames: Map<BimWallId, Frame>,
+        shapes: MutableMap<BimWallId, Geometry>
+    ) {
+        val walls = document.walls()
+        document.nodes().filter { it.throughRunId == null }.forEach corners@{ node ->
+            val incident = walls.filter { it.startNodeId == node.id || it.endNodeId == node.id }
+            if (incident.size != 2) return@corners
+            val (a, b) = incident
+            if (a.heightMm != b.heightMm || a.baseOffsetMm != b.baseOffsetMm) return@corners
+            val first = shapes[a.id] ?: return@corners
+            val second = shapes[b.id] ?: return@corners
+            val origin = node.position
+            fun direction(wall: BimWall): Pair<Double, Double> {
+                val other = document.node(
+                    if (wall.startNodeId == node.id) wall.endNodeId else wall.startNodeId
+                )!!.position
+                val length = origin.distanceTo(other)
+                return (other.xMm - origin.xMm) / length to (other.yMm - origin.yMm) / length
+            }
+            val ua = direction(a)
+            val ub = direction(b)
+            val cross = ua.first * ub.second - ua.second * ub.first
+            // Casi alineados o muy agudos: se conserva la unión de la huella.
+            if (abs(cross) < 1e-6 || ua.first * ub.first + ua.second * ub.second > ACUTE) return@corners
+
+            class Leg(val frame: Frame, val u: Pair<Double, Double>, side: Double) {
+                /** Normal hacia la cara exterior de la esquina. */
+                val nx = -u.second * side
+                val ny = u.first * side
+                val layers: List<Strip> = run {
+                    val probe = BimPoint2(origin.xMm + nx * 100.0, origin.yMm + ny * 100.0)
+                    val outer = if (frame.offset(probe) - frame.offset(origin) >= 0.0) 1.0 else -1.0
+                    frame.strips.sortedByDescending { outer * (it.from + it.to) }
+                }
+                val depths: List<Double> = layers.runningFold(0.0) { sum, it -> sum + abs(it.to - it.from) }
+                val core: Pair<Double, Double>? = layers.indices
+                    .filter { layers[it].function == BimLayerFunction.STRUCTURE }
+                    .takeIf { it.isNotEmpty() }?.let { depths[it.first()] to depths[it.last() + 1] }
+            }
+            val side = if (cross > 0) -1.0 else 1.0
+            val legA = Leg(frames.getValue(a.id), ua, side)
+            val legB = Leg(frames.getValue(b.id), ub, -side)
+
+            val anchors = if (legA.layers.map { it.function } == legB.layers.map { it.function }) {
+                legA.depths.zip(legB.depths)
+            } else {
+                val coreA = legA.core
+                val coreB = legB.core
+                listOf(0.0 to 0.0) +
+                    (if (coreA != null && coreB != null) {
+                        listOf(coreA.first to coreB.first, coreA.second to coreB.second)
+                    } else emptyList()) +
+                    (legA.depths.last() to legB.depths.last())
+            }
+            fun meet(depthA: Double, depthB: Double): Coordinate {
+                val oa = legA.frame.half - depthA
+                val ob = legB.frame.half - depthB
+                val px = origin.xMm + legA.nx * oa
+                val py = origin.yMm + legA.ny * oa
+                val qx = origin.xMm + legB.nx * ob
+                val qy = origin.yMm + legB.ny * ob
+                val t = ((qx - px) * ub.second - (qy - py) * ub.first) / cross
+                return Coordinate(px + ua.first * t, py + ua.second * t)
+            }
+            val joint = anchors.map { meet(it.first, it.second) }
+                .fold(ArrayList<Coordinate>()) { list, p ->
+                    if (list.isEmpty() || list.last().distance(p) > 0.001) list.add(p)
+                    list
+                }
+            if (joint.size < 2) return@corners
+            val reach = 10.0 * (a.thicknessMm + b.thicknessMm) + 1000.0
+            fun beyond(from: Coordinate, to: Coordinate): Coordinate {
+                val length = from.distance(to)
+                return Coordinate(to.x + (to.x - from.x) / length * reach, to.y + (to.y - from.y) / length * reach)
+            }
+            val line = listOf(beyond(joint[1], joint[0])) + joint +
+                beyond(joint[joint.size - 2], joint[joint.size - 1])
+            val far = 1000.0 * reach
+            val ring = line +
+                Coordinate(line.last().x + ua.first * far, line.last().y + ua.second * far) +
+                Coordinate(line.first().x + ua.first * far, line.first().y + ua.second * far) +
+                line.first()
+            val half = factory.createPolygon(ring.toTypedArray())
+            if (!half.isValid) return@corners
+            val both = first.union(second)
+            shapes[a.id] = both.intersection(half)
+            shapes[b.id] = both.difference(half)
         }
     }
 
@@ -187,5 +286,6 @@ object BimLayerGeometry {
         coordinates.dropLast(1).map { BimPoint2(it.x, it.y) }
 
     private const val STRAIGHT = -0.999999999
+    private const val ACUTE = 0.866
     private const val MIN_AREA_MM2 = 1.0
 }

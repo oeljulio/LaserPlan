@@ -16,6 +16,10 @@ el documento tiene tipos; la copia previa a v3 del almacén se conserva igual.
 cada tipo y `flipped` en cada muro. Solo se escribe si hay materiales o muros
 volteados.
 
+**Esquema v6 (APK 3):** añade a cada material `fireClass` y `properties` (`key`,
+`value`, `source`), y a cada tipo `acousticRaDba` y `fireResistance`. Solo se
+escribe si hay algún dato; las versiones 1 a 5 se siguen leyendo.
+
 ## 2. Objetivos del formato evolucionado
 
 El formato futuro debe persistir el estado semántico suficiente para reconstruir el modelo y sus derivaciones:
