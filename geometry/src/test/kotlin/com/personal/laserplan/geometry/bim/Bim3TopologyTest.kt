@@ -322,6 +322,52 @@ class Bim3TopologyTest {
         )))
     }
 
+    /** SOL-005: una arista frente a sus dos mitades no cierra ni se parchea. */
+    @Test
+    fun tJunctionBetweenPatchesIsNotClosedIncidence() {
+        val registry = registry()
+        val a = vertex(registry, 0, 0.0, 0.0)
+        val b = vertex(registry, 1, 2.0, 0.0)
+        val middle = vertex(registry, 2, 1.0, 0.0)
+        val c = vertex(registry, 3, 1.0, 1.0)
+        val ab = edge(registry, "ab", a, b)
+        val bc = edge(registry, "bc", b, c)
+        val ca = edge(registry, "ca", c, a)
+        val bm = edge(registry, "bm", b, middle)
+        val ma = edge(registry, "ma", middle, a)
+
+        registry.registerFace(face("whole", listOf(use(ab, true), use(bc, true), use(ca, true))))
+        registry.registerFace(face("split", listOf(
+            use(bm, true), use(ma, true), use(ca, false), use(bc, false)
+        )))
+
+        assertFalse(registry.hasClosedOrientedEdgeIncidence())
+    }
+
+    /** SOL-006: repetir o invertir una cara de una cáscara cerrada la invalida. */
+    @Test
+    fun duplicatedOrInvertedFaceBreaksClosedIncidence() {
+        fun shell(extra: Boolean, inverted: Boolean): Boolean {
+            val registry = registry()
+            val a = vertex(registry, 0, 0.0, 0.0)
+            val b = vertex(registry, 1, 1.0, 0.0)
+            val c = vertex(registry, 2, 0.0, 1.0)
+            val ab = edge(registry, "ab", a, b)
+            val bc = edge(registry, "bc", b, c)
+            val ca = edge(registry, "ca", c, a)
+            val front = listOf(use(ab, true), use(bc, true), use(ca, true))
+            val back = listOf(use(ca, false), use(bc, false), use(ab, false))
+            registry.registerFace(face("front", front))
+            registry.registerFace(face("back", if (inverted) front else back))
+            if (extra) registry.registerFace(face("copy", front))
+            return registry.hasClosedOrientedEdgeIncidence()
+        }
+
+        assertTrue(shell(extra = false, inverted = false))
+        assertFalse(shell(extra = true, inverted = false))
+        assertFalse(shell(extra = false, inverted = true))
+    }
+
     private fun vertex(
         registry: Bim3TopologyRegistry,
         ordinal: Int,

@@ -598,7 +598,11 @@ object BimDocumentValidator {
             val wallLength = if (nodes[wall.startNodeId] != null && nodes[wall.endNodeId] != null) {
                 nodes.getValue(wall.startNodeId).position.distanceTo(nodes.getValue(wall.endNodeId).position)
             } else Double.NaN
-            if (offset.isFinite() && width.isFinite() && offset + width > wallLength) {
+            // Contrato BIM-3 §5: el encaje se compara sobre los decimales almacenados;
+            // en Double, 1024.4 + 48.9 supera a 1073.3.
+            if (offset.isFinite() && width.isFinite() && wallLength.isFinite() &&
+                exactSum(offset, width) > BigDecimal.valueOf(wallLength)
+            ) {
                 error("OPENING_OUTSIDE_HOST", "El hueco excede el eje de su muro anfitrión.", opening.id.value, wall.id.value)
             }
             when (val sill = opening.sillHeightMm) {
