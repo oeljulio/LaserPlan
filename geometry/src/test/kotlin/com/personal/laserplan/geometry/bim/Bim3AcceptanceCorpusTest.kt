@@ -70,14 +70,12 @@ class Bim3AcceptanceTraceabilityTest {
         }
     }
 
+    /** Los casos puros de T-002 no aprueban la fila por sí solos: exige publicación. */
     @Test
-    fun `T-002 sigue sin implementar aunque tenga evidencia parcial`() {
-        assertEquals("NO IMPLEMENTADA", status.toMap().getValue("T-002"))
-        val partial = Bim3AcceptanceCases.all.filter { it.id.startsWith("T-002/") }
-        assertEquals(2, partial.size)
-        assertTrue(partial.all { it.rows.isEmpty() })
-        val row = matrix.substringAfter("\n## 13. ").lines().single { it.startsWith("| T-002 |") }
-        assertTrue(partial.all { "`${it.id}`" in row })
+    fun `T-002 se aprueba solo por el caso que ejercita la publicacion`() {
+        val cases = Bim3AcceptanceCases.all
+        assertEquals(listOf("T-002/publicacion"), cases.filter { "T-002" in it.rows }.map { it.id })
+        assertEquals(3, cases.count { it.id.startsWith("T-002/") })
     }
 
     @Test
@@ -90,7 +88,7 @@ class Bim3AcceptanceTraceabilityTest {
 
     @Test
     fun `la configuracion registrada coincide con la ejecutada`() {
-        assertEquals(1, Bim3AcceptanceCases.VERSION)
+        assertEquals(2, Bim3AcceptanceCases.VERSION)
         assertEquals(Bim3AcceptanceCases.ALGORITHM_VERSION, Bim3WallKernel.ALGORITHM_VERSION)
         assertEquals(Bim3AcceptanceCases.JTS_VERSION, JTSVersion.CURRENT_VERSION.toString())
     }

@@ -296,57 +296,92 @@ object BimCommandProcessor {
     }
 }
 
+/** Transición preparada del historial: nada cambia hasta que alguien la adopte. */
+data class BimHistoryStep(val result: BimCommandResult, val history: BimHistory)
+
 /**
- * Historial JVM mínimo y serializado para BIM-1. Limita la retención de cambios;
- * las operaciones deshacen/rehacen mediante comandos compensatorios.
+ * Historial inmutable: documento vigente y pilas Undo/Redo. Cada operación
+ * devuelve la transición candidata sin modificar este valor, de modo que un
+ * fallo posterior (p. ej. una derivación obligatoria) no mueve las pilas.
+ *
+ * Undo y Redo aplican el comando inverso sobre la revisión vigente y crean una
+ * revisión nueva. El orden LIFO garantiza que el contenido es el que dejó la
+ * operación compensada, aunque su número de revisión sea anterior.
+ */
+class BimHistory private constructor(
+    val document: BimDocument,
+    private val undoStack: List<BimChangeSet>,
+    private val redoStack: List<BimChangeSet>,
+    private val maxDepth: Int
+) {
+    val canUndo: Boolean get() = undoStack.isNotEmpty()
+    val canRedo: Boolean get() = redoStack.isNotEmpty()
+
+    /** Prepara un comando; adoptarlo invalida la pila Redo. */
+    fun execute(command: BimCommand): BimHistoryStep {
+        val result = BimCommandProcessor.execute(document, command)
+        return step(result, (undoStack + result.changeSet).takeLast(maxDepth), emptyList())
+    }
+
+    /** Prepara deshacer la última operación, o devuelve null si no la hay. */
+    fun undo(): BimHistoryStep? {
+        val previous = undoStack.lastOrNull() ?: return null
+        val result = BimCommandProcessor.execute(document, previous.inverseCommand)
+        return step(result, undoStack.dropLast(1), redoStack + result.changeSet)
+    }
+
+    /** Prepara rehacer la última operación deshecha, o devuelve null. */
+    fun redo(): BimHistoryStep? {
+        val previousUndo = redoStack.lastOrNull() ?: return null
+        val result = BimCommandProcessor.execute(document, previousUndo.inverseCommand)
+        return step(result, undoStack + result.changeSet, redoStack.dropLast(1))
+    }
+
+    private fun step(result: BimCommandResult, undo: List<BimChangeSet>, redo: List<BimChangeSet>) =
+        BimHistoryStep(result, BimHistory(result.document, undo, redo, maxDepth))
+
+    companion object {
+        /** Historial vacío sobre un documento. */
+        fun of(document: BimDocument, maxDepth: Int = 100): BimHistory {
+            require(maxDepth > 0)
+            return BimHistory(document, emptyList(), emptyList(), maxDepth)
+        }
+    }
+}
+
+/**
+ * Historial JVM mínimo y serializado sobre [BimHistory]. Limita la retención de
+ * cambios; las operaciones deshacen/rehacen mediante comandos compensatorios.
+ * No publica derivaciones: para eso, `BimDerivationCoordinator`.
  */
 class BimCommandHistory(
     initialDocument: BimDocument,
-    private val maxDepth: Int = 100
+    maxDepth: Int = 100
 ) {
     @Volatile
-    var document: BimDocument = initialDocument
-        private set
-    private val undoStack = ArrayList<BimChangeSet>()
-    private val redoStack = ArrayList<BimChangeSet>()
+    private var history = BimHistory.of(initialDocument, maxDepth)
 
-    init { require(maxDepth > 0) }
+    val document: BimDocument get() = history.document
 
     /** Ejecuta y registra un comando; una nueva edición invalida la pila Redo. */
     @Synchronized
-    fun execute(command: BimCommand): BimCommandResult {
-        val result = BimCommandProcessor.execute(document, command)
-        document = result.document
-        undoStack.add(result.changeSet)
-        if (undoStack.size > maxDepth) undoStack.removeAt(0)
-        redoStack.clear()
-        return result
-    }
+    fun execute(command: BimCommand): BimCommandResult = adopt(history.execute(command))
 
     /** Deshace la última operación disponible o devuelve null. */
     @Synchronized
-    fun undo(): BimCommandResult? {
-        val previous = undoStack.lastOrNull() ?: return null
-        val result = BimCommandProcessor.undo(document, previous)
-        undoStack.removeAt(undoStack.lastIndex)
-        document = result.document
-        redoStack.add(result.changeSet)
-        return result
-    }
+    fun undo(): BimCommandResult? = history.undo()?.let(::adopt)
 
     /** Rehace la última operación deshecha o devuelve null. */
     @Synchronized
-    fun redo(): BimCommandResult? {
-        val previousUndo = redoStack.lastOrNull() ?: return null
-        val result = BimCommandProcessor.redo(document, previousUndo)
-        redoStack.removeAt(redoStack.lastIndex)
-        document = result.document
-        undoStack.add(result.changeSet)
-        return result
-    }
+    fun redo(): BimCommandResult? = history.redo()?.let(::adopt)
 
     /** Indica si existe una operación que pueda deshacerse. */
-    @Synchronized fun canUndo(): Boolean = undoStack.isNotEmpty()
+    fun canUndo(): Boolean = history.canUndo
     /** Indica si existe una operación que pueda rehacerse. */
-    @Synchronized fun canRedo(): Boolean = redoStack.isNotEmpty()
+    fun canRedo(): Boolean = history.canRedo
+
+    private fun adopt(step: BimHistoryStep): BimCommandResult {
+        history = step.history
+        return step.result
+    }
 }

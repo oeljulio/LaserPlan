@@ -350,7 +350,7 @@ object Bim3WallKernel {
      * Los grupos topológicos se forman solo por referencias explícitas al mismo nodo.
      * La coincidencia geométrica de perfiles nunca crea conectividad BIM.
      */
-    private fun topologyGroups(walls: List<BimWall>): Map<BimWallId, String> {
+    internal fun topologyGroups(walls: List<BimWall>): Map<BimWallId, String> {
         val parent = IntArray(walls.size) { it }
         fun root(value: Int): Int {
             var current = value
