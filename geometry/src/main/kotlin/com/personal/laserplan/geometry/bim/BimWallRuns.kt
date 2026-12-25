@@ -26,7 +26,7 @@ object BimWallRuns {
         val seed = document.wall(wallId) ?: throw BimModelException("El muro seleccionado ya no existe.")
         val members = document.walls().filter {
             it.runId == seed.runId && it.levelId == seed.levelId && it.thicknessMm == seed.thicknessMm &&
-                it.heightMm == seed.heightMm && it.baseOffsetMm == seed.baseOffsetMm
+                it.heightMm == seed.heightMm && it.baseOffsetMm == seed.baseOffsetMm && it.typeId == seed.typeId
         }.sortedBy { it.id.value }
         val visited = hashSetOf(seed.id)
         fun walk(from: BimNodeId): Pair<List<BimWallId>, BimNodeId> {
@@ -73,7 +73,7 @@ object BimWallRuns {
                 val a = incident[i]
                 val b = incident[j]
                 if (a.thicknessMm != b.thicknessMm || a.heightMm != b.heightMm ||
-                    a.baseOffsetMm != b.baseOffsetMm || cosine(document, node, a, b) > STRAIGHT_COSINE
+                    a.baseOffsetMm != b.baseOffsetMm || a.typeId != b.typeId || cosine(document, node, a, b) > STRAIGHT_COSINE
                 ) continue
                 val first = root(a.runId)
                 val second = root(b.runId)

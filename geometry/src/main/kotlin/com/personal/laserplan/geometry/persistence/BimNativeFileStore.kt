@@ -137,7 +137,7 @@ object BimNativeFileStore {
                 val preRuns = directory.resolve(PRE_RUNS_FILE_NAME)
                 if (!existsState(preRuns) &&
                     BimNativeCodec.schemaVersionOf(previous.toString(Charsets.UTF_8)) < BimNativeCodec.RUNS_SCHEMA_VERSION &&
-                    BimNativeCodec.schemaVersionOf(encoded) == BimNativeCodec.RUNS_SCHEMA_VERSION
+                    BimNativeCodec.schemaVersionOf(encoded) >= BimNativeCodec.RUNS_SCHEMA_VERSION
                 ) {
                     writeAtomic(preRuns, previous)
                 }

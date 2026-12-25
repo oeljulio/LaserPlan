@@ -17,6 +17,10 @@ sealed interface BimCommand {
     }
     /** Crea o sustituye un nivel identificado. */
     data class PutLevel(val value: BimLevel) : BimCommand
+    /** Crea o sustituye un tipo de muro; sus muros deben quedar con su grosor. */
+    data class PutWallType(val value: BimWallType) : BimCommand
+    /** Elimina un tipo de muro que ningún muro use. */
+    data class RemoveWallType(val id: BimWallTypeId) : BimCommand
     /** Elimina un nivel si ninguna entidad conserva referencias a él. */
     data class RemoveLevel(val id: BimLevelId) : BimCommand
     /** Crea o mueve un nodo topológico; las referencias conectadas permanecen explícitas. */
@@ -214,6 +218,9 @@ object BimCommandProcessor {
                 BimElementType.NODE -> BimNodeId(id).let {
                     if (created) BimCommand.RemoveNode(it) else BimCommand.PutNode(before.node(it)!!)
                 }
+                BimElementType.WALL_TYPE -> BimWallTypeId(id).let {
+                    if (created) BimCommand.RemoveWallType(it) else BimCommand.PutWallType(before.wallType(it)!!)
+                }
                 BimElementType.WALL -> BimWallId(id).let {
                     if (created) BimCommand.RemoveWall(it) else BimCommand.PutWall(before.wall(it)!!)
                 }
@@ -293,18 +300,23 @@ object BimCommandProcessor {
         val documentation = LinkedHashMap(source.documentationStore)
         val drafting = LinkedHashMap(source.draftingStore)
         val provenance = LinkedHashMap(source.parameterProvenanceStore)
+        val wallTypes = LinkedHashMap(source.wallTypeStore)
         val correspondences = ArrayList<BimCorrespondence>()
 
         /** Construir el documento lo valida; un candidato inválido lanza aquí. */
         fun document(emptyProvenance: Boolean): BimDocument = source.evolve(
             revision = source.nextRevision(), levels = levels, nodes = nodes, walls = walls, openings = openings,
             spaces = spaces, documentation = documentation, drafting = drafting,
-            parameterProvenance = if (emptyProvenance) emptyMap() else provenance
+            parameterProvenance = if (emptyProvenance) emptyMap() else provenance,
+            wallTypes = wallTypes
         )
 
         fun apply(item: BimCommand, restoring: Boolean) {
             when (item) {
                 is BimCommand.Batch -> error("Los lotes anidados deben aplanarse.")
+                is BimCommand.PutWallType -> wallTypes[item.value.id] = item.value
+                is BimCommand.RemoveWallType -> wallTypes.remove(item.id)
+                    ?: throw BimModelException("No existe el tipo de muro " + item.id.value + ".")
                 is BimCommand.PutLevel -> levels[item.value.id] = item.value
                 is BimCommand.RemoveLevel -> levels.remove(item.id)
                     ?: throw BimModelException("No existe el nivel " + item.id.value + ".")

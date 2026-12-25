@@ -35,6 +35,27 @@ value class BimWallId(val value: String) {
     companion object { fun generate() = BimWallId(UUID.randomUUID().toString()) }
 }
 
+/** Identificador semántico de un tipo de muro. */
+@JvmInline
+value class BimWallTypeId(val value: String) {
+    init { require(value.isNotBlank()) }
+    companion object { fun generate() = BimWallTypeId(UUID.randomUUID().toString()) }
+}
+
+/** Función constructiva de un tipo de muro. */
+enum class BimWallFunction { FACADE, PARTY, PARTITION, LOADBEARING, RETAINING }
+
+/**
+ * Tipo de muro: parámetros comunes a todos sus muros. Cambiarlos cambia todos
+ * los muros que lo usan, en un solo comando.
+ */
+data class BimWallType(
+    val id: BimWallTypeId,
+    val name: String,
+    val function: BimWallFunction,
+    val thicknessMm: Double
+)
+
 /** Identificador semántico de un hueco anfitrionado. */
 @JvmInline
 value class BimOpeningId(val value: String) {
@@ -125,7 +146,9 @@ data class BimWall(
     val thicknessMm: Double,
     val heightMm: Double,
     /** Identidad del muro entero; los tramos de una división la comparten. */
-    val runId: String = id.value
+    val runId: String = id.value,
+    /** Tipo asignado; nulo es el tipo genérico, con grosor libre en el propio muro. */
+    val typeId: BimWallTypeId? = null
 )
 
 /** Tipología semántica cerrada de huecos BIM v1. */
@@ -270,8 +293,10 @@ class BimDocument internal constructor(
     spaces: Map<BimSpaceId, BimSpace>,
     documentation: Map<BimDocumentationId, BimDocumentationItem>,
     drafting: Map<BimDraftingId, BimDraftingItem>,
-    parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = emptyMap()
+    parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = emptyMap(),
+    wallTypes: Map<BimWallTypeId, BimWallType> = emptyMap()
 ) {
+    internal val wallTypeStore: Map<BimWallTypeId, BimWallType> = immutableMap(wallTypes)
     internal val levelStore: Map<BimLevelId, BimLevel> = immutableMap(levels)
     internal val nodeStore: Map<BimNodeId, BimNode> = immutableMap(nodes)
     internal val wallStore: Map<BimWallId, BimWall> = immutableMap(walls)
@@ -307,6 +332,10 @@ class BimDocument internal constructor(
     fun nodes(): List<BimNode> = immutableList(nodeStore.values.sortedBy { it.id.value })
     /** Devuelve segmentos muro en orden estable por ID. */
     fun walls(): List<BimWall> = immutableList(wallStore.values.sortedBy { it.id.value })
+    /** Devuelve los tipos de muro en orden estable por ID. */
+    fun wallTypes(): List<BimWallType> = immutableList(wallTypeStore.values.sortedBy { it.id.value })
+    /** Busca un tipo de muro por su identidad. */
+    fun wallType(id: BimWallTypeId): BimWallType? = wallTypeStore[id]
     /** Devuelve huecos en orden estable por ID. */
     fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
     /** Devuelve espacios en orden estable por ID. */
@@ -376,9 +405,11 @@ class BimDocument internal constructor(
         spaces: Map<BimSpaceId, BimSpace> = spaceStore,
         documentation: Map<BimDocumentationId, BimDocumentationItem> = documentationStore,
         drafting: Map<BimDraftingId, BimDraftingItem> = draftingStore,
-        parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = parameterProvenanceStore
+        parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = parameterProvenanceStore,
+        wallTypes: Map<BimWallTypeId, BimWallType> = wallTypeStore
     ): BimDocument = BimDocument(
-        id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance
+        id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
+        wallTypes
     )
 
     internal fun nextRevision(): Long {
@@ -406,7 +437,8 @@ class BimDocument internal constructor(
             spaces: List<BimSpace>,
             documentation: List<BimDocumentationItem>,
             drafting: List<BimDraftingItem>,
-            parameterProvenance: List<BimParameterProvenance> = emptyList()
+            parameterProvenance: List<BimParameterProvenance> = emptyList(),
+            wallTypes: List<BimWallType> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -424,7 +456,8 @@ class BimDocument internal constructor(
                 uniqueMap(spaces, { it.id }, "espacio"),
                 uniqueMap(documentation, { it.id }, "anotación"),
                 uniqueMap(drafting, { it.id }, "primitiva gráfica"),
-                provenance
+                provenance,
+                uniqueMap(wallTypes, { it.id }, "tipo de muro")
             )
         }
 
@@ -526,7 +559,25 @@ object BimDocumentValidator {
             ) error("NODE_OUT_OF_RANGE", "El nodo excede el dominio local X/Y.", node.id.value)
         }
 
+        val typeNames = HashSet<String>()
+        for (type in document.wallTypeStore.values.sortedBy { it.id.value }) {
+            if (type.name.isBlank()) error("WALL_TYPE_NAME_EMPTY", "El tipo de muro necesita un nombre.", type.id.value)
+            else if (!typeNames.add(type.name.trim().lowercase())) {
+                error("WALL_TYPE_NAME_DUPLICATED", "Ya existe un tipo de muro con ese nombre.", type.id.value)
+            }
+            if (!type.thicknessMm.isFinite() || type.thicknessMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
+                error("WALL_TYPE_THICKNESS_INVALID", "El grosor del tipo debe ser de al menos 1 mm.", type.id.value)
+            }
+        }
+
         for (wall in walls.values.sortedBy { it.id.value }) {
+            wall.typeId?.let { typeId ->
+                val type = document.wallTypeStore[typeId]
+                if (type == null) error("WALL_TYPE_MISSING", "El tipo de muro está en uso o no existe.", wall.id.value)
+                else if (type.thicknessMm != wall.thicknessMm) {
+                    error("WALL_TYPE_THICKNESS_MISMATCH", "El grosor del muro lo fija su tipo.", wall.id.value)
+                }
+            }
             val start = nodes[wall.startNodeId]
             val end = nodes[wall.endNodeId]
             val level = levels[wall.levelId]

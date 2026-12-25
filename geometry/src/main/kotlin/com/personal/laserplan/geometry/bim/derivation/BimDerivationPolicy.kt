@@ -56,6 +56,7 @@ object BimCommandDerivationPolicy {
     /** Exhaustivo a propósito: un comando nuevo obliga a declarar qué consume. */
     fun requiredBeforePublishing(command: BimCommand): List<BimDerivationRequirement> = when (command) {
         is BimCommand.Batch -> command.commands.flatMap(::requiredBeforePublishing)
+        is BimCommand.PutWallType, is BimCommand.RemoveWallType,
         is BimCommand.PutLevel, is BimCommand.RemoveLevel,
         is BimCommand.PutNode, is BimCommand.RemoveNode,
         is BimCommand.PutWall, is BimCommand.RemoveWall,
