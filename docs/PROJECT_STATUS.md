@@ -2,6 +2,10 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Etapa 1, manejo básico (rama `bim/etapa-1-manejo`, sin fusionar).** Borrar y
+  mover el muro entero (los unidos se estiran sin girar) y varios proyectos
+  locales (`bim/` sigue siendo el principal). Sin borrar proyectos todavía.
+  Pendiente: firma estable del APK (requiere autorización) y prueba física.
 - **Aceptación física e integración en `main`.** El usuario probó el APK de la
   ejecución #373 (`e2fb70a`) y confirmó que va bien. Aprobó integrar
   `bim/muros-enteros` en `main`, cerrar la PR #12 sin fusionar (sustituida) y

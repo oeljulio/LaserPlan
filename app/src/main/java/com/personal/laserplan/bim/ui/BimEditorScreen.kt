@@ -78,8 +78,8 @@ import java.util.Locale
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
-fun BimEditorRoute(viewModel: BimEditorViewModel) {
-    BimEditorScreen(viewModel)
+fun BimEditorRoute(viewModel: BimEditorViewModel, projectBar: @Composable () -> Unit = {}) {
+    BimEditorScreen(viewModel, projectBar)
 }
 
 /**
@@ -87,7 +87,7 @@ fun BimEditorRoute(viewModel: BimEditorViewModel) {
  * Los gestos se convierten en comandos del ViewModel; el Canvas nunca se edita.
  */
 @Composable
-fun BimEditorScreen(viewModel: BimEditorViewModel) {
+fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () -> Unit = {}) {
     val state = viewModel.state
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx().toDouble() }
@@ -105,6 +105,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel) {
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        projectBar()
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -627,9 +628,56 @@ private fun WallPropertiesPanel(
         mutableStateOf(initialHeightText)
     }
 
+    var arranging by remember(wall.id) { mutableStateOf(false) }
+    var moveText by remember { mutableStateOf("100") }
+
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Muro seleccionado · propiedades (mm)", style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Muro seleccionado (mm)",
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = { arranging = !arranging }) {
+                    Text(if (arranging) "Propiedades" else "Mover o borrar")
+                }
+            }
+            if (arranging) {
+                OutlinedTextField(
+                    value = moveText,
+                    onValueChange = { moveText = it },
+                    modifier = Modifier.fillMaxWidth().testTag("wall-move-field"),
+                    label = { Text("Distancia a mover") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        Triple("←", -1.0, 0.0), Triple("→", 1.0, 0.0),
+                        Triple("↑", 0.0, 1.0), Triple("↓", 0.0, -1.0)
+                    ).forEach { (arrow, x, y) ->
+                        OutlinedButton(
+                            onClick = {
+                                val value = moveText.toDoubleFlexible()
+                                if (value != null && value > 0.0) {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
+                                    viewModel.moveSelectedWall(x * value, y * value)
+                                } else {
+                                    viewModel.showMessage("Introduce una distancia positiva en milímetros.")
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wall-move-$arrow")
+                        ) { Text(arrow) }
+                    }
+                }
+                OutlinedButton(
+                    onClick = viewModel::deleteSelectedWall,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Borrar muro", color = MaterialTheme.colorScheme.error) }
+                return@Column
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
                     value = lengthText,

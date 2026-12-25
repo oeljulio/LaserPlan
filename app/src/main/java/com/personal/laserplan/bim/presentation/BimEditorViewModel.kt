@@ -511,6 +511,38 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
         }
     }
 
+    /** Borra el muro entero seleccionado. */
+    fun deleteSelectedWall() {
+        val selected = state.selectedWallId ?: return
+        runSelectedWallEdit("Muro borrado. Pulsa Deshacer para recuperarlo.") {
+            BimWallEditorCommands.delete(state.document, selected)
+        }
+    }
+
+    /** Desplaza el muro entero seleccionado, en milímetros del modelo. */
+    fun moveSelectedWall(dxMm: Double, dyMm: Double) {
+        val selected = state.selectedWallId ?: return
+        runSelectedWallEdit("Muro movido.") {
+            BimWallEditorCommands.move(state.document, selected, dxMm, dyMm)
+        }
+    }
+
+    private fun runSelectedWallEdit(message: String, command: () -> BimCommand) {
+        try {
+            runWallCommand(command(), message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo aplicar el cambio.")
+        }
+    }
+
+    /** Libera los recursos al cambiar de proyecto, esperando los guardados en cola. */
+    fun shutdown() {
+        if (closed) return
+        closed = true
+        projectionExecutor.shutdown()
+        session.closeAndWait()
+    }
+
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
         if (state.storageError != null || state.migrationRequired) return
@@ -718,9 +750,7 @@ class BimEditorViewModel(private val directory: Path) : ViewModel() {
     }
 
     override fun onCleared() {
-        closed = true
-        projectionExecutor.shutdown()
-        session.close()
+        shutdown()
         super.onCleared()
     }
 }

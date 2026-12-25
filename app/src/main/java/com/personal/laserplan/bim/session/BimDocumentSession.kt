@@ -181,6 +181,12 @@ class BimDocumentSession private constructor(
         if (closed.compareAndSet(false, true)) saveExecutor.shutdown()
     }
 
+    /** Cierra y espera (como máximo 5 s) a que terminen los guardados encolados. */
+    fun closeAndWait() {
+        close()
+        saveExecutor.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS)
+    }
+
     /** Guardia de monotonía por revisión y contenido (contratos BIM-3 §2.4). */
     private fun admit(snapshot: BimDocument) {
         val accepted = acceptedSnapshot
