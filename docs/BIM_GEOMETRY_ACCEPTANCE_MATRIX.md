@@ -253,6 +253,8 @@ Estos casos materializan la propuesta de topología, bandas y procedencia de BIM
 | T-031 | PutWall cambia nivel de muro existente | Rechazo salvo operación explícita de reasignación que migre nodos y dependencias en un lote. |
 | T-032 | RehostOpening explícito | Requiere muro destino y ubicación destino explícitos; no se infiere ni se transforma silenciosamente. |
 | T-033 | Undo/Redo de ReverseWall/RehostOpening | Restaura posición física, anfitrión, IDs y parámetros exactos. |
+| T-034 | Trifurcación Y de tres ramas a 150 mm | La proyección comparte el arreglo planar exacto del kernel y conserva la unión sin doble área ni solapes. |
+| T-035 | Cruce concurrente de tres anfitriones | La confirmación exige dividir todos los anfitriones en el mismo nodo; selección parcial rechazada atómicamente. |
 
 ## Addendum — solape bidimensional de huecos
 
@@ -321,7 +323,7 @@ AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
 `Bim3TopologyTest` son evidencia complementaria.
 
-Recuento de filas: APROBADA: 90, NO IMPLEMENTADA: 31, NO APLICA: 5 (126 filas con ID; las filas de sección §9 y §10 no se cuentan).
+Recuento de filas: APROBADA: 92, NO IMPLEMENTADA: 31, NO APLICA: 5 (128 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
@@ -416,6 +418,8 @@ Recuento de filas: APROBADA: 90, NO IMPLEMENTADA: 31, NO APLICA: 5 (126 filas co
 | T-031 | APROBADA | Corpus `T-031/upsert-nivel` |
 | T-032 | APROBADA | Corpus `T-032/cambio-de-anfitrion` |
 | T-033 | APROBADA | Corpus `T-033/undo-redo` |
+| T-034 | APROBADA | `:geometry` `BimPlanProjectorTest.trifurcationYUsesExactPlanarGroupFromKernel` |
+| T-035 | APROBADA | `:app` `BimEditorConnectionTest.multiHostIntersectionRejectsPartialSelectionAtomically` |
 | Q-001 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-002 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
 | Q-003 | NO IMPLEMENTADA | BVH, picking y snapping 3D pendientes |
