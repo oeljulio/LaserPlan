@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimOpeningSize
+import com.personal.laserplan.geometry.bim.BimCarpentryPart
 import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimOpeningCarpentry
+import com.personal.laserplan.geometry.bim.BimOpeningOperation
 import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 import com.personal.laserplan.geometry.bim.BimOpeningType
@@ -145,43 +148,62 @@ internal fun DrawScope.drawOpening(
         )
         return Offset(p.xPx.toFloat(), p.yPx.toFloat())
     }
-    // El corte sobrepasa medio píxel las caras para borrar también su contorno.
-    val over = 1.5 / camera.scaleFor(width, height)
-    drawPath(Path().apply {
-        val corners = listOf(at(from, half + over), at(to, half + over), at(to, -half - over), at(from, -half - over))
+    fun rectangle(a: Double, b: Double, near: Double, far: Double) = Path().apply {
+        val corners = listOf(at(a, far), at(b, far), at(b, near), at(a, near))
         moveTo(corners[0].x, corners[0].y)
         corners.drop(1).forEach { lineTo(it.x, it.y) }
         close()
-    }, background)
+    }
+    // El corte sobrepasa las caras para borrar también su contorno.
+    val over = 1.5 / camera.scaleFor(width, height)
+    drawPath(rectangle(from, to, -half - over, half + over), background)
+    // Por debajo del plano de corte se ven los bordes del alféizar.
+    val sill = (opening.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: 0.0
+    if (sill > 0.0) listOf(half, -half).forEach { drawLine(ink, at(from, it), at(to, it), 1f) }
     listOf(from, to).forEach { drawLine(ink, at(it, half), at(it, -half), 2f) }
-    when (opening.type) {
-        BimOpeningType.DOOR -> {
-            val side = if (opening.opensRight) -half else half
-            val hinge = if (opening.hingeAtEnd) to else from
-            val other = if (opening.hingeAtEnd) from else to
-            val pivot = at(hinge, side)
-            val leaf = at(hinge, side + if (opening.opensRight) -opening.widthMm else opening.widthMm)
-            val closed = at(other, side)
-            drawLine(ink, pivot, leaf, 3f)
-            val radius = (closed - pivot).getDistance()
-            fun angle(point: Offset) = Math.toDegrees(atan2(point.y - pivot.y, point.x - pivot.x).toDouble())
-            var sweep = angle(leaf) - angle(closed)
-            if (sweep > 180.0) sweep -= 360.0
-            if (sweep < -180.0) sweep += 360.0
-            drawArc(
-                ink, angle(closed).toFloat(), sweep.toFloat(), useCenter = false,
-                topLeft = pivot - Offset(radius, radius), size = Size(radius * 2, radius * 2),
-                style = Stroke(1f)
-            )
-        }
-        BimOpeningType.WINDOW -> {
-            drawLine(ink, at(from, half), at(to, half), 1f)
-            drawLine(ink, at(from, -half), at(to, -half), 1f)
-            drawLine(Color(0xFF3B82C4), at(from, 0.0), at(to, 0.0), 3f)
-        }
-        BimOpeningType.PASSAGE -> listOf(half, -half).forEach {
-            drawLine(ink, at(from, it), at(to, it), 1f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
-        }
+
+    val style = opening.styleId?.let(state.document::openingStyle)
+        ?: state.drawingStyle?.takeIf { it.id == opening.styleId } ?: return
+    BimOpeningCarpentry.pieces(opening, style, wall).forEach { piece ->
+        val path = rectangle(from + piece.fromMm, from + piece.toMm, piece.nearMm, piece.farMm)
+        drawPath(
+            path,
+            when (piece.part) {
+                BimCarpentryPart.FRAME -> Color(0xFF8C7B6B)
+                BimCarpentryPart.SASH -> Color(0xFFB09C86)
+                BimCarpentryPart.LEAF -> Color(0xFFC9A77C)
+                BimCarpentryPart.GLASS -> Color(0xFF9CCDF0)
+            }
+        )
+        drawPath(path, ink, style = Stroke(1f))
+    }
+
+    // Guía de apertura, solo al colocar o seleccionar: no es parte del modelo.
+    val guided = opening.id == state.selectedOpeningId || opening.id == state.openingPreview?.id
+    if (!guided || style.category != BimOpeningType.DOOR || style.operation != BimOpeningOperation.SWING) return
+    val (outer, inner) = BimOpeningCarpentry.frameSides(style, wall)
+    val side = if (opening.opensRight) minOf(outer, inner) else maxOf(outer, inner)
+    val leaves = (0 until style.leaves).map { index ->
+        val atEnd = if (style.leaves == 2) index == 1 else opening.hingeAtEnd
+        val hinge = if (atEnd) to - style.frameWidthMm else from + style.frameWidthMm
+        Triple(hinge, atEnd, style.widthMm)
+    }
+    leaves.forEach { (hinge, atEnd, radiusMm) ->
+        val pivot = at(hinge, side)
+        val leafEnd = at(hinge, side + if (opening.opensRight) -radiusMm else radiusMm)
+        val closed = at(hinge + if (atEnd) -radiusMm else radiusMm, side)
+        val dashes = PathEffect.dashPathEffect(floatArrayOf(8f, 6f))
+        drawLine(ink, pivot, leafEnd, 1f, pathEffect = dashes)
+        val radius = (closed - pivot).getDistance()
+        fun angle(point: Offset) = Math.toDegrees(atan2(point.y - pivot.y, point.x - pivot.x).toDouble())
+        var sweep = angle(leafEnd) - angle(closed)
+        if (sweep > 180.0) sweep -= 360.0
+        if (sweep < -180.0) sweep += 360.0
+        drawArc(
+            ink, angle(closed).toFloat(), sweep.toFloat(), useCenter = false,
+            topLeft = pivot - Offset(radius, radius), size = Size(radius * 2, radius * 2),
+            style = Stroke(1f, pathEffect = dashes)
+        )
     }
 }
 
@@ -213,6 +235,24 @@ internal fun BimOpeningOptions(state: BimEditorUiState, viewModel: BimEditorView
                     label = { Text(type.label()) },
                     modifier = Modifier.weight(1f)
                 )
+            }
+        }
+        if (state.openingType != BimOpeningType.PASSAGE) {
+            val style = state.drawingStyle
+            BimOpeningStyleSelector(state.document, state.openingType, style?.id, viewModel)
+            if (style != null) {
+                Row {
+                    Text(
+                        "Hueco " + number(style.holeWidthMm) + " × " + number(style.holeHeightMm) + " mm",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f).padding(top = 12.dp)
+                    )
+                    TextButton(onClick = {
+                        if (state.document.openingStyle(style.id) != null) viewModel.editOpeningStyle(style.id)
+                        else viewModel.newOpeningStyle(style)
+                    }) { Text("Editar tipo") }
+                }
+                return@Column
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -285,9 +325,26 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
             }
             TextButton(onClick = { viewModel.selectOpening(null) }) { Text("Cerrar") }
         }
+        val style = opening.styleId?.let(state.document::openingStyle)
+        if (opening.type != BimOpeningType.PASSAGE) {
+            BimOpeningStyleSelector(state.document, opening.type, opening.styleId, viewModel)
+        }
+        if (style != null) {
+            val wall = state.document.wall(opening.hostWallId)!!
+            if ((style.frameDepthMm ?: 0.0) + style.setbackMm > wall.thicknessMm) {
+                Text(
+                    "El marco sobresale del muro con estas medidas.",
+                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall
+                )
+            }
+            TextButton(onClick = { viewModel.editOpeningStyle(style.id) }) { Text("Editar tipo") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            field(0, "Ancho", Modifier.weight(1f))
-            field(1, "Alto", Modifier.weight(1f))
+            // Con tipo, el ancho y el alto salen de él.
+            if (style == null) {
+                field(0, "Ancho", Modifier.weight(1f))
+                field(1, "Alto", Modifier.weight(1f))
+            }
             if (opening.type == BimOpeningType.WINDOW) field(2, "Alféizar", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

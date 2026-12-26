@@ -207,6 +207,52 @@ data class BimWall(
 /** Tipología semántica cerrada de huecos BIM v1. */
 enum class BimOpeningType { DOOR, WINDOW, PASSAGE }
 
+/** Identificador de un tipo de puerta o ventana. */
+@JvmInline
+value class BimOpeningStyleId(val value: String) {
+    init { require(value.isNotBlank()) }
+    companion object { fun generate() = BimOpeningStyleId(UUID.randomUUID().toString()) }
+}
+
+/** Forma de apertura de una carpintería. */
+enum class BimOpeningOperation(val label: String) {
+    SWING("Abatible"), TILT_TURN("Oscilobatiente"), SLIDING("Corredera"),
+    SLIDING_POCKET("Corredera empotrada"), FIXED("Fija")
+}
+
+/**
+ * Tipo de puerta o ventana, en mm. En puertas [widthMm] y [heightMm] son los de
+ * cada hoja y el hueco de obra añade el marco; en ventanas son los del hueco.
+ *
+ * [frameDepthMm] nulo es un cerco que ocupa todo el grosor del muro; si no,
+ * [setbackMm] es su retranqueo desde la cara exterior. [sashWidthMm] y
+ * [glassThicknessMm] solo cuentan en ventanas.
+ */
+data class BimOpeningStyle(
+    val id: BimOpeningStyleId,
+    val name: String,
+    val category: BimOpeningType,
+    val operation: BimOpeningOperation,
+    val leaves: Int,
+    val widthMm: Double,
+    val heightMm: Double,
+    val sillMm: Double,
+    val frameWidthMm: Double,
+    val frameDepthMm: Double?,
+    val setbackMm: Double,
+    val leafThicknessMm: Double,
+    val sashWidthMm: Double,
+    val glassThicknessMm: Double
+) {
+    /** Ancho del hueco de obra. */
+    val holeWidthMm: Double
+        get() = if (category == BimOpeningType.DOOR) widthMm * leaves + 2 * frameWidthMm else widthMm
+
+    /** Alto del hueco de obra. */
+    val holeHeightMm: Double
+        get() = if (category == BimOpeningType.DOOR) heightMm + frameWidthMm else heightMm
+}
+
 /** Estado explícito del alféizar; UNSET nunca se convierte en una cota inventada. */
 sealed interface BimSillHeight {
     data class Defined(val valueMm: Double) : BimSillHeight
@@ -229,7 +275,9 @@ data class BimOpening(
     val sillHeightMm: BimSillHeight,
     val heightMm: Double,
     val hingeAtEnd: Boolean = false,
-    val opensRight: Boolean = false
+    val opensRight: Boolean = false,
+    /** Tipo de carpintería; nulo es un hueco sin ella. */
+    val styleId: BimOpeningStyleId? = null
 )
 
 /** Extensión vertical de un espacio conforme a D5. */
@@ -352,9 +400,11 @@ class BimDocument internal constructor(
     drafting: Map<BimDraftingId, BimDraftingItem>,
     parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = emptyMap(),
     wallTypes: Map<BimWallTypeId, BimWallType> = emptyMap(),
-    materials: Map<BimMaterialId, BimMaterial> = emptyMap()
+    materials: Map<BimMaterialId, BimMaterial> = emptyMap(),
+    openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = emptyMap()
 ) {
     internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
+    internal val openingStyleStore: Map<BimOpeningStyleId, BimOpeningStyle> = immutableMap(openingStyles)
     internal val wallTypeStore: Map<BimWallTypeId, BimWallType> = immutableMap(wallTypes)
     internal val levelStore: Map<BimLevelId, BimLevel> = immutableMap(levels)
     internal val nodeStore: Map<BimNodeId, BimNode> = immutableMap(nodes)
@@ -399,6 +449,12 @@ class BimDocument internal constructor(
     fun wallTypes(): List<BimWallType> = immutableList(wallTypeStore.values.sortedBy { it.id.value })
     /** Busca un tipo de muro por su identidad. */
     fun wallType(id: BimWallTypeId): BimWallType? = wallTypeStore[id]
+
+    /** Tipos de puerta y ventana en orden estable por ID. */
+    fun openingStyles(): List<BimOpeningStyle> = immutableList(openingStyleStore.values.sortedBy { it.id.value })
+
+    /** Busca un tipo de puerta o ventana. */
+    fun openingStyle(id: BimOpeningStyleId): BimOpeningStyle? = openingStyleStore[id]
     /** Devuelve huecos en orden estable por ID. */
     fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
     /** Devuelve espacios en orden estable por ID. */
@@ -470,10 +526,11 @@ class BimDocument internal constructor(
         drafting: Map<BimDraftingId, BimDraftingItem> = draftingStore,
         parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = parameterProvenanceStore,
         wallTypes: Map<BimWallTypeId, BimWallType> = wallTypeStore,
-        materials: Map<BimMaterialId, BimMaterial> = materialStore
+        materials: Map<BimMaterialId, BimMaterial> = materialStore,
+        openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = openingStyleStore
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials
+        wallTypes, materials, openingStyles
     )
 
     internal fun nextRevision(): Long {
@@ -503,7 +560,8 @@ class BimDocument internal constructor(
             drafting: List<BimDraftingItem>,
             parameterProvenance: List<BimParameterProvenance> = emptyList(),
             wallTypes: List<BimWallType> = emptyList(),
-            materials: List<BimMaterial> = emptyList()
+            materials: List<BimMaterial> = emptyList(),
+            openingStyles: List<BimOpeningStyle> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -523,7 +581,8 @@ class BimDocument internal constructor(
                 uniqueMap(drafting, { it.id }, "primitiva gráfica"),
                 provenance,
                 uniqueMap(wallTypes, { it.id }, "tipo de muro"),
-                uniqueMap(materials, { it.id }, "material")
+                uniqueMap(materials, { it.id }, "material"),
+                uniqueMap(openingStyles, { it.id }, "tipo de hueco")
             )
         }
 
@@ -740,6 +799,36 @@ object BimDocumentValidator {
                     )
                 }
             }
+        }
+
+        val styleNames = HashSet<String>()
+        for (style in document.openingStyleStore.values.sortedBy { it.id.value }) {
+            val id = style.id.value
+            if (style.name.isBlank() || !styleNames.add(style.name.trim().lowercase())) {
+                error("OPENING_STYLE_NAME_INVALID", "El tipo necesita un nombre propio.", id)
+            }
+            val sizes = listOfNotNull(
+                style.widthMm, style.heightMm, style.frameWidthMm, style.frameDepthMm,
+                style.leafThicknessMm, style.sashWidthMm, style.glassThicknessMm
+            )
+            if (style.category == BimOpeningType.PASSAGE || style.leaves !in 1..2 ||
+                sizes.any { !it.isFinite() || it < 1.0 } ||
+                !style.sillMm.isFinite() || style.sillMm < 0.0 ||
+                !style.setbackMm.isFinite() || style.setbackMm < 0.0
+            ) error("OPENING_STYLE_INVALID", "Las medidas del tipo no son válidas.", id)
+            else if (style.category == BimOpeningType.WINDOW &&
+                2 * (style.frameWidthMm + style.leaves * style.sashWidthMm) >= style.widthMm
+            ) error("OPENING_STYLE_FRAME_TOO_WIDE", "Marcos y hojas no caben en el ancho de la ventana.", id)
+        }
+        for (opening in openings.values) {
+            val styleId = opening.styleId ?: continue
+            val style = document.openingStyleStore[styleId]
+            if (style == null) {
+                error("OPENING_STYLE_MISSING", "El hueco usa un tipo que no existe.", opening.id.value)
+            } else if (style.category != opening.type ||
+                kotlin.math.abs(opening.widthMm - style.holeWidthMm) > 1e-6 ||
+                kotlin.math.abs(opening.heightMm - style.holeHeightMm) > 1e-6
+            ) error("OPENING_STYLE_MISMATCH", "El hueco no coincide con las medidas de su tipo.", opening.id.value)
         }
 
         for (opening in openings.values.sortedBy { it.id.value }) {

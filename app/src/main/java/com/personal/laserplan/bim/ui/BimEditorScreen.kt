@@ -429,6 +429,11 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
+                    state.editingStyleId?.let(state.document::openingStyle)?.let { style ->
+                        BimOpeningStyleEditor(style, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
                     val edited = state.selectedWallId?.takeIf {
                         state.propertiesOpen && state.activeTool == BimEditorTool.SELECT
                     }?.let { state.document.wall(it) }
