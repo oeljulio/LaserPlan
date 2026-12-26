@@ -103,6 +103,7 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
             val wall = viewModel.state.document.walls().single()
+            viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(wall.id)
         }
         // Con el muro tocado solo quedan sus propiedades.
@@ -133,6 +134,7 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(2000.123456, 0.0))
             val wall = viewModel.state.document.walls().single()
+            viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(wall.id)
             viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456, "150.123456", "2500.123456")
         }
@@ -166,6 +168,22 @@ class BimEditorScreenTest {
             assertEquals(0, projects.editor.state.document.walls().size)
             projects.open("principal")
             assertEquals(1, projects.editor.state.document.walls().size)
+        }
+    }
+
+    @Test
+    fun chainedWallsSquareTheCornerNearNinetyDegrees() {
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            if (!viewModel.state.chainWalls) viewModel.toggleChainWalls()
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(4000.0, 0.0))
+            assertEquals(BimEditorTool.WALL, viewModel.state.activeTool)
+            viewModel.onCanvasTap(BimPoint2(4200.0, 3000.0))
+
+            val xs = viewModel.state.document.nodes().map { it.position.xMm }.sorted()
+            assertEquals(listOf(0.0, 4000.0, 4000.0), xs)
         }
     }
 
