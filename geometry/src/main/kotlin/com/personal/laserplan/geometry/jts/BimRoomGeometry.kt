@@ -155,6 +155,17 @@ object BimRoomGeometry {
         }
     }
 
+    /** Partes comunes de dos contornos simples, en sentido antihorario. */
+    fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
+        val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
+        return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }
+            .filter { !it.isEmpty && it.area >= 1.0 }
+            .map {
+                val points = ring(it.exteriorRing.coordinates)
+                if (signedArea(points) < 0.0) points.reversed() else points
+            }
+    }
+
     fun signedArea(ring: List<BimPoint2>): Double = ring.indices.sumOf {
         val a = ring[it]
         val b = ring[(it + 1) % ring.size]

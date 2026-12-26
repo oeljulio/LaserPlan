@@ -47,6 +47,31 @@ class BimBuildingTest {
     }
 
     @Test
+    fun aCornerColumnStaysFlushWithTheOuterFaces() {
+        var document = BimDocument.empty()
+        val id = document.levels().single().id
+        val nodes = square.indices.map { BimNode(BimNodeId("n$it"), id, square[it]) }
+        document = BimCommandProcessor.execute(document, BimCommand.Batch(
+            nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+                BimCommand.PutWall(BimWall(
+                    BimWallId("m$it"), nodes[it].id, nodes[(it + 1) % 4].id, id, 0.0, 200.0, 2600.0
+                ))
+            }
+        )).document
+        val column = BimColumn(
+            BimBuildingId("p"), "Pilar 1", id, BimPoint2(30.0, -40.0), false, 300.0, 300.0, 0.0, 2600.0,
+            BimMaterialId("hormigon-armado")
+        )
+        val shell = listOf(
+            BimPoint2(-100.0, -100.0), BimPoint2(4100.0, -100.0), BimPoint2(4100.0, 6100.0),
+            BimPoint2(-100.0, 6100.0)
+        )
+        val placed = BimColumnPlacement.align(document, column, listOf(shell), 100.0)
+        assertEquals(50.0, placed.location.xMm, 1e-6)
+        assertEquals(50.0, placed.location.yMm, 1e-6)
+    }
+
+    @Test
     fun elementsAreSavedAndUndoneAndALevelCopiesTheWalls() {
         var document = BimDocument.empty()
         val first = document.levels().single().id

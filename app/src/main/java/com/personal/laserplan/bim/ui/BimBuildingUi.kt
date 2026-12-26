@@ -87,6 +87,9 @@ private fun Numbers(
                 viewModel.updateElement(build(values.filterNotNull()))
             }
         }) { Text("Guardar") }
+        if (element !is BimRoof) {
+            TextButton(onClick = viewModel::startMovingElement) { Text("Mover") }
+        }
         TextButton(onClick = viewModel::deleteSelectedElement) {
             Text("Borrar", color = MaterialTheme.colorScheme.error)
         }

@@ -165,6 +165,14 @@ object BimBuildingGeometry {
         return result
     }
 
+    /** Escaleras que atraviesan o alcanzan una cubierta plana entre [bottom] y [top]. */
+    fun roofCuts(document: BimDocument, bottom: Double, top: Double): List<List<BimPoint2>> =
+        document.elements().filterIsInstance<BimStair>().filter { it.cutsSlab }.flatMap { stair ->
+            val from = document.level(stair.levelId)?.elevationMm ?: return@flatMap emptyList()
+            if (from < top - 1.0 && from + stair.riseMm >= bottom - 500.0) steps(stair).map { it.ring }
+            else emptyList()
+        }
+
     /** Huecos que recortan los forjados de [level]: los propios y los de escaleras que llegan. */
     fun slabCuts(document: BimDocument, level: BimLevel): List<List<BimPoint2>> =
         document.elements().flatMap { element ->

@@ -258,7 +258,7 @@ fun BimEditorScreen(
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
         var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
         val latestAligning = rememberUpdatedState(aligningArea)
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
                 Bim3DView(state, camera3d, { camera3d = it }) { id ->
                     val opening = state.document.openings().firstOrNull { it.id.value == id }
@@ -421,7 +421,8 @@ fun BimEditorScreen(
                     val ink = if (shape.id == state.selectedElementId) primaryColor else Color(0xFF344054)
                     shape.outlines.forEach { ring ->
                         val path = Path().apply { addModelRing(this, camera, ring, width, height) }
-                        if (shape.filled) drawPath(path, ink.copy(alpha = 0.55f))
+                        // Opaco: el pilar sustituye al muro donde coinciden.
+                        if (shape.filled) drawPath(path, ink)
                         drawPath(path, ink, style = Stroke(width = 2f))
                     }
                     shape.lines.forEach { (a, b) -> drawModelLine(camera, a, b, width, height, ink, 1.5f) }

@@ -24,6 +24,7 @@ import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
 import com.personal.laserplan.geometry.bim.BimBuildingElement
@@ -155,6 +156,8 @@ data class BimEditorUiState(
     val selectedSlabId: BimSlabId? = null,
     /** Pilar, cubierta, escalera o hueco seleccionado. */
     val selectedElementId: BimBuildingId? = null,
+    /** El siguiente toque lleva allí el elemento seleccionado. */
+    val movingElement: Boolean = false,
     /** Valores con los que nace cada elemento nuevo. */
     val building: BimBuildingDefaults = BimBuildingDefaults(),
     val roofTypeId: BimSlabTypeId? = null,
@@ -379,7 +382,7 @@ class BimEditorViewModel(
             distanceInputMm = "",
             openingPreview = null,
             selectedOpeningId = null,
-            selectedSpaceId = null, selectedSlabId = null, selectedElementId = null,
+            selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, movingElement = false,
             separatorStart = null,
             selectedSeparatorId = null,
             editingStyleId = null,
@@ -441,6 +444,12 @@ class BimEditorViewModel(
         if (state.activeTool == BimEditorTool.DIMENSION) {
             placeDimension(point, hitToleranceMm)
             return
+        }
+        if (state.activeTool == BimEditorTool.SELECT && state.movingElement) {
+            state.selectedElementId?.let(state.document::element)?.let {
+                moveElement(it, point, hitToleranceMm)
+                return
+            }
         }
         if (state.activeTool == BimEditorTool.SELECT) {
             val moving = selectedDimension()
@@ -1798,7 +1807,7 @@ class BimEditorViewModel(
         selectWall(null)
         val element = id?.let(state.document::element)
         state = state.copy(
-            selectedElementId = element?.id, selectedSlabId = null,
+            selectedElementId = element?.id, selectedSlabId = null, movingElement = false,
             message = if (element == null) "Sin selección." else element.name + " seleccionado."
         )
     }
@@ -1834,10 +1843,11 @@ class BimEditorViewModel(
         }
         try {
             // Cerca de una esquina o extremo de muro se coloca justo en él.
-            val at = state.document.nodes().filter { it.levelId == state.activeLevelId }.map { it.position }
-                .filter { it.distanceTo(point) <= toleranceMm }.minByOrNull { it.distanceTo(point) } ?: point
+            val at = nearestNode(point, toleranceMm)
             val element: BimBuildingElement = when (tool) {
-                BimEditorTool.COLUMN -> BimBuildingCommands.column(state.document, state.activeLevelId, at, state.building)
+                BimEditorTool.COLUMN -> aligned(
+                    BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
+                )
                 BimEditorTool.STAIR -> BimBuildingCommands.stair(state.document, state.activeLevelId, at, state.building)
                 BimEditorTool.HOLE -> BimBuildingCommands.hole(state.document, state.activeLevelId, at, state.building)
                 else -> {
@@ -1850,10 +1860,19 @@ class BimEditorViewModel(
                     ).also { checkRoof(it) }
                 }
             }
-            runWallCommand(BimBuildingCommands.put(state.document, element), "«" + element.name + "» creado.")
+            val note = if (element is BimStair) stairNote(element) else ""
+            runWallCommand(BimBuildingCommands.put(state.document, element), "«" + element.name + "» creado." + note)
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo crear el elemento.")
         }
+    }
+
+    private fun stairNote(stair: BimStair): String {
+        val level = state.document.level(stair.levelId) ?: return ""
+        val arrival = level.elevationMm + stair.riseMm
+        val above = state.document.levels().any { it.elevationMm > level.elevationMm + 1.0 }
+        return " Sube de " + level.elevationMm.toInt() + " a " + arrival.toInt() + " mm" +
+            if (above) "." else "; no hay planta encima, llega a la azotea."
     }
 
     /** Falla con un mensaje claro si la forma no sirve para esa planta. */
@@ -1892,6 +1911,30 @@ class BimEditorViewModel(
         )
         savePreferences()
     }
+
+    fun startMovingElement() {
+        state = state.copy(movingElement = true, message = "Toca el nuevo sitio en la planta.")
+    }
+
+    /** Lleva el elemento seleccionado a [point], con el mismo ajuste que al colocarlo. */
+    private fun moveElement(element: BimBuildingElement, point: BimPoint2, toleranceMm: Double) {
+        val at = nearestNode(point, toleranceMm)
+        val moved = when (element) {
+            is BimColumn -> aligned(element.copy(location = point), toleranceMm)
+            is BimStair -> element.copy(location = at)
+            is BimSlabHole -> element.copy(location = at)
+            is BimRoof -> return
+        }
+        runWallCommand(BimCommand.PutElement(moved), "«" + element.name + "» movido.")
+        state = state.copy(movingElement = false)
+    }
+
+    private fun nearestNode(point: BimPoint2, toleranceMm: Double): BimPoint2 =
+        state.document.nodes().filter { it.levelId == state.activeLevelId }.map { it.position }
+            .filter { it.distanceTo(point) <= toleranceMm }.minByOrNull { it.distanceTo(point) } ?: point
+
+    private fun aligned(column: BimColumn, toleranceMm: Double): BimColumn =
+        BimColumnPlacement.align(state.document, column, slabShells(), toleranceMm)
 
     fun deleteSelectedElement() {
         val id = state.selectedElementId ?: return
