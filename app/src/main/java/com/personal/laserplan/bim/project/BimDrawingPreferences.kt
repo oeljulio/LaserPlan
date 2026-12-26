@@ -32,7 +32,10 @@ data class BimDrawingSettings(
     /** Línea por la que miden las cotas al tocar. */
     val dimensionReference: String? = null,
     /** Ajustes de la herramienta Cota. */
-    val cota: String? = null
+    val cota: String? = null,
+    /** Vistas de impresión del proyecto y la elegida. */
+    val printViews: String? = null,
+    val printView: Int? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -63,7 +66,9 @@ class BimDrawingPreferences(private val file: Path) {
             chainWalls = values.getProperty("chain")?.toBoolean(),
             cornerSnap = values.getProperty("corner")?.toBoolean(),
             dimensionReference = values.getProperty("dimensionReference"),
-            cota = values.getProperty("cota")
+            cota = values.getProperty("cota"),
+            printViews = projectId?.let { values.getProperty("views.$it") },
+            printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull()
         )
     }
 
@@ -95,6 +100,8 @@ class BimDrawingPreferences(private val file: Path) {
             settings.openingStyles?.let { values.setProperty("styles.$projectId", it) }
             settings.cutHeightMm?.let { values.setProperty("cut.$projectId", it.toString()) }
             settings.plan?.let { values.setProperty("plan.$projectId", it) }
+            settings.printViews?.let { values.setProperty("views.$projectId", it) }
+            settings.printView?.let { values.setProperty("view.$projectId", it.toString()) }
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }

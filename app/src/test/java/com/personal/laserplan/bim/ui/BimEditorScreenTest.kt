@@ -230,6 +230,15 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun aPrintViewCanBeAddedFromThePlan() {
+        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Plano").performClick()
+        composeRule.onNodeWithText("+ Vista").performClick()
+        composeRule.onNodeWithTag("print-view-name").assertTextContains("Vista 1")
+        composeRule.onNodeWithText("Cotas").assertIsDisplayed()
+    }
+
+    @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Más opciones").performClick()

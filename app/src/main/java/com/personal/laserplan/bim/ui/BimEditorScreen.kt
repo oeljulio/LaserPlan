@@ -102,7 +102,9 @@ fun BimEditorRoute(
 ) {
     var planOpen by rememberSaveable { mutableStateOf(false) }
     if (planOpen) {
-        BimPlanScreen(viewModel.state, projectName, viewModel::setPlanSettings) { planOpen = false }
+        BimPlanScreen(
+            viewModel.state, projectName, viewModel::setPlanSettings, viewModel::setPrintViews
+        ) { planOpen = false }
     } else {
         BimEditorScreen(viewModel, projectBar) { planOpen = true }
     }

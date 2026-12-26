@@ -1,0 +1,97 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import java.net.URLDecoder
+import java.net.URLEncoder
+
+/** Familias que una vista de impresión puede ocultar enteras. */
+enum class BimPrintCategory { WALLS, OPENINGS, ROOMS, DIMENSIONS }
+
+/** Rectángulo del modelo que se imprime. */
+data class BimPrintZone(val minXmm: Double, val minYmm: Double, val maxXmm: Double, val maxYmm: Double) {
+    init {
+        require(maxXmm > minXmm && maxYmm > minYmm) { "La zona no tiene superficie." }
+    }
+}
+
+/** Qué se imprime, con nombre propio. No cambia el modelo. */
+data class BimPrintView(
+    val name: String,
+    val settings: BimPlanSettings = BimPlanSettings(),
+    val hiddenCategories: Set<BimPrintCategory> = emptySet(),
+    val zone: BimPrintZone? = null,
+    /** Identificadores de muros, huecos, recintos o cotas ocultos. */
+    val hiddenIds: Set<String> = emptySet()
+) {
+    companion object {
+        /** Cota, hueco, muro o recinto que hay en [point], para ocultarlo al imprimir. */
+        fun elementAt(
+            document: BimDocument, levelId: BimLevelId, point: BimPoint2, toleranceMm: Double,
+            projection: BimPlanProjection
+        ): String? {
+            fun distance(a: BimPoint2, b: BimPoint2): Double {
+                val dx = b.xMm - a.xMm
+                val dy = b.yMm - a.yMm
+                val length = dx * dx + dy * dy
+                val t = if (length <= 0.0) 0.0
+                else (((point.xMm - a.xMm) * dx + (point.yMm - a.yMm) * dy) / length).coerceIn(0.0, 1.0)
+                return point.distanceTo(BimPoint2(a.xMm + dx * t, a.yMm + dy * t))
+            }
+            document.draftingItems().filterIsInstance<BimDimensionLine>().filter { it.levelId == levelId }
+                .map { it to BimDimensions.layout(document, it) }
+                .filter { distance(it.second.lineFrom, it.second.lineTo) <= toleranceMm }
+                .minByOrNull { distance(it.second.lineFrom, it.second.lineTo) }
+                ?.let { return it.first.id.value }
+            val walls = document.walls().filter { it.levelId == levelId }.mapNotNull { wall ->
+                val a = document.node(wall.startNodeId)?.position ?: return@mapNotNull null
+                val b = document.node(wall.endNodeId)?.position ?: return@mapNotNull null
+                Triple(wall, a, b)
+            }
+            val hit = walls.filter { distance(it.second, it.third) <= it.first.thicknessMm / 2.0 + toleranceMm }
+                .minByOrNull { distance(it.second, it.third) }
+            if (hit != null) {
+                val (wall, a, b) = hit
+                val length = a.distanceTo(b)
+                val along = ((point.xMm - a.xMm) * (b.xMm - a.xMm) + (point.yMm - a.yMm) * (b.yMm - a.yMm)) / length
+                return document.openings().firstOrNull {
+                    it.hostWallId == wall.id && along >= it.offsetFromStartMm &&
+                        along <= it.offsetFromStartMm + it.widthMm
+                }?.id?.value ?: wall.id.value
+            }
+            val faces = BimRoomGeometry.faces(projection.wallRegions)
+            val face = BimRoomGeometry.faceAt(faces, point) ?: return null
+            return document.spaces().firstOrNull { space ->
+                space.levelId == levelId && space.location?.let { BimRoomGeometry.faceAt(faces, it) } == face
+            }?.id?.value
+        }
+
+        /** Texto de una sola línea para guardar la lista con las preferencias. */
+        fun encode(views: List<BimPrintView>): String = views.joinToString(";") { view ->
+            listOf(
+                URLEncoder.encode(view.name, "UTF-8"),
+                view.settings.paper.name,
+                view.settings.scale.toString(),
+                view.settings.hatched.toString(),
+                view.hiddenCategories.joinToString(",") { it.name },
+                view.zone?.run { "$minXmm,$minYmm,$maxXmm,$maxYmm" }.orEmpty(),
+                view.hiddenIds.joinToString(",") { URLEncoder.encode(it, "UTF-8") }
+            ).joinToString("|")
+        }
+
+        /** Las entradas que no se entienden se descartan. */
+        fun decode(text: String?): List<BimPrintView> = text.orEmpty().split(';').mapNotNull { entry ->
+            val parts = entry.split('|')
+            if (parts.size != 7) return@mapNotNull null
+            runCatching {
+                val zone = parts[5].takeIf { it.isNotEmpty() }?.split(',')?.map(String::toDouble)
+                BimPrintView(
+                    URLDecoder.decode(parts[0], "UTF-8"),
+                    BimPlanSettings(BimPaper.valueOf(parts[1]), parts[2].toInt(), parts[3].toBoolean()),
+                    parts[4].split(',').filter { it.isNotEmpty() }.map(BimPrintCategory::valueOf).toSet(),
+                    zone?.let { BimPrintZone(it[0], it[1], it[2], it[3]) },
+                    parts[6].split(',').filter { it.isNotEmpty() }.map { URLDecoder.decode(it, "UTF-8") }.toSet()
+                )
+            }.getOrNull()
+        }
+    }
+}

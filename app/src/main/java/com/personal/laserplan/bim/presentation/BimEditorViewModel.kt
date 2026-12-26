@@ -10,6 +10,7 @@ import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPlanSettings
+import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimRoomCommands
 import com.personal.laserplan.geometry.bim.BimSpaceId
 import com.personal.laserplan.geometry.bim.BimSpace
@@ -151,6 +152,9 @@ data class BimEditorUiState(
     val cutHeightMm: Double = BimCutPlane.DEFAULT_HEIGHT_MM,
     /** Papel, escala y trama de la vista de plano. */
     val planSettings: BimPlanSettings = BimPlanSettings(),
+    /** Vistas de impresión guardadas y la elegida; -1 es la planta entera. */
+    val printViews: List<BimPrintView> = emptyList(),
+    val printViewIndex: Int = -1,
     /** Clase de hueco que se está colocando. */
     val openingType: BimOpeningType = BimOpeningType.DOOR,
     val openingSizes: Map<BimOpeningType, BimOpeningSize> = DEFAULT_OPENING_SIZES,
@@ -285,6 +289,8 @@ class BimEditorViewModel(
                 climateZone = saved.climateZone,
                 cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
                 planSettings = decodePlan(saved.plan),
+                printViews = BimPrintView.decode(saved.printViews),
+                printViewIndex = saved.printView ?: -1,
                 chainWalls = saved.chainWalls ?: true,
                 cotaReference = saved.cota?.split(':')?.getOrNull(0)?.let { name ->
                     BimDimensionReference.values().firstOrNull { it.name == name }
@@ -1021,6 +1027,12 @@ class BimEditorViewModel(
         savePreferences()
     }
 
+    /** Guarda las vistas de impresión y cuál está elegida. */
+    fun setPrintViews(views: List<BimPrintView>, index: Int) {
+        state = state.copy(printViews = views, printViewIndex = index.coerceIn(-1, views.size - 1))
+        savePreferences()
+    }
+
     private fun decodePlan(text: String?): BimPlanSettings {
         val parts = text?.split(':').orEmpty()
         val defaults = BimPlanSettings()
@@ -1079,7 +1091,9 @@ class BimEditorViewModel(
                 state.dimensionReference.name,
                 state.run {
                     "${cotaReference?.name ?: "POINTS"}:$cotaWholeWall:$cotaCenters:${cotaOrientation.name}"
-                }
+                },
+                BimPrintView.encode(state.printViews),
+                state.printViewIndex
             ),
             state.document.id.value
         )
