@@ -21,6 +21,10 @@
     APK ID `17915617299`. Es la APK vigente.
   - Sin hacer: editor de estilos, cotas exteriores automáticas, cotas a cara del
     núcleo.
+- **Vista 3D (BIM-4), en `bim/vista-3d`, sin integrar.** Geometría derivada
+  (`BimScene`), cámara orbital y selección en `:geometry`, sin pantalla todavía.
+  CI #420 `51964969335` SUCCESS sobre `9b8d5bb`. Pendiente aprobar la dependencia
+  Filament (D8) para dibujarla.
 - **Etapa 5, entrega 5: anotaciones (integrada en `main`,
   aceptada en dispositivo el 2026-12-26).** Textos (Anotar → Texto), etiquetas P1/V1 con
   cuadro de carpinterías, cajetín y norte. CI #418 `51961064472` SUCCESS sobre
