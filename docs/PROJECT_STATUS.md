@@ -4900,3 +4900,4 @@ ambos criterios.
 - Elemento `BimSlab`: punto interior, espesor y cota superior; el contorno es la cara exterior de los muros y los sigue. Formato v13 solo si hay forjados.
 - Herramienta «Forjado», dibujo y selección en 3D, propiedades y borrado.
 - Sin tipos ni capas, sin huecos de escalera, sin dibujo en planta.
+- **Aceptado en dispositivo por el usuario (2026-12-26):** forjados, entrega 1. Unida a `main`.
