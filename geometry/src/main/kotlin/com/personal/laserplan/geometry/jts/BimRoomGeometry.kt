@@ -117,6 +117,55 @@ object BimRoomGeometry {
         }
     }
 
+    /** Contorno separado [distanceMm] hacia fuera, con esquinas vivas. */
+    fun expanded(ring: List<BimPoint2>, distanceMm: Double): List<BimPoint2> {
+        if (distanceMm <= 0.0) return ring
+        val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
+        val grown = BufferOp.bufferOp(polygon(ring, emptyList()), distanceMm, parameters) as Polygon
+        val points = ring(grown.exteriorRing.coordinates)
+        return if (signedArea(points) < 0.0) points.reversed() else points
+    }
+
+    /**
+     * [ring] menos [cuts]: cada pieza es su contorno antihorario seguido de sus
+     * huecos en sentido horario.
+     */
+    fun minus(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
+        if (cuts.isEmpty()) return listOf(listOf(ring))
+        val removed = UnaryUnionOp.union(cuts.map { polygon(it, emptyList()) })
+        val rest = polygon(ring, emptyList()).difference(removed)
+        fun oriented(coordinates: Array<Coordinate>, counter: Boolean): List<BimPoint2> {
+            val points = ring(coordinates)
+            return if ((signedArea(points) > 0.0) == counter) points else points.reversed()
+        }
+        return (0 until rest.numGeometries).mapNotNull { rest.getGeometryN(it) as? Polygon }
+            .filter { !it.isEmpty }
+            .map { piece ->
+                listOf(oriented(piece.exteriorRing.coordinates, true)) +
+                    (0 until piece.numInteriorRing).map { oriented(piece.getInteriorRingN(it).coordinates, false) }
+            }
+    }
+
+    /** Triángulos antihorarios de un contorno con huecos. */
+    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
+        val result = PolygonTriangulator.triangulate(polygon(ring, holes))
+        return (0 until result.numGeometries).map { index ->
+            val points = ring((result.getGeometryN(index) as Polygon).exteriorRing.coordinates)
+            if (signedArea(points) < 0.0) points.reversed() else points
+        }
+    }
+
+    /** Partes comunes de dos contornos simples, en sentido antihorario. */
+    fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
+        val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
+        return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }
+            .filter { !it.isEmpty && it.area >= 1.0 }
+            .map {
+                val points = ring(it.exteriorRing.coordinates)
+                if (signedArea(points) < 0.0) points.reversed() else points
+            }
+    }
+
     fun signedArea(ring: List<BimPoint2>): Double = ring.indices.sumOf {
         val a = ring[it]
         val b = ring[(it + 1) % ring.size]

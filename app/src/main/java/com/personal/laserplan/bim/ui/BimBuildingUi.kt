@@ -1,0 +1,194 @@
+package com.personal.laserplan.bim.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.geometry.bim.BimBuildingElement
+import com.personal.laserplan.geometry.bim.BimBuildingGeometry
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimMaterialId
+import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimRoofForm
+import com.personal.laserplan.geometry.bim.BimSlabCatalog
+import com.personal.laserplan.geometry.bim.BimSlabHole
+import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.geometry.bim.BimStairShape
+
+/** Campo numérico con su valor de partida. */
+private class Field(val label: String, val start: Double)
+
+@Composable
+private fun Choice(current: String, options: List<Pair<String, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+            Text(current + "  ▾")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { (label, action) ->
+                DropdownMenuItem(text = { Text(label) }, onClick = { open = false; action() })
+            }
+        }
+    }
+}
+
+/** Fila de números y botón Guardar; [build] recibe los valores en el mismo orden. */
+@Composable
+private fun Numbers(
+    element: BimBuildingElement, fields: List<Field>, viewModel: BimEditorViewModel,
+    build: (List<Double>) -> BimBuildingElement
+) {
+    var texts by remember(element) { mutableStateOf(fields.map { millimeters(it.start) }) }
+    val focus = LocalFocusManager.current
+    fields.indices.chunked(2).forEach { pair ->
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            pair.forEach { index ->
+                OutlinedTextField(
+                    value = texts.getOrElse(index) { "" },
+                    onValueChange = { new -> texts = texts.toMutableList().also { it[index] = new } },
+                    label = { Text(fields[index].label) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = {
+            val values = texts.map { it.trim().replace(',', '.').toDoubleOrNull() }
+            if (values.any { it == null || !it.isFinite() }) {
+                viewModel.showMessage("Revisa los números.")
+            } else {
+                focus.clearFocus()
+                viewModel.updateElement(build(values.filterNotNull()))
+            }
+        }) { Text("Guardar") }
+        if (element !is BimRoof) {
+            TextButton(onClick = viewModel::startMovingElement) { Text("Mover") }
+        }
+        TextButton(onClick = viewModel::deleteSelectedElement) {
+            Text("Borrar", color = MaterialTheme.colorScheme.error)
+        }
+        TextButton(onClick = { viewModel.selectElement(null) }) { Text("Cerrar") }
+    }
+}
+
+/** Propiedades del pilar, cubierta, escalera o hueco seleccionado. */
+@Composable
+internal fun BimElementProperties(document: BimDocument, element: BimBuildingElement, viewModel: BimEditorViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(element.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp))
+        when (element) {
+            is BimColumn -> {
+                Choice(if (element.circular) "Circular" else "Rectangular", listOf(
+                    "Rectangular" to { viewModel.updateElement(element.copy(circular = false)) },
+                    "Circular" to { viewModel.updateElement(element.copy(circular = true)) }
+                ))
+                val materials = listOf("hormigon-armado", "acero").map(::BimMaterialId)
+                fun name(id: BimMaterialId) = (document.material(id) ?: BimSlabCatalog.material(id))?.name ?: id.value
+                Choice(name(element.materialId), materials.map { id ->
+                    name(id) to { viewModel.updateElement(element.copy(materialId = id)) }
+                })
+                if (document.levels().size > 1) {
+                    Choice(if (element.fixedHeight) "Altura fija" else "Llega a la planta superior", listOf(
+                        "Llega a la planta superior" to {
+                            viewModel.updateElement(element.copy(fixedHeight = false))
+                        },
+                        "Altura fija" to { viewModel.updateElement(element.copy(fixedHeight = true)) }
+                    ))
+                }
+                if (element.circular) {
+                    Numbers(element, listOf(
+                        Field("Diámetro mm", element.widthMm), Field("Altura mm", element.heightMm)
+                    ), viewModel) {
+                        element.copy(
+                            widthMm = it[0], heightMm = it[1],
+                            fixedHeight = element.fixedHeight || it[1] != element.heightMm
+                        )
+                    }
+                } else {
+                    Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
+                        Field("Altura mm", element.heightMm), Field("Giro °", element.rotationDeg)
+                    ), viewModel) {
+                        element.copy(
+                            widthMm = it[0], depthMm = it[1], heightMm = it[2], rotationDeg = it[3],
+                            fixedHeight = element.fixedHeight || it[2] != element.heightMm
+                        )
+                    }
+                }
+            }
+            is BimRoof -> {
+                Choice(element.form.label, BimRoofForm.values().map { form ->
+                    form.label to { viewModel.updateElement(element.copy(form = form)) }
+                })
+                BimSlabTypeSelector(document, element.typeId, viewModel, viewModel::assignRoofType, roof = true)
+                element.typeId?.let { id ->
+                    TextButton(onClick = { viewModel.editSlabType(id) }) { Text("Editar capas del tipo") }
+                }
+                Numbers(element, listOf(
+                    Field("Pendiente %", element.slopePercent), Field("Orientación °", element.directionDeg),
+                    Field("Alero mm", element.overhangMm), Field("Apoyo mm", element.baseOffsetMm)
+                ), viewModel) {
+                    element.copy(
+                        slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3]
+                    )
+                }
+            }
+            is BimStair -> {
+                Choice(element.shape.label, BimStairShape.values().map { shape ->
+                    shape.label to { viewModel.updateElement(element.copy(shape = shape)) }
+                })
+                if (element.shape != BimStairShape.STRAIGHT) {
+                    Choice(if (element.turnsLeft) "Gira a la izquierda" else "Gira a la derecha", listOf(
+                        "Gira a la izquierda" to { viewModel.updateElement(element.copy(turnsLeft = true)) },
+                        "Gira a la derecha" to { viewModel.updateElement(element.copy(turnsLeft = false)) }
+                    ))
+                }
+                Choice(if (element.cutsSlab) "Abre hueco arriba" else "Sin hueco arriba", listOf(
+                    "Abre hueco arriba" to { viewModel.updateElement(element.copy(cutsSlab = true)) },
+                    "Sin hueco arriba" to { viewModel.updateElement(element.copy(cutsSlab = false)) }
+                ))
+                Text(BimBuildingGeometry.stairNotes(element), style = MaterialTheme.typography.bodySmall)
+                Numbers(element, listOf(
+                    Field("Ancho mm", element.widthMm), Field("Huella mm", element.treadMm),
+                    Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
+                    Field("Giro °", element.directionDeg)
+                ), viewModel) {
+                    element.copy(
+                        widthMm = it[0], treadMm = it[1], riserCount = it[2].toInt(), riseMm = it[3],
+                        directionDeg = it[4]
+                    )
+                }
+            }
+            is BimSlabHole -> Numbers(element, listOf(
+                Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
+                Field("Giro °", element.rotationDeg)
+            ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], rotationDeg = it[2]) }
+        }
+    }
+}

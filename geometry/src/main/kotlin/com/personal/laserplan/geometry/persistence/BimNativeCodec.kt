@@ -30,6 +30,14 @@ import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimSillHeight
 import com.personal.laserplan.geometry.bim.BimSlab
 import com.personal.laserplan.geometry.bim.BimSlabId
+import com.personal.laserplan.geometry.bim.BimSlabHole
+import com.personal.laserplan.geometry.bim.BimStairShape
+import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.geometry.bim.BimRoofForm
+import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimBuildingId
+import com.personal.laserplan.geometry.bim.BimBuildingElement
 import com.personal.laserplan.geometry.bim.BimSlabType
 import com.personal.laserplan.geometry.bim.BimSlabTypeId
 import com.personal.laserplan.geometry.bim.BimSlabUse
@@ -99,9 +107,19 @@ object BimNativeCodec {
     /** Tipos de forjado con capas. */
     const val SLAB_TYPES_SCHEMA_VERSION = 14
 
+    /** Pilares, cubiertas, escaleras y huecos de forjado. */
+    const val BUILDING_SCHEMA_VERSION = 15
+
+    /** Muros y pilares de altura fija, que no siguen a la planta superior. */
+    const val FIXED_HEIGHT_SCHEMA_VERSION = 16
+
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val slabTyped = document.slabTypes().isNotEmpty()
+        val fixed = document.walls().filter { it.fixedHeight }.map { it.id.value } +
+            document.elements().filter { it is BimColumn && it.fixedHeight }.map { it.id.value }
+        val building = fixed.isNotEmpty() || document.elements().isNotEmpty() ||
+            document.slabTypes().any { it.use == BimSlabUse.ROOF }
+        val slabTyped = building || document.slabTypes().isNotEmpty()
         val slabbed = slabTyped || document.slabs().isNotEmpty()
         val dimensioned = slabbed || document.draftingItems().any { it is BimDimensionLine }
         val separators = dimensioned || document.draftingItems().any { it is BimRoomSeparator }
@@ -266,6 +284,8 @@ object BimNativeCodec {
                 "thicknessMm" to it.thicknessMm, "topOffsetMm" to it.topOffsetMm
             ).apply { if (slabTyped) put("typeId", it.typeId?.value) }
         }
+        if (building) payload["elements"] = document.elements().map(::encodeElement)
+        if (fixed.isNotEmpty()) payload["fixedHeights"] = fixed.sorted()
         if (slabTyped) payload["slabTypes"] = document.slabTypes().map {
             linkedMapOf<String, Any?>(
                 "id" to it.id.value, "name" to it.name, "use" to it.use.name,
@@ -327,7 +347,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -373,7 +393,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..SLAB_TYPES_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..FIXED_HEIGHT_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -395,6 +415,8 @@ object BimNativeCodec {
                 (if (version >= STYLES_SCHEMA_VERSION) setOf("openingStyles") else emptySet()) +
                 (if (version >= SLABS_SCHEMA_VERSION) setOf("slabs") else emptySet()) +
                 (if (version >= SLAB_TYPES_SCHEMA_VERSION) setOf("slabTypes") else emptySet()) +
+                (if (version >= BUILDING_SCHEMA_VERSION) setOf("elements") else emptySet()) +
+                (if (version >= FIXED_HEIGHT_SCHEMA_VERSION) setOf("fixedHeights") else emptySet()) +
                 if (version >= LAYERS_SCHEMA_VERSION) setOf("materials") else emptySet()
             exactKeys(payload, expectedPayloadKeys, "payload")
             val id = BimDocumentId(string(payload, "documentId", "payload"))
@@ -749,8 +771,18 @@ object BimNativeCodec {
                     )
                 }
             } else emptyList()
-            return BimDocument.restore(id, name, revision, levels, nodes, walls, openings,
-                spaces, documentation, drafting, provenance, wallTypes, materials, openingStyles, slabs, slabTypes)
+            val elements = if (version >= BUILDING_SCHEMA_VERSION) {
+                array(payload, "elements", "payload").mapIndexed { index, raw ->
+                    decodeElement(raw, "payload.elements[" + index + "]")
+                }
+            } else emptyList()
+            val fixed = if (version >= FIXED_HEIGHT_SCHEMA_VERSION) {
+                array(payload, "fixedHeights", "payload").map { it.toString() }.toSet()
+            } else emptySet()
+            return BimDocument.restore(id, name, revision, levels, nodes, walls.map { if (it.id.value in fixed) it.copy(fixedHeight = true) else it }, openings,
+                spaces, documentation, drafting, provenance, wallTypes, materials, openingStyles, slabs, slabTypes, elements.map {
+                if (it is BimColumn && it.id.value in fixed) it.copy(fixedHeight = true) else it
+            })
         } catch (error: BimNativeFormatException) {
             throw error
         } catch (error: BimModelException) {
@@ -832,4 +864,82 @@ object BimNativeCodec {
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+    private fun encodeElement(element: BimBuildingElement): LinkedHashMap<String, Any?> {
+        val map = linkedMapOf<String, Any?>(
+            "kind" to when (element) {
+                is BimColumn -> "column"
+                is BimRoof -> "roof"
+                is BimStair -> "stair"
+                is BimSlabHole -> "hole"
+            },
+            "id" to element.id.value, "name" to element.name, "levelId" to element.levelId.value,
+            "xMm" to element.location.xMm, "yMm" to element.location.yMm
+        )
+        when (element) {
+            is BimColumn -> map.putAll(linkedMapOf<String, Any?>(
+                "circular" to element.circular, "widthMm" to element.widthMm, "depthMm" to element.depthMm,
+                "rotationDeg" to element.rotationDeg, "heightMm" to element.heightMm,
+                "materialId" to element.materialId.value
+            ))
+            is BimRoof -> map.putAll(linkedMapOf<String, Any?>(
+                "form" to element.form.name, "slopePercent" to element.slopePercent,
+                "directionDeg" to element.directionDeg, "overhangMm" to element.overhangMm,
+                "baseOffsetMm" to element.baseOffsetMm, "thicknessMm" to element.thicknessMm,
+                "typeId" to element.typeId?.value
+            ))
+            is BimStair -> map.putAll(linkedMapOf<String, Any?>(
+                "shape" to element.shape.name, "directionDeg" to element.directionDeg,
+                "widthMm" to element.widthMm, "riseMm" to element.riseMm,
+                "riserCount" to element.riserCount.toDouble(), "treadMm" to element.treadMm,
+                "turnsLeft" to element.turnsLeft, "cutsSlab" to element.cutsSlab
+            ))
+            is BimSlabHole -> map.putAll(linkedMapOf<String, Any?>(
+                "widthMm" to element.widthMm, "depthMm" to element.depthMm, "rotationDeg" to element.rotationDeg
+            ))
+        }
+        return map
+    }
+
+    private fun decodeElement(raw: Any?, path: String): BimBuildingElement {
+        val item = objectValue(raw, path)
+        val kind = string(item, "kind", path)
+        val own = when (kind) {
+            "column" -> setOf("circular", "widthMm", "depthMm", "rotationDeg", "heightMm", "materialId")
+            "roof" -> setOf(
+                "form", "slopePercent", "directionDeg", "overhangMm", "baseOffsetMm", "thicknessMm", "typeId"
+            )
+            "stair" -> setOf(
+                "shape", "directionDeg", "widthMm", "riseMm", "riserCount", "treadMm", "turnsLeft", "cutsSlab"
+            )
+            "hole" -> setOf("widthMm", "depthMm", "rotationDeg")
+            else -> throw BimModelException("Elemento desconocido en " + path + ".")
+        }
+        exactKeys(item, own + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
+        val id = BimBuildingId(string(item, "id", path))
+        val name = string(item, "name", path)
+        val level = BimLevelId(string(item, "levelId", path))
+        val at = BimPoint2(number(item, "xMm", path), number(item, "yMm", path))
+        fun value(key: String) = number(item, key, path)
+        fun flag(key: String) = item[key] as? Boolean
+            ?: throw BimModelException("Valor no válido en " + path + "." + key + ".")
+        return when (kind) {
+            "column" -> BimColumn(
+                id, name, level, at, flag("circular"), value("widthMm"), value("depthMm"), value("rotationDeg"),
+                value("heightMm"), BimMaterialId(string(item, "materialId", path))
+            )
+            "roof" -> BimRoof(
+                id, name, level, at, enumValue(string(item, "form", path), BimRoofForm.values(), path + ".form"),
+                value("slopePercent"), value("directionDeg"), value("overhangMm"), value("baseOffsetMm"),
+                value("thicknessMm"), nullableString(item["typeId"], path + ".typeId")?.let(::BimSlabTypeId)
+            )
+            "stair" -> BimStair(
+                id, name, level, at,
+                enumValue(string(item, "shape", path), BimStairShape.values(), path + ".shape"),
+                value("directionDeg"), value("widthMm"), value("riseMm"), value("riserCount").toInt(),
+                value("treadMm"), flag("turnsLeft"), flag("cutsSlab")
+            )
+            else -> BimSlabHole(id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"))
+        }
+    }
 }

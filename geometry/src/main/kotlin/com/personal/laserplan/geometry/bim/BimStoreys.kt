@@ -1,0 +1,83 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+
+/**
+ * Relación entre plantas. La cota de una planta es la cara superior de su
+ * forjado, que crece hacia abajo. Un muro o pilar sin altura fija llega hasta
+ * la planta superior cuando queda debajo de ella; si no, conserva su altura.
+ */
+object BimStoreys {
+    /** Pilar con su base y remate absolutos. */
+    data class ColumnSpan(val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double)
+
+    fun next(document: BimDocument, level: BimLevel): BimLevel? =
+        document.levels().filter { it.elevationMm > level.elevationMm + 1.0 }.minByOrNull { it.elevationMm }
+
+    /** Contornos exteriores del edificio en una planta. */
+    fun shells(document: BimDocument, levelId: BimLevelId): List<List<BimPoint2>> =
+        BimRoomGeometry.shells(
+            Bim3WallKernel.planProfiles(document, levelId).map {
+                BimPlanRegion(it.planarGroup!!.outline(it.wallId), emptyList(), listOf(it.wallId), 0.0)
+            }
+        )
+
+    /** Contornos de la planta que hay encima de [level]; vacío si no hay. */
+    fun shellsAbove(document: BimDocument, level: BimLevel): List<List<BimPoint2>> =
+        next(document, level)?.let { shells(document, it.id) }.orEmpty()
+
+    /**
+     * Cara inferior de lo que cubre [point] desde la planta superior: su forjado
+     * o, si no lo tiene, su cota. Nulo si encima no hay edificio.
+     */
+    private fun above(
+        document: BimDocument, level: BimLevel, point: BimPoint2, upper: List<List<BimPoint2>>
+    ): Pair<BimLevel, BimSlab?>? {
+        val next = next(document, level) ?: return null
+        val ring = BimRoomGeometry.shellAt(upper, point) ?: return null
+        return next to BimSlabCommands.slabIn(document, next.id, ring)
+    }
+
+    /** Remate absoluto de un muro; queda bajo el forjado superior. */
+    fun wallTop(document: BimDocument, wall: BimWall, upper: List<List<BimPoint2>>): Double {
+        val level = document.level(wall.levelId) ?: return wall.baseOffsetMm + wall.heightMm
+        val base = level.elevationMm + wall.baseOffsetMm
+        val nominal = base + wall.heightMm
+        if (wall.fixedHeight) return nominal
+        val a = document.node(wall.startNodeId)?.position ?: return nominal
+        val b = document.node(wall.endNodeId)?.position ?: return nominal
+        val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+        val (next, slab) = above(document, level, middle, upper) ?: return nominal
+        val top = next.elevationMm + (slab?.let { it.topOffsetMm - it.thicknessMm } ?: 0.0)
+        return if (top > base + 1.0) top else nominal
+    }
+
+    /** Remate absoluto de un pilar; llega a la cota superior y atraviesa su forjado. */
+    fun columnTop(document: BimDocument, column: BimColumn, upper: List<List<BimPoint2>>): Double {
+        val level = document.level(column.levelId) ?: return column.heightMm
+        val nominal = level.elevationMm + column.heightMm
+        if (column.fixedHeight) return nominal
+        val (next, _) = above(document, level, column.location, upper) ?: return nominal
+        return next.elevationMm
+    }
+
+    fun columns(document: BimDocument): List<ColumnSpan> {
+        val cache = HashMap<BimLevelId, List<List<BimPoint2>>>()
+        return document.elements().filterIsInstance<BimColumn>().mapNotNull { column ->
+            val level = document.level(column.levelId) ?: return@mapNotNull null
+            val upper = cache.getOrPut(level.id) { shellsAbove(document, level) }
+            ColumnSpan(
+                column, BimBuildingGeometry.footprint(column), level.elevationMm,
+                columnTop(document, column, upper)
+            )
+        }
+    }
+
+    /** Pilares que se ven en una planta: los suyos y los que suben desde abajo. */
+    fun columnsOn(document: BimDocument, levelId: BimLevelId): List<ColumnSpan> {
+        val level = document.level(levelId) ?: return emptyList()
+        return columns(document).filter {
+            it.column.levelId == levelId || (it.base < level.elevationMm && it.top > level.elevationMm + 100.0)
+        }
+    }
+}

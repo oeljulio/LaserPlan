@@ -166,6 +166,13 @@ object BimPlanSheetBuilder {
                 .sortedBy { it.id.value }
                 .forEach { drawOpening(drawing, document, it, cutHeightMm, settings.scale) }
         }
+        BimPlanShapes.of(document, level).filter { it.id.value !in hidden && shows(BimPrintCategory.WALLS) }
+            .forEach { shape ->
+                shape.outlines.forEach {
+                    drawing.path(listOf(it), true, fill = if (shape.filled) SOLID else null, pen = PEN_CARPENTRY)
+                }
+                shape.lines.forEach { (a, b) -> drawing.line(a, b, PEN_FINE) }
+            }
         drawDrafting(
             drawing, document, projection, settings.scale, warnings,
             if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()

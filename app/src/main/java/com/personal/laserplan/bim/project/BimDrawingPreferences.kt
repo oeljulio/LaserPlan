@@ -41,7 +41,10 @@ data class BimDrawingSettings(
     /** Espesor elegido para los forjados nuevos. */
     val slabThicknessMm: Double? = null,
     /** Tipo de forjado elegido en el proyecto. */
-    val slabTypeId: String? = null
+    val slabTypeId: String? = null,
+    /** Valores de pilares, cubiertas, escaleras y huecos nuevos. */
+    val building: String? = null,
+    val roofTypeId: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -76,6 +79,8 @@ class BimDrawingPreferences(private val file: Path) {
             printViews = projectId?.let { values.getProperty("views.$it") },
             printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull(),
             titleBlock = projectId?.let { values.getProperty("block.$it") },
+            building = values.getProperty("building"),
+            roofTypeId = projectId?.let { values.getProperty("roofType.$it") },
             slabTypeId = projectId?.let { values.getProperty("slabType.$it") },
             slabThicknessMm = values.getProperty("slab")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 1.0 }
         )
@@ -113,6 +118,9 @@ class BimDrawingPreferences(private val file: Path) {
             settings.printViews?.let { values.setProperty("views.$projectId", it) }
             settings.printView?.let { values.setProperty("view.$projectId", it.toString()) }
             settings.titleBlock?.let { values.setProperty("block.$projectId", it) }
+            settings.building?.let { values.setProperty("building", it) }
+            settings.roofTypeId?.let { values.setProperty("roofType.$projectId", it) }
+                ?: values.remove("roofType.$projectId")
             settings.slabTypeId?.let { values.setProperty("slabType.$projectId", it) }
                 ?: values.remove("slabType.$projectId")
         }

@@ -1,0 +1,131 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class BimBuildingTest {
+    private val square = listOf(
+        BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 6000.0), BimPoint2(0.0, 6000.0)
+    )
+    private val level = BimLevelId("planta-0")
+    private val middle = BimPoint2(2000.0, 3000.0)
+
+    private fun roof(form: BimRoofForm) = BimRoof(
+        BimBuildingId("c"), "Cubierta 1", level, middle, form, 50.0, 90.0, 0.0, 2600.0, 300.0
+    )
+
+    @Test
+    fun roofFacesRiseFromTheWalls() {
+        val gable = BimBuildingGeometry.faces(roof(BimRoofForm.GABLE), square)
+        assertEquals(2, gable.size)
+        // Cumbrera a lo largo de Y: media luz de 2000 al 50 %.
+        assertEquals(1000.0, gable.flatMap { f -> f.ring.map(f.heightAt) }.maxOf { it }, 1e-6)
+        assertEquals(0.0, gable.flatMap { f -> f.ring.map(f.heightAt) }.minOf { it }, 1e-6)
+
+        val hip = BimBuildingGeometry.faces(roof(BimRoofForm.HIP), square)
+        assertEquals(4, hip.size)
+        assertEquals(24_000_000.0, hip.sumOf { abs(BimRoomGeometry.signedArea(it.ring)) }, 1.0)
+        assertEquals(1000.0, hip.flatMap { f -> f.ring.map(f.heightAt) }.maxOf { it }, 1e-6)
+    }
+
+    @Test
+    fun aStairClimbsItsRiseAndAHoleCutsTheSlab() {
+        for (shape in BimStairShape.values()) {
+            val stair = BimStair(BimBuildingId("e"), "Escalera 1", level, middle, shape, 0.0, 900.0, 2900.0, 16, 280.0)
+            val steps = BimBuildingGeometry.steps(stair)
+            assertEquals(2900.0 - stair.riserMm, steps.maxOf { it.topMm }, 1e-6)
+            assertTrue(steps.all { BimRoomGeometry.signedArea(it.ring) > 0.0 })
+        }
+        val pieces = BimRoomGeometry.minus(square, listOf(BimBuildingGeometry.rectangle(middle, 1000.0, 1000.0, 0.0)))
+        val area = BimRoomGeometry.triangles(pieces.single().first(), pieces.single().drop(1))
+            .sumOf { BimRoomGeometry.signedArea(it) }
+        assertEquals(23_000_000.0, area, 1.0)
+    }
+
+    @Test
+    fun aCornerColumnStaysFlushWithTheOuterFaces() {
+        var document = BimDocument.empty()
+        val id = document.levels().single().id
+        val nodes = square.indices.map { BimNode(BimNodeId("n$it"), id, square[it]) }
+        document = BimCommandProcessor.execute(document, BimCommand.Batch(
+            nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+                BimCommand.PutWall(BimWall(
+                    BimWallId("m$it"), nodes[it].id, nodes[(it + 1) % 4].id, id, 0.0, 200.0, 2600.0
+                ))
+            }
+        )).document
+        val column = BimColumn(
+            BimBuildingId("p"), "Pilar 1", id, BimPoint2(30.0, -40.0), false, 300.0, 300.0, 0.0, 2600.0,
+            BimMaterialId("hormigon-armado")
+        )
+        val shell = listOf(
+            BimPoint2(-100.0, -100.0), BimPoint2(4100.0, -100.0), BimPoint2(4100.0, 6100.0),
+            BimPoint2(-100.0, 6100.0)
+        )
+        val placed = BimColumnPlacement.align(document, column, listOf(shell), 100.0)
+        assertEquals(50.0, placed.location.xMm, 1e-6)
+        assertEquals(50.0, placed.location.yMm, 1e-6)
+    }
+
+    @Test
+    fun wallsAndColumnsMeetTheStoreyAbove() {
+        var document = BimDocument.empty()
+        val first = document.levels().single().id
+        fun run(command: BimCommand) {
+            document = BimCommandProcessor.execute(document, command).document
+        }
+        val nodes = square.indices.map { BimNode(BimNodeId("n$it"), first, square[it]) }
+        run(BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+            BimCommand.PutWall(BimWall(
+                BimWallId("m$it"), nodes[it].id, nodes[(it + 1) % 4].id, first, 0.0, 200.0, 2500.0
+            ))
+        }))
+        val column = BimBuildingCommands.column(document, first, BimPoint2(50.0, 50.0), BimBuildingDefaults())
+        run(BimBuildingCommands.put(document, column))
+        val (level, command) = BimBuildingCommands.addLevel(document, first, 370.0)
+        run(command)
+        assertEquals(2870.0, level.elevationMm, 1e-9)
+
+        val upper = BimStoreys.shells(document, level.id)
+        val wall = document.wall(BimWallId("m0"))!!
+        assertEquals(2870.0, BimStoreys.wallTop(document, wall, upper), 1e-9)
+        run(BimCommand.PutSlab(BimSlabCommands.create(document, level.id, upper, middle, 370.0)))
+        assertEquals(2500.0, BimStoreys.wallTop(document, wall, upper), 1e-9)
+        assertEquals(2870.0, BimStoreys.columnTop(document, column, upper), 1e-9)
+        // El pilar copiado continúa el de abajo.
+        assertEquals(2, BimStoreys.columnsOn(document, level.id).size + 1)
+
+        run(BimCommand.PutWall(wall.copy(fixedHeight = true)))
+        val text = BimNativeCodec.encode(document)
+        assertEquals(16, BimNativeCodec.schemaVersionOf(text))
+        assertTrue(BimNativeCodec.decode(text).wall(wall.id)!!.fixedHeight)
+    }
+
+    @Test
+    fun elementsAreSavedAndUndoneAndALevelCopiesTheWalls() {
+        var document = BimDocument.empty()
+        val first = document.levels().single().id
+        fun run(command: BimCommand) {
+            document = BimCommandProcessor.execute(document, command).document
+        }
+        val defaults = BimBuildingDefaults()
+        val column = BimBuildingCommands.column(document, first, middle, defaults)
+        run(BimBuildingCommands.put(document, column))
+        run(BimBuildingCommands.put(document, BimBuildingCommands.stair(document, first, middle, defaults)))
+        run(BimBuildingCommands.put(document, BimBuildingCommands.hole(document, first, middle, defaults)))
+        run(BimBuildingCommands.put(document, BimBuildingCommands.roof(document, first, middle, defaults, null)))
+
+        val text = BimNativeCodec.encode(document)
+        assertEquals(15, BimNativeCodec.schemaVersionOf(text))
+        assertEquals(document.elements(), BimNativeCodec.decode(text).elements())
+
+        val (level, command) = BimBuildingCommands.addLevel(document, first)
+        run(command)
+        assertEquals(2900.0, level.elevationMm, 1e-9)
+        assertEquals(2, document.levels().size)
+    }
+}

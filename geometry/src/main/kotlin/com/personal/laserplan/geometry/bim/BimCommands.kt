@@ -71,6 +71,10 @@ sealed interface BimCommand {
     data class PutSpace(val value: BimSpace) : BimCommand
     /** Elimina un espacio. */
     data class RemoveSpace(val id: BimSpaceId) : BimCommand
+    /** Crea o sustituye un pilar, cubierta, escalera o hueco. */
+    data class PutElement(val value: BimBuildingElement) : BimCommand
+    /** Elimina uno de esos elementos. */
+    data class RemoveElement(val id: BimBuildingId) : BimCommand
     /** Crea o sustituye un tipo de forjado. */
     data class PutSlabType(val value: BimSlabType) : BimCommand
     /** Elimina un tipo de forjado sin uso. */
@@ -254,6 +258,9 @@ object BimCommandProcessor {
                 BimElementType.SPACE -> BimSpaceId(id).let {
                     if (created) BimCommand.RemoveSpace(it) else BimCommand.PutSpace(before.space(it)!!)
                 }
+                BimElementType.BUILDING -> BimBuildingId(id).let {
+                    if (created) BimCommand.RemoveElement(it) else BimCommand.PutElement(before.element(it)!!)
+                }
                 BimElementType.SLAB_TYPE -> BimSlabTypeId(id).let {
                     if (created) BimCommand.RemoveSlabType(it) else BimCommand.PutSlabType(before.slabType(it)!!)
                 }
@@ -329,6 +336,7 @@ object BimCommandProcessor {
         val spaces = LinkedHashMap(source.spaceStore)
         val slabs = LinkedHashMap(source.slabStore)
         val slabTypes = LinkedHashMap(source.slabTypeStore)
+        val elements = LinkedHashMap(source.elementStore)
         val documentation = LinkedHashMap(source.documentationStore)
         val drafting = LinkedHashMap(source.draftingStore)
         val provenance = LinkedHashMap(source.parameterProvenanceStore)
@@ -346,7 +354,8 @@ object BimCommandProcessor {
             openingStyles = openingStyles,
             materials = materials,
             slabs = slabs,
-            slabTypes = slabTypes
+            slabTypes = slabTypes,
+            elements = elements
         )
 
         fun apply(item: BimCommand, restoring: Boolean) {
@@ -402,6 +411,9 @@ object BimCommandProcessor {
                 is BimCommand.PutSpace -> spaces[item.value.id] = item.value
                 is BimCommand.RemoveSpace -> spaces.remove(item.id)
                     ?: throw BimModelException("No existe el espacio " + item.id.value + ".")
+                is BimCommand.PutElement -> elements[item.value.id] = item.value
+                is BimCommand.RemoveElement -> elements.remove(item.id)
+                    ?: throw BimModelException("No existe el elemento " + item.id.value + ".")
                 is BimCommand.PutSlabType -> slabTypes[item.value.id] = item.value
                 is BimCommand.RemoveSlabType -> slabTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo de forjado " + item.id.value + ".")

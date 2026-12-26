@@ -4911,3 +4911,15 @@ ambos criterios.
 - El tipo elegido se recuerda por proyecto.
 - Limitaciones: valores orientativos de catálogo; las capas no se dibujan por separado en 3D.
 - **Aceptado en dispositivo por el usuario (2026-12-26).** Unida a `main`.
+
+### Pilares, cubiertas, escaleras, huecos y plantas (2026-12-26, pendiente de aceptación)
+
+- Rama `bim/pilares-cubiertas`, commit 3e27d47, CI #434 (run 52014765307) correcto (#433 falló por un parámetro repetido).
+- Formato v15 solo si hay elementos o tipos de cubierta.
+- Pilar rectangular o circular (hormigón armado o acero). Cubierta plana, a un agua, a dos aguas y a cuatro aguas (esta solo en plantas sin entrantes), con tipos por capas.
+- Escalera recta, en L y en U con hueco automático en el forjado superior; avisos informativos de CTE DB-SUA 1. Hueco rectangular manual.
+- Plantas: añadir vacía o copiando muros, subir y bajar.
+- Limitaciones: los muros no suben hasta la cubierta inclinada; pilares y muros no se recortan entre sí; la cubierta no se dibuja en planta; sin barandillas; los elementos se mueven borrando y colocando de nuevo; no se borran plantas (solo deshacer).
+- **Correcciones tras la primera prueba (commit 725e9c8, CI #435, run 52017677676, correcto; pendiente de aceptación):** el pilar se enrasa con la cara exterior al colocarlo o moverlo y recorta los muros; los muros suben hasta la cubierta inclinada (derivado, el dato del muro no cambia); la escalera abre hueco en la cubierta plana que alcanza; pilares, escaleras y huecos se pueden mover en planta; las cotas al tocar ya no se salen del plano.
+- **Plantas enlazadas (commit 792a07a, CI #437, run 52023096574, correcto; pendiente de aceptación):** muros y pilares llegan a la planta superior (muro bajo su forjado, pilar hasta su cota) salvo «Altura fija»; una planta nueva deja el espesor del forjado elegido; la cubierta no se genera bajo otra planta; el pilar atraviesa plantas, se ve en sus plantas y perfora forjado y cubierta; «+ Planta» copiando lleva pilares y sube la cubierta. Formato v16 solo si hay alturas fijas. Altura, masa y cortes de plano siguen usando la altura guardada.
+- **Aceptado en dispositivo por el usuario (2026-12-26).** Unida a `main`.
