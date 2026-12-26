@@ -26,6 +26,9 @@
   zoom, toque para ver y cambiar propiedades. Filament 1.82.0 (aprobado, D8)
   tras `SpatialRenderer`. CI #421 `51967077543` SUCCESS sobre `c0f16fd`. La APK
   pasa de 15,4 a 27,5 MB. Sin comprobar: páginas de 16 KB y release con R8.
+  Corrección tras la primera prueba: giro sobre el punto tocado, zoom anclado a
+  los dedos y selección con margen. CI #423 `51974837178` SUCCESS sobre
+  `c130828`; pendiente de aceptación.
 - **Etapa 5, entrega 5: anotaciones (integrada en `main`,
   aceptada en dispositivo el 2026-12-26).** Textos (Anotar → Texto), etiquetas P1/V1 con
   cuadro de carpinterías, cajetín y norte. CI #418 `51961064472` SUCCESS sobre
