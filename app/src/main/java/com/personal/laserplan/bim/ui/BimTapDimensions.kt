@@ -4,18 +4,20 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -179,10 +181,15 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
                 ?.let(dimension.apply)
             editing = null
         }
-        AlertDialog(
-            onDismissRequest = { editing = null },
-            title = { Text(dimension.title) },
-            text = {
+        // Una tarjeta sobre el plano, no un diálogo: deja ver el muro que se cambia.
+        Surface(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp, start = 24.dp, end = 24.dp),
+            tonalElevation = 8.dp,
+            shadowElevation = 4.dp,
+            shape = MaterialTheme.shapes.medium
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(dimension.title, style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
@@ -192,10 +199,13 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
                     keyboardActions = KeyboardActions(onDone = { apply() }),
                     modifier = Modifier.focusRequester(focus).testTag("dimension-field")
                 )
-                androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
-            },
-            confirmButton = { TextButton(onClick = { apply() }) { Text("Aplicar") } }
-        )
+                Row {
+                    TextButton(onClick = { editing = null }) { Text("Cerrar") }
+                    TextButton(onClick = { apply() }) { Text("Aplicar") }
+                }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+            }
+        }
     }
 }
 
