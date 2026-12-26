@@ -52,7 +52,9 @@ object BimGlb {
             buffers.colors += buffers.group.alpha
         }
 
-        scene.meshes.forEach { mesh ->
+        // Un paso no tiene hoja: seleccionado se marca su volumen.
+        val passages = scene.openingVolumes.filter { it.kind == BimMeshKind.PASSAGE && it.elementId in selected }
+        (scene.meshes + passages).forEach { mesh ->
             val buffers = groups.getValue(
                 when {
                     mesh.elementId in selected -> Group.SELECTED

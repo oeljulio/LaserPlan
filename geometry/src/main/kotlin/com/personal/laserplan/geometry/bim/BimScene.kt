@@ -7,7 +7,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -24,7 +24,12 @@ data class BimScene(
     val meshes: List<BimMesh>,
     val edges: List<BimPoint3>,
     val minimum: BimPoint3,
-    val maximum: BimPoint3
+    val maximum: BimPoint3,
+    /**
+     * Volumen completo de cada hueco. No se dibuja (salvo un paso seleccionado):
+     * sirve para que tocar dentro del hueco lo elija.
+     */
+    val openingVolumes: List<BimMesh> = emptyList()
 ) {
     val isEmpty: Boolean get() = meshes.isEmpty()
 }
@@ -44,6 +49,7 @@ object BimSceneBuilder {
     fun build(document: BimDocument): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
+        val volumes = ArrayList<BimMesh>()
         for (level in document.levels()) {
             val profiles = Bim3WallKernel.planProfiles(document, level.id)
             val outlines = profiles.associate { it.wallId to it.planarGroup!!.outline(it.wallId) }
@@ -72,6 +78,22 @@ object BimSceneBuilder {
                     val head = minOf(top, base + sill + opening.heightMm)
                     if (head <= bottom) return@mapNotNull null
                     val hole = Hole(opening.offsetFromStartMm, opening.offsetFromStartMm + opening.widthMm, bottom, head)
+
+                    val whole = wall.thicknessMm / 2.0
+                    volumes += BimMesh(
+                        opening.id.value,
+                        when (opening.type) {
+                            BimOpeningType.DOOR -> BimMeshKind.DOOR
+                            BimOpeningType.WINDOW -> BimMeshKind.WINDOW
+                            BimOpeningType.PASSAGE -> BimMeshKind.PASSAGE
+                        },
+                        prism(
+                            listOf(
+                                at(hole.from, -whole), at(hole.to, -whole), at(hole.to, whole), at(hole.from, whole)
+                            ),
+                            hole.bottom, hole.top
+                        )
+                    )
 
                     if (opening.type != BimOpeningType.PASSAGE) {
                         val door = opening.type == BimOpeningType.DOOR
@@ -145,7 +167,7 @@ object BimSceneBuilder {
             BimPoint3(points.minOf { it.xMm }, points.minOf { it.yMm }, points.minOf { it.zMm })
         val maximum = if (points.isEmpty()) zero else
             BimPoint3(points.maxOf { it.xMm }, points.maxOf { it.yMm }, points.maxOf { it.zMm })
-        return BimScene(meshes, edges, minimum, maximum)
+        return BimScene(meshes, edges, minimum, maximum, volumes)
     }
 
     private fun isCorner(a: BimPoint2, b: BimPoint2, c: BimPoint2): Boolean {

@@ -580,7 +580,7 @@ fun BimEditorScreen(
                         // En 3D solo se consulta y se cambian propiedades.
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Un dedo gira; dos mueven y acercan.",
+                                "Arrastra para girar sobre lo tocado; dos dedos mueven y acercan.",
                                 modifier = Modifier.weight(1f).padding(8.dp),
                                 style = MaterialTheme.typography.labelMedium
                             )

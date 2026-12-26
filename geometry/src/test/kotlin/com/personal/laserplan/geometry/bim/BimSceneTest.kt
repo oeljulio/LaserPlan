@@ -43,6 +43,44 @@ class BimSceneTest {
     }
 
     @Test
+    fun turningAndZoomingKeepTheTouchedPointStillAndPickingForgivesTheFinger() {
+        val scene = BimSceneBuilder.build(model())
+        val camera = BimOrbitCamera(BimPoint3(2000.0, 0.0, 500.0), -90.0, 10.0, 6000.0)
+        val hit = camera.hit(scene, 400.0, 1100.0, 1000.0, 2000.0)!!
+        val turned = camera.orbitAround(hit.point, 35.0, 20.0)
+        val after = turned.project(hit.point, 1000.0, 2000.0)!!
+        assertEquals(400.0, after.first, 1e-6)
+        assertEquals(1100.0, after.second, 1e-6)
+        val zoomed = camera.zoomAt(1.5, 400.0, 1100.0, 1000.0, 2000.0)
+        assertEquals(4000.0, zoomed.distanceMm, 1e-6)
+        // Punto del plano del objetivo que está bajo el dedo.
+        val perPixel = 2.0 * 6000.0 * kotlin.math.tan(Math.toRadians(22.5)) / 2000.0
+        val pitch = Math.toRadians(10.0)
+        val under = BimPoint3(
+            2000.0 - 100.0 * perPixel, 100.0 * perPixel * kotlin.math.sin(-pitch),
+            500.0 - 100.0 * perPixel * kotlin.math.cos(pitch)
+        )
+        val still = zoomed.project(under, 1000.0, 2000.0)!!
+        assertEquals(400.0, still.first, 1e-6)
+        assertEquals(1100.0, still.second, 1e-6)
+        // Justo por encima del muro, pero dentro del margen del dedo.
+        val top = camera.project(BimPoint3(500.0, -100.0, 2600.0), 1000.0, 2000.0)!!
+        assertEquals(null, camera.pick(scene, top.first, top.second - 30.0, 1000.0, 2000.0))
+        assertTrue(camera.pickNear(scene, top.first, top.second - 30.0, 1000.0, 2000.0, 60.0) != null)
+    }
+
+    @Test
+    fun aPassageIsChosenByTouchingItsHole() {
+        val base = model()
+        val window = base.openings().single()
+        val passage = window.copy(type = BimOpeningType.PASSAGE)
+        val document = BimCommandProcessor.execute(base, BimCommand.PutOpening(passage)).document
+        val scene = BimSceneBuilder.build(document)
+        val camera = BimOrbitCamera(BimPoint3(1600.0, 0.0, 1500.0), -90.0, 0.0, 6000.0)
+        assertEquals(passage.id.value, camera.pick(scene, 500.0, 1000.0, 1000.0, 2000.0))
+    }
+
+    @Test
     fun theCameraPicksTheElementUnderTheFingerAndKeepsItsLimits() {
         val document = model()
         val scene = BimSceneBuilder.build(document)

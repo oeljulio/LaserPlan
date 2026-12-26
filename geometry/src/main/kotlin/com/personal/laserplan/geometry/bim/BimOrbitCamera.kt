@@ -6,6 +6,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
+/** Resultado de tocar la escena. */
+data class BimPickHit(
+    val elementId: String,
+    val isOpening: Boolean,
+    val distanceMm: Double,
+    val point: BimPoint3
+)
+
 /**
  * Cámara en perspectiva que gira alrededor de [target]. Independiente del motor
  * de dibujo: la misma sirve para pintar y para saber qué se ha tocado.
@@ -77,8 +85,43 @@ data class BimOrbitCamera(
         )
     }
 
-    /** Elemento más cercano bajo el punto de pantalla, o nulo. */
-    fun pick(scene: BimScene, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): String? {
+    /**
+     * Gira como [orbit] pero alrededor de [pivot], que no se mueve en la
+     * pantalla: lo que se toca se queda bajo el dedo.
+     */
+    fun orbitAround(pivot: BimPoint3, yawChange: Double, pitchChange: Double): BimOrbitCamera {
+        val offset = v(target) - v(pivot)
+        val a = offset dot right()
+        val b = offset dot up()
+        val c = offset dot back()
+        val turned = orbit(yawChange, pitchChange)
+        return turned.copy(
+            target = (v(pivot) + turned.right() * a + turned.up() * b + turned.back() * c).point()
+        )
+    }
+
+    /** Acerca o aleja manteniendo quieto lo que hay en el punto de pantalla indicado. */
+    fun zoomAt(factor: Double, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): BimOrbitCamera {
+        val zoomed = zoom(factor)
+        val applied = distanceMm / zoomed.distanceMm
+        return zoomed.pan(
+            (xPx - widthPx / 2.0) * (1.0 - applied), (yPx - heightPx / 2.0) * (1.0 - applied), heightPx
+        )
+    }
+
+    /** Posición en pantalla de un punto, o nulo si queda detrás. */
+    fun project(point: BimPoint3, widthPx: Double, heightPx: Double): Pair<Double, Double>? {
+        val relative = v(point) - v(eye())
+        val depth = relative dot (back() * -1.0)
+        if (depth <= 0.0 || widthPx <= 0.0 || heightPx <= 0.0) return null
+        val t = tan(Math.toRadians(fovDegrees) / 2.0)
+        val x = (relative dot right()) / depth / (t * widthPx / heightPx)
+        val y = (relative dot up()) / depth / t
+        return (x + 1.0) * widthPx / 2.0 to (1.0 - y) * heightPx / 2.0
+    }
+
+    /** Lo más cercano bajo el punto de pantalla, o nulo. */
+    fun hit(scene: BimScene, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): BimPickHit? {
         if (widthPx <= 0.0 || heightPx <= 0.0) return null
         val t = tan(Math.toRadians(fovDegrees) / 2.0)
         val ndcX = (2.0 * xPx / widthPx - 1.0) * t * widthPx / heightPx
@@ -86,21 +129,50 @@ data class BimOrbitCamera(
         val origin = v(eye())
         val direction = (back() * -1.0 + right() * ndcX + up() * ndcY).unit()
         var best: String? = null
+        var opening = false
         var nearest = Double.MAX_VALUE
-        for (mesh in scene.meshes) {
+        fun test(mesh: BimMesh, isOpening: Boolean) {
             var i = 0
             while (i + 2 < mesh.triangles.size) {
-                val hit = intersect(
+                val distance = intersect(
                     origin, direction, v(mesh.triangles[i]), v(mesh.triangles[i + 1]), v(mesh.triangles[i + 2])
                 )
-                if (hit != null && hit < nearest) {
-                    nearest = hit
+                if (distance != null && distance < nearest) {
+                    nearest = distance
                     best = mesh.elementId
+                    opening = isOpening
                 }
                 i += 3
             }
         }
-        return best
+        scene.openingVolumes.forEach { test(it, true) }
+        scene.meshes.forEach { test(it, it.kind != BimMeshKind.WALL) }
+        return best?.let { BimPickHit(it, opening, nearest, (origin + direction * nearest).point()) }
+    }
+
+    /** Elemento exactamente bajo el punto de pantalla, o nulo. */
+    fun pick(scene: BimScene, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double): String? =
+        hit(scene, xPx, yPx, widthPx, heightPx)?.elementId
+
+    /**
+     * Elige como lo haría un dedo: primero el punto exacto y, si ahí no hay
+     * nada, en anillos cada vez mayores hasta [tolerancePx], con preferencia
+     * por puertas, ventanas y pasos, que son los objetivos pequeños.
+     */
+    fun pickNear(
+        scene: BimScene, xPx: Double, yPx: Double, widthPx: Double, heightPx: Double, tolerancePx: Double
+    ): String? {
+        pick(scene, xPx, yPx, widthPx, heightPx)?.let { return it }
+        for (ring in 1..3) {
+            val radius = tolerancePx * ring / 3.0
+            val hits = (0 until 12).mapNotNull { step ->
+                val angle = Math.PI * step / 6.0
+                hit(scene, xPx + radius * cos(angle), yPx + radius * sin(angle), widthPx, heightPx)
+            }
+            hits.minWithOrNull(compareBy<BimPickHit>({ !it.isOpening }, { it.distanceMm }))
+                ?.let { return it.elementId }
+        }
+        return null
     }
 
     private fun intersect(origin: V, direction: V, a: V, b: V, c: V): Double? {

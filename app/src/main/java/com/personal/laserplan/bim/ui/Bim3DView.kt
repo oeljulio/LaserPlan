@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
@@ -34,11 +37,28 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.render.FilamentSpatialRenderer
 import com.personal.laserplan.bim.render.SpatialRenderer
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimScene
 import com.personal.laserplan.geometry.bim.BimSceneBuilder
 import com.personal.laserplan.geometry.bim.BimWallRuns
 
 /** Grados de giro por cada píxel independiente arrastrado. */
 private const val DEGREES_PER_DP = 0.4f
+
+/** Margen alrededor del dedo para elegir elementos finos. */
+private const val TOUCH_TOLERANCE_DP = 18f
+
+/** Punto de giro: lo que hay bajo el dedo, lo seleccionado o el centro del modelo. */
+private fun pivotFor(
+    scene: BimScene, camera: BimOrbitCamera, selected: Set<String>,
+    x: Float, y: Float, width: Int, height: Int
+): BimPoint3 {
+    camera.hit(scene, x.toDouble(), y.toDouble(), width.toDouble(), height.toDouble())?.let { return it.point }
+    val points = (scene.meshes + scene.openingVolumes).filter { it.elementId in selected }.flatMap { it.triangles }
+    val corners = points.ifEmpty { listOf(scene.minimum, scene.maximum) }
+    fun middle(value: (BimPoint3) -> Double) = (corners.minOf(value) + corners.maxOf(value)) / 2.0
+    return BimPoint3(middle { it.xMm }, middle { it.yMm }, middle { it.zMm })
+}
 
 /**
  * Vista 3D del modelo. Un dedo gira, dos desplazan y acercan, y un toque elige
@@ -73,6 +93,9 @@ internal fun Bim3DView(
     val latestCamera = rememberUpdatedState(camera)
     val latestScene = rememberUpdatedState(scene)
     val latestPick = rememberUpdatedState(onPick)
+    val latestSelected = rememberUpdatedState(selected)
+    // Punto alrededor del que se está girando; se marca mientras dura el gesto.
+    var pivot by remember { mutableStateOf<BimPoint3?>(null) }
 
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }) {
         if (renderer != null && scene != null) {
@@ -90,48 +113,81 @@ internal fun Bim3DView(
             Modifier.fillMaxSize().testTag("bim-3d-view").pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    var moved = 0f
+                    var dragging = false
                     var fingers = 1
-                    var last = down.position
+                    var turningAround: BimPoint3? = null
+                    // La cámara se acumula aquí: varios movimientos pueden llegar antes de redibujar.
+                    var current = latestCamera.value
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
                         if (pressed.isEmpty()) break
                         fingers = maxOf(fingers, pressed.size)
-                        var view = latestCamera.value ?: continue
+                        val start = current ?: continue
+                        val width = this@pointerInput.size.width
+                        val height = this@pointerInput.size.height
                         if (pressed.size >= 2) {
-                            val pan = event.calculatePan()
-                            if (event.calculateCentroid().x.isFinite()) {
-                                view = view.zoom(event.calculateZoom().toDouble())
-                                    .pan(pan.x.toDouble(), pan.y.toDouble(), this@pointerInput.size.height.toDouble())
-                                onCamera(view)
+                            pivot = null
+                            val centre = event.calculateCentroid()
+                            if (centre.x.isFinite()) {
+                                val pan = event.calculatePan()
+                                val next = start.pan(pan.x.toDouble(), pan.y.toDouble(), height.toDouble()).zoomAt(
+                                    event.calculateZoom().toDouble(), centre.x.toDouble(), centre.y.toDouble(),
+                                    width.toDouble(), height.toDouble()
+                                )
+                                current = next
+                                onCamera(next)
                             }
                         } else if (fingers == 1) {
                             val change = pressed.single()
-                            val delta = change.positionChange()
-                            moved += delta.getDistance()
-                            last = change.position
-                            // Por debajo del umbral sigue siendo un toque.
-                            if (moved > viewConfiguration.touchSlop) {
+                            // Un temblor del dedo no es un giro: cuenta la distancia al punto inicial.
+                            if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                dragging = true
+                                turningAround = latestScene.value?.takeIf { !it.isEmpty }?.let {
+                                    pivotFor(
+                                        it, start, latestSelected.value, down.position.x, down.position.y,
+                                        width, height
+                                    )
+                                }
+                                pivot = turningAround
+                            }
+                            val around = turningAround
+                            if (dragging && around != null) {
+                                val delta = change.positionChange()
                                 val step = DEGREES_PER_DP / density
-                                onCamera(view.orbit(-(delta.x * step).toDouble(), (delta.y * step).toDouble()))
+                                val next = start.orbitAround(
+                                    around, -(delta.x * step).toDouble(), (delta.y * step).toDouble()
+                                )
+                                current = next
+                                onCamera(next)
                             }
                         }
                         event.changes.forEach { it.consume() }
                     }
-                    val view = latestCamera.value
+                    pivot = null
+                    val view = current
                     val model = latestScene.value
-                    if (fingers == 1 && moved <= viewConfiguration.touchSlop && view != null && model != null) {
+                    if (fingers == 1 && !dragging && view != null && model != null) {
                         latestPick.value(
-                            view.pick(
-                                model, last.x.toDouble(), last.y.toDouble(),
-                                this@pointerInput.size.width.toDouble(), this@pointerInput.size.height.toDouble()
+                            view.pickNear(
+                                model, down.position.x.toDouble(), down.position.y.toDouble(),
+                                this@pointerInput.size.width.toDouble(), this@pointerInput.size.height.toDouble(),
+                                (TOUCH_TOLERANCE_DP * density).toDouble()
                             )
                         )
                     }
                 }
             }
         )
+        val marker = pivot?.let { camera?.project(it, size.width.toDouble(), size.height.toDouble()) }
+        if (marker != null) {
+            val dot = MaterialTheme.colorScheme.primary
+            Canvas(Modifier.fillMaxSize()) {
+                val at = Offset(marker.first.toFloat(), marker.second.toFloat())
+                drawCircle(dot, 6.dp.toPx(), at)
+                drawCircle(dot, 14.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+            }
+        }
         val notice = when {
             scene == null -> "No se pudo generar la vista 3D de este modelo."
             scene.isEmpty -> "No hay muros que mostrar."
