@@ -1,9 +1,16 @@
 # LaserPlan — Estado del proyecto
 
-## Estado vigente — 2026-12-25
+## Estado vigente — 2026-12-26
 
-- **Etapa 4, entrega 3: líneas divisorias y superficie construida (rama
-  `bim/etapa-4-separacion-construida`, sin unir).** Formato v11. Avisos de
+- **Etapa 5, entrega 1: vista de plano (rama `bim/etapa-5-plano`, sin unir).**
+  Diseño aprobado. Lámina derivada del modelo con símbolos de puertas y
+  ventanas, plumas, tramas por función de capa, recintos, marco, rótulo y escala
+  gráfica; A4-A1, 1:20-1:200; PDF vectorial e impresión sin dependencias nuevas.
+  Ajustes por proyecto, sin cambio de formato. CI SUCCESS sobre
+  `93e7dcf666297be69d4cb8261c15c23193c219e0` (ejecución #405 `51921064617`,
+  artefacto `LaserPlan-debug` ID `17901518755`). **Pendiente: prueba física.**
+- **Etapa 4, entrega 3: líneas divisorias y superficie construida (integrado en
+  `main`).** Formato v11. Avisos de
   habitabilidad de Canarias pendientes de obtener el texto oficial de la Tabla 1
   del Anexo I (Decreto 117/2006). **Aceptado por el usuario en dispositivo.**
 - **Etapa 4, entrega 2: cuadro de superficies (integrado en `main`).** Lista con total útil, altura libre editable, volumen y superficie de
