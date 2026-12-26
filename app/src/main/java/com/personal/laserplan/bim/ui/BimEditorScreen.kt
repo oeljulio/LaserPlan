@@ -139,7 +139,7 @@ fun BimEditorScreen(
     var view3d by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
     // En 3D las propiedades se abren a petición, para no tapar el modelo.
-    var details3d by remember(state.selectedWallId, state.selectedOpeningId) { mutableStateOf(false) }
+    var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId) { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
     val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
         state.projection?.let {
@@ -258,7 +258,9 @@ fun BimEditorScreen(
             if (view3d) {
                 Bim3DView(state, camera3d, { camera3d = it }) { id ->
                     val opening = state.document.openings().firstOrNull { it.id.value == id }
+                    val slab = state.document.slabs().firstOrNull { it.id.value == id }
                     if (opening != null) viewModel.selectOpening(opening.id)
+                    else if (slab != null) viewModel.selectSlab(slab.id)
                     else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
                 }
             } else {
@@ -569,6 +571,8 @@ fun BimEditorScreen(
                             val length = runCatching { BimWallRuns.of(state.document, wall.id).lengthMm }
                                 .getOrDefault(0.0)
                             "Muro ${length.toInt()} × ${wall.thicknessMm.toInt()} × ${wall.heightMm.toInt()}"
+                        } ?: state.selectedSlabId?.let(state.document::slab)?.let { slab ->
+                            "${slab.name} · ${slab.thicknessMm.toInt()} de espesor"
                         }
                     } else null
                     if (touched != null) {
@@ -598,6 +602,13 @@ fun BimEditorScreen(
                         ?.let(state.document::space)
                     if (room != null) {
                         BimRoomProperties(state, room, roomFaces, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
+                    val slab = state.selectedSlabId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                        ?.let(state.document::slab)
+                    if (slab != null) {
+                        BimSlabProperties(slab, viewModel)
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }

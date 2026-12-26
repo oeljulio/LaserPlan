@@ -17,6 +17,7 @@ import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningId
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimSillHeight
+import com.personal.laserplan.geometry.bim.BimSlabId
 import com.personal.laserplan.geometry.bim.BimSpaceId
 import com.personal.laserplan.geometry.bim.BimWall
 import com.personal.laserplan.geometry.bim.BimWallId
@@ -31,6 +32,7 @@ enum class BimElementType(val code: String) {
     SPACE("space"),
     DOCUMENTATION("documentation"),
     DRAFTING("drafting"),
+    SLAB("slab"),
     OPENING_STYLE("opening-style"), WALL_TYPE("wall-type"),
     MATERIAL("material")
 }
@@ -50,6 +52,7 @@ data class BimElementRef(val type: BimElementType, val id: String) : Comparable<
         fun of(id: BimOpeningId) = BimElementRef(BimElementType.OPENING, id.value)
         fun of(id: BimSpaceId) = BimElementRef(BimElementType.SPACE, id.value)
         fun of(id: BimDocumentationId) = BimElementRef(BimElementType.DOCUMENTATION, id.value)
+        fun of(id: BimSlabId) = BimElementRef(BimElementType.SLAB, id.value)
         fun of(id: BimDraftingId) = BimElementRef(BimElementType.DRAFTING, id.value)
     }
 }

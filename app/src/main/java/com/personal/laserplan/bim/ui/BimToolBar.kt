@@ -61,7 +61,8 @@ internal fun BimToolBar(
     val tools: List<Pair<String, () -> Unit>> = when (category) {
         BimToolCategory.BUILD -> listOf(
             "Muro" to { onAids(false); viewModel.setTool(BimEditorTool.WALL) },
-            "Recinto" to { onAids(false); viewModel.setTool(BimEditorTool.ROOM) }
+            "Recinto" to { onAids(false); viewModel.setTool(BimEditorTool.ROOM) },
+            "Forjado" to { onAids(false); viewModel.setTool(BimEditorTool.SLAB) }
         )
         BimToolCategory.INSERT -> listOf(
             "Puerta" to BimOpeningType.DOOR, "Ventana" to BimOpeningType.WINDOW, "Paso" to BimOpeningType.PASSAGE
