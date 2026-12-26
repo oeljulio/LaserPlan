@@ -2,8 +2,8 @@
 
 ## Estado vigente — 2026-12-26
 
-- **Etapa 5, entregas 2 a 5 (ramas apiladas, sin unir; pendientes de aceptación
-  en dispositivo).** APK acumulativa: `LaserPlan-debug` ID `17909796460`, CI #413
+- **Etapa 5, entregas 2 a 4 (integradas en `main`). Aceptadas por el usuario en
+  dispositivo** (2026-12-26). APK acumulativa: `LaserPlan-debug` ID `17909796460`, CI #413
   `51941417297` SUCCESS sobre `25f71a0`.
   - `bim/barra-categorias` (#408, `30de6bd`): barra por categorías, esquina en L
     (±10°, activada por defecto) y muros encadenados.
