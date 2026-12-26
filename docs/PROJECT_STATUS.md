@@ -4920,3 +4920,4 @@ ambos criterios.
 - Escalera recta, en L y en U con hueco automático en el forjado superior; avisos informativos de CTE DB-SUA 1. Hueco rectangular manual.
 - Plantas: añadir vacía o copiando muros, subir y bajar.
 - Limitaciones: los muros no suben hasta la cubierta inclinada; pilares y muros no se recortan entre sí; la cubierta no se dibuja en planta; sin barandillas; los elementos se mueven borrando y colocando de nuevo; no se borran plantas (solo deshacer).
+- **Correcciones tras la primera prueba (commit 725e9c8, CI #435, run 52017677676, correcto; pendiente de aceptación):** el pilar se enrasa con la cara exterior al colocarlo o moverlo y recorta los muros; los muros suben hasta la cubierta inclinada (derivado, el dato del muro no cambia); la escalera abre hueco en la cubierta plana que alcanza; pilares, escaleras y huecos se pueden mover en planta; las cotas al tocar ya no se salen del plano.
