@@ -112,10 +112,16 @@ class BimEditorScreenTest {
             down(center)
             up()
         }
-        composeRule.onNodeWithTag("wall-length-field").assertExists()
         composeRule.runOnIdle {
             assertEquals(viewModel.state.document.walls().single().id, viewModel.state.selectedWallId)
         }
+        composeRule.onNodeWithTag("wall-length-field").assertDoesNotExist()
+        composeRule.onNodeWithText("Propiedades").performClick()
+        composeRule.onNodeWithTag("wall-length-field").assertExists()
+        composeRule.onNodeWithTag("view-cube").assertExists()
+        composeRule.onNodeWithText("Isométrica").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Paralela").assertExists()
         composeRule.onNodeWithTag("toggle-3d").performClick()
         composeRule.onNodeWithTag("bim-plan-canvas").assertExists()
     }

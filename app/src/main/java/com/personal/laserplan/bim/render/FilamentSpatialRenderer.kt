@@ -6,11 +6,13 @@ import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import com.google.android.filament.Camera
+import com.google.android.filament.ColorGrading
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
 import com.google.android.filament.Skybox
 import com.google.android.filament.SwapChain
+import com.google.android.filament.ToneMapper
 import com.google.android.filament.Viewport
 import com.google.android.filament.android.UiHelper
 import com.google.android.filament.gltfio.AssetLoader
@@ -23,6 +25,7 @@ import com.personal.laserplan.geometry.bim.BimScene
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 /**
  * [SpatialRenderer] con Filament. Dibuja solo cuando algo cambia. El constructor
@@ -44,7 +47,10 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
     private val view = engine.createView()
     private val cameraEntity = EntityManager.get().create()
     private val camera = engine.createCamera(cameraEntity)
-    private val sky = Skybox.Builder().color(0.95f, 0.96f, 0.97f, 1f).build(engine)
+    private val sky = Skybox.Builder()
+        .color(BimGlb.linear(0.95f), BimGlb.linear(0.96f), BimGlb.linear(0.97f), 1f).build(engine)
+    // Sin curva de tono: los colores salen como se definen.
+    private val grading = ColorGrading.Builder().toneMapper(ToneMapper.Linear()).build(engine)
     private val materials = UbershaderProvider(engine)
     private val loader = AssetLoader(engine, materials, EntityManager.get())
     private val choreographer = Choreographer.getInstance()
@@ -65,8 +71,9 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         world.skybox = sky
         view.scene = world
         view.camera = camera
-        // Sin posprocesado los colores salen tal como se definen.
-        view.isPostProcessingEnabled = false
+        // Con posprocesado el motor usa su propio búfer de profundidad, así lo
+        // cercano tapa siempre a lo lejano y coincide con lo que se puede tocar.
+        view.colorGrading = grading
         uiHelper.renderCallback = object : UiHelper.RendererCallback {
             override fun onNativeWindowChanged(surface: Surface) {
                 swapChain?.let { engine.destroySwapChain(it) }
@@ -131,12 +138,21 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         val dz = scene.maximum.zMm - scene.minimum.zMm
         val size = sqrt(dx * dx + dy * dy + dz * dz) / 1000.0
         val distance = orbit.distanceMm / 1000.0
-        camera.setProjection(
-            orbit.fovDegrees, aspect, maxOf(0.05, distance / 500.0), distance * 4.0 + size * 4.0 + 10.0,
-            Camera.Fov.VERTICAL
-        )
+        // En paralela el ojo se aleja para que nada quede detrás de la cámara.
+        val back = if (orbit.parallel) size + 10.0 else 0.0
+        val towards = orbit.basis().third
+        val far = distance * 4.0 + size * 4.0 + back + 10.0
+        if (orbit.parallel) {
+            val half = distance * tan(Math.toRadians(orbit.fovDegrees) / 2.0)
+            camera.setProjection(Camera.Projection.ORTHO, -half * aspect, half * aspect, -half, half, 0.05, far)
+        } else {
+            camera.setProjection(
+                orbit.fovDegrees, aspect, maxOf(0.05, distance / 500.0), far, Camera.Fov.VERTICAL
+            )
+        }
         camera.lookAt(
-            x(eye.xMm), y(eye.yMm), z(eye.zMm), x(target.xMm), y(target.yMm), z(target.zMm),
+            x(eye.xMm) + towards.xMm * back, y(eye.yMm) + towards.zMm * back, z(eye.zMm) - towards.yMm * back,
+            x(target.xMm), y(target.yMm), z(target.zMm),
             up.xMm, up.zMm, -up.yMm
         )
     }
@@ -186,6 +202,7 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         engine.destroyView(view)
         engine.destroyScene(world)
         engine.destroySkybox(sky)
+        engine.destroyColorGrading(grading)
         engine.destroyCameraComponent(cameraEntity)
         EntityManager.get().destroy(cameraEntity)
         engine.destroy()

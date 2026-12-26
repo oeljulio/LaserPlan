@@ -70,6 +70,33 @@ class BimSceneTest {
     }
 
     @Test
+    fun theViewCubeGivesPlanElevationsAndIsometrics() {
+        val top = BimViewCube.of(0, 0, 1)!!
+        assertEquals(-90.0, top.yawDegrees, 1e-9)
+        assertEquals(90.0, top.pitchDegrees, 1e-9)
+        assertEquals(35.264, BimViewCube.of(1, -1, 1)!!.pitchDegrees, 1e-3)
+        val front = BimOrbitCamera(yawDegrees = -90.0, pitchDegrees = 0.0)
+        assertEquals(BimViewCube.of(0, -1, 0), BimViewCube.hit(front, 0.0, 0.0))
+        assertEquals(BimViewCube.of(1, -1, 1), BimViewCube.hit(front, 0.9, 0.9))
+        assertEquals(null, BimViewCube.hit(front, 1.5, 0.0))
+    }
+
+    @Test
+    fun parallelViewPicksWhatItShowsEvenFromAbove() {
+        val document = model()
+        val scene = BimSceneBuilder.build(document)
+        val camera = BimOrbitCamera(yawDegrees = -90.0, pitchDegrees = 90.0, parallel = true)
+            .fit(scene, 0.5)
+        document.walls().forEach { wall ->
+            val a = document.node(wall.startNodeId)!!.position
+            val b = document.node(wall.endNodeId)!!.position
+            val middle = BimPoint3((a.xMm + b.xMm) / 2 + 1.0, (a.yMm + b.yMm) / 2 + 1.0, 2600.0)
+            val at = camera.project(middle, 1000.0, 2000.0)!!
+            assertEquals(wall.id.value, camera.pick(scene, at.first, at.second, 1000.0, 2000.0))
+        }
+    }
+
+    @Test
     fun aPassageIsChosenByTouchingItsHole() {
         val base = model()
         val window = base.openings().single()

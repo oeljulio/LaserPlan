@@ -48,12 +48,11 @@ private const val DEGREES_PER_DP = 0.4f
 /** Margen alrededor del dedo para elegir elementos finos. */
 private const val TOUCH_TOLERANCE_DP = 18f
 
-/** Punto de giro: lo que hay bajo el dedo, lo seleccionado o el centro del modelo. */
-private fun pivotFor(
-    scene: BimScene, camera: BimOrbitCamera, selected: Set<String>,
-    x: Float, y: Float, width: Int, height: Int
-): BimPoint3 {
-    camera.hit(scene, x.toDouble(), y.toDouble(), width.toDouble(), height.toDouble())?.let { return it.point }
+/** Lo que se puede mover el dedo y seguir siendo un toque. */
+private const val TAP_SLOP_DP = 16f
+
+/** Punto de giro: el centro de lo seleccionado o, sin selección, el del modelo. */
+private fun pivotFor(scene: BimScene, selected: Set<String>): BimPoint3 {
     val points = (scene.meshes + scene.openingVolumes).filter { it.elementId in selected }.flatMap { it.triangles }
     val corners = points.ifEmpty { listOf(scene.minimum, scene.maximum) }
     fun middle(value: (BimPoint3) -> Double) = (corners.minOf(value) + corners.maxOf(value)) / 2.0
@@ -141,13 +140,10 @@ internal fun Bim3DView(
                         } else if (fingers == 1) {
                             val change = pressed.single()
                             // Un temblor del dedo no es un giro: cuenta la distancia al punto inicial.
-                            if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                            if (!dragging && (change.position - down.position).getDistance() > TAP_SLOP_DP * density) {
                                 dragging = true
                                 turningAround = latestScene.value?.takeIf { !it.isEmpty }?.let {
-                                    pivotFor(
-                                        it, start, latestSelected.value, down.position.x, down.position.y,
-                                        width, height
-                                    )
+                                    pivotFor(it, latestSelected.value)
                                 }
                                 pivot = turningAround
                             }
@@ -193,6 +189,9 @@ internal fun Bim3DView(
             scene.isEmpty -> "No hay muros que mostrar."
             renderer == null -> "Este dispositivo no puede dibujar en 3D."
             else -> null
+        }
+        if (camera != null && scene != null && !scene.isEmpty) {
+            BimViewCubeControls(camera, scene, size, onCamera, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         if (notice != null) {
             Text(

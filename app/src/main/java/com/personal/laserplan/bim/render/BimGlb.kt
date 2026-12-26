@@ -46,9 +46,9 @@ object BimGlb {
             buffers.positions += ((p.xMm - centre.xMm) / 1000.0).toFloat()
             buffers.positions += ((p.zMm - centre.zMm) / 1000.0).toFloat()
             buffers.positions += (-(p.yMm - centre.yMm) / 1000.0).toFloat()
-            buffers.colors += buffers.group.red * shade
-            buffers.colors += buffers.group.green * shade
-            buffers.colors += buffers.group.blue * shade
+            buffers.colors += linear(buffers.group.red * shade)
+            buffers.colors += linear(buffers.group.green * shade)
+            buffers.colors += linear(buffers.group.blue * shade)
             buffers.colors += buffers.group.alpha
         }
 
@@ -71,6 +71,9 @@ object BimGlb {
         scene.edges.forEach { add(groups.getValue(Group.EDGES), it, 1f) }
         return pack(groups.values.filter { it.count > 0 })
     }
+
+    /** El motor trabaja en color lineal; aquí los colores se definen como se ven. */
+    fun linear(value: Float): Float = Math.pow(value.toDouble(), 2.2).toFloat()
 
     /** Más claro arriba; los lados cambian según su orientación. */
     private fun shade(a: BimPoint3, b: BimPoint3, c: BimPoint3): Float {

@@ -79,6 +79,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
@@ -137,6 +138,8 @@ fun BimEditorScreen(
     var cutDialog by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
+    // En 3D las propiedades se abren a petición, para no tapar el modelo.
+    var details3d by remember(state.selectedWallId, state.selectedOpeningId) { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
     val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
         state.projection?.let {
@@ -554,6 +557,28 @@ fun BimEditorScreen(
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
+                    val touched = if (view3d && !details3d) {
+                        state.selectedOpeningId?.let(state.document::opening)?.let { opening ->
+                            val kind = when (opening.type) {
+                                BimOpeningType.DOOR -> "Puerta"
+                                BimOpeningType.WINDOW -> "Ventana"
+                                BimOpeningType.PASSAGE -> "Paso"
+                            }
+                            "$kind ${opening.widthMm.toInt()} × ${opening.heightMm.toInt()}"
+                        } ?: state.selectedWallId?.let(state.document::wall)?.let { wall ->
+                            val length = runCatching { BimWallRuns.of(state.document, wall.id).lengthMm }
+                                .getOrDefault(0.0)
+                            "Muro ${length.toInt()} × ${wall.thicknessMm.toInt()} × ${wall.heightMm.toInt()}"
+                        }
+                    } else null
+                    if (touched != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
+                            TextButton(onClick = { details3d = true }) { Text("Propiedades") }
+                            TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
+                        }
+                        return@Column
+                    }
                     val edited = state.selectedWallId?.takeIf {
                         state.propertiesOpen && state.activeTool == BimEditorTool.SELECT
                     }?.let { state.document.wall(it) }
@@ -580,7 +605,7 @@ fun BimEditorScreen(
                         // En 3D solo se consulta y se cambian propiedades.
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "Arrastra para girar sobre lo tocado; dos dedos mueven y acercan.",
+                                "Un dedo gira; dos mueven y acercan.",
                                 modifier = Modifier.weight(1f).padding(8.dp),
                                 style = MaterialTheme.typography.labelMedium
                             )

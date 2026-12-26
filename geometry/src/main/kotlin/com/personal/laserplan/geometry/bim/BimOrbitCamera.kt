@@ -23,7 +23,9 @@ data class BimOrbitCamera(
     val yawDegrees: Double = -60.0,
     val pitchDegrees: Double = 35.0,
     val distanceMm: Double = 12_000.0,
-    val fovDegrees: Double = 45.0
+    val fovDegrees: Double = 45.0,
+    /** Proyección paralela (isométrica y alzados reales) en vez de perspectiva. */
+    val parallel: Boolean = false
 ) {
     private data class V(val x: Double, val y: Double, val z: Double) {
         operator fun plus(o: V) = V(x + o.x, y + o.y, z + o.z)
@@ -44,7 +46,14 @@ data class BimOrbitCamera(
         return V(cos(pitch) * cos(yaw), cos(pitch) * sin(yaw), sin(pitch))
     }
 
-    private fun right(): V = (back() * -1.0 cross V(0.0, 0.0, 1.0)).unit()
+    /** Definido también mirando justo desde arriba. */
+    private fun right(): V {
+        val yaw = Math.toRadians(yawDegrees)
+        return V(-sin(yaw), cos(yaw), 0.0)
+    }
+
+    /** Ejes de la pantalla en el modelo: derecha, arriba y hacia el observador. */
+    fun basis(): Triple<BimPoint3, BimPoint3, BimPoint3> = Triple(right().point(), up().point(), back().point())
 
     private fun up(): V = (right() cross back() * -1.0).unit()
 
@@ -112,7 +121,7 @@ data class BimOrbitCamera(
     /** Posición en pantalla de un punto, o nulo si queda detrás. */
     fun project(point: BimPoint3, widthPx: Double, heightPx: Double): Pair<Double, Double>? {
         val relative = v(point) - v(eye())
-        val depth = relative dot (back() * -1.0)
+        val depth = if (parallel) distanceMm else relative dot (back() * -1.0)
         if (depth <= 0.0 || widthPx <= 0.0 || heightPx <= 0.0) return null
         val t = tan(Math.toRadians(fovDegrees) / 2.0)
         val x = (relative dot right()) / depth / (t * widthPx / heightPx)
@@ -126,8 +135,11 @@ data class BimOrbitCamera(
         val t = tan(Math.toRadians(fovDegrees) / 2.0)
         val ndcX = (2.0 * xPx / widthPx - 1.0) * t * widthPx / heightPx
         val ndcY = (1.0 - 2.0 * yPx / heightPx) * t
-        val origin = v(eye())
-        val direction = (back() * -1.0 + right() * ndcX + up() * ndcY).unit()
+        // En paralela todos los rayos son paralelos y salen de muy atrás.
+        val origin = if (parallel) {
+            v(eye()) + (right() * ndcX + up() * ndcY) * distanceMm + back() * MAX_DISTANCE_MM
+        } else v(eye())
+        val direction = if (parallel) back() * -1.0 else (back() * -1.0 + right() * ndcX + up() * ndcY).unit()
         var best: String? = null
         var opening = false
         var nearest = Double.MAX_VALUE
@@ -193,7 +205,6 @@ data class BimOrbitCamera(
     companion object {
         const val MIN_DISTANCE_MM = 500.0
         const val MAX_DISTANCE_MM = 500_000.0
-        /** Evita mirar justo desde arriba, donde el giro deja de estar definido. */
-        const val MAX_PITCH = 89.0
+        const val MAX_PITCH = 90.0
     }
 }
