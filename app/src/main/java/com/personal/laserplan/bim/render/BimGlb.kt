@@ -1,12 +1,16 @@
 package com.personal.laserplan.bim.render
 
 import com.personal.laserplan.geometry.bim.BimMeshKind
+import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.sqrt
+
+/** Cámara en coordenadas del dibujo; [back] es cuánto se retrasó el ojo. */
+class BimRenderPose(val eye: DoubleArray, val target: DoubleArray, val up: DoubleArray, val back: Double)
 
 /**
  * Convierte la escena en un glTF binario en memoria, en metros, con Y hacia
@@ -36,6 +40,37 @@ object BimGlb {
         (scene.minimum.zMm + scene.maximum.zMm) / 2.0
     )
 
+    /**
+     * Punto del modelo en las coordenadas del dibujo. Es la única conversión de
+     * ejes: la usan tanto la geometría como la cámara.
+     */
+    fun point(centre: BimPoint3, p: BimPoint3) = doubleArrayOf(
+        (p.xMm - centre.xMm) / 1000.0,
+        (p.zMm - centre.zMm) / 1000.0,
+        -(p.yMm - centre.yMm) / 1000.0
+    )
+
+    /** Dirección del modelo en los ejes del dibujo. */
+    fun direction(d: BimPoint3) = doubleArrayOf(d.xMm, d.zMm, -d.yMm)
+
+    /** Dónde poner la cámara del dibujo para ver lo mismo que [camera]. */
+    fun pose(camera: BimOrbitCamera, scene: BimScene): BimRenderPose {
+        val centre = centre(scene)
+        val eye = point(centre, camera.eye())
+        // En paralela el ojo se aleja para que nada quede detrás de la cámara.
+        val dx = scene.maximum.xMm - scene.minimum.xMm
+        val dy = scene.maximum.yMm - scene.minimum.yMm
+        val dz = scene.maximum.zMm - scene.minimum.zMm
+        val back = if (camera.parallel) sqrt(dx * dx + dy * dy + dz * dz) / 1000.0 + 10.0 else 0.0
+        val towards = direction(camera.basis().third)
+        return BimRenderPose(
+            DoubleArray(3) { eye[it] + towards[it] * back },
+            point(centre, camera.target),
+            direction(camera.upDirection()),
+            back
+        )
+    }
+
     /** Nulo si no hay nada que dibujar. */
     fun write(scene: BimScene, selected: Set<String>): ByteArray? {
         if (scene.isEmpty) return null
@@ -43,9 +78,7 @@ object BimGlb {
         val groups = Group.values().associateWith { Buffers(it) }
 
         fun add(buffers: Buffers, p: BimPoint3, shade: Float) {
-            buffers.positions += ((p.xMm - centre.xMm) / 1000.0).toFloat()
-            buffers.positions += ((p.zMm - centre.zMm) / 1000.0).toFloat()
-            buffers.positions += (-(p.yMm - centre.yMm) / 1000.0).toFloat()
+            point(centre, p).forEach { buffers.positions += it.toFloat() }
             buffers.colors += linear(buffers.group.red * shade)
             buffers.colors += linear(buffers.group.green * shade)
             buffers.colors += linear(buffers.group.blue * shade)

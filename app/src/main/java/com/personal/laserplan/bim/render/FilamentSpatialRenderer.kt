@@ -125,23 +125,13 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
     }
 
     private fun apply(orbit: BimOrbitCamera, scene: BimScene) {
-        val centre = BimGlb.centre(scene)
-        // Mismo cambio de ejes y de origen que la geometría.
-        fun x(mm: Double) = (mm - centre.xMm) / 1000.0
-        fun y(mm: Double) = (mm - centre.zMm) / 1000.0
-        fun z(mm: Double) = -(mm - centre.yMm) / 1000.0
-        val eye = orbit.eye()
-        val target = orbit.target
-        val up = orbit.upDirection()
+        val pose = BimGlb.pose(orbit, scene)
         val dx = scene.maximum.xMm - scene.minimum.xMm
         val dy = scene.maximum.yMm - scene.minimum.yMm
         val dz = scene.maximum.zMm - scene.minimum.zMm
         val size = sqrt(dx * dx + dy * dy + dz * dz) / 1000.0
         val distance = orbit.distanceMm / 1000.0
-        // En paralela el ojo se aleja para que nada quede detrás de la cámara.
-        val back = if (orbit.parallel) size + 10.0 else 0.0
-        val towards = orbit.basis().third
-        val far = distance * 4.0 + size * 4.0 + back + 10.0
+        val far = distance * 4.0 + size * 4.0 + pose.back + 10.0
         if (orbit.parallel) {
             val half = distance * tan(Math.toRadians(orbit.fovDegrees) / 2.0)
             camera.setProjection(Camera.Projection.ORTHO, -half * aspect, half * aspect, -half, half, 0.05, far)
@@ -150,11 +140,10 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
                 orbit.fovDegrees, aspect, maxOf(0.05, distance / 500.0), far, Camera.Fov.VERTICAL
             )
         }
-        camera.lookAt(
-            x(eye.xMm) + towards.xMm * back, y(eye.yMm) + towards.zMm * back, z(eye.zMm) - towards.yMm * back,
-            x(target.xMm), y(target.yMm), z(target.zMm),
-            up.xMm, up.zMm, -up.yMm
-        )
+        val (ex, ey, ez) = pose.eye
+        val (tx, ty, tz) = pose.target
+        val (ux, uy, uz) = pose.up
+        camera.lookAt(ex, ey, ez, tx, ty, tz, ux, uy, uz)
     }
 
     /** Varios fotogramas: el primero puede saltarse mientras el motor se prepara. */
