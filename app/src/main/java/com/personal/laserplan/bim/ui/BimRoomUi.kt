@@ -1,5 +1,12 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimRoomReport
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -120,7 +127,8 @@ internal fun BimRoomProperties(
 ) {
     val focus = LocalFocusManager.current
     var name by remember(room) { mutableStateOf(room.name) }
-    val face = room.location?.let { BimRoomGeometry.faceAt(faces, it) }
+    val row = BimRoomReport.rows(state.document, room.levelId, faces).firstOrNull { it.room.id == room.id }
+    var height by remember(room) { mutableStateOf(row?.heightMm?.let { it.toInt().toString() } ?: "") }
     Column(modifier = Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Recinto", style = MaterialTheme.typography.titleSmall,
@@ -134,15 +142,75 @@ internal fun BimRoomProperties(
             value = name, onValueChange = { name = it }, label = { Text("Nombre") },
             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("room-name")
         )
-        Text(
-            if (face == null) "Sin cerrar: los muros ya no lo delimitan."
-            else "Útil " + squareMeters(face.areaMm2) + "  ·  perímetro " +
-                String.format(Locale.US, "%.2f m", face.perimeterMm / 1000.0),
-            style = MaterialTheme.typography.bodyMedium
+        OutlinedTextField(
+            value = height, onValueChange = { height = it }, label = { Text("Altura libre (mm)") },
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth().testTag("room-height")
         )
+        val area = row?.areaMm2
+        if (row == null || area == null) {
+            Text("Sin cerrar: los muros ya no lo delimitan.", style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Text(
+                "Útil " + squareMeters(area) + "  ·  perímetro " + meters(row.perimeterMm!!) +
+                    (row.volumeMm3?.let { "  ·  volumen " + cubicMeters(it) } ?: ""),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                "Ventanas " + squareMeters(row.openingAreaMm2(BimOpeningType.WINDOW)) +
+                    "  ·  puertas " + squareMeters(row.openingAreaMm2(BimOpeningType.DOOR)) +
+                    "  ·  pasos " + squareMeters(row.openingAreaMm2(BimOpeningType.PASSAGE)),
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
         Button(
-            onClick = { focus.clearFocus(force = true); viewModel.renameSelectedSpace(name) },
+            onClick = {
+                focus.clearFocus(force = true)
+                viewModel.updateSelectedSpace(name, height.trim().replace(',', '.').toDoubleOrNull())
+            },
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Guardar nombre") }
+        ) { Text("Guardar") }
     }
+}
+
+private fun meters(millimeters: Double) = String.format(Locale.US, "%.2f m", millimeters / 1000.0)
+
+private fun cubicMeters(volumeMm3: Double) = String.format(Locale.US, "%.2f m³", volumeMm3 / 1e9)
+
+/** Cuadro de superficies útiles del nivel. */
+@Composable
+internal fun BimRoomSchedule(state: BimEditorUiState, faces: List<BimRoomFace>, onClose: () -> Unit) {
+    val rows = BimRoomReport.rows(state.document, state.activeLevelId, faces)
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Cuadro de superficies") },
+        confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (rows.isEmpty()) Text("Todavía no hay recintos.")
+                rows.forEach { row ->
+                    Row {
+                        Text(row.room.name, modifier = Modifier.weight(1f))
+                        Text(
+                            when {
+                                row.areaMm2 == null -> "sin cerrar"
+                                row.shared -> "compartida"
+                                else -> squareMeters(row.areaMm2!!)
+                            }
+                        )
+                    }
+                }
+                if (rows.isNotEmpty()) {
+                    HorizontalDivider()
+                    Row {
+                        Text("Total útil", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        Text(squareMeters(BimRoomReport.totalAreaMm2(rows)), style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
+    )
 }

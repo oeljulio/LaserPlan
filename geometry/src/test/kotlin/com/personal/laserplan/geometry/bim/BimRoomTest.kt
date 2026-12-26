@@ -71,4 +71,21 @@ class BimRoomTest {
         assertEquals(changed.spaces(), BimNativeCodec.decode(json).spaces())
         assertNull(BimRoomGeometry.faceAt(faces(changed), BimPoint2(-1000.0, 0.0)))
     }
+
+    @Test
+    fun theScheduleListsAreaVolumeAndOpeningsOfEachRoom() {
+        val (document, walls) = rectangle()
+        val level = document.levels().single().id
+        val window = BimOpeningPlacement.place(
+            document, walls[0], BimPoint2(2000.0, 0.0), BimOpeningType.WINDOW, 1200.0, 1000.0, 900.0
+        )
+        var changed = document.run(BimOpeningPlacement.put(document, window))
+        val room = BimRoomCommands.create(changed, level, faces(changed).single(), "Salón")
+        changed = changed.run(BimCommand.PutSpace(room))
+        val rows = BimRoomReport.rows(changed, level, faces(changed))
+        val row = rows.single()
+        assertEquals(1_200_000.0, row.openingAreaMm2(BimOpeningType.WINDOW), 1e-6)
+        assertEquals(row.areaMm2!! * 2600.0, row.volumeMm3!!, 1.0)
+        assertEquals(row.areaMm2!!, BimRoomReport.totalAreaMm2(rows), 1e-6)
+    }
 }
