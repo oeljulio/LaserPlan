@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 ) {
                     // key() descarta todo el estado de pantalla al cambiar de proyecto.
                     key(projects.current.id) {
-                        BimEditorRoute(projects.editor) { BimProjectBar(projects) }
+                        BimEditorRoute(projects.editor, projects.current.name) { BimProjectBar(projects) }
                     }
                 }
             }

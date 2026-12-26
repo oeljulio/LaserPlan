@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -93,8 +94,17 @@ import java.util.Locale
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
-fun BimEditorRoute(viewModel: BimEditorViewModel, projectBar: @Composable () -> Unit = {}) {
-    BimEditorScreen(viewModel, projectBar)
+fun BimEditorRoute(
+    viewModel: BimEditorViewModel,
+    projectName: String = "",
+    projectBar: @Composable () -> Unit = {}
+) {
+    var planOpen by rememberSaveable { mutableStateOf(false) }
+    if (planOpen) {
+        BimPlanScreen(viewModel.state, projectName, viewModel::setPlanSettings) { planOpen = false }
+    } else {
+        BimEditorScreen(viewModel, projectBar) { planOpen = true }
+    }
 }
 
 /**
@@ -102,7 +112,11 @@ fun BimEditorRoute(viewModel: BimEditorViewModel, projectBar: @Composable () -> 
  * Los gestos se convierten en comandos del ViewModel; el Canvas nunca se edita.
  */
 @Composable
-fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () -> Unit = {}) {
+fun BimEditorScreen(
+    viewModel: BimEditorViewModel,
+    projectBar: @Composable () -> Unit = {},
+    onPlan: () -> Unit = {}
+) {
     val state = viewModel.state
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val snapTolerancePx = with(androidx.compose.ui.platform.LocalDensity.current) { 20.dp.toPx().toDouble() }
@@ -176,6 +190,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                                 )
                             }
                         }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Plano") },
+                        onClick = { menuOpen = false; onPlan() }
                     )
                     DropdownMenuItem(
                         text = { Text("Cuadro de superficies") },

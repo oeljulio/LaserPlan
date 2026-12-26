@@ -7,7 +7,9 @@ import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.jts.BimRoomFace
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
+import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPlanProjector
+import com.personal.laserplan.geometry.bim.BimPlanSettings
 import com.personal.laserplan.geometry.bim.BimRoomCommands
 import com.personal.laserplan.geometry.bim.BimSpaceId
 import com.personal.laserplan.geometry.bim.BimSpace
@@ -139,6 +141,8 @@ data class BimEditorUiState(
     val climateZone: String? = null,
     /** Altura del plano de corte de la planta, desde el suelo del nivel. */
     val cutHeightMm: Double = BimCutPlane.DEFAULT_HEIGHT_MM,
+    /** Papel, escala y trama de la vista de plano. */
+    val planSettings: BimPlanSettings = BimPlanSettings(),
     /** Clase de hueco que se está colocando. */
     val openingType: BimOpeningType = BimOpeningType.DOOR,
     val openingSizes: Map<BimOpeningType, BimOpeningSize> = DEFAULT_OPENING_SIZES,
@@ -253,6 +257,7 @@ class BimEditorViewModel(
                 wallTypeId = saved.wallTypeId?.let(::BimWallTypeId),
                 climateZone = saved.climateZone,
                 cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
+                planSettings = decodePlan(saved.plan),
                 openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
                 openingStyleIds = decodeStyles(saved.openingStyles),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
@@ -685,6 +690,22 @@ class BimEditorViewModel(
         savePreferences()
     }
 
+    /** Cambia el papel, la escala o la trama del plano. */
+    fun setPlanSettings(settings: BimPlanSettings) {
+        state = state.copy(planSettings = settings)
+        savePreferences()
+    }
+
+    private fun decodePlan(text: String?): BimPlanSettings {
+        val parts = text?.split(':').orEmpty()
+        val defaults = BimPlanSettings()
+        return BimPlanSettings(
+            BimPaper.values().firstOrNull { it.name == parts.getOrNull(0) } ?: defaults.paper,
+            parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in BimPlanSettings.SCALES } ?: defaults.scale,
+            parts.getOrNull(2)?.toBooleanStrictOrNull() ?: defaults.hatched
+        )
+    }
+
     /** Guarda un material y sus datos; afecta a todos los tipos que lo usan. */
     fun saveMaterial(material: BimMaterial) {
         runWallCommand(BimCommand.PutMaterial(material), "Material «" + material.name + "» guardado.")
@@ -726,7 +747,8 @@ class BimEditorViewModel(
                     listOf(type.name, size.widthMm, size.heightMm, size.sillMm).joinToString(":")
                 },
                 state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id },
-                state.cutHeightMm
+                state.cutHeightMm,
+                state.planSettings.run { "${paper.name}:$scale:$hatched" }
             ),
             state.document.id.value
         )
