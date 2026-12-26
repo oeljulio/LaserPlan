@@ -14,6 +14,8 @@
   - `bim/vistas-de-impresion` (#413, `25f71a0`): vistas de impresión con zona,
     familias, elementos ocultos, papel y escala. Se guardan en las preferencias
     de la app, no en el archivo del proyecto.
+  - Zona de impresión girable (a un muro o por ángulo): CI #414 `51954532265`
+    SUCCESS sobre `e1e2979`, APK ID `17914822466`. Es la APK vigente.
   - Sin hacer: textos, etiquetas, cajetín, norte, editor de estilos, cuadro de
     carpinterías, cotas exteriores automáticas, cotas a cara del núcleo.
 - **Etapa 5, entrega 1: vista de plano (integrado en `main`, `a6358b6`, CI #406 SUCCESS).**
