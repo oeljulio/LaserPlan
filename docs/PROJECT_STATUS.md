@@ -4883,3 +4883,11 @@ atomicidad) y T-036 (grupos con cotas Z disjuntas). Corpus/matriz v6: 129 filas,
 **Estado de verificación:** todavía pendiente CI del SHA correctivo y prueba
 física repetida. No declarar P4 cerrada ni fusionar PR #12 hasta demostrar
 ambos criterios.
+
+### 3D: cubo de vistas y selección (2026-12-26, pendiente de aceptación)
+
+- Commit cb5e7bd en `bim/vista-3d`; CI #424 (run 51979439521) correcto en el 2.º intento (el 1.º falló al descargar Robolectric por red).
+- Cubo de vistas (caras, aristas, esquinas y arrastre), botón Isométrica y cambio perspectiva/paralela.
+- Giro sobre el centro de lo seleccionado o del modelo.
+- Selección: posprocesado de Filament activado con tono lineal (causa probable de selección errónea: orden de dibujo sin profundidad; no verificada en dispositivo), margen de toque de 16 dp y propiedades a petición.
+- El dibujo 3D no se prueba en CI.
