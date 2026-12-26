@@ -20,7 +20,9 @@ data class BimDrawingSettings(
     /** Medidas de huecos elegidas en el proyecto, como «DOOR:900:2100:0;…». */
     val openingSizes: String? = null,
     /** Tipos de puerta y ventana elegidos, como «DOOR=id;…». */
-    val openingStyles: String? = null
+    val openingStyles: String? = null,
+    /** Altura del plano de corte de la planta en el proyecto. */
+    val cutHeightMm: Double? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -44,7 +46,9 @@ class BimDrawingPreferences(private val file: Path) {
             wallTypeId = projectId?.let { values.getProperty("wallType.$it") },
             climateZone = projectId?.let { values.getProperty("zone.$it") },
             openingSizes = projectId?.let { values.getProperty("openings.$it") },
-            openingStyles = projectId?.let { values.getProperty("styles.$it") }
+            openingStyles = projectId?.let { values.getProperty("styles.$it") },
+            cutHeightMm = projectId?.let { values.getProperty("cut.$it") }?.toDoubleOrNull()
+                ?.takeIf { it.isFinite() && it > 0.0 }
         )
     }
 
@@ -70,6 +74,7 @@ class BimDrawingPreferences(private val file: Path) {
             settings.climateZone?.let { values.setProperty(zone, it) } ?: values.remove(zone)
             settings.openingSizes?.let { values.setProperty("openings.$projectId", it) }
             settings.openingStyles?.let { values.setProperty("styles.$projectId", it) }
+            settings.cutHeightMm?.let { values.setProperty("cut.$projectId", it.toString()) }
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }

@@ -44,6 +44,9 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimOpeningSize
 import com.personal.laserplan.geometry.bim.BimCarpentryPart
+import com.personal.laserplan.geometry.bim.BimCutPlane
+import com.personal.laserplan.geometry.bim.BimCutRelation
+import com.personal.laserplan.geometry.bim.BimOpeningWarnings
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimOpeningCarpentry
 import com.personal.laserplan.geometry.bim.BimOpeningOperation
@@ -153,6 +156,22 @@ internal fun DrawScope.drawOpening(
         moveTo(corners[0].x, corners[0].y)
         corners.drop(1).forEach { lineTo(it.x, it.y) }
         close()
+    }
+    val relation = BimCutPlane.of(opening, wall, state.cutHeightMm)
+    if (relation != BimCutRelation.CUT) {
+        // Muro sin cortar en esa zona: por encima se indica en discontinuo; por
+        // debajo solo se ve al colocarlo o seleccionarlo.
+        val marked = opening.id == state.selectedOpeningId || opening.id == state.openingPreview?.id
+        val lowWall = BimCutPlane.of(wall, state.cutHeightMm) == BimCutRelation.BELOW
+        if (relation == BimCutRelation.ABOVE || marked) {
+            drawPath(
+                rectangle(from, to, -half, half), ink,
+                style = Stroke(1.5f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)))
+            )
+        } else if (lowWall) {
+            listOf(from, to).forEach { drawLine(ink, at(it, half), at(it, -half), 1f) }
+        }
+        return
     }
     // El corte sobrepasa las caras para borrar también su contorno.
     val over = 1.5 / camera.scaleFor(width, height)
@@ -383,6 +402,26 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Aplicar") }
+        if (opening.type != BimOpeningType.WINDOW) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = opening.accessible,
+                    onClick = { viewModel.updateOpening(opening.copy(accessible = !opening.accessible)) },
+                    label = { Text("Accesible") }
+                )
+                if (opening.type == BimOpeningType.DOOR) {
+                    FilterChip(
+                        selected = opening.evacuation,
+                        onClick = { viewModel.updateOpening(opening.copy(evacuation = !opening.evacuation)) },
+                        label = { Text("Evacuación") }
+                    )
+                }
+            }
+        }
+        BimOpeningSummary(state.document, style, state.climateZone, viewModel::setClimateZone)
+        BimOpeningWarnings.of(state.document, opening, state.climateZone).forEach {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+        }
         if (opening.type == BimOpeningType.DOOR) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(

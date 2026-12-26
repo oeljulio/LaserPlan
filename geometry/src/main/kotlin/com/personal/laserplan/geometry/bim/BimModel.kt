@@ -242,7 +242,16 @@ data class BimOpeningStyle(
     val setbackMm: Double,
     val leafThicknessMm: Double,
     val sashWidthMm: Double,
-    val glassThicknessMm: Double
+    val glassThicknessMm: Double,
+    /** Marco y vidrio a efectos térmicos; nulos si no se han declarado. */
+    val frameMaterial: BimFrameMaterial? = null,
+    val glazing: BimGlazing? = null,
+    /** U del hueco declarada por el fabricante, en W/(m²·K). */
+    val declaredUValue: Double? = null,
+    /** Aislamiento acústico RA declarado (dBA). */
+    val acousticRaDba: Double? = null,
+    /** Resistencia al fuego declarada, por ejemplo «EI2 30». */
+    val fireResistance: String? = null
 ) {
     /** Ancho del hueco de obra. */
     val holeWidthMm: Double
@@ -277,7 +286,11 @@ data class BimOpening(
     val hingeAtEnd: Boolean = false,
     val opensRight: Boolean = false,
     /** Tipo de carpintería; nulo es un hueco sin ella. */
-    val styleId: BimOpeningStyleId? = null
+    val styleId: BimOpeningStyleId? = null,
+    /** El paso forma parte de un itinerario accesible. */
+    val accessible: Boolean = false,
+    /** La puerta está prevista para evacuación. */
+    val evacuation: Boolean = false
 )
 
 /** Extensión vertical de un espacio conforme a D5. */
@@ -819,6 +832,11 @@ object BimDocumentValidator {
             else if (style.category == BimOpeningType.WINDOW &&
                 2 * (style.frameWidthMm + style.leaves * style.sashWidthMm) >= style.widthMm
             ) error("OPENING_STYLE_FRAME_TOO_WIDE", "Marcos y hojas no caben en el ancho de la ventana.", id)
+        }
+        for (style in document.openingStyleStore.values.sortedBy { it.id.value }) {
+            if (listOfNotNull(style.declaredUValue, style.acousticRaDba).any { !it.isFinite() || it <= 0.0 }) {
+                error("OPENING_STYLE_INVALID", "La U y el aislamiento declarados deben ser positivos.", style.id.value)
+            }
         }
         for (opening in openings.values) {
             val styleId = opening.styleId ?: continue

@@ -75,4 +75,18 @@ class BimOpeningStyleTest {
         assertEquals(changed.openings(), loaded.openings())
         assertEquals(changed.openingStyles(), loaded.openingStyles())
     }
+
+    @Test
+    fun performanceDataAndMarksSurviveSavingAsVersion9() {
+        val style = template("Puerta de paso 725").copy(acousticRaDba = 30.0, fireResistance = "EI2 30")
+        var document = placed(style)
+        val opening = document.openings().single()
+        document = document.run(BimOpeningPlacement.put(document, opening.copy(accessible = true)))
+        val json = BimNativeCodec.encode(document)
+        assertTrue(json.contains("\"schemaVersion\":9"))
+        val loaded = BimNativeCodec.decode(json)
+        assertEquals(document.openings(), loaded.openings())
+        assertEquals(document.openingStyles(), loaded.openingStyles())
+        assertEquals(1, BimOpeningWarnings.of(loaded, loaded.openings().single(), "D").size)
+    }
 }

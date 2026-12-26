@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.personal.laserplan.bim.session.BimDocumentSession
+import com.personal.laserplan.geometry.bim.BimCutPlane
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
@@ -118,6 +119,8 @@ data class BimEditorUiState(
     val wallTypeId: BimWallTypeId? = null,
     /** Zona climática de invierno (α, A-E) elegida para el proyecto. */
     val climateZone: String? = null,
+    /** Altura del plano de corte de la planta, desde el suelo del nivel. */
+    val cutHeightMm: Double = BimCutPlane.DEFAULT_HEIGHT_MM,
     /** Clase de hueco que se está colocando. */
     val openingType: BimOpeningType = BimOpeningType.DOOR,
     val openingSizes: Map<BimOpeningType, BimOpeningSize> = DEFAULT_OPENING_SIZES,
@@ -231,6 +234,7 @@ class BimEditorViewModel(
                 wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
                 wallTypeId = saved.wallTypeId?.let(::BimWallTypeId),
                 climateZone = saved.climateZone,
+                cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
                 openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
                 openingStyleIds = decodeStyles(saved.openingStyles),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
@@ -634,6 +638,16 @@ class BimEditorViewModel(
         savePreferences()
     }
 
+    /** Cambia la altura del plano de corte; es un ajuste de la vista. */
+    fun setCutHeight(heightMm: Double) {
+        if (!heightMm.isFinite() || heightMm <= 0.0) {
+            state = state.copy(message = "La altura de corte debe ser mayor que cero.")
+            return
+        }
+        state = state.copy(cutHeightMm = heightMm)
+        savePreferences()
+    }
+
     /** Guarda un material y sus datos; afecta a todos los tipos que lo usan. */
     fun saveMaterial(material: BimMaterial) {
         runWallCommand(BimCommand.PutMaterial(material), "Material «" + material.name + "» guardado.")
@@ -674,7 +688,8 @@ class BimEditorViewModel(
                 state.openingSizes.entries.joinToString(";") { (type, size) ->
                     listOf(type.name, size.widthMm, size.heightMm, size.sillMm).joinToString(":")
                 },
-                state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id }
+                state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id },
+                state.cutHeightMm
             ),
             state.document.id.value
         )

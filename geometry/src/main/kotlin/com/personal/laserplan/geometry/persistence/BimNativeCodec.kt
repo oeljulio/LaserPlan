@@ -22,6 +22,8 @@ import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningId
 import com.personal.laserplan.geometry.bim.BimOpeningOperation
 import com.personal.laserplan.geometry.bim.BimOpeningStyle
+import com.personal.laserplan.geometry.bim.BimFrameMaterial
+import com.personal.laserplan.geometry.bim.BimGlazing
 import com.personal.laserplan.geometry.bim.BimOpeningStyleId
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimSillHeight
@@ -72,10 +74,17 @@ object BimNativeCodec {
     const val SWING_SCHEMA_VERSION = 7
     /** Versión necesaria solo con tipos de puerta o ventana. */
     const val STYLES_SCHEMA_VERSION = 8
+    /** Prestaciones de carpinterías y marcas de accesibilidad y evacuación. */
+    const val PERFORMANCE_SCHEMA_VERSION = 9
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val styled = document.openingStyles().isNotEmpty()
+        val performance = document.openings().any { it.accessible || it.evacuation } ||
+            document.openingStyles().any {
+                it.frameMaterial != null || it.glazing != null || it.declaredUValue != null ||
+                    it.acousticRaDba != null || it.fireResistance != null
+            }
+        val styled = performance || document.openingStyles().isNotEmpty()
         val swing = styled || document.openings().any { it.hingeAtEnd || it.opensRight }
         val physics = swing || document.materials().any { it.properties.isNotEmpty() || it.fireClass != null } ||
             document.wallTypes().any { it.acousticRaDba != null || it.fireResistance != null }
@@ -137,6 +146,10 @@ object BimNativeCodec {
                         put("opensRight", it.opensRight)
                     }
                     if (styled) put("styleId", it.styleId?.value)
+                    if (performance) {
+                        put("accessible", it.accessible)
+                        put("evacuation", it.evacuation)
+                    }
                 }
             },
             "spaces" to document.spaces().sortedBy { it.id.value }.map {
@@ -214,7 +227,15 @@ object BimNativeCodec {
                 "frameWidthMm" to it.frameWidthMm, "frameDepthMm" to it.frameDepthMm,
                 "setbackMm" to it.setbackMm, "leafThicknessMm" to it.leafThicknessMm,
                 "sashWidthMm" to it.sashWidthMm, "glassThicknessMm" to it.glassThicknessMm
-            )
+            ).apply {
+                if (performance) {
+                    put("frameMaterial", it.frameMaterial?.name)
+                    put("glazing", it.glazing?.name)
+                    put("declaredUValue", it.declaredUValue)
+                    put("acousticRaDba", it.acousticRaDba)
+                    put("fireResistance", it.fireResistance)
+                }
+            }
         }
         if (typed) payload["wallTypes"] = document.wallTypes().map {
             linkedMapOf<String, Any?>(
@@ -248,7 +269,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -294,7 +315,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..STYLES_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..PERFORMANCE_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -372,8 +393,11 @@ object BimNativeCodec {
                 exactKeys(item, setOf("id", "hostWallId", "type", "offsetFromStartMm",
                     "widthMm", "sillHeight", "heightMm") +
                     (if (version >= SWING_SCHEMA_VERSION) setOf("hingeAtEnd", "opensRight") else emptySet()) +
-                    if (version >= STYLES_SCHEMA_VERSION) setOf("styleId") else emptySet(), path)
+                    (if (version >= STYLES_SCHEMA_VERSION) setOf("styleId") else emptySet()) +
+                    if (version >= PERFORMANCE_SCHEMA_VERSION) setOf("accessible", "evacuation") else emptySet(), path)
                 fun flag(key: String) = version >= SWING_SCHEMA_VERSION && (item[key] as? Boolean
+                    ?: throw BimNativeFormatException(path + "." + key + " debe ser verdadero o falso."))
+                fun mark(key: String) = version >= PERFORMANCE_SCHEMA_VERSION && (item[key] as? Boolean
                     ?: throw BimNativeFormatException(path + "." + key + " debe ser verdadero o falso."))
                 val sillObject = objectValue(item["sillHeight"], path + ".sillHeight")
                 val sillKind = string(sillObject, "kind", path + ".sillHeight")
@@ -398,7 +422,9 @@ object BimNativeCodec {
                     number(item, "heightMm", path),
                     flag("hingeAtEnd"),
                     flag("opensRight"),
-                    nullableString(item["styleId"], path + ".styleId")?.let(::BimOpeningStyleId)
+                    nullableString(item["styleId"], path + ".styleId")?.let(::BimOpeningStyleId),
+                    mark("accessible"),
+                    mark("evacuation")
                 )
             }
             val spaces = array(payload, "spaces", "payload").mapIndexed { index, raw ->
@@ -508,9 +534,12 @@ object BimNativeCodec {
                 array(payload, "openingStyles", "payload").mapIndexed { index, raw ->
                     val path = "payload.openingStyles[" + index + "]"
                     val item = objectValue(raw, path)
+                    val performance = version >= PERFORMANCE_SCHEMA_VERSION
                     exactKeys(item, setOf("id", "name", "category", "operation", "leaves", "widthMm",
                         "heightMm", "sillMm", "frameWidthMm", "frameDepthMm", "setbackMm",
-                        "leafThicknessMm", "sashWidthMm", "glassThicknessMm"), path)
+                        "leafThicknessMm", "sashWidthMm", "glassThicknessMm") +
+                        if (performance) setOf("frameMaterial", "glazing", "declaredUValue", "acousticRaDba",
+                            "fireResistance") else emptySet(), path)
                     BimOpeningStyle(
                         BimOpeningStyleId(string(item, "id", path)), string(item, "name", path),
                         enumValue(string(item, "category", path), BimOpeningType.values(), path + ".category"),
@@ -520,7 +549,14 @@ object BimNativeCodec {
                         number(item, "frameWidthMm", path),
                         nullableNumber(item["frameDepthMm"], path + ".frameDepthMm"),
                         number(item, "setbackMm", path), number(item, "leafThicknessMm", path),
-                        number(item, "sashWidthMm", path), number(item, "glassThicknessMm", path)
+                        number(item, "sashWidthMm", path), number(item, "glassThicknessMm", path),
+                        nullableString(item["frameMaterial"], path + ".frameMaterial")
+                            ?.let { enumValue(it, BimFrameMaterial.values(), path + ".frameMaterial") },
+                        nullableString(item["glazing"], path + ".glazing")
+                            ?.let { enumValue(it, BimGlazing.values(), path + ".glazing") },
+                        nullableNumber(item["declaredUValue"], path + ".declaredUValue"),
+                        nullableNumber(item["acousticRaDba"], path + ".acousticRaDba"),
+                        nullableString(item["fireResistance"], path + ".fireResistance")
                     )
                 }
             } else emptyList()
