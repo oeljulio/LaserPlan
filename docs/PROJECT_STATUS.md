@@ -2,6 +2,14 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Etapa 3, APK 2: tipos de puerta y ventana (rama `bim/etapa-3-tipos-huecos`,
+  2026-12-26).** El usuario observó que el APK 1 dibujaba símbolos y no el modelo;
+  la vista de modelo pasa a mostrar el corte de la carpintería cerrada (marco,
+  hoja, vidrio, bordes del alféizar) y el arco queda como guía al seleccionar.
+  Tipos editables y duplicables; formato v8 solo si se usan. CI SUCCESS sobre
+  `22c34e9b3316ef39c3bc6a3f265294c29eb80c77` (ejecución #393 `51869051358`,
+  artefacto `LaserPlan-debug` ID `17880817013`). **Pendiente: prueba física.**
+  Sin unir a `main` (tampoco el APK 1).
 - **Etapa 3, APK 1: huecos (rama `bim/etapa-3-huecos`).** Puertas, ventanas y
   pasos: colocar deslizando sobre el muro, editar medidas y distancias, voltear,
   borrar y corte visible en planta. Sin tipos todavía. Formato v7 solo si una
