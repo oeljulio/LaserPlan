@@ -8,3 +8,6 @@
 -keep class org.locationtech.jts.operation.overlayng.** { *; }
 -keep class org.locationtech.jts.operation.valid.IsValidOp { *; }
 -dontwarn org.locationtech.jts.**
+
+# Filament se llama desde código nativo.
+-keep class com.google.android.filament.** { *; }

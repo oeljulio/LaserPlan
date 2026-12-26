@@ -1,0 +1,150 @@
+package com.personal.laserplan.bim.render
+
+import com.personal.laserplan.geometry.bim.BimMeshKind
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimScene
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/**
+ * Convierte la escena en un glTF binario en memoria, en metros, con Y hacia
+ * arriba y centrado en el modelo. El sombreado va en el color de cada vértice,
+ * así que no hacen falta luces y los colores son siempre los mismos.
+ */
+object BimGlb {
+    /** Color RGBA de cada grupo; el orden es el de dibujo. */
+    private enum class Group(val red: Float, val green: Float, val blue: Float, val alpha: Float) {
+        WALL(0.86f, 0.87f, 0.89f, 1f),
+        DOOR(0.66f, 0.49f, 0.33f, 1f),
+        SELECTED(0.25f, 0.52f, 0.96f, 1f),
+        EDGES(0.20f, 0.24f, 0.32f, 1f),
+        WINDOW(0.45f, 0.70f, 0.90f, 0.45f)
+    }
+
+    private class Buffers(val group: Group) {
+        val positions = ArrayList<Float>()
+        val colors = ArrayList<Float>()
+        val count get() = positions.size / 3
+    }
+
+    /** Centro de la escena, que pasa a ser el origen del glTF. */
+    fun centre(scene: BimScene) = BimPoint3(
+        (scene.minimum.xMm + scene.maximum.xMm) / 2.0,
+        (scene.minimum.yMm + scene.maximum.yMm) / 2.0,
+        (scene.minimum.zMm + scene.maximum.zMm) / 2.0
+    )
+
+    /** Nulo si no hay nada que dibujar. */
+    fun write(scene: BimScene, selected: Set<String>): ByteArray? {
+        if (scene.isEmpty) return null
+        val centre = centre(scene)
+        val groups = Group.values().associateWith { Buffers(it) }
+
+        fun add(buffers: Buffers, p: BimPoint3, shade: Float) {
+            buffers.positions += ((p.xMm - centre.xMm) / 1000.0).toFloat()
+            buffers.positions += ((p.zMm - centre.zMm) / 1000.0).toFloat()
+            buffers.positions += (-(p.yMm - centre.yMm) / 1000.0).toFloat()
+            buffers.colors += buffers.group.red * shade
+            buffers.colors += buffers.group.green * shade
+            buffers.colors += buffers.group.blue * shade
+            buffers.colors += buffers.group.alpha
+        }
+
+        scene.meshes.forEach { mesh ->
+            val buffers = groups.getValue(
+                when {
+                    mesh.elementId in selected -> Group.SELECTED
+                    mesh.kind == BimMeshKind.DOOR -> Group.DOOR
+                    mesh.kind == BimMeshKind.WINDOW -> Group.WINDOW
+                    else -> Group.WALL
+                }
+            )
+            mesh.triangles.chunked(3).forEach { triangle ->
+                val shade = shade(triangle[0], triangle[1], triangle[2])
+                triangle.forEach { add(buffers, it, shade) }
+            }
+        }
+        scene.edges.forEach { add(groups.getValue(Group.EDGES), it, 1f) }
+        return pack(groups.values.filter { it.count > 0 })
+    }
+
+    /** Más claro arriba; los lados cambian según su orientación. */
+    private fun shade(a: BimPoint3, b: BimPoint3, c: BimPoint3): Float {
+        val ux = b.xMm - a.xMm
+        val uy = b.yMm - a.yMm
+        val uz = b.zMm - a.zMm
+        val vx = c.xMm - a.xMm
+        val vy = c.yMm - a.yMm
+        val vz = c.zMm - a.zMm
+        val nx = uy * vz - uz * vy
+        val ny = uz * vx - ux * vz
+        val nz = ux * vy - uy * vx
+        val length = sqrt(nx * nx + ny * ny + nz * nz)
+        if (length == 0.0) return 1f
+        return when {
+            nz / length > 0.7 -> 1f
+            nz / length < -0.7 -> 0.5f
+            else -> (0.66 + 0.24 * abs(nx * 0.8 + ny * 0.6) / length).toFloat()
+        }
+    }
+
+    private fun pack(groups: List<Buffers>): ByteArray {
+        val size = groups.sumOf { it.count * (3 + 4 + 1) * 4 }
+        val binary = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN)
+        val views = ArrayList<String>()
+        val accessors = ArrayList<String>()
+        val primitives = ArrayList<String>()
+        val materials = ArrayList<String>()
+
+        fun view(length: Int, start: Int, target: Int): Int {
+            views += """{"buffer":0,"byteOffset":$start,"byteLength":$length,"target":$target}"""
+            return views.size - 1
+        }
+
+        groups.forEach { buffers ->
+            val count = buffers.count
+            var start = binary.position()
+            buffers.positions.forEach { binary.putFloat(it) }
+            val axis = (0..2).map { i -> (0 until count).map { buffers.positions[it * 3 + i] } }
+            accessors += """{"bufferView":${view(count * 12, start, 34962)},"componentType":5126,""" +
+                """"count":$count,"type":"VEC3","min":[${axis.joinToString(",") { it.minOf { v -> v }.toString() }}],""" +
+                """"max":[${axis.joinToString(",") { it.maxOf { v -> v }.toString() }}]}"""
+            val position = accessors.size - 1
+            start = binary.position()
+            buffers.colors.forEach { binary.putFloat(it) }
+            accessors += """{"bufferView":${view(count * 16, start, 34962)},"componentType":5126,""" +
+                """"count":$count,"type":"VEC4"}"""
+            val color = accessors.size - 1
+            start = binary.position()
+            repeat(count) { binary.putInt(it) }
+            accessors += """{"bufferView":${view(count * 4, start, 34963)},"componentType":5125,""" +
+                """"count":$count,"type":"SCALAR"}"""
+            val indices = accessors.size - 1
+            val mode = if (buffers.group == Group.EDGES) 1 else 4
+            primitives += """{"attributes":{"POSITION":$position,"COLOR_0":$color},"indices":$indices,""" +
+                """"mode":$mode,"material":${materials.size}}"""
+            val blend = if (buffers.group == Group.WINDOW) ""","alphaMode":"BLEND"""" else ""
+            materials += """{"pbrMetallicRoughness":{"baseColorFactor":[1,1,1,1]},"doubleSided":true$blend,""" +
+                """"extensions":{"KHR_materials_unlit":{}}}"""
+        }
+
+        val json = """{"asset":{"version":"2.0"},"extensionsUsed":["KHR_materials_unlit"],"scene":0,""" +
+            """"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],""" +
+            """"meshes":[{"primitives":[${primitives.joinToString(",")}]}],""" +
+            """"materials":[${materials.joinToString(",")}],""" +
+            """"accessors":[${accessors.joinToString(",")}],""" +
+            """"bufferViews":[${views.joinToString(",")}],""" +
+            """"buffers":[{"byteLength":$size}]}"""
+        // Cada bloque del formato se alinea a cuatro bytes.
+        var text = json.toByteArray(Charsets.UTF_8)
+        if (text.size % 4 != 0) text += ByteArray(4 - text.size % 4) { ' '.code.toByte() }
+        val total = 12 + 8 + text.size + 8 + size
+        val result = ByteBuffer.allocate(total).order(ByteOrder.LITTLE_ENDIAN)
+        result.putInt(0x46546C67).putInt(2).putInt(total)
+        result.putInt(text.size).putInt(0x4E4F534A).put(text)
+        result.putInt(size).putInt(0x004E4942).put(binary.array())
+        return result.array()
+    }
+}

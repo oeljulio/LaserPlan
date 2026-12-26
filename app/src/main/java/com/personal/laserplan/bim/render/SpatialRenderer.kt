@@ -1,0 +1,22 @@
+package com.personal.laserplan.bim.render
+
+import android.view.View
+import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimScene
+
+/**
+ * Motor de dibujo 3D (decisión D8). Solo pinta la escena derivada del modelo:
+ * no guarda ni cambia geometría.
+ */
+interface SpatialRenderer {
+    /** Superficie donde se dibuja. */
+    val surface: View
+
+    /** Sustituye lo dibujado; [selected] son los elementos resaltados. */
+    fun show(scene: BimScene, selected: Set<String>)
+
+    fun look(camera: BimOrbitCamera, scene: BimScene)
+
+    /** Libera los recursos del motor; después no se puede usar. */
+    fun destroy()
+}
