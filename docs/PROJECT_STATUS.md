@@ -4893,3 +4893,10 @@ ambos criterios.
 - El dibujo 3D no se prueba en CI.
 - Corrección (cb5e7bd probado en dispositivo: toque desplazado y giro excéntrico): la causa era que la cámara de dibujo cambiaba altura por profundidad en ojo y objetivo, desde la primera versión 3D. Commit 69bae64, CI #425 (run 51982820777) correcto, con prueba de coincidencia dibujo/toque. Pendiente de aceptación.
 - **Aceptado en dispositivo por el usuario (2026-12-26):** vista 3D (69bae64). Unida a `main`.
+
+### Forjados, entrega 1 (2026-12-26, pendiente de aceptación)
+
+- Rama `bim/forjados`, commit 839c5a2, CI #429 (run 52004830755) correcto en el 2.º intento (el 1.º falló al descargar Robolectric).
+- Elemento `BimSlab`: punto interior, espesor y cota superior; el contorno es la cara exterior de los muros y los sigue. Formato v13 solo si hay forjados.
+- Herramienta «Forjado», dibujo y selección en 3D, propiedades y borrado.
+- Sin tipos ni capas, sin huecos de escalera, sin dibujo en planta.
