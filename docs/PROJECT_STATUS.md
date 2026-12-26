@@ -9,7 +9,7 @@
   Tipos editables y duplicables; formato v8 solo si se usan. CI SUCCESS sobre
   `22c34e9b3316ef39c3bc6a3f265294c29eb80c77` (ejecución #393 `51869051358`,
   artefacto `LaserPlan-debug` ID `17880817013`). **Pendiente: prueba física.**
-  Sin unir a `main` (tampoco el APK 1).
+  **Aceptado por el usuario en dispositivo; APK 1 y 2 integrados en `main`.**
 - **Etapa 3, APK 1: huecos (rama `bim/etapa-3-huecos`).** Puertas, ventanas y
   pasos: colocar deslizando sobre el muro, editar medidas y distancias, voltear,
   borrar y corte visible en planta. Sin tipos todavía. Formato v7 solo si una
