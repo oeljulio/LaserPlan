@@ -36,6 +36,7 @@ import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimSnapCandidate
 import com.personal.laserplan.geometry.bim.BimSnapResult
 import com.personal.laserplan.geometry.bim.BimAngularConstraint
+import com.personal.laserplan.geometry.bim.BimCornerSnap
 import com.personal.laserplan.geometry.bim.derivation.BimCancellation
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationState
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
@@ -156,6 +157,12 @@ data class BimEditorUiState(
     /** Tipo abierto en su editor. */
     val editingTypeId: BimWallTypeId? = null,
     val orthoEnabled: Boolean = false,
+    /** Al seguir un muro con un giro cercano a 90°, se fija la esquina en L. */
+    val cornerSnapEnabled: Boolean = true,
+    /** Aviso de la esquina en L que se va a crear. */
+    val cornerHint: String? = null,
+    /** El siguiente muro sale del final del anterior. */
+    val chainWalls: Boolean = false,
     val gridSnapEnabled: Boolean = false,
     val polarEnabled: Boolean = false,
     val polarStepDegrees: Double = 15.0,
@@ -258,6 +265,8 @@ class BimEditorViewModel(
                 climateZone = saved.climateZone,
                 cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
                 planSettings = decodePlan(saved.plan),
+                chainWalls = saved.chainWalls ?: true,
+                cornerSnapEnabled = saved.cornerSnap ?: true,
                 openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
                 openingStyleIds = decodeStyles(saved.openingStyles),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
@@ -271,6 +280,7 @@ class BimEditorViewModel(
     fun setTool(tool: BimEditorTool) {
         state = state.copy(
             activeTool = tool,
+            cornerHint = null,
             pendingWallStart = null,
             pendingStart = null,
             pendingConnection = null,
@@ -452,7 +462,8 @@ class BimEditorViewModel(
     }
 
     private fun createWall(start: BimWallEnd, end: BimWallEnd) {
-        publishWall {
+        // Acabar sobre algo que ya existe cierra la cadena.
+        publishWall(end.point, closes = end is BimWallEnd.Connected) {
             BimWallConnection.create(
                 state.document, state.activeLevelId, start, end, state.drawingThicknessMm,
                 typeId = state.drawingType?.id
@@ -461,7 +472,7 @@ class BimEditorViewModel(
     }
 
     private fun createReferencedWall(start: BimPoint2, end: BimPoint2) {
-        publishWall {
+        publishWall(end, closes = restsOnWall(BimWallEnd.Free(end))) {
             BimWallReferenceBuilder.create(
                 state.document, state.activeLevelId, start, end,
                 state.wallReference, state.drawingThicknessMm, state.snapEnabled,
@@ -470,7 +481,7 @@ class BimEditorViewModel(
         }
     }
 
-    private fun publishWall(compose: () -> BimWallCreationCommand) {
+    private fun publishWall(next: BimPoint2, closes: Boolean, compose: () -> BimWallCreationCommand) {
         try {
             val creation = compose()
             val result = session.dispatch(creation.command, state.document.revision)
@@ -479,7 +490,11 @@ class BimEditorViewModel(
                 selectedWallId = creation.wallId,
                 message = "Muro creado en la revisión " + result.document.revision + "."
             )
-            state = state.copy(activeTool = BimEditorTool.SELECT, propertiesOpen = false)
+            if (!state.chainWalls) {
+                state = state.copy(activeTool = BimEditorTool.SELECT, propertiesOpen = false)
+            } else {
+                continueFrom(next.takeUnless { closes })
+            }
         } catch (error: Exception) {
             state = state.copy(
                 pendingConnection = null,
@@ -489,6 +504,63 @@ class BimEditorViewModel(
                 message = error.message ?: "No se pudo crear el muro."
             )
         }
+    }
+
+    /** Con «Encadenar», deja la herramienta lista; sin [point], espera un inicio nuevo. */
+    private fun continueFrom(point: BimPoint2?) {
+        val end = point?.let { start ->
+            val candidate = if (state.snapEnabled && state.wallReference == BimWallReference.AXIS) {
+                BimWallConnection.detect(state.document, state.activeLevelId, start, 1.0)
+            } else null
+            candidate?.let { BimWallEnd.Connected(it) } ?: BimWallEnd.Free(start)
+        }
+        state = state.copy(
+            activeTool = BimEditorTool.WALL,
+            propertiesOpen = false,
+            selectedWallId = null,
+            cornerHint = null,
+            distanceInputMm = "",
+            snapCandidate = null,
+            previewCandidate = null,
+            pendingStart = end,
+            pendingWallStart = end?.point,
+            previewPoint = end?.point,
+            message = if (end == null) "Cadena cerrada. Toca otro punto de inicio o Cancelar."
+            else "Sigue el muro: arrastra el siguiente extremo, o Cancelar para terminar."
+        )
+    }
+
+    /** Activa o desactiva el encadenado de muros. */
+    fun toggleChainWalls() {
+        state = state.copy(chainWalls = !state.chainWalls)
+        savePreferences()
+    }
+
+    /** Activa o desactiva la esquina en L. */
+    fun toggleCornerSnap() {
+        changePrecision(state.copy(cornerSnapEnabled = !state.cornerSnapEnabled, cornerHint = null))
+        savePreferences()
+    }
+
+    /** Ajusta a la perpendicular exacta si el trazo sale de un muro casi a 90°. */
+    private fun squareCorner(result: BimSnapResult): BimSnapResult {
+        val start = state.pendingWallStart
+        if (state.cornerHint != null) state = state.copy(cornerHint = null)
+        if (start == null || !state.cornerSnapEnabled || state.orthoEnabled || state.polarEnabled) return result
+        val square = BimCornerSnap.perpendicular(state.document, state.activeLevelId, start, result.point)
+            ?: return result
+        // Una referencia explícita (nodo, intersección…) manda si no está ya a 90°.
+        val auxiliary = result.candidate?.kind in setOf(
+            null, BimSnapKind.GRID, BimSnapKind.ALIGNMENT, BimSnapKind.ON_AXIS, BimSnapKind.FACE,
+            BimSnapKind.TRACKING
+        )
+        val exact = square.distanceTo(result.point) <= 0.5
+        if (!auxiliary && !exact) return result
+        state = state.copy(
+            cornerHint = "Esquina en L en (" + Math.round(start.xMm) + ", " + Math.round(start.yMm) + ") · Orto 90°"
+        )
+        return if (exact && !auxiliary) result
+        else BimSnapResult(square, result.candidate?.takeIf { it.point.distanceTo(square) <= 1e-9 })
     }
 
     /**
@@ -501,7 +573,7 @@ class BimEditorViewModel(
         gridSizeMm: Double
     ): Pair<BimWallEnd, BimSnapCandidate?> {
         val start = state.pendingWallStart
-        val resolved = resolveDrawingPoint(point, toleranceMm, gridSizeMm)
+        val resolved = squareCorner(resolveDrawingPoint(point, toleranceMm, gridSizeMm))
         val target = if (start == null) resolved.point else applyDistanceInput(start, resolved.point)
         val marker = resolved.candidate.takeIf { target == resolved.point }
         // Cara y esquina son puntos fuera del eje: se respetan, sin conectar.
@@ -748,7 +820,9 @@ class BimEditorViewModel(
                 },
                 state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id },
                 state.cutHeightMm,
-                state.planSettings.run { "${paper.name}:$scale:$hatched" }
+                state.planSettings.run { "${paper.name}:$scale:$hatched" },
+                state.chainWalls,
+                state.cornerSnapEnabled
             ),
             state.document.id.value
         )

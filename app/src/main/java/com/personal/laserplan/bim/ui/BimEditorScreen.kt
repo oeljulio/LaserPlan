@@ -179,31 +179,6 @@ fun BimEditorScreen(
                 ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Ajustar vista") },
-                        onClick = {
-                            menuOpen = false
-                            if (canvasSize.width > 0 && canvasSize.height > 0) {
-                                // El margen deja el plano por encima de los paneles flotantes.
-                                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
-                                viewModel.fitViewport(
-                                    canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin
-                                )
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Plano") },
-                        onClick = { menuOpen = false; onPlan() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Cuadro de superficies") },
-                        onClick = { menuOpen = false; scheduleOpen = true }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Plano de corte: " + state.cutHeightMm.toInt() + " mm") },
-                        onClick = { menuOpen = false; cutDialog = true }
-                    )
-                    DropdownMenuItem(
                         text = { Text("Guardar") },
                         enabled = state.storageError == null && !state.migrationRequired,
                         onClick = { menuOpen = false; viewModel.saveNow() }
@@ -495,6 +470,14 @@ fun BimEditorScreen(
                 }
             }
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
+                    tonalElevation = 4.dp, shape = MaterialTheme.shapes.small
+                ) {
+                    Text(it, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
             state.openingPreview?.let {
                 BimOpeningReadout(state.document, it, Modifier.align(Alignment.TopCenter).padding(8.dp))
             }
@@ -620,6 +603,12 @@ fun BimEditorScreen(
                                         label = { Text("Orto") }
                                     )
                                     FilterChip(
+                                        selected = state.cornerSnapEnabled,
+                                        onClick = viewModel::toggleCornerSnap,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("L 90°") }
+                                    )
+                                    FilterChip(
                                         selected = state.gridSnapEnabled,
                                         onClick = viewModel::toggleGridSnap,
                                         modifier = Modifier.weight(1f),
@@ -645,31 +634,18 @@ fun BimEditorScreen(
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.activeTool != BimEditorTool.SELECT) {
-                            Button(
-                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text(if (state.activeTool == BimEditorTool.WALL) "Cancelar" else "Terminar") }
-                        } else {
-                            Button(
-                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.WALL) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Muro") }
-                            Button(
-                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.OPENING) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Hueco") }
-                            Button(
-                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.ROOM) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Recinto") }
+                    BimToolBar(
+                        state, viewModel, aidsOpen, { aidsOpen = it }, onPlan,
+                        onSchedule = { scheduleOpen = true },
+                        onCut = { cutDialog = true },
+                        onFit = {
+                            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                                // El margen deja el plano por encima de los paneles flotantes.
+                                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
+                                viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { aidsOpen = !aidsOpen },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text(if (aidsOpen) "Cerrar ayudas" else "Ayudas") }
-                    }
+                    )
                 }
             }
         }

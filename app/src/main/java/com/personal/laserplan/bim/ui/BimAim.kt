@@ -300,6 +300,11 @@ internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewMod
             }
         }
         BimWallTypeSelector(state.document, state.drawingType?.id, viewModel)
+        FilterChip(
+            selected = state.chainWalls,
+            onClick = viewModel::toggleChainWalls,
+            label = { Text("Encadenar") }
+        )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (state.drawingType == null) OutlinedTextField(
                 value = thickness,
