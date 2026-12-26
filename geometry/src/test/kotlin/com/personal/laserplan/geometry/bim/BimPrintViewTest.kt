@@ -56,7 +56,7 @@ class BimPrintViewTest {
         var (document, walls) = room()
         val opening = BimOpening(
             BimOpeningId.generate(), walls[0].id, BimOpeningType.PASSAGE, 1000.0, 900.0,
-            BimSillHeight.Unset, 2100.0
+            BimSillHeight.Defined(0.0), 2100.0
         )
         document = BimCommandProcessor.execute(document, BimCommand.PutOpening(opening)).document
         val chain = BimDimensions.wholeWall(document, walls[0].id, 1, false)
