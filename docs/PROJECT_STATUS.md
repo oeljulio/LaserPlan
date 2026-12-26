@@ -21,10 +21,11 @@
     APK ID `17915617299`. Es la APK vigente.
   - Sin hacer: editor de estilos, cotas exteriores automáticas, cotas a cara del
     núcleo.
-- **Vista 3D (BIM-4), en `bim/vista-3d`, sin integrar.** Geometría derivada
-  (`BimScene`), cámara orbital y selección en `:geometry`, sin pantalla todavía.
-  CI #420 `51964969335` SUCCESS sobre `9b8d5bb`. Pendiente aprobar la dependencia
-  Filament (D8) para dibujarla.
+- **Vista 3D (BIM-4, primera entrega), en `bim/vista-3d`, sin integrar;
+  pendiente de aceptación en dispositivo.** Botón 3D/2D, giro, desplazamiento,
+  zoom, toque para ver y cambiar propiedades. Filament 1.82.0 (aprobado, D8)
+  tras `SpatialRenderer`. CI #421 `51967077543` SUCCESS sobre `c0f16fd`. La APK
+  pasa de 15,4 a 27,5 MB. Sin comprobar: páginas de 16 KB y release con R8.
 - **Etapa 5, entrega 5: anotaciones (integrada en `main`,
   aceptada en dispositivo el 2026-12-26).** Textos (Anotar → Texto), etiquetas P1/V1 con
   cuadro de carpinterías, cajetín y norte. CI #418 `51961064472` SUCCESS sobre
