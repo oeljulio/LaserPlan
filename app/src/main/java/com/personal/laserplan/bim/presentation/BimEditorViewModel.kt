@@ -1533,7 +1533,7 @@ class BimEditorViewModel(
             selectedOpeningId = null,
             selectedDimensionId = null,
             selectedTextId = null,
-            selectedSpaceId = null, selectedSlabId = null,
+            selectedSpaceId = null, selectedSlabId = null, selectedElementId = null,
             selectedSeparatorId = null,
             propertiesOpen = id != null,
             editingTypeId = null, editingSlabTypeId = null,
@@ -2084,7 +2084,7 @@ class BimEditorViewModel(
 
     fun selectSpace(id: BimSpaceId?) {
         state = state.copy(
-            selectedSpaceId = id, selectedSlabId = null, selectedElementId = null, selectedElementId = null, selectedSeparatorId = null, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
+            selectedSpaceId = id, selectedSlabId = null, selectedElementId = null, selectedSeparatorId = null, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
             editingTypeId = null, editingSlabTypeId = null, editingStyleId = null,
             message = if (id == null) "Sin selección." else "Recinto seleccionado."
         )
