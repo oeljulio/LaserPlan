@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import kotlin.math.abs
+import com.personal.laserplan.geometry.bim.BimDraftingId
+import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.jts.BimRoomFace
@@ -117,6 +120,10 @@ data class BimEditorUiState(
     /** Nombre que recibirá el próximo recinto. */
     val roomName: String = "Salón",
     val selectedSpaceId: BimSpaceId? = null,
+    /** La herramienta Recinto traza líneas divisorias en vez de crear recintos. */
+    val dividingRooms: Boolean = false,
+    val separatorStart: BimPoint2? = null,
+    val selectedSeparatorId: BimDraftingId? = null,
     val snapEnabled: Boolean = true,
     /** Capturas activas cuando Snap está encendido. */
     val snapKinds: Set<BimSnapKind> = BIM_SNAP_OPTIONS.flatMapTo(LinkedHashSet()) { it.second },
@@ -269,6 +276,8 @@ class BimEditorViewModel(
             openingPreview = null,
             selectedOpeningId = null,
             selectedSpaceId = null,
+            separatorStart = null,
+            selectedSeparatorId = null,
             editingStyleId = null,
             selectedWallId = if (tool == BimEditorTool.OPENING) null else state.selectedWallId,
             message = when (tool) {
@@ -305,12 +314,17 @@ class BimEditorViewModel(
                 return
             }
             // Dentro de un recinto manda el recinto, salvo que se toque el propio muro.
+            val line = separatorAt(point, hitToleranceMm)
+            if (line != null) {
+                selectSeparator(line.id)
+                return
+            }
             val room = if (wallAt(point, 0.0) == null) roomAt(point) else null
             if (room != null) selectSpace(room.id) else selectWallAt(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.ROOM) {
-            placeRoom(point)
+            if (state.dividingRooms) placeSeparatorPoint(point, hitToleranceMm) else placeRoom(point)
             return
         }
         if (state.pendingConnection != null) {
@@ -920,7 +934,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedSpaceId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            selectedOpeningId = id, selectedSpaceId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
             editingStyleId = null,
             message = if (id == null) "Sin selección." else "Hueco seleccionado."
         )
@@ -962,6 +976,7 @@ class BimEditorViewModel(
             selectedWallId = id,
             selectedOpeningId = null,
             selectedSpaceId = null,
+            selectedSeparatorId = null,
             propertiesOpen = id != null,
             editingTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
@@ -1172,7 +1187,7 @@ class BimEditorViewModel(
         val current = state.projection?.takeIf { state.projectionRevision == state.document.revision }
             ?: (BimPlanProjector.project(state.document, state.activeLevelId) as? BimProjectionOutcome.Success)
                 ?.projection
-        return current?.let { BimRoomGeometry.faces(it.wallRegions) }.orEmpty()
+        return current?.let { BimRoomGeometry.faces(it.wallRegions, separators()) }.orEmpty()
     }
 
     private fun roomAt(point: BimPoint2): BimSpace? {
@@ -1196,12 +1211,65 @@ class BimEditorViewModel(
     }
 
     fun setRoomName(name: String) {
-        state = state.copy(roomName = name)
+        state = state.copy(roomName = name, dividingRooms = false, separatorStart = null)
+    }
+
+    /** Pasa a trazar líneas divisorias. */
+    fun startDividing() {
+        state = state.copy(dividingRooms = true, separatorStart = null, message = "Toca los dos extremos de la línea.")
+    }
+
+    private fun separators() = state.document.draftingItems()
+        .filterIsInstance<BimRoomSeparator>().filter { it.levelId == state.activeLevelId }
+
+    private fun separatorAt(point: BimPoint2, toleranceMm: Double) =
+        separators().map { it to distanceToSegment(point, it.start, it.end) }
+            .filter { it.second <= toleranceMm }.minByOrNull { it.second }?.first
+
+    private fun placeSeparatorPoint(point: BimPoint2, toleranceMm: Double) {
+        val faces = roomFaces()
+        var target = BimRoomGeometry.snapToBoundary(faces, point, toleranceMm)
+        if (target == null) {
+            state = state.copy(message = "Toca sobre la cara de un muro.")
+            return
+        }
+        val first = state.separatorStart
+        if (first == null) {
+            state = state.copy(separatorStart = target, message = "Toca el otro extremo.")
+            return
+        }
+        // Se endereza si casi es horizontal o vertical y sigue cayendo sobre una cara.
+        val level = if (abs(target.yMm - first.yMm) < abs(target.xMm - first.xMm)) {
+            BimPoint2(target.xMm, first.yMm)
+        } else {
+            BimPoint2(first.xMm, target.yMm)
+        }
+        if (level.distanceTo(target) <= toleranceMm) {
+            BimRoomGeometry.snapToBoundary(faces, level, STRAIGHTEN_MM)?.takeIf { it.distanceTo(level) <= STRAIGHTEN_MM }
+                ?.let { target = level }
+        }
+        val line = BimRoomSeparator(BimDraftingId.generate(), state.activeLevelId, first, target!!)
+        runWallCommand(BimCommand.PutDrafting(line), "Línea divisoria creada.")
+        state = state.copy(separatorStart = null)
+    }
+
+    fun selectSeparator(id: BimDraftingId?) {
+        state = state.copy(
+            selectedSeparatorId = id, selectedSpaceId = null, selectedOpeningId = null, selectedWallId = null,
+            propertiesOpen = false, editingTypeId = null, editingStyleId = null,
+            message = if (id == null) "Sin selección." else "Línea divisoria seleccionada."
+        )
+    }
+
+    fun deleteSelectedSeparator() {
+        val id = state.selectedSeparatorId ?: return
+        runWallCommand(BimCommand.RemoveDrafting(id), "Línea borrada. Pulsa Deshacer para recuperarla.")
+        state = state.copy(selectedSeparatorId = null)
     }
 
     fun selectSpace(id: BimSpaceId?) {
         state = state.copy(
-            selectedSpaceId = id, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
+            selectedSpaceId = id, selectedSeparatorId = null, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
             editingTypeId = null, editingStyleId = null,
             message = if (id == null) "Sin selección." else "Recinto seleccionado."
         )
@@ -1227,6 +1295,8 @@ class BimEditorViewModel(
         runWallCommand(BimCommand.RemoveSpace(id), "Recinto borrado. Pulsa Deshacer para recuperarlo.")
         if (state.document.space(id) == null) state = state.copy(selectedSpaceId = null)
     }
+
+    private val STRAIGHTEN_MM = 1.0
 
     private fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
         selectWall(wallAt(point, hitToleranceMm)?.id)

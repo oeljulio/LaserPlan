@@ -107,9 +107,13 @@ internal fun BimRoomOptions(state: BimEditorUiState, viewModel: BimEditorViewMod
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        FilterChip(
+            selected = state.dividingRooms, onClick = viewModel::startDividing,
+            label = { Text("Línea divisoria") }
+        )
         BimRoomCommands.names.forEach { name ->
             FilterChip(
-                selected = state.roomName == name,
+                selected = !state.dividingRooms && state.roomName == name,
                 onClick = { viewModel.setRoomName(name) },
                 label = { Text(name) }
             )
@@ -209,6 +213,16 @@ internal fun BimRoomSchedule(state: BimEditorUiState, faces: List<BimRoomFace>, 
                         Text("Total útil", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                         Text(squareMeters(BimRoomReport.totalAreaMm2(rows)), style = MaterialTheme.typography.titleSmall)
                     }
+                }
+                state.projection?.let { plan ->
+                    Row {
+                        Text("Construida", modifier = Modifier.weight(1f))
+                        Text(squareMeters(BimRoomGeometry.builtAreaMm2(plan.wallRegions)))
+                    }
+                    Text(
+                        "Construida: por la cara exterior de los muros, patios cerrados incluidos.",
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
             }
         }
