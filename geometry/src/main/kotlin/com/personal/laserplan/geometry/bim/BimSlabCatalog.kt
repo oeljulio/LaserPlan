@@ -44,8 +44,17 @@ object BimSlabCatalog {
     private val foam = m("espuma-pe", "Lámina de espuma de polietileno", "#F4F4F4", 0.072, null, null, null,
         "Catálogo CTE, λ 0,038-0,072")
 
+    private val steel = m("acero", "Acero", "#6F7680", 50.0, 7800.0, 450.0, null)
+    private val bitumen = m("lamina-bituminosa", "Lámina bituminosa", "#2E2E2E", 0.23, 1100.0, 1000.0, 50000.0)
+    private val clayTile = m("teja-ceramica", "Teja de arcilla cocida", "#B4553A", 1.00, 2000.0, 800.0, 30.0)
+    private val gravel = m("grava", "Arena y grava", "#A8A29A", 2.00, 2200.0, 910.0, 50.0,
+        "Catálogo CTE, ρ 1700-2200")
+    private val slopeConcrete = m("hormigon-pendientes", "Hormigón ligero de pendientes", "#C4C2BC", 1.35, 2000.0,
+        1000.0, 60.0, "Catálogo CTE, ρ 1800-2000")
+
     val materials: List<BimMaterial> = listOf(
-        oneWayCeramic, oneWayConcrete, waffle, solid, hollowCore, sanitary, massConcrete, stoneware, foam
+        oneWayCeramic, oneWayConcrete, waffle, solid, hollowCore, sanitary, massConcrete, stoneware, foam,
+        steel, bitumen, clayTile, gravel, slopeConcrete
     )
 
     /** Material de este catálogo o del de muros. */
@@ -71,6 +80,12 @@ object BimSlabCatalog {
         BimWallLayer(BimMaterialId("xps"), 40.0, BimLayerFunction.INSULATION), structure(core, depth)
     )
 
+    private fun roofCore() = listOf(
+        BimWallLayer(BimMaterialId("xps"), 50.0, BimLayerFunction.INSULATION),
+        BimWallLayer(bitumen.id, 4.0, BimLayerFunction.WATERPROOFING), structure(slopeConcrete, 80.0),
+        structure(oneWayCeramic, 300.0), finish("yeso", 15.0)
+    )
+
     val templates: List<Template> = listOf(
         Template("Unidireccional cerámico", BimSlabUse.INTERMEDIATE, between(oneWayCeramic, 300.0)),
         Template("Unidireccional de hormigón", BimSlabUse.INTERMEDIATE, between(oneWayConcrete, 300.0)),
@@ -78,6 +93,18 @@ object BimSlabCatalog {
         Template("Losa maciza", BimSlabUse.INTERMEDIATE, between(solid, 200.0)),
         Template("Losa alveolar", BimSlabUse.INTERMEDIATE, between(hollowCore, 300.0)),
         Template("Forjado sanitario", BimSlabUse.GROUND, ground(sanitary, 300.0)),
-        Template("Solera", BimSlabUse.GROUND, ground(massConcrete, 150.0))
+        Template("Solera", BimSlabUse.GROUND, ground(massConcrete, 150.0)),
+        Template("Azotea transitable", BimSlabUse.ROOF, listOf(finish("gres", 10.0), finish("mortero", 40.0)) +
+            roofCore()),
+        Template("Azotea con grava (invertida)", BimSlabUse.ROOF, listOf(
+            finish("grava", 50.0), BimWallLayer(BimMaterialId("xps"), 60.0, BimLayerFunction.INSULATION),
+            BimWallLayer(bitumen.id, 4.0, BimLayerFunction.WATERPROOFING), structure(slopeConcrete, 80.0),
+            structure(oneWayCeramic, 300.0), finish("yeso", 15.0)
+        )),
+        Template("Cubierta de teja", BimSlabUse.ROOF, listOf(
+            finish("teja-ceramica", 20.0), finish("mortero", 30.0),
+            BimWallLayer(BimMaterialId("xps"), 60.0, BimLayerFunction.INSULATION),
+            structure(oneWayCeramic, 300.0), finish("yeso", 15.0)
+        ))
     )
 }

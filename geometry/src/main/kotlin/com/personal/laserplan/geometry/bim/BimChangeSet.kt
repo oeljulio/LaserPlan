@@ -194,6 +194,9 @@ internal object BimChangeSetBuilder {
         collect(before.slabTypeStore, after.slabTypeStore, BimElementType.SLAB_TYPE, { it.value }) {
             mapOf("slabType.content" to it)
         }
+        collect(before.elementStore, after.elementStore, BimElementType.BUILDING, { it.value }) {
+            mapOf("building.content" to it)
+        }
         collect(before.slabStore, after.slabStore, BimElementType.SLAB, { it.value }) {
             mapOf("slab.content" to it)
         }

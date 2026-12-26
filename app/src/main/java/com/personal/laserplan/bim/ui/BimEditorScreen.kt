@@ -80,6 +80,8 @@ import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimPlanShapes
+import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
@@ -139,7 +141,9 @@ fun BimEditorScreen(
     var view3d by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
     // En 3D las propiedades se abren a petición, para no tapar el modelo.
-    var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId) { mutableStateOf(false) }
+    var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId,
+        state.selectedElementId
+    ) { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
     val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
         state.projection?.let {
@@ -259,7 +263,9 @@ fun BimEditorScreen(
                 Bim3DView(state, camera3d, { camera3d = it }) { id ->
                     val opening = state.document.openings().firstOrNull { it.id.value == id }
                     val slab = state.document.slabs().firstOrNull { it.id.value == id }
-                    if (opening != null) viewModel.selectOpening(opening.id)
+                    val element = state.document.elements().firstOrNull { it.id.value == id }
+                    if (element != null) viewModel.selectElement(element.id)
+                    else if (opening != null) viewModel.selectOpening(opening.id)
                     else if (slab != null) viewModel.selectSlab(slab.id)
                     else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
                 }
@@ -409,6 +415,16 @@ fun BimEditorScreen(
                 projection?.spaces?.forEach { space ->
                     val path = Path().apply { addModelRing(this, camera, space.boundary, width, height) }
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
+                }
+
+                BimPlanShapes.of(state.document, state.activeLevelId).forEach { shape ->
+                    val ink = if (shape.id == state.selectedElementId) primaryColor else Color(0xFF344054)
+                    shape.outlines.forEach { ring ->
+                        val path = Path().apply { addModelRing(this, camera, ring, width, height) }
+                        if (shape.filled) drawPath(path, ink.copy(alpha = 0.55f))
+                        drawPath(path, ink, style = Stroke(width = 2f))
+                    }
+                    shape.lines.forEach { (a, b) -> drawModelLine(camera, a, b, width, height, ink, 1.5f) }
                 }
 
                 projection?.openings?.forEach { mark ->
@@ -578,7 +594,7 @@ fun BimEditorScreen(
                             "Muro ${length.toInt()} × ${wall.thicknessMm.toInt()} × ${wall.heightMm.toInt()}"
                         } ?: state.selectedSlabId?.let(state.document::slab)?.let { slab ->
                             "${slab.name} · ${slab.thicknessMm.toInt()} de espesor"
-                        }
+                        } ?: state.selectedElementId?.let(state.document::element)?.name
                     } else null
                     if (touched != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -607,6 +623,13 @@ fun BimEditorScreen(
                         ?.let(state.document::space)
                     if (room != null) {
                         BimRoomProperties(state, room, roomFaces, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
+                    val element = state.selectedElementId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                        ?.let(state.document::element)
+                    if (element != null) {
+                        BimElementProperties(state.document, element, viewModel)
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
@@ -659,6 +682,16 @@ fun BimEditorScreen(
                         BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
                     }
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.ROOF) {
+                        BimSlabTypeSelector(
+                            state.document, state.roofTypeId, viewModel, viewModel::chooseRoofType, roof = true
+                        )
+                    }
+                    if (view3d && state.document.elements().any { it is BimRoof }) {
+                        TextButton(onClick = viewModel::toggleRoofs) {
+                            Text(if (state.showRoofs) "Ocultar cubiertas" else "Mostrar cubiertas")
+                        }
+                    }
                     if (state.activeTool == BimEditorTool.SLAB) {
                         BimSlabTypeSelector(state.document, state.slabTypeId, viewModel, viewModel::chooseSlabType)
                     }

@@ -32,7 +32,7 @@ object BimSlabPhysics {
         }
         fun u(rsi: Double): Double? {
             if (type.use == BimSlabUse.GROUND) return null
-            val outer = if (type.use == BimSlabUse.EXTERIOR) RSE else rsi
+            val outer = if (type.use == BimSlabUse.EXTERIOR || type.use == BimSlabUse.ROOF) RSE else rsi
             return layers?.let { 1.0 / (rsi + it + outer) }
         }
         return BimSlabAnalysis(mass, missing.toList(), u(RSI_UP), u(RSI_DOWN))

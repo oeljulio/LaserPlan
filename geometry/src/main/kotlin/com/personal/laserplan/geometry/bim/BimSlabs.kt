@@ -31,7 +31,9 @@ object BimSlabCommands {
     fun updateType(document: BimDocument, type: BimSlabType): BimCommand = BimCommand.Batch(
         missingMaterials(document, type) + BimCommand.PutSlabType(type) +
             document.slabs().filter { it.typeId == type.id }
-                .map { BimCommand.PutSlab(it.copy(thicknessMm = type.thicknessMm)) }
+                .map { BimCommand.PutSlab(it.copy(thicknessMm = type.thicknessMm)) } +
+            document.elements().filterIsInstance<BimRoof>().filter { it.typeId == type.id }
+                .map { BimCommand.PutElement(it.copy(thicknessMm = type.thicknessMm)) }
     )
 
     /** Asigna un tipo; con nulo pasa a genérico y conserva su espesor. */

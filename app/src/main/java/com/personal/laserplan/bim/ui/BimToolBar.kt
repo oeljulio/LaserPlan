@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -62,7 +63,11 @@ internal fun BimToolBar(
         BimToolCategory.BUILD -> listOf(
             "Muro" to { onAids(false); viewModel.setTool(BimEditorTool.WALL) },
             "Recinto" to { onAids(false); viewModel.setTool(BimEditorTool.ROOM) },
-            "Forjado" to { onAids(false); viewModel.setTool(BimEditorTool.SLAB) }
+            "Forjado" to { onAids(false); viewModel.setTool(BimEditorTool.SLAB) },
+            "Cubierta" to { onAids(false); viewModel.setTool(BimEditorTool.ROOF) },
+            "Pilar" to { onAids(false); viewModel.setTool(BimEditorTool.COLUMN) },
+            "Escalera" to { onAids(false); viewModel.setTool(BimEditorTool.STAIR) },
+            "Hueco" to { onAids(false); viewModel.setTool(BimEditorTool.HOLE) }
         )
         BimToolCategory.INSERT -> listOf(
             "Puerta" to BimOpeningType.DOOR, "Ventana" to BimOpeningType.WINDOW, "Paso" to BimOpeningType.PASSAGE
@@ -75,16 +80,22 @@ internal fun BimToolBar(
         )
         BimToolCategory.VIEW -> listOf(
             "Área" to { onAids(false); viewModel.setTool(BimEditorTool.AREA) },
-            "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit
+            "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit,
+            "Subir" to { viewModel.changeLevel(1) }, "Bajar" to { viewModel.changeLevel(-1) },
+            "+ Planta" to { viewModel.addLevel(false) }, "Copiar planta" to { viewModel.addLevel(true) }
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            tools.forEach { (label, action) ->
-                Button(
-                    onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) { Text(label, maxLines = 1) }
+        // Cuatro por fila para que se puedan tocar con el dedo.
+        tools.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { (label, action) ->
+                    Button(
+                        onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp)
+                    ) { Text(label, maxLines = 1) }
+                }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -1,0 +1,127 @@
+package com.personal.laserplan.geometry.bim
+
+import kotlin.math.ceil
+
+/** Valores con los que nace cada elemento; se conservan hasta que se cambien. */
+data class BimBuildingDefaults(
+    val columnCircular: Boolean = false,
+    val columnWidthMm: Double = 300.0,
+    val columnDepthMm: Double = 300.0,
+    val columnRotationDeg: Double = 0.0,
+    val columnMaterial: String = "hormigon-armado",
+    val roofForm: BimRoofForm = BimRoofForm.FLAT,
+    val roofSlopePercent: Double = 30.0,
+    val roofDirectionDeg: Double = 0.0,
+    val roofOverhangMm: Double = 0.0,
+    val stairShape: BimStairShape = BimStairShape.STRAIGHT,
+    val stairWidthMm: Double = 900.0,
+    val stairTreadMm: Double = 280.0,
+    val stairDirectionDeg: Double = 90.0,
+    val holeWidthMm: Double = 1000.0,
+    val holeDepthMm: Double = 1000.0
+)
+
+/** Creación de elementos de planta y de plantas nuevas. */
+object BimBuildingCommands {
+    private const val WALL_HEIGHT_MM = 2600.0
+    private const val FLOOR_MM = 300.0
+
+    private fun freeName(document: BimDocument, base: String): String {
+        val used = document.elements().map { it.name }.toSet()
+        return generateSequence(1) { it + 1 }.map { "$base $it" }.first { it !in used }
+    }
+
+    /** Altura de los muros de la planta, o la habitual si no tiene. */
+    fun wallHeight(document: BimDocument, levelId: BimLevelId): Double =
+        document.walls().filter { it.levelId == levelId }.maxOfOrNull { it.baseOffsetMm + it.heightMm }
+            ?: WALL_HEIGHT_MM
+
+    /** Desnivel hasta la planta superior; sin ella, muros más forjado. */
+    fun rise(document: BimDocument, levelId: BimLevelId): Double {
+        val here = document.level(levelId)?.elevationMm ?: 0.0
+        return document.levels().map { it.elevationMm }.filter { it > here + 1.0 }.minOrNull()?.minus(here)
+            ?: (wallHeight(document, levelId) + FLOOR_MM)
+    }
+
+    fun column(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimColumn =
+        BimColumn(
+            BimBuildingId.generate(), freeName(document, "Pilar"), levelId, at, defaults.columnCircular,
+            defaults.columnWidthMm, defaults.columnDepthMm, defaults.columnRotationDeg,
+            wallHeight(document, levelId), BimMaterialId(defaults.columnMaterial)
+        )
+
+    fun roof(
+        document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults,
+        type: BimSlabType?
+    ): BimRoof = BimRoof(
+        BimBuildingId.generate(), freeName(document, "Cubierta"), levelId, at, defaults.roofForm,
+        defaults.roofSlopePercent, defaults.roofDirectionDeg, defaults.roofOverhangMm,
+        wallHeight(document, levelId), type?.thicknessMm ?: FLOOR_MM, type?.id
+    )
+
+    fun stair(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimStair {
+        val rise = rise(document, levelId)
+        return BimStair(
+            BimBuildingId.generate(), freeName(document, "Escalera"), levelId, at, defaults.stairShape,
+            defaults.stairDirectionDeg, defaults.stairWidthMm, rise,
+            ceil(rise / 185.0).toInt().coerceAtLeast(3), defaults.stairTreadMm
+        )
+    }
+
+    fun hole(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimSlabHole =
+        BimSlabHole(
+            BimBuildingId.generate(), freeName(document, "Hueco"), levelId, at,
+            defaults.holeWidthMm, defaults.holeDepthMm, 0.0
+        )
+
+    /** Guarda el elemento junto con el material de catálogo que le falte. */
+    fun put(document: BimDocument, element: BimBuildingElement): BimCommand {
+        val material = (element as? BimColumn)?.materialId?.takeIf { document.material(it) == null }
+            ?.let(BimSlabCatalog::material)
+        val put = BimCommand.PutElement(element)
+        return if (material == null) put else BimCommand.Batch(listOf(BimCommand.PutMaterial(material), put))
+    }
+
+    /**
+     * Planta nueva encima de la más alta. Con [copyWallsFrom] copia sus muros y
+     * huecos con identidades propias.
+     */
+    fun addLevel(document: BimDocument, copyWallsFrom: BimLevelId?): Pair<BimLevel, BimCommand> {
+        val top = document.levels().maxByOrNull { it.elevationMm }!!
+        val used = document.levels().map { it.name }.toSet()
+        val name = generateSequence(1) { it + 1 }.map { "Planta $it" }.first { it !in used }
+        val level = BimLevel(
+            BimLevelId.generate(), name, top.elevationMm + wallHeight(document, top.id) + FLOOR_MM, top.heightMm
+        )
+        val commands = ArrayList<BimCommand>()
+        commands += BimCommand.PutLevel(level)
+        if (copyWallsFrom != null) {
+            val walls = document.walls().filter { it.levelId == copyWallsFrom }
+            val nodes = document.nodes().filter { it.levelId == copyWallsFrom }
+                .associate { it.id to BimNodeId.generate() }
+            val runs = walls.map { it.runId }.distinct().associateWith { BimWallId.generate().value }
+            val wallIds = walls.associate { it.id to BimWallId.generate() }
+            document.nodes().filter { it.id in nodes }.forEach {
+                commands += BimCommand.PutNode(
+                    it.copy(id = nodes.getValue(it.id), levelId = level.id,
+                        throughRunId = it.throughRunId?.let(runs::get))
+                )
+            }
+            walls.forEach {
+                commands += BimCommand.PutWall(
+                    it.copy(
+                        id = wallIds.getValue(it.id), levelId = level.id,
+                        startNodeId = nodes.getValue(it.startNodeId), endNodeId = nodes.getValue(it.endNodeId),
+                        runId = runs.getValue(it.runId)
+                    )
+                )
+            }
+            document.openings().filter { it.hostWallId in wallIds }.forEach {
+                commands += BimCommand.PutOpening(
+                    it.copy(id = BimOpeningId.generate(), hostWallId = wallIds.getValue(it.hostWallId))
+                )
+            }
+        }
+        return level to BimCommand.Batch(commands)
+    }
+}

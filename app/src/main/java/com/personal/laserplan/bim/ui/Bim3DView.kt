@@ -70,7 +70,9 @@ internal fun Bim3DView(
     onCamera: (BimOrbitCamera?) -> Unit,
     onPick: (String?) -> Unit
 ) {
-    val scene = remember(state.document) { runCatching { BimSceneBuilder.build(state.document) }.getOrNull() }
+    val scene = remember(state.document, state.showRoofs) {
+        runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull()
+    }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val context = LocalContext.current
     val renderer: SpatialRenderer? = remember {
@@ -79,11 +81,12 @@ internal fun Bim3DView(
     DisposableEffect(renderer) { onDispose { renderer?.destroy() } }
 
     val selected = remember(state.document, state.selectedWallId, state.selectedOpeningId,
-        state.selectedSlabId
+        state.selectedSlabId, state.selectedElementId
     ) {
         val walls = state.selectedWallId?.takeIf { state.document.wall(it) != null }
             ?.let { id -> BimWallRuns.of(state.document, id).wallIds.map { it.value } }.orEmpty()
-        (walls + listOfNotNull(state.selectedOpeningId?.value, state.selectedSlabId?.value)).toSet()
+        (walls + listOfNotNull(state.selectedOpeningId?.value, state.selectedSlabId?.value,
+            state.selectedElementId?.value)).toSet()
     }
     // Sin cámara (primera vez o «Ajustar») se encuadra todo el modelo.
     LaunchedEffect(scene, size, camera == null) {

@@ -34,6 +34,7 @@ enum class BimElementType(val code: String) {
     DRAFTING("drafting"),
     SLAB("slab"),
     SLAB_TYPE("slab-type"),
+    BUILDING("building"),
     OPENING_STYLE("opening-style"), WALL_TYPE("wall-type"),
     MATERIAL("material")
 }

@@ -8,7 +8,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -43,11 +43,12 @@ data class BimScene(
 object BimSceneBuilder {
     const val DOOR_PANEL_MM = 40.0
     const val GLASS_MM = 24.0
+    private const val STAIR_WAIST_MM = 150.0
 
     /** Hueco medido sobre el eje y en altura absoluta. */
     private data class Hole(val from: Double, val to: Double, val bottom: Double, val top: Double)
 
-    fun build(document: BimDocument): BimScene {
+    fun build(document: BimDocument, roofs: Boolean = true): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
@@ -152,22 +153,49 @@ object BimSceneBuilder {
                 val top = level.elevationMm + slab.topOffsetMm
                 val bottom = top - slab.thicknessMm
                 val triangles = ArrayList<BimPoint3>()
-                BimRoomGeometry.triangles(ring).forEach { (a, b, c) ->
-                    listOf(a, b, c).forEach { triangles += BimPoint3(it.xMm, it.yMm, top) }
-                    listOf(a, c, b).forEach { triangles += BimPoint3(it.xMm, it.yMm, bottom) }
-                }
-                for (i in ring.indices) {
-                    val a = ring[i]
-                    val b = ring[(i + 1) % ring.size]
-                    val low = BimPoint3(a.xMm, a.yMm, bottom)
-                    val next = BimPoint3(b.xMm, b.yMm, bottom)
-                    val high = BimPoint3(a.xMm, a.yMm, top)
-                    val opposite = BimPoint3(b.xMm, b.yMm, top)
-                    triangles += listOf(low, next, opposite, low, opposite, high)
-                    edges += listOf(high, opposite, low, next)
-                    if (isCorner(ring[(i + ring.size - 1) % ring.size], a, b)) edges += listOf(low, high)
+                for (piece in BimRoomGeometry.minus(ring, BimBuildingGeometry.slabCuts(document, level))) {
+                    solid(piece, { bottom }, { top }, triangles, edges)
                 }
                 meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
+            }
+            for (element in document.elements().filter { it.levelId == level.id }) {
+                val triangles = ArrayList<BimPoint3>()
+                val kind = when (element) {
+                    is BimColumn -> {
+                        val base = level.elevationMm
+                        solid(
+                            listOf(BimBuildingGeometry.footprint(element)), { base },
+                            { base + element.heightMm }, triangles, edges
+                        )
+                        BimMeshKind.COLUMN
+                    }
+                    is BimStair -> {
+                        val base = level.elevationMm
+                        for (step in BimBuildingGeometry.steps(element)) {
+                            val top = base + step.topMm
+                            val bottom = maxOf(base, top - element.riserMm - STAIR_WAIST_MM)
+                            solid(listOf(step.ring), { bottom }, { top }, triangles, edges)
+                        }
+                        BimMeshKind.STAIR
+                    }
+                    is BimRoof -> {
+                        if (!roofs) continue
+                        val ring = BimRoomGeometry.shellAt(shells, element.location) ?: continue
+                        val base = level.elevationMm + element.baseOffsetMm
+                        val vertical = element.thicknessMm * BimBuildingGeometry.verticalFactor(element)
+                        val faces = runCatching { BimBuildingGeometry.faces(element, ring) }.getOrNull()
+                            ?: continue
+                        for (face in faces) {
+                            solid(
+                                listOf(face.ring), { base + face.heightAt(it) },
+                                { base + face.heightAt(it) + vertical }, triangles, edges
+                            )
+                        }
+                        BimMeshKind.ROOF
+                    }
+                    is BimSlabHole -> continue
+                }
+                meshes += BimMesh(element.id.value, kind, triangles)
             }
             // Aristas del conjunto de muros de igual altura, sin líneas en las uniones.
             for ((band, regions) in bands) {
@@ -195,6 +223,30 @@ object BimSceneBuilder {
         val maximum = if (points.isEmpty()) zero else
             BimPoint3(points.maxOf { it.xMm }, points.maxOf { it.yMm }, points.maxOf { it.zMm })
         return BimScene(meshes, edges, minimum, maximum, volumes)
+    }
+
+    /**
+     * Volumen entre dos superficies sobre una planta: [rings] es el contorno
+     * antihorario seguido de sus huecos horarios.
+     */
+    private fun solid(
+        rings: List<List<BimPoint2>>, bottom: (BimPoint2) -> Double, top: (BimPoint2) -> Double,
+        triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>
+    ) {
+        fun low(p: BimPoint2) = BimPoint3(p.xMm, p.yMm, bottom(p))
+        fun high(p: BimPoint2) = BimPoint3(p.xMm, p.yMm, top(p))
+        BimRoomGeometry.triangles(rings.first(), rings.drop(1)).forEach { (a, b, c) ->
+            triangles += listOf(high(a), high(b), high(c), low(a), low(c), low(b))
+        }
+        for (ring in rings) {
+            for (i in ring.indices) {
+                val a = ring[i]
+                val b = ring[(i + 1) % ring.size]
+                triangles += listOf(low(a), low(b), high(b), low(a), high(b), high(a))
+                edges += listOf(high(a), high(b), low(a), low(b))
+                if (isCorner(ring[(i + ring.size - 1) % ring.size], a, b)) edges += listOf(low(a), high(a))
+            }
+        }
     }
 
     private fun isCorner(a: BimPoint2, b: BimPoint2, c: BimPoint2): Boolean {

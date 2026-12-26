@@ -48,7 +48,8 @@ internal fun BimSlabTypeSelector(
     document: BimDocument,
     selected: BimSlabTypeId?,
     viewModel: BimEditorViewModel,
-    onChoose: (BimSlabTypeId?) -> Unit
+    onChoose: (BimSlabTypeId?) -> Unit,
+    roof: Boolean = false
 ) {
     var open by remember { mutableStateOf(false) }
     val type = selected?.let(document::slabType)
@@ -64,13 +65,16 @@ internal fun BimSlabTypeSelector(
             DropdownMenuItem(
                 text = { Text("Genérico (espesor libre)") }, onClick = { open = false; onChoose(null) }
             )
-            document.slabTypes().sortedBy { it.name.lowercase() }.forEach { item ->
+            document.slabTypes().filter { (it.use == BimSlabUse.ROOF) == roof }.sortedBy { it.name.lowercase() }
+                .forEach { item ->
                 DropdownMenuItem(
                     text = { Text(item.name + " · " + millimeters(item.thicknessMm) + " mm") },
                     onClick = { open = false; onChoose(item.id) }
                 )
             }
-            BimSlabCatalog.templates.filter { template -> document.slabTypes().none { it.name == template.name } }
+            BimSlabCatalog.templates.filter { template ->
+                (template.use == BimSlabUse.ROOF) == roof && document.slabTypes().none { it.name == template.name }
+            }
                 .forEach { template ->
                     DropdownMenuItem(
                         text = { Text("Plantilla: " + template.name) },

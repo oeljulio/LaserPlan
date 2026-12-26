@@ -136,7 +136,7 @@ value class BimSlabTypeId(val value: String) {
 
 /** Dónde está un forjado; decide cómo se calcula su transmitancia. */
 enum class BimSlabUse(val label: String) {
-    INTERMEDIATE("Entre plantas"), GROUND("Planta baja"), EXTERIOR("Sobre el exterior")
+    INTERMEDIATE("Entre plantas"), GROUND("Planta baja"), EXTERIOR("Sobre el exterior"), ROOF("Cubierta")
 }
 
 /** Tipo de forjado. Las capas van de arriba abajo y su suma es el espesor. */
@@ -475,8 +475,10 @@ class BimDocument internal constructor(
     materials: Map<BimMaterialId, BimMaterial> = emptyMap(),
     openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = emptyMap(),
     slabs: Map<BimSlabId, BimSlab> = emptyMap(),
-    slabTypes: Map<BimSlabTypeId, BimSlabType> = emptyMap()
+    slabTypes: Map<BimSlabTypeId, BimSlabType> = emptyMap(),
+    elements: Map<BimBuildingId, BimBuildingElement> = emptyMap()
 ) {
+    internal val elementStore: Map<BimBuildingId, BimBuildingElement> = immutableMap(elements)
     internal val slabTypeStore: Map<BimSlabTypeId, BimSlabType> = immutableMap(slabTypes)
     internal val slabStore: Map<BimSlabId, BimSlab> = immutableMap(slabs)
     internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
@@ -533,6 +535,10 @@ class BimDocument internal constructor(
     fun openingStyle(id: BimOpeningStyleId): BimOpeningStyle? = openingStyleStore[id]
     /** Devuelve huecos en orden estable por ID. */
     fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
+    /** Pilares, cubiertas, escaleras y huecos en orden estable por ID. */
+    fun elements(): List<BimBuildingElement> = immutableList(elementStore.values.sortedBy { it.id.value })
+    /** Busca uno de esos elementos. */
+    fun element(id: BimBuildingId): BimBuildingElement? = elementStore[id]
     /** Tipos de forjado en orden estable por ID. */
     fun slabTypes(): List<BimSlabType> = immutableList(slabTypeStore.values.sortedBy { it.id.value })
     /** Busca un tipo de forjado. */
@@ -613,10 +619,11 @@ class BimDocument internal constructor(
         materials: Map<BimMaterialId, BimMaterial> = materialStore,
         openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = openingStyleStore,
         slabs: Map<BimSlabId, BimSlab> = slabStore,
-        slabTypes: Map<BimSlabTypeId, BimSlabType> = slabTypeStore
+        slabTypes: Map<BimSlabTypeId, BimSlabType> = slabTypeStore,
+        elements: Map<BimBuildingId, BimBuildingElement> = elementStore
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles, slabs, slabTypes
+        wallTypes, materials, openingStyles, slabs, slabTypes, elements
     )
 
     internal fun nextRevision(): Long {
@@ -649,7 +656,8 @@ class BimDocument internal constructor(
             materials: List<BimMaterial> = emptyList(),
             openingStyles: List<BimOpeningStyle> = emptyList(),
             slabs: List<BimSlab> = emptyList(),
-            slabTypes: List<BimSlabType> = emptyList()
+            slabTypes: List<BimSlabType> = emptyList(),
+            elements: List<BimBuildingElement> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -672,7 +680,8 @@ class BimDocument internal constructor(
                 uniqueMap(materials, { it.id }, "material"),
                 uniqueMap(openingStyles, { it.id }, "tipo de hueco"),
                 uniqueMap(slabs, { it.id }, "forjado"),
-                uniqueMap(slabTypes, { it.id }, "tipo de forjado")
+                uniqueMap(slabTypes, { it.id }, "tipo de forjado"),
+                uniqueMap(elements, { it.id }, "elemento")
             )
         }
 
@@ -1021,6 +1030,32 @@ object BimDocumentValidator {
             }
             if (type.layers.any { it.materialId !in document.materialStore }) {
                 error("MATERIAL_MISSING", "El material está en uso o no existe.", id)
+            }
+        }
+        for (element in document.elementStore.values.sortedBy { it.id.value }) {
+            val id = element.id.value
+            fun positive(vararg values: Double) = values.all { it.isFinite() && it >= 1.0 }
+            if (element.name.isBlank()) error("ELEMENT_NAME_EMPTY", "El elemento necesita un nombre.", id)
+            if (element.levelId !in document.levelStore) {
+                error("ELEMENT_LEVEL_MISSING", "La planta del elemento no existe.", id)
+            }
+            val valid = when (element) {
+                is BimColumn -> positive(element.widthMm, element.depthMm, element.heightMm) &&
+                    element.rotationDeg.isFinite() && element.materialId in document.materialStore
+                is BimRoof -> positive(element.thicknessMm) && element.slopePercent in 0.0..200.0 &&
+                    element.overhangMm in 0.0..5000.0 && element.directionDeg.isFinite() &&
+                    element.baseOffsetMm.isFinite()
+                is BimStair -> positive(element.widthMm, element.riseMm, element.treadMm) &&
+                    element.riserCount in 3..100 && element.directionDeg.isFinite()
+                is BimSlabHole -> positive(element.widthMm, element.depthMm) && element.rotationDeg.isFinite()
+            }
+            if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)
+            if (element is BimRoof) element.typeId?.let { typeId ->
+                val type = document.slabTypeStore[typeId]
+                if (type == null) error("SLAB_TYPE_MISSING", "El tipo está en uso o no existe.", id)
+                else if (type.thicknessMm != element.thicknessMm) {
+                    error("SLAB_TYPE_THICKNESS_MISMATCH", "El espesor de la cubierta lo fija su tipo.", id)
+                }
             }
         }
         for (slab in document.slabStore.values) {

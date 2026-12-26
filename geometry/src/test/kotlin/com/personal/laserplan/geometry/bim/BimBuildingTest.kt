@@ -1,0 +1,72 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class BimBuildingTest {
+    private val square = listOf(
+        BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 6000.0), BimPoint2(0.0, 6000.0)
+    )
+    private val level = BimLevelId("planta-0")
+    private val middle = BimPoint2(2000.0, 3000.0)
+
+    private fun roof(form: BimRoofForm) = BimRoof(
+        BimBuildingId("c"), "Cubierta 1", level, middle, form, 50.0, 90.0, 0.0, 2600.0, 300.0
+    )
+
+    @Test
+    fun roofFacesRiseFromTheWalls() {
+        val gable = BimBuildingGeometry.faces(roof(BimRoofForm.GABLE), square)
+        assertEquals(2, gable.size)
+        // Cumbrera a lo largo de Y: media luz de 2000 al 50 %.
+        assertEquals(1000.0, gable.flatMap { f -> f.ring.map(f.heightAt) }.maxOf { it }, 1e-6)
+        assertEquals(0.0, gable.flatMap { f -> f.ring.map(f.heightAt) }.minOf { it }, 1e-6)
+
+        val hip = BimBuildingGeometry.faces(roof(BimRoofForm.HIP), square)
+        assertEquals(4, hip.size)
+        assertEquals(24_000_000.0, hip.sumOf { abs(BimRoomGeometry.signedArea(it.ring)) }, 1.0)
+        assertEquals(1000.0, hip.flatMap { f -> f.ring.map(f.heightAt) }.maxOf { it }, 1e-6)
+    }
+
+    @Test
+    fun aStairClimbsItsRiseAndAHoleCutsTheSlab() {
+        for (shape in BimStairShape.values()) {
+            val stair = BimStair(BimBuildingId("e"), "Escalera 1", level, middle, shape, 0.0, 900.0, 2900.0, 16, 280.0)
+            val steps = BimBuildingGeometry.steps(stair)
+            assertEquals(2900.0 - stair.riserMm, steps.maxOf { it.topMm }, 1e-6)
+            assertTrue(steps.all { BimRoomGeometry.signedArea(it.ring) > 0.0 })
+        }
+        val pieces = BimRoomGeometry.minus(square, listOf(BimBuildingGeometry.rectangle(middle, 1000.0, 1000.0, 0.0)))
+        val area = BimRoomGeometry.triangles(pieces.single().first(), pieces.single().drop(1))
+            .sumOf { BimRoomGeometry.signedArea(it) }
+        assertEquals(23_000_000.0, area, 1.0)
+    }
+
+    @Test
+    fun elementsAreSavedAndUndoneAndALevelCopiesTheWalls() {
+        var document = BimDocument.empty()
+        val first = document.levels().single().id
+        fun run(command: BimCommand) {
+            document = BimCommandProcessor.execute(document, command).document
+        }
+        val defaults = BimBuildingDefaults()
+        val column = BimBuildingCommands.column(document, first, middle, defaults)
+        run(BimBuildingCommands.put(document, column))
+        run(BimBuildingCommands.put(document, BimBuildingCommands.stair(document, first, middle, defaults)))
+        run(BimBuildingCommands.put(document, BimBuildingCommands.hole(document, first, middle, defaults)))
+        run(BimBuildingCommands.put(document, BimBuildingCommands.roof(document, first, middle, defaults, null)))
+
+        val text = BimNativeCodec.encode(document)
+        assertEquals(15, BimNativeCodec.schemaVersionOf(text))
+        assertEquals(document.elements(), BimNativeCodec.decode(text).elements())
+
+        val (level, command) = BimBuildingCommands.addLevel(document, first)
+        run(command)
+        assertEquals(2900.0, level.elevationMm, 1e-9)
+        assertEquals(2, document.levels().size)
+    }
+}
