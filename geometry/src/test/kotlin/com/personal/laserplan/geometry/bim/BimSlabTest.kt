@@ -58,6 +58,33 @@ class BimSlabTest {
     }
 
     @Test
+    fun aSlabTypeDrivesItsSlabsAndIsSaved() {
+        val plain = add(shape())
+        val template = BimSlabCatalog.templates.first()
+        val type = BimSlabType(BimSlabTypeId.generate(), template.name, template.use, template.layers)
+        val created = plain.run(BimSlabCommands.createType(plain, type))
+        val typed = created.run(BimSlabCommands.assign(created.slabs().single(), type))
+        assertEquals(370.0, typed.slabs().single().thicknessMm, 1e-9)
+
+        val thinner = type.copy(layers = type.layers.dropLast(1))
+        val changed = typed.run(BimSlabCommands.updateType(typed, thinner))
+        assertEquals(355.0, changed.slabs().single().thicknessMm, 1e-9)
+
+        val text = BimNativeCodec.encode(changed)
+        assertEquals(14, BimNativeCodec.schemaVersionOf(text))
+        val decoded = BimNativeCodec.decode(text)
+        assertEquals(changed.slabTypes(), decoded.slabTypes())
+        assertEquals(changed.slabs(), decoded.slabs())
+
+        val result = BimSlabPhysics.analyze(thinner) { changed.material(it) }
+        // Gres 25, mortero 84 y forjado 333 kg/m²; la espuma no tiene densidad.
+        assertEquals(442.0, result.massKgM2, 1e-9)
+        assertEquals(1, result.withoutDensity.size)
+        val layers = 0.010 / 2.3 + 0.040 / 1.8 + 0.005 / 0.072 + 0.32
+        assertEquals(1.0 / (0.2 + layers), result.transmittanceUpWM2K!!, 1e-9)
+    }
+
+    @Test
     fun aSlabIsSavedUndoneAndKeptWhenTheWallsOpen() {
         val plain = shape()
         val slabbed = add(plain)

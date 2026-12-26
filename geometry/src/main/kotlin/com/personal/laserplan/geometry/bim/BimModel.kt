@@ -129,6 +129,27 @@ value class BimSlabId(val value: String) {
 }
 
 @JvmInline
+value class BimSlabTypeId(val value: String) {
+    init { require(value.isNotBlank()) { "El ID de tipo de forjado no puede estar vacío." } }
+    companion object { fun generate() = BimSlabTypeId(UUID.randomUUID().toString()) }
+}
+
+/** Dónde está un forjado; decide cómo se calcula su transmitancia. */
+enum class BimSlabUse(val label: String) {
+    INTERMEDIATE("Entre plantas"), GROUND("Planta baja"), EXTERIOR("Sobre el exterior")
+}
+
+/** Tipo de forjado. Las capas van de arriba abajo y su suma es el espesor. */
+data class BimSlabType(
+    val id: BimSlabTypeId,
+    val name: String,
+    val use: BimSlabUse,
+    val layers: List<BimWallLayer>
+) {
+    val thicknessMm: Double get() = layersThicknessMm(layers)
+}
+
+@JvmInline
 value class BimDocumentationId(val value: String) {
     init { require(value.isNotBlank()) }
     companion object { fun generate() = BimDocumentationId(UUID.randomUUID().toString()) }
@@ -336,7 +357,9 @@ data class BimSlab(
     val levelId: BimLevelId,
     val location: BimPoint2,
     val thicknessMm: Double,
-    val topOffsetMm: Double = 0.0
+    val topOffsetMm: Double = 0.0,
+    /** Nulo: forjado genérico de espesor libre. */
+    val typeId: BimSlabTypeId? = null
 )
 
 /** Anotación documental vinculada a un nivel; no es una entidad constructiva. */
@@ -451,8 +474,10 @@ class BimDocument internal constructor(
     wallTypes: Map<BimWallTypeId, BimWallType> = emptyMap(),
     materials: Map<BimMaterialId, BimMaterial> = emptyMap(),
     openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = emptyMap(),
-    slabs: Map<BimSlabId, BimSlab> = emptyMap()
+    slabs: Map<BimSlabId, BimSlab> = emptyMap(),
+    slabTypes: Map<BimSlabTypeId, BimSlabType> = emptyMap()
 ) {
+    internal val slabTypeStore: Map<BimSlabTypeId, BimSlabType> = immutableMap(slabTypes)
     internal val slabStore: Map<BimSlabId, BimSlab> = immutableMap(slabs)
     internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
     internal val openingStyleStore: Map<BimOpeningStyleId, BimOpeningStyle> = immutableMap(openingStyles)
@@ -508,6 +533,10 @@ class BimDocument internal constructor(
     fun openingStyle(id: BimOpeningStyleId): BimOpeningStyle? = openingStyleStore[id]
     /** Devuelve huecos en orden estable por ID. */
     fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
+    /** Tipos de forjado en orden estable por ID. */
+    fun slabTypes(): List<BimSlabType> = immutableList(slabTypeStore.values.sortedBy { it.id.value })
+    /** Busca un tipo de forjado. */
+    fun slabType(id: BimSlabTypeId): BimSlabType? = slabTypeStore[id]
     /** Forjados en orden estable por ID. */
     fun slabs(): List<BimSlab> = immutableList(slabStore.values.sortedBy { it.id.value })
     /** Busca un forjado por su identidad. */
@@ -583,10 +612,11 @@ class BimDocument internal constructor(
         wallTypes: Map<BimWallTypeId, BimWallType> = wallTypeStore,
         materials: Map<BimMaterialId, BimMaterial> = materialStore,
         openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = openingStyleStore,
-        slabs: Map<BimSlabId, BimSlab> = slabStore
+        slabs: Map<BimSlabId, BimSlab> = slabStore,
+        slabTypes: Map<BimSlabTypeId, BimSlabType> = slabTypeStore
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles, slabs
+        wallTypes, materials, openingStyles, slabs, slabTypes
     )
 
     internal fun nextRevision(): Long {
@@ -618,7 +648,8 @@ class BimDocument internal constructor(
             wallTypes: List<BimWallType> = emptyList(),
             materials: List<BimMaterial> = emptyList(),
             openingStyles: List<BimOpeningStyle> = emptyList(),
-            slabs: List<BimSlab> = emptyList()
+            slabs: List<BimSlab> = emptyList(),
+            slabTypes: List<BimSlabType> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -640,7 +671,8 @@ class BimDocument internal constructor(
                 uniqueMap(wallTypes, { it.id }, "tipo de muro"),
                 uniqueMap(materials, { it.id }, "material"),
                 uniqueMap(openingStyles, { it.id }, "tipo de hueco"),
-                uniqueMap(slabs, { it.id }, "forjado")
+                uniqueMap(slabs, { it.id }, "forjado"),
+                uniqueMap(slabTypes, { it.id }, "tipo de forjado")
             )
         }
 
@@ -978,8 +1010,28 @@ object BimDocumentValidator {
             }
         }
 
+        for (type in document.slabTypeStore.values.sortedBy { it.id.value }) {
+            val id = type.id.value
+            if (type.name.isBlank()) error("SLAB_TYPE_NAME_EMPTY", "El tipo de forjado necesita un nombre.", id)
+            if (document.slabTypeStore.values.count { it.name.trim().equals(type.name.trim(), true) } > 1) {
+                error("SLAB_TYPE_NAME_DUPLICATED", "Ya existe un tipo de forjado con ese nombre.", id)
+            }
+            if (type.layers.isEmpty() || type.layers.any { !it.thicknessMm.isFinite() || it.thicknessMm <= 0.0 }) {
+                error("SLAB_TYPE_LAYERS_INVALID", "El forjado necesita capas con espesor.", id)
+            }
+            if (type.layers.any { it.materialId !in document.materialStore }) {
+                error("MATERIAL_MISSING", "El material está en uso o no existe.", id)
+            }
+        }
         for (slab in document.slabStore.values) {
             val id = slab.id.value
+            slab.typeId?.let { typeId ->
+                val type = document.slabTypeStore[typeId]
+                if (type == null) error("SLAB_TYPE_MISSING", "El tipo de forjado está en uso o no existe.", id)
+                else if (type.layers.isNotEmpty() && type.thicknessMm != slab.thicknessMm) {
+                    error("SLAB_TYPE_THICKNESS_MISMATCH", "El espesor del forjado lo fija su tipo.", id)
+                }
+            }
             if (slab.name.isBlank()) error("SLAB_NAME_EMPTY", "El forjado necesita un nombre.", id)
             if (slab.levelId !in levels) error("SLAB_LEVEL_MISSING", "El forjado referencia un nivel inexistente.", id)
             if (!slab.thicknessMm.isFinite() || slab.thicknessMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {

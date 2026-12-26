@@ -14,7 +14,10 @@ import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimRoomCommands
 import com.personal.laserplan.geometry.bim.BimSlab
 import com.personal.laserplan.geometry.bim.BimSlabCommands
+import com.personal.laserplan.geometry.bim.BimSlabCatalog
 import com.personal.laserplan.geometry.bim.BimSlabId
+import com.personal.laserplan.geometry.bim.BimSlabType
+import com.personal.laserplan.geometry.bim.BimSlabTypeId
 import com.personal.laserplan.geometry.bim.BimSpaceId
 import com.personal.laserplan.geometry.bim.BimSpace
 import android.os.Handler
@@ -137,6 +140,9 @@ data class BimEditorUiState(
     val roomName: String = "Salón",
     val selectedSpaceId: BimSpaceId? = null,
     val selectedSlabId: BimSlabId? = null,
+    /** Tipo para los forjados nuevos; nulo es genérico. */
+    val slabTypeId: BimSlabTypeId? = null,
+    val editingSlabTypeId: BimSlabTypeId? = null,
     val slabThicknessMm: Double = BimSlabCommands.DEFAULT_THICKNESS_MM,
     /** La herramienta Recinto traza líneas divisorias en vez de crear recintos. */
     val dividingRooms: Boolean = false,
@@ -322,6 +328,7 @@ class BimEditorViewModel(
                 openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
                 openingStyleIds = decodeStyles(saved.openingStyles),
                 slabThicknessMm = saved.slabThicknessMm ?: state.slabThicknessMm,
+                slabTypeId = saved.slabTypeId?.let(::BimSlabTypeId),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
                 snapKinds = saved.snapKinds ?: state.snapKinds
             )
@@ -1194,7 +1201,7 @@ class BimEditorViewModel(
             return
         }
         runWallCommand(BimCommand.RemoveWallType(typeId), "Tipo borrado.")
-        if (state.document.wallType(typeId) == null) state = state.copy(editingTypeId = null)
+        if (state.document.wallType(typeId) == null) state = state.copy(editingTypeId = null, editingSlabTypeId = null)
     }
 
     private fun savePreferences() {
@@ -1217,7 +1224,8 @@ class BimEditorViewModel(
                 BimPrintView.encode(state.printViews),
                 state.printViewIndex,
                 state.titleBlock.encode(),
-                state.slabThicknessMm
+                state.slabThicknessMm,
+                state.slabTypeId?.value
             ),
             state.document.id.value
         )
@@ -1425,7 +1433,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null,
             editingStyleId = null,
             message = if (id == null) "Sin selección." else "Hueco seleccionado."
         )
@@ -1471,7 +1479,7 @@ class BimEditorViewModel(
             selectedSpaceId = null, selectedSlabId = null,
             selectedSeparatorId = null,
             propertiesOpen = id != null,
-            editingTypeId = null,
+            editingTypeId = null, editingSlabTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
         )
     }
@@ -1719,7 +1727,8 @@ class BimEditorViewModel(
     private fun placeSlab(point: BimPoint2) {
         try {
             val slab = BimSlabCommands.create(
-                state.document, state.activeLevelId, slabShells(), point, state.slabThicknessMm
+                state.document, state.activeLevelId, slabShells(), point, state.slabThicknessMm,
+                state.slabTypeId?.let(state.document::slabType)
             )
             runWallCommand(BimCommand.PutSlab(slab), "«" + slab.name + "» creado. Míralo en 3D.")
         } catch (error: Exception) {
@@ -1733,6 +1742,56 @@ class BimEditorViewModel(
         state = state.copy(selectedSlabId = id, message = if (id == null) "Sin selección." else "Forjado seleccionado.")
     }
 
+    /** Elige el tipo de los forjados nuevos hasta que se cambie. */
+    fun chooseSlabType(id: BimSlabTypeId?) {
+        state = state.copy(slabTypeId = id)
+        savePreferences()
+    }
+
+    /** Crea un tipo desde una plantilla, o usa el que ya exista con su nombre. */
+    fun slabTypeFromTemplate(template: BimSlabCatalog.Template): BimSlabTypeId? {
+        state.document.slabTypes().firstOrNull { it.name == template.name }?.let { return it.id }
+        val type = BimSlabType(BimSlabTypeId.generate(), template.name, template.use, template.layers)
+        runWallCommand(BimSlabCommands.createType(state.document, type), "Tipo «" + type.name + "» creado.")
+        return type.id.takeIf { state.document.slabType(it) != null }
+    }
+
+    /** Asigna un tipo al forjado seleccionado y lo deja elegido. */
+    fun assignSlabType(id: BimSlabTypeId?) {
+        val slab = state.selectedSlabId?.let(state.document::slab) ?: return
+        chooseSlabType(id)
+        runWallCommand(BimSlabCommands.assign(slab, id?.let(state.document::slabType)), "Tipo del forjado cambiado.")
+    }
+
+    fun editSlabType(id: BimSlabTypeId?) {
+        state = state.copy(editingSlabTypeId = id)
+    }
+
+    fun saveSlabType(type: BimSlabType) {
+        runWallCommand(BimSlabCommands.updateType(state.document, type), "Tipo de forjado guardado.")
+    }
+
+    fun duplicateSlabType(id: BimSlabTypeId) {
+        val source = state.document.slabType(id) ?: return
+        val copy = source.copy(
+            id = BimSlabTypeId.generate(), name = BimSlabCommands.freeTypeName(state.document, source.name)
+        )
+        runWallCommand(BimSlabCommands.createType(state.document, copy), "Tipo duplicado.")
+        if (state.document.slabType(copy.id) != null) state = state.copy(editingSlabTypeId = copy.id)
+    }
+
+    fun deleteSlabType(id: BimSlabTypeId) {
+        if (state.document.slabs().any { it.typeId == id }) {
+            state = state.copy(message = "Ese tipo está en uso: cambia antes sus forjados.")
+            return
+        }
+        runWallCommand(BimCommand.RemoveSlabType(id), "Tipo borrado.")
+        if (state.document.slabType(id) == null) {
+            state = state.copy(editingSlabTypeId = null)
+            if (state.slabTypeId == id) chooseSlabType(null)
+        }
+    }
+
     /** Cambia espesor y cota; el espesor queda elegido para los siguientes. */
     fun updateSelectedSlab(thicknessMm: Double?, topOffsetMm: Double?) {
         val slab = state.selectedSlabId?.let(state.document::slab) ?: return
@@ -1742,7 +1801,7 @@ class BimEditorViewModel(
             state = state.copy(message = "Indica un espesor y una cota válidos en milímetros.")
             return
         }
-        state = state.copy(slabThicknessMm = thicknessMm)
+        if (slab.typeId == null) state = state.copy(slabThicknessMm = thicknessMm)
         savePreferences()
         runWallCommand(
             BimCommand.PutSlab(slab.copy(thicknessMm = thicknessMm, topOffsetMm = topOffsetMm)),
@@ -1801,7 +1860,7 @@ class BimEditorViewModel(
     fun selectSeparator(id: BimDraftingId?) {
         state = state.copy(
             selectedSeparatorId = id, selectedSpaceId = null, selectedSlabId = null, selectedOpeningId = null, selectedWallId = null,
-            propertiesOpen = false, editingTypeId = null, editingStyleId = null,
+            propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null, editingStyleId = null,
             message = if (id == null) "Sin selección." else "Línea divisoria seleccionada."
         )
     }
@@ -1815,7 +1874,7 @@ class BimEditorViewModel(
     fun selectSpace(id: BimSpaceId?) {
         state = state.copy(
             selectedSpaceId = id, selectedSlabId = null, selectedSeparatorId = null, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
-            editingTypeId = null, editingStyleId = null,
+            editingTypeId = null, editingSlabTypeId = null, editingStyleId = null,
             message = if (id == null) "Sin selección." else "Recinto seleccionado."
         )
     }

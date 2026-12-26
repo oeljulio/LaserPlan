@@ -559,6 +559,11 @@ fun BimEditorScreen(
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
+                    state.editingSlabTypeId?.let(state.document::slabType)?.let { type ->
+                        BimSlabTypeEditor(state.document, type, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
                     val touched = if (view3d && !details3d) {
                         state.selectedOpeningId?.let(state.document::opening)?.let { opening ->
                             val kind = when (opening.type) {
@@ -608,7 +613,7 @@ fun BimEditorScreen(
                     val slab = state.selectedSlabId?.takeIf { state.activeTool == BimEditorTool.SELECT }
                         ?.let(state.document::slab)
                     if (slab != null) {
-                        BimSlabProperties(slab, viewModel)
+                        BimSlabProperties(state.document, slab, viewModel)
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
@@ -654,6 +659,9 @@ fun BimEditorScreen(
                         BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
                     }
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.SLAB) {
+                        BimSlabTypeSelector(state.document, state.slabTypeId, viewModel, viewModel::chooseSlabType)
+                    }
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
 
                     if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {

@@ -4901,3 +4901,13 @@ ambos criterios.
 - Herramienta «Forjado», dibujo y selección en 3D, propiedades y borrado.
 - Sin tipos ni capas, sin huecos de escalera, sin dibujo en planta.
 - **Aceptado en dispositivo por el usuario (2026-12-26):** forjados, entrega 1. Unida a `main`.
+
+### Forjados, entrega 2: tipos con capas (2026-12-26, aceptada)
+
+- Rama `bim/tipos-forjado`, commit d138f16, CI #431 (run 52008917619) correcto.
+- `BimSlabType`: uso (entre plantas, planta baja, exterior) y capas de arriba abajo; el espesor es la suma. Formato v14 solo si hay tipos.
+- Plantillas: unidireccional cerámico y de hormigón, reticular, losa maciza, losa alveolar, forjado sanitario y solera (CEC del CTE v06).
+- Peso propio y U (flujo ascendente y descendente); sin U sobre terreno o cámara. Lo que no tiene dato se indica.
+- El tipo elegido se recuerda por proyecto.
+- Limitaciones: valores orientativos de catálogo; las capas no se dibujan por separado en 3D.
+- **Aceptado en dispositivo por el usuario (2026-12-26).** Unida a `main`.
