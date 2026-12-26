@@ -131,6 +131,10 @@ object BimSnapEngine {
                     is BimDraftingText -> consider(
                         item.anchor, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
                     )
+                    is BimRoomSeparator -> {
+                        consider(item.start, BimSnapKind.ENDPOINT, ENDPOINT_PRIORITY, listOf(item.id.value))
+                        consider(item.end, BimSnapKind.ENDPOINT, ENDPOINT_PRIORITY, listOf(item.id.value))
+                    }
                     is BimDraftingLine -> {
                         consider(item.start, BimSnapKind.ENDPOINT, ENDPOINT_PRIORITY, listOf(item.id.value))
                         consider(item.end, BimSnapKind.ENDPOINT, ENDPOINT_PRIORITY, listOf(item.id.value))

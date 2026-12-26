@@ -88,4 +88,20 @@ class BimRoomTest {
         assertEquals(row.areaMm2!! * 2600.0, row.volumeMm3!!, 1.0)
         assertEquals(row.areaMm2!!, BimRoomReport.totalAreaMm2(rows), 1e-6)
     }
+
+    @Test
+    fun aSeparatorSplitsAZoneAndBuiltAreaIncludesTheWalls() {
+        val (document, _) = rectangle()
+        val level = document.levels().single().id
+        val line = BimRoomSeparator(BimDraftingId("s"), level, BimPoint2(2000.0, 100.0), BimPoint2(2000.0, 2900.0))
+        val changed = document.run(BimCommand.PutDrafting(line))
+        val projection = (BimPlanProjector.project(changed, level) as BimProjectionOutcome.Success).projection
+        val split = BimRoomGeometry.faces(projection.wallRegions, listOf(line))
+        assertEquals(2, split.size)
+        assertEquals(3800.0 * 2800.0, split.sumOf { it.areaMm2 }, 5000.0)
+        assertEquals(4200.0 * 3200.0, BimRoomGeometry.builtAreaMm2(projection.wallRegions), 500.0)
+        val json = BimNativeCodec.encode(changed)
+        assertTrue(json.contains("\"schemaVersion\":11"))
+        assertEquals(changed.draftingItems(), BimNativeCodec.decode(json).draftingItems())
+    }
 }

@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.personal.laserplan.geometry.bim.BimWallStretch
@@ -123,7 +124,11 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
     }
 
     val roomFaces = remember(state.projection) {
-        state.projection?.let { runCatching { BimRoomGeometry.faces(it.wallRegions) }.getOrNull() }.orEmpty()
+        state.projection?.let { plan ->
+            runCatching {
+                BimRoomGeometry.faces(plan.wallRegions, plan.drafting.filterIsInstance<BimRoomSeparator>())
+            }.getOrNull()
+        }.orEmpty()
     }
     val textMeasurer = rememberTextMeasurer()
     val errorColor = MaterialTheme.colorScheme.error
@@ -296,6 +301,17 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                 val projection = state.projection
                 projection?.drafting?.forEach { item ->
                     when (item) {
+                        is BimRoomSeparator -> {
+                            val a = camera.modelToScreen(item.start, width, height)
+                            val b = camera.modelToScreen(item.end, width, height)
+                            val selected = item.id == state.selectedSeparatorId
+                            drawLine(
+                                if (selected) primaryColor else Color(0xFF667085),
+                                Offset(a.xPx.toFloat(), a.yPx.toFloat()), Offset(b.xPx.toFloat(), b.yPx.toFloat()),
+                                if (selected) 4f else 1.5f,
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))
+                            )
+                        }
                         is BimDraftingLine -> drawModelLine(camera, item.start, item.end, width, height, Color(0xFF667085), 1.5f)
                         is BimDraftingPolyline -> item.points.zipWithNext().forEach { pair ->
                             drawModelLine(camera, pair.first, pair.second, width, height, Color(0xFF667085), 1.5f)
@@ -372,6 +388,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     drawOpening(state, opening, surfaceColor, ink)
                 }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
+                state.separatorStart?.let {
+                    val p = camera.modelToScreen(it, width, height)
+                    drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
+                }
                 drawRooms(state, roomFaces, textMeasurer, inkColor, primaryColor, errorColor)
 
                 state.document.nodes().filter { it.levelId == state.activeLevelId }.forEach { node ->
@@ -517,6 +537,18 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     if (room != null) {
                         BimRoomProperties(state, room, roomFaces, viewModel)
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
+                    if (state.activeTool == BimEditorTool.SELECT && state.selectedSeparatorId != null &&
+                        state.document.draftingItems().any { it.id == state.selectedSeparatorId }
+                    ) {
+                        Row {
+                            Text("Línea divisoria", modifier = Modifier.weight(1f).padding(12.dp))
+                            TextButton(onClick = viewModel::deleteSelectedSeparator) {
+                                Text("Borrar", color = MaterialTheme.colorScheme.error)
+                            }
+                            TextButton(onClick = { viewModel.selectSeparator(null) }) { Text("Cerrar") }
+                        }
                         return@Column
                     }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }

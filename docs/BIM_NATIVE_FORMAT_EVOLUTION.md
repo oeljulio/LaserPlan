@@ -208,3 +208,8 @@ se leen sin cambios. El plano de corte es una preferencia de vista, no del model
 Un espacio puede llevar `location` (`xMm`, `yMm`) con las listas de contorno
 vacías: su contorno y superficie se deducen de las caras de los muros. Solo se
 escribe v10 si existe alguno; las versiones anteriores se leen sin cambios.
+
+## Formato v11: líneas divisorias (2026-12-26)
+
+`drafting` admite `kind: "separator"` (mismos campos que `line`), que divide
+zonas en recintos. Solo se escribe v11 si existe alguna.

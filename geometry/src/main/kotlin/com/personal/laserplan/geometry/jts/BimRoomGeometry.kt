@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.jts
 
+import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimPlanRegion
 import com.personal.laserplan.geometry.bim.BimPoint2
 import org.locationtech.jts.geom.Coordinate
@@ -30,14 +31,21 @@ object BimRoomGeometry {
     /** Sella las grietas de redondeo entre regiones contiguas; no cambia el modelo. */
     private const val SEAM_MM = 0.01
 
-    fun faces(regions: List<BimPlanRegion>): List<BimRoomFace> {
+    /** Media anchura de una línea divisoria y lo que se prolonga para tocar el muro. */
+    private const val SEPARATOR_HALF_MM = 0.5
+    private const val SEPARATOR_REACH_MM = 2.0
+
+    fun faces(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator> = emptyList()): List<BimRoomFace> {
         if (regions.isEmpty()) return emptyList()
         val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
         val walls = BufferOp.bufferOp(
             UnaryUnionOp.union(regions.map { polygon(it.outerRing, it.holes) }), SEAM_MM, parameters
         )
         val bounds = walls.envelopeInternal.apply { expandBy(1000.0) }
-        val free = factory.toGeometry(bounds).difference(walls)
+        var free = factory.toGeometry(bounds).difference(walls)
+        if (separators.isNotEmpty()) {
+            free = free.difference(UnaryUnionOp.union(separators.map(::strip)))
+        }
         return (0 until free.numGeometries)
             .mapNotNull { free.getGeometryN(it) as? Polygon }
             // La zona que toca el marco es el exterior.
@@ -52,6 +60,58 @@ object BimRoomGeometry {
                     BimPoint2(inside.x, inside.y)
                 )
             }
+    }
+
+    private fun strip(line: BimRoomSeparator): Geometry {
+        val length = line.start.distanceTo(line.end)
+        val ux = (line.end.xMm - line.start.xMm) / length
+        val uy = (line.end.yMm - line.start.yMm) / length
+        fun at(point: BimPoint2, along: Double, side: Double) = BimPoint2(
+            point.xMm + ux * along - uy * side, point.yMm + uy * along + ux * side
+        )
+        return polygon(
+            listOf(
+                at(line.start, -SEPARATOR_REACH_MM, SEPARATOR_HALF_MM),
+                at(line.start, -SEPARATOR_REACH_MM, -SEPARATOR_HALF_MM),
+                at(line.end, SEPARATOR_REACH_MM, -SEPARATOR_HALF_MM),
+                at(line.end, SEPARATOR_REACH_MM, SEPARATOR_HALF_MM)
+            ),
+            emptyList()
+        )
+    }
+
+    /**
+     * Superficie construida: la encerrada por la cara exterior de cada conjunto
+     * de muros que cierra alguna zona, muros incluidos.
+     */
+    fun builtAreaMm2(regions: List<BimPlanRegion>): Double {
+        if (regions.isEmpty()) return 0.0
+        val union = UnaryUnionOp.union(regions.map { polygon(it.outerRing, it.holes) })
+        val shells = (0 until union.numGeometries).mapNotNull { union.getGeometryN(it) as? Polygon }
+            .filter { it.numInteriorRing > 0 }
+            .map { factory.createPolygon(it.exteriorRing.coordinates) }
+        // Un edificio dentro del patio de otro ya está contado.
+        return shells.filter { shell -> shells.none { it !== shell && it.contains(shell) } }.sumOf { it.area }
+    }
+
+    /**
+     * Punto del contorno de las zonas más cercano a [point]: una esquina si está
+     * a menos de [toleranceMm] y, si no, la cara. Nulo si no hay nada cerca.
+     */
+    fun snapToBoundary(faces: List<BimRoomFace>, point: BimPoint2, toleranceMm: Double): BimPoint2? {
+        val rings = faces.flatMap { listOf(it.outerRing) + it.holes }
+        rings.flatten().filter { it.distanceTo(point) <= toleranceMm }
+            .minByOrNull { it.distanceTo(point) }?.let { return it }
+        return rings.flatMap { ring -> ring.indices.map { ring[it] to ring[(it + 1) % ring.size] } }
+            .map { (a, b) ->
+                val dx = b.xMm - a.xMm
+                val dy = b.yMm - a.yMm
+                val t = (((point.xMm - a.xMm) * dx + (point.yMm - a.yMm) * dy) / (dx * dx + dy * dy))
+                    .coerceIn(0.0, 1.0)
+                BimPoint2(a.xMm + dx * t, a.yMm + dy * t)
+            }
+            .filter { it.distanceTo(point) <= toleranceMm }
+            .minByOrNull { it.distanceTo(point) }
     }
 
     /** Zona que contiene [point]; nulo si está fuera o sobre un muro. */

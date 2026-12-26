@@ -337,6 +337,17 @@ sealed interface BimDraftingItem {
     val levelId: BimLevelId
 }
 
+/**
+ * Línea que divide una zona en dos recintos sin levantar un muro. No genera
+ * sólidos ni se desplaza con los muros.
+ */
+data class BimRoomSeparator(
+    override val id: BimDraftingId,
+    override val levelId: BimLevelId,
+    val start: BimPoint2,
+    val end: BimPoint2
+) : BimDraftingItem
+
 /** Segmento gráfico libre, sin relación topológica con nodos o muros BIM. */
 data class BimDraftingLine(
     override val id: BimDraftingId,
@@ -1026,6 +1037,9 @@ object BimDocumentValidator {
         for (item in document.draftingStore.values.sortedBy { it.id.value }) {
             if (item.levelId !in levels) error("DRAFTING_LEVEL_MISSING", "La primitiva gráfica referencia un nivel inexistente.", item.id.value)
             when (item) {
+                is BimRoomSeparator -> if (item.start.distanceTo(item.end) < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
+                    error("ROOM_SEPARATOR_DEGENERATE", "La línea divisoria debe medir al menos 1 mm.", item.id.value)
+                }
                 is BimDraftingLine -> if (item.start.distanceTo(item.end) < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
                     error("DRAFTING_LINE_DEGENERATE", "La línea gráfica debe medir al menos 1 mm.", item.id.value)
                 }
@@ -1063,6 +1077,7 @@ object BimDocumentValidator {
         val allPoints = nodes.values.map { it.position } + wallPoints +
             document.draftingStore.values.flatMap { item ->
                 when (item) {
+                    is BimRoomSeparator -> listOf(item.start, item.end)
                     is BimDraftingLine -> listOf(item.start, item.end)
                     is BimDraftingPolyline -> item.points
                     is BimDraftingCircle -> {

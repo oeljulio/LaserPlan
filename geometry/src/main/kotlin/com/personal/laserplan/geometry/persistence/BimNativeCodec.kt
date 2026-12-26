@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.persistence
 
+import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDocumentId
 import com.personal.laserplan.geometry.bim.BimLevel
@@ -78,10 +79,13 @@ object BimNativeCodec {
     const val PERFORMANCE_SCHEMA_VERSION = 9
     /** Recintos definidos por un punto. */
     const val ROOMS_SCHEMA_VERSION = 10
+    /** Líneas divisorias de recintos. */
+    const val SEPARATORS_SCHEMA_VERSION = 11
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val rooms = document.spaces().any { it.location != null }
+        val separators = document.draftingItems().any { it is BimRoomSeparator }
+        val rooms = separators || document.spaces().any { it.location != null }
         val performance = rooms || document.openings().any { it.accessible || it.evacuation } ||
             document.openingStyles().any {
                 it.frameMaterial != null || it.glazing != null || it.declaredUValue != null ||
@@ -183,6 +187,11 @@ object BimNativeCodec {
             },
             "drafting" to document.draftingItems().sortedBy { it.id.value }.map { item ->
                 when (item) {
+                    is BimRoomSeparator -> linkedMapOf<String, Any?>(
+                        "kind" to "separator", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "startXmm" to item.start.xMm, "startYmm" to item.start.yMm,
+                        "endXmm" to item.end.xMm, "endYmm" to item.end.yMm
+                    )
                     is BimDraftingLine -> linkedMapOf<String, Any?>(
                         "kind" to "line", "id" to item.id.value, "levelId" to item.levelId.value,
                         "startXmm" to item.start.xMm, "startYmm" to item.start.yMm,
@@ -274,7 +283,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -320,7 +329,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..ROOMS_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..SEPARATORS_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -488,6 +497,15 @@ object BimNativeCodec {
                     "line" -> {
                         exactKeys(item, setOf("kind", "id", "levelId", "startXmm", "startYmm", "endXmm", "endYmm"), path)
                         BimDraftingLine(draftId, levelId,
+                            BimPoint2(number(item, "startXmm", path), number(item, "startYmm", path)),
+                            BimPoint2(number(item, "endXmm", path), number(item, "endYmm", path)))
+                    }
+                    "separator" -> {
+                        if (version < SEPARATORS_SCHEMA_VERSION) {
+                            throw BimNativeFormatException(path + ".kind no reconocido.")
+                        }
+                        exactKeys(item, setOf("kind", "id", "levelId", "startXmm", "startYmm", "endXmm", "endYmm"), path)
+                        BimRoomSeparator(draftId, levelId,
                             BimPoint2(number(item, "startXmm", path), number(item, "startYmm", path)),
                             BimPoint2(number(item, "endXmm", path), number(item, "endYmm", path)))
                     }

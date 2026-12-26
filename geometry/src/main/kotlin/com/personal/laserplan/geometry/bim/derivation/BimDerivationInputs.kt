@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.bim.derivation
 
+import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDocumentationId
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
@@ -203,6 +204,7 @@ class BimDerivationInputs private constructor(
         }
 
         private fun drafting(item: BimDraftingItem): List<String> = when (item) {
+            is BimRoomSeparator -> listOf("separator") + point(item.start) + point(item.end)
             is BimDraftingLine -> listOf("line") + point(item.start) + point(item.end)
             is BimDraftingPolyline -> listOf("polyline") + item.points.flatMap(::point)
             is BimDraftingCircle -> listOf("circle") + point(item.center) + number(item.radiusMm)
