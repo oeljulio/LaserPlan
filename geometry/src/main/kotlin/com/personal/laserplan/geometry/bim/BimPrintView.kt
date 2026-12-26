@@ -9,7 +9,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Familias que una vista de impresión puede ocultar enteras. */
-enum class BimPrintCategory { WALLS, OPENINGS, ROOMS, DIMENSIONS }
+enum class BimPrintCategory { WALLS, OPENINGS, ROOMS, DIMENSIONS, TEXTS }
 
 /** Rectángulo del modelo que se imprime. */
 data class BimPrintZone(val minXmm: Double, val minYmm: Double, val maxXmm: Double, val maxYmm: Double) {
@@ -205,19 +205,24 @@ data class BimPrintView(
                 view.hiddenCategories.joinToString(",") { it.name },
                 view.zone?.run { "$minXmm,$minYmm,$maxXmm,$maxYmm" }.orEmpty(),
                 view.hiddenIds.joinToString(",") { URLEncoder.encode(it, "UTF-8") },
-                view.rotationDegrees.toString()
+                view.rotationDegrees.toString(),
+                view.settings.tags.toString(),
+                view.settings.schedule.toString()
             ).joinToString("|")
         }
 
         /** Las entradas que no se entienden se descartan. */
         fun decode(text: String?): List<BimPrintView> = text.orEmpty().split(';').mapNotNull { entry ->
             val parts = entry.split('|')
-            if (parts.size !in 7..8) return@mapNotNull null
+            if (parts.size !in 7..10) return@mapNotNull null
             runCatching {
                 val zone = parts[5].takeIf { it.isNotEmpty() }?.split(',')?.map(String::toDouble)
                 BimPrintView(
                     URLDecoder.decode(parts[0], "UTF-8"),
-                    BimPlanSettings(BimPaper.valueOf(parts[1]), parts[2].toInt(), parts[3].toBoolean()),
+                    BimPlanSettings(
+                        BimPaper.valueOf(parts[1]), parts[2].toInt(), parts[3].toBoolean(),
+                        parts.getOrNull(8)?.toBoolean() ?: true, parts.getOrNull(9)?.toBoolean() ?: false
+                    ),
                     parts[4].split(',').filter { it.isNotEmpty() }.map(BimPrintCategory::valueOf).toSet(),
                     zone?.let { BimPrintZone(it[0], it[1], it[2], it[3]) },
                     parts[6].split(',').filter { it.isNotEmpty() }.map { URLDecoder.decode(it, "UTF-8") }.toSet(),

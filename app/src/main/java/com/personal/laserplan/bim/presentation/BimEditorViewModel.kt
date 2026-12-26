@@ -39,6 +39,8 @@ import com.personal.laserplan.geometry.bim.BimSnapResult
 import com.personal.laserplan.geometry.bim.BimAngularConstraint
 import com.personal.laserplan.geometry.bim.BimCornerSnap
 import com.personal.laserplan.geometry.bim.BimDimensionReference
+import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimTitleBlock
 import com.personal.laserplan.geometry.bim.BimAnchorKind
 import com.personal.laserplan.geometry.bim.BimDimensionAnchor
 import com.personal.laserplan.geometry.bim.BimDimensionLine
@@ -83,7 +85,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { AREA, DIMENSION, SELECT, WALL, OPENING, ROOM }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -183,6 +185,14 @@ data class BimEditorUiState(
     val selectedDimensionId: BimDraftingId? = null,
     /** El próximo toque recoloca la cota seleccionada. */
     val movingDimension: Boolean = false,
+    /** Texto elegido, o punto donde se está escribiendo uno nuevo. */
+    val selectedTextId: BimDraftingId? = null,
+    val textPoint: BimPoint2? = null,
+    val movingText: Boolean = false,
+    /** Altura en papel de los textos nuevos. */
+    val textSizeMm: Double = 3.5,
+    /** Datos del cajetín y norte del proyecto. */
+    val titleBlock: BimTitleBlock = BimTitleBlock(),
     /** Línea por la que miden las cotas al tocar. */
     val dimensionReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     /** El siguiente muro sale del final del anterior. */
@@ -291,6 +301,7 @@ class BimEditorViewModel(
                 planSettings = decodePlan(saved.plan),
                 printViews = BimPrintView.decode(saved.printViews),
                 printViewIndex = saved.printView ?: -1,
+                titleBlock = BimTitleBlock.decode(saved.titleBlock),
                 chainWalls = saved.chainWalls ?: true,
                 cotaReference = saved.cota?.split(':')?.getOrNull(0)?.let { name ->
                     BimDimensionReference.values().firstOrNull { it.name == name }
@@ -320,6 +331,9 @@ class BimEditorViewModel(
             cotaThrough = null,
             selectedDimensionId = null,
             movingDimension = false,
+            selectedTextId = null,
+            textPoint = null,
+            movingText = false,
             cornerHint = null,
             pendingWallStart = null,
             pendingStart = null,
@@ -340,6 +354,7 @@ class BimEditorViewModel(
                     "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
                 BimEditorTool.OPENING -> "Toca un muro, desliza y suelta."
                 BimEditorTool.ROOM -> "Toca dentro de una zona cerrada."
+                BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
                 BimEditorTool.DIMENSION -> if (state.cotaWholeWall) "Toca un muro para acotarlo entero."
                     else "Toca el primer punto de la cota."
@@ -364,6 +379,24 @@ class BimEditorViewModel(
             previewOpening(point, hitToleranceMm)
             placeOpening()
             return
+        }
+        if (state.activeTool == BimEditorTool.TEXT || state.activeTool == BimEditorTool.SELECT) {
+            val moving = selectedText()
+            if (state.movingText && moving != null) {
+                state = state.copy(movingText = false)
+                runDimensionEdit("Texto movido.") { BimCommand.PutDrafting(moving.copy(anchor = point)) }
+                return
+            }
+            val found = textAt(point, hitToleranceMm)
+            if (found != null) {
+                selectText(found.id)
+                return
+            }
+            if (state.activeTool == BimEditorTool.TEXT) {
+                state = state.copy(selectedTextId = null, textPoint = point, message = "Escribe el texto.")
+                return
+            }
+            if (state.selectedTextId != null) state = state.copy(selectedTextId = null)
         }
         if (state.activeTool == BimEditorTool.DIMENSION) {
             placeDimension(point, hitToleranceMm)
@@ -588,6 +621,75 @@ class BimEditorViewModel(
         )
     }
 
+    private fun selectedText(): BimDraftingText? = state.selectedTextId?.let { id ->
+        state.document.draftingItems().firstOrNull { it.id == id } as? BimDraftingText
+    }
+
+    /** El texto se ancla por su esquina inferior izquierda. */
+    private fun textAt(point: BimPoint2, toleranceMm: Double): BimDraftingText? =
+        state.document.draftingItems().filterIsInstance<BimDraftingText>()
+            .filter { it.levelId == state.activeLevelId }
+            .firstOrNull {
+                point.xMm >= it.anchor.xMm - toleranceMm &&
+                    point.xMm <= it.anchor.xMm + it.heightMm * 0.55 * it.text.length + toleranceMm &&
+                    point.yMm >= it.anchor.yMm - toleranceMm &&
+                    point.yMm <= it.anchor.yMm + it.heightMm + toleranceMm
+            }
+
+    /** Selecciona un texto o, con nulo, lo suelta. */
+    fun selectText(id: BimDraftingId?) {
+        state = state.copy(
+            selectedTextId = id, textPoint = null, movingText = false, selectedWallId = null,
+            selectedOpeningId = null, selectedSpaceId = null, selectedSeparatorId = null,
+            selectedDimensionId = null, propertiesOpen = false,
+            message = if (id == null) "Sin selección." else "Texto seleccionado."
+        )
+    }
+
+    /** Coloca el texto nuevo o cambia el elegido, con la altura actual en papel. */
+    fun saveText(content: String) {
+        val value = content.trim()
+        if (value.isEmpty()) return
+        val height = state.textSizeMm * state.planSettings.scale
+        val current = selectedText()
+        val next = current?.copy(text = value) ?: state.textPoint?.let {
+            BimDraftingText(BimDraftingId.generate(), state.activeLevelId, it, value, height)
+        } ?: return
+        runDimensionEdit("Texto guardado.") { BimCommand.PutDrafting(next) }
+        state = state.copy(textPoint = null)
+    }
+
+    /** Altura en papel de los textos; cambia también la del elegido. */
+    fun setTextSize(sizeMm: Double) {
+        state = state.copy(textSizeMm = sizeMm)
+        val current = selectedText() ?: return
+        runDimensionEdit("Tamaño cambiado.") {
+            BimCommand.PutDrafting(current.copy(heightMm = sizeMm * state.planSettings.scale))
+        }
+    }
+
+    /** Activa o cancela la recolocación del texto elegido. */
+    fun startMovingText() {
+        state = state.copy(
+            movingText = !state.movingText,
+            message = if (state.movingText) "Texto seleccionado." else "Toca su nuevo sitio."
+        )
+    }
+
+    /** Borra el texto elegido o descarta el que se estaba escribiendo. */
+    fun deleteText() {
+        selectedText()?.let { current ->
+            runDimensionEdit("Texto borrado.") { BimCommand.RemoveDrafting(current.id) }
+        }
+        state = state.copy(selectedTextId = null, textPoint = null)
+    }
+
+    /** Guarda el cajetín y el norte del proyecto. */
+    fun setTitleBlock(block: BimTitleBlock) {
+        state = state.copy(titleBlock = block)
+        savePreferences()
+    }
+
     private fun selectedDimension(): BimDimensionLine? = state.selectedDimensionId?.let { id ->
         state.document.draftingItems().firstOrNull { it.id == id } as? BimDimensionLine
     }
@@ -604,7 +706,7 @@ class BimEditorViewModel(
     /** Selecciona una cota o, con nulo, la suelta. */
     fun selectDimension(id: BimDraftingId?) {
         state = state.copy(
-            selectedDimensionId = id, movingDimension = false, selectedWallId = null,
+            selectedDimensionId = id, movingDimension = false, selectedWallId = null, selectedTextId = null,
             selectedOpeningId = null, selectedSpaceId = null, selectedSeparatorId = null,
             propertiesOpen = false, message = if (id == null) "Sin selección." else "Cota seleccionada."
         )
@@ -1040,7 +1142,9 @@ class BimEditorViewModel(
         return BimPlanSettings(
             BimPaper.values().firstOrNull { it.name == parts.getOrNull(0) } ?: defaults.paper,
             parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in BimPlanSettings.SCALES } ?: defaults.scale,
-            parts.getOrNull(2)?.toBooleanStrictOrNull() ?: defaults.hatched
+            parts.getOrNull(2)?.toBooleanStrictOrNull() ?: defaults.hatched,
+            parts.getOrNull(3)?.toBooleanStrictOrNull() ?: defaults.tags,
+            parts.getOrNull(4)?.toBooleanStrictOrNull() ?: defaults.schedule
         )
     }
 
@@ -1086,7 +1190,7 @@ class BimEditorViewModel(
                 },
                 state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id },
                 state.cutHeightMm,
-                state.planSettings.run { "${paper.name}:$scale:$hatched" },
+                state.planSettings.run { "${paper.name}:$scale:$hatched:$tags:$schedule" },
                 state.chainWalls,
                 state.cornerSnapEnabled,
                 state.dimensionReference.name,
@@ -1094,7 +1198,8 @@ class BimEditorViewModel(
                     "${cotaReference?.name ?: "POINTS"}:$cotaWholeWall:$cotaCenters:${cotaOrientation.name}"
                 },
                 BimPrintView.encode(state.printViews),
-                state.printViewIndex
+                state.printViewIndex,
+                state.titleBlock.encode()
             ),
             state.document.id.value
         )
@@ -1302,7 +1407,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedDimensionId = null, selectedSpaceId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
             editingStyleId = null,
             message = if (id == null) "Sin selección." else "Hueco seleccionado."
         )
@@ -1344,6 +1449,7 @@ class BimEditorViewModel(
             selectedWallId = id,
             selectedOpeningId = null,
             selectedDimensionId = null,
+            selectedTextId = null,
             selectedSpaceId = null,
             selectedSeparatorId = null,
             propertiesOpen = id != null,

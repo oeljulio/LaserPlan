@@ -58,6 +58,7 @@ import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimPrintZone
+import com.personal.laserplan.geometry.bim.BimTitleBlock
 import kotlin.math.abs
 import kotlin.math.min
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,7 @@ internal fun BimPlanScreen(
     projectName: String,
     onSettings: (BimPlanSettings) -> Unit,
     onViews: (List<BimPrintView>, Int) -> Unit,
+    onTitleBlock: (BimTitleBlock) -> Unit,
     onClose: () -> Unit
 ) {
     BackHandler(onBack = onClose)
@@ -89,6 +91,7 @@ internal fun BimPlanScreen(
     fun changeSettings(next: BimPlanSettings) =
         if (view == null) onSettings(next) else change(view.copy(settings = next))
     var mode by remember(index) { mutableStateOf(BimPlanMode.MOVE) }
+    var editingBlock by remember { mutableStateOf(false) }
     var zoneStart by remember { mutableStateOf<Offset?>(null) }
     var zoneEnd by remember { mutableStateOf<Offset?>(null) }
     val title = projectName.ifBlank { "Plano" }
@@ -96,14 +99,18 @@ internal fun BimPlanScreen(
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }
-    val sheet = remember(projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title) {
+    val sheet = remember(
+        projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title,
+        state.titleBlock
+    ) {
         projection?.let {
             runCatching {
                 BimPlanSheetBuilder.build(
                     state.document, it, settings, state.cutHeightMm,
                     if (view == null) title else "$title · ${view.name}",
                     // Mientras se elige la zona se ve la planta entera.
-                    if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) view?.copy(zone = null) else view
+                    if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) view?.copy(zone = null) else view,
+                    state.titleBlock
                 )
             }.getOrNull()
         }
@@ -149,6 +156,21 @@ internal fun BimPlanScreen(
                 onClick = { changeSettings(settings.copy(hatched = !settings.hatched)) },
                 label = { Text("Trama") }
             )
+            FilterChip(
+                selected = settings.tags,
+                onClick = { changeSettings(settings.copy(tags = !settings.tags)) },
+                label = { Text("Etiquetas") }
+            )
+            FilterChip(
+                selected = settings.schedule,
+                onClick = { changeSettings(settings.copy(schedule = !settings.schedule)) },
+                label = { Text("Cuadro") }
+            )
+            FilterChip(selected = editingBlock, onClick = { editingBlock = !editingBlock }, label = { Text("Cajetín") })
+        }
+        if (editingBlock) {
+            BimTitleBlockEditor(state.titleBlock, onTitleBlock, Modifier.weight(1f)) { editingBlock = false }
+            return@Column
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -187,7 +209,8 @@ internal fun BimPlanScreen(
             ) {
                 listOf(
                     "Muros" to BimPrintCategory.WALLS, "Huecos" to BimPrintCategory.OPENINGS,
-                    "Recintos" to BimPrintCategory.ROOMS, "Cotas" to BimPrintCategory.DIMENSIONS
+                    "Recintos" to BimPrintCategory.ROOMS, "Cotas" to BimPrintCategory.DIMENSIONS,
+                    "Textos" to BimPrintCategory.TEXTS
                 ).forEach { (label, category) ->
                     val shown = category !in view.hiddenCategories
                     FilterChip(

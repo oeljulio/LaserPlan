@@ -22,6 +22,7 @@ import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimDimensionLine
+import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimDimensionReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -253,6 +254,32 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("print-area-name").assertTextContains("Área 1")
         composeRule.onNodeWithText("Ver impresión").performClick()
         composeRule.onNodeWithTag("print-view-name").assertTextContains("Área 1")
+    }
+
+    @Test
+    fun aTextIsWrittenOnThePlanAndTheTitleBlockIsFilled() {
+        composeRule.onNodeWithText("Anotar").performClick()
+        composeRule.onNodeWithText("Texto").performClick()
+        composeRule.onNodeWithTag("bim-plan-canvas").performTouchInput {
+            down(Offset(width * 0.3f, height * 0.2f))
+            up()
+        }
+        composeRule.onNodeWithTag("text-field").performTextInput("Patio")
+        composeRule.onNodeWithText("Guardar texto").performClick()
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            val item = viewModel.state.document.draftingItems().single() as BimDraftingText
+            assertEquals("Patio", item.text)
+        }
+        composeRule.onNodeWithText("Terminar").performClick()
+        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Plano").performClick()
+        composeRule.onNodeWithText("Cajetín").performClick()
+        composeRule.onNodeWithTag("title-project").performTextInput("Casa")
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            assertEquals("Casa", viewModel.state.titleBlock.project)
+        }
     }
 
     @Test

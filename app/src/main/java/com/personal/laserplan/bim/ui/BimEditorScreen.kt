@@ -103,7 +103,8 @@ fun BimEditorRoute(
     var planOpen by rememberSaveable { mutableStateOf(false) }
     if (planOpen) {
         BimPlanScreen(
-            viewModel.state, projectName, viewModel::setPlanSettings, viewModel::setPrintViews
+            viewModel.state, projectName, viewModel::setPlanSettings, viewModel::setPrintViews,
+            viewModel::setTitleBlock
         ) { planOpen = false }
     } else {
         BimEditorScreen(viewModel, projectBar) { planOpen = true }
@@ -334,10 +335,8 @@ fun BimEditorScreen(
                             drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
                         }
                         is BimDimensionLine -> Unit
-                        is BimDraftingText -> {
-                            val p = camera.modelToScreen(item.anchor, width, height)
-                            drawCircle(Color(0xFF667085), 3f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
-                        }
+                        // Los textos se dibujan en su propia capa.
+                        is BimDraftingText -> Unit
                     }
                 }
 
@@ -482,6 +481,7 @@ fun BimEditorScreen(
                 }
             }
             BimDimensionLayer(state, canvasSize)
+            BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
@@ -574,6 +574,10 @@ fun BimEditorScreen(
                             BimDimensionProperties(state, selected, viewModel)
                             return@Column
                         }
+                    }
+                    if (state.selectedTextId != null || state.textPoint != null) {
+                        BimTextPanel(state, viewModel)
+                        if (state.activeTool == BimEditorTool.SELECT) return@Column
                     }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
                     if (state.activeTool == BimEditorTool.DIMENSION) BimDimensionOptions(state, viewModel)
