@@ -76,10 +76,13 @@ object BimNativeCodec {
     const val STYLES_SCHEMA_VERSION = 8
     /** Prestaciones de carpinterías y marcas de accesibilidad y evacuación. */
     const val PERFORMANCE_SCHEMA_VERSION = 9
+    /** Recintos definidos por un punto. */
+    const val ROOMS_SCHEMA_VERSION = 10
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val performance = document.openings().any { it.accessible || it.evacuation } ||
+        val rooms = document.spaces().any { it.location != null }
+        val performance = rooms || document.openings().any { it.accessible || it.evacuation } ||
             document.openingStyles().any {
                 it.frameMaterial != null || it.glazing != null || it.declaredUValue != null ||
                     it.acousticRaDba != null || it.fireResistance != null
@@ -164,7 +167,9 @@ object BimNativeCodec {
                     "boundaryNodeIds" to it.boundaryNodeIds.map { id -> id.value },
                     "boundaryWallIds" to it.boundaryWallIds.map { id -> id.value },
                     "verticalExtent" to extent
-                )
+                ).apply {
+                    if (rooms) put("location", it.location?.let { p -> linkedMapOf("xMm" to p.xMm, "yMm" to p.yMm) })
+                }
             },
             "documentation" to document.documentation().sortedBy { it.id.value }.map {
                 linkedMapOf<String, Any?>(
@@ -269,7 +274,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -315,7 +320,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..PERFORMANCE_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..ROOMS_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -431,7 +436,13 @@ object BimNativeCodec {
                 val path = "payload.spaces[" + index + "]"
                 val item = objectValue(raw, path)
                 exactKeys(item, setOf("id", "name", "levelId", "boundaryNodeIds",
-                    "boundaryWallIds", "verticalExtent"), path)
+                    "boundaryWallIds", "verticalExtent") +
+                    if (version >= ROOMS_SCHEMA_VERSION) setOf("location") else emptySet(), path)
+                val location = if (version >= ROOMS_SCHEMA_VERSION) item["location"]?.let { raw ->
+                    val point = objectValue(raw, path + ".location")
+                    exactKeys(point, setOf("xMm", "yMm"), path + ".location")
+                    BimPoint2(number(point, "xMm", path + ".location"), number(point, "yMm", path + ".location"))
+                } else null
                 val extentObject = objectValue(item["verticalExtent"], path + ".verticalExtent")
                 val extentKind = string(extentObject, "kind", path + ".verticalExtent")
                 val extent = when (extentKind) {
@@ -451,7 +462,8 @@ object BimNativeCodec {
                     BimLevelId(string(item, "levelId", path)),
                     stringArray(item["boundaryNodeIds"], path + ".boundaryNodeIds").map(::BimNodeId),
                     stringArray(item["boundaryWallIds"], path + ".boundaryWallIds").map(::BimWallId),
-                    extent
+                    extent,
+                    location
                 )
             }
             val documentation = array(payload, "documentation", "payload").mapIndexed { index, raw ->

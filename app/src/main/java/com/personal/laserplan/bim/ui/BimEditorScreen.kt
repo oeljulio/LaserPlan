@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.personal.laserplan.geometry.bim.BimWallStretch
 import com.personal.laserplan.geometry.bim.BimCutRelation
 import com.personal.laserplan.geometry.bim.BimCutPlane
@@ -118,6 +120,13 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
             runCatching { BimLayerGeometry.bands(state.document, it.wallRegions.filter(::isCut)) }.getOrNull()
         }.orEmpty()
     }
+
+    val roomFaces = remember(state.projection) {
+        state.projection?.let { runCatching { BimRoomGeometry.faces(it.wallRegions) }.getOrNull() }.orEmpty()
+    }
+    val textMeasurer = rememberTextMeasurer()
+    val errorColor = MaterialTheme.colorScheme.error
+    val inkColor = MaterialTheme.colorScheme.onSurface
 
     BackHandler(enabled = state.activeTool != BimEditorTool.SELECT) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
@@ -357,6 +366,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     drawOpening(state, opening, surfaceColor, ink)
                 }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
+                drawRooms(state, roomFaces, textMeasurer, inkColor, primaryColor, errorColor)
 
                 state.document.nodes().filter { it.levelId == state.activeLevelId }.forEach { node ->
                     val p = camera.modelToScreen(node.position, width, height)
@@ -496,7 +506,15 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
+                    val room = state.selectedSpaceId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                        ?.let(state.document::space)
+                    if (room != null) {
+                        BimRoomProperties(state, room, roomFaces, viewModel)
+                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                    if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
 
                     if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {
@@ -586,6 +604,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                                 onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.OPENING) },
                                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                             ) { Text("Hueco") }
+                            Button(
+                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.ROOM) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            ) { Text("Recinto") }
                         }
                         OutlinedButton(
                             onClick = { aidsOpen = !aidsOpen },
