@@ -73,10 +73,10 @@ class BimSceneTest {
     fun aPassageIsChosenByTouchingItsHole() {
         val base = model()
         val window = base.openings().single()
-        val passage = window.copy(type = BimOpeningType.PASSAGE)
+        val passage = window.copy(type = BimOpeningType.PASSAGE, sillHeightMm = BimSillHeight.Defined(0.0))
         val document = BimCommandProcessor.execute(base, BimCommand.PutOpening(passage)).document
         val scene = BimSceneBuilder.build(document)
-        val camera = BimOrbitCamera(BimPoint3(1600.0, 0.0, 1500.0), -90.0, 0.0, 6000.0)
+        val camera = BimOrbitCamera(BimPoint3(1600.0, 0.0, 600.0), -90.0, 0.0, 6000.0)
         assertEquals(passage.id.value, camera.pick(scene, 500.0, 1000.0, 1000.0, 2000.0))
     }
 
