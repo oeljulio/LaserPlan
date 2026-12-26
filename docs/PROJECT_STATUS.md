@@ -4,7 +4,7 @@
 
 - **Etapa 4, entrega 1: recintos (rama `bim/etapa-4-recintos`, sin unir).**
   Diseño aprobado. Crear tocando dentro, nombrar, borrar; superficie útil entre
-  caras interiores que sigue a los muros. Formato v10. Pendiente: prueba física.
+  caras interiores que sigue a los muros. Formato v10. **Aceptado por el usuario en dispositivo.**
 - **Editar longitudes sin deformar (integrado en `main`).**
   Al cambiar la longitud, los muros transversales del extremo se desplazan en
   paralelo y los longitudinales se estiran, sin cambiar ángulos; se elige qué
