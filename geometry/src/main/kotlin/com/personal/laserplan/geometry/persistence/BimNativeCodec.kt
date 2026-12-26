@@ -20,6 +20,9 @@ import com.personal.laserplan.geometry.bim.BimPropertyValue
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningId
+import com.personal.laserplan.geometry.bim.BimOpeningOperation
+import com.personal.laserplan.geometry.bim.BimOpeningStyle
+import com.personal.laserplan.geometry.bim.BimOpeningStyleId
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimSillHeight
 import com.personal.laserplan.geometry.bim.BimSpace
@@ -48,7 +51,7 @@ class BimNativeFormatException(message: String, cause: Throwable? = null) : Ille
 /**
  * Codec determinista del formato nativo laserplan-bim, con lectura compatible v1.
  * Escribe v2; usa v3 si el documento necesita identidad de muro entero y v4 si
- * tiene tipos de muro; v5 si tiene materiales, capas o muros volteados; v6 con datos físicos.
+ * tiene tipos de muro; v5 si tiene materiales, capas o muros volteados; v6 con datos físicos; v7 con hojas volteadas; v8 con tipos de puerta o ventana.
  *
  * Persiste entidades, parámetros, relaciones e identidades. Nunca serializa
  * escenas, huellas, sólidos, mallas ni otras geometrías derivadas.
@@ -65,10 +68,16 @@ object BimNativeCodec {
     const val LAYERS_SCHEMA_VERSION = 5
     /** Versión necesaria solo con propiedades físicas. */
     const val PHYSICS_SCHEMA_VERSION = 6
+    /** Versión necesaria solo si algún hueco cambia la bisagra o el lado de apertura. */
+    const val SWING_SCHEMA_VERSION = 7
+    /** Versión necesaria solo con tipos de puerta o ventana. */
+    const val STYLES_SCHEMA_VERSION = 8
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val physics = document.materials().any { it.properties.isNotEmpty() || it.fireClass != null } ||
+        val styled = document.openingStyles().isNotEmpty()
+        val swing = styled || document.openings().any { it.hingeAtEnd || it.opensRight }
+        val physics = swing || document.materials().any { it.properties.isNotEmpty() || it.fireClass != null } ||
             document.wallTypes().any { it.acousticRaDba != null || it.fireResistance != null }
         val layered = physics || document.materials().isNotEmpty() || document.walls().any { it.flipped }
         val typed = layered || document.wallTypes().isNotEmpty()
@@ -122,7 +131,13 @@ object BimNativeCodec {
                     "widthMm" to it.widthMm,
                     "sillHeight" to sill,
                     "heightMm" to it.heightMm
-                )
+                ).apply {
+                    if (swing) {
+                        put("hingeAtEnd", it.hingeAtEnd)
+                        put("opensRight", it.opensRight)
+                    }
+                    if (styled) put("styleId", it.styleId?.value)
+                }
             },
             "spaces" to document.spaces().sortedBy { it.id.value }.map {
                 val extent = when (val value = it.verticalExtent) {
@@ -191,6 +206,16 @@ object BimNativeCodec {
                 )
             }
         )
+        if (styled) payload["openingStyles"] = document.openingStyles().map {
+            linkedMapOf<String, Any?>(
+                "id" to it.id.value, "name" to it.name, "category" to it.category.name,
+                "operation" to it.operation.name, "leaves" to it.leaves,
+                "widthMm" to it.widthMm, "heightMm" to it.heightMm, "sillMm" to it.sillMm,
+                "frameWidthMm" to it.frameWidthMm, "frameDepthMm" to it.frameDepthMm,
+                "setbackMm" to it.setbackMm, "leafThicknessMm" to it.leafThicknessMm,
+                "sashWidthMm" to it.sashWidthMm, "glassThicknessMm" to it.glassThicknessMm
+            )
+        }
         if (typed) payload["wallTypes"] = document.wallTypes().map {
             linkedMapOf<String, Any?>(
                 "id" to it.id.value, "name" to it.name,
@@ -223,7 +248,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -269,7 +294,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..PHYSICS_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..STYLES_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -288,6 +313,7 @@ object BimNativeCodec {
                 "openings", "spaces", "documentation", "drafting") +
                 (if (version >= 2L) setOf("parameterProvenance") else emptySet()) +
                 (if (version >= TYPES_SCHEMA_VERSION) setOf("wallTypes") else emptySet()) +
+                (if (version >= STYLES_SCHEMA_VERSION) setOf("openingStyles") else emptySet()) +
                 if (version >= LAYERS_SCHEMA_VERSION) setOf("materials") else emptySet()
             exactKeys(payload, expectedPayloadKeys, "payload")
             val id = BimDocumentId(string(payload, "documentId", "payload"))
@@ -344,7 +370,11 @@ object BimNativeCodec {
                 val path = "payload.openings[" + index + "]"
                 val item = objectValue(raw, path)
                 exactKeys(item, setOf("id", "hostWallId", "type", "offsetFromStartMm",
-                    "widthMm", "sillHeight", "heightMm"), path)
+                    "widthMm", "sillHeight", "heightMm") +
+                    (if (version >= SWING_SCHEMA_VERSION) setOf("hingeAtEnd", "opensRight") else emptySet()) +
+                    if (version >= STYLES_SCHEMA_VERSION) setOf("styleId") else emptySet(), path)
+                fun flag(key: String) = version >= SWING_SCHEMA_VERSION && (item[key] as? Boolean
+                    ?: throw BimNativeFormatException(path + "." + key + " debe ser verdadero o falso."))
                 val sillObject = objectValue(item["sillHeight"], path + ".sillHeight")
                 val sillKind = string(sillObject, "kind", path + ".sillHeight")
                 val sill = when (sillKind) {
@@ -365,7 +395,10 @@ object BimNativeCodec {
                     number(item, "offsetFromStartMm", path),
                     number(item, "widthMm", path),
                     sill,
-                    number(item, "heightMm", path)
+                    number(item, "heightMm", path),
+                    flag("hingeAtEnd"),
+                    flag("opensRight"),
+                    nullableString(item["styleId"], path + ".styleId")?.let(::BimOpeningStyleId)
                 )
             }
             val spaces = array(payload, "spaces", "payload").mapIndexed { index, raw ->
@@ -471,6 +504,26 @@ object BimNativeCodec {
                     )
                 }
             } else emptyList()
+            val openingStyles = if (version >= STYLES_SCHEMA_VERSION) {
+                array(payload, "openingStyles", "payload").mapIndexed { index, raw ->
+                    val path = "payload.openingStyles[" + index + "]"
+                    val item = objectValue(raw, path)
+                    exactKeys(item, setOf("id", "name", "category", "operation", "leaves", "widthMm",
+                        "heightMm", "sillMm", "frameWidthMm", "frameDepthMm", "setbackMm",
+                        "leafThicknessMm", "sashWidthMm", "glassThicknessMm"), path)
+                    BimOpeningStyle(
+                        BimOpeningStyleId(string(item, "id", path)), string(item, "name", path),
+                        enumValue(string(item, "category", path), BimOpeningType.values(), path + ".category"),
+                        enumValue(string(item, "operation", path), BimOpeningOperation.values(), path + ".operation"),
+                        integer(item, "leaves", path).toInt(),
+                        number(item, "widthMm", path), number(item, "heightMm", path), number(item, "sillMm", path),
+                        number(item, "frameWidthMm", path),
+                        nullableNumber(item["frameDepthMm"], path + ".frameDepthMm"),
+                        number(item, "setbackMm", path), number(item, "leafThicknessMm", path),
+                        number(item, "sashWidthMm", path), number(item, "glassThicknessMm", path)
+                    )
+                }
+            } else emptyList()
             val wallTypes = if (version >= TYPES_SCHEMA_VERSION) {
                 array(payload, "wallTypes", "payload").mapIndexed { index, raw ->
                     val path = "payload.wallTypes[" + index + "]"
@@ -531,7 +584,7 @@ object BimNativeCodec {
                 }
             } else emptyList()
             return BimDocument.restore(id, name, revision, levels, nodes, walls, openings,
-                spaces, documentation, drafting, provenance, wallTypes, materials)
+                spaces, documentation, drafting, provenance, wallTypes, materials, openingStyles)
         } catch (error: BimNativeFormatException) {
             throw error
         } catch (error: BimModelException) {

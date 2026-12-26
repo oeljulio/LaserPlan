@@ -22,6 +22,10 @@ sealed interface BimCommand {
     /** Elimina un material que ninguna capa use. */
     data class RemoveMaterial(val id: BimMaterialId) : BimCommand
     /** Crea o sustituye un tipo de muro; sus muros deben quedar con su grosor. */
+    data class PutOpeningStyle(val value: BimOpeningStyle) : BimCommand
+    /** Elimina un tipo de puerta o ventana que ningún hueco use. */
+    data class RemoveOpeningStyle(val id: BimOpeningStyleId) : BimCommand
+    /** Crea o sustituye un tipo de muro. */
     data class PutWallType(val value: BimWallType) : BimCommand
     /** Elimina un tipo de muro que ningún muro use. */
     data class RemoveWallType(val id: BimWallTypeId) : BimCommand
@@ -225,6 +229,10 @@ object BimCommandProcessor {
                 BimElementType.MATERIAL -> BimMaterialId(id).let {
                     if (created) BimCommand.RemoveMaterial(it) else BimCommand.PutMaterial(before.material(it)!!)
                 }
+                BimElementType.OPENING_STYLE -> BimOpeningStyleId(id).let {
+                    if (created) BimCommand.RemoveOpeningStyle(it)
+                    else BimCommand.PutOpeningStyle(before.openingStyle(it)!!)
+                }
                 BimElementType.WALL_TYPE -> BimWallTypeId(id).let {
                     if (created) BimCommand.RemoveWallType(it) else BimCommand.PutWallType(before.wallType(it)!!)
                 }
@@ -308,6 +316,7 @@ object BimCommandProcessor {
         val drafting = LinkedHashMap(source.draftingStore)
         val provenance = LinkedHashMap(source.parameterProvenanceStore)
         val wallTypes = LinkedHashMap(source.wallTypeStore)
+        val openingStyles = LinkedHashMap(source.openingStyleStore)
         val materials = LinkedHashMap(source.materialStore)
         val correspondences = ArrayList<BimCorrespondence>()
 
@@ -317,6 +326,7 @@ object BimCommandProcessor {
             spaces = spaces, documentation = documentation, drafting = drafting,
             parameterProvenance = if (emptyProvenance) emptyMap() else provenance,
             wallTypes = wallTypes,
+            openingStyles = openingStyles,
             materials = materials
         )
 
@@ -326,6 +336,9 @@ object BimCommandProcessor {
                 is BimCommand.PutMaterial -> materials[item.value.id] = item.value
                 is BimCommand.RemoveMaterial -> materials.remove(item.id)
                     ?: throw BimModelException("No existe el material " + item.id.value + ".")
+                is BimCommand.PutOpeningStyle -> openingStyles[item.value.id] = item.value
+                is BimCommand.RemoveOpeningStyle -> openingStyles.remove(item.id)
+                    ?: throw BimModelException("No existe el tipo " + item.id.value + ".")
                 is BimCommand.PutWallType -> wallTypes[item.value.id] = item.value
                 is BimCommand.RemoveWallType -> wallTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo de muro " + item.id.value + ".")
@@ -523,8 +536,11 @@ object BimCommandProcessor {
                     )
                 for (opening in hosted) {
                     val offset = remappedOffset(length - (offsetOf(opening) + widthOf(opening)), opening)
+                    openings[opening.id] = opening.copy(
+                        offsetFromStartMm = offset,
+                        hingeAtEnd = !opening.hingeAtEnd, opensRight = !opening.opensRight
+                    )
                     if (offset != opening.offsetFromStartMm) {
-                        openings[opening.id] = opening.copy(offsetFromStartMm = offset)
                         correspondences += BimCorrespondence.OpeningRemap(
                             opening.id, wall.id, wall.id, opening.offsetFromStartMm, offset
                         )

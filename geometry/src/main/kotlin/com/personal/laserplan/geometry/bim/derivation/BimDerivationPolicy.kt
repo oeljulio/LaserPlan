@@ -57,6 +57,7 @@ object BimCommandDerivationPolicy {
     fun requiredBeforePublishing(command: BimCommand): List<BimDerivationRequirement> = when (command) {
         is BimCommand.Batch -> command.commands.flatMap(::requiredBeforePublishing)
         is BimCommand.PutWallType, is BimCommand.RemoveWallType,
+        is BimCommand.PutOpeningStyle, is BimCommand.RemoveOpeningStyle,
         is BimCommand.PutMaterial, is BimCommand.RemoveMaterial,
         is BimCommand.PutLevel, is BimCommand.RemoveLevel,
         is BimCommand.PutNode, is BimCommand.RemoveNode,

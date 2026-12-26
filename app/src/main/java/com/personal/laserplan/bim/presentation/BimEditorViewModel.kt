@@ -44,6 +44,14 @@ import com.personal.laserplan.geometry.bim.BimWallTypeId
 import com.personal.laserplan.geometry.bim.BimWallTypeCommands
 import com.personal.laserplan.geometry.bim.BimWallFunction
 import com.personal.laserplan.geometry.bim.BimWallCatalog
+import com.personal.laserplan.geometry.bim.BimOpening
+import com.personal.laserplan.geometry.bim.BimOpeningId
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimOpeningPlacement
+import com.personal.laserplan.geometry.bim.BimOpeningStyle
+import com.personal.laserplan.geometry.bim.BimOpeningStyleId
+import com.personal.laserplan.geometry.bim.BimOpeningStyleCommands
+import com.personal.laserplan.geometry.bim.BimOpeningCatalog
 import com.personal.laserplan.geometry.bim.BimMaterial
 import com.personal.laserplan.geometry.bim.BimWallLayer
 import com.personal.laserplan.geometry.bim.layersThicknessMm
@@ -52,7 +60,16 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { SELECT, WALL }
+enum class BimEditorTool { SELECT, WALL, OPENING }
+
+/** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
+data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
+
+private val DEFAULT_OPENING_SIZES = mapOf(
+    BimOpeningType.DOOR to BimOpeningSize(900.0, 2100.0),
+    BimOpeningType.WINDOW to BimOpeningSize(1200.0, 1200.0, 900.0),
+    BimOpeningType.PASSAGE to BimOpeningSize(900.0, 2100.0)
+)
 
 /** Dos extremos a la espera de confirmación; no ha creado identidades ni cambios. */
 data class BimPendingConnection(val start: BimWallEnd, val end: BimWallEnd)
@@ -101,6 +118,16 @@ data class BimEditorUiState(
     val wallTypeId: BimWallTypeId? = null,
     /** Zona climática de invierno (α, A-E) elegida para el proyecto. */
     val climateZone: String? = null,
+    /** Clase de hueco que se está colocando. */
+    val openingType: BimOpeningType = BimOpeningType.DOOR,
+    val openingSizes: Map<BimOpeningType, BimOpeningSize> = DEFAULT_OPENING_SIZES,
+    /** Tipo elegido por clase; vacío es el primero del catálogo, «» sin carpintería. */
+    val openingStyleIds: Map<BimOpeningType, String> = emptyMap(),
+    /** Tipo de puerta o ventana abierto en su editor. */
+    val editingStyleId: BimOpeningStyleId? = null,
+    /** Hueco que se ve bajo el dedo, todavía sin colocar. */
+    val openingPreview: BimOpening? = null,
+    val selectedOpeningId: BimOpeningId? = null,
     /** Tipo abierto en su editor. */
     val editingTypeId: BimWallTypeId? = null,
     val orthoEnabled: Boolean = false,
@@ -132,6 +159,16 @@ data class BimEditorUiState(
 ) {
     /** Tipo con el que se dibuja en este plano. */
     val drawingType: BimWallType? get() = wallTypeId?.let(document::wallType)
+    /** Carpintería de los huecos nuevos de la clase activa; nulo si va sin ella. */
+    val drawingStyle: BimOpeningStyle? get() {
+        val chosen = openingStyleIds[openingType]
+        if (chosen == "" || openingType == BimOpeningType.PASSAGE) return null
+        val stored = chosen?.let { document.openingStyle(BimOpeningStyleId(it)) }?.takeIf { it.category == openingType }
+        if (stored != null) return stored
+        val template = BimOpeningCatalog.templates.first { it.category == openingType }
+        return document.openingStyles().firstOrNull { it.category == openingType && it.name == template.name }
+            ?: template
+    }
     /** Grosor del muro que se va a dibujar. */
     val drawingThicknessMm: Double get() = drawingType?.thicknessMm ?: wallThicknessMm
 }
@@ -194,6 +231,8 @@ class BimEditorViewModel(
                 wallThicknessMm = saved.wallThicknessMm ?: state.wallThicknessMm,
                 wallTypeId = saved.wallTypeId?.let(::BimWallTypeId),
                 climateZone = saved.climateZone,
+                openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
+                openingStyleIds = decodeStyles(saved.openingStyles),
                 offsetAim = saved.offsetAim ?: state.offsetAim,
                 snapKinds = saved.snapKinds ?: state.snapKinds
             )
@@ -212,10 +251,15 @@ class BimEditorViewModel(
             previewPoint = null,
             snapCandidate = null,
             distanceInputMm = "",
-            message = if (tool == BimEditorTool.WALL) {
-                "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
-            } else {
-                "Toca un muro para seleccionarlo."
+            openingPreview = null,
+            selectedOpeningId = null,
+            editingStyleId = null,
+            selectedWallId = if (tool == BimEditorTool.OPENING) null else state.selectedWallId,
+            message = when (tool) {
+                BimEditorTool.WALL ->
+                    "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
+                BimEditorTool.OPENING -> "Toca un muro, desliza y suelta."
+                BimEditorTool.SELECT -> "Toca un muro o un hueco para seleccionarlo."
             }
         )
     }
@@ -232,8 +276,14 @@ class BimEditorViewModel(
         gridSizeMm: Double = state.gridSizeMm
     ) {
         if (state.storageError != null || state.migrationRequired) return
+        if (state.activeTool == BimEditorTool.OPENING) {
+            previewOpening(point, hitToleranceMm)
+            placeOpening()
+            return
+        }
         if (state.activeTool == BimEditorTool.SELECT) {
-            selectWallAt(point, hitToleranceMm)
+            val opening = openingAt(point, hitToleranceMm)
+            if (opening != null) selectOpening(opening.id) else selectWallAt(point, hitToleranceMm)
             return
         }
         if (state.pendingConnection != null) {
@@ -620,7 +670,11 @@ class BimEditorViewModel(
         preferences?.save(
             BimDrawingSettings(
                 state.wallReference, state.wallThicknessMm, state.offsetAim, state.snapKinds,
-                state.wallTypeId?.value, state.climateZone
+                state.wallTypeId?.value, state.climateZone,
+                state.openingSizes.entries.joinToString(";") { (type, size) ->
+                    listOf(type.name, size.widthMm, size.heightMm, size.sillMm).joinToString(":")
+                },
+                state.openingStyleIds.entries.joinToString(";") { (type, id) -> type.name + "=" + id }
             ),
             state.document.id.value
         )
@@ -697,10 +751,178 @@ class BimEditorViewModel(
         return BimAngularConstraint.withLength(start, target, raw)
     }
 
+    /** Cambia la clase de hueco que se coloca. */
+    fun setOpeningType(type: BimOpeningType) {
+        state = state.copy(openingType = type, openingPreview = null)
+    }
+
+    /** Recuerda las medidas de los huecos nuevos de la clase activa. */
+    fun setOpeningSize(size: BimOpeningSize) {
+        if (size.widthMm < 1.0 || size.heightMm < 1.0 || size.sillMm < 0.0) return
+        state = state.copy(openingSizes = state.openingSizes + (state.openingType to size))
+        savePreferences()
+    }
+
+    /**
+     * Elige el tipo de los huecos nuevos y, con un hueco seleccionado, el suyo.
+     * Nulo deja el hueco sin carpintería.
+     */
+    fun chooseOpeningStyle(category: BimOpeningType, styleId: BimOpeningStyleId?) {
+        val selected = state.selectedOpeningId
+        if (selected != null) {
+            runStyleEdit("Tipo del hueco cambiado.") {
+                BimOpeningStyleCommands.assign(state.document, selected, styleId)
+            }
+        }
+        state = state.copy(
+            openingStyleIds = state.openingStyleIds + (category to (styleId?.value ?: "")), openingPreview = null
+        )
+        savePreferences()
+    }
+
+    /** Crea un tipo a partir de [source], lo usa y abre su editor. */
+    fun newOpeningStyle(source: BimOpeningStyle) {
+        if (state.storageError != null || state.migrationRequired) return
+        val style = source.copy(
+            id = BimOpeningStyleId.generate(),
+            name = BimOpeningStyleCommands.freeName(state.document, source.name)
+        )
+        val selected = state.selectedOpeningId
+        runStyleEdit("Tipo «" + style.name + "» creado.") {
+            if (selected != null) BimOpeningStyleCommands.assign(state.document, selected, style.id, style)
+            else BimCommand.PutOpeningStyle(style)
+        }
+        if (state.document.openingStyle(style.id) != null) {
+            state = state.copy(
+                openingStyleIds = state.openingStyleIds + (style.category to style.id.value),
+                editingStyleId = style.id
+            )
+            savePreferences()
+        }
+    }
+
+    /** Abre o cierra el editor de un tipo de puerta o ventana. */
+    fun editOpeningStyle(id: BimOpeningStyleId?) {
+        state = state.copy(editingStyleId = id)
+    }
+
+    /** Guarda el tipo y actualiza todos sus huecos en un solo paso. */
+    fun saveOpeningStyle(style: BimOpeningStyle) {
+        runStyleEdit("Tipo «" + style.name.trim() + "» guardado.") {
+            BimOpeningStyleCommands.update(state.document, style.copy(name = style.name.trim()))
+        }
+    }
+
+    /** Borra un tipo que no use ningún hueco. */
+    fun deleteOpeningStyle(id: BimOpeningStyleId) {
+        if (state.document.openings().any { it.styleId == id }) {
+            state = state.copy(message = "Hay huecos con este tipo: cámbialos antes de borrarlo.")
+            return
+        }
+        runWallCommand(BimCommand.RemoveOpeningStyle(id), "Tipo borrado.")
+        if (state.document.openingStyle(id) == null) state = state.copy(editingStyleId = null)
+    }
+
+    private fun runStyleEdit(message: String, command: () -> BimCommand) {
+        try {
+            runWallCommand(command(), message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo aplicar el cambio.")
+        }
+    }
+
+    /** Muestra dónde quedaría el hueco bajo el dedo; fuera de un muro no muestra nada. */
+    fun previewOpening(point: BimPoint2?, toleranceMm: Double) {
+        if (state.activeTool != BimEditorTool.OPENING) return
+        val wall = point?.let { wallAt(it, toleranceMm) }
+        if (point == null || wall == null) {
+            state = state.copy(openingPreview = null)
+            return
+        }
+        val style = state.drawingStyle
+        val size = style?.let { BimOpeningSize(it.holeWidthMm, it.holeHeightMm, it.sillMm) }
+            ?: state.openingSizes.getValue(state.openingType)
+        try {
+            val preview = BimOpeningPlacement.place(
+                state.document, wall.id, point, state.openingType,
+                size.widthMm, size.heightMm, size.sillMm,
+                state.openingPreview?.id ?: BimOpeningId.generate()
+            )
+            state = state.copy(openingPreview = preview.copy(styleId = style?.id))
+        } catch (error: Exception) {
+            state = state.copy(openingPreview = null, message = error.message ?: "Aquí no cabe.")
+        }
+    }
+
+    /** Coloca el hueco que se está viendo, sin confirmación. */
+    fun placeOpening() {
+        val preview = state.openingPreview ?: return
+        state = state.copy(openingPreview = null)
+        if (state.storageError != null || state.migrationRequired) return
+        try {
+            val message = "Hueco colocado. Pulsa Deshacer para quitarlo."
+            val style = state.drawingStyle?.takeIf { preview.styleId != null }
+            val put = BimOpeningPlacement.put(state.document, preview)
+            // Un tipo de catálogo entra en el plano la primera vez que se usa.
+            val command = if (style != null && state.document.openingStyle(style.id) == null) {
+                val added = style.copy(id = BimOpeningStyleId.generate(),
+                    name = BimOpeningStyleCommands.freeName(state.document, style.name))
+                state = state.copy(openingStyleIds = state.openingStyleIds + (preview.type to added.id.value))
+                savePreferences()
+                BimCommand.Batch(listOf(
+                    BimCommand.PutOpeningStyle(added), BimCommand.PutOpening(preview.copy(styleId = added.id))
+                ))
+            } else put
+            runWallCommand(command, message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo colocar el hueco.")
+        }
+    }
+
+    /** Selecciona un hueco y muestra sus propiedades. */
+    fun selectOpening(id: BimOpeningId?) {
+        state = state.copy(
+            selectedOpeningId = id, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            editingStyleId = null,
+            message = if (id == null) "Sin selección." else "Hueco seleccionado."
+        )
+    }
+
+    /** Guarda los cambios del hueco seleccionado, si sigue cabiendo. */
+    fun updateOpening(opening: BimOpening) {
+        try {
+            runWallCommand(BimOpeningPlacement.put(state.document, opening), "Hueco actualizado.")
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo cambiar el hueco.")
+        }
+    }
+
+    /** Borra el hueco seleccionado. */
+    fun deleteSelectedOpening() {
+        val selected = state.selectedOpeningId ?: return
+        runWallCommand(
+            BimOpeningPlacement.delete(state.document, selected), "Hueco borrado. Pulsa Deshacer para recuperarlo."
+        )
+    }
+
+    private fun openingAt(point: BimPoint2, toleranceMm: Double): BimOpening? {
+        val wall = wallAt(point, toleranceMm) ?: return null
+        val start = state.document.node(wall.startNodeId)!!.position
+        val end = state.document.node(wall.endNodeId)!!.position
+        val length = start.distanceTo(end)
+        val station = ((point.xMm - start.xMm) * (end.xMm - start.xMm) +
+            (point.yMm - start.yMm) * (end.yMm - start.yMm)) / length
+        return state.document.openings().firstOrNull {
+            it.hostWallId == wall.id && station >= it.offsetFromStartMm &&
+                station <= it.offsetFromStartMm + it.widthMm
+        }
+    }
+
     /** Selecciona o deselecciona un muro por identidad BIM. */
     fun selectWall(id: BimWallId?) {
         state = state.copy(
             selectedWallId = id,
+            selectedOpeningId = null,
             propertiesOpen = id != null,
             editingTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
@@ -906,7 +1128,11 @@ class BimEditorViewModel(
     }
 
     private fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
-        val candidate = state.document.walls()
+        selectWall(wallAt(point, hitToleranceMm)?.id)
+    }
+
+    private fun wallAt(point: BimPoint2, hitToleranceMm: Double) =
+        state.document.walls()
             .filter { it.levelId == state.activeLevelId }
             .mapNotNull { wall ->
                 val start = state.document.node(wall.startNodeId)?.position ?: return@mapNotNull null
@@ -917,8 +1143,20 @@ class BimEditorViewModel(
             .filter { (wall, distance) -> distance <= wall.thicknessMm / 2.0 + hitToleranceMm }
             .minByOrNull { it.second }
             ?.first
-        selectWall(candidate?.id)
-    }
+
+    private fun decodeSizes(text: String?): Map<BimOpeningType, BimOpeningSize> =
+        text.orEmpty().split(';').mapNotNull { entry ->
+            val parts = entry.split(':')
+            val type = BimOpeningType.values().firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
+            val numbers = parts.drop(1).mapNotNull { it.toDoubleOrNull()?.takeIf(Double::isFinite) }
+            if (numbers.size != 3) null else type to BimOpeningSize(numbers[0], numbers[1], numbers[2])
+        }.toMap()
+
+    private fun decodeStyles(text: String?): Map<BimOpeningType, String> =
+        text.orEmpty().split(';').mapNotNull { entry ->
+            val type = BimOpeningType.values().firstOrNull { it.name == entry.substringBefore('=') }
+            if (type == null || '=' !in entry) null else type to entry.substringAfter('=')
+        }.toMap()
 
     private fun distanceToSegment(point: BimPoint2, start: BimPoint2, end: BimPoint2): Double {
         val dx = end.xMm - start.xMm
@@ -942,6 +1180,8 @@ class BimEditorViewModel(
         state = state.copy(
             document = document,
             selectedWallId = selectedWallId?.takeIf { document.wall(it) != null },
+            selectedOpeningId = state.selectedOpeningId?.takeIf { document.opening(it) != null },
+            openingPreview = null,
             pendingWallStart = null,
             pendingStart = null,
             pendingConnection = null,

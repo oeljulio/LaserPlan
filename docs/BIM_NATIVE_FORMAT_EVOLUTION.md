@@ -20,6 +20,12 @@ volteados.
 `value`, `source`), y a cada tipo `acousticRaDba` y `fireResistance`. Solo se
 escribe si hay algún dato; las versiones 1 a 5 se siguen leyendo.
 
+**Esquema v7 (etapa 3):** añade `hingeAtEnd` y `opensRight` a cada hueco. Solo
+se escribe si algún hueco los activa; las versiones anteriores se siguen leyendo.
+
+**Esquema v8 (etapa 3):** añade `openingStyles` y `styleId` en cada hueco. Solo se
+escribe si hay tipos de puerta o ventana; las versiones anteriores se siguen leyendo.
+
 ## 2. Objetivos del formato evolucionado
 
 El formato futuro debe persistir el estado semántico suficiente para reconstruir el modelo y sus derivaciones:

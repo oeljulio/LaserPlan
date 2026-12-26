@@ -159,6 +159,9 @@ internal object BimChangeSetBuilder {
             mapOf("material.name" to it.name, "material.color" to it.color,
                 "material.properties" to it.properties, "material.fireClass" to it.fireClass)
         }
+        collect(before.openingStyleStore, after.openingStyleStore, BimElementType.OPENING_STYLE, { it.value }) {
+            mapOf("openingStyle.value" to it)
+        }
         collect(before.wallTypeStore, after.wallTypeStore, BimElementType.WALL_TYPE, { it.value }) {
             mapOf("wallType.name" to it.name, "wallType.function" to it.function, "wallType.thicknessMm" to it.thicknessMm,
                 "wallType.layers" to it.layers,
@@ -178,7 +181,8 @@ internal object BimChangeSetBuilder {
                 BimNumericParameterIds.OPENING_OFFSET to it.offsetFromStartMm,
                 BimNumericParameterIds.OPENING_WIDTH to it.widthMm,
                 BimNumericParameterIds.OPENING_SILL to it.sillHeightMm,
-                BimNumericParameterIds.OPENING_HEIGHT to it.heightMm
+                BimNumericParameterIds.OPENING_HEIGHT to it.heightMm,
+                "opening.hingeAtEnd" to it.hingeAtEnd, "opening.opensRight" to it.opensRight, "opening.styleId" to it.styleId
             )
         }
         collect(before.spaceStore, after.spaceStore, BimElementType.SPACE, { it.value }) {

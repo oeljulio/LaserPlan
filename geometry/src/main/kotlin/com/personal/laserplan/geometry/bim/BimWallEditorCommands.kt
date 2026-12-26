@@ -109,6 +109,7 @@ object BimWallEditorCommands {
                         )
                     )
                 )
+                if (nodeId == wall.startNodeId) commands += shifted(document, wall.id, length - segment)
             }
             when {
                 !isShared(run.endNodeId) -> move(walls.last(), run.endNodeId)
@@ -127,16 +128,18 @@ object BimWallEditorCommands {
 
     /**
      * Borra el muro entero con su procedencia numérica y los nodos que queden
-     * sin uso, en un solo paso. Se rechaza si tiene huecos o delimita espacios.
+     * sin uso y sus huecos, en un solo paso. Se rechaza si delimita espacios.
      */
     fun delete(document: BimDocument, wallId: BimWallId): BimCommand {
         val run = BimWallRuns.of(document, wallId)
-        requireWithoutDependents(document, run.wallIds.toSet())
-        val ids = run.wallIds.map { it.value }.toSet()
+        requireWithoutSpaces(document, run.wallIds.toSet())
+        val hosted = document.openings().filter { it.hostWallId in run.wallIds }
+        val ids = run.wallIds.map { it.value }.toSet() + hosted.map { it.id.value }
         val commands = ArrayList<BimCommand>()
         document.parameterProvenance().filter { it.elementId in ids }.forEach {
             commands += BimCommand.RemoveParameterProvenance(it.elementId, it.parameterId)
         }
+        hosted.forEach { commands += BimCommand.RemoveOpening(it.id) }
         run.wallIds.forEach { commands += BimCommand.RemoveWall(it) }
         val remaining = document.walls().filter { it.id !in run.wallIds }
         runNodes(document, run).filter { node ->
@@ -161,7 +164,8 @@ object BimWallEditorCommands {
         val neighbours = document.walls().filter {
             it.id !in run.wallIds && (it.startNodeId in moved || it.endNodeId in moved)
         }
-        requireWithoutDependents(document, (run.wallIds + neighbours.map { it.id }).toSet())
+        requireWithoutSpaces(document, (run.wallIds + neighbours.map { it.id }).toSet())
+        val shifts = ArrayList<BimCommand>()
         fun target(id: BimNodeId): BimPoint2 {
             val position = document.node(id)!!.position
             return if (id in moved) BimPoint2(position.xMm + dxMm, position.yMm + dyMm) else position
@@ -183,18 +187,28 @@ object BimWallEditorCommands {
             if (kept < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
                 throw BimModelException("No se puede mover tanto: un muro unido desaparecería.")
             }
+            // Si se mueve su inicio, sus huecos conservan el sitio en la obra.
+            if (wall.startNodeId in moved && wall.endNodeId !in moved) {
+                shifts += shifted(document, wall.id, kept - length)
+            }
         }
-        return BimCommand.Batch(moved.map { BimCommand.PutNode(document.node(it)!!.copy(position = target(it))) })
+        return BimCommand.Batch(
+            moved.map { BimCommand.PutNode(document.node(it)!!.copy(position = target(it))) } + shifts
+        )
     }
 
     private fun runNodes(document: BimDocument, run: BimWallRun): Set<BimNodeId> =
         run.wallIds.flatMap { id -> document.wall(id)!!.let { listOf(it.startNodeId, it.endNodeId) } }.toSet()
 
-    private fun requireWithoutDependents(document: BimDocument, walls: Set<BimWallId>) {
-        if (document.openings().any { it.hostWallId in walls } ||
-            document.spaces().any { space -> space.boundaryWallIds.any { it in walls } }
-        ) {
-            throw BimModelException("El muro tiene huecos o habitaciones asociadas; todavía no puede cambiarse así.")
+    /** Huecos del muro desplazados [deltaMm] respecto a su nodo inicial. */
+    private fun shifted(document: BimDocument, wallId: BimWallId, deltaMm: Double): List<BimCommand> =
+        document.openings().filter { it.hostWallId == wallId }.map {
+            BimCommand.PutOpening(it.copy(offsetFromStartMm = it.offsetFromStartMm + deltaMm))
+        }
+
+    private fun requireWithoutSpaces(document: BimDocument, walls: Set<BimWallId>) {
+        if (document.spaces().any { space -> space.boundaryWallIds.any { it in walls } }) {
+            throw BimModelException("El muro tiene habitaciones asociadas; todavía no puede cambiarse así.")
         }
     }
 
