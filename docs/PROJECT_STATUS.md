@@ -4892,3 +4892,4 @@ ambos criterios.
 - Selección: posprocesado de Filament activado con tono lineal (causa probable de selección errónea: orden de dibujo sin profundidad; no verificada en dispositivo), margen de toque de 16 dp y propiedades a petición.
 - El dibujo 3D no se prueba en CI.
 - Corrección (cb5e7bd probado en dispositivo: toque desplazado y giro excéntrico): la causa era que la cámara de dibujo cambiaba altura por profundidad en ojo y objetivo, desde la primera versión 3D. Commit 69bae64, CI #425 (run 51982820777) correcto, con prueba de coincidencia dibujo/toque. Pendiente de aceptación.
+- **Aceptado en dispositivo por el usuario (2026-12-26):** vista 3D (69bae64). Unida a `main`.
