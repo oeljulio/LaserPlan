@@ -131,7 +131,7 @@ object BimPlanSheetBuilder {
         document.openings().filter { document.wall(it.hostWallId)?.levelId == level }
             .sortedBy { it.id.value }
             .forEach { drawOpening(drawing, document, it, cutHeightMm, settings.scale) }
-        drawDrafting(drawing, projection, settings.scale)
+        drawDrafting(drawing, document, projection, settings.scale, warnings)
         drawRooms(drawing, document, projection, warnings)
         if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
         return layOut(document, level, drawing.items, settings, title, warnings)
@@ -289,7 +289,10 @@ object BimPlanSheetBuilder {
     }
 
     /** Las líneas divisorias de recintos no se imprimen. */
-    private fun drawDrafting(drawing: Drawing, projection: BimPlanProjection, scale: Int) {
+    private fun drawDrafting(
+        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, scale: Int,
+        warnings: MutableList<String>
+    ) {
         projection.drafting.forEach { item ->
             when (item) {
                 is BimDraftingLine -> drawing.line(item.start, item.end, PEN_FINE)
@@ -310,8 +313,42 @@ object BimPlanSheetBuilder {
                 is BimDraftingText ->
                     drawing.add(BimSheetText(item.anchor, item.text, maxOf(2.5, item.heightMm / scale), false))
                 is BimDraftingPoint, is BimRoomSeparator -> Unit
+                is BimDimensionLine -> drawDimension(drawing, document, item, scale.toDouble(), warnings)
             }
         }
+    }
+
+    /** Línea de cota con referencias, marcas a 45° y su medida en mm. */
+    private fun drawDimension(
+        drawing: Drawing, document: BimDocument, line: BimDimensionLine, scale: Double,
+        warnings: MutableList<String>
+    ) {
+        val layout = BimDimensions.layout(document, line)
+        if (layout.broken) {
+            warnings += "Hay una cota sin su elemento; no se imprime."
+            return
+        }
+        val (ux, uy) = BimDimensions.direction(line, layout.from, layout.to)
+        drawing.line(layout.lineFrom, layout.lineTo, PEN_FINE)
+        drawing.line(layout.from, layout.lineFrom, PEN_HATCH)
+        drawing.line(layout.to, layout.lineTo, PEN_HATCH)
+        val tick = 1.2 * scale
+        listOf(layout.lineFrom, layout.lineTo).forEach { p ->
+            drawing.line(
+                BimPoint2(p.xMm - (ux - uy) * tick / 2, p.yMm - (uy + ux) * tick / 2),
+                BimPoint2(p.xMm + (ux - uy) * tick / 2, p.yMm + (uy + ux) * tick / 2), PEN_CARPENTRY
+            )
+        }
+        val away = 1.8 * scale
+        drawing.add(
+            BimSheetText(
+                BimPoint2(
+                    (layout.lineFrom.xMm + layout.lineTo.xMm) / 2 - uy * away,
+                    (layout.lineFrom.yMm + layout.lineTo.yMm) / 2 + ux * away
+                ),
+                Math.round(layout.valueMm).toString(), 2.5, true
+            )
+        )
     }
 
     private fun drawRooms(

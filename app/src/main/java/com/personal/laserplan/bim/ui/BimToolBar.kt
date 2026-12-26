@@ -23,7 +23,7 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimOpeningType
 
 /** Categorías de la barra inferior; solo existen las que tienen herramientas. */
-private enum class BimToolCategory(val label: String) { BUILD("Construir"), INSERT("Insertar"), VIEW("Vista") }
+private enum class BimToolCategory(val label: String) { BUILD("Construir"), INSERT("Insertar"), NOTE("Anotar"), VIEW("Vista") }
 
 /**
  * Barra inferior en tres niveles: categoría, herramienta y, con la herramienta
@@ -68,6 +68,7 @@ internal fun BimToolBar(
         ).map { (label, type) ->
             label to { onAids(false); viewModel.setOpeningType(type); viewModel.setTool(BimEditorTool.OPENING) }
         }
+        BimToolCategory.NOTE -> listOf("Cota" to { onAids(false); viewModel.setTool(BimEditorTool.DIMENSION) })
         BimToolCategory.VIEW -> listOf("Plano" to onPlan, "Corte" to onCut, "Superficies" to onSchedule, "Ajustar" to onFit)
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -30,7 +30,9 @@ data class BimDrawingSettings(
     /** Ajuste de esquina en L a 90°. */
     val cornerSnap: Boolean? = null,
     /** Línea por la que miden las cotas al tocar. */
-    val dimensionReference: String? = null
+    val dimensionReference: String? = null,
+    /** Ajustes de la herramienta Cota. */
+    val cota: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -60,7 +62,8 @@ class BimDrawingPreferences(private val file: Path) {
             plan = projectId?.let { values.getProperty("plan.$it") },
             chainWalls = values.getProperty("chain")?.toBoolean(),
             cornerSnap = values.getProperty("corner")?.toBoolean(),
-            dimensionReference = values.getProperty("dimensionReference")
+            dimensionReference = values.getProperty("dimensionReference"),
+            cota = values.getProperty("cota")
         )
     }
 
@@ -82,6 +85,7 @@ class BimDrawingPreferences(private val file: Path) {
         settings.chainWalls?.let { values.setProperty("chain", it.toString()) }
         settings.cornerSnap?.let { values.setProperty("corner", it.toString()) }
         settings.dimensionReference?.let { values.setProperty("dimensionReference", it) }
+        settings.cota?.let { values.setProperty("cota", it) }
         if (projectId != null) {
             val key = "wallType.$projectId"
             settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)

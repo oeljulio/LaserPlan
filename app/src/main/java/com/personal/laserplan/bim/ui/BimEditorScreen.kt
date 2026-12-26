@@ -76,6 +76,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingPoint
 import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -322,6 +323,7 @@ fun BimEditorScreen(
                             val b = camera.modelToScreen(BimPoint2(item.origin.xMm + item.widthMm, item.origin.yMm + item.heightMm), width, height)
                             drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
                         }
+                        is BimDimensionLine -> Unit
                         is BimDraftingText -> {
                             val p = camera.modelToScreen(item.anchor, width, height)
                             drawCircle(Color(0xFF667085), 3f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
@@ -469,6 +471,7 @@ fun BimEditorScreen(
                     )
                 }
             }
+            BimDimensionLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
@@ -553,7 +556,16 @@ fun BimEditorScreen(
                         }
                         return@Column
                     }
+                    if (state.activeTool == BimEditorTool.SELECT && state.selectedDimensionId != null) {
+                        val selected = state.document.draftingItems()
+                            .firstOrNull { it.id == state.selectedDimensionId } as? BimDimensionLine
+                        if (selected != null) {
+                            BimDimensionProperties(state, selected, viewModel)
+                            return@Column
+                        }
+                    }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                    if (state.activeTool == BimEditorTool.DIMENSION) BimDimensionOptions(state, viewModel)
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
 

@@ -21,6 +21,8 @@ import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimDimensionLine
+import com.personal.laserplan.geometry.bim.BimDimensionReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -205,6 +207,26 @@ class BimEditorScreenTest {
             val wall = viewModel.state.document.walls().single()
             assertEquals(2500.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)
         }
+    }
+
+    @Test
+    fun theDimensionToolChainsDimensionsBetweenWallCorners() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setTool(BimEditorTool.DIMENSION)
+            viewModel.setCotaReference(BimDimensionReference.AXIS)
+            viewModel.setCotaWholeWall(false)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            val line = viewModel.state.document.draftingItems().single() as BimDimensionLine
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectDimension(line.id)
+        }
+        composeRule.onNodeWithTag("dimension-value").assertIsDisplayed()
     }
 
     @Test

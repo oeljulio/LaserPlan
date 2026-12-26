@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimDimensionReference
+import com.personal.laserplan.geometry.bim.BimDimensionLine
+import com.personal.laserplan.geometry.bim.BimDimensions
 import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallDimensions
@@ -100,7 +102,16 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     var arrow: Pair<Offset, String>? = null
     var reference: Offset? = null
 
-    if (wall != null) {
+    val line = state.selectedDimensionId?.let { id ->
+        state.document.draftingItems().firstOrNull { it.id == id } as? BimDimensionLine
+    }
+    if (line != null) {
+        val layout = BimDimensions.layout(state.document, line)
+        if (!layout.broken) {
+            dimensions += BimTapDimension("dimension-value", "Medida", screen(layout.lineFrom),
+                screen(layout.lineTo), layout.valueMm) { viewModel.setDimensionValue(it) }
+        }
+    } else if (wall != null) {
         val interior = BimWallDimensions.interiorSide(state.document, wall.id) {
             BimRoomGeometry.faceAt(faces, it) != null
         }
@@ -155,7 +166,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         }
     }
 
-    var editing by remember(wall?.id, opening?.id) { mutableStateOf<String?>(null) }
+    var editing by remember(wall?.id, opening?.id, state.selectedDimensionId) { mutableStateOf<String?>(null) }
     dimensions.forEach { dimension ->
         BimDimensionTag(millimetres(dimension.valueMm), (dimension.from + dimension.to) / 2f, dimension.tag) {
             editing = dimension.tag

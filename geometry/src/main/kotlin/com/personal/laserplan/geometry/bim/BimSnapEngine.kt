@@ -128,6 +128,7 @@ object BimSnapEngine {
                     is BimDraftingPoint -> consider(
                         item.position, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
                     )
+                    is BimDimensionLine -> Unit
                     is BimDraftingText -> consider(
                         item.anchor, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
                     )

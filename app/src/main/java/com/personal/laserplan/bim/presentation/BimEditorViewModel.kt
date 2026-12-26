@@ -38,6 +38,12 @@ import com.personal.laserplan.geometry.bim.BimSnapResult
 import com.personal.laserplan.geometry.bim.BimAngularConstraint
 import com.personal.laserplan.geometry.bim.BimCornerSnap
 import com.personal.laserplan.geometry.bim.BimDimensionReference
+import com.personal.laserplan.geometry.bim.BimAnchorKind
+import com.personal.laserplan.geometry.bim.BimDimensionAnchor
+import com.personal.laserplan.geometry.bim.BimDimensionLine
+import com.personal.laserplan.geometry.bim.BimDimensionOrientation
+import com.personal.laserplan.geometry.bim.BimDimensions
+import com.personal.laserplan.geometry.bim.BimWallDimensions
 import com.personal.laserplan.geometry.bim.derivation.BimCancellation
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationState
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
@@ -76,7 +82,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { SELECT, WALL, OPENING, ROOM }
+enum class BimEditorTool { DIMENSION, SELECT, WALL, OPENING, ROOM }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -162,6 +168,17 @@ data class BimEditorUiState(
     val cornerSnapEnabled: Boolean = true,
     /** Aviso de la esquina en L que se va a crear. */
     val cornerHint: String? = null,
+    /** Ajustes de la herramienta Cota; sin referencia, de punto a punto. */
+    val cotaReference: BimDimensionReference? = BimDimensionReference.INTERIOR,
+    val cotaWholeWall: Boolean = false,
+    val cotaCenters: Boolean = false,
+    val cotaOrientation: BimDimensionOrientation = BimDimensionOrientation.ALIGNED,
+    /** Primer punto de la siguiente cota y paso de la línea en una cadena. */
+    val cotaStart: BimDimensionAnchor? = null,
+    val cotaThrough: BimPoint2? = null,
+    val selectedDimensionId: BimDraftingId? = null,
+    /** El próximo toque recoloca la cota seleccionada. */
+    val movingDimension: Boolean = false,
     /** Línea por la que miden las cotas al tocar. */
     val dimensionReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     /** El siguiente muro sale del final del anterior. */
@@ -269,6 +286,14 @@ class BimEditorViewModel(
                 cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
                 planSettings = decodePlan(saved.plan),
                 chainWalls = saved.chainWalls ?: true,
+                cotaReference = saved.cota?.split(':')?.getOrNull(0)?.let { name ->
+                    BimDimensionReference.values().firstOrNull { it.name == name }
+                } ?: if (saved.cota?.startsWith("POINTS") == true) null else BimDimensionReference.INTERIOR,
+                cotaWholeWall = saved.cota?.split(':')?.getOrNull(1) == "true",
+                cotaCenters = saved.cota?.split(':')?.getOrNull(2) == "true",
+                cotaOrientation = BimDimensionOrientation.values()
+                    .firstOrNull { it.name == saved.cota?.split(':')?.getOrNull(3) }
+                    ?: BimDimensionOrientation.ALIGNED,
                 dimensionReference = BimDimensionReference.values()
                     .firstOrNull { it.name == saved.dimensionReference } ?: BimDimensionReference.INTERIOR,
                 cornerSnapEnabled = saved.cornerSnap ?: true,
@@ -285,6 +310,10 @@ class BimEditorViewModel(
     fun setTool(tool: BimEditorTool) {
         state = state.copy(
             activeTool = tool,
+            cotaStart = null,
+            cotaThrough = null,
+            selectedDimensionId = null,
+            movingDimension = false,
             cornerHint = null,
             pendingWallStart = null,
             pendingStart = null,
@@ -305,6 +334,8 @@ class BimEditorViewModel(
                     "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
                 BimEditorTool.OPENING -> "Toca un muro, desliza y suelta."
                 BimEditorTool.ROOM -> "Toca dentro de una zona cerrada."
+                BimEditorTool.DIMENSION -> if (state.cotaWholeWall) "Toca un muro para acotarlo entero."
+                    else "Toca el primer punto de la cota."
                 BimEditorTool.SELECT -> "Toca un muro, un hueco o un recinto para seleccionarlo."
             }
         )
@@ -327,7 +358,22 @@ class BimEditorViewModel(
             placeOpening()
             return
         }
+        if (state.activeTool == BimEditorTool.DIMENSION) {
+            placeDimension(point, hitToleranceMm)
+            return
+        }
         if (state.activeTool == BimEditorTool.SELECT) {
+            val moving = selectedDimension()
+            if (state.movingDimension && moving != null) {
+                moveDimension(moving, point)
+                return
+            }
+            val dimension = dimensionAt(point, hitToleranceMm)
+            if (dimension != null) {
+                selectDimension(dimension.id)
+                return
+            }
+            if (state.selectedDimensionId != null) state = state.copy(selectedDimensionId = null)
             val opening = openingAt(point, hitToleranceMm)
             if (opening != null) {
                 selectOpening(opening.id)
@@ -533,6 +579,186 @@ class BimEditorViewModel(
             message = if (end == null) "Cadena cerrada. Toca otro punto de inicio o Cancelar."
             else "Sigue el muro: arrastra el siguiente extremo, o Cancelar para terminar."
         )
+    }
+
+    private fun selectedDimension(): BimDimensionLine? = state.selectedDimensionId?.let { id ->
+        state.document.draftingItems().firstOrNull { it.id == id } as? BimDimensionLine
+    }
+
+    private fun dimensions() = state.document.draftingItems().filterIsInstance<BimDimensionLine>()
+        .filter { it.levelId == state.activeLevelId }
+
+    private fun dimensionAt(point: BimPoint2, toleranceMm: Double): BimDimensionLine? = dimensions()
+        .map { it to BimDimensions.layout(state.document, it) }
+        .map { (line, layout) -> line to distanceToSegment(point, layout.lineFrom, layout.lineTo) }
+        .filter { it.second <= toleranceMm }
+        .minByOrNull { it.second }?.first
+
+    /** Selecciona una cota o, con nulo, la suelta. */
+    fun selectDimension(id: BimDraftingId?) {
+        state = state.copy(
+            selectedDimensionId = id, movingDimension = false, selectedWallId = null,
+            selectedOpeningId = null, selectedSpaceId = null, selectedSeparatorId = null,
+            propertiesOpen = false, message = if (id == null) "Sin selección." else "Cota seleccionada."
+        )
+    }
+
+    private fun runDimensionEdit(message: String, command: () -> BimCommand) {
+        try {
+            runWallCommand(command(), message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo cambiar la cota.")
+        }
+    }
+
+    /** Cambia el modelo para que la cota seleccionada mida [valueMm]. */
+    fun setDimensionValue(valueMm: Double) {
+        val line = selectedDimension() ?: return
+        runDimensionEdit("Medida cambiada.") { BimDimensions.change(state.document, line, valueMm) }
+    }
+
+    /** El candado impide cambios que alteren la medida. */
+    fun toggleDimensionLock() {
+        val line = selectedDimension() ?: return
+        runDimensionEdit(if (line.locked) "Cota libre." else "Cota con candado.") {
+            BimCommand.PutDrafting(line.copy(locked = !line.locked))
+        }
+    }
+
+    /** Activa o cancela la recolocación de la línea de cota. */
+    fun startMovingDimension() {
+        state = state.copy(
+            movingDimension = !state.movingDimension,
+            message = if (state.movingDimension) "Cota seleccionada." else "Toca dónde quieres la línea."
+        )
+    }
+
+    private fun moveDimension(line: BimDimensionLine, point: BimPoint2) {
+        val layout = BimDimensions.layout(state.document, line)
+        state = state.copy(movingDimension = false)
+        runDimensionEdit("Cota movida.") {
+            BimCommand.PutDrafting(
+                line.copy(offsetMm = BimDimensions.offsetThrough(line, layout.from, layout.to, point))
+            )
+        }
+    }
+
+    /** Borra la cota seleccionada. */
+    fun deleteDimension() {
+        val line = selectedDimension() ?: return
+        runDimensionEdit("Cota borrada.") { BimCommand.RemoveDrafting(line.id) }
+        state = state.copy(selectedDimensionId = null)
+    }
+
+    private fun changeCota(next: BimEditorUiState) {
+        state = next.copy(cotaStart = null, cotaThrough = null)
+        savePreferences()
+    }
+
+    /** Referencia de las cotas nuevas; nula, de punto a punto. */
+    fun setCotaReference(reference: BimDimensionReference?) = changeCota(state.copy(cotaReference = reference))
+
+    fun setCotaWholeWall(wholeWall: Boolean) = changeCota(state.copy(cotaWholeWall = wholeWall))
+
+    fun toggleCotaCenters() = changeCota(state.copy(cotaCenters = !state.cotaCenters))
+
+    fun setCotaOrientation(orientation: BimDimensionOrientation) =
+        changeCota(state.copy(cotaOrientation = orientation))
+
+    private fun inRoom(): (BimPoint2) -> Boolean {
+        val projection = BimPlanProjector.project(state.document, state.activeLevelId)
+        return if (projection is BimProjectionOutcome.Success) BimDimensions.roomTest(projection.projection)
+        else { _ -> false }
+    }
+
+    /** Separación hacia fuera del muro del primer punto. */
+    private fun defaultOffset(line: BimDimensionLine): Double {
+        val anchor = line.from
+        val wallId = when (anchor.kind) {
+            BimAnchorKind.WALL_START, BimAnchorKind.WALL_END -> anchor.target?.let { BimWallId(it) }
+            BimAnchorKind.JAMB_START, BimAnchorKind.JAMB_CENTER, BimAnchorKind.JAMB_END ->
+                anchor.target?.let { state.document.opening(BimOpeningId(it))?.hostWallId }
+            else -> null
+        }
+        val wall = wallId?.let(state.document::wall) ?: return DIMENSION_OFFSET_MM
+        val a = state.document.node(wall.startNodeId)!!.position
+        val b = state.document.node(wall.endNodeId)!!.position
+        val (ux, uy) = BimDimensions.direction(line, line.from.point, line.to.point)
+        val away = (-(b.yMm - a.yMm) * -uy + (b.xMm - a.xMm) * ux) * (if (anchor.side == 0) 1 else anchor.side)
+        return if (away >= 0) DIMENSION_OFFSET_MM else -DIMENSION_OFFSET_MM
+    }
+
+    private fun newDimension(from: BimDimensionAnchor, to: BimDimensionAnchor, through: BimPoint2?): BimDimensionLine {
+        val orientation = if (state.cotaReference == null) state.cotaOrientation
+            else BimDimensionOrientation.ALIGNED
+        val line = BimDimensionLine(
+            BimDraftingId.generate(), state.activeLevelId, from, to, 0.0, orientation
+        )
+        val offset = if (through == null) defaultOffset(line)
+            else BimDimensions.offsetThrough(line, from.point, to.point, through)
+        return line.copy(offsetMm = offset)
+    }
+
+    private fun placeDimension(point: BimPoint2, toleranceMm: Double) {
+        try {
+            if (state.cotaWholeWall && state.cotaReference != null) placeWallDimensions(point, toleranceMm)
+            else placeSingleDimension(point, toleranceMm)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo acotar.")
+        }
+    }
+
+    /** Cadena del muro tocado; en un tabique cuenta la cara más cercana al dedo. */
+    private fun placeWallDimensions(point: BimPoint2, toleranceMm: Double) {
+        val reference = state.cotaReference ?: return
+        val wall = wallAt(point, toleranceMm)
+        if (wall == null) {
+            state = state.copy(message = "Toca un muro para acotarlo entero.")
+            return
+        }
+        val test = inRoom()
+        val interior = BimWallDimensions.interiorSide(state.document, wall.id, test)
+        val run = BimWallRuns.of(state.document, wall.id)
+        val a = state.document.node(run.startNodeId)!!.position
+        val b = state.document.node(run.endNodeId)!!.position
+        val touched = if ((b.xMm - a.xMm) * (point.yMm - a.yMm) - (b.yMm - a.yMm) * (point.xMm - a.xMm) >= 0) 1 else -1
+        val sides = BimDimensions.facingSides(state.document, wall.id, reference, interior, test)
+        val side = if (touched in sides) touched else sides.first()
+        val chain = BimDimensions.wholeWall(state.document, wall.id, side, state.cotaCenters)
+        var through: BimPoint2? = null
+        val commands = chain.zipWithNext().map { (from, to) ->
+            val line = newDimension(from, to, through)
+            through = through ?: BimDimensions.layout(state.document, line).lineFrom
+            BimCommand.PutDrafting(line)
+        }
+        if (commands.isNotEmpty()) runWallCommand(BimCommand.Batch(commands), "Muro acotado.")
+    }
+
+    private fun placeSingleDimension(point: BimPoint2, toleranceMm: Double) {
+        val reach = maxOf(toleranceMm, 1.0)
+        val found = BimDimensions.candidates(state.document, state.activeLevelId, state.cotaReference, inRoom())
+            .filter { it.point.distanceTo(point) <= reach }
+            .minByOrNull { it.point.distanceTo(point) }
+            ?: if (state.cotaReference == null) BimDimensionAnchor(BimAnchorKind.FREE, null, 0, point) else null
+        if (found == null) {
+            state = state.copy(message = "Acerca el toque a una esquina o a una jamba.")
+            return
+        }
+        val start = state.cotaStart
+        if (start == null) {
+            state = state.copy(cotaStart = found, cotaThrough = null, message = "Toca el segundo punto.")
+            return
+        }
+        if (start.point.distanceTo(found.point) < 1.0) {
+            state = state.copy(cotaStart = null, cotaThrough = null, message = "Cadena terminada.")
+            return
+        }
+        val line = newDimension(start, found, state.cotaThrough)
+        val through = BimDimensions.layout(state.document, line).lineFrom
+        runWallCommand(BimCommand.PutDrafting(line), "Cota creada. Toca otro punto para seguir la cadena.")
+        if (state.document.draftingItems().any { it.id == line.id }) {
+            state = state.copy(cotaStart = found, cotaThrough = through)
+        }
     }
 
     /** Pasa a medir por la siguiente línea y lo recuerda. */
@@ -850,7 +1076,10 @@ class BimEditorViewModel(
                 state.planSettings.run { "${paper.name}:$scale:$hatched" },
                 state.chainWalls,
                 state.cornerSnapEnabled,
-                state.dimensionReference.name
+                state.dimensionReference.name,
+                state.run {
+                    "${cotaReference?.name ?: "POINTS"}:$cotaWholeWall:$cotaCenters:${cotaOrientation.name}"
+                }
             ),
             state.document.id.value
         )
@@ -1058,7 +1287,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedSpaceId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            selectedOpeningId = id, selectedDimensionId = null, selectedSpaceId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
             editingStyleId = null,
             message = if (id == null) "Sin selección." else "Hueco seleccionado."
         )
@@ -1099,6 +1328,7 @@ class BimEditorViewModel(
         state = state.copy(
             selectedWallId = id,
             selectedOpeningId = null,
+            selectedDimensionId = null,
             selectedSpaceId = null,
             selectedSeparatorId = null,
             propertiesOpen = id != null,
@@ -1554,5 +1784,9 @@ class BimEditorViewModel(
     override fun onCleared() {
         shutdown()
         super.onCleared()
+    }
+
+    private companion object {
+        const val DIMENSION_OFFSET_MM = 500.0
     }
 }

@@ -1056,6 +1056,9 @@ object BimDocumentValidator {
                     ) error("DRAFTING_CIRCLE_INVALID", "El radio y la extensión del círculo deben ser finitos y positivos.", item.id.value)
                 }
                 is BimDraftingPoint -> Unit
+                is BimDimensionLine -> if (!item.offsetMm.isFinite() ||
+                    listOf(item.from, item.to).any { !it.point.xMm.isFinite() || !it.point.yMm.isFinite() }
+                ) error("DIMENSION_INVALID", "La cota tiene valores no finitos.", item.id.value)
                 is BimDraftingRectangle -> {
                     val right = item.origin.xMm + item.widthMm
                     val top = item.origin.yMm + item.heightMm
@@ -1097,6 +1100,7 @@ object BimDocumentValidator {
                         else listOf(item.origin)
                     }
                     is BimDraftingText -> listOf(item.anchor)
+                    is BimDimensionLine -> listOf(item.from.point, item.to.point)
                 }
             } +
             document.documentationStore.values.map { it.anchor }

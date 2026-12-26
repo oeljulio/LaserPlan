@@ -163,6 +163,7 @@ object BimCommandProcessor {
         val diagnostics = BimDocumentValidator.validate(candidate)
         val errors = diagnostics.filter { it.severity == BimDiagnosticSeverity.ERROR }
         if (errors.isNotEmpty()) throw BimModelException(errors.joinToString("; ") { it.code + ": " + it.message })
+        if (!restoring) BimDimensions.requireLocks(document, candidate)
 
         val changes = BimChangeSetBuilder.changes(document, candidate)
         if (!restoring) {
