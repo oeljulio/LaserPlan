@@ -83,7 +83,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { DIMENSION, SELECT, WALL, OPENING, ROOM }
+enum class BimEditorTool { AREA, DIMENSION, SELECT, WALL, OPENING, ROOM }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -340,6 +340,7 @@ class BimEditorViewModel(
                     "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
                 BimEditorTool.OPENING -> "Toca un muro, desliza y suelta."
                 BimEditorTool.ROOM -> "Toca dentro de una zona cerrada."
+                BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
                 BimEditorTool.DIMENSION -> if (state.cotaWholeWall) "Toca un muro para acotarlo entero."
                     else "Toca el primer punto de la cota."
                 BimEditorTool.SELECT -> "Toca un muro, un hueco o un recinto para seleccionarlo."

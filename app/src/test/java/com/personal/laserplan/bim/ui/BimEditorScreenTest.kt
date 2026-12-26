@@ -242,6 +242,20 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun aPrintAreaDrawnOnThePlanIsNamedAndOpensInPrint() {
+        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Área").performClick()
+        composeRule.onNodeWithTag("bim-plan-canvas").performTouchInput {
+            down(Offset(width * 0.2f, height * 0.1f))
+            moveTo(Offset(width * 0.7f, height * 0.4f), delayMillis = 300)
+            up()
+        }
+        composeRule.onNodeWithTag("print-area-name").assertTextContains("Área 1")
+        composeRule.onNodeWithText("Ver impresión").performClick()
+        composeRule.onNodeWithTag("print-view-name").assertTextContains("Área 1")
+    }
+
+    @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Más opciones").performClick()

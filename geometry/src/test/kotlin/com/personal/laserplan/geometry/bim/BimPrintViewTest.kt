@@ -78,6 +78,23 @@ class BimPrintViewTest {
     }
 
     @Test
+    fun aRotatedAreaMovesAndResizesKeepingItsAngle() {
+        val view = BimPrintView("a", zone = BimPrintZone(0.0, 0.0, 1000.0, 500.0), rotationDegrees = 90.0)
+        assertTrue(view.contains(BimPoint2(-250.0, 500.0)))
+        val moved = view.moved(100.0, 0.0)
+        assertEquals(view.corners()[0].xMm + 100.0, moved.corners()[0].xMm, 1e-6)
+        val resized = view.resized(2, BimPoint2(-800.0, 2000.0))
+        assertEquals(view.corners()[0].xMm, resized.corners()[0].xMm, 1e-6)
+        assertEquals(-800.0, resized.corners()[2].xMm, 1e-6)
+        assertEquals(2000.0, resized.corners()[2].yMm, 1e-6)
+        assertEquals(90.0, resized.rotationDegrees, 0.0)
+        val (document, _) = room()
+        val level = document.levels().single().id
+        assertEquals(90.0, BimPrintView.snappedRotation(document, level, 88.0), 1e-6)
+        assertEquals(30.0, BimPrintView.snappedRotation(document, level, 30.0), 1e-6)
+    }
+
+    @Test
     fun aWholeWallChainHasCornersAndJambs() {
         var (document, walls) = room()
         val opening = BimOpening(

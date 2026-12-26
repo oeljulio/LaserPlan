@@ -234,6 +234,9 @@ fun BimEditorScreen(
 
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
+        var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
+        var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
+        val latestAligning = rememberUpdatedState(aligningArea)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.fillMaxSize()
@@ -244,6 +247,11 @@ fun BimEditorScreen(
                     .then(
                         if (state.activeTool == BimEditorTool.WALL) {
                             Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
+                        } else if (state.activeTool == BimEditorTool.AREA) {
+                            Modifier.bimArea(
+                                viewModel, latestState, snapTolerancePx, latestAligning,
+                                onAligned = { aligningArea = false }
+                            ) { areaDraft = it }
                         } else if (state.activeTool == BimEditorTool.OPENING) {
                             Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
@@ -474,6 +482,7 @@ fun BimEditorScreen(
                 }
             }
             BimDimensionLayer(state, canvasSize)
+            if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
@@ -568,6 +577,9 @@ fun BimEditorScreen(
                     }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
                     if (state.activeTool == BimEditorTool.DIMENSION) BimDimensionOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.AREA) {
+                        BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
+                    }
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
 

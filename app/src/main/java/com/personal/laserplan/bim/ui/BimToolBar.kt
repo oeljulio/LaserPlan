@@ -69,7 +69,10 @@ internal fun BimToolBar(
             label to { onAids(false); viewModel.setOpeningType(type); viewModel.setTool(BimEditorTool.OPENING) }
         }
         BimToolCategory.NOTE -> listOf("Cota" to { onAids(false); viewModel.setTool(BimEditorTool.DIMENSION) })
-        BimToolCategory.VIEW -> listOf("Plano" to onPlan, "Corte" to onCut, "Superficies" to onSchedule, "Ajustar" to onFit)
+        BimToolCategory.VIEW -> listOf(
+            "Área" to { onAids(false); viewModel.setTool(BimEditorTool.AREA) },
+            "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit
+        )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
