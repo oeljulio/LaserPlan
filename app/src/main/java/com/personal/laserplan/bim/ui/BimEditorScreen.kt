@@ -1058,6 +1058,11 @@ private fun WallPropertiesPanel(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
+            if (state.document.levels().size > 1) {
+                OutlinedButton(
+                    onClick = { viewModel.toggleWallHeightLink(wall.id) }, modifier = Modifier.fillMaxWidth()
+                ) { Text(if (wall.fixedHeight) "Altura fija" else "Llega a la planta superior") }
+            }
             if (remember(state.document, wall.id) {
                     BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()
                 }

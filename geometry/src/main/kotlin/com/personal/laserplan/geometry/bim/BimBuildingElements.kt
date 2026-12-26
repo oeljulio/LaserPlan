@@ -36,7 +36,9 @@ data class BimColumn(
     val depthMm: Double,
     val rotationDeg: Double,
     val heightMm: Double,
-    val materialId: BimMaterialId
+    val materialId: BimMaterialId,
+    /** Si no, su remate sigue a la planta superior cuando hay una encima. */
+    val fixedHeight: Boolean = false
 ) : BimBuildingElement
 
 /**

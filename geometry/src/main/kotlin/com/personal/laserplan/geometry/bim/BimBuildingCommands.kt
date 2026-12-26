@@ -86,12 +86,14 @@ object BimBuildingCommands {
      * Planta nueva encima de la más alta. Con [copyWallsFrom] copia sus muros y
      * huecos con identidades propias.
      */
-    fun addLevel(document: BimDocument, copyWallsFrom: BimLevelId?): Pair<BimLevel, BimCommand> {
+    fun addLevel(
+        document: BimDocument, copyWallsFrom: BimLevelId?, floorMm: Double = FLOOR_MM
+    ): Pair<BimLevel, BimCommand> {
         val top = document.levels().maxByOrNull { it.elevationMm }!!
         val used = document.levels().map { it.name }.toSet()
         val name = generateSequence(1) { it + 1 }.map { "Planta $it" }.first { it !in used }
         val level = BimLevel(
-            BimLevelId.generate(), name, top.elevationMm + wallHeight(document, top.id) + FLOOR_MM, top.heightMm
+            BimLevelId.generate(), name, top.elevationMm + wallHeight(document, top.id) + floorMm, top.heightMm
         )
         val commands = ArrayList<BimCommand>()
         commands += BimCommand.PutLevel(level)
@@ -120,6 +122,14 @@ object BimBuildingCommands {
                 commands += BimCommand.PutOpening(
                     it.copy(id = BimOpeningId.generate(), hostWallId = wallIds.getValue(it.hostWallId))
                 )
+            }
+            // Los pilares continúan y la cubierta pasa arriba.
+            document.elements().filter { it.levelId == copyWallsFrom }.forEach {
+                if (it is BimColumn) {
+                    commands += BimCommand.PutElement(it.copy(id = BimBuildingId.generate(), levelId = level.id))
+                } else if (it is BimRoof) {
+                    commands += BimCommand.PutElement(it.copy(levelId = level.id))
+                }
             }
         }
         return level to BimCommand.Batch(commands)

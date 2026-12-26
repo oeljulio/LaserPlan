@@ -113,16 +113,32 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 Choice(name(element.materialId), materials.map { id ->
                     name(id) to { viewModel.updateElement(element.copy(materialId = id)) }
                 })
+                if (document.levels().size > 1) {
+                    Choice(if (element.fixedHeight) "Altura fija" else "Llega a la planta superior", listOf(
+                        "Llega a la planta superior" to {
+                            viewModel.updateElement(element.copy(fixedHeight = false))
+                        },
+                        "Altura fija" to { viewModel.updateElement(element.copy(fixedHeight = true)) }
+                    ))
+                }
                 if (element.circular) {
                     Numbers(element, listOf(
                         Field("Diámetro mm", element.widthMm), Field("Altura mm", element.heightMm)
-                    ), viewModel) { element.copy(widthMm = it[0], heightMm = it[1]) }
+                    ), viewModel) {
+                        element.copy(
+                            widthMm = it[0], heightMm = it[1],
+                            fixedHeight = element.fixedHeight || it[1] != element.heightMm
+                        )
+                    }
                 } else {
                     Numbers(element, listOf(
                         Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
                         Field("Altura mm", element.heightMm), Field("Giro °", element.rotationDeg)
                     ), viewModel) {
-                        element.copy(widthMm = it[0], depthMm = it[1], heightMm = it[2], rotationDeg = it[3])
+                        element.copy(
+                            widthMm = it[0], depthMm = it[1], heightMm = it[2], rotationDeg = it[3],
+                            fixedHeight = element.fixedHeight || it[2] != element.heightMm
+                        )
                     }
                 }
             }

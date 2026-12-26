@@ -11,12 +11,13 @@ data class BimPlanShape(
 
 /** Pilares, escaleras y huecos vistos en planta. La cubierta no se dibuja. */
 object BimPlanShapes {
-    fun of(document: BimDocument, levelId: BimLevelId): List<BimPlanShape> =
-        document.elements().filter { it.levelId == levelId }.mapNotNull { element ->
+    fun of(document: BimDocument, levelId: BimLevelId): List<BimPlanShape> {
+        val columns = BimStoreys.columnsOn(document, levelId).map {
+            BimPlanShape(it.column.id, listOf(it.footprint), emptyList(), true)
+        }
+        return columns + document.elements().filter { it.levelId == levelId }.mapNotNull { element ->
             when (element) {
-                is BimColumn -> BimPlanShape(
-                    element.id, listOf(BimBuildingGeometry.footprint(element)), emptyList(), true
-                )
+                is BimColumn -> null
                 is BimStair -> {
                     val steps = BimBuildingGeometry.steps(element)
                     fun centre(ring: List<BimPoint2>) =
@@ -32,4 +33,5 @@ object BimPlanShapes {
                 is BimRoof -> null
             }
         }
+    }
 }

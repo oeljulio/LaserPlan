@@ -72,6 +72,40 @@ class BimBuildingTest {
     }
 
     @Test
+    fun wallsAndColumnsMeetTheStoreyAbove() {
+        var document = BimDocument.empty()
+        val first = document.levels().single().id
+        fun run(command: BimCommand) {
+            document = BimCommandProcessor.execute(document, command).document
+        }
+        val nodes = square.indices.map { BimNode(BimNodeId("n$it"), first, square[it]) }
+        run(BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+            BimCommand.PutWall(BimWall(
+                BimWallId("m$it"), nodes[it].id, nodes[(it + 1) % 4].id, first, 0.0, 200.0, 2500.0
+            ))
+        }))
+        val column = BimBuildingCommands.column(document, first, BimPoint2(50.0, 50.0), BimBuildingDefaults())
+        run(BimBuildingCommands.put(document, column))
+        val (level, command) = BimBuildingCommands.addLevel(document, first, 370.0)
+        run(command)
+        assertEquals(2870.0, level.elevationMm, 1e-9)
+
+        val upper = BimStoreys.shells(document, level.id)
+        val wall = document.wall(BimWallId("m0"))!!
+        assertEquals(2870.0, BimStoreys.wallTop(document, wall, upper), 1e-9)
+        run(BimCommand.PutSlab(BimSlabCommands.create(document, level.id, upper, middle, 370.0)))
+        assertEquals(2500.0, BimStoreys.wallTop(document, wall, upper), 1e-9)
+        assertEquals(2870.0, BimStoreys.columnTop(document, column, upper), 1e-9)
+        // El pilar copiado continúa el de abajo.
+        assertEquals(2, BimStoreys.columnsOn(document, level.id).size + 1)
+
+        run(BimCommand.PutWall(wall.copy(fixedHeight = true)))
+        val text = BimNativeCodec.encode(document)
+        assertEquals(16, BimNativeCodec.schemaVersionOf(text))
+        assertTrue(BimNativeCodec.decode(text).wall(wall.id)!!.fixedHeight)
+    }
+
+    @Test
     fun elementsAreSavedAndUndoneAndALevelCopiesTheWalls() {
         var document = BimDocument.empty()
         val first = document.levels().single().id

@@ -25,6 +25,7 @@ import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
+import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
 import com.personal.laserplan.geometry.bim.BimBuildingElement
@@ -1581,8 +1582,15 @@ class BimEditorViewModel(
                     ))
                 }
             }
-            val command = BimCommand.Batch(commands)
-            val result = session.dispatch(command, state.document.revision)
+            var result = session.dispatch(BimCommand.Batch(commands), state.document.revision)
+            // Quien escribe otra altura la quiere: el muro deja de seguir a la planta superior.
+            val typed = state.document.wall(selected)?.heightMm != heightMm
+            if (typed) {
+                val fixed = BimWallRuns.of(result.document, selected).wallIds
+                    .mapNotNull(result.document::wall).map { BimCommand.PutWall(it.copy(fixedHeight = true)) }
+                commitDocument(result.document, selectedWallId = selected, message = "")
+                result = session.dispatch(BimCommand.Batch(fixed), result.document.revision)
+            }
             commitDocument(
                 result.document,
                 selectedWallId = selected,
@@ -1591,6 +1599,16 @@ class BimEditorViewModel(
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudieron aplicar las propiedades.")
         }
+    }
+
+    /** Alterna entre llegar a la planta superior y conservar su altura. */
+    fun toggleWallHeightLink(id: BimWallId) {
+        val wall = state.document.wall(id) ?: return
+        val walls = BimWallRuns.of(state.document, id).wallIds.mapNotNull(state.document::wall)
+        runWallCommand(
+            BimCommand.Batch(walls.map { BimCommand.PutWall(it.copy(fixedHeight = !wall.fixedHeight)) }),
+            if (wall.fixedHeight) "El muro llega a la planta superior." else "El muro conserva su altura."
+        )
     }
 
     /** Convierte en un solo muro los tramos alineados del nivel activo, a petición del usuario. */
@@ -1817,9 +1835,9 @@ class BimEditorViewModel(
         val level = state.activeLevelId
         fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
         val elements = state.document.elements().filter { it.levelId == level }
-        return elements.filterIsInstance<BimColumn>().firstOrNull {
-            it.location.distanceTo(point) <= toleranceMm || inside(BimBuildingGeometry.footprint(it))
-        } ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
+        return BimStoreys.columnsOn(state.document, level).firstOrNull {
+            it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint)
+        }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
             BimBuildingGeometry.steps(stair).any { inside(it.ring) }
         } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }
             ?: if (!roofs) null else BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
@@ -1877,7 +1895,13 @@ class BimEditorViewModel(
 
     /** Falla con un mensaje claro si la forma no sirve para esa planta. */
     private fun checkRoof(roof: BimRoof) {
-        BimRoomGeometry.shellAt(slabShells(), roof.location)?.let { BimBuildingGeometry.faces(roof, it) }
+        val shell = BimRoomGeometry.shellAt(slabShells(), roof.location) ?: return
+        BimBuildingGeometry.faces(roof, shell)
+        val level = state.document.level(roof.levelId) ?: return
+        val open = BimRoomGeometry.minus(shell, BimStoreys.shellsAbove(state.document, level))
+        require(open.sumOf { abs(BimRoomGeometry.signedArea(it.first())) } > 10_000.0) {
+            "Toda la planta tiene otra encima: ahí va un forjado, no una cubierta."
+        }
     }
 
     /** Guarda los cambios de un elemento y los recuerda para los siguientes. */
@@ -1981,7 +2005,8 @@ class BimEditorViewModel(
     /** Planta nueva encima, vacía o con los muros de la actual. */
     fun addLevel(copyWalls: Boolean) {
         val (level, command) = BimBuildingCommands.addLevel(
-            state.document, state.activeLevelId.takeIf { copyWalls }
+            state.document, state.activeLevelId.takeIf { copyWalls },
+            state.slabTypeId?.let(state.document::slabType)?.thicknessMm ?: state.slabThicknessMm
         )
         runWallCommand(command, level.name + " creada.")
         if (state.document.level(level.id) != null) showLevel(level)

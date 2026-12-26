@@ -228,7 +228,9 @@ data class BimWall(
     /** Tipo asignado; nulo es el tipo genérico, con grosor libre en el propio muro. */
     val typeId: BimWallTypeId? = null,
     /** La cara exterior es la izquierda del sentido inicio-fin; volteado, la derecha. */
-    val flipped: Boolean = false
+    val flipped: Boolean = false,
+    /** Si no, su remate sigue a la planta superior cuando hay una encima. */
+    val fixedHeight: Boolean = false
 )
 
 /** Tipología semántica cerrada de huecos BIM v1. */

@@ -110,9 +110,14 @@ object BimNativeCodec {
     /** Pilares, cubiertas, escaleras y huecos de forjado. */
     const val BUILDING_SCHEMA_VERSION = 15
 
+    /** Muros y pilares de altura fija, que no siguen a la planta superior. */
+    const val FIXED_HEIGHT_SCHEMA_VERSION = 16
+
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val building = document.elements().isNotEmpty() ||
+        val fixed = document.walls().filter { it.fixedHeight }.map { it.id.value } +
+            document.elements().filter { it is BimColumn && it.fixedHeight }.map { it.id.value }
+        val building = fixed.isNotEmpty() || document.elements().isNotEmpty() ||
             document.slabTypes().any { it.use == BimSlabUse.ROOF }
         val slabTyped = building || document.slabTypes().isNotEmpty()
         val slabbed = slabTyped || document.slabs().isNotEmpty()
@@ -280,6 +285,7 @@ object BimNativeCodec {
             ).apply { if (slabTyped) put("typeId", it.typeId?.value) }
         }
         if (building) payload["elements"] = document.elements().map(::encodeElement)
+        if (fixed.isNotEmpty()) payload["fixedHeights"] = fixed.sorted()
         if (slabTyped) payload["slabTypes"] = document.slabTypes().map {
             linkedMapOf<String, Any?>(
                 "id" to it.id.value, "name" to it.name, "use" to it.use.name,
@@ -341,7 +347,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -387,7 +393,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..BUILDING_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..FIXED_HEIGHT_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -410,6 +416,7 @@ object BimNativeCodec {
                 (if (version >= SLABS_SCHEMA_VERSION) setOf("slabs") else emptySet()) +
                 (if (version >= SLAB_TYPES_SCHEMA_VERSION) setOf("slabTypes") else emptySet()) +
                 (if (version >= BUILDING_SCHEMA_VERSION) setOf("elements") else emptySet()) +
+                (if (version >= FIXED_HEIGHT_SCHEMA_VERSION) setOf("fixedHeights") else emptySet()) +
                 if (version >= LAYERS_SCHEMA_VERSION) setOf("materials") else emptySet()
             exactKeys(payload, expectedPayloadKeys, "payload")
             val id = BimDocumentId(string(payload, "documentId", "payload"))
@@ -769,8 +776,13 @@ object BimNativeCodec {
                     decodeElement(raw, "payload.elements[" + index + "]")
                 }
             } else emptyList()
-            return BimDocument.restore(id, name, revision, levels, nodes, walls, openings,
-                spaces, documentation, drafting, provenance, wallTypes, materials, openingStyles, slabs, slabTypes, elements)
+            val fixed = if (version >= FIXED_HEIGHT_SCHEMA_VERSION) {
+                array(payload, "fixedHeights", "payload").map { it.toString() }.toSet()
+            } else emptySet()
+            return BimDocument.restore(id, name, revision, levels, nodes, walls.map { if (it.id.value in fixed) it.copy(fixedHeight = true) else it }, openings,
+                spaces, documentation, drafting, provenance, wallTypes, materials, openingStyles, slabs, slabTypes, elements.map {
+                if (it is BimColumn && it.id.value in fixed) it.copy(fixedHeight = true) else it
+            })
         } catch (error: BimNativeFormatException) {
             throw error
         } catch (error: BimModelException) {
