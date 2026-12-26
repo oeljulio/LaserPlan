@@ -2,7 +2,21 @@
 
 ## Estado vigente — 2026-12-26
 
-- **Etapa 5, entrega 1: vista de plano (rama `bim/etapa-5-plano`, sin unir).**
+- **Etapa 5, entregas 2 a 5 (ramas apiladas, sin unir; pendientes de aceptación
+  en dispositivo).** APK acumulativa: `LaserPlan-debug` ID `17909796460`, CI #413
+  `51941417297` SUCCESS sobre `25f71a0`.
+  - `bim/barra-categorias` (#408, `30de6bd`): barra por categorías, esquina en L
+    (±10°, activada por defecto) y muros encadenados.
+  - `bim/cotas-al-tocar` (#410, `02921a9`): cotas al tocar muro o hueco, por cara
+    interior, exterior o eje, editables.
+  - `bim/herramienta-cotas` (#411, `0f2da61`): cotas permanentes asociativas,
+    editables, con candado. Formato nativo v12.
+  - `bim/vistas-de-impresion` (#413, `25f71a0`): vistas de impresión con zona,
+    familias, elementos ocultos, papel y escala. Se guardan en las preferencias
+    de la app, no en el archivo del proyecto.
+  - Sin hacer: textos, etiquetas, cajetín, norte, editor de estilos, cuadro de
+    carpinterías, cotas exteriores automáticas, cotas a cara del núcleo.
+- **Etapa 5, entrega 1: vista de plano (integrado en `main`, `a6358b6`, CI #406 SUCCESS).**
   Diseño aprobado. Lámina derivada del modelo con símbolos de puertas y
   ventanas, plumas, tramas por función de capa, recintos, marco, rótulo y escala
   gráfica; A4-A1, 1:20-1:200; PDF vectorial e impresión sin dependencias nuevas.
