@@ -311,7 +311,12 @@ data class BimSpace(
     val levelId: BimLevelId,
     val boundaryNodeIds: List<BimNodeId>,
     val boundaryWallIds: List<BimWallId>,
-    val verticalExtent: BimSpaceVerticalExtent
+    val verticalExtent: BimSpaceVerticalExtent,
+    /**
+     * Punto de un recinto que se deduce de las caras de los muros; en ese caso
+     * las listas de contorno están vacías.
+     */
+    val location: BimPoint2? = null
 )
 
 /** Anotación documental vinculada a un nivel; no es una entidad constructiva. */
@@ -936,7 +941,12 @@ object BimDocumentValidator {
         for (space in document.spaceStore.values.sortedBy { it.id.value }) {
             if (space.name.isBlank()) error("SPACE_NAME_EMPTY", "El espacio necesita un nombre.", space.id.value)
             if (space.levelId !in levels) error("SPACE_LEVEL_MISSING", "El espacio referencia un nivel inexistente.", space.id.value)
-            if (space.boundaryNodeIds.size < 3 || space.boundaryNodeIds.distinct().size != space.boundaryNodeIds.size) {
+            val location = space.location
+            if (location != null) {
+                if (!location.xMm.isFinite() || !location.yMm.isFinite() ||
+                    space.boundaryNodeIds.isNotEmpty() || space.boundaryWallIds.isNotEmpty()
+                ) error("SPACE_LOCATION_INVALID", "El recinto por punto no admite contorno propio.", space.id.value)
+            } else if (space.boundaryNodeIds.size < 3 || space.boundaryNodeIds.distinct().size != space.boundaryNodeIds.size) {
                 error("SPACE_BOUNDARY_INVALID", "El contorno del espacio necesita al menos tres nodos distintos.", space.id.value)
             }
             val boundaryNodes = space.boundaryNodeIds.mapNotNull(nodes::get)

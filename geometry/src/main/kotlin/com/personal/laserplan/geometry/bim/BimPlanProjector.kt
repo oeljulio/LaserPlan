@@ -90,7 +90,7 @@ object BimPlanProjector {
             }
 
             val spaces = document.spaces()
-                .filter { it.levelId == levelId }
+                .filter { it.levelId == levelId && it.location == null }
                 .sortedBy { it.id.value }
                 .map { space ->
                     val points = space.boundaryNodeIds.map { nodeId ->

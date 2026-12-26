@@ -202,3 +202,9 @@ Cada tipo de carpintería añade `frameMaterial`, `glazing`, `declaredUValue`,
 `acousticRaDba` y `fireResistance` (nulos si no se declaran), y cada hueco
 `accessible` y `evacuation`. Solo se escribe v9 si alguno se usa; v8 y anteriores
 se leen sin cambios. El plano de corte es una preferencia de vista, no del modelo.
+
+## Formato v10: recintos por punto (2026-12-26)
+
+Un espacio puede llevar `location` (`xMm`, `yMm`) con las listas de contorno
+vacías: su contorno y superficie se deducen de las caras de los muros. Solo se
+escribe v10 si existe alguno; las versiones anteriores se leen sin cambios.

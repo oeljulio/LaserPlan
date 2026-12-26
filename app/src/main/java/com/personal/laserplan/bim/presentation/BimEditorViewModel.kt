@@ -1,5 +1,12 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.jts.BimRoomFace
+import com.personal.laserplan.geometry.bim.BimProjectionOutcome
+import com.personal.laserplan.geometry.bim.BimPlanProjector
+import com.personal.laserplan.geometry.bim.BimRoomCommands
+import com.personal.laserplan.geometry.bim.BimSpaceId
+import com.personal.laserplan.geometry.bim.BimSpace
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.runtime.getValue
@@ -61,7 +68,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { SELECT, WALL, OPENING }
+enum class BimEditorTool { SELECT, WALL, OPENING, ROOM }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -106,6 +113,9 @@ data class BimEditorUiState(
     val projectionError: String? = null,
     val projectionRevision: Long? = null,
     val activeTool: BimEditorTool = BimEditorTool.SELECT,
+    /** Nombre que recibirá el próximo recinto. */
+    val roomName: String = "Salón",
+    val selectedSpaceId: BimSpaceId? = null,
     val snapEnabled: Boolean = true,
     /** Capturas activas cuando Snap está encendido. */
     val snapKinds: Set<BimSnapKind> = BIM_SNAP_OPTIONS.flatMapTo(LinkedHashSet()) { it.second },
@@ -257,13 +267,15 @@ class BimEditorViewModel(
             distanceInputMm = "",
             openingPreview = null,
             selectedOpeningId = null,
+            selectedSpaceId = null,
             editingStyleId = null,
             selectedWallId = if (tool == BimEditorTool.OPENING) null else state.selectedWallId,
             message = when (tool) {
                 BimEditorTool.WALL ->
                     "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
                 BimEditorTool.OPENING -> "Toca un muro, desliza y suelta."
-                BimEditorTool.SELECT -> "Toca un muro o un hueco para seleccionarlo."
+                BimEditorTool.ROOM -> "Toca dentro de una zona cerrada."
+                BimEditorTool.SELECT -> "Toca un muro, un hueco o un recinto para seleccionarlo."
             }
         )
     }
@@ -287,7 +299,17 @@ class BimEditorViewModel(
         }
         if (state.activeTool == BimEditorTool.SELECT) {
             val opening = openingAt(point, hitToleranceMm)
-            if (opening != null) selectOpening(opening.id) else selectWallAt(point, hitToleranceMm)
+            if (opening != null) {
+                selectOpening(opening.id)
+                return
+            }
+            // Dentro de un recinto manda el recinto, salvo que se toque el propio muro.
+            val room = if (wallAt(point, 0.0) == null) roomAt(point) else null
+            if (room != null) selectSpace(room.id) else selectWallAt(point, hitToleranceMm)
+            return
+        }
+        if (state.activeTool == BimEditorTool.ROOM) {
+            placeRoom(point)
             return
         }
         if (state.pendingConnection != null) {
@@ -897,7 +919,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            selectedOpeningId = id, selectedSpaceId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
             editingStyleId = null,
             message = if (id == null) "Sin selección." else "Hueco seleccionado."
         )
@@ -938,6 +960,7 @@ class BimEditorViewModel(
         state = state.copy(
             selectedWallId = id,
             selectedOpeningId = null,
+            selectedSpaceId = null,
             propertiesOpen = id != null,
             editingTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
@@ -1141,6 +1164,61 @@ class BimEditorViewModel(
                 widthPx, heightPx, paddingPx
             )
         )
+    }
+
+    /** Zonas cerradas de la planta vigente. */
+    private fun roomFaces(): List<BimRoomFace> {
+        val current = state.projection?.takeIf { state.projectionRevision == state.document.revision }
+            ?: (BimPlanProjector.project(state.document, state.activeLevelId) as? BimProjectionOutcome.Success)
+                ?.projection
+        return current?.let { BimRoomGeometry.faces(it.wallRegions) }.orEmpty()
+    }
+
+    private fun roomAt(point: BimPoint2): BimSpace? {
+        if (state.document.spaces().isEmpty()) return null
+        val face = BimRoomGeometry.faceAt(roomFaces(), point) ?: return null
+        return BimRoomCommands.roomIn(state.document, state.activeLevelId, face)
+    }
+
+    private fun placeRoom(point: BimPoint2) {
+        val face = BimRoomGeometry.faceAt(roomFaces(), point)
+        if (face == null) {
+            state = state.copy(message = "Ahí no hay una zona cerrada por muros.")
+            return
+        }
+        try {
+            val room = BimRoomCommands.create(state.document, state.activeLevelId, face, state.roomName)
+            runWallCommand(BimCommand.PutSpace(room), "«" + room.name + "» creado.")
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo crear el recinto.")
+        }
+    }
+
+    fun setRoomName(name: String) {
+        state = state.copy(roomName = name)
+    }
+
+    fun selectSpace(id: BimSpaceId?) {
+        state = state.copy(
+            selectedSpaceId = id, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
+            editingTypeId = null, editingStyleId = null,
+            message = if (id == null) "Sin selección." else "Recinto seleccionado."
+        )
+    }
+
+    fun renameSelectedSpace(name: String) {
+        val room = state.selectedSpaceId?.let(state.document::space) ?: return
+        if (name.isBlank()) {
+            state = state.copy(message = "El recinto necesita un nombre.")
+            return
+        }
+        runWallCommand(BimCommand.PutSpace(room.copy(name = name.trim())), "Nombre cambiado.")
+    }
+
+    fun deleteSelectedSpace() {
+        val id = state.selectedSpaceId ?: return
+        runWallCommand(BimCommand.RemoveSpace(id), "Recinto borrado. Pulsa Deshacer para recuperarlo.")
+        if (state.document.space(id) == null) state = state.copy(selectedSpaceId = null)
     }
 
     private fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
