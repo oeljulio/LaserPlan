@@ -19,8 +19,13 @@
   - Áreas de impresión sobre el plano de dibujo (Vista → Área): dibujar, mover,
     estirar, girar y nombrar. CI #415 `51956976136` SUCCESS sobre `db4c748`,
     APK ID `17915617299`. Es la APK vigente.
-  - Sin hacer: textos, etiquetas, cajetín, norte, editor de estilos, cuadro de
-    carpinterías, cotas exteriores automáticas, cotas a cara del núcleo.
+  - Sin hacer: editor de estilos, cotas exteriores automáticas, cotas a cara del
+    núcleo.
+- **Etapa 5, entrega 5: anotaciones (integrada en `main`,
+  aceptada en dispositivo el 2026-12-26).** Textos (Anotar → Texto), etiquetas P1/V1 con
+  cuadro de carpinterías, cajetín y norte. CI #418 `51961064472` SUCCESS sobre
+  `fe1b250`, APK ID `17917715582`. Las marcas se derivan del modelo (pueden
+  renumerarse); cajetín y norte se guardan en las preferencias de la app.
 - **Etapa 5, entrega 1: vista de plano (integrado en `main`, `a6358b6`, CI #406 SUCCESS).**
   Diseño aprobado. Lámina derivada del modelo con símbolos de puertas y
   ventanas, plumas, tramas por función de capa, recintos, marco, rótulo y escala

@@ -35,7 +35,9 @@ data class BimDrawingSettings(
     val cota: String? = null,
     /** Vistas de impresión del proyecto y la elegida. */
     val printViews: String? = null,
-    val printView: Int? = null
+    val printView: Int? = null,
+    /** Cajetín y norte del proyecto. */
+    val titleBlock: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -68,7 +70,8 @@ class BimDrawingPreferences(private val file: Path) {
             dimensionReference = values.getProperty("dimensionReference"),
             cota = values.getProperty("cota"),
             printViews = projectId?.let { values.getProperty("views.$it") },
-            printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull()
+            printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull(),
+            titleBlock = projectId?.let { values.getProperty("block.$it") }
         )
     }
 
@@ -102,6 +105,7 @@ class BimDrawingPreferences(private val file: Path) {
             settings.plan?.let { values.setProperty("plan.$projectId", it) }
             settings.printViews?.let { values.setProperty("views.$projectId", it) }
             settings.printView?.let { values.setProperty("view.$projectId", it.toString()) }
+            settings.titleBlock?.let { values.setProperty("block.$projectId", it) }
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }

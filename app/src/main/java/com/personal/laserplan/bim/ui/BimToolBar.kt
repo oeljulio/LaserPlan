@@ -68,7 +68,10 @@ internal fun BimToolBar(
         ).map { (label, type) ->
             label to { onAids(false); viewModel.setOpeningType(type); viewModel.setTool(BimEditorTool.OPENING) }
         }
-        BimToolCategory.NOTE -> listOf("Cota" to { onAids(false); viewModel.setTool(BimEditorTool.DIMENSION) })
+        BimToolCategory.NOTE -> listOf(
+            "Cota" to { onAids(false); viewModel.setTool(BimEditorTool.DIMENSION) },
+            "Texto" to { onAids(false); viewModel.setTool(BimEditorTool.TEXT) }
+        )
         BimToolCategory.VIEW -> listOf(
             "Área" to { onAids(false); viewModel.setTool(BimEditorTool.AREA) },
             "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit
