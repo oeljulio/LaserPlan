@@ -21,6 +21,8 @@ import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimDimensionLine
+import com.personal.laserplan.geometry.bim.BimDimensionReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -103,6 +105,7 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
             val wall = viewModel.state.document.walls().single()
+            viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(wall.id)
         }
         // Con el muro tocado solo quedan sus propiedades.
@@ -133,6 +136,7 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(2000.123456, 0.0))
             val wall = viewModel.state.document.walls().single()
+            viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(wall.id)
             viewModel.updateSelectedWall(2000.123456, 150.123456, 2500.123456, "150.123456", "2500.123456")
         }
@@ -167,6 +171,88 @@ class BimEditorScreenTest {
             projects.open("principal")
             assertEquals(1, projects.editor.state.document.walls().size)
         }
+    }
+
+    @Test
+    fun chainedWallsSquareTheCornerNearNinetyDegrees() {
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            if (!viewModel.state.chainWalls) viewModel.toggleChainWalls()
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(4000.0, 0.0))
+            assertEquals(BimEditorTool.WALL, viewModel.state.activeTool)
+            viewModel.onCanvasTap(BimPoint2(4200.0, 3000.0))
+
+            val xs = viewModel.state.document.nodes().map { it.position.xMm }.sorted()
+            assertEquals(listOf(0.0, 4000.0, 4000.0), xs)
+        }
+    }
+
+    @Test
+    fun tappingTheDimensionChangesTheWallLength() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectWall(viewModel.state.document.walls().single().id)
+        }
+        composeRule.onNodeWithTag("dimension-length").performClick()
+        composeRule.onNodeWithTag("dimension-field").performTextInput("2500")
+        composeRule.onNodeWithText("Aplicar").performClick()
+        composeRule.runOnIdle {
+            val wall = viewModel.state.document.walls().single()
+            assertEquals(2500.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)
+        }
+    }
+
+    @Test
+    fun theDimensionToolChainsDimensionsBetweenWallCorners() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setTool(BimEditorTool.DIMENSION)
+            viewModel.setCotaReference(BimDimensionReference.AXIS)
+            viewModel.setCotaWholeWall(false)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            val line = viewModel.state.document.draftingItems().single() as BimDimensionLine
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectDimension(line.id)
+        }
+        composeRule.onNodeWithTag("dimension-value").assertIsDisplayed()
+    }
+
+    @Test
+    fun aPrintViewCanBeAddedFromThePlan() {
+        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Plano").performClick()
+        composeRule.onNodeWithText("+ Vista").performClick()
+        composeRule.onNodeWithTag("print-view-name").assertTextContains("Vista 1")
+        composeRule.onNodeWithText("Cotas").assertIsDisplayed()
+        composeRule.onNodeWithText("Zona").performClick()
+        composeRule.onNodeWithText("+5°").performClick()
+        composeRule.onNodeWithTag("print-view-angle").assertTextContains("5")
+    }
+
+    @Test
+    fun aPrintAreaDrawnOnThePlanIsNamedAndOpensInPrint() {
+        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Área").performClick()
+        composeRule.onNodeWithTag("bim-plan-canvas").performTouchInput {
+            down(Offset(width * 0.2f, height * 0.1f))
+            moveTo(Offset(width * 0.7f, height * 0.4f), delayMillis = 300)
+            up()
+        }
+        composeRule.onNodeWithTag("print-area-name").assertTextContains("Área 1")
+        composeRule.onNodeWithText("Ver impresión").performClick()
+        composeRule.onNodeWithTag("print-view-name").assertTextContains("Área 1")
     }
 
     @Test

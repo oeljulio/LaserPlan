@@ -41,6 +41,10 @@ import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingPoint
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimAnchorKind
+import com.personal.laserplan.geometry.bim.BimDimensionAnchor
+import com.personal.laserplan.geometry.bim.BimDimensionLine
+import com.personal.laserplan.geometry.bim.BimDimensionOrientation
 import com.personal.laserplan.geometry.bim.BimModelException
 import com.personal.laserplan.geometry.bim.BimParameterProvenance
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
@@ -81,10 +85,13 @@ object BimNativeCodec {
     const val ROOMS_SCHEMA_VERSION = 10
     /** Líneas divisorias de recintos. */
     const val SEPARATORS_SCHEMA_VERSION = 11
+    /** Cotas permanentes. */
+    const val DIMENSIONS_SCHEMA_VERSION = 12
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
-        val separators = document.draftingItems().any { it is BimRoomSeparator }
+        val dimensioned = document.draftingItems().any { it is BimDimensionLine }
+        val separators = dimensioned || document.draftingItems().any { it is BimRoomSeparator }
         val rooms = separators || document.spaces().any { it.location != null }
         val performance = rooms || document.openings().any { it.accessible || it.evacuation } ||
             document.openingStyles().any {
@@ -215,6 +222,12 @@ object BimNativeCodec {
                         "xMm" to item.origin.xMm, "yMm" to item.origin.yMm,
                         "widthMm" to item.widthMm, "heightMm" to item.heightMm
                     )
+                    is BimDimensionLine -> linkedMapOf<String, Any?>(
+                        "kind" to "dimension", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "from" to anchorMap(item.from), "to" to anchorMap(item.to),
+                        "offsetMm" to item.offsetMm, "orientation" to item.orientation.name,
+                        "locked" to item.locked
+                    )
                     is BimDraftingText -> linkedMapOf<String, Any?>(
                         "kind" to "text", "id" to item.id.value, "levelId" to item.levelId.value,
                         "xMm" to item.anchor.xMm, "yMm" to item.anchor.yMm,
@@ -283,7 +296,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -329,7 +342,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..SEPARATORS_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..DIMENSIONS_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -500,6 +513,21 @@ object BimNativeCodec {
                             BimPoint2(number(item, "startXmm", path), number(item, "startYmm", path)),
                             BimPoint2(number(item, "endXmm", path), number(item, "endYmm", path)))
                     }
+                    "dimension" -> {
+                        if (version < DIMENSIONS_SCHEMA_VERSION) {
+                            throw BimNativeFormatException(path + ".kind no reconocido.")
+                        }
+                        exactKeys(item, setOf("kind", "id", "levelId", "from", "to", "offsetMm", "orientation", "locked"), path)
+                        BimDimensionLine(
+                            draftId, levelId,
+                            anchor(item["from"], path + ".from"), anchor(item["to"], path + ".to"),
+                            number(item, "offsetMm", path),
+                            BimDimensionOrientation.values().firstOrNull { it.name == string(item, "orientation", path) }
+                                ?: throw BimNativeFormatException(path + ".orientation no reconocida."),
+                            item["locked"] as? Boolean
+                                ?: throw BimNativeFormatException(path + ".locked debe ser lógico.")
+                        )
+                    }
                     "separator" -> {
                         if (version < SEPARATORS_SCHEMA_VERSION) {
                             throw BimNativeFormatException(path + ".kind no reconocido.")
@@ -667,6 +695,25 @@ object BimNativeCodec {
         if (value.keys != expected) {
             throw BimNativeFormatException(path + " contiene campos ausentes o desconocidos.")
         }
+    }
+
+    private fun anchorMap(anchor: BimDimensionAnchor) = linkedMapOf<String, Any?>(
+        "kind" to anchor.kind.name, "target" to anchor.target, "side" to anchor.side,
+        "xMm" to anchor.point.xMm, "yMm" to anchor.point.yMm
+    )
+
+    private fun anchor(raw: Any?, path: String): BimDimensionAnchor {
+        val item = objectValue(raw, path)
+        exactKeys(item, setOf("kind", "target", "side", "xMm", "yMm"), path)
+        val side = integer(item, "side", path)
+        if (side !in -1L..1L) throw BimNativeFormatException(path + ".side no válido.")
+        return BimDimensionAnchor(
+            BimAnchorKind.values().firstOrNull { it.name == string(item, "kind", path) }
+                ?: throw BimNativeFormatException(path + ".kind no reconocido."),
+            item["target"]?.let { string(item, "target", path) },
+            side.toInt(),
+            BimPoint2(number(item, "xMm", path), number(item, "yMm", path))
+        )
     }
 
     private fun string(value: Map<String, Any?>, key: String, path: String): String =

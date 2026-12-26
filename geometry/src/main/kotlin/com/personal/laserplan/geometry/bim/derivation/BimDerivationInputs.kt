@@ -212,6 +212,8 @@ class BimDerivationInputs private constructor(
             is BimDraftingRectangle ->
                 listOf("rectangle") + point(item.origin) + number(item.widthMm) + number(item.heightMm)
             is BimDraftingText -> listOf("text") + point(item.anchor) + item.text + number(item.heightMm)
+            is com.personal.laserplan.geometry.bim.BimDimensionLine ->
+                listOf("dimension", item.toString())
         }
 
         private fun sill(opening: BimOpening): String = when (val sill = opening.sillHeightMm) {

@@ -76,6 +76,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingPoint
 import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -101,7 +102,9 @@ fun BimEditorRoute(
 ) {
     var planOpen by rememberSaveable { mutableStateOf(false) }
     if (planOpen) {
-        BimPlanScreen(viewModel.state, projectName, viewModel::setPlanSettings) { planOpen = false }
+        BimPlanScreen(
+            viewModel.state, projectName, viewModel::setPlanSettings, viewModel::setPrintViews
+        ) { planOpen = false }
     } else {
         BimEditorScreen(viewModel, projectBar) { planOpen = true }
     }
@@ -179,31 +182,6 @@ fun BimEditorScreen(
                 ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Ajustar vista") },
-                        onClick = {
-                            menuOpen = false
-                            if (canvasSize.width > 0 && canvasSize.height > 0) {
-                                // El margen deja el plano por encima de los paneles flotantes.
-                                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
-                                viewModel.fitViewport(
-                                    canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin
-                                )
-                            }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Plano") },
-                        onClick = { menuOpen = false; onPlan() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Cuadro de superficies") },
-                        onClick = { menuOpen = false; scheduleOpen = true }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Plano de corte: " + state.cutHeightMm.toInt() + " mm") },
-                        onClick = { menuOpen = false; cutDialog = true }
-                    )
-                    DropdownMenuItem(
                         text = { Text("Guardar") },
                         enabled = state.storageError == null && !state.migrationRequired,
                         onClick = { menuOpen = false; viewModel.saveNow() }
@@ -256,6 +234,9 @@ fun BimEditorScreen(
 
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
+        var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
+        var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
+        val latestAligning = rememberUpdatedState(aligningArea)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Canvas(
                 modifier = Modifier.fillMaxSize()
@@ -266,6 +247,11 @@ fun BimEditorScreen(
                     .then(
                         if (state.activeTool == BimEditorTool.WALL) {
                             Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
+                        } else if (state.activeTool == BimEditorTool.AREA) {
+                            Modifier.bimArea(
+                                viewModel, latestState, snapTolerancePx, latestAligning,
+                                onAligned = { aligningArea = false }
+                            ) { areaDraft = it }
                         } else if (state.activeTool == BimEditorTool.OPENING) {
                             Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
@@ -347,6 +333,7 @@ fun BimEditorScreen(
                             val b = camera.modelToScreen(BimPoint2(item.origin.xMm + item.widthMm, item.origin.yMm + item.heightMm), width, height)
                             drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
                         }
+                        is BimDimensionLine -> Unit
                         is BimDraftingText -> {
                             val p = camera.modelToScreen(item.anchor, width, height)
                             drawCircle(Color(0xFF667085), 3f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
@@ -494,7 +481,18 @@ fun BimEditorScreen(
                     )
                 }
             }
+            BimDimensionLayer(state, canvasSize)
+            if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
+            if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
+                    tonalElevation = 4.dp, shape = MaterialTheme.shapes.small
+                ) {
+                    Text(it, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
             state.openingPreview?.let {
                 BimOpeningReadout(state.document, it, Modifier.align(Alignment.TopCenter).padding(8.dp))
             }
@@ -569,7 +567,19 @@ fun BimEditorScreen(
                         }
                         return@Column
                     }
+                    if (state.activeTool == BimEditorTool.SELECT && state.selectedDimensionId != null) {
+                        val selected = state.document.draftingItems()
+                            .firstOrNull { it.id == state.selectedDimensionId } as? BimDimensionLine
+                        if (selected != null) {
+                            BimDimensionProperties(state, selected, viewModel)
+                            return@Column
+                        }
+                    }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                    if (state.activeTool == BimEditorTool.DIMENSION) BimDimensionOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.AREA) {
+                        BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
+                    }
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
 
@@ -620,6 +630,12 @@ fun BimEditorScreen(
                                         label = { Text("Orto") }
                                     )
                                     FilterChip(
+                                        selected = state.cornerSnapEnabled,
+                                        onClick = viewModel::toggleCornerSnap,
+                                        modifier = Modifier.weight(1f),
+                                        label = { Text("L 90°") }
+                                    )
+                                    FilterChip(
                                         selected = state.gridSnapEnabled,
                                         onClick = viewModel::toggleGridSnap,
                                         modifier = Modifier.weight(1f),
@@ -645,31 +661,18 @@ fun BimEditorScreen(
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (state.activeTool != BimEditorTool.SELECT) {
-                            Button(
-                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text(if (state.activeTool == BimEditorTool.WALL) "Cancelar" else "Terminar") }
-                        } else {
-                            Button(
-                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.WALL) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Muro") }
-                            Button(
-                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.OPENING) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Hueco") }
-                            Button(
-                                onClick = { aidsOpen = false; viewModel.setTool(BimEditorTool.ROOM) },
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                            ) { Text("Recinto") }
+                    BimToolBar(
+                        state, viewModel, aidsOpen, { aidsOpen = it }, onPlan,
+                        onSchedule = { scheduleOpen = true },
+                        onCut = { cutDialog = true },
+                        onFit = {
+                            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                                // El margen deja el plano por encima de los paneles flotantes.
+                                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
+                                viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
+                            }
                         }
-                        OutlinedButton(
-                            onClick = { aidsOpen = !aidsOpen },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                        ) { Text(if (aidsOpen) "Cerrar ayudas" else "Ayudas") }
-                    }
+                    )
                 }
             }
         }

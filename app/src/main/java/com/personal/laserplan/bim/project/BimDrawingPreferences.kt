@@ -24,7 +24,18 @@ data class BimDrawingSettings(
     /** Altura del plano de corte de la planta en el proyecto. */
     val cutHeightMm: Double? = null,
     /** Lámina del proyecto, como «A4:100:true». */
-    val plan: String? = null
+    val plan: String? = null,
+    /** Cada muro empieza donde acaba el anterior. */
+    val chainWalls: Boolean? = null,
+    /** Ajuste de esquina en L a 90°. */
+    val cornerSnap: Boolean? = null,
+    /** Línea por la que miden las cotas al tocar. */
+    val dimensionReference: String? = null,
+    /** Ajustes de la herramienta Cota. */
+    val cota: String? = null,
+    /** Vistas de impresión del proyecto y la elegida. */
+    val printViews: String? = null,
+    val printView: Int? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -51,7 +62,13 @@ class BimDrawingPreferences(private val file: Path) {
             openingStyles = projectId?.let { values.getProperty("styles.$it") },
             cutHeightMm = projectId?.let { values.getProperty("cut.$it") }?.toDoubleOrNull()
                 ?.takeIf { it.isFinite() && it > 0.0 },
-            plan = projectId?.let { values.getProperty("plan.$it") }
+            plan = projectId?.let { values.getProperty("plan.$it") },
+            chainWalls = values.getProperty("chain")?.toBoolean(),
+            cornerSnap = values.getProperty("corner")?.toBoolean(),
+            dimensionReference = values.getProperty("dimensionReference"),
+            cota = values.getProperty("cota"),
+            printViews = projectId?.let { values.getProperty("views.$it") },
+            printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull()
         )
     }
 
@@ -70,6 +87,10 @@ class BimDrawingPreferences(private val file: Path) {
         settings.wallThicknessMm?.let { values.setProperty("thickness", it.toString()) }
         settings.offsetAim?.let { values.setProperty("offsetAim", it.toString()) }
         settings.snapKinds?.let { kinds -> values.setProperty("snaps", kinds.joinToString(",") { it.name }) }
+        settings.chainWalls?.let { values.setProperty("chain", it.toString()) }
+        settings.cornerSnap?.let { values.setProperty("corner", it.toString()) }
+        settings.dimensionReference?.let { values.setProperty("dimensionReference", it) }
+        settings.cota?.let { values.setProperty("cota", it) }
         if (projectId != null) {
             val key = "wallType.$projectId"
             settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)
@@ -79,6 +100,8 @@ class BimDrawingPreferences(private val file: Path) {
             settings.openingStyles?.let { values.setProperty("styles.$projectId", it) }
             settings.cutHeightMm?.let { values.setProperty("cut.$projectId", it.toString()) }
             settings.plan?.let { values.setProperty("plan.$projectId", it) }
+            settings.printViews?.let { values.setProperty("views.$projectId", it) }
+            settings.printView?.let { values.setProperty("view.$projectId", it.toString()) }
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }
