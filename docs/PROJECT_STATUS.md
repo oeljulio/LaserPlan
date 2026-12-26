@@ -4911,3 +4911,12 @@ ambos criterios.
 - El tipo elegido se recuerda por proyecto.
 - Limitaciones: valores orientativos de catálogo; las capas no se dibujan por separado en 3D.
 - **Aceptado en dispositivo por el usuario (2026-12-26).** Unida a `main`.
+
+### Pilares, cubiertas, escaleras, huecos y plantas (2026-12-26, pendiente de aceptación)
+
+- Rama `bim/pilares-cubiertas`, commit 3e27d47, CI #434 (run 52014765307) correcto (#433 falló por un parámetro repetido).
+- Formato v15 solo si hay elementos o tipos de cubierta.
+- Pilar rectangular o circular (hormigón armado o acero). Cubierta plana, a un agua, a dos aguas y a cuatro aguas (esta solo en plantas sin entrantes), con tipos por capas.
+- Escalera recta, en L y en U con hueco automático en el forjado superior; avisos informativos de CTE DB-SUA 1. Hueco rectangular manual.
+- Plantas: añadir vacía o copiando muros, subir y bajar.
+- Limitaciones: los muros no suben hasta la cubierta inclinada; pilares y muros no se recortan entre sí; la cubierta no se dibuja en planta; sin barandillas; los elementos se mueven borrando y colocando de nuevo; no se borran plantas (solo deshacer).
