@@ -115,6 +115,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
         state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) == BimCutRelation.CUT } == true
     }
     var cutDialog by remember { mutableStateOf(false) }
+    var scheduleOpen by remember { mutableStateOf(false) }
     val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
         state.projection?.let {
             runCatching { BimLayerGeometry.bands(state.document, it.wallRegions.filter(::isCut)) }.getOrNull()
@@ -172,6 +173,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("Cuadro de superficies") },
+                        onClick = { menuOpen = false; scheduleOpen = true }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Plano de corte: " + state.cutHeightMm.toInt() + " mm") },
                         onClick = { menuOpen = false; cutDialog = true }
                     )
@@ -202,6 +207,7 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                 }
             }
 
+        if (scheduleOpen) BimRoomSchedule(state, roomFaces) { scheduleOpen = false }
         if (cutDialog) {
             var text by remember { mutableStateOf(state.cutHeightMm.toInt().toString()) }
             AlertDialog(

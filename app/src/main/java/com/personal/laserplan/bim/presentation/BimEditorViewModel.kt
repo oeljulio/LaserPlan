@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.jts.BimRoomFace
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
@@ -1206,13 +1207,19 @@ class BimEditorViewModel(
         )
     }
 
-    fun renameSelectedSpace(name: String) {
+    /** Cambia nombre y altura libre del recinto seleccionado. */
+    fun updateSelectedSpace(name: String, heightMm: Double?) {
         val room = state.selectedSpaceId?.let(state.document::space) ?: return
-        if (name.isBlank()) {
-            state = state.copy(message = "El recinto necesita un nombre.")
+        if (name.isBlank() || heightMm == null || !heightMm.isFinite() || heightMm <= 0.0) {
+            state = state.copy(message = "Indica un nombre y una altura válida en milímetros.")
             return
         }
-        runWallCommand(BimCommand.PutSpace(room.copy(name = name.trim())), "Nombre cambiado.")
+        runWallCommand(
+            BimCommand.PutSpace(
+                room.copy(name = name.trim(), verticalExtent = BimSpaceVerticalExtent.Unconnected(heightMm))
+            ),
+            "Recinto actualizado."
+        )
     }
 
     fun deleteSelectedSpace() {

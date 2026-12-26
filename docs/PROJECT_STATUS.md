@@ -2,7 +2,10 @@
 
 ## Estado vigente — 2026-12-25
 
-- **Etapa 4, entrega 1: recintos (rama `bim/etapa-4-recintos`, sin unir).**
+- **Etapa 4, entrega 2: cuadro de superficies (rama `bim/etapa-4-cuadro`, sin
+  unir).** Lista con total útil, altura libre editable, volumen y superficie de
+  huecos por recinto. Sin cambio de formato. Pendiente: prueba física.
+- **Etapa 4, entrega 1: recintos (integrado en `main`).**
   Diseño aprobado. Crear tocando dentro, nombrar, borrar; superficie útil entre
   caras interiores que sigue a los muros. Formato v10. **Aceptado por el usuario en dispositivo.**
 - **Editar longitudes sin deformar (integrado en `main`).**
