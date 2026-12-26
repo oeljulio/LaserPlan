@@ -3,6 +3,9 @@ package com.personal.laserplan.geometry.bim
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import java.net.URLDecoder
 import java.net.URLEncoder
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Familias que una vista de impresión puede ocultar enteras. */
 enum class BimPrintCategory { WALLS, OPENINGS, ROOMS, DIMENSIONS }
@@ -21,9 +24,72 @@ data class BimPrintView(
     val hiddenCategories: Set<BimPrintCategory> = emptySet(),
     val zone: BimPrintZone? = null,
     /** Identificadores de muros, huecos, recintos o cotas ocultos. */
-    val hiddenIds: Set<String> = emptySet()
+    val hiddenIds: Set<String> = emptySet(),
+    /**
+     * Ángulo del modelo, antihorario, que sale horizontal en el papel. [zone] se
+     * mide en el sistema ya girado.
+     */
+    val rotationDegrees: Double = 0.0
 ) {
+    /** La misma vista girada a [degrees]; la zona sigue centrada en el mismo punto de la obra. */
+    fun rotatedTo(degrees: Double): BimPrintView {
+        val next = normalize(degrees)
+        val moved = zone?.let {
+            val centre = turned(
+                BimPoint2((it.minXmm + it.maxXmm) / 2, (it.minYmm + it.maxYmm) / 2), rotationDegrees - next
+            )
+            val halfWidth = (it.maxXmm - it.minXmm) / 2
+            val halfHeight = (it.maxYmm - it.minYmm) / 2
+            BimPrintZone(
+                centre.xMm - halfWidth, centre.yMm - halfHeight, centre.xMm + halfWidth, centre.yMm + halfHeight
+            )
+        }
+        return copy(rotationDegrees = next, zone = moved)
+    }
+
     companion object {
+        /** [point] girado [degrees] en sentido antihorario alrededor del origen. */
+        fun turned(point: BimPoint2, degrees: Double): BimPoint2 {
+            if (degrees == 0.0) return point
+            val angle = Math.toRadians(degrees)
+            return BimPoint2(
+                point.xMm * cos(angle) - point.yMm * sin(angle),
+                point.xMm * sin(angle) + point.yMm * cos(angle)
+            )
+        }
+
+        /** Entre -180 (excluido) y 180. */
+        fun normalize(degrees: Double): Double {
+            val wrapped = degrees % 360.0
+            return if (wrapped > 180.0) wrapped - 360.0 else if (wrapped <= -180.0) wrapped + 360.0 else wrapped
+        }
+
+        /**
+         * Giro que deja horizontal el muro que hay en [point], sin poner el plano
+         * del revés; nulo si no se toca ningún muro.
+         */
+        fun wallRotation(document: BimDocument, levelId: BimLevelId, point: BimPoint2, toleranceMm: Double): Double? {
+            var best: Double? = null
+            var nearest = Double.MAX_VALUE
+            document.walls().filter { it.levelId == levelId }.sortedBy { it.id.value }.forEach { wall ->
+                val a = document.node(wall.startNodeId)?.position ?: return@forEach
+                val b = document.node(wall.endNodeId)?.position ?: return@forEach
+                val dx = b.xMm - a.xMm
+                val dy = b.yMm - a.yMm
+                val t = (((point.xMm - a.xMm) * dx + (point.yMm - a.yMm) * dy) / (dx * dx + dy * dy))
+                    .coerceIn(0.0, 1.0)
+                val distance = point.distanceTo(BimPoint2(a.xMm + dx * t, a.yMm + dy * t))
+                if (distance <= wall.thicknessMm / 2.0 + toleranceMm && distance < nearest) {
+                    nearest = distance
+                    var angle = Math.toDegrees(atan2(dy, dx))
+                    if (angle > 90.0) angle -= 180.0
+                    if (angle <= -90.0) angle += 180.0
+                    best = angle
+                }
+            }
+            return best
+        }
+
         /** Cota, hueco, muro o recinto que hay en [point], para ocultarlo al imprimir. */
         fun elementAt(
             document: BimDocument, levelId: BimLevelId, point: BimPoint2, toleranceMm: Double,
@@ -74,14 +140,15 @@ data class BimPrintView(
                 view.settings.hatched.toString(),
                 view.hiddenCategories.joinToString(",") { it.name },
                 view.zone?.run { "$minXmm,$minYmm,$maxXmm,$maxYmm" }.orEmpty(),
-                view.hiddenIds.joinToString(",") { URLEncoder.encode(it, "UTF-8") }
+                view.hiddenIds.joinToString(",") { URLEncoder.encode(it, "UTF-8") },
+                view.rotationDegrees.toString()
             ).joinToString("|")
         }
 
         /** Las entradas que no se entienden se descartan. */
         fun decode(text: String?): List<BimPrintView> = text.orEmpty().split(';').mapNotNull { entry ->
             val parts = entry.split('|')
-            if (parts.size != 7) return@mapNotNull null
+            if (parts.size !in 7..8) return@mapNotNull null
             runCatching {
                 val zone = parts[5].takeIf { it.isNotEmpty() }?.split(',')?.map(String::toDouble)
                 BimPrintView(
@@ -89,7 +156,8 @@ data class BimPrintView(
                     BimPlanSettings(BimPaper.valueOf(parts[1]), parts[2].toInt(), parts[3].toBoolean()),
                     parts[4].split(',').filter { it.isNotEmpty() }.map(BimPrintCategory::valueOf).toSet(),
                     zone?.let { BimPrintZone(it[0], it[1], it[2], it[3]) },
-                    parts[6].split(',').filter { it.isNotEmpty() }.map { URLDecoder.decode(it, "UTF-8") }.toSet()
+                    parts[6].split(',').filter { it.isNotEmpty() }.map { URLDecoder.decode(it, "UTF-8") }.toSet(),
+                    parts.getOrNull(7)?.toDouble() ?: 0.0
                 )
             }.getOrNull()
         }

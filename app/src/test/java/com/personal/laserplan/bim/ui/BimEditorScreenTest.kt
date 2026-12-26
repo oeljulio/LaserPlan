@@ -236,6 +236,9 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("+ Vista").performClick()
         composeRule.onNodeWithTag("print-view-name").assertTextContains("Vista 1")
         composeRule.onNodeWithText("Cotas").assertIsDisplayed()
+        composeRule.onNodeWithText("Zona").performClick()
+        composeRule.onNodeWithText("+5°").performClick()
+        composeRule.onNodeWithTag("print-view-angle").assertTextContains("5")
     }
 
     @Test

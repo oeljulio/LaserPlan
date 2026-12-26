@@ -23,7 +23,7 @@ class BimPrintViewTest {
         val views = listOf(
             BimPrintView(
                 "Cocina; planta|1", BimPlanSettings(BimPaper.A3, 50, false),
-                setOf(BimPrintCategory.DIMENSIONS), BimPrintZone(0.0, -10.0, 500.0, 900.0), setOf("abc")
+                setOf(BimPrintCategory.DIMENSIONS), BimPrintZone(0.0, -10.0, 500.0, 900.0), setOf("abc"), 33.5
             )
         )
         assertEquals(views, BimPrintView.decode(BimPrintView.encode(views)))
@@ -49,6 +49,32 @@ class BimPrintViewTest {
         )
         assertEquals(500.0, middle.xMm, 1e-6)
         assertEquals(500.0, middle.yMm, 1e-6)
+    }
+
+    @Test
+    fun aRotatedViewKeepsTheZoneOnTheSamePlaceAndReadsBackTheModel() {
+        val (document, walls) = room()
+        val level = document.levels().single().id
+        val projection = (BimPlanProjector.project(document, level) as BimProjectionOutcome.Success).projection
+        val view = BimPrintView("v", zone = BimPrintZone(900.0, -100.0, 1100.0, 100.0)).rotatedTo(90.0)
+        val zone = view.zone!!
+        val centre = BimPoint2((zone.minXmm + zone.maxXmm) / 2, (zone.minYmm + zone.maxYmm) / 2)
+        assertEquals(1000.0, BimPrintView.turned(centre, 90.0).xMm, 1e-6)
+        assertEquals(0.0, BimPrintView.turned(centre, 90.0).yMm, 1e-6)
+
+        val sheet = BimPlanSheetBuilder.build(
+            document, projection, BimPlanSettings(), 1200.0, "Casa", view
+        )
+        val middle = sheet.toModel(
+            BimPoint2(
+                (sheet.drawing.first.xMm + sheet.drawing.second.xMm) / 2,
+                (sheet.drawing.first.yMm + sheet.drawing.second.yMm) / 2
+            )
+        )
+        assertEquals(1000.0, middle.xMm, 1e-6)
+        assertEquals(0.0, middle.yMm, 1e-6)
+        assertEquals(90.0, BimPrintView.wallRotation(document, level, BimPoint2(3800.0, 1400.0), 50.0)!!, 1e-6)
+        assertEquals(4, walls.size)
     }
 
     @Test

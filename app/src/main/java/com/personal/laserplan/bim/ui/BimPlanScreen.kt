@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +45,8 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.plan.BimSheetRenderer
 import com.personal.laserplan.bim.plan.printSheet
@@ -59,8 +64,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private fun degrees(value: Double): String =
+    java.math.BigDecimal.valueOf(value).setScale(2, java.math.RoundingMode.HALF_UP)
+        .stripTrailingZeros().toPlainString()
+
 /** Qué hace el dedo sobre la lámina. */
-private enum class BimPlanMode { MOVE, ZONE, HIDE }
+private enum class BimPlanMode { MOVE, ZONE, HIDE, ALIGN }
 
 /** Vista de plano: la lámina tal como saldrá en papel, derivada del modelo. */
 @Composable
@@ -87,14 +96,14 @@ internal fun BimPlanScreen(
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }
-    val sheet = remember(projection, settings, view, mode == BimPlanMode.ZONE, state.cutHeightMm, title) {
+    val sheet = remember(projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title) {
         projection?.let {
             runCatching {
                 BimPlanSheetBuilder.build(
                     state.document, it, settings, state.cutHeightMm,
                     if (view == null) title else "$title · ${view.name}",
                     // Mientras se elige la zona se ve la planta entera.
-                    if (mode == BimPlanMode.ZONE) view?.copy(zone = null) else view
+                    if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) view?.copy(zone = null) else view
                 )
             }.getOrNull()
         }
@@ -191,8 +200,11 @@ internal fun BimPlanScreen(
                     )
                 }
                 FilterChip(
-                    selected = mode == BimPlanMode.ZONE,
-                    onClick = { mode = if (mode == BimPlanMode.ZONE) BimPlanMode.MOVE else BimPlanMode.ZONE },
+                    selected = mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN,
+                    onClick = {
+                        mode = if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) BimPlanMode.MOVE
+                        else BimPlanMode.ZONE
+                    },
                     label = { Text("Zona") }
                 )
                 FilterChip(
@@ -207,7 +219,41 @@ internal fun BimPlanScreen(
                     }
                 }
             }
+            if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) {
+                var angle by remember(index, view.rotationDegrees) { mutableStateOf(degrees(view.rotationDegrees)) }
+                fun applyAngle() {
+                    angle.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
+                        ?.let { change(view.rotatedTo(it)) }
+                }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = mode == BimPlanMode.ALIGN,
+                        onClick = { mode = if (mode == BimPlanMode.ALIGN) BimPlanMode.ZONE else BimPlanMode.ALIGN },
+                        label = { Text("Alinear a muro") }
+                    )
+                    OutlinedTextField(
+                        value = angle,
+                        onValueChange = { angle = it },
+                        singleLine = true,
+                        label = { Text("Giro °") },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text, imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { applyAngle() }),
+                        modifier = Modifier.width(96.dp).testTag("print-view-angle")
+                    )
+                    TextButton(onClick = { applyAngle() }) { Text("Girar") }
+                    TextButton(onClick = { change(view.rotatedTo(view.rotationDegrees + 5.0)) }) { Text("+5°") }
+                    TextButton(onClick = { change(view.rotatedTo(view.rotationDegrees - 5.0)) }) { Text("−5°") }
+                    TextButton(onClick = { change(view.rotatedTo(0.0)) }) { Text("Sin giro") }
+                }
+            }
             when (mode) {
+                BimPlanMode.ALIGN -> Text("Toca el muro que debe quedar horizontal.")
                 BimPlanMode.ZONE -> Text("Arrastra un rectángulo sobre la lámina.")
                 BimPlanMode.HIDE -> Text("Toca lo que no quieras imprimir.")
                 BimPlanMode.MOVE -> Unit
@@ -223,16 +269,27 @@ internal fun BimPlanScreen(
                     if (mode == BimPlanMode.MOVE || view == null || size.width <= 0 || size.height <= 0) {
                         return@pointerInput
                     }
-                    fun model(screen: Offset): BimPoint2 {
+                    fun paper(screen: Offset): BimPoint2 {
                         val unit = (min(size.width / current.widthMm, size.height / current.heightMm) * 0.95 * zoom)
                         val left = (size.width - current.widthMm * unit) / 2.0 + pan.x
                         val top = (size.height - current.heightMm * unit) / 2.0 + pan.y
-                        return current.toModel(BimPoint2((screen.x - left) / unit, (screen.y - top) / unit))
+                        return BimPoint2((screen.x - left) / unit, (screen.y - top) / unit)
                     }
-                    if (mode == BimPlanMode.HIDE) {
+                    fun model(screen: Offset) = current.toModel(paper(screen))
+                    if (mode == BimPlanMode.ALIGN) {
                         detectTapGestures { tap ->
                             val at = model(tap)
-                            val reach = model(tap + Offset(24.dp.toPx(), 0f)).xMm - at.xMm
+                            val reach = at.distanceTo(model(tap + Offset(24.dp.toPx(), 0f)))
+                            val level = projection?.levelId ?: return@detectTapGestures
+                            BimPrintView.wallRotation(state.document, level, at, reach)?.let {
+                                mode = BimPlanMode.ZONE
+                                change(view.rotatedTo(it))
+                            }
+                        }
+                    } else if (mode == BimPlanMode.HIDE) {
+                        detectTapGestures { tap ->
+                            val at = model(tap)
+                            val reach = at.distanceTo(model(tap + Offset(24.dp.toPx(), 0f)))
                             projection?.let {
                                 BimPrintView.elementAt(state.document, it.levelId, at, reach, it)
                             }?.let { change(view.copy(hiddenIds = view.hiddenIds + it)) }
@@ -243,8 +300,8 @@ internal fun BimPlanScreen(
                             onDrag = { event, _ -> zoneEnd = event.position },
                             onDragCancel = { zoneStart = null; zoneEnd = null },
                             onDragEnd = {
-                                val a = zoneStart?.let(::model)
-                                val b = zoneEnd?.let(::model)
+                                val a = zoneStart?.let { current.toView(paper(it)) }
+                                val b = zoneEnd?.let { current.toView(paper(it)) }
                                 zoneStart = null
                                 zoneEnd = null
                                 if (a != null && b != null && abs(a.xMm - b.xMm) > 100.0 &&

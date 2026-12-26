@@ -80,10 +80,15 @@ data class BimPlanSheet(
     /** Relación entre papel y modelo, para saber qué se toca en la lámina. */
     val scale: Double = 100.0,
     val paperCenter: BimPoint2 = BimPoint2(0.0, 0.0),
-    val modelCenter: BimPoint2 = BimPoint2(0.0, 0.0)
+    val modelCenter: BimPoint2 = BimPoint2(0.0, 0.0),
+    /** Ángulo del modelo que sale horizontal en el papel. */
+    val rotationDegrees: Double = 0.0
 ) {
     /** Punto del modelo que se dibuja en [paper], en mm desde la esquina superior izquierda. */
-    fun toModel(paper: BimPoint2): BimPoint2 = BimPoint2(
+    fun toModel(paper: BimPoint2): BimPoint2 = BimPrintView.turned(toView(paper), rotationDegrees)
+
+    /** Lo mismo en el sistema girado de la vista, en el que se mide su zona. */
+    fun toView(paper: BimPoint2): BimPoint2 = BimPoint2(
         modelCenter.xMm + (paper.xMm - paperCenter.xMm) * scale,
         modelCenter.yMm - (paper.yMm - paperCenter.yMm) * scale
     )
@@ -156,7 +161,24 @@ object BimPlanSheetBuilder {
         )
         if (shows(BimPrintCategory.ROOMS)) drawRooms(drawing, document, projection, warnings, hidden)
         if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
-        return layOut(document, level, drawing.items, settings, title, warnings, view?.zone)
+        val rotation = view?.rotationDegrees ?: 0.0
+        val items = drawing.items.map { turn(it, rotation) }
+        return layOut(document, level, items, settings, title, warnings, view?.zone)
+            .copy(rotationDegrees = rotation)
+    }
+
+    /** Gira el dibujo para que [degrees] quede horizontal; los textos siguen derechos. */
+    private fun turn(item: BimSheetItem, degrees: Double): BimSheetItem {
+        if (degrees == 0.0) return item
+        fun point(p: BimPoint2) = BimPrintView.turned(p, -degrees)
+        fun rings(source: List<List<BimPoint2>>) = source.map { ring -> ring.map(::point) }
+        return when (item) {
+            is BimSheetPath -> item.copy(rings = rings(item.rings))
+            is BimSheetHatch -> item.copy(rings = rings(item.rings))
+            // Los ángulos de arco son los del papel, con el eje vertical hacia abajo.
+            is BimSheetArc -> item.copy(center = point(item.center), startDegrees = item.startDegrees + degrees)
+            is BimSheetText -> item.copy(anchor = point(item.anchor))
+        }
     }
 
     /** Copia solo para dibujar, sin los muros ocultos: así sus encuentros cierran bien. */
