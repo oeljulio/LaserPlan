@@ -5,7 +5,7 @@
 - **Etapa 4, entrega 3: líneas divisorias y superficie construida (rama
   `bim/etapa-4-separacion-construida`, sin unir).** Formato v11. Avisos de
   habitabilidad de Canarias pendientes de obtener el texto oficial de la Tabla 1
-  del Anexo I (Decreto 117/2006). Pendiente: prueba física.
+  del Anexo I (Decreto 117/2006). **Aceptado por el usuario en dispositivo.**
 - **Etapa 4, entrega 2: cuadro de superficies (integrado en `main`).** Lista con total útil, altura libre editable, volumen y superficie de
   huecos por recinto. Sin cambio de formato. **Aceptado por el usuario en dispositivo.**
 - **Etapa 4, entrega 1: recintos (integrado en `main`).**
