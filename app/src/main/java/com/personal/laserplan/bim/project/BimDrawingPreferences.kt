@@ -28,7 +28,9 @@ data class BimDrawingSettings(
     /** Cada muro empieza donde acaba el anterior. */
     val chainWalls: Boolean? = null,
     /** Ajuste de esquina en L a 90°. */
-    val cornerSnap: Boolean? = null
+    val cornerSnap: Boolean? = null,
+    /** Línea por la que miden las cotas al tocar. */
+    val dimensionReference: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -57,7 +59,8 @@ class BimDrawingPreferences(private val file: Path) {
                 ?.takeIf { it.isFinite() && it > 0.0 },
             plan = projectId?.let { values.getProperty("plan.$it") },
             chainWalls = values.getProperty("chain")?.toBoolean(),
-            cornerSnap = values.getProperty("corner")?.toBoolean()
+            cornerSnap = values.getProperty("corner")?.toBoolean(),
+            dimensionReference = values.getProperty("dimensionReference")
         )
     }
 
@@ -78,6 +81,7 @@ class BimDrawingPreferences(private val file: Path) {
         settings.snapKinds?.let { kinds -> values.setProperty("snaps", kinds.joinToString(",") { it.name }) }
         settings.chainWalls?.let { values.setProperty("chain", it.toString()) }
         settings.cornerSnap?.let { values.setProperty("corner", it.toString()) }
+        settings.dimensionReference?.let { values.setProperty("dimensionReference", it) }
         if (projectId != null) {
             val key = "wallType.$projectId"
             settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)

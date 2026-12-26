@@ -37,6 +37,7 @@ import com.personal.laserplan.geometry.bim.BimSnapCandidate
 import com.personal.laserplan.geometry.bim.BimSnapResult
 import com.personal.laserplan.geometry.bim.BimAngularConstraint
 import com.personal.laserplan.geometry.bim.BimCornerSnap
+import com.personal.laserplan.geometry.bim.BimDimensionReference
 import com.personal.laserplan.geometry.bim.derivation.BimCancellation
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationState
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationTarget
@@ -161,6 +162,8 @@ data class BimEditorUiState(
     val cornerSnapEnabled: Boolean = true,
     /** Aviso de la esquina en L que se va a crear. */
     val cornerHint: String? = null,
+    /** Línea por la que miden las cotas al tocar. */
+    val dimensionReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     /** El siguiente muro sale del final del anterior. */
     val chainWalls: Boolean = false,
     val gridSnapEnabled: Boolean = false,
@@ -266,6 +269,8 @@ class BimEditorViewModel(
                 cutHeightMm = saved.cutHeightMm ?: state.cutHeightMm,
                 planSettings = decodePlan(saved.plan),
                 chainWalls = saved.chainWalls ?: true,
+                dimensionReference = BimDimensionReference.values()
+                    .firstOrNull { it.name == saved.dimensionReference } ?: BimDimensionReference.INTERIOR,
                 cornerSnapEnabled = saved.cornerSnap ?: true,
                 openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
                 openingStyleIds = decodeStyles(saved.openingStyles),
@@ -528,6 +533,28 @@ class BimEditorViewModel(
             message = if (end == null) "Cadena cerrada. Toca otro punto de inicio o Cancelar."
             else "Sigue el muro: arrastra el siguiente extremo, o Cancelar para terminar."
         )
+    }
+
+    /** Pasa a medir por la siguiente línea y lo recuerda. */
+    fun cycleDimensionReference() {
+        val all = BimDimensionReference.values()
+        state = state.copy(dimensionReference = all[(state.dimensionReference.ordinal + 1) % all.size])
+        savePreferences()
+    }
+
+    /**
+     * Deja la línea medida del muro seleccionado en [lengthMm]. Los ángulos no
+     * cambian, así que cara y eje crecen lo mismo.
+     */
+    fun setWallFaceLength(lengthMm: Double, currentMm: Double, moveStart: Boolean) {
+        val selected = state.selectedWallId ?: return
+        val wall = state.document.wall(selected) ?: return
+        val axis = BimWallRuns.of(state.document, selected).lengthMm + lengthMm - currentMm
+        runSelectedWallEdit("Longitud cambiada.") {
+            BimWallEditorCommands.updateProperties(
+                state.document, selected, axis, wall.thicknessMm, wall.heightMm, moveStart
+            )
+        }
     }
 
     /** Activa o desactiva el encadenado de muros. */
@@ -822,7 +849,8 @@ class BimEditorViewModel(
                 state.cutHeightMm,
                 state.planSettings.run { "${paper.name}:$scale:$hatched" },
                 state.chainWalls,
-                state.cornerSnapEnabled
+                state.cornerSnapEnabled,
+                state.dimensionReference.name
             ),
             state.document.id.value
         )

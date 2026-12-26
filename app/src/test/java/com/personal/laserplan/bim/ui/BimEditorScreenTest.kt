@@ -188,6 +188,26 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun tappingTheDimensionChangesTheWallLength() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectWall(viewModel.state.document.walls().single().id)
+        }
+        composeRule.onNodeWithTag("dimension-length").performClick()
+        composeRule.onNodeWithTag("dimension-field").performTextInput("2500")
+        composeRule.onNodeWithText("Aplicar").performClick()
+        composeRule.runOnIdle {
+            val wall = viewModel.state.document.walls().single()
+            assertEquals(2500.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)
+        }
+    }
+
+    @Test
     fun mainActivityOpensNativeBimEditorAndSelectionNeedsNoToolbarAction() {
         composeRule.onNodeWithText("Muro").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Más opciones").performClick()

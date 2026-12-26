@@ -469,6 +469,7 @@ fun BimEditorScreen(
                     )
                 }
             }
+            if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
                 Surface(
