@@ -35,3 +35,12 @@
   avisos, y prueba física en dispositivo Android real con el APK Release
   firmado que se genere fuera de CI. El APK release histórico de CI es
   unsigned y no satisface esa validación.
+
+## Filament (filament-android y gltfio-android 1.82.0)
+
+- Uso: motor de dibujo de la vista 3D (decisión D8), en `:app` tras la interfaz
+  `SpatialRenderer`. Sin conexión ni servicios.
+- Proyecto: https://github.com/google/filament
+- Licencia: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- Pendiente antes de una Release: incluir el texto de la licencia y los avisos
+  en los assets de la APK y validar R8.

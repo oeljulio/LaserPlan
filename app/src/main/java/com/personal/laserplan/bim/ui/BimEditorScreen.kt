@@ -78,6 +78,8 @@ import com.personal.laserplan.geometry.bim.BimDraftingRectangle
 import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
@@ -134,6 +136,10 @@ fun BimEditorScreen(
         state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) == BimCutRelation.CUT } == true
     }
     var cutDialog by remember { mutableStateOf(false) }
+    var view3d by rememberSaveable { mutableStateOf(false) }
+    var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
+    // En 3D las propiedades se abren a petición, para no tapar el modelo.
+    var details3d by remember(state.selectedWallId, state.selectedOpeningId) { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
     val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
         state.projection?.let {
@@ -157,6 +163,8 @@ fun BimEditorScreen(
         else viewModel.setTool(BimEditorTool.SELECT)
     }
 
+    BackHandler(enabled = view3d && state.activeTool == BimEditorTool.SELECT) { view3d = false }
+
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -166,6 +174,14 @@ fun BimEditorScreen(
         var overlayHeight by remember { mutableStateOf(0) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { projectBar() }
+            TextButton(
+                onClick = {
+                    viewModel.setTool(BimEditorTool.SELECT)
+                    viewModel.selectWall(null)
+                    view3d = !view3d
+                },
+                modifier = Modifier.testTag("toggle-3d")
+            ) { Text(if (view3d) "2D" else "3D", style = MaterialTheme.typography.titleMedium) }
             TextButton(
                 onClick = viewModel::undo,
                 enabled = state.canUndo,
@@ -239,6 +255,13 @@ fun BimEditorScreen(
         var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
         val latestAligning = rememberUpdatedState(aligningArea)
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (view3d) {
+                Bim3DView(state, camera3d, { camera3d = it }) { id ->
+                    val opening = state.document.openings().firstOrNull { it.id.value == id }
+                    if (opening != null) viewModel.selectOpening(opening.id)
+                    else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
+                }
+            } else {
             Canvas(
                 modifier = Modifier.fillMaxSize()
                     // El plano nunca se pinta sobre los controles.
@@ -496,6 +519,7 @@ fun BimEditorScreen(
             state.openingPreview?.let {
                 BimOpeningReadout(state.document, it, Modifier.align(Alignment.TopCenter).padding(8.dp))
             }
+            }
             if (state.projection == null && state.projectionError == null) {
                 Text(
                     "Preparando vista…",
@@ -533,6 +557,28 @@ fun BimEditorScreen(
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
+                    val touched = if (view3d && !details3d) {
+                        state.selectedOpeningId?.let(state.document::opening)?.let { opening ->
+                            val kind = when (opening.type) {
+                                BimOpeningType.DOOR -> "Puerta"
+                                BimOpeningType.WINDOW -> "Ventana"
+                                BimOpeningType.PASSAGE -> "Paso"
+                            }
+                            "$kind ${opening.widthMm.toInt()} × ${opening.heightMm.toInt()}"
+                        } ?: state.selectedWallId?.let(state.document::wall)?.let { wall ->
+                            val length = runCatching { BimWallRuns.of(state.document, wall.id).lengthMm }
+                                .getOrDefault(0.0)
+                            "Muro ${length.toInt()} × ${wall.thicknessMm.toInt()} × ${wall.heightMm.toInt()}"
+                        }
+                    } else null
+                    if (touched != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
+                            TextButton(onClick = { details3d = true }) { Text("Propiedades") }
+                            TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
+                        }
+                        return@Column
+                    }
                     val edited = state.selectedWallId?.takeIf {
                         state.propertiesOpen && state.activeTool == BimEditorTool.SELECT
                     }?.let { state.document.wall(it) }
@@ -553,6 +599,18 @@ fun BimEditorScreen(
                     if (room != null) {
                         BimRoomProperties(state, room, roomFaces, viewModel)
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                        return@Column
+                    }
+                    if (view3d) {
+                        // En 3D solo se consulta y se cambian propiedades.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Un dedo gira; dos mueven y acercan.",
+                                modifier = Modifier.weight(1f).padding(8.dp),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Button(onClick = { camera3d = null }) { Text("Ajustar") }
+                        }
                         return@Column
                     }
                     if (state.activeTool == BimEditorTool.SELECT && state.selectedSeparatorId != null &&

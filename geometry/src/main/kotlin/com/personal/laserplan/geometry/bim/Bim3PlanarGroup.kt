@@ -297,6 +297,9 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
     /** El muro pertenece a este grupo topológico. */
     fun contains(wallId: BimWallId): Boolean = wallId in wallsById
 
+    /** Contorno ya recortado en sus uniones, redondeado solo para dibujarlo. */
+    fun outline(wallId: BimWallId): List<BimPoint2> = footprints.getValue(wallId).map { it.rounded() }
+
     /** Verdadero si cada par de muros de las features comparte un nodo BIM. */
     fun explicitlyConnected(featureKeys: List<String>): Boolean {
         val nodes = featureKeys.map { nodeIds(it) }

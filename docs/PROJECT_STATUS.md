@@ -21,6 +21,14 @@
     APK ID `17915617299`. Es la APK vigente.
   - Sin hacer: editor de estilos, cotas exteriores automáticas, cotas a cara del
     núcleo.
+- **Vista 3D (BIM-4, primera entrega), en `bim/vista-3d`, sin integrar;
+  pendiente de aceptación en dispositivo.** Botón 3D/2D, giro, desplazamiento,
+  zoom, toque para ver y cambiar propiedades. Filament 1.82.0 (aprobado, D8)
+  tras `SpatialRenderer`. CI #421 `51967077543` SUCCESS sobre `c0f16fd`. La APK
+  pasa de 15,4 a 27,5 MB. Sin comprobar: páginas de 16 KB y release con R8.
+  Corrección tras la primera prueba: giro sobre el punto tocado, zoom anclado a
+  los dedos y selección con margen. CI #423 `51974837178` SUCCESS sobre
+  `c130828`; pendiente de aceptación.
 - **Etapa 5, entrega 5: anotaciones (integrada en `main`,
   aceptada en dispositivo el 2026-12-26).** Textos (Anotar → Texto), etiquetas P1/V1 con
   cuadro de carpinterías, cajetín y norte. CI #418 `51961064472` SUCCESS sobre
@@ -4875,3 +4883,13 @@ atomicidad) y T-036 (grupos con cotas Z disjuntas). Corpus/matriz v6: 129 filas,
 **Estado de verificación:** todavía pendiente CI del SHA correctivo y prueba
 física repetida. No declarar P4 cerrada ni fusionar PR #12 hasta demostrar
 ambos criterios.
+
+### 3D: cubo de vistas y selección (2026-12-26, pendiente de aceptación)
+
+- Commit cb5e7bd en `bim/vista-3d`; CI #424 (run 51979439521) correcto en el 2.º intento (el 1.º falló al descargar Robolectric por red).
+- Cubo de vistas (caras, aristas, esquinas y arrastre), botón Isométrica y cambio perspectiva/paralela.
+- Giro sobre el centro de lo seleccionado o del modelo.
+- Selección: posprocesado de Filament activado con tono lineal (causa probable de selección errónea: orden de dibujo sin profundidad; no verificada en dispositivo), margen de toque de 16 dp y propiedades a petición.
+- El dibujo 3D no se prueba en CI.
+- Corrección (cb5e7bd probado en dispositivo: toque desplazado y giro excéntrico): la causa era que la cámara de dibujo cambiaba altura por profundidad en ojo y objetivo, desde la primera versión 3D. Commit 69bae64, CI #425 (run 51982820777) correcto, con prueba de coincidencia dibujo/toque. Pendiente de aceptación.
+- **Aceptado en dispositivo por el usuario (2026-12-26):** vista 3D (69bae64). Unida a `main`.

@@ -86,6 +86,9 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    // Motor 3D (decisión D8).
+    implementation(libs.filament.android)
+    implementation(libs.filament.gltfio)
 
     debugImplementation(libs.compose.ui.tooling)
 

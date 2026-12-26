@@ -98,6 +98,35 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun aWallCanBeTouchedInThe3DViewAndShowsItsProperties() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+        }
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bim-3d-view").performTouchInput {
+            down(center)
+            up()
+        }
+        composeRule.runOnIdle {
+            assertEquals(viewModel.state.document.walls().single().id, viewModel.state.selectedWallId)
+        }
+        composeRule.onNodeWithTag("wall-length-field").assertDoesNotExist()
+        composeRule.onNodeWithText("Propiedades").performClick()
+        composeRule.onNodeWithTag("wall-length-field").assertExists()
+        composeRule.onNodeWithTag("view-cube").assertExists()
+        composeRule.onNodeWithText("Isométrica").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Paralela").assertExists()
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        composeRule.onNodeWithTag("bim-plan-canvas").assertExists()
+    }
+
+    @Test
     fun wallPropertiesRemainEditableAndApplyThroughTheBimDocument() {
         lateinit var viewModel: BimEditorViewModel
         composeRule.runOnIdle {
