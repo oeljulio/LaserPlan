@@ -45,6 +45,7 @@ import com.personal.laserplan.bim.session.BimDocumentSession
 import com.personal.laserplan.geometry.bim.BimCutPlane
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimCommand
+import com.personal.laserplan.geometry.bim.BimCommandProcessor
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimParameterProvenance
@@ -1582,15 +1583,15 @@ class BimEditorViewModel(
                     ))
                 }
             }
-            var result = session.dispatch(BimCommand.Batch(commands), state.document.revision)
             // Quien escribe otra altura la quiere: el muro deja de seguir a la planta superior.
             val typed = state.document.wall(selected)?.heightMm != heightMm
-            if (typed) {
-                val fixed = BimWallRuns.of(result.document, selected).wallIds
-                    .mapNotNull(result.document::wall).map { BimCommand.PutWall(it.copy(fixedHeight = true)) }
-                commitDocument(result.document, selectedWallId = selected, message = "")
-                result = session.dispatch(BimCommand.Batch(fixed), result.document.revision)
+            if (typed && state.document.levels().size > 1) {
+                val preview = BimCommandProcessor.execute(state.document, BimCommand.Batch(commands)).document
+                BimWallRuns.of(preview, selected).wallIds.mapNotNull(preview::wall).forEach {
+                    commands += BimCommand.PutWall(it.copy(fixedHeight = true))
+                }
             }
+            val result = session.dispatch(BimCommand.Batch(commands), state.document.revision)
             commitDocument(
                 result.document,
                 selectedWallId = selected,
