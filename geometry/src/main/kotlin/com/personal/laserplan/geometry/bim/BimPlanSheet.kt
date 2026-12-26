@@ -1,0 +1,442 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimLayerGeometry
+import com.personal.laserplan.geometry.jts.BimPlanUnion
+import com.personal.laserplan.geometry.jts.BimRoomFace
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.atan2
+
+/** Formatos de papel ISO 216, en mm y en vertical. */
+enum class BimPaper(val widthMm: Double, val heightMm: Double) {
+    A4(210.0, 297.0), A3(297.0, 420.0), A2(420.0, 594.0), A1(594.0, 841.0)
+}
+
+/** Ajustes de la lámina; no forman parte del modelo. */
+data class BimPlanSettings(
+    val paper: BimPaper = BimPaper.A4,
+    val scale: Int = 100,
+    /** Muros cortados con trama por capas; si no, con relleno sólido. */
+    val hatched: Boolean = true
+) {
+    companion object {
+        val SCALES: List<Int> = listOf(20, 50, 100, 200)
+    }
+}
+
+/** Orden de dibujo en coordenadas de papel: mm desde la esquina superior izquierda. */
+sealed interface BimSheetItem
+
+/** Trazado; [rings] comparten relleno (par-impar), de modo que los interiores quedan huecos. */
+data class BimSheetPath(
+    val rings: List<List<BimPoint2>>,
+    val closed: Boolean,
+    /** Color ARGB de relleno; nulo no rellena. */
+    val fill: Int? = null,
+    /** Grosor de pluma en mm de papel; nulo no traza. */
+    val penMm: Double? = null,
+    val dashed: Boolean = false
+) : BimSheetItem
+
+/** Rayado a 45° recortado por [rings]; [cross] añade el rayado perpendicular. */
+data class BimSheetHatch(
+    val rings: List<List<BimPoint2>>,
+    val spacingMm: Double,
+    val cross: Boolean,
+    val penMm: Double
+) : BimSheetItem
+
+/** Arco con ángulos en grados, en sentido horario sobre el papel. */
+data class BimSheetArc(
+    val center: BimPoint2,
+    val radiusMm: Double,
+    val startDegrees: Double,
+    val sweepDegrees: Double,
+    val penMm: Double
+) : BimSheetItem
+
+/** Texto; [anchor] es su línea base y [sizeMm] el cuerpo en el papel. */
+data class BimSheetText(
+    val anchor: BimPoint2,
+    val text: String,
+    val sizeMm: Double,
+    val centered: Boolean
+) : BimSheetItem
+
+/**
+ * Lámina de una planta. [items] se recortan al recuadro [drawing]; [frame] lleva
+ * el marco y el rótulo. Es derivada: no se guarda.
+ */
+data class BimPlanSheet(
+    val widthMm: Double,
+    val heightMm: Double,
+    val drawing: Pair<BimPoint2, BimPoint2>,
+    val items: List<BimSheetItem>,
+    val frame: List<BimSheetItem>,
+    /** Falso si la planta no cabe entera a la escala y formato elegidos. */
+    val fits: Boolean,
+    val warnings: List<String>
+)
+
+/**
+ * Dibuja la planta según convenciones de dibujo (símbolos, plumas y tramas) a
+ * partir de la misma proyección que la vista de modelo.
+ */
+object BimPlanSheetBuilder {
+    /** Plumas en mm de papel. */
+    private const val PEN_CUT = 0.5
+    private const val PEN_CARPENTRY = 0.25
+    private const val PEN_PROJECTION = 0.18
+    private const val PEN_FINE = 0.13
+    private const val PEN_HATCH = 0.09
+
+    private const val WHITE = -0x1
+    private const val SOLID = -0x666667
+    private const val MARGIN_BINDING = 20.0
+    private const val MARGIN = 10.0
+    private const val CAPTION = 14.0
+
+    /** Dibuja en mm de modelo; las plumas y los textos ya van en mm de papel. */
+    private class Drawing {
+        val items = ArrayList<BimSheetItem>()
+
+        fun add(item: BimSheetItem) {
+            items.add(item)
+        }
+
+        fun path(
+            rings: List<List<BimPoint2>>, closed: Boolean, fill: Int? = null,
+            pen: Double? = null, dashed: Boolean = false
+        ) {
+            items += BimSheetPath(rings, closed, fill, pen, dashed)
+        }
+
+        fun line(a: BimPoint2, b: BimPoint2, pen: Double, dashed: Boolean = false) =
+            path(listOf(listOf(a, b)), false, pen = pen, dashed = dashed)
+    }
+
+    fun build(
+        document: BimDocument,
+        projection: BimPlanProjection,
+        settings: BimPlanSettings,
+        cutHeightMm: Double,
+        title: String
+    ): BimPlanSheet {
+        require(settings.scale > 0) { "La escala debe ser positiva." }
+        val drawing = Drawing()
+        val warnings = ArrayList<String>()
+        drawWalls(drawing, document, projection, settings, cutHeightMm)
+        val level = projection.levelId
+        document.openings().filter { document.wall(it.hostWallId)?.levelId == level }
+            .sortedBy { it.id.value }
+            .forEach { drawOpening(drawing, document, it, cutHeightMm, settings.scale) }
+        drawDrafting(drawing, projection, settings.scale)
+        drawRooms(drawing, document, projection, warnings)
+        if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
+        return layOut(document, level, drawing.items, settings, title, warnings)
+    }
+
+    private fun drawWalls(
+        drawing: Drawing, document: BimDocument, projection: BimPlanProjection,
+        settings: BimPlanSettings, cutHeightMm: Double
+    ) {
+        fun relation(id: BimWallId) = document.wall(id)?.let { BimCutPlane.of(it, cutHeightMm) }
+        val (cut, uncut) = projection.wallRegions.partition { region ->
+            region.contributingWallIds.any { relation(it) == BimCutRelation.CUT }
+        }
+        uncut.forEach { region ->
+            val above = region.contributingWallIds.all { relation(it) == BimCutRelation.ABOVE }
+            drawing.path(listOf(region.outerRing) + region.holes, true, pen = PEN_PROJECTION, dashed = above)
+        }
+        if (cut.isEmpty()) return
+        val outlines = BimPlanUnion.outlines(cut)
+        outlines.forEach { rings -> drawing.path(rings, true, fill = if (settings.hatched) WHITE else SOLID) }
+        val bands = BimLayerGeometry.bands(document, cut)
+        val layered = bands.map { it.wallId }.toSet()
+        if (settings.hatched) {
+            // Muro de una sola pieza: trama simple en toda su sección.
+            cut.filter { region -> region.contributingWallIds.none { it in layered } }.forEach {
+                drawing.add(BimSheetHatch(listOf(it.outerRing) + it.holes, 1.2, false, PEN_HATCH))
+            }
+        }
+        bands.forEach { band ->
+            val rings = listOf(band.outerRing) + band.holes
+            val layer = document.wall(band.wallId)?.typeId?.let(document::wallType)
+                ?.layers?.firstOrNull { it.materialId == band.materialId }
+            if (settings.hatched) {
+                when (layer?.function) {
+                    BimLayerFunction.STRUCTURE ->
+                        drawing.add(BimSheetHatch(rings, 1.2, false, PEN_HATCH))
+                    BimLayerFunction.INSULATION ->
+                        drawing.add(BimSheetHatch(rings, 1.0, true, PEN_HATCH))
+                    else -> Unit
+                }
+            }
+            drawing.path(rings, true, pen = PEN_HATCH)
+        }
+        outlines.forEach { rings -> drawing.path(rings, true, pen = PEN_CUT) }
+    }
+
+    private fun drawOpening(
+        drawing: Drawing, document: BimDocument, opening: BimOpening, cutHeightMm: Double, scale: Int
+    ) {
+        val wall = document.wall(opening.hostWallId) ?: return
+        val start = document.node(wall.startNodeId)?.position ?: return
+        val end = document.node(wall.endNodeId)?.position ?: return
+        val length = start.distanceTo(end)
+        if (length <= 0.0) return
+        val ux = (end.xMm - start.xMm) / length
+        val uy = (end.yMm - start.yMm) / length
+        val from = opening.offsetFromStartMm
+        val to = from + opening.widthMm
+        val half = wall.thicknessMm / 2.0
+
+        /** Punto a [station] mm del inicio y [side] mm a la izquierda del eje. */
+        fun at(station: Double, side: Double) =
+            BimPoint2(start.xMm + ux * station - uy * side, start.yMm + uy * station + ux * side)
+        fun rectangle(a: Double, b: Double, near: Double, far: Double) =
+            listOf(at(a, far), at(b, far), at(b, near), at(a, near))
+
+        when (BimCutPlane.of(opening, wall, cutHeightMm)) {
+            BimCutRelation.ABOVE -> {
+                drawing.path(listOf(rectangle(from, to, -half, half)), true, pen = PEN_PROJECTION, dashed = true)
+                return
+            }
+            BimCutRelation.BELOW -> return
+            BimCutRelation.CUT -> Unit
+        }
+        // El borrado sobrepasa las caras para llevarse también su contorno.
+        val over = 0.4 * scale
+        drawing.path(listOf(rectangle(from, to, -half - over, half + over)), true, fill = WHITE)
+        listOf(from, to).forEach { drawing.line(at(it, half), at(it, -half), PEN_CUT) }
+        val sill = (opening.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: 0.0
+        if (sill > 0.0) listOf(half, -half).forEach { drawing.line(at(from, it), at(to, it), PEN_PROJECTION) }
+
+        val style = opening.styleId?.let(document::openingStyle)
+        if (style == null) {
+            // Paso sin carpintería: el dintel queda por encima del corte.
+            if (sill <= 0.0) listOf(half, -half).forEach {
+                drawing.line(at(from, it), at(to, it), PEN_FINE, dashed = true)
+            }
+            return
+        }
+        val door = style.category == BimOpeningType.DOOR
+        val swinging = door &&
+            (style.operation == BimOpeningOperation.SWING || style.operation == BimOpeningOperation.TILT_TURN)
+        val sliding = door && (style.operation == BimOpeningOperation.SLIDING ||
+            style.operation == BimOpeningOperation.SLIDING_POCKET)
+        var leafIndex = 0
+        BimOpeningCarpentry.pieces(opening, style, wall).forEach { piece ->
+            var a = from + piece.fromMm
+            var b = from + piece.toMm
+            if (piece.part == BimCarpentryPart.GLASS) {
+                val middle = (piece.nearMm + piece.farMm) / 2.0
+                drawing.line(at(a, middle), at(b, middle), PEN_CARPENTRY)
+                return@forEach
+            }
+            var dashed = false
+            if (piece.part == BimCarpentryPart.LEAF) {
+                if (swinging) return@forEach
+                if (sliding) {
+                    // Corredera dibujada a medio abrir, con su sentido.
+                    val towardEnd = if (style.leaves == 2) leafIndex == 1 else opening.hingeAtEnd
+                    val shift = (b - a) / 2.0 * if (towardEnd) 1.0 else -1.0
+                    val y = if (opening.opensRight) piece.nearMm else piece.farMm
+                    val arrowFrom = (a + b) / 2.0
+                    val side = y + (if (opening.opensRight) -1.0 else 1.0) * 80.0
+                    drawing.line(at(arrowFrom, side), at(arrowFrom + shift, side), PEN_FINE)
+                    val back = if (towardEnd) -80.0 else 80.0
+                    listOf(40.0, -40.0).forEach {
+                        drawing.line(at(arrowFrom + shift, side), at(arrowFrom + shift + back, side + it), PEN_FINE)
+                    }
+                    a += shift
+                    b += shift
+                    dashed = style.operation == BimOpeningOperation.SLIDING_POCKET
+                    leafIndex++
+                }
+            }
+            drawing.path(
+                listOf(rectangle(a, b, piece.nearMm, piece.farMm)), true,
+                fill = if (dashed) null else WHITE, pen = PEN_CARPENTRY, dashed = dashed
+            )
+        }
+        if (!swinging) return
+
+        val (outer, inner) = BimOpeningCarpentry.frameSides(style, wall)
+        val side = if (opening.opensRight) minOf(outer, inner) else maxOf(outer, inner)
+        val direction = if (opening.opensRight) -1.0 else 1.0
+        repeat(style.leaves) { index ->
+            val atEnd = if (style.leaves == 2) index == 1 else opening.hingeAtEnd
+            val hinge = if (atEnd) to - style.frameWidthMm else from + style.frameWidthMm
+            val along = if (atEnd) -1.0 else 1.0
+            val radius = style.widthMm
+            drawing.path(
+                listOf(rectangle(hinge, hinge + along * style.leafThicknessMm, side, side + direction * radius)),
+                true, fill = WHITE, pen = PEN_CARPENTRY
+            )
+            val pivot = at(hinge, side)
+            val closed = at(hinge + along * radius, side)
+            val open = at(hinge, side + direction * radius)
+            // Ángulos ya con el eje vertical del papel, que crece hacia abajo.
+            fun angle(point: BimPoint2) =
+                Math.toDegrees(atan2(pivot.yMm - point.yMm, point.xMm - pivot.xMm))
+            var sweep = angle(open) - angle(closed)
+            if (sweep > 180.0) sweep -= 360.0
+            if (sweep < -180.0) sweep += 360.0
+            drawing.add(BimSheetArc(pivot, radius, angle(closed), sweep, PEN_FINE))
+        }
+    }
+
+    /** Las líneas divisorias de recintos no se imprimen. */
+    private fun drawDrafting(drawing: Drawing, projection: BimPlanProjection, scale: Int) {
+        projection.drafting.forEach { item ->
+            when (item) {
+                is BimDraftingLine -> drawing.line(item.start, item.end, PEN_FINE)
+                is BimDraftingPolyline -> drawing.path(listOf(item.points), false, pen = PEN_FINE)
+                is BimDraftingCircle ->
+                    drawing.add(BimSheetArc(item.center, item.radiusMm, 0.0, 360.0, PEN_FINE))
+                is BimDraftingRectangle -> drawing.path(
+                    listOf(
+                        listOf(
+                            item.origin,
+                            BimPoint2(item.origin.xMm + item.widthMm, item.origin.yMm),
+                            BimPoint2(item.origin.xMm + item.widthMm, item.origin.yMm + item.heightMm),
+                            BimPoint2(item.origin.xMm, item.origin.yMm + item.heightMm)
+                        )
+                    ),
+                    true, pen = PEN_FINE
+                )
+                is BimDraftingText ->
+                    drawing.add(BimSheetText(item.anchor, item.text, maxOf(2.5, item.heightMm / scale), false))
+                is BimDraftingPoint, is BimRoomSeparator -> Unit
+            }
+        }
+    }
+
+    private fun drawRooms(
+        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, warnings: MutableList<String>
+    ) {
+        val rooms = document.spaces().filter { it.levelId == projection.levelId && it.location != null }
+        if (rooms.isEmpty()) return
+        val faces = BimRoomGeometry.faces(
+            projection.wallRegions, projection.drafting.filterIsInstance<BimRoomSeparator>()
+        )
+        val labelled = HashSet<BimRoomFace>()
+        rooms.sortedBy { it.name.lowercase() }.forEach { room ->
+            val face = BimRoomGeometry.faceAt(faces, room.location!!)
+            if (face == null) {
+                warnings += "«" + room.name + "» está sin cerrar y no se imprime."
+            } else if (!labelled.add(face)) {
+                warnings += "«" + room.name + "» comparte zona con otro recinto y no se imprime."
+            } else {
+                val area = String.format(Locale.US, "%.2f", face.areaMm2 / 1e6).replace('.', ',') + " m²"
+                drawing.add(BimSheetText(face.interiorPoint, room.name, 3.5, true))
+                // La segunda línea se separa en papel al maquetar.
+                drawing.add(BimSheetText(face.interiorPoint, "\n$area", 2.8, true))
+            }
+        }
+    }
+
+    /** Pasa los dibujos de mm de modelo a mm de papel, centrados, y añade marco y rótulo. */
+    private fun layOut(
+        document: BimDocument, levelId: BimLevelId, model: List<BimSheetItem>,
+        settings: BimPlanSettings, title: String, warnings: MutableList<String>
+    ): BimPlanSheet {
+        val scale = settings.scale.toDouble()
+        val points = model.flatMap { item ->
+            when (item) {
+                is BimSheetPath -> if (item.penMm == null) emptyList() else item.rings.flatten()
+                is BimSheetArc -> listOf(
+                    BimPoint2(item.center.xMm - item.radiusMm, item.center.yMm),
+                    BimPoint2(item.center.xMm + item.radiusMm, item.center.yMm),
+                    BimPoint2(item.center.xMm, item.center.yMm - item.radiusMm),
+                    BimPoint2(item.center.xMm, item.center.yMm + item.radiusMm)
+                ).takeIf { abs(item.sweepDegrees) >= 360.0 }.orEmpty()
+                is BimSheetText -> listOf(item.anchor)
+                is BimSheetHatch -> emptyList()
+            }
+        }
+        val minX = points.minOfOrNull { it.xMm } ?: 0.0
+        val maxX = points.maxOfOrNull { it.xMm } ?: 0.0
+        val minY = points.minOfOrNull { it.yMm } ?: 0.0
+        val maxY = points.maxOfOrNull { it.yMm } ?: 0.0
+        val wide = (maxX - minX) / scale
+        val high = (maxY - minY) / scale
+
+        fun fitsIn(width: Double, height: Double) =
+            wide <= width - MARGIN_BINDING - MARGIN - 4.0 && high <= height - 2 * MARGIN - CAPTION - 4.0
+        val paper = settings.paper
+        val preferred = if (wide > high) paper.heightMm to paper.widthMm else paper.widthMm to paper.heightMm
+        val turned = preferred.second to preferred.first
+        val (width, height) =
+            if (!fitsIn(preferred.first, preferred.second) && fitsIn(turned.first, turned.second)) turned
+            else preferred
+        val fits = fitsIn(width, height)
+        if (!fits) warnings += "La planta no cabe en " + paper.name + " a 1:" + settings.scale +
+            ". Elige un papel mayor o una escala más pequeña."
+
+        val left = MARGIN_BINDING
+        val top = MARGIN
+        val right = width - MARGIN
+        val bottom = height - MARGIN
+        val centerX = (left + right) / 2.0
+        val centerY = (top + bottom - CAPTION) / 2.0
+        fun paperPoint(p: BimPoint2) = BimPoint2(
+            centerX + (p.xMm - (minX + maxX) / 2.0) / scale,
+            centerY - (p.yMm - (minY + maxY) / 2.0) / scale
+        )
+        fun rings(source: List<List<BimPoint2>>) = source.map { ring -> ring.map(::paperPoint) }
+        val items = model.map { item ->
+            when (item) {
+                is BimSheetPath -> item.copy(rings = rings(item.rings))
+                is BimSheetHatch -> item.copy(rings = rings(item.rings))
+                is BimSheetArc -> item.copy(center = paperPoint(item.center), radiusMm = item.radiusMm / scale)
+                is BimSheetText -> {
+                    val anchor = paperPoint(item.anchor)
+                    if (item.text.startsWith("\n")) {
+                        item.copy(anchor = BimPoint2(anchor.xMm, anchor.yMm + 4.0), text = item.text.drop(1))
+                    } else item.copy(anchor = anchor)
+                }
+            }
+        }
+
+        fun box(x0: Double, y0: Double, x1: Double, y1: Double) =
+            listOf(listOf(BimPoint2(x0, y0), BimPoint2(x1, y0), BimPoint2(x1, y1), BimPoint2(x0, y1)))
+        val frame = ArrayList<BimSheetItem>()
+        frame += BimSheetPath(box(left, top, right, bottom), true, penMm = 0.35)
+        frame += BimSheetPath(
+            listOf(listOf(BimPoint2(left, bottom - CAPTION), BimPoint2(right, bottom - CAPTION))), false,
+            penMm = 0.35
+        )
+        val levelName = document.level(levelId)?.name.orEmpty()
+        frame += BimSheetText(BimPoint2(left + 3.0, bottom - 8.0), title, 3.5, false)
+        frame += BimSheetText(
+            BimPoint2(left + 3.0, bottom - 3.0),
+            "Planta · $levelName · Escala 1:${settings.scale} · ${paper.name}", 2.8, false
+        )
+        // Escala gráfica: cinco tramos de medida real redonda.
+        val segment = when {
+            settings.scale <= 20 -> 200.0
+            settings.scale <= 50 -> 500.0
+            settings.scale <= 100 -> 1000.0
+            else -> 2000.0
+        }
+        val step = segment / scale
+        val barLeft = right - 6.0 - 5 * step
+        val barTop = bottom - 7.0
+        repeat(5) { index ->
+            frame += BimSheetPath(
+                box(barLeft + index * step, barTop, barLeft + (index + 1) * step, barTop + 1.8), true,
+                fill = if (index % 2 == 0) -0x1000000 else WHITE, penMm = 0.13
+            )
+        }
+        val total = String.format(Locale.US, "%.1f", segment * 5 / 1000.0).removeSuffix(".0").replace('.', ',')
+        frame += BimSheetText(BimPoint2(barLeft, barTop - 1.2), "0", 2.5, true)
+        frame += BimSheetText(BimPoint2(barLeft + 5 * step, barTop - 1.2), "$total m", 2.5, true)
+        return BimPlanSheet(
+            width, height, BimPoint2(left, top) to BimPoint2(right, bottom - CAPTION),
+            items, frame, fits, warnings
+        )
+    }
+}
