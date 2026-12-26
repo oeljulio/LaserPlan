@@ -21,6 +21,7 @@ object BimGlb {
     /** Color RGBA de cada grupo; el orden es el de dibujo. */
     private enum class Group(val red: Float, val green: Float, val blue: Float, val alpha: Float) {
         WALL(0.86f, 0.87f, 0.89f, 1f),
+        SLAB(0.76f, 0.73f, 0.68f, 1f),
         DOOR(0.66f, 0.49f, 0.33f, 1f),
         SELECTED(0.25f, 0.52f, 0.96f, 1f),
         EDGES(0.20f, 0.24f, 0.32f, 1f),
@@ -91,6 +92,7 @@ object BimGlb {
             val buffers = groups.getValue(
                 when {
                     mesh.elementId in selected -> Group.SELECTED
+                    mesh.kind == BimMeshKind.SLAB -> Group.SLAB
                     mesh.kind == BimMeshKind.DOOR -> Group.DOOR
                     mesh.kind == BimMeshKind.WINDOW -> Group.WINDOW
                     else -> Group.WALL

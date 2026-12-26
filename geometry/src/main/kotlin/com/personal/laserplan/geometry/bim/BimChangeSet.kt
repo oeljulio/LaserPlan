@@ -191,6 +191,9 @@ internal object BimChangeSetBuilder {
                 "space.boundaryWallIds" to it.boundaryWallIds, "space.verticalExtent" to it.verticalExtent
             )
         }
+        collect(before.slabStore, after.slabStore, BimElementType.SLAB, { it.value }) {
+            mapOf("slab.content" to it)
+        }
         collect(before.documentationStore, after.documentationStore, BimElementType.DOCUMENTATION, { it.value }) {
             mapOf("documentation.content" to it)
         }

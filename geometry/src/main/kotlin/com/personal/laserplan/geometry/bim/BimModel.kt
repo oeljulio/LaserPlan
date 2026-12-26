@@ -123,6 +123,12 @@ value class BimSpaceId(val value: String) {
 
 /** Identificador de una anotación documental asociada al modelo. */
 @JvmInline
+value class BimSlabId(val value: String) {
+    init { require(value.isNotBlank()) { "El ID de forjado no puede estar vacío." } }
+    companion object { fun generate() = BimSlabId(UUID.randomUUID().toString()) }
+}
+
+@JvmInline
 value class BimDocumentationId(val value: String) {
     init { require(value.isNotBlank()) }
     companion object { fun generate() = BimDocumentationId(UUID.randomUUID().toString()) }
@@ -319,6 +325,20 @@ data class BimSpace(
     val location: BimPoint2? = null
 )
 
+/**
+ * Forjado o suelo. Su contorno no se guarda: es la cara exterior del conjunto de
+ * muros que rodea [location], así que los sigue al editarlos. [topOffsetMm] es
+ * la cota de la cara superior respecto al nivel; el espesor crece hacia abajo.
+ */
+data class BimSlab(
+    val id: BimSlabId,
+    val name: String,
+    val levelId: BimLevelId,
+    val location: BimPoint2,
+    val thicknessMm: Double,
+    val topOffsetMm: Double = 0.0
+)
+
 /** Anotación documental vinculada a un nivel; no es una entidad constructiva. */
 data class BimDocumentationItem(
     val id: BimDocumentationId,
@@ -430,8 +450,10 @@ class BimDocument internal constructor(
     parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = emptyMap(),
     wallTypes: Map<BimWallTypeId, BimWallType> = emptyMap(),
     materials: Map<BimMaterialId, BimMaterial> = emptyMap(),
-    openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = emptyMap()
+    openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = emptyMap(),
+    slabs: Map<BimSlabId, BimSlab> = emptyMap()
 ) {
+    internal val slabStore: Map<BimSlabId, BimSlab> = immutableMap(slabs)
     internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
     internal val openingStyleStore: Map<BimOpeningStyleId, BimOpeningStyle> = immutableMap(openingStyles)
     internal val wallTypeStore: Map<BimWallTypeId, BimWallType> = immutableMap(wallTypes)
@@ -486,6 +508,10 @@ class BimDocument internal constructor(
     fun openingStyle(id: BimOpeningStyleId): BimOpeningStyle? = openingStyleStore[id]
     /** Devuelve huecos en orden estable por ID. */
     fun openings(): List<BimOpening> = immutableList(openingStore.values.sortedBy { it.id.value })
+    /** Forjados en orden estable por ID. */
+    fun slabs(): List<BimSlab> = immutableList(slabStore.values.sortedBy { it.id.value })
+    /** Busca un forjado por su identidad. */
+    fun slab(id: BimSlabId): BimSlab? = slabStore[id]
     /** Devuelve espacios en orden estable por ID. */
     fun spaces(): List<BimSpace> = immutableList(spaceStore.values.sortedBy { it.id.value })
     /** Devuelve anotaciones documentales en orden estable por ID. */
@@ -556,10 +582,11 @@ class BimDocument internal constructor(
         parameterProvenance: Map<Pair<String, String>, BimParameterProvenance> = parameterProvenanceStore,
         wallTypes: Map<BimWallTypeId, BimWallType> = wallTypeStore,
         materials: Map<BimMaterialId, BimMaterial> = materialStore,
-        openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = openingStyleStore
+        openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = openingStyleStore,
+        slabs: Map<BimSlabId, BimSlab> = slabStore
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles
+        wallTypes, materials, openingStyles, slabs
     )
 
     internal fun nextRevision(): Long {
@@ -590,7 +617,8 @@ class BimDocument internal constructor(
             parameterProvenance: List<BimParameterProvenance> = emptyList(),
             wallTypes: List<BimWallType> = emptyList(),
             materials: List<BimMaterial> = emptyList(),
-            openingStyles: List<BimOpeningStyle> = emptyList()
+            openingStyles: List<BimOpeningStyle> = emptyList(),
+            slabs: List<BimSlab> = emptyList()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -611,7 +639,8 @@ class BimDocument internal constructor(
                 provenance,
                 uniqueMap(wallTypes, { it.id }, "tipo de muro"),
                 uniqueMap(materials, { it.id }, "material"),
-                uniqueMap(openingStyles, { it.id }, "tipo de hueco")
+                uniqueMap(openingStyles, { it.id }, "tipo de hueco"),
+                uniqueMap(slabs, { it.id }, "forjado")
             )
         }
 
@@ -949,6 +978,17 @@ object BimDocumentValidator {
             }
         }
 
+        for (slab in document.slabStore.values) {
+            val id = slab.id.value
+            if (slab.name.isBlank()) error("SLAB_NAME_EMPTY", "El forjado necesita un nombre.", id)
+            if (slab.levelId !in levels) error("SLAB_LEVEL_MISSING", "El forjado referencia un nivel inexistente.", id)
+            if (!slab.thicknessMm.isFinite() || slab.thicknessMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
+                error("SLAB_THICKNESS_INVALID", "El espesor del forjado debe ser de al menos 1 mm.", id)
+            }
+            if (!slab.topOffsetMm.isFinite() || !slab.location.xMm.isFinite() || !slab.location.yMm.isFinite()) {
+                error("SLAB_GEOMETRY_INVALID", "La posición del forjado no es válida.", id)
+            }
+        }
         for (space in document.spaceStore.values.sortedBy { it.id.value }) {
             if (space.name.isBlank()) error("SPACE_NAME_EMPTY", "El espacio necesita un nombre.", space.id.value)
             if (space.levelId !in levels) error("SPACE_LEVEL_MISSING", "El espacio referencia un nivel inexistente.", space.id.value)

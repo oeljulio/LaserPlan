@@ -12,6 +12,9 @@ import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimPlanSettings
 import com.personal.laserplan.geometry.bim.BimPrintView
 import com.personal.laserplan.geometry.bim.BimRoomCommands
+import com.personal.laserplan.geometry.bim.BimSlab
+import com.personal.laserplan.geometry.bim.BimSlabCommands
+import com.personal.laserplan.geometry.bim.BimSlabId
 import com.personal.laserplan.geometry.bim.BimSpaceId
 import com.personal.laserplan.geometry.bim.BimSpace
 import android.os.Handler
@@ -85,7 +88,7 @@ import java.util.concurrent.Executors
 import kotlin.math.sqrt
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -133,6 +136,8 @@ data class BimEditorUiState(
     /** Nombre que recibirá el próximo recinto. */
     val roomName: String = "Salón",
     val selectedSpaceId: BimSpaceId? = null,
+    val selectedSlabId: BimSlabId? = null,
+    val slabThicknessMm: Double = BimSlabCommands.DEFAULT_THICKNESS_MM,
     /** La herramienta Recinto traza líneas divisorias en vez de crear recintos. */
     val dividingRooms: Boolean = false,
     val separatorStart: BimPoint2? = null,
@@ -316,6 +321,7 @@ class BimEditorViewModel(
                 cornerSnapEnabled = saved.cornerSnap ?: true,
                 openingSizes = state.openingSizes + decodeSizes(saved.openingSizes),
                 openingStyleIds = decodeStyles(saved.openingStyles),
+                slabThicknessMm = saved.slabThicknessMm ?: state.slabThicknessMm,
                 offsetAim = saved.offsetAim ?: state.offsetAim,
                 snapKinds = saved.snapKinds ?: state.snapKinds
             )
@@ -344,7 +350,7 @@ class BimEditorViewModel(
             distanceInputMm = "",
             openingPreview = null,
             selectedOpeningId = null,
-            selectedSpaceId = null,
+            selectedSpaceId = null, selectedSlabId = null,
             separatorStart = null,
             selectedSeparatorId = null,
             editingStyleId = null,
@@ -354,6 +360,7 @@ class BimEditorViewModel(
                     "Toca el punto inicial; después arrastra el extremo para previsualizar o toca el punto final."
                 BimEditorTool.OPENING -> "Toca un muro, desliza y suelta."
                 BimEditorTool.ROOM -> "Toca dentro de una zona cerrada."
+                BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
                 BimEditorTool.DIMENSION -> if (state.cotaWholeWall) "Toca un muro para acotarlo entero."
@@ -426,7 +433,17 @@ class BimEditorViewModel(
                 return
             }
             val room = if (wallAt(point, 0.0) == null) roomAt(point) else null
-            if (room != null) selectSpace(room.id) else selectWallAt(point, hitToleranceMm)
+            // Fuera de recintos y muros se puede tocar el forjado.
+            val slab = if (room == null && wallAt(point, hitToleranceMm) == null) slabAt(point) else null
+            when {
+                room != null -> selectSpace(room.id)
+                slab != null -> selectSlab(slab.id)
+                else -> selectWallAt(point, hitToleranceMm)
+            }
+            return
+        }
+        if (state.activeTool == BimEditorTool.SLAB) {
+            placeSlab(point)
             return
         }
         if (state.activeTool == BimEditorTool.ROOM) {
@@ -640,7 +657,7 @@ class BimEditorViewModel(
     fun selectText(id: BimDraftingId?) {
         state = state.copy(
             selectedTextId = id, textPoint = null, movingText = false, selectedWallId = null,
-            selectedOpeningId = null, selectedSpaceId = null, selectedSeparatorId = null,
+            selectedOpeningId = null, selectedSpaceId = null, selectedSlabId = null, selectedSeparatorId = null,
             selectedDimensionId = null, propertiesOpen = false,
             message = if (id == null) "Sin selección." else "Texto seleccionado."
         )
@@ -707,7 +724,7 @@ class BimEditorViewModel(
     fun selectDimension(id: BimDraftingId?) {
         state = state.copy(
             selectedDimensionId = id, movingDimension = false, selectedWallId = null, selectedTextId = null,
-            selectedOpeningId = null, selectedSpaceId = null, selectedSeparatorId = null,
+            selectedOpeningId = null, selectedSpaceId = null, selectedSlabId = null, selectedSeparatorId = null,
             propertiesOpen = false, message = if (id == null) "Sin selección." else "Cota seleccionada."
         )
     }
@@ -1199,7 +1216,8 @@ class BimEditorViewModel(
                 },
                 BimPrintView.encode(state.printViews),
                 state.printViewIndex,
-                state.titleBlock.encode()
+                state.titleBlock.encode(),
+                state.slabThicknessMm
             ),
             state.document.id.value
         )
@@ -1407,7 +1425,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
+            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null,
             editingStyleId = null,
             message = if (id == null) "Sin selección." else "Hueco seleccionado."
         )
@@ -1450,7 +1468,7 @@ class BimEditorViewModel(
             selectedOpeningId = null,
             selectedDimensionId = null,
             selectedTextId = null,
-            selectedSpaceId = null,
+            selectedSpaceId = null, selectedSlabId = null,
             selectedSeparatorId = null,
             propertiesOpen = id != null,
             editingTypeId = null,
@@ -1685,6 +1703,58 @@ class BimEditorViewModel(
         }
     }
 
+    private fun slabShells(): List<List<BimPoint2>> {
+        val current = state.projection?.takeIf { state.projectionRevision == state.document.revision }
+            ?: (BimPlanProjector.project(state.document, state.activeLevelId) as? BimProjectionOutcome.Success)
+                ?.projection
+        return current?.let { BimRoomGeometry.shells(it.wallRegions) }.orEmpty()
+    }
+
+    private fun slabAt(point: BimPoint2): BimSlab? {
+        if (state.document.slabs().isEmpty()) return null
+        val ring = BimRoomGeometry.shellAt(slabShells(), point) ?: return null
+        return BimSlabCommands.slabIn(state.document, state.activeLevelId, ring)
+    }
+
+    private fun placeSlab(point: BimPoint2) {
+        try {
+            val slab = BimSlabCommands.create(
+                state.document, state.activeLevelId, slabShells(), point, state.slabThicknessMm
+            )
+            runWallCommand(BimCommand.PutSlab(slab), "«" + slab.name + "» creado. Míralo en 3D.")
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo crear el forjado.")
+        }
+    }
+
+    /** Selecciona un forjado y muestra sus propiedades. */
+    fun selectSlab(id: BimSlabId?) {
+        selectWall(null)
+        state = state.copy(selectedSlabId = id, message = if (id == null) "Sin selección." else "Forjado seleccionado.")
+    }
+
+    /** Cambia espesor y cota; el espesor queda elegido para los siguientes. */
+    fun updateSelectedSlab(thicknessMm: Double?, topOffsetMm: Double?) {
+        val slab = state.selectedSlabId?.let(state.document::slab) ?: return
+        if (thicknessMm == null || !thicknessMm.isFinite() || thicknessMm < 1.0 ||
+            topOffsetMm == null || !topOffsetMm.isFinite()
+        ) {
+            state = state.copy(message = "Indica un espesor y una cota válidos en milímetros.")
+            return
+        }
+        state = state.copy(slabThicknessMm = thicknessMm)
+        savePreferences()
+        runWallCommand(
+            BimCommand.PutSlab(slab.copy(thicknessMm = thicknessMm, topOffsetMm = topOffsetMm)),
+            "Forjado actualizado."
+        )
+    }
+
+    fun deleteSelectedSlab() {
+        val id = state.selectedSlabId ?: return
+        runWallCommand(BimCommand.RemoveSlab(id), "Forjado borrado. Pulsa Deshacer para recuperarlo.")
+    }
+
     fun setRoomName(name: String) {
         state = state.copy(roomName = name, dividingRooms = false, separatorStart = null)
     }
@@ -1730,7 +1800,7 @@ class BimEditorViewModel(
 
     fun selectSeparator(id: BimDraftingId?) {
         state = state.copy(
-            selectedSeparatorId = id, selectedSpaceId = null, selectedOpeningId = null, selectedWallId = null,
+            selectedSeparatorId = id, selectedSpaceId = null, selectedSlabId = null, selectedOpeningId = null, selectedWallId = null,
             propertiesOpen = false, editingTypeId = null, editingStyleId = null,
             message = if (id == null) "Sin selección." else "Línea divisoria seleccionada."
         )
@@ -1744,7 +1814,7 @@ class BimEditorViewModel(
 
     fun selectSpace(id: BimSpaceId?) {
         state = state.copy(
-            selectedSpaceId = id, selectedSeparatorId = null, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
+            selectedSpaceId = id, selectedSlabId = null, selectedSeparatorId = null, selectedOpeningId = null, selectedWallId = null, propertiesOpen = false,
             editingTypeId = null, editingStyleId = null,
             message = if (id == null) "Sin selección." else "Recinto seleccionado."
         )
@@ -1828,6 +1898,7 @@ class BimEditorViewModel(
             selectedWallId = selectedWallId?.takeIf { document.wall(it) != null },
             selectedOpeningId = state.selectedOpeningId?.takeIf { document.opening(it) != null },
             openingPreview = null,
+            selectedSlabId = state.selectedSlabId?.takeIf { document.slab(it) != null },
             pendingWallStart = null,
             pendingStart = null,
             pendingConnection = null,

@@ -64,6 +64,7 @@ object BimCommandDerivationPolicy {
         is BimCommand.PutWall, is BimCommand.RemoveWall,
         is BimCommand.PutOpening, is BimCommand.RemoveOpening,
         is BimCommand.PutSpace, is BimCommand.RemoveSpace,
+        is BimCommand.PutSlab, is BimCommand.RemoveSlab,
         is BimCommand.PutDocumentation, is BimCommand.RemoveDocumentation,
         is BimCommand.PutDrafting, is BimCommand.RemoveDrafting,
         is BimCommand.PutParameterProvenance, is BimCommand.RemoveParameterProvenance,

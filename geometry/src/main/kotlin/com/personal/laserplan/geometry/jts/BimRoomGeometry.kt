@@ -10,6 +10,7 @@ import org.locationtech.jts.geom.Polygon
 import org.locationtech.jts.operation.buffer.BufferOp
 import org.locationtech.jts.operation.buffer.BufferParameters
 import org.locationtech.jts.operation.union.UnaryUnionOp
+import org.locationtech.jts.triangulate.polygon.PolygonTriangulator
 
 /** Zona cerrada por caras de muro. Es derivada: no se guarda. */
 data class BimRoomFace(
@@ -79,6 +80,48 @@ object BimRoomGeometry {
             emptyList()
         )
     }
+
+    /**
+     * Contorno exterior de cada conjunto de muros que cierra alguna zona, en
+     * sentido antihorario. Es el borde de un forjado.
+     */
+    fun shells(regions: List<BimPlanRegion>): List<List<BimPoint2>> {
+        if (regions.isEmpty()) return emptyList()
+        val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
+        // El mismo sellado de grietas que al detectar recintos.
+        val union = BufferOp.bufferOp(
+            UnaryUnionOp.union(regions.map { polygon(it.outerRing, it.holes) }), SEAM_MM, parameters
+        )
+        val shells = (0 until union.numGeometries).mapNotNull { union.getGeometryN(it) as? Polygon }
+            .filter { it.numInteriorRing > 0 }
+            .map { factory.createPolygon(it.exteriorRing.coordinates) }
+        return shells.filter { shell -> shells.none { it !== shell && it.contains(shell) } }
+            .map { shell ->
+                val points = ring(shell.exteriorRing.coordinates)
+                if (signedArea(points) < 0.0) points.reversed() else points
+            }
+    }
+
+    /** Contorno de [shells] que contiene [point], o nulo. */
+    fun shellAt(shells: List<List<BimPoint2>>, point: BimPoint2): List<BimPoint2>? {
+        val target = factory.createPoint(Coordinate(point.xMm, point.yMm))
+        return shells.firstOrNull { polygon(it, emptyList()).contains(target) }
+    }
+
+    /** Triángulos en sentido antihorario de un contorno simple, aunque sea cóncavo. */
+    fun triangles(ring: List<BimPoint2>): List<List<BimPoint2>> {
+        val result = PolygonTriangulator.triangulate(polygon(ring, emptyList()))
+        return (0 until result.numGeometries).map { index ->
+            val points = ring((result.getGeometryN(index) as Polygon).exteriorRing.coordinates)
+            if (signedArea(points) < 0.0) points.reversed() else points
+        }
+    }
+
+    fun signedArea(ring: List<BimPoint2>): Double = ring.indices.sumOf {
+        val a = ring[it]
+        val b = ring[(it + 1) % ring.size]
+        a.xMm * b.yMm - b.xMm * a.yMm
+    } / 2.0
 
     /**
      * Superficie construida: la encerrada por la cara exterior de cada conjunto

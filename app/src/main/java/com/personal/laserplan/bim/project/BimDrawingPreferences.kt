@@ -37,7 +37,9 @@ data class BimDrawingSettings(
     val printViews: String? = null,
     val printView: Int? = null,
     /** Cajetín y norte del proyecto. */
-    val titleBlock: String? = null
+    val titleBlock: String? = null,
+    /** Espesor elegido para los forjados nuevos. */
+    val slabThicknessMm: Double? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -71,7 +73,8 @@ class BimDrawingPreferences(private val file: Path) {
             cota = values.getProperty("cota"),
             printViews = projectId?.let { values.getProperty("views.$it") },
             printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull(),
-            titleBlock = projectId?.let { values.getProperty("block.$it") }
+            titleBlock = projectId?.let { values.getProperty("block.$it") },
+            slabThicknessMm = values.getProperty("slab")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 1.0 }
         )
     }
 
@@ -94,6 +97,7 @@ class BimDrawingPreferences(private val file: Path) {
         settings.cornerSnap?.let { values.setProperty("corner", it.toString()) }
         settings.dimensionReference?.let { values.setProperty("dimensionReference", it) }
         settings.cota?.let { values.setProperty("cota", it) }
+        settings.slabThicknessMm?.let { values.setProperty("slab", it.toString()) }
         if (projectId != null) {
             val key = "wallType.$projectId"
             settings.wallTypeId?.let { values.setProperty(key, it) } ?: values.remove(key)

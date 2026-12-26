@@ -1,13 +1,14 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimPlanUnion
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import kotlin.math.abs
 
 /** Punto del espacio en milímetros: x e y son la planta, z la altura. */
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -141,6 +142,32 @@ object BimSceneBuilder {
                     if (top > floor) triangles += prism(piece, floor, top)
                 }
                 meshes += BimMesh(wall.id.value, BimMeshKind.WALL, triangles)
+            }
+            val shells = BimRoomGeometry.shells(
+                profiles.map { BimPlanRegion(outlines.getValue(it.wallId), emptyList(), listOf(it.wallId), 0.0) }
+            )
+            for (slab in document.slabs().filter { it.levelId == level.id }) {
+                // Sin muros que lo cierren se conserva en el modelo, pero no se dibuja.
+                val ring = BimRoomGeometry.shellAt(shells, slab.location) ?: continue
+                val top = level.elevationMm + slab.topOffsetMm
+                val bottom = top - slab.thicknessMm
+                val triangles = ArrayList<BimPoint3>()
+                BimRoomGeometry.triangles(ring).forEach { (a, b, c) ->
+                    listOf(a, b, c).forEach { triangles += BimPoint3(it.xMm, it.yMm, top) }
+                    listOf(a, c, b).forEach { triangles += BimPoint3(it.xMm, it.yMm, bottom) }
+                }
+                for (i in ring.indices) {
+                    val a = ring[i]
+                    val b = ring[(i + 1) % ring.size]
+                    val low = BimPoint3(a.xMm, a.yMm, bottom)
+                    val next = BimPoint3(b.xMm, b.yMm, bottom)
+                    val high = BimPoint3(a.xMm, a.yMm, top)
+                    val opposite = BimPoint3(b.xMm, b.yMm, top)
+                    triangles += listOf(low, next, opposite, low, opposite, high)
+                    edges += listOf(high, opposite, low, next)
+                    if (isCorner(ring[(i + ring.size - 1) % ring.size], a, b)) edges += listOf(low, high)
+                }
+                meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
             }
             // Aristas del conjunto de muros de igual altura, sin líneas en las uniones.
             for ((band, regions) in bands) {
