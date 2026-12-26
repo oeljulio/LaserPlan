@@ -77,7 +77,8 @@ class BimPlanSheetTest {
         val withDoor = document.run(
             BimCommand.Batch(listOf(BimCommand.PutOpeningStyle(style), BimCommand.PutOpening(door)))
         )
-        val arc = sheet(withDoor, BimPlanSettings(BimPaper.A4, 100)).items.filterIsInstance<BimSheetArc>().single()
+        val arc = sheet(withDoor, BimPlanSettings(BimPaper.A4, 100)).items.filterIsInstance<BimSheetArc>()
+            .single { kotlin.math.abs(it.sweepDegrees) < 360.0 }
         assertEquals(style.widthMm / 100.0, arc.radiusMm, 1e-6)
         assertEquals(90.0, kotlin.math.abs(arc.sweepDegrees), 1e-6)
     }

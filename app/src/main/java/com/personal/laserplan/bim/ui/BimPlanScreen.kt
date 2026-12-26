@@ -156,6 +156,12 @@ internal fun BimPlanScreen(
                 onClick = { changeSettings(settings.copy(hatched = !settings.hatched)) },
                 label = { Text("Trama") }
             )
+        }
+        // En fila propia para que no queden fuera de la pantalla.
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
             FilterChip(
                 selected = settings.tags,
                 onClick = { changeSettings(settings.copy(tags = !settings.tags)) },
