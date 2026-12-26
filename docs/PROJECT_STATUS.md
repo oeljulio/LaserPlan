@@ -2,8 +2,12 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Editar longitudes sin deformar (rama `bim/editar-sin-deformar`, sin unir).**
+  Al cambiar la longitud, los muros transversales del extremo se desplazan en
+  paralelo y los longitudinales se estiran, sin cambiar ángulos; se elige qué
+  extremo se mueve. Pendiente: prueba física.
 - **Etapa 3, APK 3: plano de corte, propiedades y avisos (rama
-  `bim/etapa-3-propiedades`, sin unir).** Plano de corte de planta editable por
+  `bim/etapa-3-propiedades`, integrado en `main`).** Plano de corte de planta editable por
   proyecto (1200 mm): cortado, discontinuo si queda encima, sin abrir si queda
   debajo. U de ventanas (Catálogo CTE y DA DB-HE/1) o declarada, RA y EI,
   marcas de accesibilidad y evacuación y avisos. Formato v9. **Aceptado por el usuario en

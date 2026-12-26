@@ -950,14 +950,15 @@ class BimEditorViewModel(
         thicknessMm: Double,
         heightMm: Double,
         thicknessSourceDecimal: String?,
-        heightSourceDecimal: String?
+        heightSourceDecimal: String?,
+        moveStart: Boolean? = null
     ) {
         val selected = state.selectedWallId ?: return
         if (state.storageError != null || state.migrationRequired) return
         try {
             val commands = mutableListOf<BimCommand>(
                 BimWallEditorCommands.updateProperties(
-                    state.document, selected, lengthMm, thicknessMm, heightMm
+                    state.document, selected, lengthMm, thicknessMm, heightMm, moveStart
                 )
             )
             BimWallRuns.of(state.document, selected).wallIds.forEach { segment ->
