@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimCutRelation
+import com.personal.laserplan.geometry.bim.BimCutPlane
+import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
@@ -104,9 +107,14 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
     val primaryColor = MaterialTheme.colorScheme.primary
     val hostColor = MaterialTheme.colorScheme.tertiary
     // Representación derivada; si fallara, el muro se sigue viendo macizo.
-    val layerBands = remember(state.document, state.projection) {
+    /** Una región se dibuja cortada si alguno de sus muros cruza el plano. */
+    fun isCut(region: BimPlanRegion) = region.contributingWallIds.any { id ->
+        state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) == BimCutRelation.CUT } == true
+    }
+    var cutDialog by remember { mutableStateOf(false) }
+    val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
         state.projection?.let {
-            runCatching { BimLayerGeometry.bands(state.document, it.wallRegions) }.getOrNull()
+            runCatching { BimLayerGeometry.bands(state.document, it.wallRegions.filter(::isCut)) }.getOrNull()
         }.orEmpty()
     }
 
@@ -154,6 +162,10 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                         }
                     )
                     DropdownMenuItem(
+                        text = { Text("Plano de corte: " + state.cutHeightMm.toInt() + " mm") },
+                        onClick = { menuOpen = false; cutDialog = true }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Guardar") },
                         enabled = state.storageError == null && !state.migrationRequired,
                         onClick = { menuOpen = false; viewModel.saveNow() }
@@ -179,6 +191,29 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                     }
                 }
             }
+
+        if (cutDialog) {
+            var text by remember { mutableStateOf(state.cutHeightMm.toInt().toString()) }
+            AlertDialog(
+                onDismissRequest = { cutDialog = false },
+                title = { Text("Plano de corte de la planta") },
+                text = {
+                    OutlinedTextField(
+                        value = text, onValueChange = { text = it },
+                        label = { Text("Altura sobre el suelo (mm)") }, singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.testTag("cut-height")
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.setCutHeight(text.trim().replace(',', '.').toDoubleOrNull() ?: 0.0)
+                        cutDialog = false
+                    }) { Text("Aplicar") }
+                },
+                dismissButton = { TextButton(onClick = { cutDialog = false }) { Text("Cancelar") } }
+            )
+        }
 
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
@@ -280,7 +315,18 @@ fun BimEditorScreen(viewModel: BimEditorViewModel, projectBar: @Composable () ->
                             region.holes.forEach { addModelRing(this, camera, it, width, height) }
                         }
                     }
-                    drawPath(union(regions), Color(0xFFB8C6D9))
+                    val (cut, uncut) = regions.partition(::isCut)
+                    // Sin cortar: solo contorno, visto desde arriba o en discontinuo si queda encima.
+                    uncut.forEach { region ->
+                        val above = region.contributingWallIds.all { id ->
+                            state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) } ==
+                                BimCutRelation.ABOVE
+                        }
+                        val dashes = if (above) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null
+                        drawPath(union(listOf(region)), Color(0xFF667085), style = Stroke(2f, pathEffect = dashes))
+                    }
+                    if (uncut.isNotEmpty()) drawPath(union(uncut), surfaceColor)
+                    drawPath(union(cut), Color(0xFFB8C6D9))
                     layerBands.forEach { band ->
                         val path = Path().apply {
                             fillType = PathFillType.EvenOdd

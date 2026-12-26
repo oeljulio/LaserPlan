@@ -2,6 +2,12 @@
 
 ## Estado vigente — 2026-12-25
 
+- **Etapa 3, APK 3: plano de corte, propiedades y avisos (rama
+  `bim/etapa-3-propiedades`, sin unir).** Plano de corte de planta editable por
+  proyecto (1200 mm): cortado, discontinuo si queda encima, sin abrir si queda
+  debajo. U de ventanas (Catálogo CTE y DA DB-HE/1) o declarada, RA y EI,
+  marcas de accesibilidad y evacuación y avisos. Formato v9. Pendiente: prueba
+  física.
 - **Etapa 3, APK 2: tipos de puerta y ventana (rama `bim/etapa-3-tipos-huecos`,
   2026-12-26).** El usuario observó que el APK 1 dibujaba símbolos y no el modelo;
   la vista de modelo pasa a mostrar el corte de la carpintería cerrada (marco,

@@ -195,3 +195,10 @@ P1 queda cerrado. No incluye el kernel geométrico BIM-3 P2, tipos constructivos
   conserva el principal v2 en `model.bim.v2`.
 - Unir tramos existentes es un comando del usuario, con deshacer; nunca ocurre
   al abrir.
+
+## Formato v9: prestaciones de huecos (2026-12-26)
+
+Cada tipo de carpintería añade `frameMaterial`, `glazing`, `declaredUValue`,
+`acousticRaDba` y `fireResistance` (nulos si no se declaran), y cada hueco
+`accessible` y `evacuation`. Solo se escribe v9 si alguno se usa; v8 y anteriores
+se leen sin cambios. El plano de corte es una preferencia de vista, no del modelo.
