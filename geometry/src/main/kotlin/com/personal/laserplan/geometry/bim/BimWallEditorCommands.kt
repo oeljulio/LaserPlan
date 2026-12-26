@@ -62,15 +62,16 @@ object BimWallEditorCommands {
 
     /**
      * Construye un comando para editar longitud, espesor y altura del muro entero
-     * ([BimWallRuns]). La longitud mueve un extremo libre del muro entero sin
-     * pasar de su último encuentro; si ambos están compartidos, se rechaza.
+     * ([BimWallRuns]). La longitud mueve el extremo indicado por [moveStart] (o
+     * el que elija [BimWallStretch]) sin deformar los muros unidos.
      */
     fun updateProperties(
         document: BimDocument,
         wallId: BimWallId,
         lengthMm: Double,
         thicknessMm: Double,
-        heightMm: Double
+        heightMm: Double,
+        moveStart: Boolean? = null
     ): BimCommand {
         val run = BimWallRuns.of(document, wallId)
         if (!lengthMm.isFinite() || lengthMm < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
@@ -85,39 +86,13 @@ object BimWallEditorCommands {
         val walls = run.wallIds.map { document.wall(it)!! }
         val commands = ArrayList<BimCommand>()
         if (lengthMm != run.lengthMm) {
-            fun isShared(nodeId: BimNodeId): Boolean =
-                document.walls().any {
-                    it.id !in run.wallIds && (it.startNodeId == nodeId || it.endNodeId == nodeId)
-                } || document.spaces().any { nodeId in it.boundaryNodeIds }
-
-            /** Mueve el nodo terminal [nodeId] a lo largo de su tramo. */
-            fun move(wall: BimWall, nodeId: BimNodeId) {
-                val node = document.node(nodeId) ?: throw BimModelException("Falta un nodo del muro.")
-                val anchor = document.node(if (wall.startNodeId == nodeId) wall.endNodeId else wall.startNodeId)
-                    ?: throw BimModelException("Falta un nodo del muro.")
-                val segment = anchor.position.distanceTo(node.position)
-                val length = if (walls.size == 1) lengthMm else segment + (lengthMm - run.lengthMm)
-                if (length < BimDomainLimits.MIN_LINEAR_FEATURE_MM) {
-                    throw BimModelException("La longitud no puede pasar del último encuentro del muro.")
-                }
-                val ux = (node.position.xMm - anchor.position.xMm) / segment
-                val uy = (node.position.yMm - anchor.position.yMm) / segment
-                commands += BimCommand.PutNode(
-                    node.copy(
-                        position = BimPoint2(
-                            anchor.position.xMm + ux * length, anchor.position.yMm + uy * length
-                        )
-                    )
-                )
-                if (nodeId == wall.startNodeId) commands += shifted(document, wall.id, length - segment)
-            }
-            when {
-                !isShared(run.endNodeId) -> move(walls.last(), run.endNodeId)
-                !isShared(run.startNodeId) -> move(walls.first(), run.startNodeId)
-                else -> throw BimModelException(
-                    "No se puede cambiar la longitud: ambos extremos están compartidos. " +
-                        "La topología requiere una operación BIM específica."
-                )
+            val preferred = moveStart ?: BimWallStretch.movesStartByDefault(document, wallId)
+            commands += try {
+                BimWallStretch.commands(document, wallId, lengthMm, preferred)
+            } catch (error: BimModelException) {
+                // Sin elección expresa se prueba también el otro extremo.
+                if (moveStart != null) throw error
+                BimWallStretch.commands(document, wallId, lengthMm, !preferred)
             }
         }
         walls.forEach {

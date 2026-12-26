@@ -96,7 +96,7 @@ class BimWallEditorCommandsTest {
     }
 
     @Test
-    fun lengthEditRejectsWhenBothEndpointsAreShared() {
+    fun lengthEditStretchesWithoutDeformingWhenBothEndpointsAreShared() {
         val document = BimDocument.empty()
         val level = document.levels().single()
         val a = BimNode(BimNodeId.generate(), level.id, BimPoint2(0.0, 0.0))
@@ -113,8 +113,42 @@ class BimWallEditorCommandsTest {
             )
         )
         val connected = BimCommandProcessor.execute(document, setup).document
+        val updated = BimCommandProcessor.execute(
+            connected, BimWallEditorCommands.updateProperties(connected, firstWallId, 1500.0, 150.0, 2500.0)
+        ).document
+        // El muro perpendicular del extremo se desplaza entero.
+        assertEquals(BimPoint2(1500.0, 0.0), updated.node(b.id)?.position)
+        assertEquals(BimPoint2(1500.0, 1000.0), updated.node(c.id)?.position)
+        assertEquals(BimPoint2(0.0, 0.0), updated.node(a.id)?.position)
+    }
+
+    @Test
+    fun aRectangleStaysRectangularAndATriangleIsRejected() {
+        fun room(vararg points: BimPoint2): Triple<BimDocument, List<BimNode>, List<BimWallId>> {
+            val document = BimDocument.empty()
+            val level = document.levels().single()
+            val nodes = points.map { BimNode(BimNodeId.generate(), level.id, it) }
+            val ids = nodes.map { BimWallId.generate() }
+            val commands = nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+                BimCommand.PutWall(
+                    BimWall(ids[it], nodes[it].id, nodes[(it + 1) % nodes.size].id, level.id, 0.0, 150.0, 2500.0)
+                )
+            }
+            return Triple(BimCommandProcessor.execute(document, BimCommand.Batch(commands)).document, nodes, ids)
+        }
+        val (rectangle, nodes, walls) = room(
+            BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0), BimPoint2(3000.0, 2000.0), BimPoint2(0.0, 2000.0)
+        )
+        val wider = BimCommandProcessor.execute(
+            rectangle, BimWallEditorCommands.updateProperties(rectangle, walls[0], 4000.0, 150.0, 2500.0)
+        ).document
+        assertEquals(
+            listOf(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 2000.0), BimPoint2(0.0, 2000.0)),
+            nodes.map { wider.node(it.id)!!.position }
+        )
+        val (triangle, _, sides) = room(BimPoint2(0.0, 0.0), BimPoint2(2000.0, 0.0), BimPoint2(1000.0, 1700.0))
         assertFailsWith<BimModelException> {
-            BimWallEditorCommands.updateProperties(connected, firstWallId, 1500.0, 150.0, 2500.0)
+            BimWallEditorCommands.updateProperties(triangle, sides[0], 2500.0, 150.0, 2500.0)
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimWallStretch
 import com.personal.laserplan.geometry.bim.BimCutRelation
 import com.personal.laserplan.geometry.bim.BimCutPlane
 import androidx.compose.material3.AlertDialog
@@ -815,6 +816,28 @@ private fun WallPropertiesPanel(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }
+            // Extremo que se desplaza al cambiar la longitud, nombrado como se ve en pantalla.
+            var moveStart by remember(wall.id) { mutableStateOf<Boolean?>(null) }
+            runCatching {
+                val run = BimWallRuns.of(state.document, wall.id)
+                val from = state.document.node(run.startNodeId)!!.position
+                val to = state.document.node(run.endNodeId)!!.position
+                val names = if (kotlin.math.abs(to.xMm - from.xMm) >= kotlin.math.abs(to.yMm - from.yMm)) {
+                    if (to.xMm > from.xMm) "Izquierdo" to "Derecho" else "Derecho" to "Izquierdo"
+                } else {
+                    if (to.yMm > from.yMm) "Inferior" to "Superior" else "Superior" to "Inferior"
+                }
+                names to (moveStart ?: BimWallStretch.movesStartByDefault(state.document, wall.id))
+            }.getOrNull()?.let { (names, start) ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Se mueve:", style = MaterialTheme.typography.labelMedium)
+                    FilterChip(selected = start, onClick = { moveStart = true }, label = { Text(names.first) })
+                    FilterChip(selected = !start, onClick = { moveStart = false }, label = { Text(names.second) })
+                }
+            }
             Button(
                 onClick = {
                     // Sin editar el texto se conserva la longitud exacta, sin moverla por redondeo.
@@ -830,7 +853,8 @@ private fun WallPropertiesPanel(
                         viewModel.updateSelectedWall(
                             lengthValue, thicknessValue, heightValue,
                             thicknessText.takeIf { it != initialThicknessText },
-                            heightText.takeIf { it != initialHeightText }
+                            heightText.takeIf { it != initialHeightText },
+                            moveStart
                         )
                     } else {
                         viewModel.showMessage("Introduce valores numéricos válidos en milímetros.")
