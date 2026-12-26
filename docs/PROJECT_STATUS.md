@@ -8,7 +8,8 @@
   gráfica; A4-A1, 1:20-1:200; PDF vectorial e impresión sin dependencias nuevas.
   Ajustes por proyecto, sin cambio de formato. CI SUCCESS sobre
   `93e7dcf666297be69d4cb8261c15c23193c219e0` (ejecución #405 `51921064617`,
-  artefacto `LaserPlan-debug` ID `17901518755`). **Pendiente: prueba física.**
+  artefacto `LaserPlan-debug` ID `17901518755`). **Aceptado por el usuario en
+  dispositivo**; pide cotas editables y selección de lo que se imprime.
 - **Etapa 4, entrega 3: líneas divisorias y superficie construida (integrado en
   `main`).** Formato v11. Avisos de
   habitabilidad de Canarias pendientes de obtener el texto oficial de la Tabla 1
