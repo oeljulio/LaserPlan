@@ -35,7 +35,9 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimLayerFunction
+import com.personal.laserplan.geometry.bim.BimMaterial
 import com.personal.laserplan.geometry.bim.BimMaterialId
+import com.personal.laserplan.geometry.bim.BimSlabCatalog
 import com.personal.laserplan.geometry.bim.BimWallCatalog
 import com.personal.laserplan.geometry.bim.BimWallLayer
 import com.personal.laserplan.geometry.bim.BimWallPhysics
@@ -52,7 +54,7 @@ private fun BimWallFunction.label(): String = when (this) {
     BimWallFunction.RETAINING -> "Contención"
 }
 
-private fun millimeters(value: Double): String = value.toString().removeSuffix(".0")
+internal fun millimeters(value: Double): String = value.toString().removeSuffix(".0")
 
 /** Lista de tipos del plano, con el genérico y la creación de uno nuevo. */
 @Composable
@@ -98,9 +100,9 @@ internal fun BimWallTypeSelector(
     }
 }
 
-private data class LayerDraft(val materialId: BimMaterialId, val thickness: String, val function: BimLayerFunction)
+internal data class LayerDraft(val materialId: BimMaterialId, val thickness: String, val function: BimLayerFunction)
 
-private fun BimLayerFunction.label(): String = when (this) {
+internal fun BimLayerFunction.label(): String = when (this) {
     BimLayerFunction.STRUCTURE -> "Estructura"
     BimLayerFunction.INSULATION -> "Aislamiento"
     BimLayerFunction.WATERPROOFING -> "Impermeable"
@@ -112,18 +114,19 @@ private fun BimLayerFunction.label(): String = when (this) {
 internal fun materialColor(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))
 
 @Composable
-private fun LayerRow(
+internal fun LayerRow(
     draft: LayerDraft,
     index: Int,
     document: BimDocument,
     onChange: (LayerDraft) -> Unit,
     onUp: () -> Unit,
     onRemove: () -> Unit,
-    onData: () -> Unit
+    onData: () -> Unit,
+    catalog: List<BimMaterial> = BimWallCatalog.materials
 ) {
     var materialsOpen by remember { mutableStateOf(false) }
     var functionsOpen by remember { mutableStateOf(false) }
-    fun material(id: BimMaterialId) = document.material(id) ?: BimWallCatalog.material(id)
+    fun material(id: BimMaterialId) = document.material(id) ?: BimSlabCatalog.material(id)
     val current = material(draft.materialId)
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -134,7 +137,7 @@ private fun LayerRow(
             Box(Modifier.weight(1f)) {
                 TextButton(onClick = { materialsOpen = true }) { Text((current?.name ?: "Material") + "  ▾") }
                 DropdownMenu(expanded = materialsOpen, onDismissRequest = { materialsOpen = false }) {
-                    (document.materials() + BimWallCatalog.materials.filter { document.material(it.id) == null })
+                    (document.materials() + catalog.filter { document.material(it.id) == null })
                         .forEach { item ->
                         DropdownMenuItem(
                             text = { Text(item.name) },

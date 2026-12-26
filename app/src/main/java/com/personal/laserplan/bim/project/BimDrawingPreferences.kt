@@ -39,7 +39,9 @@ data class BimDrawingSettings(
     /** Cajetín y norte del proyecto. */
     val titleBlock: String? = null,
     /** Espesor elegido para los forjados nuevos. */
-    val slabThicknessMm: Double? = null
+    val slabThicknessMm: Double? = null,
+    /** Tipo de forjado elegido en el proyecto. */
+    val slabTypeId: String? = null
 )
 
 /** Archivo de preferencias, común a todos los proyectos. */
@@ -74,6 +76,7 @@ class BimDrawingPreferences(private val file: Path) {
             printViews = projectId?.let { values.getProperty("views.$it") },
             printView = projectId?.let { values.getProperty("view.$it") }?.toIntOrNull(),
             titleBlock = projectId?.let { values.getProperty("block.$it") },
+            slabTypeId = projectId?.let { values.getProperty("slabType.$it") },
             slabThicknessMm = values.getProperty("slab")?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 1.0 }
         )
     }
@@ -110,6 +113,8 @@ class BimDrawingPreferences(private val file: Path) {
             settings.printViews?.let { values.setProperty("views.$projectId", it) }
             settings.printView?.let { values.setProperty("view.$projectId", it.toString()) }
             settings.titleBlock?.let { values.setProperty("block.$projectId", it) }
+            settings.slabTypeId?.let { values.setProperty("slabType.$projectId", it) }
+                ?: values.remove("slabType.$projectId")
         }
         try {
             Files.newOutputStream(file).use { values.store(it, null) }
