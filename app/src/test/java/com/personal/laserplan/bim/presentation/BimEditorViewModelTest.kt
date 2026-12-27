@@ -57,8 +57,10 @@ class BimEditorViewModelTest {
         viewModel.onCanvasTap(BimPoint2(1000.0, 1000.0))
         val placed = viewModel.state.document.elements().single()
 
-        assertTrue(viewModel.grabAt(BimPoint2(1100.0, 1000.0), 100.0))
-        viewModel.dragBy(500.0, 700.0, BimPoint2(1600.0, 1700.0), 100.0)
+        // El dedo cae en el medio de la escalera, sea cual sea su orientación.
+        val middle = com.personal.laserplan.geometry.bim.BimElementPlacement.centre(placed)
+        assertTrue(viewModel.grabAt(middle, 100.0))
+        viewModel.dragBy(500.0, 700.0, BimPoint2(middle.xMm + 500.0, middle.yMm + 700.0), 100.0)
         // Mientras se arrastra no se guarda nada.
         assertEquals(placed, viewModel.state.document.elements().single())
         viewModel.dropDrag()

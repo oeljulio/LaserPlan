@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BimElementPlacementTest {
-    private val level = BimLevelId("planta-0")
+    private val level = BimDocument.empty().levels().single().id
 
     /** Dos muros de 200 mm en ángulo recto, sobre los ejes X e Y. */
     private fun corner(): BimDocument {
