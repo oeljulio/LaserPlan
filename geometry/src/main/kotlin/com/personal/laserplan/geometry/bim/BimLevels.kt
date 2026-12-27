@@ -15,7 +15,52 @@ object BimLevelCommands {
                 (above != null && elevationMm > above - MIN_STOREY_MM)
             ) throw BimModelException("La cota debe quedar a 100 mm o más de las plantas vecinas.")
         }
-        return BimCommand.PutLevel(level.copy(name = name.trim(), elevationMm = elevationMm))
+        val moved = BimCommand.PutLevel(level.copy(name = name.trim(), elevationMm = elevationMm))
+        val follow = if (elevationMm == level.elevationMm) emptyList() else follow(document, id, elevationMm)
+        return if (follow.isEmpty()) moved else BimCommand.Batch(listOf(moved) + follow)
+    }
+
+    /** Muros y pilares unidos a [id], o con base en él, con la altura que les corresponde. */
+    private fun follow(document: BimDocument, id: BimLevelId, elevationMm: Double): List<BimCommand> {
+        fun elevation(level: BimLevelId) = if (level == id) elevationMm else document.level(level)!!.elevationMm
+        fun height(top: BimTopLink, base: Double): Double {
+            val value = elevation(top.levelId) + top.offsetMm - base
+            if (value < MIN_STOREY_MM) {
+                throw BimModelException("Un muro o pilar unido a ese nivel se quedaría sin altura.")
+            }
+            return value
+        }
+        val walls = document.walls().mapNotNull { wall ->
+            val top = wall.topLink?.takeIf { it.levelId == id || wall.levelId == id } ?: return@mapNotNull null
+            BimCommand.PutWall(wall.copy(heightMm = height(top, elevation(wall.levelId) + wall.baseOffsetMm)))
+        }
+        val columns = document.elements().filterIsInstance<BimColumn>().mapNotNull { column ->
+            val top = column.topLink?.takeIf { it.levelId == id || column.levelId == id }
+                ?: return@mapNotNull null
+            BimCommand.PutElement(column.copy(heightMm = height(top, elevation(column.levelId))))
+        }
+        return walls + columns
+    }
+
+    /** El muro unido a [link], con la altura que resulta; nulo lo suelta del nivel. */
+    fun linked(document: BimDocument, wall: BimWall, link: BimTopLink?): BimWall {
+        if (link == null) return wall.copy(topLink = null)
+        val base = document.level(wall.levelId)!!.elevationMm + wall.baseOffsetMm
+        return wall.copy(topLink = link, fixedHeight = false, heightMm = linkedHeight(document, link, base))
+    }
+
+    /** El pilar unido a [link], con la altura que resulta; nulo lo suelta del nivel. */
+    fun linked(document: BimDocument, column: BimColumn, link: BimTopLink?): BimColumn {
+        if (link == null) return column.copy(topLink = null)
+        val base = document.level(column.levelId)!!.elevationMm
+        return column.copy(topLink = link, fixedHeight = false, heightMm = linkedHeight(document, link, base))
+    }
+
+    private fun linkedHeight(document: BimDocument, link: BimTopLink, baseMm: Double): Double {
+        val top = document.level(link.levelId) ?: throw BimModelException("El nivel de remate no existe.")
+        val height = top.elevationMm + link.offsetMm - baseMm
+        if (height < MIN_STOREY_MM) throw BimModelException("El remate debe quedar 100 mm o más sobre la base.")
+        return height
     }
 
     /** Elementos que desaparecen al borrar la planta, sin contar nodos ni anotaciones. */
@@ -48,6 +93,11 @@ object BimLevelCommands {
             .forEach { commands += BimCommand.RemoveDrafting(it.id) }
         walls.forEach { commands += BimCommand.RemoveWall(it.id) }
         document.nodes().filter { it.levelId == id }.forEach { commands += BimCommand.RemoveNode(it.id) }
+        // Lo que de otras plantas llegaba hasta aquí conserva su altura.
+        document.walls().filter { it.levelId != id && it.topLink?.levelId == id }
+            .forEach { commands += BimCommand.PutWall(it.copy(topLink = null, fixedHeight = true)) }
+        document.elements().filterIsInstance<BimColumn>().filter { it.levelId != id && it.topLink?.levelId == id }
+            .forEach { commands += BimCommand.PutElement(it.copy(topLink = null, fixedHeight = true)) }
         commands += BimCommand.RemoveLevel(id)
         return BimCommand.Batch(commands)
     }

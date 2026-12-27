@@ -107,6 +107,7 @@ import java.nio.file.Path
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
 import com.personal.laserplan.geometry.bim.BimLevelCommands
+import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
 enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF }
@@ -1586,7 +1587,7 @@ class BimEditorViewModel(
             if (typed && state.document.levels().size > 1) {
                 val preview = BimCommandProcessor.execute(state.document, BimCommand.Batch(commands)).document
                 BimWallRuns.of(preview, selected).wallIds.mapNotNull(preview::wall).forEach {
-                    commands += BimCommand.PutWall(it.copy(fixedHeight = true))
+                    commands += BimCommand.PutWall(it.copy(fixedHeight = true, topLink = null))
                 }
             }
             val result = session.dispatch(BimCommand.Batch(commands), state.document.revision)
@@ -1600,14 +1601,23 @@ class BimEditorViewModel(
         }
     }
 
-    /** Alterna entre llegar a la planta superior y conservar su altura. */
-    fun toggleWallHeightLink(id: BimWallId) {
-        val wall = state.document.wall(id) ?: return
+    /** Remate del muro entero: unido a un nivel, automático o con altura fija. */
+    fun setWallTop(id: BimWallId, link: BimTopLink?, fixed: Boolean) {
         val walls = BimWallRuns.of(state.document, id).wallIds.mapNotNull(state.document::wall)
-        runWallCommand(
-            BimCommand.Batch(walls.map { BimCommand.PutWall(it.copy(fixedHeight = !wall.fixedHeight)) }),
-            if (wall.fixedHeight) "El muro llega a la planta superior." else "El muro conserva su altura."
-        )
+        try {
+            runWallCommand(
+                BimCommand.Batch(walls.map {
+                    BimCommand.PutWall(BimLevelCommands.linked(state.document, it.copy(fixedHeight = fixed), link))
+                }),
+                when {
+                    link != null -> "Remate unido a " + state.document.level(link.levelId)?.name + "."
+                    fixed -> "El muro conserva su altura."
+                    else -> "El muro llega a la planta superior."
+                }
+            )
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo cambiar el remate.")
+        }
     }
 
     /** Convierte en un solo muro los tramos alineados del nivel activo, a petición del usuario. */
@@ -2150,10 +2160,10 @@ class BimEditorViewModel(
         if (state.document.level(level.id) != null) showLevel(level)
     }
 
-    /** Cambia nombre y cota de la planta activa. */
-    fun updateLevel(name: String, elevationMm: Double) {
+    /** Cambia nombre y cota de una planta; lo unido a ella se ajusta. */
+    fun updateLevel(name: String, elevationMm: Double, id: BimLevelId = state.activeLevelId) {
         try {
-            val command = BimLevelCommands.update(state.document, state.activeLevelId, name, elevationMm)
+            val command = BimLevelCommands.update(state.document, id, name, elevationMm)
             runWallCommand(command, "Planta guardada.")
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo cambiar la planta.")

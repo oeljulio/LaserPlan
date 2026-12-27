@@ -36,6 +36,8 @@ import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimSlabCatalog
 import com.personal.laserplan.geometry.bim.BimSlabHole
+import com.personal.laserplan.geometry.bim.BimLevelId
+import com.personal.laserplan.geometry.bim.BimTopLink
 import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimLevelCommands
@@ -93,6 +95,38 @@ private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimE
     } else {
         Numbers(stair, listOf(Field("Altura libre mm", stair.headroomMm)), viewModel) {
             stair.copy(headroomMm = it[0])
+        }
+    }
+}
+
+/** Remate de un muro o pilar: automático, altura fija o hasta un nivel con desfase. */
+@Composable
+internal fun BimTopChoice(
+    document: BimDocument, baseId: BimLevelId, link: BimTopLink?, fixed: Boolean,
+    choose: (BimTopLink?, Boolean) -> Unit
+) {
+    val base = document.level(baseId) ?: return
+    val above = document.levels().filter { it.elevationMm > base.elevationMm + 1.0 }.sortedBy { it.elevationMm }
+    val current = when {
+        link != null -> "Hasta " + document.level(link.levelId)?.name
+        fixed -> "Altura fija"
+        else -> "Remate automático"
+    }
+    Choice(current, listOf<Pair<String, () -> Unit>>(
+        "Remate automático" to { choose(null, false) }, "Altura fija" to { choose(null, true) }
+    ) + above.map { level ->
+        ("Hasta " + level.name) to { choose(BimTopLink(level.id, link?.offsetMm ?: 0.0), false) }
+    })
+    if (link != null) {
+        var text by remember(link) { mutableStateOf(millimeters(link.offsetMm)) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, label = { Text("Desfase mm") }, singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = {
+                text.trim().replace(',', '.').toDoubleOrNull()?.let { choose(link.copy(offsetMm = it), false) }
+            }) { Text("Aplicar") }
         }
     }
 }
@@ -155,12 +189,11 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     name(id) to { viewModel.updateElement(element.copy(materialId = id)) }
                 })
                 if (document.levels().size > 1) {
-                    Choice(if (element.fixedHeight) "Altura fija" else "Llega a la planta superior", listOf(
-                        "Llega a la planta superior" to {
-                            viewModel.updateElement(element.copy(fixedHeight = false))
-                        },
-                        "Altura fija" to { viewModel.updateElement(element.copy(fixedHeight = true)) }
-                    ))
+                    BimTopChoice(document, element.levelId, element.topLink, element.fixedHeight) { link, fixed ->
+                        runCatching { BimLevelCommands.linked(document, element.copy(fixedHeight = fixed), link) }
+                            .onSuccess(viewModel::updateElement)
+                            .onFailure { viewModel.showMessage(it.message ?: "No se pudo cambiar el remate.") }
+                    }
                 }
                 if (element.circular) {
                     Numbers(element, listOf(
@@ -168,7 +201,8 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     ), viewModel) {
                         element.copy(
                             widthMm = it[0], heightMm = it[1],
-                            fixedHeight = element.fixedHeight || it[1] != element.heightMm
+                            fixedHeight = element.fixedHeight || it[1] != element.heightMm,
+                            topLink = element.topLink.takeIf { _ -> it[1] == element.heightMm }
                         )
                     }
                 } else {
@@ -178,7 +212,8 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     ), viewModel) {
                         element.copy(
                             widthMm = it[0], depthMm = it[1], heightMm = it[2], rotationDeg = it[3],
-                            fixedHeight = element.fixedHeight || it[2] != element.heightMm
+                            fixedHeight = element.fixedHeight || it[2] != element.heightMm,
+                            topLink = element.topLink.takeIf { _ -> it[2] == element.heightMm }
                         )
                     }
                 }
@@ -238,7 +273,8 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
 /** Nombre, cota y borrado de la planta activa. */
 @Composable
 internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewModel, onClose: () -> Unit) {
-    val level = state.document.level(state.activeLevelId) ?: return
+    var editing by remember(state.activeLevelId) { mutableStateOf(state.activeLevelId) }
+    val level = state.document.level(editing) ?: return
     var name by remember(level.id) { mutableStateOf(level.name) }
     var elevation by remember(level.id) { mutableStateOf(level.elevationMm.toInt().toString()) }
     var deleting by remember(level.id) { mutableStateOf(false) }
@@ -255,11 +291,21 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                             "Puedes deshacerlo mientras no cierres la app."
                     )
                 } else {
+                    if (state.document.levels().size > 1) {
+                        state.document.levels().sortedByDescending { it.elevationMm }.forEach { other ->
+                            TextButton(onClick = { editing = other.id }) {
+                                Text(
+                                    (if (other.id == editing) "● " else "○ ") + other.name + " · " +
+                                        millimeters(other.elevationMm) + " mm"
+                                )
+                            }
+                        }
+                    }
                     OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true)
                     OutlinedTextField(
                         elevation, { elevation = it }, label = { Text("Cota (mm)") }, singleLine = true
                     )
-                    if (state.document.levels().size > 1) {
+                    if (state.document.levels().size > 1 && level.id == state.activeLevelId) {
                         TextButton(onClick = { deleting = true }) { Text("Borrar planta") }
                     }
                 }
@@ -272,7 +318,7 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                     if (deleting) viewModel.deleteLevel()
                     else viewModel.updateLevel(name, if (elevation == level.elevationMm.toInt().toString()) {
                         level.elevationMm
-                    } else value!!)
+                    } else value!!, level.id)
                     onClose()
                 }
             ) { Text(if (deleting) "Borrar" else "Guardar") }

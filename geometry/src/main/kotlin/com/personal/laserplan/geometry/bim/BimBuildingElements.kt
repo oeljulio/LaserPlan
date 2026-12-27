@@ -38,7 +38,9 @@ data class BimColumn(
     val heightMm: Double,
     val materialId: BimMaterialId,
     /** Si no, su remate sigue a la planta superior cuando hay una encima. */
-    val fixedHeight: Boolean = false
+    val fixedHeight: Boolean = false,
+    /** Nivel al que se une la cabeza del pilar; tiene prioridad sobre [fixedHeight]. */
+    val topLink: BimTopLink? = null
 ) : BimBuildingElement
 
 /**

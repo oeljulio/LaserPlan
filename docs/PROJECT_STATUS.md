@@ -1,5 +1,13 @@
 # LaserPlan — Estado del proyecto
 
+## Muros y pilares unidos a niveles, paso 1 (2026-12-27, pendiente de aceptación)
+
+- Remate: automático (como antes), altura fija o «Hasta <nivel>» con desfase. Al mover el nivel o la base se recalcula la altura.
+- El diálogo de planta lista todos los niveles y permite cambiar la cota de cualquiera.
+- Sin desfase, el muro para bajo el forjado del nivel. Borrar un nivel conserva la altura de lo unido.
+- Formato 18 solo en planos con remates unidos; no hay migración de geometría.
+- Pendiente: escaleras entre niveles y anclaje a caras.
+
 ## Hueco de escalera según altura libre (2026-12-27, pendiente de aceptación)
 
 - El hueco abarca los peldaños que no dejan la altura libre (2200 mm por defecto, editable) bajo lo que hay encima.

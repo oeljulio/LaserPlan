@@ -1075,9 +1075,9 @@ private fun WallPropertiesPanel(
                 if (built != wall.heightMm) {
                     Text("Altura en obra: " + formatMillimeters(built) + " mm")
                 }
-                OutlinedButton(
-                    onClick = { viewModel.toggleWallHeightLink(wall.id) }, modifier = Modifier.fillMaxWidth()
-                ) { Text(if (wall.fixedHeight) "Altura fija" else "Llega a la planta superior") }
+                BimTopChoice(state.document, wall.levelId, wall.topLink, wall.fixedHeight) { link, fixed ->
+                    viewModel.setWallTop(wall.id, link, fixed)
+                }
             }
             if (remember(state.document, wall.id) {
                     BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()

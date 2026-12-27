@@ -96,7 +96,9 @@ object BimWallEditorCommands {
             }
         }
         walls.forEach {
-            commands += BimCommand.PutWall(it.copy(thicknessMm = thicknessMm, heightMm = heightMm))
+            // Una altura escrita suelta el muro del nivel.
+            val link = it.topLink.takeIf { _ -> heightMm == it.heightMm }
+            commands += BimCommand.PutWall(it.copy(thicknessMm = thicknessMm, heightMm = heightMm, topLink = link))
         }
         return BimCommand.Batch(commands)
     }
