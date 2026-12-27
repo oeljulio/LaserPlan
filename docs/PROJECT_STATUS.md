@@ -4923,3 +4923,7 @@ ambos criterios.
 - **Correcciones tras la primera prueba (commit 725e9c8, CI #435, run 52017677676, correcto; pendiente de aceptación):** el pilar se enrasa con la cara exterior al colocarlo o moverlo y recorta los muros; los muros suben hasta la cubierta inclinada (derivado, el dato del muro no cambia); la escalera abre hueco en la cubierta plana que alcanza; pilares, escaleras y huecos se pueden mover en planta; las cotas al tocar ya no se salen del plano.
 - **Plantas enlazadas (commit 792a07a, CI #437, run 52023096574, correcto; pendiente de aceptación):** muros y pilares llegan a la planta superior (muro bajo su forjado, pilar hasta su cota) salvo «Altura fija»; una planta nueva deja el espesor del forjado elegido; la cubierta no se genera bajo otra planta; el pilar atraviesa plantas, se ve en sus plantas y perfora forjado y cubierta; «+ Planta» copiando lleva pilares y sube la cubierta. Formato v16 solo si hay alturas fijas. Altura, masa y cortes de plano siguen usando la altura guardada.
 - **Aceptado en dispositivo por el usuario (2026-12-26).** Unida a `main`.
+
+### Firma fija de pruebas (2026-12-27, pendiente del secreto)
+
+- Rama `bim/firma-estable`, c44b516, CI #439 correcto. La CI firma Debug con el secreto `LASERPLAN_KEYSTORE_B64` si existe; la clave no está en el repositorio.
