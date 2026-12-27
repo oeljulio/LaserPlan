@@ -1,5 +1,27 @@
 # LaserPlan — Estado del proyecto
 
+## Muros y pilares unidos a niveles, paso 1 (2026-12-27, pendiente de aceptación)
+
+- Remate: automático (como antes), altura fija o «Hasta <nivel>» con desfase. Al mover el nivel o la base se recalcula la altura.
+- El diálogo de planta lista todos los niveles y permite cambiar la cota de cualquiera.
+- Sin desfase, el muro para bajo el forjado del nivel. Borrar un nivel conserva la altura de lo unido.
+- Formato 18 solo en planos con remates unidos; no hay migración de geometría.
+- Pendiente: escaleras entre niveles y anclaje a caras.
+
+## Hueco de escalera según altura libre (2026-12-27, pendiente de aceptación)
+
+- El hueco abarca los peldaños que no dejan la altura libre (2200 mm por defecto, editable) bajo lo que hay encima.
+- Puede fijarse a medida (largo y ancho); avisa si queda menor que el de la norma.
+- Formato 17 solo en planos que cambian esos valores; los anteriores usan el cálculo según norma al abrirse,
+  por lo que su hueco puede quedar algo más corto que antes.
+
+## Arrastrar y girar objetos en planta (2026-12-27, pendiente de aceptación)
+
+- Pilares, escaleras, huecos de forjado, puertas y ventanas se arrastran con un dedo.
+- Junto a un muro el objeto se orienta y se apoya en su cara; si no, se alinea con otros objetos.
+- Un tirador y el botón «Girar 90°» giran el objeto. El ajuste se desactiva con el snap.
+- Sustituye al botón «Mover». Solo en planta; las cubiertas no se mueven.
+
 ## Estado vigente — 2026-12-26
 
 - **Etapa 5, entregas 2 a 4 (integradas en `main`). Aceptadas por el usuario en
@@ -4943,3 +4965,10 @@ ambos criterios.
 - Acciones de CI fijadas por SHA.
 - d97141f, CI #444 (run 52035312670) correcto, con la firma fija.
 
+
+### Inicio y correcciones de la segunda auditoría (2026-12-27, pendiente de aceptación)
+
+- Rama `bim/inicio-y-correcciones`. No se une a `main` hasta que el usuario la pruebe.
+- Pantalla de inicio: continuar, proyecto nuevo, cargar `.laserplan`, abrir recientes (por fecha de guardado) y papelera. «Nuevo objeto paramétrico» visible y desactivado: el editor de objetos está en diseño y sin aprobar.
+- Importar crea una identidad de documento nueva y traslada sus preferencias. Las copias importadas antes siguen compartiéndolas.
+- Preferencias con sustitución atómica y copia anterior. Aviso y licencia de Filament en los assets. El plano muestra por qué falla.

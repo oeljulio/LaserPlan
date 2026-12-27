@@ -51,6 +51,32 @@ class BimEditorViewModelTest {
     }
 
     @Test
+    fun aPlacedStairIsDraggedAndTurnedAndCanBeUndone() {
+        val viewModel = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-drag"))
+        viewModel.setTool(BimEditorTool.STAIR)
+        viewModel.onCanvasTap(BimPoint2(1000.0, 1000.0))
+        val placed = viewModel.state.document.elements().single()
+
+        // El dedo cae en el medio de la escalera, sea cual sea su orientación.
+        val middle = com.personal.laserplan.geometry.bim.BimElementPlacement.centre(placed)
+        assertTrue(viewModel.grabAt(middle, 100.0))
+        viewModel.dragBy(500.0, 700.0, BimPoint2(middle.xMm + 500.0, middle.yMm + 700.0), 100.0)
+        // Mientras se arrastra no se guarda nada.
+        assertEquals(placed, viewModel.state.document.elements().single())
+        viewModel.dropDrag()
+        val moved = viewModel.state.document.elements().single()
+        assertEquals(1500.0, moved.location.xMm, 1e-6)
+        assertEquals(1700.0, moved.location.yMm, 1e-6)
+        assertEquals(moved.id, viewModel.state.selectedElementId)
+
+        viewModel.turnSelectedElement()
+        val turned = viewModel.state.document.elements().single()
+        assertFalse(turned == moved)
+        viewModel.undo()
+        assertEquals(moved, viewModel.state.document.elements().single())
+    }
+
+    @Test
     fun wallCreationUndoRedoUsesSingleDocumentHistory() {
         val directory = Files.createTempDirectory("laserplan-bim-session")
         val viewModel = BimEditorViewModel(directory)

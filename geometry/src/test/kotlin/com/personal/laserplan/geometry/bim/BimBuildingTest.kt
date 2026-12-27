@@ -47,6 +47,69 @@ class BimBuildingTest {
     }
 
     @Test
+    fun theStairOpeningKeepsTheHeadroomAndCanBeSetByHand() {
+        val stair = BimStair(
+            BimBuildingId("e"), "Escalera 1", level, BimPoint2(0.0, 0.0), BimStairShape.STRAIGHT, 0.0, 900.0,
+            2900.0, 16, 280.0
+        )
+        // Bajo un forjado a 2600 con 2200 libres, los dos primeros peldaños no necesitan hueco.
+        assertEquals(13, BimBuildingGeometry.stairOpening(stair, 2600.0).size)
+        val size = BimBuildingGeometry.openingSize(stair, 2600.0)!!
+        assertEquals(13 * 280.0, size.first, 1e-6)
+        assertEquals(900.0, size.second, 1e-6)
+        val manual = stair.copy(holeLengthMm = 3000.0, holeWidthMm = 1000.0)
+        val ring = BimBuildingGeometry.stairOpening(manual, 2600.0).single()
+        // Conserva el desembarco, en x = 15 huellas.
+        assertEquals(15 * 280.0, ring.maxOf { it.xMm }, 1e-6)
+        assertEquals(15 * 280.0 - 3000.0, ring.minOf { it.xMm }, 1e-6)
+
+        val document = BimCommandProcessor.execute(BimDocument.empty(), BimCommand.PutElement(
+            manual.copy(levelId = BimDocument.empty().levels().single().id)
+        )).document
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(17, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(document.elements().single(), BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
+    fun whatIsTiedToALevelFollowsItWhenItMoves() {
+        val empty = BimDocument.empty()
+        val ground = empty.levels().single().id
+        val upper = BimLevel(BimLevelId("level-1"), "Planta 1", 3000.0)
+        val column = BimColumn(
+            BimBuildingId("p"), "Pilar 1", ground, middle, false, 300.0, 300.0, 0.0, 2600.0,
+            BimMaterialId("hormigon-armado")
+        )
+        var document = BimCommandProcessor.execute(empty, BimCommand.Batch(listOf(
+            BimCommand.PutLevel(upper), BimCommand.PutMaterial(BimSlabCatalog.material(column.materialId)!!),
+            BimCommand.PutNode(BimNode(BimNodeId("a"), ground, BimPoint2(0.0, 0.0))),
+            BimCommand.PutNode(BimNode(BimNodeId("b"), ground, BimPoint2(4000.0, 0.0))),
+            BimCommand.PutWall(BimWall(BimWallId("m"), BimNodeId("a"), BimNodeId("b"), ground, 0.0, 200.0, 2600.0)),
+            BimCommand.PutElement(column)
+        ))).document
+        document = BimCommandProcessor.execute(document, BimCommand.Batch(listOf(
+            BimCommand.PutWall(BimLevelCommands.linked(document, document.walls().single(), BimTopLink(upper.id))),
+            BimCommand.PutElement(BimLevelCommands.linked(document, column, BimTopLink(upper.id, -200.0)))
+        ))).document
+        assertEquals(3000.0, document.walls().single().heightMm, 1e-6)
+
+        val moved = BimCommandProcessor.execute(
+            document, BimLevelCommands.update(document, upper.id, "Planta 1", 3500.0)
+        ).document
+        assertEquals(3500.0, moved.walls().single().heightMm, 1e-6)
+        assertEquals(3300.0, (moved.elements().single() as BimColumn).heightMm, 1e-6)
+        val encoded = BimNativeCodec.encode(moved)
+        assertEquals(18, BimNativeCodec.schemaVersionOf(encoded))
+        val read = BimNativeCodec.decode(encoded)
+        assertEquals(moved.walls().single(), read.walls().single())
+        assertEquals(moved.elements().single(), read.elements().single())
+
+        val without = BimCommandProcessor.execute(moved, BimLevelCommands.delete(moved, upper.id)).document
+        assertEquals(3500.0, without.walls().single().heightMm, 1e-6)
+        assertTrue(without.walls().single().fixedHeight)
+    }
+
+    @Test
     fun aCornerColumnStaysFlushWithTheOuterFaces() {
         var document = BimDocument.empty()
         val id = document.levels().single().id

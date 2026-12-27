@@ -26,6 +26,7 @@ import com.personal.laserplan.geometry.bim.BimDraftingText
 import com.personal.laserplan.geometry.bim.BimDimensionReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,6 +43,24 @@ import org.robolectric.annotation.GraphicsMode
 class BimEditorScreenTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun enterEditor() {
+        composeRule.onNodeWithTag("home-continue").performClick()
+    }
+
+    @Test
+    fun theHomeScreenCreatesAProjectAndComesBack() {
+        composeRule.onNodeWithTag("go-home").performClick()
+        composeRule.onNodeWithText("Nuevo objeto paramétrico").assertIsDisplayed()
+        composeRule.onNodeWithText("Nuevo proyecto").performClick()
+        composeRule.onNodeWithTag("home-project-name").performTextInput("Local")
+        composeRule.onNodeWithText("Crear").performClick()
+        composeRule.onNodeWithText("Local ▾").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("go-home").performClick()
+        composeRule.onNodeWithText("Continuar: Local").assertIsDisplayed()
+    }
 
     @Test
     fun editorKeepsDefaultSoftInputModeFromKnownWorkingBaseline() {

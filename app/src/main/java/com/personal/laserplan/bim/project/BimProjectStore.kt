@@ -123,9 +123,17 @@ class BimProjectStore(private val root: Path) {
         }
         val text = entries[BimNativeFileStore.MAIN_FILE_NAME]?.toString(Charsets.UTF_8)
             ?: throw IOException("El archivo no es una copia de LaserPlan.")
-        val document = BimNativeCodec.decode(text)
+        val original = BimNativeCodec.decode(text)
+        val document = original.withNewIdentity()
         val settings = Properties()
-        entries[SETTINGS_FILE]?.let { settings.load(it.inputStream()) }
+        entries[SETTINGS_FILE]?.let { bytes ->
+            // Las preferencias de la copia pasan a la identidad nueva.
+            val saved = Properties().apply { load(bytes.inputStream()) }
+            val suffix = "." + original.id.value
+            saved.stringPropertyNames().filter { it.endsWith(suffix) }.forEach {
+                settings.setProperty(it.removeSuffix(suffix) + "." + document.id.value, saved.getProperty(it))
+            }
+        }
         val name = entries[NAME_FILE]?.toString(Charsets.UTF_8)?.trim().orEmpty()
         val project = create(name.ifEmpty { "Proyecto importado" })
         BimNativeFileStore.save(project.directory, document)

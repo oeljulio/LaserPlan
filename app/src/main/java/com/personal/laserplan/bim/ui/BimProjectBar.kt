@@ -27,9 +27,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import com.personal.laserplan.bim.project.BimProjectStore
 
-/** Nombre del proyecto abierto y diálogo para crear, renombrar o abrir otro. */
+/** Vuelta al inicio, nombre del proyecto abierto y sus opciones: renombrar, exportar y borrar. */
 @Composable
-fun BimProjectBar(projects: BimProjectsViewModel) {
+fun BimProjectBar(projects: BimProjectsViewModel, onHome: () -> Unit) {
     var shown by remember { mutableStateOf(false) }
     var deleting by remember(projects.current.id) { mutableStateOf(false) }
     val context = LocalContext.current
@@ -39,12 +39,9 @@ fun BimProjectBar(projects: BimProjectsViewModel) {
         if (uri != null) projects.export(runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull())
         shown = true
     }
-    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) projects.import(runCatching { context.contentResolver.openInputStream(uri) }.getOrNull())
-        shown = true
-    }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        // El nombre abre los proyectos.
+        TextButton(onClick = onHome, modifier = Modifier.testTag("go-home")) { Text("⌂ Inicio") }
+        // El nombre abre las opciones del proyecto abierto.
         TextButton(onClick = { shown = true }) {
             Text(
                 projects.current.name + " ▾",
@@ -55,10 +52,10 @@ fun BimProjectBar(projects: BimProjectsViewModel) {
         }
     }
     if (!shown) return
-    var name by remember { mutableStateOf("") }
+    var name by remember(projects.current.id) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = { shown = false },
-        title = { Text("Proyectos") },
+        title = { Text("Proyecto") },
         text = {
             Column(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
@@ -68,46 +65,27 @@ fun BimProjectBar(projects: BimProjectsViewModel) {
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("project-name-field")
                 )
-                Row {
-                    TextButton(
-                        onClick = { projects.create(name); shown = false },
-                        enabled = name.isNotBlank()
-                    ) { Text("Crear nuevo") }
-                    TextButton(
-                        onClick = { projects.rename(name); shown = false },
-                        enabled = name.isNotBlank()
-                    ) { Text("Renombrar actual") }
-                }
+                TextButton(
+                    onClick = { projects.rename(name); shown = false },
+                    enabled = name.isNotBlank()
+                ) { Text("Renombrar") }
                 Text("Copia de seguridad", style = MaterialTheme.typography.titleSmall)
                 Row {
                     TextButton(onClick = { export.launch(projects.current.name + ".laserplan") }) {
                         Text("Exportar")
                     }
-                    TextButton(onClick = { import.launch(arrayOf("*/*")) }) { Text("Importar") }
                 }
                 projects.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (projects.current.id != BimProjectStore.MAIN_ID) {
                     TextButton(onClick = {
-                        if (deleting) projects.deleteCurrent() else deleting = true
+                        if (deleting) {
+                            projects.deleteCurrent()
+                            shown = false
+                            onHome()
+                        } else {
+                            deleting = true
+                        }
                     }) { Text(if (deleting) "Confirmar: a la papelera" else "Borrar este proyecto") }
-                }
-                Text("Abrir", style = MaterialTheme.typography.titleSmall)
-                projects.list().forEach { project ->
-                    TextButton(
-                        onClick = { projects.open(project.id); shown = false },
-                        enabled = project.id != projects.current.id,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text(project.name) }
-                }
-                val trashed = projects.deleted()
-                if (trashed.isNotEmpty()) {
-                    Text("Papelera (toca para recuperar)", style = MaterialTheme.typography.titleSmall)
-                    trashed.forEach { project ->
-                        TextButton(
-                            onClick = { projects.restore(project.id); shown = false },
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(project.name) }
-                    }
                 }
             }
         },

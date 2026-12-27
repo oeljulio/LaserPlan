@@ -212,6 +212,12 @@ data class BimNode(
 )
 
 /**
+ * Remate unido a un nivel: la coronación queda a [offsetMm] de su cota y la altura
+ * guardada se recalcula al mover ese nivel o el de la base.
+ */
+data class BimTopLink(val levelId: BimLevelId, val offsetMm: Double = 0.0)
+
+/**
  * Muro vertical nativo. Su eje se define por dos nodos compartibles.
  * zBaseMm se deriva como elevation(levelId) + baseOffsetMm.
  */
@@ -230,7 +236,9 @@ data class BimWall(
     /** La cara exterior es la izquierda del sentido inicio-fin; volteado, la derecha. */
     val flipped: Boolean = false,
     /** Si no, su remate sigue a la planta superior cuando hay una encima. */
-    val fixedHeight: Boolean = false
+    val fixedHeight: Boolean = false,
+    /** Nivel al que se une el remate; tiene prioridad sobre [fixedHeight]. */
+    val topLink: BimTopLink? = null
 )
 
 /** Tipología semántica cerrada de huecos BIM v1. */
@@ -506,6 +514,16 @@ class BimDocument internal constructor(
     )
     internal val parameterProvenanceStore: Map<Pair<String, String>, BimParameterProvenance> =
         immutableMap(parameterProvenance)
+
+    /**
+     * El mismo contenido como documento distinto. Se usa al importar una copia, para que
+     * no comparta identidad (ni preferencias de dibujo) con el proyecto del que salió.
+     */
+    fun withNewIdentity(newId: BimDocumentId = BimDocumentId.generate()): BimDocument = BimDocument(
+        newId, name, revision, levelStore, nodeStore, wallStore, openingStore, spaceStore,
+        documentationStore, draftingStore, parameterProvenanceStore, wallTypeStore, materialStore,
+        openingStyleStore, slabStore, slabTypeStore, elementStore
+    )
 
     init {
         if (name.isBlank()) throw BimModelException("El nombre del documento no puede estar vacío.")
@@ -857,6 +875,13 @@ object BimDocumentValidator {
                 if (!zBase.isFinite() || !zTop.isFinite() ||
                     zBase < BimDomainLimits.MIN_Z_MM || zTop > BimDomainLimits.MAX_Z_MM
                 ) error("WALL_Z_OUT_OF_RANGE", "La extensión vertical del muro excede el dominio Z.", wall.id.value)
+                wall.topLink?.let { link ->
+                    val top = levels[link.levelId]
+                    if (top == null) error("WALL_TOP_LEVEL_MISSING", "El nivel de remate no existe.", wall.id.value)
+                    else if (kotlin.math.abs(top.elevationMm + link.offsetMm - zTop) > 0.01) {
+                        error("WALL_TOP_MISMATCH", "La altura no coincide con el nivel de remate.", wall.id.value)
+                    }
+                }
             }
         }
 
@@ -1040,6 +1065,14 @@ object BimDocumentValidator {
             if (element.name.isBlank()) error("ELEMENT_NAME_EMPTY", "El elemento necesita un nombre.", id)
             if (element.levelId !in document.levelStore) {
                 error("ELEMENT_LEVEL_MISSING", "La planta del elemento no existe.", id)
+            }
+            (element as? BimColumn)?.topLink?.let { link ->
+                val base = document.levelStore[element.levelId]
+                val top = document.levelStore[link.levelId]
+                if (top == null) error("ELEMENT_TOP_LEVEL_MISSING", "El nivel de remate no existe.", id)
+                else if (base != null &&
+                    kotlin.math.abs(top.elevationMm + link.offsetMm - base.elevationMm - element.heightMm) > 0.01
+                ) error("ELEMENT_TOP_MISMATCH", "La altura no coincide con el nivel de remate.", id)
             }
             val valid = when (element) {
                 is BimColumn -> positive(element.widthMm, element.depthMm, element.heightMm) &&

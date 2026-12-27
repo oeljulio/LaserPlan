@@ -2,9 +2,12 @@ package com.personal.laserplan.bim.project
 
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimWallReference
+import java.io.ByteArrayOutputStream
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 
 /** Preferencias de dibujo; null en un campo conserva el valor por defecto. */
@@ -63,31 +66,43 @@ class BimDrawingPreferences(private val file: Path) {
         val values = readAll()
         copy.stringPropertyNames().filter { it.endsWith(".$id") && !values.containsKey(it) }
             .forEach { values.setProperty(it, copy.getProperty(it)) }
-        Files.newOutputStream(file).use { values.store(it, null) }
+        write(values)
     }
 
-    private fun readAll(): Properties {
-        val values = Properties()
-        try {
-            Files.newInputStream(file).use(values::load)
-        } catch (_: IOException) {
-            // Todavía no hay preferencias.
-        } catch (_: IllegalArgumentException) {
-            values.clear()
+    private val backup: Path get() = file.resolveSibling(file.fileName.toString() + ".bak")
+
+    private fun readAll(): Properties = read(file) ?: read(backup) ?: Properties()
+
+    /** `null` si el archivo no existe o no se puede leer. */
+    private fun read(source: Path): Properties? = try {
+        Properties().apply { Files.newInputStream(source).use(::load) }
+    } catch (_: IOException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    /**
+     * Sustituye el archivo de una vez y conserva la versión anterior: un corte a mitad de
+     * escritura no puede perder las vistas de impresión ni los cajetines.
+     */
+    private fun write(values: Properties) {
+        if (read(file) != null) replace(backup, Files.readAllBytes(file))
+        replace(file, ByteArrayOutputStream().also { values.store(it, null) }.toByteArray())
+    }
+
+    private fun replace(target: Path, bytes: ByteArray) {
+        val temporary = target.resolveSibling(target.fileName.toString() + ".tmp")
+        FileOutputStream(temporary.toFile()).use {
+            it.write(bytes)
+            it.fd.sync()
         }
-        return values
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
     /** Preferencias guardadas; un archivo ausente o ilegible no cambia nada. */
     fun load(projectId: String? = null): BimDrawingSettings {
-        val values = Properties()
-        try {
-            Files.newInputStream(file).use(values::load)
-        } catch (_: IOException) {
-            return BimDrawingSettings()
-        } catch (_: IllegalArgumentException) {
-            return BimDrawingSettings()
-        }
+        val values = readAll()
         return BimDrawingSettings(
             wallReference = BimWallReference.values().firstOrNull { it.name == values.getProperty("reference") },
             wallThicknessMm = values.getProperty("thickness")?.toDoubleOrNull()?.takeIf { it.isFinite() && it > 0.0 },
@@ -117,15 +132,8 @@ class BimDrawingPreferences(private val file: Path) {
 
     /** Guarda las preferencias completas; si falla, solo duran esta sesión. */
     fun save(settings: BimDrawingSettings, projectId: String? = null) {
-        val values = Properties()
         // El tipo elegido es de cada proyecto: se conservan los de los demás.
-        try {
-            Files.newInputStream(file).use(values::load)
-        } catch (_: IOException) {
-            // Todavía no hay preferencias.
-        } catch (_: IllegalArgumentException) {
-            values.clear()
-        }
+        val values = readAll()
         settings.wallReference?.let { values.setProperty("reference", it.name) }
         settings.wallThicknessMm?.let { values.setProperty("thickness", it.toString()) }
         settings.offsetAim?.let { values.setProperty("offsetAim", it.toString()) }
@@ -154,7 +162,7 @@ class BimDrawingPreferences(private val file: Path) {
                 ?: values.remove("slabType.$projectId")
         }
         try {
-            Files.newOutputStream(file).use { values.store(it, null) }
+            write(values)
         } catch (_: IOException) {
             // La preferencia no es parte del plano: no se interrumpe el dibujo.
         }

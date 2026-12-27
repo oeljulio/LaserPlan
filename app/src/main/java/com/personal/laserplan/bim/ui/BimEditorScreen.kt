@@ -293,6 +293,7 @@ fun BimEditorScreen(
                             Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
                             Modifier
+                                .bimDrag(viewModel, latestState, snapTolerancePx)
                                 .pointerInput(state.document.revision, state.activeLevelId) {
                                     detectTapGestures { offset ->
                                         tapModel(viewModel, latestState.value, offset, snapTolerancePx)
@@ -439,6 +440,7 @@ fun BimEditorScreen(
                     drawOpening(state, opening, surfaceColor, ink)
                 }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
+                drawElementDrag(state, primaryColor)
                 state.separatorStart?.let {
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
@@ -1073,9 +1075,9 @@ private fun WallPropertiesPanel(
                 if (built != wall.heightMm) {
                     Text("Altura en obra: " + formatMillimeters(built) + " mm")
                 }
-                OutlinedButton(
-                    onClick = { viewModel.toggleWallHeightLink(wall.id) }, modifier = Modifier.fillMaxWidth()
-                ) { Text(if (wall.fixedHeight) "Altura fija" else "Llega a la planta superior") }
+                BimTopChoice(state.document, wall.levelId, wall.topLink, wall.fixedHeight) { link, fixed ->
+                    viewModel.setWallTop(wall.id, link, fixed)
+                }
             }
             if (remember(state.document, wall.id) {
                     BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()

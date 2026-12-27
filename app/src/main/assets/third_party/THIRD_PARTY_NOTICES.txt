@@ -14,3 +14,11 @@ JTS Topology Suite (jts-core 1.20.0)
   bajo OSGeo BSD) en JTS-LICENSES.md.
 - La selección de licencia y la inclusión de textos/avisos en el APK deben ser
   revisadas por el responsable legal antes de la distribución pública.
+
+Filament (filament-android y gltfio-android 1.82.0)
+
+- Motor de dibujo de la vista 3D.
+- Proyecto: https://github.com/google/filament
+- Licencia: Apache License 2.0. Texto completo en
+  filament-1.82.0-LICENSE-Apache-2.0.txt.
+- Copyright (C) The Android Open Source Project.

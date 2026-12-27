@@ -43,6 +43,7 @@ object BimStoreys {
         val level = document.level(wall.levelId) ?: return wall.baseOffsetMm + wall.heightMm
         val base = level.elevationMm + wall.baseOffsetMm
         val nominal = base + wall.heightMm
+        wall.topLink?.let { return linkedWallTop(document, wall, it, level, upper, nominal) }
         if (wall.fixedHeight) return nominal
         val a = document.node(wall.startNodeId)?.position ?: return nominal
         val b = document.node(wall.endNodeId)?.position ?: return nominal
@@ -53,10 +54,27 @@ object BimStoreys {
     }
 
     /** Remate absoluto de un pilar; llega a la cota superior y atraviesa su forjado. */
+    /** Unido sin desfase, el muro para bajo el forjado de ese nivel en vez de atravesarlo. */
+    private fun linkedWallTop(
+        document: BimDocument, wall: BimWall, link: BimTopLink, level: BimLevel,
+        upper: List<List<BimPoint2>>, nominal: Double
+    ): Double {
+        if (link.offsetMm != 0.0) return nominal
+        val target = document.level(link.levelId) ?: return nominal
+        val a = document.node(wall.startNodeId)?.position ?: return nominal
+        val b = document.node(wall.endNodeId)?.position ?: return nominal
+        val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+        val rings = if (next(document, level)?.id == target.id) upper else shells(document, target.id)
+        val ring = BimRoomGeometry.shellAt(rings, middle) ?: return nominal
+        val slab = BimSlabCommands.slabIn(document, target.id, ring) ?: return nominal
+        val under = target.elevationMm + slab.topOffsetMm - slab.thicknessMm
+        return if (under > level.elevationMm + wall.baseOffsetMm + 1.0) under else nominal
+    }
+
     fun columnTop(document: BimDocument, column: BimColumn, upper: List<List<BimPoint2>>): Double {
         val level = document.level(column.levelId) ?: return column.heightMm
         val nominal = level.elevationMm + column.heightMm
-        if (column.fixedHeight) return nominal
+        if (column.fixedHeight || column.topLink != null) return nominal
         val (next, _) = above(document, level, column.location, upper) ?: return nominal
         return next.elevationMm
     }
