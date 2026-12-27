@@ -2125,7 +2125,7 @@ class BimEditorViewModel(
         val roof = editedRoof()
         val command = if (roof != null && roof.holes.any { it.id == id }) {
             BimCommand.PutElement(roof.copy(holes = roof.holes.filter { it.id != id }))
-        } else if (state.document.element(id) is BimSlabHole) BimCommand.DeleteElement(id) else return
+        } else if (state.document.element(id) is BimSlabHole) BimCommand.RemoveElement(id) else return
         state = state.copy(outline = edit.copy(holeId = null, preview = null))
         runWallCommand(command, "Hueco quitado.")
     }
