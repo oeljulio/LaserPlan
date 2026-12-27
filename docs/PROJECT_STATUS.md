@@ -4934,3 +4934,4 @@ ambos criterios.
 - Exportar e importar proyectos (`.laserplan`), papelera recuperable (el principal no se borra); editar y borrar plantas; aviso de forjado o cubierta sin contorno; planta y 3D sin recálculos innecesarios; altura en obra del muro y plano de corte con ella; pilares alineados entre plantas se mueven juntos.
 - El punto de la auditoría sobre muros con recintos era erróneo: los recintos de la app se definen por un punto y no bloquean. La masa del muro es por m² y no depende de la altura.
 - Sin hacer: retirar el editor heredado (requiere autorización) y fijar las acciones de CI por SHA (sin acceso a esos repositorios).
+- **Aceptado en dispositivo por el usuario (2026-12-27), con la firma fija.** Unida a `main`.
