@@ -202,8 +202,8 @@ class BimBuildingTest {
             30.0, 1000.0, 3000.0, 17, 280.0
         )
         document = BimCommandProcessor.execute(document, BimCommand.PutElement(stair)).document
-        document = BimBuildingCommands.addLevel(document).let { BimCommandProcessor.execute(document, it).document }
-        val upper = document.levels().maxByOrNull { it.elevationMm }!!
+        val (upper, command) = BimBuildingCommands.addLevel(document, null)
+        document = BimCommandProcessor.execute(document, command).document
         val automatic = BimBuildingGeometry.editableHoles(document, upper).single().second
         assertNull(BimOutlines.problem(automatic))
         assertTrue(automatic.size <= 12)
