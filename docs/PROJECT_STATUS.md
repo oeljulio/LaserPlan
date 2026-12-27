@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Escaleras entre niveles, paso 2 (2026-12-27, pendiente de aceptación)
+
+- La escalera sale de un nivel y llega a otro (o desnivel fijo) y se ajusta al mover niveles.
+- Peldaños según CTE DB SUA 1 (uso general o restringido) o a mano; aviso si un tramo general salva más de 3,20 m.
+- Abre también los forjados intermedios. Las escaleras anteriores no cambian al abrir.
+- Formato 19. Pendiente: anclaje a caras de objetos.
+
 ## Propiedades al segundo toque (2026-12-27, pendiente de aceptación)
 
 - Lo anterior (inicio, arrastre, hueco de escalera y niveles paso 1) está aceptado en el móvil y unido a `main`.

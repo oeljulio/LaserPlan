@@ -110,6 +110,32 @@ class BimBuildingTest {
     }
 
     @Test
+    fun aStairBetweenLevelsRecountsItsStepsWhenTheLevelMoves() {
+        val empty = BimDocument.empty()
+        val upper = BimLevel(BimLevelId("level-1"), "Planta 1", 2900.0)
+        var document = BimCommandProcessor.execute(empty, BimCommand.PutLevel(upper)).document
+        val stair = BimBuildingCommands.stair(document, empty.levels().single().id, middle, BimBuildingDefaults())
+        assertEquals(upper.id, stair.topLink!!.levelId)
+        assertEquals(16, stair.riserCount)
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(stair)).document
+
+        val moved = BimCommandProcessor.execute(
+            document, BimLevelCommands.update(document, upper.id, "Planta 1", 3330.0)
+        ).document
+        val taller = moved.elements().single() as BimStair
+        assertEquals(3330.0, taller.riseMm, 1e-6)
+        assertEquals(18, taller.riserCount)
+        assertEquals(280.0, taller.treadMm, 1e-6)
+        val home = taller.copy(restrictedUse = true).adapted()
+        assertEquals(17, home.riserCount)
+        assertEquals(240.0, home.treadMm, 1e-6)
+
+        val encoded = BimNativeCodec.encode(moved)
+        assertEquals(19, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(taller, BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
     fun aCornerColumnStaysFlushWithTheOuterFaces() {
         var document = BimDocument.empty()
         val id = document.levels().single().id

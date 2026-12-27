@@ -1,6 +1,8 @@
 package com.personal.laserplan.geometry.bim
 
 import java.util.UUID
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** Identidad de un pilar, cubierta, escalera o hueco de forjado. */
 @JvmInline
@@ -86,7 +88,13 @@ data class BimStair(
     /** Largo del hueco a medida, en el sentido de arranque; nulo lo calcula la norma. */
     val holeLengthMm: Double? = null,
     /** Ancho del hueco a medida; nulo lo calcula la norma. */
-    val holeWidthMm: Double? = null
+    val holeWidthMm: Double? = null,
+    /** Nivel al que llega; el desnivel se recalcula al moverlo. Nulo es un desnivel fijo. */
+    val topLink: BimTopLink? = null,
+    /** Contrahuellas y huella se calculan solas según la norma al cambiar el desnivel. */
+    val autoSteps: Boolean = false,
+    /** Escalera de uso restringido (interior de una vivienda), CTE DB SUA 1, 4.1. */
+    val restrictedUse: Boolean = false
 ) : BimBuildingElement {
     init {
         require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
@@ -101,6 +109,17 @@ data class BimStair(
     }
 
     val riserMm: Double get() = riseMm / riserCount
+
+    /**
+     * Con [autoSteps], las menos contrahuellas que admite la norma (185 mm en uso general,
+     * 200 en restringido) y una huella que acerque 2C+H a 630 mm sin bajar del mínimo.
+     */
+    fun adapted(): BimStair {
+        if (!autoSteps) return this
+        val count = ceil(riseMm / (if (restrictedUse) 200.0 else 185.0) - 1e-9).toInt().coerceIn(3, 100)
+        val tread = ((630.0 - 2.0 * riseMm / count) / 10.0).roundToInt() * 10.0
+        return copy(riserCount = count, treadMm = maxOf(tread, if (restrictedUse) 220.0 else 280.0))
+    }
 }
 
 /** Hueco rectangular en los forjados de su planta. */

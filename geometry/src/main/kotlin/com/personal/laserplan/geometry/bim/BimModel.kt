@@ -1074,6 +1074,14 @@ object BimDocumentValidator {
                     kotlin.math.abs(top.elevationMm + link.offsetMm - base.elevationMm - element.heightMm) > 0.01
                 ) error("ELEMENT_TOP_MISMATCH", "La altura no coincide con el nivel de remate.", id)
             }
+            (element as? BimStair)?.topLink?.let { link ->
+                val base = document.levelStore[element.levelId]
+                val top = document.levelStore[link.levelId]
+                if (top == null) error("STAIR_TOP_LEVEL_MISSING", "El nivel de llegada no existe.", id)
+                else if (base != null &&
+                    kotlin.math.abs(top.elevationMm + link.offsetMm - base.elevationMm - element.riseMm) > 0.01
+                ) error("STAIR_TOP_MISMATCH", "El desnivel no coincide con el nivel de llegada.", id)
+            }
             val valid = when (element) {
                 is BimColumn -> positive(element.widthMm, element.depthMm, element.heightMm) &&
                     element.rotationDeg.isFinite() && element.materialId in document.materialStore

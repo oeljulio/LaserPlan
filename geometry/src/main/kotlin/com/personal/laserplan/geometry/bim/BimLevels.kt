@@ -39,7 +39,18 @@ object BimLevelCommands {
                 ?: return@mapNotNull null
             BimCommand.PutElement(column.copy(heightMm = height(top, elevation(column.levelId))))
         }
-        return walls + columns
+        val stairs = document.elements().filterIsInstance<BimStair>().mapNotNull { stair ->
+            val top = stair.topLink?.takeIf { it.levelId == id || stair.levelId == id } ?: return@mapNotNull null
+            BimCommand.PutElement(stair.copy(riseMm = height(top, elevation(stair.levelId))).adapted())
+        }
+        return walls + columns + stairs
+    }
+
+    /** La escalera que llega a [link]; nulo conserva el desnivel actual. */
+    fun linked(document: BimDocument, stair: BimStair, link: BimTopLink?): BimStair {
+        if (link == null) return stair.copy(topLink = null)
+        val base = document.level(stair.levelId)!!.elevationMm
+        return stair.copy(topLink = link, riseMm = linkedHeight(document, link, base)).adapted()
     }
 
     /** El muro unido a [link], con la altura que resulta; nulo lo suelta del nivel. */
@@ -98,6 +109,8 @@ object BimLevelCommands {
             .forEach { commands += BimCommand.PutWall(it.copy(topLink = null, fixedHeight = true)) }
         document.elements().filterIsInstance<BimColumn>().filter { it.levelId != id && it.topLink?.levelId == id }
             .forEach { commands += BimCommand.PutElement(it.copy(topLink = null, fixedHeight = true)) }
+        document.elements().filterIsInstance<BimStair>().filter { it.levelId != id && it.topLink?.levelId == id }
+            .forEach { commands += BimCommand.PutElement(it.copy(topLink = null)) }
         commands += BimCommand.RemoveLevel(id)
         return BimCommand.Batch(commands)
     }
