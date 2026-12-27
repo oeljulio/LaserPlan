@@ -67,6 +67,7 @@ internal fun BimToolBar(
     ) { Text(if (aidsOpen) "Cerrar ayudas" else "Ayudas") }
 
     if (state.activeTool != BimEditorTool.SELECT) {
+        if (state.activeTool == BimEditorTool.STAIR) BimStairChoiceBar(state, viewModel)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { viewModel.setTool(BimEditorTool.SELECT) },
@@ -83,7 +84,7 @@ internal fun BimToolBar(
         BimToolCategory.SETOUT -> listOf(
             "Ejes" to { editingGrid = true },
             "+ Arriba" to { viewModel.addLevel(false) }, "+ Abajo" to { viewModel.addLevelBelow() },
-            "Copiar planta" to { viewModel.addLevel(true) }, "Niveles" to { editingLevel = true }
+            "Duplicar" to { viewModel.addLevel(true) }, "Niveles" to { editingLevel = true }
         )
         BimToolCategory.STRUCTURE -> listOf(
             tool("Pilar", BimEditorTool.COLUMN), tool("Forjado", BimEditorTool.SLAB),

@@ -3,6 +3,7 @@ package com.personal.laserplan.geometry.bim
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -160,6 +161,26 @@ class BimBuildingTest {
         val first = BimGridCommands.lines(document).first().levelId
         document = BimCommandProcessor.execute(document, BimLevelCommands.delete(document, first)).document
         assertEquals(5, BimGridCommands.lines(document).size)
+    }
+
+    @Test
+    fun aStairFitsTheCellBetweenAxes() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val grid = BimGridSpec(listOf(4000.0), listOf(3000.0))
+        document = BimCommandProcessor.execute(document, BimGridCommands.replace(document, grid)).document
+        val cell = BimStairFit.cell(document, level, BimPoint2(2000.0, 1500.0))!!
+        assertEquals(4000.0, cell.widthMm, 1e-6)
+        assertEquals(3000.0, cell.depthMm, 1e-6)
+        val base = BimBuildingCommands.stair(document, level, BimPoint2(0.0, 0.0), BimBuildingDefaults())
+        val options = BimStairFit.options(base, cell)
+        assertEquals(BimStairShape.U, options.first().shape)
+        options.forEach { stair ->
+            BimBuildingGeometry.steps(stair).flatMap { it.ring }.forEach {
+                assertTrue(it.xMm > -1.0 && it.xMm < 4001.0 && it.yMm > -1.0 && it.yMm < 3001.0)
+            }
+        }
+        assertNull(BimStairFit.cell(document, level, BimPoint2(9000.0, 1500.0)))
     }
 
     @Test

@@ -56,6 +56,7 @@ import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimStairFit
 import com.personal.laserplan.geometry.bim.BimSnapEngine
 import com.personal.laserplan.geometry.bim.BimSnapContext
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -149,6 +150,11 @@ private val AXIS_SNAP_KINDS = setOf(
     BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
 )
 
+/** Opciones de la escalera [stairId]; [index] es la puesta. */
+data class BimStairChoice(val stairId: BimBuildingId, val options: List<BimStair>, val index: Int = 0) {
+    val current: BimStair get() = options[index]
+}
+
 /** Estado inmutable de presentación; no contiene un segundo modelo editable. */
 data class BimEditorUiState(
     val document: BimDocument,
@@ -168,6 +174,8 @@ data class BimEditorUiState(
     val detailsId: String? = null,
     /** Objeto que se está arrastrando o girando, aún sin guardar. */
     val elementPreview: BimBuildingElement? = null,
+    /** Escalera recién encajada en un recuadro y las demás que caben en él. */
+    val stairFit: BimStairChoice? = null,
     val elementGuides: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
     /** Valores con los que nace cada elemento nuevo. */
     val building: BimBuildingDefaults = BimBuildingDefaults(),
@@ -394,6 +402,7 @@ class BimEditorViewModel(
             openingPreview = null,
             selectedOpeningId = null,
             selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, elementPreview = null, elementGuides = emptyList(),
+            stairFit = null,
             separatorStart = null,
             selectedSeparatorId = null,
             editingStyleId = null,
@@ -1690,6 +1699,7 @@ class BimEditorViewModel(
 
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
+        state = state.copy(stairFit = null)
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.undo(state.document.revision) ?: return
@@ -1701,6 +1711,7 @@ class BimEditorViewModel(
 
     /** Rehace la última operación deshecha. */
     fun redo() {
+        state = state.copy(stairFit = null)
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.redo(state.document.revision) ?: return
@@ -1881,6 +1892,8 @@ class BimEditorViewModel(
             selectElement(existing.id)
             return
         }
+        state = state.copy(stairFit = null)
+        if (tool == BimEditorTool.STAIR && fitStair(point)) return
         try {
             // Cerca de una esquina o extremo de muro se coloca justo en él.
             val at = nearestNode(point, toleranceMm)
@@ -1907,6 +1920,92 @@ class BimEditorViewModel(
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo crear el elemento.")
         }
+    }
+
+    /**
+     * Encaja una escalera en el recuadro de muros o ejes que rodea [point]. Devuelve `false` si ahí
+     * no hay recuadro, para colocarla libre.
+     */
+    private fun fitStair(point: BimPoint2): Boolean = try {
+        val cell = BimStairFit.cell(state.document, state.activeLevelId, point)
+        if (cell == null) false else {
+            val base = BimBuildingCommands.stair(state.document, state.activeLevelId, point, state.building)
+            val options = BimStairFit.options(base, cell)
+            if (options.isEmpty()) {
+                val need = BimStairFit.smallest(base)
+                state = state.copy(
+                    message = "No cabe: el recuadro mide " + cell.widthMm.toInt() + " × " + cell.depthMm.toInt() +
+                        " mm y la más compacta necesita " + need.first.toInt() + " × " + need.second.toInt() + " mm."
+                )
+            } else {
+                putStair(BimStairChoice(base.id, options), "«" + base.name + "» creada.")
+            }
+            true
+        }
+    } catch (error: Exception) {
+        state = state.copy(message = error.message ?: "No se pudo crear la escalera.")
+        true
+    }
+
+    private fun putStair(choice: BimStairChoice, message: String) {
+        val stair = choice.current.copy(id = choice.stairId)
+        runWallCommand(BimBuildingCommands.put(state.document, stair), message + stairNote(stair))
+        if (state.document.element(stair.id) != null) state = state.copy(stairFit = choice)
+    }
+
+    /** Cambia a la opción más cómoda de la forma [shape]. */
+    fun chooseStairShape(shape: BimStairShape) {
+        val choice = state.stairFit ?: return
+        val index = choice.options.indexOfFirst { it.shape == shape }
+        if (index >= 0) putStair(choice.copy(index = index), "Escalera cambiada.")
+    }
+
+    /** Siguiente arranque y sentido posible de la misma forma. */
+    fun turnFittedStair() {
+        val choice = state.stairFit ?: return
+        val same = choice.options.indices.filter { choice.options[it].shape == choice.current.shape }
+        val next = same[(same.indexOf(choice.index) + 1) % same.size]
+        putStair(choice.copy(index = next), "Escalera girada.")
+    }
+
+    /** Uso restringido (interior de vivienda) o general: cambia peldaños y vuelve a encajar. */
+    fun setStairUse(restricted: Boolean) {
+        val choice = state.stairFit ?: return
+        val stair = choice.current
+        val points = BimBuildingGeometry.steps(stair).flatMap { it.ring }
+        val centre = BimPoint2(
+            (points.minOf { it.xMm } + points.maxOf { it.xMm }) / 2.0,
+            (points.minOf { it.yMm } + points.maxOf { it.yMm }) / 2.0
+        )
+        val cell = BimStairFit.cell(state.document, stair.levelId, centre) ?: return
+        val options = BimStairFit.options(
+            stair.copy(id = choice.stairId, restrictedUse = restricted).adapted(), cell
+        )
+        if (options.isEmpty()) {
+            state = state.copy(message = "Con ese uso no cabe en el recuadro.")
+            return
+        }
+        val index = options.indexOfFirst { it.shape == stair.shape }.coerceAtLeast(0)
+        putStair(BimStairChoice(choice.stairId, options, index), "Peldaños recalculados.")
+    }
+
+    /** La misma escalera en la planta de encima, hasta la siguiente. */
+    fun repeatStairAbove() {
+        val choice = state.stairFit ?: return
+        val stair = state.document.element(choice.stairId) as? BimStair ?: return
+        val above = state.document.level(stair.levelId)?.let { BimStoreys.next(state.document, it) } ?: return
+        val copy = BimBuildingCommands.stair(state.document, above.id, stair.location, state.building).copy(
+            shape = stair.shape, directionDeg = stair.directionDeg, widthMm = stair.widthMm,
+            turnsLeft = stair.turnsLeft, restrictedUse = stair.restrictedUse
+        ).adapted()
+        runWallCommand(
+            BimBuildingCommands.put(state.document, copy), "Repetida en " + above.name + "." + stairNote(copy)
+        )
+    }
+
+    /** Muestra la planta [id]. */
+    fun goToLevel(id: BimLevelId) {
+        state.document.level(id)?.takeIf { it.id != state.activeLevelId }?.let(::showLevel)
     }
 
     private fun stairNote(stair: BimStair): String {

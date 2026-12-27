@@ -6,6 +6,8 @@
 - Nivel nuevo por debajo (Sótano N).
 - Barra por fases de obra: Replanteo, Estructura, Albañilería, Carpintería, Anotar, Vista.
 - Formato 20 solo en planos con ejes.
+- Selector de planta fijo sobre el plano.
+- Escalera por recuadro: al tocar entre muros o ejes se encaja y se cambia con Recta/L/U, Girar, uso y «Repetir arriba». Sin recuadro se coloca libre.
 - Asistente de ejes con dibujo en vivo, un campo por tramo y aviso «Empieza como en obra» en proyectos vacíos.
 
 ## Escaleras entre niveles, paso 2 (2026-12-27, pendiente de aceptación)

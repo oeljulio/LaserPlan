@@ -538,6 +538,7 @@ fun BimEditorScreen(
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            else BimLevelSwitcher(state, viewModel, Modifier.align(Alignment.TopCenter))
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
