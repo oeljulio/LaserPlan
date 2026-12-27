@@ -37,7 +37,8 @@ object BimBuildingGeometry {
         }
 
     fun footprint(hole: BimSlabHole): List<BimPoint2> =
-        rectangle(hole.location, hole.widthMm, hole.depthMm, hole.rotationDeg)
+        if (hole.outline.isEmpty()) rectangle(hole.location, hole.widthMm, hole.depthMm, hole.rotationDeg)
+        else hole.outline.map { BimOutlines.toModel(hole.location, hole.rotationDeg, it) }
 
     /** Peldaños y mesetas en orden de subida. La última contrahuella llega al forjado. */
     fun steps(stair: BimStair): List<BimStairStep> {
@@ -183,6 +184,9 @@ object BimBuildingGeometry {
      * el borde de desembarco.
      */
     fun stairOpening(stair: BimStair, undersideMm: Double): List<List<BimPoint2>> {
+        if (stair.holeOutline.isNotEmpty()) {
+            return listOf(stair.holeOutline.map { BimOutlines.toModel(stair.location, stair.directionDeg, it) })
+        }
         val length = stair.holeLengthMm
         val width = stair.holeWidthMm
         if (length == null || width == null) {
@@ -262,17 +266,37 @@ object BimBuildingGeometry {
 
     /** Huecos que recortan los forjados de [level]: los propios y los de escaleras que llegan. */
     fun slabCuts(document: BimDocument, level: BimLevel): List<List<BimPoint2>> =
-        document.elements().flatMap { element ->
-            when {
-                element is BimSlabHole && element.levelId == level.id -> listOf(footprint(element))
-                element is BimStair && element.cutsSlab -> {
-                    val from = document.level(element.levelId)?.elevationMm ?: return@flatMap emptyList()
-                    // También abre los forjados intermedios si salta varias plantas.
-                    if (from < level.elevationMm - 1.0 && from + element.riseMm >= level.elevationMm - 500.0) {
-                        stairOpening(element, underside(document, level) - from)
-                    } else emptyList()
-                }
-                else -> emptyList()
+        document.elements().flatMap { element -> cutsOf(document, element, level) }
+
+    /** Los mismos huecos, cada uno como un único contorno editable junto al elemento que lo abre. */
+    fun editableHoles(document: BimDocument, level: BimLevel): List<Pair<BimBuildingId, List<BimPoint2>>> =
+        document.elements().mapNotNull { element ->
+            val rings = cutsOf(document, element, level)
+            if (rings.isEmpty()) null
+            else element.id to BimOutlines.clean(BimRoomGeometry.merged(rings))
+        }
+
+    /** Superficie que la norma pide abrir y el hueco dibujado de [stair] deja tapada, en mm². */
+    fun holeShortfall(document: BimDocument, stair: BimStair): Double {
+        val underside = stairUnderside(document, stair)
+        val norm = stairOpening(
+            stair.copy(holeOutline = emptyList(), holeLengthMm = null, holeWidthMm = null), underside
+        )
+        val own = stairOpening(stair, underside).singleOrNull() ?: return 0.0
+        return if (norm.isEmpty()) 0.0 else BimRoomGeometry.uncoveredArea(norm, own)
+    }
+
+    private fun cutsOf(document: BimDocument, element: BimBuildingElement, level: BimLevel): List<List<BimPoint2>> =
+        when {
+            element is BimSlabHole && element.levelId == level.id -> listOf(footprint(element))
+            element is BimStair && element.cutsSlab -> {
+                val from = document.level(element.levelId)?.elevationMm
+                // También abre los forjados intermedios si salta varias plantas.
+                if (from != null && from < level.elevationMm - 1.0 &&
+                    from + element.riseMm >= level.elevationMm - 500.0
+                ) stairOpening(element, underside(document, level) - from)
+                else emptyList()
             }
+            else -> emptyList()
         }
 }

@@ -96,7 +96,9 @@ data class BimStair(
     /** Contrahuellas y huella se calculan solas según la norma al cambiar el desnivel. */
     val autoSteps: Boolean = false,
     /** Escalera de uso restringido (interior de una vivienda), CTE DB SUA 1, 4.1. */
-    val restrictedUse: Boolean = false
+    val restrictedUse: Boolean = false,
+    /** Hueco dibujado a mano, en los ejes de la escalera (se mueve y gira con ella); vacío es automático. */
+    val holeOutline: List<BimPoint2> = emptyList()
 ) : BimBuildingElement {
     init {
         require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
@@ -132,5 +134,7 @@ data class BimSlabHole(
     override val location: BimPoint2,
     val widthMm: Double,
     val depthMm: Double,
-    val rotationDeg: Double
+    val rotationDeg: Double,
+    /** Contorno a mano en los ejes del hueco; vacío es el rectángulo de sus medidas. */
+    val outline: List<BimPoint2> = emptyList()
 ) : BimBuildingElement

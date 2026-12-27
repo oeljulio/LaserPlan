@@ -35,6 +35,22 @@ object BimOutlines {
         return if (area(points) < 0.0) points.reversed() else points
     }
 
+    /** Punto del modelo en los ejes de un elemento situado en [origin] y girado [degrees]. */
+    fun toLocal(origin: BimPoint2, degrees: Double, p: BimPoint2): BimPoint2 {
+        val a = Math.toRadians(degrees)
+        val dx = p.xMm - origin.xMm
+        val dy = p.yMm - origin.yMm
+        return BimPoint2(clean(dx * cos(a) + dy * sin(a)), clean(-dx * sin(a) + dy * cos(a)))
+    }
+
+    /** Inversa de [toLocal]. */
+    fun toModel(origin: BimPoint2, degrees: Double, p: BimPoint2): BimPoint2 {
+        val a = Math.toRadians(degrees)
+        return BimPoint2(
+            origin.xMm + p.xMm * cos(a) - p.yMm * sin(a), origin.yMm + p.xMm * sin(a) + p.yMm * cos(a)
+        )
+    }
+
     /** Explica por qué [ring] no sirve como contorno; nulo si sirve. */
     fun problem(ring: List<BimPoint2>): String? {
         if (ring.size < 3) return "El contorno necesita al menos tres esquinas."

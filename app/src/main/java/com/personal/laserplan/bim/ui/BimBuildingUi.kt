@@ -108,11 +108,15 @@ private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimE
     val length = stair.holeLengthMm
     val width = stair.holeWidthMm
     val manual = length != null && width != null
-    Choice(if (manual) "Hueco a medida" else "Hueco según norma", listOf(
-        "Hueco según norma" to { viewModel.updateElement(stair.copy(holeLengthMm = null, holeWidthMm = null)) },
+    val drawn = stair.holeOutline.isNotEmpty()
+    Choice(if (drawn) "Hueco dibujado" else if (manual) "Hueco a medida" else "Hueco según norma", listOf(
+        "Hueco según norma" to {
+            viewModel.updateElement(stair.copy(holeLengthMm = null, holeWidthMm = null, holeOutline = emptyList()))
+        },
         "Hueco a medida" to {
             // Empieza en las medidas de la norma para retocarlas.
             viewModel.updateElement(stair.copy(
+                holeOutline = emptyList(),
                 holeLengthMm = length ?: norm?.first ?: (stair.widthMm * 2),
                 holeWidthMm = width ?: norm?.second ?: stair.widthMm
             ))
@@ -127,7 +131,10 @@ private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimE
         color = if (manual && norm != null && (length!! < norm.first - 1 || width!! < norm.second - 1))
             MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     )
-    if (manual) {
+    if (drawn) {
+        Text("Se retoca en planta: herramienta Forjado y toca el forjado al que llega.",
+            style = MaterialTheme.typography.bodySmall)
+    } else if (manual) {
         Numbers(stair, listOf(Field("Largo hueco mm", length!!), Field("Ancho hueco mm", width!!)), viewModel) {
             stair.copy(holeLengthMm = it[0], holeWidthMm = it[1])
         }

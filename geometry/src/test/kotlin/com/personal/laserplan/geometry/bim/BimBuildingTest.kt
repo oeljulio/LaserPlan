@@ -194,6 +194,38 @@ class BimBuildingTest {
     }
 
     @Test
+    fun aStairHoleIsEditedWithoutChangingTheStair() {
+        var document = BimDocument.empty()
+        val ground = document.levels().single().id
+        val stair = BimStair(
+            BimBuildingId.generate(), "Escalera", ground, BimPoint2(0.0, 0.0), BimStairShape.U,
+            30.0, 1000.0, 3000.0, 17, 280.0
+        )
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(stair)).document
+        document = BimBuildingCommands.addLevel(document).let { BimCommandProcessor.execute(document, it).document }
+        val upper = document.levels().maxByOrNull { it.elevationMm }!!
+        val automatic = BimBuildingGeometry.editableHoles(document, upper).single().second
+        assertNull(BimOutlines.problem(automatic))
+        assertTrue(automatic.size <= 12)
+        assertEquals(0.0, BimBuildingGeometry.holeShortfall(
+            document, stair.copy(holeOutline = automatic.map { BimOutlines.toLocal(stair.location, 30.0, it) })
+        ), 10_000.0)
+
+        val smaller = BimOutlines.moveEdge(automatic, 0, -300.0)
+        val drawn = stair.copy(holeOutline = smaller.map { BimOutlines.toLocal(stair.location, 30.0, it) })
+        assertTrue(BimBuildingGeometry.holeShortfall(document, drawn) > 10_000.0)
+        assertEquals(BimBuildingGeometry.steps(stair), BimBuildingGeometry.steps(drawn))
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(drawn)).document
+        val saved = BimNativeCodec.decode(BimNativeCodec.encode(document))
+        assertEquals(drawn, saved.element(stair.id))
+        val cut = BimBuildingGeometry.slabCuts(saved, upper).single()
+        cut.zip(smaller).forEach { (a, b) -> assertTrue(a.distanceTo(b) < 0.01) }
+        // El hueco viaja con la escalera.
+        val moved = BimBuildingGeometry.stairOpening(drawn.copy(location = BimPoint2(500.0, 0.0)), 2700.0).single()
+        assertEquals(cut.first().xMm + 500.0, moved.first().xMm, 0.01)
+    }
+
+    @Test
     fun aStairFitsTheCellBetweenAxes() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

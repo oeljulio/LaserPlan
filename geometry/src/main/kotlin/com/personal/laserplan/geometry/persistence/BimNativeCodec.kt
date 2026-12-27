@@ -138,7 +138,10 @@ object BimNativeCodec {
             .sortedBy { it.first }
         val ruledStairs = document.elements().any { it is BimStair && ruled(it) }
         val outlined = document.slabs().any { it.outline.isNotEmpty() } ||
-            document.elements().any { it is BimRoof && it.outline.isNotEmpty() }
+            document.elements().any {
+                (it is BimRoof && it.outline.isNotEmpty()) || (it is BimStair && it.holeOutline.isNotEmpty()) ||
+                    (it is BimSlabHole && it.outline.isNotEmpty())
+            }
         // Un contorno propio exige las mismas secciones que los ejes.
         val grids = outlined || document.draftingItems().any { it is BimGridLine }
         val building = grids || links.isNotEmpty() || fixed.isNotEmpty() || document.elements().isNotEmpty() ||
@@ -967,10 +970,14 @@ object BimNativeCodec {
                     map["autoSteps"] = element.autoSteps
                     map["restrictedUse"] = element.restrictedUse
                 }
+                if (element.holeOutline.isNotEmpty()) map["holeOutline"] = encodeRing(element.holeOutline)
             }
-            is BimSlabHole -> map.putAll(linkedMapOf<String, Any?>(
-                "widthMm" to element.widthMm, "depthMm" to element.depthMm, "rotationDeg" to element.rotationDeg
-            ))
+            is BimSlabHole -> {
+                map.putAll(linkedMapOf<String, Any?>(
+                    "widthMm" to element.widthMm, "depthMm" to element.depthMm, "rotationDeg" to element.rotationDeg
+                ))
+                if (element.outline.isNotEmpty()) map["outline"] = encodeRing(element.outline)
+            }
         }
         return map
     }
@@ -998,7 +1005,11 @@ object BimNativeCodec {
         }
         val opening = if (kind == "stair" && "headroomMm" in item) STAIR_OPENING_KEYS else emptySet()
         val rules = if (kind == "stair" && "autoSteps" in item) setOf("autoSteps", "restrictedUse") else emptySet()
-        val outline = if (kind == "roof" && "outline" in item) setOf("outline") else emptySet()
+        val outline = when {
+            (kind == "roof" || kind == "hole") && "outline" in item -> setOf("outline")
+            kind == "stair" && "holeOutline" in item -> setOf("holeOutline")
+            else -> emptySet()
+        }
         exactKeys(item, own + opening + rules + outline + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
         val id = BimBuildingId(string(item, "id", path))
         val name = string(item, "name", path)
@@ -1027,9 +1038,14 @@ object BimNativeCodec {
                 if (item["holeLengthMm"] == null) null else value("holeLengthMm"),
                 if (item["holeWidthMm"] == null) null else value("holeWidthMm"),
                 autoSteps = rules.isNotEmpty() && flag("autoSteps"),
-                restrictedUse = rules.isNotEmpty() && flag("restrictedUse")
+                restrictedUse = rules.isNotEmpty() && flag("restrictedUse"),
+                holeOutline = if (outline.isEmpty()) emptyList()
+                else decodeRing(item["holeOutline"], path + ".holeOutline")
             )
-            else -> BimSlabHole(id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"))
+            else -> BimSlabHole(
+                id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"),
+                if (outline.isEmpty()) emptyList() else decodeRing(item["outline"], path + ".outline")
+            )
         }
     }
 

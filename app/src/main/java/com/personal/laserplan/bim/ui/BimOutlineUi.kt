@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -38,12 +39,16 @@ import androidx.compose.ui.unit.sp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimOutlineMode
+import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimOutlines
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimRoof
+import kotlin.math.abs
 import kotlin.math.hypot
 
 private const val GRAB_DP = 24
+/** Bordes más cortos en pantalla no muestran cuadrado: estorbaría a las esquinas. */
+private const val MIN_EDGE_DP = 40
 
 /** Gestos sobre el contorno en edición: arrastrar borde o esquina, o tocar para escribir, añadir o quitar. */
 internal fun Modifier.bimOutline(
@@ -55,7 +60,6 @@ internal fun Modifier.bimOutline(
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         val current = state.value
         val edit = current.outline ?: return@awaitEachGesture
-        val ring = viewModel.outlineRing() ?: return@awaitEachGesture
         val width = size.width.toDouble()
         val height = size.height.toDouble()
         val viewport = current.viewport
@@ -65,11 +69,17 @@ internal fun Modifier.bimOutline(
         fun screen(p: BimPoint2) = viewport.modelToScreen(p, width, height)
             .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
         fun gap(a: Offset) = hypot(down.position.x - a.x, down.position.y - a.y)
-        val reach = GRAB_DP.dp.toPx()
-        val vertex = ring.indices.minByOrNull { gap(screen(ring[it])) }
-            ?.takeIf { gap(screen(ring[it])) <= reach }
-        val edge = ring.indices.minByOrNull { gap(screen(middle(ring, it))) }
-            ?.takeIf { vertex == null && gap(screen(middle(ring, it))) <= reach }
+        val rings = listOfNotNull(viewModel.outlineRing()?.let { null to it }) + viewModel.outlineHoles()
+        val minEdge = MIN_EDGE_DP.dp.toPx()
+        // El tirador visible más cercano, de cualquier contorno; en empate manda la esquina.
+        val grip = rings.flatMap { (id, ring) ->
+            ring.indices.map { Grip(id, ring, it, null, gap(screen(ring[it]))) } +
+                ring.indices.filter { length(ring, it) * scale >= minEdge }
+                    .map { Grip(id, ring, null, it, gap(screen(middle(ring, it))) + 1.0f) }
+        }.filter { it.gap <= GRAB_DP.dp.toPx() }.minByOrNull { it.gap }
+        val vertex = grip?.vertex
+        val edge = grip?.edge
+        if (grip != null) viewModel.setOutlineTarget(grip.holeId)
         val levelId = current.activeLevelId
         var dragging = false
         var latest: List<BimPoint2>? = null
@@ -83,9 +93,10 @@ internal fun Modifier.bimOutline(
                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
                 val moved = change.position - down.position
                 if (!dragging && moved.getDistance() > viewConfiguration.touchSlop) dragging = true
-                if (dragging && edit.mode == BimOutlineMode.MOVE && (vertex != null || edge != null)) {
+                if (dragging && edit.mode == BimOutlineMode.MOVE && grip != null) {
                     change.consume()
                     if (change.pressed) {
+                        val ring = grip.ring
                         latest = if (vertex != null) {
                             val to = BimOutlines.snappedVertex(
                                 current.document, levelId, ring, vertex, model(change.position), toleranceMm
@@ -110,11 +121,17 @@ internal fun Modifier.bimOutline(
                         when (edit.mode) {
                             BimOutlineMode.MOVE -> edge?.let(viewModel::askOutlineEdge)
                             BimOutlineMode.ADD -> {
-                                val (near, distance) = BimOutlines.nearestEdge(ring, at)
-                                if (distance <= toleranceMm * 2) viewModel.commitOutline(BimOutlines.insert(ring, near, at))
+                                val near = rings.map { it to BimOutlines.nearestEdge(it.second, at) }
+                                    .minByOrNull { it.second.second }
+                                if (near != null && near.second.second <= toleranceMm * 2) {
+                                    viewModel.setOutlineTarget(near.first.first)
+                                    viewModel.commitOutline(
+                                        BimOutlines.insert(near.first.second, near.second.first, at)
+                                    )
+                                }
                             }
-                            BimOutlineMode.REMOVE -> vertex?.let {
-                                viewModel.commitOutline(BimOutlines.remove(ring, it))
+                            BimOutlineMode.REMOVE -> if (vertex != null) {
+                                viewModel.commitOutline(BimOutlines.remove(grip.ring, vertex))
                             }
                         }
                     }
@@ -127,6 +144,13 @@ internal fun Modifier.bimOutline(
         }
     }
 }
+
+/** Tirador tocado: esquina o borde de un contorno. */
+private class Grip(
+    val holeId: BimBuildingId?, val ring: List<BimPoint2>, val vertex: Int?, val edge: Int?, val gap: Float
+)
+
+private fun length(ring: List<BimPoint2>, edge: Int): Double = ring[edge].distanceTo(ring[(edge + 1) % ring.size])
 
 private fun middle(ring: List<BimPoint2>, edge: Int): BimPoint2 {
     val a = ring[edge]
@@ -157,37 +181,46 @@ internal fun DrawScope.drawOutlines(
         drawPath(path(it), Color(0xFF667085), style = Stroke(1.5.dp.toPx(), pathEffect = dashes))
     }
     val edit = state.outline ?: return
-    val ring = viewModel.outlineRing() ?: return
-    drawPath(path(ring), ink.copy(alpha = 0.10f))
-    drawPath(path(ring), ink, style = Stroke(2.dp.toPx()))
+    val outer = viewModel.outlineRing() ?: return
+    val holes = viewModel.outlineHoles().map { it.second }
+    drawPath(path(outer), ink.copy(alpha = 0.10f))
+    val holeInk = Color(0xFFB54708)
+    holes.forEach { drawPath(path(it), Color.White.copy(alpha = 0.55f)) }
+    val scale = state.viewport.scaleFor(width, height)
     val half = 7.dp.toPx()
-    ring.indices.forEach { i ->
-        val a = ring[i]
-        val b = ring[(i + 1) % ring.size]
-        val at = screen(middle(ring, i))
-        if (edit.mode == BimOutlineMode.MOVE) {
-            drawRect(Color.White, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half))
-            drawRect(ink, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half), style = Stroke(2.dp.toPx()))
+    (listOf(outer to ink) + holes.map { it to holeInk }).forEach { (ring, color) ->
+        drawPath(path(ring), color, style = Stroke(2.dp.toPx()))
+        ring.indices.forEach { i ->
+            val pixels = length(ring, i) * scale
+            if (pixels < MIN_EDGE_DP.dp.toPx()) return@forEach
+            val at = screen(middle(ring, i))
+            if (edit.mode == BimOutlineMode.MOVE) {
+                drawRect(Color.White, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half))
+                drawRect(color, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half), style = Stroke(2.dp.toPx()))
+            }
+            val layout = measurer.measure(
+                Math.round(length(ring, i)).toString(),
+                TextStyle(color = color, fontSize = 11.sp, background = Color.White)
+            )
+            // La longitud queda por dentro del borde, sin pisar el tirador.
+            val normal = BimOutlines.outward(ring, i)
+            val inset = half + 4.dp.toPx() +
+                abs(normal.first.toFloat()) * layout.size.width / 2f +
+                abs(normal.second.toFloat()) * layout.size.height / 2f
+            val place = Offset(
+                at.x - normal.first.toFloat() * inset - layout.size.width / 2f,
+                at.y + normal.second.toFloat() * inset - layout.size.height / 2f
+            )
+            if (place.x >= 0f && place.y >= 0f && place.x < size.width && place.y < size.height) {
+                drawText(layout, topLeft = place)
+            }
         }
-        val layout = measurer.measure(
-            Math.round(a.distanceTo(b)).toString(), TextStyle(color = ink, fontSize = 11.sp, background = Color.White)
-        )
-        // La longitud queda por dentro del borde.
-        val normal = BimOutlines.outward(ring, i)
-        val inset = 18.dp.toPx()
-        val place = Offset(
-            at.x - normal.first.toFloat() * inset - layout.size.width / 2f,
-            at.y + normal.second.toFloat() * inset - layout.size.height / 2f
-        )
-        if (place.x >= 0f && place.y >= 0f && place.x < size.width && place.y < size.height) {
-            drawText(layout, topLeft = place)
+        ring.forEach {
+            val at = screen(it)
+            val rim = if (edit.mode == BimOutlineMode.REMOVE) Color(0xFFD92D20) else color
+            drawCircle(Color.White, 8.dp.toPx(), at)
+            drawCircle(rim, 8.dp.toPx(), at, style = Stroke(2.dp.toPx()))
         }
-    }
-    ring.forEach {
-        val at = screen(it)
-        val color = if (edit.mode == BimOutlineMode.REMOVE) Color(0xFFD92D20) else ink
-        drawCircle(Color.White, 9.dp.toPx(), at)
-        drawCircle(color, 9.dp.toPx(), at, style = Stroke(2.dp.toPx()))
     }
 }
 
@@ -196,6 +229,11 @@ internal fun DrawScope.drawOutlines(
 internal fun BimOutlineBar(state: BimEditorUiState, viewModel: BimEditorViewModel) {
     val edit = state.outline ?: return
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (viewModel.customHole()) {
+            OutlinedButton(
+                onClick = viewModel::resetHole, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("Hueco automático") }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(
                 selected = edit.mode == BimOutlineMode.ADD,
@@ -220,7 +258,7 @@ internal fun BimOutlineBar(state: BimEditorUiState, viewModel: BimEditorViewMode
         }
     }
     val edge = edit.askEdge ?: return
-    val ring = viewModel.outlineRing() ?: return
+    val ring = viewModel.editedRing() ?: return
     if (edge !in ring.indices) return
     var text by remember(edge) { mutableStateOf("") }
     val value = text.trim().replace(',', '.').toDoubleOrNull()
