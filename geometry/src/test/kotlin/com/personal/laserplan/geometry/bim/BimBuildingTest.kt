@@ -106,6 +106,35 @@ class BimBuildingTest {
     }
 
     @Test
+    fun levelsCanBeEditedAndDeleted() {
+        var document = BimDocument.empty()
+        val first = document.levels().single().id
+        fun run(command: BimCommand) {
+            document = BimCommandProcessor.execute(document, command).document
+        }
+        val nodes = square.indices.map { BimNode(BimNodeId("n$it"), first, square[it]) }
+        run(BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+            BimCommand.PutWall(BimWall(
+                BimWallId("m$it"), nodes[it].id, nodes[(it + 1) % 4].id, first, 0.0, 200.0, 2500.0
+            ))
+        }))
+        val (level, command) = BimBuildingCommands.addLevel(document, first)
+        run(command)
+        val shells = BimStoreys.shells(document, level.id)
+        run(BimCommand.PutSlab(BimSlabCommands.create(document, level.id, shells, middle, 300.0)))
+        run(BimLevelCommands.update(document, level.id, "Primera", 3000.0))
+        assertEquals("Primera", document.level(level.id)!!.name)
+        assertTrue(runCatching { BimLevelCommands.update(document, level.id, "Primera", 0.0) }.isFailure)
+        assertTrue(BimStoreys.uncovered(document).isEmpty())
+        run(BimCommand.RemoveWall(document.walls().first { it.levelId == level.id }.id))
+        assertEquals(1, BimStoreys.uncovered(document).size)
+        run(BimLevelCommands.delete(document, level.id))
+        assertEquals(1, document.levels().size)
+        assertEquals(4, document.walls().size)
+        assertTrue(document.slabs().isEmpty())
+    }
+
+    @Test
     fun elementsAreSavedAndUndoneAndALevelCopiesTheWalls() {
         var document = BimDocument.empty()
         val first = document.levels().single().id

@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.Properties
 
 /** Mantiene abierto un único proyecto y su editor. */
 class BimProjectsViewModel(
@@ -43,6 +46,58 @@ class BimProjectsViewModel(
         if (name.isBlank()) return
         store.rename(current.id, name)
         current = current.copy(name = name.trim())
+    }
+
+    /** Resultado de la última copia, importación o borrado. */
+    var notice by mutableStateOf<String?>(null)
+        private set
+
+    /** Guarda en [output] una copia del proyecto abierto. */
+    fun export(output: OutputStream?) {
+        notice = runCatching {
+            val document = editor.state.document
+            check(editor.state.storageError == null) { "El proyecto no se pudo abrir; no se copia." }
+            store.export(
+                current.name, document,
+                preferences?.exportProject(document.id.value) ?: Properties(),
+                requireNotNull(output) { "No se pudo crear el archivo." }
+            )
+            "Copia guardada."
+        }.getOrElse { "No se pudo exportar: " + it.message }
+    }
+
+    /** Crea un proyecto desde una copia y lo abre. */
+    fun import(input: InputStream?) {
+        notice = runCatching {
+            val (project, document, settings) =
+                store.import(requireNotNull(input) { "No se pudo leer el archivo." })
+            preferences?.importProject(document.id.value, settings)
+            open(project.id)
+            "Importado «" + project.name + "»."
+        }.getOrElse { "No se pudo importar: " + it.message }
+    }
+
+    /** Lleva a la papelera el proyecto abierto y abre el principal. */
+    fun deleteCurrent() {
+        val doomed = current
+        if (doomed.id == BimProjectStore.MAIN_ID) return
+        open(BimProjectStore.MAIN_ID)
+        notice = runCatching {
+            store.delete(doomed.id)
+            "«" + doomed.name + "» está en la papelera."
+        }.getOrElse { "No se pudo borrar: " + it.message }
+    }
+
+    /** Proyectos en la papelera. */
+    fun deleted(): List<BimProject> = store.deleted()
+
+    /** Recupera un proyecto de la papelera y lo abre. */
+    fun restore(id: String) {
+        notice = runCatching {
+            store.restore(id)
+            open(id)
+            "Proyecto recuperado."
+        }.getOrElse { "No se pudo recuperar: " + it.message }
     }
 
     override fun onCleared() {

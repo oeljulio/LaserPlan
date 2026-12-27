@@ -49,6 +49,35 @@ data class BimDrawingSettings(
 
 /** Archivo de preferencias, común a todos los proyectos. */
 class BimDrawingPreferences(private val file: Path) {
+    /** Ajustes propios del documento [id], para incluirlos en su copia de seguridad. */
+    fun exportProject(id: String): Properties {
+        val values = readAll()
+        val result = Properties()
+        values.stringPropertyNames().filter { it.endsWith(".$id") }
+            .forEach { result.setProperty(it, values.getProperty(it)) }
+        return result
+    }
+
+    /** Recupera los ajustes de una copia sin pisar los que ya existan. */
+    fun importProject(id: String, copy: Properties) {
+        val values = readAll()
+        copy.stringPropertyNames().filter { it.endsWith(".$id") && !values.containsKey(it) }
+            .forEach { values.setProperty(it, copy.getProperty(it)) }
+        Files.newOutputStream(file).use { values.store(it, null) }
+    }
+
+    private fun readAll(): Properties {
+        val values = Properties()
+        try {
+            Files.newInputStream(file).use(values::load)
+        } catch (_: IOException) {
+            // Todavía no hay preferencias.
+        } catch (_: IllegalArgumentException) {
+            values.clear()
+        }
+        return values
+    }
+
     /** Preferencias guardadas; un archivo ausente o ilegible no cambia nada. */
     fun load(projectId: String? = null): BimDrawingSettings {
         val values = Properties()

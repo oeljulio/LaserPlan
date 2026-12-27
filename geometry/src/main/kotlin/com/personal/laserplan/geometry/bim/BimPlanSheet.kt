@@ -300,7 +300,14 @@ object BimPlanSheetBuilder {
         drawing: Drawing, document: BimDocument, projection: BimPlanProjection,
         settings: BimPlanSettings, cutHeightMm: Double
     ) {
-        fun relation(id: BimWallId) = document.wall(id)?.let { BimCutPlane.of(it, cutHeightMm) }
+        val upper = HashMap<BimLevelId, List<List<BimPoint2>>>()
+        // El corte usa la altura con la que el muro llega a la planta superior.
+        fun relation(id: BimWallId) = document.wall(id)?.let { wall ->
+            val level = document.level(wall.levelId) ?: return@let BimCutPlane.of(wall, cutHeightMm)
+            val shells = upper.getOrPut(level.id) { BimStoreys.shellsAbove(document, level) }
+            val height = BimStoreys.wallTop(document, wall, shells) - level.elevationMm - wall.baseOffsetMm
+            BimCutPlane.of(wall.copy(heightMm = height), cutHeightMm)
+        }
         val (cut, uncut) = projection.wallRegions.partition { region ->
             region.contributingWallIds.any { relation(it) == BimCutRelation.CUT }
         }

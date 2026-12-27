@@ -5,6 +5,16 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.UUID
+import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import com.personal.laserplan.geometry.persistence.BimNativeFileStore
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.Properties
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** Proyecto BIM local: identidad, nombre visible y carpeta de su documento. */
 data class BimProject(val id: String, val name: String, val directory: Path)
@@ -51,6 +61,77 @@ class BimProjectStore(private val root: Path) {
         write(directory(id).resolve(NAME_FILE), clean)
     }
 
+    private val trash: Path get() = root.resolve("bim-trash")
+
+    /** Lleva el proyecto a la papelera sin destruir sus archivos. El principal no se borra. */
+    fun delete(id: String) {
+        if (id == MAIN_ID) throw IOException("El proyecto principal no se puede borrar.")
+        Files.createDirectories(trash)
+        Files.move(projects.resolve(id), trash.resolve(id), StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    /** Proyectos en la papelera. */
+    fun deleted(): List<BimProject> = if (Files.isDirectory(trash)) {
+        Files.newDirectoryStream(trash).use { stream ->
+            stream.filter { Files.isDirectory(it) }.map {
+                BimProject(it.fileName.toString(), read(it.resolve(NAME_FILE)) ?: "Proyecto sin nombre", it)
+            }
+        }.sortedBy { it.name.lowercase() }
+    } else emptyList()
+
+    /** Saca un proyecto de la papelera. */
+    fun restore(id: String) {
+        Files.createDirectories(projects)
+        Files.move(trash.resolve(id), projects.resolve(id), StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    /** Escribe en [output] una copia completa: nombre, plano y ajustes. */
+    fun export(name: String, document: BimDocument, settings: Properties, output: OutputStream) {
+        ZipOutputStream(output).use { zip ->
+            fun entry(file: String, bytes: ByteArray) {
+                zip.putNextEntry(ZipEntry(file))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            entry(NAME_FILE, name.toByteArray(Charsets.UTF_8))
+            entry(BimNativeFileStore.MAIN_FILE_NAME, BimNativeCodec.encode(document).toByteArray(Charsets.UTF_8))
+            val values = ByteArrayOutputStream().also { settings.store(it, null) }
+            entry(SETTINGS_FILE, values.toByteArray())
+        }
+    }
+
+    /**
+     * Crea un proyecto nuevo a partir de una copia. El plano se valida antes de
+     * crear nada y nunca se sobrescribe otro proyecto.
+     */
+    fun import(input: InputStream): Triple<BimProject, BimDocument, Properties> {
+        val entries = HashMap<String, ByteArray>()
+        ZipInputStream(input).use { zip ->
+            while (true) {
+                val next = zip.nextEntry ?: break
+                if (next.name !in COPY_FILES) continue
+                val bytes = ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val count = zip.read(buffer)
+                    if (count < 0) break
+                    bytes.write(buffer, 0, count)
+                    if (bytes.size() > MAX_ENTRY_BYTES) throw IOException("La copia es demasiado grande.")
+                }
+                entries[next.name] = bytes.toByteArray()
+            }
+        }
+        val text = entries[BimNativeFileStore.MAIN_FILE_NAME]?.toString(Charsets.UTF_8)
+            ?: throw IOException("El archivo no es una copia de LaserPlan.")
+        val document = BimNativeCodec.decode(text)
+        val settings = Properties()
+        entries[SETTINGS_FILE]?.let { settings.load(it.inputStream()) }
+        val name = entries[NAME_FILE]?.toString(Charsets.UTF_8)?.trim().orEmpty()
+        val project = create(name.ifEmpty { "Proyecto importado" })
+        BimNativeFileStore.save(project.directory, document)
+        return Triple(project, document, settings)
+    }
+
     private fun directory(id: String): Path = if (id == MAIN_ID) root.resolve("bim") else projects.resolve(id)
 
     private fun project(id: String): BimProject {
@@ -75,5 +156,8 @@ class BimProjectStore(private val root: Path) {
         const val MAIN_ID = "principal"
         private const val NAME_FILE = "name.txt"
         private const val CURRENT_FILE = "current.txt"
+        private const val SETTINGS_FILE = "settings.properties"
+        private const val MAX_ENTRY_BYTES = 64 * 1024 * 1024
+        private val COPY_FILES = setOf(NAME_FILE, BimNativeFileStore.MAIN_FILE_NAME, SETTINGS_FILE)
     }
 }

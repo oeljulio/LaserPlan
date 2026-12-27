@@ -105,6 +105,7 @@ import com.personal.laserplan.geometry.bim.layersThicknessMm
 import java.nio.file.Path
 import java.util.concurrent.Executors
 import kotlin.math.sqrt
+import com.personal.laserplan.geometry.bim.BimLevelCommands
 
 /** Herramienta activa del editor de planta BIM. */
 enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF }
@@ -1950,7 +1951,17 @@ class BimEditorViewModel(
             is BimSlabHole -> element.copy(location = at)
             is BimRoof -> return
         }
-        runWallCommand(BimCommand.PutElement(moved), "«" + element.name + "» movido.")
+        // Un pilar apilado en varias plantas es uno solo para quien dibuja: se mueve entero.
+        val stacked = if (moved !is BimColumn) emptyList() else state.document.elements()
+            .filterIsInstance<BimColumn>()
+            .filter { it.id != element.id && it.location.distanceTo(element.location) < 1.0 }
+            .map { BimCommand.PutElement(it.copy(location = moved.location, rotationDeg = moved.rotationDeg)) }
+        runWallCommand(
+            if (stacked.isEmpty()) BimCommand.PutElement(moved)
+            else BimCommand.Batch(listOf(BimCommand.PutElement(moved)) + stacked),
+            "«" + element.name + "» movido." +
+                if (stacked.isEmpty()) "" else " También " + stacked.size + " alineado(s) en otras plantas."
+        )
         state = state.copy(movingElement = false)
     }
 
@@ -2011,6 +2022,30 @@ class BimEditorViewModel(
         )
         runWallCommand(command, level.name + " creada.")
         if (state.document.level(level.id) != null) showLevel(level)
+    }
+
+    /** Cambia nombre y cota de la planta activa. */
+    fun updateLevel(name: String, elevationMm: Double) {
+        try {
+            val command = BimLevelCommands.update(state.document, state.activeLevelId, name, elevationMm)
+            runWallCommand(command, "Planta guardada.")
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo cambiar la planta.")
+        }
+    }
+
+    /** Borra la planta activa con todo su contenido. */
+    fun deleteLevel() {
+        val level = state.document.level(state.activeLevelId) ?: return
+        val command = try {
+            BimLevelCommands.delete(state.document, level.id)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudo borrar la planta.")
+            return
+        }
+        setTool(BimEditorTool.SELECT)
+        selectWall(null)
+        runWallCommand(command, level.name + " borrada. Pulsa Deshacer para recuperarla.")
     }
 
     /** Selecciona un forjado y muestra sus propiedades. */
@@ -2232,6 +2267,7 @@ class BimEditorViewModel(
         selectedWallId: BimWallId?,
         message: String
     ) {
+        val notice = lostOutlineNotice(state.document, document)
         state = state.copy(
             document = document,
             selectedWallId = selectedWallId?.takeIf { document.wall(it) != null },
@@ -2253,13 +2289,22 @@ class BimEditorViewModel(
             canRedo = session.canRedo(),
             hasUnsavedChanges = true,
             saveStatus = "Cambios pendientes · revisión " + document.revision,
-            message = message,
+            message = notice ?: message,
             projection = null,
             projectionRevision = null,
             projectionError = null
         )
         scheduleProjection()
         enqueueSave(document)
+    }
+
+    /** Avisa cuando un cambio deja un forjado o una cubierta sin contorno. */
+    private fun lostOutlineNotice(before: BimDocument, after: BimDocument): String? {
+        if (after.slabs().isEmpty() && after.elements().none { it is BimRoof }) return null
+        val lost = BimStoreys.uncovered(after) - BimStoreys.uncovered(before).keys
+        if (lost.isEmpty()) return null
+        return "Aviso: " + lost.values.joinToString { "«$it»" } +
+            " se queda sin contorno cerrado y no se ve en 3D. Cierra los muros o deshaz."
     }
 
     /** Solicita la planta vigente y la deriva fuera del hilo UI si hace falta. */

@@ -42,6 +42,8 @@ internal fun BimToolBar(
     onFit: () -> Unit
 ) {
     var category by rememberSaveable { mutableStateOf(BimToolCategory.BUILD) }
+    var editingLevel by rememberSaveable { mutableStateOf(false) }
+    if (editingLevel) BimLevelDialog(state, viewModel) { editingLevel = false }
     @Composable
     fun aids(modifier: Modifier) = OutlinedButton(
         onClick = { onAids(!aidsOpen) }, modifier = modifier.heightIn(min = 48.dp),
@@ -82,7 +84,8 @@ internal fun BimToolBar(
             "Área" to { onAids(false); viewModel.setTool(BimEditorTool.AREA) },
             "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit,
             "Subir" to { viewModel.changeLevel(1) }, "Bajar" to { viewModel.changeLevel(-1) },
-            "+ Planta" to { viewModel.addLevel(false) }, "Copiar planta" to { viewModel.addLevel(true) }
+            "+ Planta" to { viewModel.addLevel(false) }, "Copiar planta" to { viewModel.addLevel(true) },
+            "Editar planta" to { editingLevel = true }
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
