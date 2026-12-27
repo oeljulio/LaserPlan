@@ -181,6 +181,14 @@ class BimBuildingTest {
             }
         }
         assertNull(BimStairFit.cell(document, level, BimPoint2(9000.0, 1500.0)))
+
+        // El hueco de una U incluye el ojo entre tramos.
+        val u = options.first().copy(location = BimPoint2(0.0, 0.0), directionDeg = 0.0, turnsLeft = true)
+        val gap = BimPoint2((u.riserCount - 1) / 2 * u.treadMm - 10.0, u.widthMm / 2.0 + 50.0)
+        assertTrue(BimBuildingGeometry.stairOpening(u, 2600.0).any { ring ->
+            gap.xMm > ring.minOf { it.xMm } && gap.xMm < ring.maxOf { it.xMm } &&
+                gap.yMm > ring.minOf { it.yMm } && gap.yMm < ring.maxOf { it.yMm }
+        })
     }
 
     @Test

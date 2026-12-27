@@ -186,7 +186,8 @@ object BimBuildingGeometry {
         val length = stair.holeLengthMm
         val width = stair.holeWidthMm
         if (length == null || width == null) {
-            return steps(stair).filter { it.topMm + stair.headroomMm > undersideMm + 0.5 }.map { it.ring }
+            val rings = steps(stair).filter { it.topMm + stair.headroomMm > undersideMm + 0.5 }.map { it.ring }
+            return rings + listOfNotNull(well(stair, undersideMm))
         }
         val box = openingBox(stair, undersideMm) ?: return emptyList()
         val side = if (stair.turnsLeft) 1.0 else -1.0
@@ -201,6 +202,19 @@ object BimBuildingGeometry {
             listOf(u0 to v0, u0 + length to v0, u0 + length to v0 + width, u0 to v0 + width)
                 .map { (u, v) -> turned(stair.location, stair.directionDeg, u, v) }
         )
+    }
+
+    /** El ojo entre los dos tramos de una U: en obra no queda una tira de forjado sobre él. */
+    private fun well(stair: BimStair, undersideMm: Double): List<BimPoint2>? {
+        if (stair.shape != BimStairShape.U) return null
+        val box = openingBox(stair, undersideMm) ?: return null
+        val turn = (stair.riserCount - 1) / 2 * stair.treadMm
+        if (box.v1 - box.v0 <= stair.widthMm + U_GAP_MM || turn - box.u0 < 1.0) return null
+        val s = if (stair.turnsLeft) 1.0 else -1.0
+        val near = stair.widthMm / 2.0
+        val ring = listOf(box.u0 to near, turn to near, turn to near + U_GAP_MM, box.u0 to near + U_GAP_MM)
+            .map { (u, v) -> turned(stair.location, stair.directionDeg, u, v * s) }
+        return if (BimRoomGeometry.signedArea(ring) < 0.0) ring.reversed() else ring
     }
 
     /** Largo y ancho del hueco que pide la norma, en los ejes de la escalera. */
