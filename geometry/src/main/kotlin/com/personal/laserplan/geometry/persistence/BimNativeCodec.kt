@@ -119,6 +119,7 @@ object BimNativeCodec {
     fun encode(document: BimDocument): String {
         val fixed = document.walls().filter { it.fixedHeight }.map { it.id.value } +
             document.elements().filter { it is BimColumn && it.fixedHeight }.map { it.id.value }
+        val customStairs = document.elements().any { it is BimStair && customOpening(it) }
         val building = fixed.isNotEmpty() || document.elements().isNotEmpty() ||
             document.slabTypes().any { it.use == BimSlabUse.ROOF }
         val slabTyped = building || document.slabTypes().isNotEmpty()
@@ -287,7 +288,8 @@ object BimNativeCodec {
             ).apply { if (slabTyped) put("typeId", it.typeId?.value) }
         }
         if (building) payload["elements"] = document.elements().map(::encodeElement)
-        if (fixed.isNotEmpty()) payload["fixedHeights"] = fixed.sorted()
+        // Desde la versión 16 la lista es obligatoria, aunque esté vacía.
+        if (fixed.isNotEmpty() || customStairs) payload["fixedHeights"] = fixed.sorted()
         if (slabTyped) payload["slabTypes"] = document.slabTypes().map {
             linkedMapOf<String, Any?>(
                 "id" to it.id.value, "name" to it.name, "use" to it.use.name,
@@ -349,7 +351,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (document.elements().any { it is BimStair && customOpening(it) }) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
