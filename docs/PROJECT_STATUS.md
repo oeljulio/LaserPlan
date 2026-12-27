@@ -6,6 +6,7 @@
 - Nivel nuevo por debajo (Sótano N).
 - Barra por fases de obra: Replanteo, Estructura, Albañilería, Carpintería, Anotar, Vista.
 - Formato 20 solo en planos con ejes.
+- Asistente de ejes con dibujo en vivo, un campo por tramo y aviso «Empieza como en obra» en proyectos vacíos.
 
 ## Escaleras entre niveles, paso 2 (2026-12-27, pendiente de aceptación)
 

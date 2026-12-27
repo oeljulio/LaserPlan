@@ -13,6 +13,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +53,11 @@ internal fun BimToolBar(
 ) {
     var category by rememberSaveable { mutableStateOf(BimToolCategory.MASONRY) }
     var editingGrid by rememberSaveable { mutableStateOf(false) }
-    if (editingGrid) BimGridDialog(state, viewModel) { editingGrid = false }
+    if (editingGrid) BimGridDialog(state, viewModel, onSaved = onFit) { editingGrid = false }
+    // Un proyecto vacío dice por dónde empezar.
+    var hintClosed by rememberSaveable(state.document.id.toString()) { mutableStateOf(false) }
+    val untouched = !hintClosed && state.activeTool == BimEditorTool.SELECT && state.document.nodes().isEmpty() &&
+        state.document.draftingItems().isEmpty() && state.document.buildingElements().isEmpty()
     var editingLevel by rememberSaveable { mutableStateOf(false) }
     if (editingLevel) BimLevelDialog(state, viewModel) { editingLevel = false }
     @Composable
@@ -97,6 +106,20 @@ internal fun BimToolBar(
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (untouched) {
+            Surface(tonalElevation = 3.dp, shape = MaterialTheme.shapes.medium) {
+                Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Empieza como en obra", style = MaterialTheme.typography.titleSmall)
+                        Text("1. Crea los ejes. 2. Dibuja sobre ellos.", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { category = BimToolCategory.SETOUT; editingGrid = true }) {
+                        Text("Crear ejes")
+                    }
+                    TextButton(onClick = { hintClosed = true }) { Text("✕") }
+                }
+            }
+        }
         // Cuatro por fila para que se puedan tocar con el dedo.
         tools.chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

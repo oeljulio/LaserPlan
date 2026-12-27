@@ -3,6 +3,16 @@ package com.personal.laserplan.bim.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -77,68 +87,147 @@ internal fun DrawScope.drawGrid(state: BimEditorUiState, measurer: TextMeasurer)
     }
 }
 
-/** Separaciones entre ejes, origen y giro; al guardar se rehace la rejilla entera. */
+/** Nombre del eje [index] de una familia: 1, 2, 3… o A, B, C… */
+private fun axisName(index: Int, lettered: Boolean): String =
+    if (!lettered) (index + 1).toString()
+    else if (index < 26) ('A' + index).toString() else ('A' + index / 26 - 1).toString() + ('A' + index % 26)
+
+private fun distance(text: String): Double? =
+    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it >= 100.0 }
+
+/** Dibujo de cómo quedarán los ejes, a escala, mientras se escriben las distancias. */
 @Composable
-internal fun BimGridDialog(state: BimEditorUiState, viewModel: BimEditorViewModel, onClose: () -> Unit) {
+private fun GridPreview(across: List<Double>, up: List<Double>) {
+    val measurer = rememberTextMeasurer()
+    val ink = MaterialTheme.colorScheme.onSurface
+    val style = TextStyle(color = AXIS_INK, fontSize = 11.sp)
+    Canvas(Modifier.fillMaxWidth().height(180.dp).testTag("grid-preview")) {
+        val us = across.runningFold(0.0) { sum, step -> sum + step }
+        val vs = up.runningFold(0.0) { sum, step -> sum + step }
+        val margin = 28.dp.toPx()
+        val scale = minOf(
+            (size.width - 2 * margin) / maxOf(us.last(), 1.0), (size.height - 2 * margin) / maxOf(vs.last(), 1.0)
+        )
+        val left = (size.width - us.last() * scale).toFloat() / 2f
+        val bottom = size.height - (size.height - vs.last() * scale).toFloat() / 2f
+        val right = left + (us.last() * scale).toFloat()
+        val top = bottom - (vs.last() * scale).toFloat()
+        fun label(text: String, x: Float, y: Float, look: TextStyle = style) {
+            val layout = measurer.measure(text, look)
+            val at = Offset(x - layout.size.width / 2f, y - layout.size.height / 2f)
+            if (at.x >= 0f && at.y >= 0f && at.x < size.width && at.y < size.height) drawText(layout, topLeft = at)
+        }
+        val out = 14.dp.toPx()
+        us.forEachIndexed { i, u ->
+            val x = left + (u * scale).toFloat()
+            drawLine(AXIS_INK, Offset(x, top - out / 2), Offset(x, bottom + out / 2), 1.dp.toPx())
+            label(axisName(i, false), x, bottom + out + 2.dp.toPx())
+        }
+        vs.forEachIndexed { i, v ->
+            val y = bottom - (v * scale).toFloat()
+            drawLine(AXIS_INK, Offset(left - out / 2, y), Offset(right + out / 2, y), 1.dp.toPx())
+            label(axisName(i, true), left - out - 2.dp.toPx(), y)
+        }
+        val measure = TextStyle(color = ink, fontSize = 10.sp)
+        across.forEachIndexed { i, step ->
+            label(millimeters(step), left + ((us[i] + step / 2) * scale).toFloat(), top - out, measure)
+        }
+        up.forEachIndexed { i, step ->
+            label(millimeters(step), right + margin * 0.8f, bottom - ((vs[i] + step / 2) * scale).toFloat(), measure)
+        }
+    }
+}
+
+/** Una familia de ejes: una fila por cada distancia, con añadir y quitar. */
+@Composable
+private fun AxisFamily(title: String, help: String, lettered: Boolean, gaps: MutableList<String>) {
+    Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(help, style = MaterialTheme.typography.bodySmall)
+    gaps.forEachIndexed { i, text ->
+        val name = "Del eje ${axisName(i, lettered)} al ${axisName(i + 1, lettered)}"
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                text, { gaps[i] = it }, label = { Text(name) }, suffix = { Text("mm") }, singleLine = true,
+                isError = distance(text) == null,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.weight(1f).testTag((if (lettered) "grid-lettered-" else "grid-numbered-") + i)
+            )
+            if (gaps.size > 1) TextButton(onClick = { gaps.removeAt(i) }) { Text("Quitar") }
+        }
+    }
+    TextButton(onClick = { gaps.add(gaps.lastOrNull() ?: "4000") }) {
+        Text("+ Añadir eje ${axisName(gaps.size + 1, lettered)}")
+    }
+}
+
+/** Asistente de ejes: dibujo en vivo y una distancia por tramo; al guardar se rehace la rejilla. */
+@Composable
+internal fun BimGridDialog(
+    state: BimEditorUiState,
+    viewModel: BimEditorViewModel,
+    onSaved: () -> Unit,
+    onClose: () -> Unit
+) {
     val current = remember(state.document.id) { BimGridCommands.spec(state.document) }
-    fun list(values: List<Double>?) = values.orEmpty().joinToString(" ") { millimeters(it) }
     // Sin ejes previos arrancan en la esquina inferior izquierda de lo dibujado.
     val corner = remember(state.document.id) {
         val nodes = state.document.nodes().map { it.position }
         BimPoint2(nodes.minOfOrNull { it.xMm } ?: 0.0, nodes.minOfOrNull { it.yMm } ?: 0.0)
     }
-    var numbered by remember { mutableStateOf(list(current?.numbered)) }
-    var lettered by remember { mutableStateOf(list(current?.lettered)) }
+    val across = remember { (current?.numbered?.map { millimeters(it) } ?: listOf("4000")).toMutableStateList() }
+    val up = remember { (current?.lettered?.map { millimeters(it) } ?: listOf("4000")).toMutableStateList() }
     var x by remember { mutableStateOf(millimeters(Math.round((current?.origin ?: corner).xMm).toDouble())) }
     var y by remember { mutableStateOf(millimeters(Math.round((current?.origin ?: corner).yMm).toDouble())) }
     var angle by remember { mutableStateOf(millimeters(Math.round((current?.angleDeg ?: 0.0) * 100) / 100.0)) }
-    var error by remember { mutableStateOf("") }
+    var more by remember { mutableStateOf(false) }
 
-    fun spacings(text: String): List<Double>? = text.split(' ', ';', '+').filter { it.isNotBlank() }
-        .map { it.replace(',', '.').toDoubleOrNull() }.let { values ->
-            if (values.any { it == null }) null else values.filterNotNull()
-        }
+    val widths = across.mapNotNull(::distance)
+    val depths = up.mapNotNull(::distance)
+    val placement = listOf(x, y, angle).map { it.trim().replace(',', '.').toDoubleOrNull() }
+    val valid = widths.size == across.size && depths.size == up.size && placement.none { it == null }
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Ejes de replanteo") },
+        title = { Text(if (current == null) "Crear los ejes de la obra" else "Cambiar los ejes") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Escribe las distancias entre ejes en mm, separadas por espacios.",
+                    "Los ejes son las líneas de replanteo donde van muros y pilares. " +
+                        "Escribe la distancia entre uno y el siguiente.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                OutlinedTextField(
-                    numbered, { numbered = it }, label = { Text("Entre ejes 1, 2, 3…") },
-                    placeholder = { Text("4000 3500") }, modifier = Modifier.testTag("grid-numbered")
+                GridPreview(widths, depths)
+                Text(
+                    "Total: ${millimeters(widths.sum())} de ancho × ${millimeters(depths.sum())} de fondo (mm)",
+                    style = MaterialTheme.typography.labelMedium
                 )
-                OutlinedTextField(
-                    lettered, { lettered = it }, label = { Text("Entre ejes A, B, C…") },
-                    placeholder = { Text("5000") }, modifier = Modifier.testTag("grid-lettered")
-                )
-                OutlinedTextField(x, { x = it }, label = { Text("Cruce 1-A: X mm") }, singleLine = true)
-                OutlinedTextField(y, { y = it }, label = { Text("Cruce 1-A: Y mm") }, singleLine = true)
-                OutlinedTextField(angle, { angle = it }, label = { Text("Giro °") }, singleLine = true)
-                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+                AxisFamily("A lo ancho", "Líneas verticales 1, 2, 3… de izquierda a derecha.", false, across)
+                AxisFamily("A fondo", "Líneas horizontales A, B, C… de abajo arriba.", true, up)
+                TextButton(onClick = { more = !more }) { Text(if (more) "Menos opciones" else "Posición y giro") }
+                if (more) {
+                    OutlinedTextField(x, { x = it }, label = { Text("Cruce 1-A: X mm") }, singleLine = true)
+                    OutlinedTextField(y, { y = it }, label = { Text("Cruce 1-A: Y mm") }, singleLine = true)
+                    OutlinedTextField(angle, { angle = it }, label = { Text("Giro °") }, singleLine = true)
+                }
                 if (current != null) {
                     TextButton(onClick = { viewModel.setGrid(null); onClose() }) { Text("Borrar ejes") }
+                }
+                if (!valid) {
+                    Text("Cada distancia debe ser de 100 mm o más.", color = MaterialTheme.colorScheme.error)
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = {
-                val across = spacings(numbered)
-                val up = spacings(lettered)
-                val values = listOf(x, y, angle).map { it.trim().replace(',', '.').toDoubleOrNull() }
-                if (across == null || up == null || values.any { it == null } || (across + up).isEmpty() ||
-                    (across + up).any { it < 100.0 }
-                ) {
-                    error = "Revisa los números: cada distancia debe ser de 100 mm o más."
-                } else {
-                    viewModel.setGrid(BimGridSpec(across, up, BimPoint2(values[0]!!, values[1]!!), values[2]!!))
+            TextButton(
+                enabled = valid,
+                onClick = {
+                    viewModel.setGrid(
+                        BimGridSpec(widths, depths, BimPoint2(placement[0]!!, placement[1]!!), placement[2]!!)
+                    )
+                    onSaved()
                     onClose()
                 }
-            }) { Text("Guardar") }
+            ) { Text(if (current == null) "Crear ejes" else "Guardar") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } }
     )
