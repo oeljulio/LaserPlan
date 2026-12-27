@@ -26,6 +26,8 @@ import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimElementPlacement
+import com.personal.laserplan.geometry.bim.BimGridCommands
+import com.personal.laserplan.geometry.bim.BimGridSpec
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
@@ -1035,7 +1037,7 @@ class BimEditorViewModel(
     private fun captured(point: BimPoint2, marker: BimSnapCandidate?, start: BimPoint2?): BimPoint2 {
         when (marker?.kind) {
             BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
-            BimSnapKind.CENTER, BimSnapKind.QUADRANT -> return point
+            BimSnapKind.CENTER, BimSnapKind.QUADRANT, BimSnapKind.AXIS_CROSS -> return point
             else -> Unit
         }
         val x = if (point.xMm == start?.xMm) point.xMm else BimExactGeometry.capture(point.xMm)
@@ -1767,7 +1769,7 @@ class BimEditorViewModel(
     fun fitViewport(widthPx: Double, heightPx: Double, paddingPx: Double) {
         val points = state.document.nodes()
             .filter { it.levelId == state.activeLevelId }
-            .map { it.position }
+            .map { it.position } + BimGridCommands.lines(state.document).flatMap { listOf(it.start, it.end) }
         if (points.isEmpty()) {
             state = state.copy(viewport = BimViewportTransform())
             return
@@ -1883,7 +1885,9 @@ class BimEditorViewModel(
             // Cerca de una esquina o extremo de muro se coloca justo en él.
             val at = nearestNode(point, toleranceMm)
             val element: BimBuildingElement = when (tool) {
-                BimEditorTool.COLUMN -> aligned(
+                BimEditorTool.COLUMN -> onAxes(
+                    BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
+                ) ?: aligned(
                     BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
                 )
                 BimEditorTool.STAIR -> BimBuildingCommands.stair(state.document, state.activeLevelId, at, state.building)
@@ -1992,14 +1996,16 @@ class BimEditorViewModel(
             is DragTarget.Element -> {
                 val original = target.element
                 val raw = BimElementPlacement.moved(original, dxMm, dyMm)
-                val aligned = if (raw is BimColumn && state.snapEnabled) aligned(raw, toleranceMm) else raw
+                val aligned = if (raw is BimColumn && state.snapEnabled) {
+                    onAxes(raw, toleranceMm) ?: aligned(raw, toleranceMm)
+                } else raw
                 val snap = if (!state.snapEnabled || aligned != raw) null else BimElementPlacement.snap(
                     state.document, raw, toleranceMm, stackedWith(original).map { it.id }.toSet()
                 )
                 state = state.copy(
                     elementPreview = snap?.element ?: aligned, elementGuides = snap?.guides.orEmpty(),
                     message = when {
-                        aligned != raw -> "Ajustado al muro."
+                        aligned != raw -> "Ajustado."
                         snap?.toWall == true -> "Apoyado en la cara del muro."
                         snap?.guides?.isNotEmpty() == true -> "Alineado con otro objeto."
                         else -> "Suelta para dejarlo aquí."
@@ -2112,6 +2118,16 @@ class BimEditorViewModel(
         state.document.nodes().filter { it.levelId == state.activeLevelId }.map { it.position }
             .filter { it.distanceTo(point) <= toleranceMm }.minByOrNull { it.distanceTo(point) } ?: point
 
+    /** El pilar centrado en el cruce de ejes más cercano y orientado con ellos, si lo hay a mano. */
+    private fun onAxes(column: BimColumn, toleranceMm: Double): BimColumn? {
+        if (!state.snapEnabled) return null
+        val at = BimGridCommands.crossings(BimGridCommands.lines(state.document))
+            .filter { it.distanceTo(column.location) <= toleranceMm }
+            .minByOrNull { it.distanceTo(column.location) } ?: return null
+        val turn = BimGridCommands.spec(state.document)?.angleDeg ?: column.rotationDeg
+        return column.copy(location = at, rotationDeg = turn)
+    }
+
     private fun aligned(column: BimColumn, toleranceMm: Double): BimColumn =
         BimColumnPlacement.align(state.document, column, slabShells(), toleranceMm)
 
@@ -2137,6 +2153,25 @@ class BimEditorViewModel(
     }
 
     /** Muestra la planta siguiente o la anterior. */
+    fun addLevelBelow() {
+        val (level, command) = BimBuildingCommands.addLevelBelow(state.document)
+        runWallCommand(command, level.name + " creado.")
+        if (state.document.level(level.id) != null) showLevel(level)
+    }
+
+    /** Crea, cambia o quita (con `null`) los ejes de replanteo. */
+    fun setGrid(spec: BimGridSpec?) {
+        try {
+            runWallCommand(
+                if (spec == null) BimGridCommands.clear(state.document)
+                else BimGridCommands.replace(state.document, spec),
+                if (spec == null) "Ejes borrados." else "Ejes guardados."
+            )
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudieron crear los ejes.")
+        }
+    }
+
     fun changeLevel(step: Int) {
         val levels = state.document.levels().sortedBy { it.elevationMm }
         val index = levels.indexOfFirst { it.id == state.activeLevelId }

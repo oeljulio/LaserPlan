@@ -340,6 +340,8 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
+                drawGrid(state, textMeasurer)
+
                 val projection = state.projection
                 projection?.drafting?.forEach { item ->
                     when (item) {
@@ -372,6 +374,8 @@ fun BimEditorScreen(
                             drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
                         }
                         is BimDimensionLine -> Unit
+                        // Los ejes se dibujan aparte, en todas las plantas.
+                        is com.personal.laserplan.geometry.bim.BimGridLine -> Unit
                         // Los textos se dibujan en su propia capa.
                         is BimDraftingText -> Unit
                     }

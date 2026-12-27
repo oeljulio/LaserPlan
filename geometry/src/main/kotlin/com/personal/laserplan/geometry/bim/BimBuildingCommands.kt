@@ -89,6 +89,18 @@ object BimBuildingCommands {
      * Planta nueva encima de la más alta. Con [copyWallsFrom] copia sus muros y
      * huecos con identidades propias.
      */
+    /** Planta vacía bajo la más baja: sótano o cimentación. */
+    fun addLevelBelow(document: BimDocument): Pair<BimLevel, BimCommand> {
+        val bottom = document.levels().minByOrNull { it.elevationMm }!!
+        val used = document.levels().map { it.name }.toSet()
+        val name = generateSequence(1) { it + 1 }.map { "Sótano $it" }.first { it !in used }
+        val level = BimLevel(
+            BimLevelId.generate(), name, bottom.elevationMm - (wallHeight(document, bottom.id) + FLOOR_MM),
+            bottom.heightMm
+        )
+        return level to BimCommand.PutLevel(level)
+    }
+
     fun addLevel(
         document: BimDocument, copyWallsFrom: BimLevelId?, floorMm: Double = FLOOR_MM
     ): Pair<BimLevel, BimCommand> {

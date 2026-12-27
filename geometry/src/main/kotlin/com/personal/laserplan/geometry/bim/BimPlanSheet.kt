@@ -459,6 +459,20 @@ object BimPlanSheetBuilder {
         drawing: Drawing, document: BimDocument, projection: BimPlanProjection, scale: Int,
         warnings: MutableList<String>, hidden: Set<String>, dimensioned: Boolean
     ) {
+        // Los ejes son de todo el edificio: salen en el plano de cualquier planta.
+        BimGridCommands.lines(document).forEach { axis ->
+            drawing.line(axis.start, axis.end, PEN_FINE, dashed = true)
+            val length = axis.start.distanceTo(axis.end)
+            val radius = 4.0 * scale
+            listOf(axis.start to -1.0, axis.end to 1.0).forEach { (end, side) ->
+                val centre = BimPoint2(
+                    end.xMm + side * (axis.end.xMm - axis.start.xMm) / length * radius,
+                    end.yMm + side * (axis.end.yMm - axis.start.yMm) / length * radius
+                )
+                drawing.add(BimSheetArc(centre, radius, 0.0, 360.0, PEN_FINE))
+                drawing.add(BimSheetText(centre, axis.label, 3.0, false))
+            }
+        }
         projection.drafting.filter { it.id.value !in hidden && (dimensioned || it !is BimDimensionLine) }.forEach { item ->
             when (item) {
                 is BimDraftingLine -> drawing.line(item.start, item.end, PEN_FINE)
@@ -478,7 +492,7 @@ object BimPlanSheetBuilder {
                 )
                 is BimDraftingText ->
                     drawing.add(BimSheetText(item.anchor, item.text, maxOf(2.5, item.heightMm / scale), false))
-                is BimDraftingPoint, is BimRoomSeparator -> Unit
+                is BimDraftingPoint, is BimRoomSeparator, is BimGridLine -> Unit
                 is BimDimensionLine -> drawDimension(drawing, document, item, scale.toDouble(), warnings)
             }
         }

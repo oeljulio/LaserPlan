@@ -50,6 +50,7 @@ import com.personal.laserplan.geometry.bim.BimDocumentationItem
 import com.personal.laserplan.geometry.bim.BimDraftingId
 import com.personal.laserplan.geometry.bim.BimDraftingItem
 import com.personal.laserplan.geometry.bim.BimDraftingLine
+import com.personal.laserplan.geometry.bim.BimGridLine
 import com.personal.laserplan.geometry.bim.BimDraftingPolyline
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingPoint
@@ -119,6 +120,8 @@ object BimNativeCodec {
     const val TOP_LINKS_SCHEMA_VERSION = 18
     /** Escaleras unidas a un nivel o con peldaños según norma. */
     const val STAIR_RULES_SCHEMA_VERSION = 19
+    /** Ejes de replanteo. */
+    const val GRID_SCHEMA_VERSION = 20
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -131,7 +134,8 @@ object BimNativeCodec {
                 .mapNotNull { s -> s.topLink?.let { s.id.value to it } })
             .sortedBy { it.first }
         val ruledStairs = document.elements().any { it is BimStair && ruled(it) }
-        val building = links.isNotEmpty() || fixed.isNotEmpty() || document.elements().isNotEmpty() ||
+        val grids = document.draftingItems().any { it is BimGridLine }
+        val building = grids || links.isNotEmpty() || fixed.isNotEmpty() || document.elements().isNotEmpty() ||
             document.slabTypes().any { it.use == BimSlabUse.ROOF }
         val slabTyped = building || document.slabTypes().isNotEmpty()
         val slabbed = slabTyped || document.slabs().isNotEmpty()
@@ -244,6 +248,11 @@ object BimNativeCodec {
                         "startXmm" to item.start.xMm, "startYmm" to item.start.yMm,
                         "endXmm" to item.end.xMm, "endYmm" to item.end.yMm
                     )
+                    is BimGridLine -> linkedMapOf<String, Any?>(
+                        "kind" to "grid", "id" to item.id.value, "levelId" to item.levelId.value,
+                        "startXmm" to item.start.xMm, "startYmm" to item.start.yMm,
+                        "endXmm" to item.end.xMm, "endYmm" to item.end.yMm, "label" to item.label
+                    )
                     is BimDraftingLine -> linkedMapOf<String, Any?>(
                         "kind" to "line", "id" to item.id.value, "levelId" to item.levelId.value,
                         "startXmm" to item.start.xMm, "startYmm" to item.start.yMm,
@@ -300,10 +309,10 @@ object BimNativeCodec {
         }
         if (building) payload["elements"] = document.elements().map(::encodeElement)
         // Desde la versión 16 la lista es obligatoria, aunque esté vacía.
-        if (fixed.isNotEmpty() || customStairs || links.isNotEmpty() || ruledStairs) {
+        if (fixed.isNotEmpty() || customStairs || links.isNotEmpty() || ruledStairs || grids) {
             payload["fixedHeights"] = fixed.sorted()
         }
-        if (links.isNotEmpty() || ruledStairs) {
+        if (links.isNotEmpty() || ruledStairs || grids) {
             payload["topLinks"] = links.map { (id, link) ->
                 linkedMapOf<String, Any?>("id" to id, "levelId" to link.levelId.value, "offsetMm" to link.offsetMm)
             }
@@ -369,7 +378,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -415,7 +424,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..STAIR_RULES_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..GRID_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -614,6 +623,13 @@ object BimNativeCodec {
                         BimRoomSeparator(draftId, levelId,
                             BimPoint2(number(item, "startXmm", path), number(item, "startYmm", path)),
                             BimPoint2(number(item, "endXmm", path), number(item, "endYmm", path)))
+                    }
+                    "grid" -> {
+                        exactKeys(item, setOf("kind", "id", "levelId", "startXmm", "startYmm", "endXmm", "endYmm", "label"), path)
+                        BimGridLine(draftId, levelId,
+                            BimPoint2(number(item, "startXmm", path), number(item, "startYmm", path)),
+                            BimPoint2(number(item, "endXmm", path), number(item, "endYmm", path)),
+                            string(item, "label", path))
                     }
                     "polyline" -> {
                         exactKeys(item, setOf("kind", "id", "levelId", "points"), path)

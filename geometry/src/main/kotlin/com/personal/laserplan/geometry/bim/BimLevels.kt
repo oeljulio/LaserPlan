@@ -100,8 +100,12 @@ object BimLevelCommands {
         document.elements().filter { it.levelId == id }.forEach { commands += BimCommand.RemoveElement(it.id) }
         document.documentation().filter { it.levelId == id }
             .forEach { commands += BimCommand.RemoveDocumentation(it.id) }
-        document.draftingItems().filter { it.levelId == id }
-            .forEach { commands += BimCommand.RemoveDrafting(it.id) }
+        val other = document.levels().first { it.id != id }.id
+        document.draftingItems().filter { it.levelId == id }.forEach {
+            // Los ejes son de todo el edificio: pasan a otra planta.
+            commands += if (it is BimGridLine) BimCommand.PutDrafting(it.copy(levelId = other))
+            else BimCommand.RemoveDrafting(it.id)
+        }
         walls.forEach { commands += BimCommand.RemoveWall(it.id) }
         document.nodes().filter { it.levelId == id }.forEach { commands += BimCommand.RemoveNode(it.id) }
         // Lo que de otras plantas llegaba hasta aquí conserva su altura.

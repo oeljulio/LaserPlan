@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Recorrido de obra, paso 1: replanteo (2026-12-27, pendiente de aceptación)
+
+- Ejes de replanteo por separaciones, con origen y giro; se ven en todas las plantas y en el plano PDF. Muros, pilares y objetos se enganchan a ellos. Los muros no quedan ligados: mover los ejes no los mueve.
+- Nivel nuevo por debajo (Sótano N).
+- Barra por fases de obra: Replanteo, Estructura, Albañilería, Carpintería, Anotar, Vista.
+- Formato 20 solo en planos con ejes.
+
 ## Escaleras entre niveles, paso 2 (2026-12-27, pendiente de aceptación)
 
 - La escalera sale de un nivel y llega a otro (o desnivel fijo) y se ajusta al mover niveles.

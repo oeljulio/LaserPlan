@@ -431,6 +431,15 @@ data class BimDraftingPoint(
     val position: BimPoint2
 ) : BimDraftingItem
 
+/** Eje de replanteo con su etiqueta; se ve en todas las plantas. */
+data class BimGridLine(
+    override val id: BimDraftingId,
+    override val levelId: BimLevelId,
+    val start: BimPoint2,
+    val end: BimPoint2,
+    val label: String
+) : BimDraftingItem
+
 /** Rectángulo gráfico libre alineado con los ejes locales XY. */
 data class BimDraftingRectangle(
     override val id: BimDraftingId,
@@ -1226,6 +1235,9 @@ object BimDocumentValidator {
                     ) error("DRAFTING_CIRCLE_INVALID", "El radio y la extensión del círculo deben ser finitos y positivos.", item.id.value)
                 }
                 is BimDraftingPoint -> Unit
+                is BimGridLine -> if (item.label.isBlank() ||
+                    item.start.distanceTo(item.end) < BimDomainLimits.MIN_LINEAR_FEATURE_MM
+                ) error("GRID_LINE_INVALID", "El eje necesita etiqueta y longitud.", item.id.value)
                 is BimDimensionLine -> if (!item.offsetMm.isFinite() ||
                     listOf(item.from, item.to).any { !it.point.xMm.isFinite() || !it.point.yMm.isFinite() }
                 ) error("DIMENSION_INVALID", "La cota tiene valores no finitos.", item.id.value)
@@ -1252,6 +1264,7 @@ object BimDocumentValidator {
                 when (item) {
                     is BimRoomSeparator -> listOf(item.start, item.end)
                     is BimDraftingLine -> listOf(item.start, item.end)
+                    is BimGridLine -> listOf(item.start, item.end)
                     is BimDraftingPolyline -> item.points
                     is BimDraftingCircle -> {
                         val minX = item.center.xMm - item.radiusMm

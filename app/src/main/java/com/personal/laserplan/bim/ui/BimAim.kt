@@ -156,6 +156,8 @@ internal fun DrawScope.drawSnapMarker(kind: BimSnapKind, c: Offset, color: Color
         BimSnapKind.MIDPOINT -> {
             line(-1f, 0.8f, 1f, 0.8f); line(1f, 0.8f, 0f, -1f); line(0f, -1f, -1f, 0.8f)
         }
+        BimSnapKind.AXIS_CROSS -> { square(); line(-1f, 0f, 1f, 0f); line(0f, -1f, 0f, 1f) }
+        BimSnapKind.AXIS_LINE -> { line(-1.4f, 0f, 1.4f, 0f); drawCircle(color, r / 2, c, style = Stroke(w)) }
         BimSnapKind.INTERSECTION -> { line(-1f, -1f, 1f, 1f); line(-1f, 1f, 1f, -1f) }
         BimSnapKind.PERPENDICULAR -> {
             line(-1f, -1f, -1f, 1f); line(-1f, 1f, 1f, 1f); line(-1f, 0f, 0f, 0f); line(0f, 0f, 0f, 1f)
@@ -214,6 +216,8 @@ internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth:
         BIM_SNAP_OPTIONS.firstOrNull { kind in it.second }?.first
             ?: when (kind) {
                 BimSnapKind.GRID -> "Rejilla"
+                BimSnapKind.AXIS_CROSS -> "Cruce de ejes"
+                BimSnapKind.AXIS_LINE -> "Sobre eje de replanteo"
                 BimSnapKind.ALIGNMENT -> "Polar"
                 else -> null
             }

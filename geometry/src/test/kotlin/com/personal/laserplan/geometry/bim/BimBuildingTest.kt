@@ -136,6 +136,33 @@ class BimBuildingTest {
     }
 
     @Test
+    fun settingOutAxesAreSavedEditedAndCaughtByTheSnap() {
+        var document = BimDocument.empty()
+        val spec = BimGridSpec(listOf(4000.0, 3500.0), listOf(5000.0), BimPoint2(100.0, 200.0), 30.0)
+        document = BimCommandProcessor.execute(document, BimGridCommands.replace(document, spec)).document
+        assertEquals(listOf("1", "2", "3", "A", "B"), BimGridCommands.lines(document).map { it.label }.sorted())
+        assertEquals(6, BimGridCommands.crossings(BimGridCommands.lines(document)).size)
+        val read = BimGridCommands.spec(document)!!
+        assertEquals(spec.numbered, read.numbered)
+        assertEquals(spec.lettered, read.lettered)
+        assertEquals(100.0, read.origin.xMm, 1e-3)
+        assertEquals(200.0, read.origin.yMm, 1e-3)
+        assertEquals(30.0, read.angleDeg, 1e-6)
+
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(20, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(BimGridCommands.lines(document), BimGridCommands.lines(BimNativeCodec.decode(encoded)))
+
+        // Borrar la planta que los guarda no los borra.
+        val (below, add) = BimBuildingCommands.addLevelBelow(document)
+        assertTrue(below.elevationMm < 0.0)
+        document = BimCommandProcessor.execute(document, add).document
+        val first = BimGridCommands.lines(document).first().levelId
+        document = BimCommandProcessor.execute(document, BimLevelCommands.delete(document, first)).document
+        assertEquals(5, BimGridCommands.lines(document).size)
+    }
+
+    @Test
     fun aCornerColumnStaysFlushWithTheOuterFaces() {
         var document = BimDocument.empty()
         val id = document.levels().single().id

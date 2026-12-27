@@ -131,12 +131,33 @@ object BimElementPlacement {
             it.levelId == element.levelId && it.id != element.id && it.id !in ignored && it !is BimRoof &&
                 abs(quarter(angle(it) - angle(current))) < 1.0
         }.sortedBy { it.id.value }
+        val grid = BimGridCommands.lines(document)
         val (u, v) = axes(angle(current))
         listOf(u to v, v to u).forEach { (axis, across) ->
             if (used.any { abs(dot(it, axis)) > 1.0 - PARALLEL }) return@forEach
             val mine = span(rings(current).flatten(), axis)
             val middle = (mine.first + mine.second) / 2.0
             var best: Triple<Double, Double, BimBuildingElement>? = null
+            // Un eje de replanteo perpendicular a este sentido atrae bordes y centro.
+            var axisShift = Double.MAX_VALUE
+            var axisLine: BimGridLine? = null
+            grid.forEach { line ->
+                if (abs(dot(line.end, axis) - dot(line.start, axis)) > 1.0) return@forEach
+                val target = dot(line.start, axis)
+                listOf(mine.first, middle, mine.second).forEach { own ->
+                    val shift = target - own
+                    if (abs(shift) <= toleranceMm && abs(shift) < abs(axisShift)) {
+                        axisShift = shift
+                        axisLine = line
+                    }
+                }
+            }
+            val found = axisLine
+            if (found != null) {
+                current = moved(current, axis.first * axisShift, axis.second * axisShift)
+                guides += found.start to found.end
+                return@forEach
+            }
             others.forEach { other ->
                 val theirs = span(rings(other).flatten(), axis)
                 val centre = (theirs.first + theirs.second) / 2.0

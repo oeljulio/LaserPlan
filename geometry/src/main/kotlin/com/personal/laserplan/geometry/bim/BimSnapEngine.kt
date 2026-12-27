@@ -5,7 +5,7 @@ import kotlin.math.sin
 
 /** Tipos de referencia disponibles al capturar puntos del documento BIM. */
 enum class BimSnapKind {
-    NODE, VERTEX, ENDPOINT, DRAFTING_POINT, MIDPOINT, CENTER, QUADRANT,
+    NODE, AXIS_CROSS, AXIS_LINE, VERTEX, ENDPOINT, DRAFTING_POINT, MIDPOINT, CENTER, QUADRANT,
     INTERSECTION, PERPENDICULAR, EXTENSION, PARALLEL, ALIGNMENT, GRID,
     /** Esquina visible de un muro, en sus caras. */
     FACE_CORNER,
@@ -59,6 +59,8 @@ object BimSnapEngine {
     private const val EPS = 1e-10
     private const val NODE_PRIORITY = 110
     private const val VERTEX_PRIORITY = 105
+    private const val AXIS_CROSS_PRIORITY = 108
+    private const val AXIS_LINE_PRIORITY = 58
     private const val ENDPOINT_PRIORITY = 100
     private const val INTERSECTION_PRIORITY = 95
     private const val MIDPOINT_PRIORITY = 90
@@ -100,7 +102,10 @@ object BimSnapEngine {
             ids: List<String> = emptyList(),
             force: Boolean = false
         ) {
-            if (kind !in context.enabledKinds && kind != BimSnapKind.GRID) return
+            // La rejilla y los ejes de replanteo atraen siempre.
+            if (kind !in context.enabledKinds && kind != BimSnapKind.GRID &&
+                kind != BimSnapKind.AXIS_CROSS && kind != BimSnapKind.AXIS_LINE
+            ) return
             val distance = cursor.distanceTo(point)
             if (!distance.isFinite() || (!force && distance > toleranceMm)) return
             val candidate = BimSnapCandidate(point, kind, ids.sorted(), distance, priority)
@@ -121,6 +126,10 @@ object BimSnapEngine {
                 consider(node.position, BimSnapKind.NODE, NODE_PRIORITY, listOf(node.id.value))
             }
 
+        val axes = BimGridCommands.lines(document)
+        axes.forEach { consider(projectSegment(cursor, it.start, it.end), BimSnapKind.AXIS_LINE, AXIS_LINE_PRIORITY) }
+        BimGridCommands.crossings(axes).forEach { consider(it, BimSnapKind.AXIS_CROSS, AXIS_CROSS_PRIORITY) }
+
         document.draftingItems().asSequence()
             .filter { it.levelId == levelId }
             .forEach { item ->
@@ -129,6 +138,7 @@ object BimSnapEngine {
                         item.position, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
                     )
                     is BimDimensionLine -> Unit
+                    is BimGridLine -> Unit
                     is BimDraftingText -> consider(
                         item.anchor, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
                     )
