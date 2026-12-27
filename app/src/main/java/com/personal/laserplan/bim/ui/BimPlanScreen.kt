@@ -99,7 +99,7 @@ internal fun BimPlanScreen(
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }
-    val sheet = remember(
+    val built = remember(
         projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title,
         state.titleBlock
     ) {
@@ -112,9 +112,11 @@ internal fun BimPlanScreen(
                     if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) view?.copy(zone = null) else view,
                     state.titleBlock
                 )
-            }.getOrNull()
+            }
         }
     }
+    val sheet = built?.getOrNull()
+    val failure = built?.exceptionOrNull()?.let { "No se pudo generar el plano: " + (it.message ?: "error desconocido") }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         val current = sheet
         if (uri != null && current != null) scope.launch {
@@ -382,7 +384,7 @@ internal fun BimPlanScreen(
                 )
             }
         }
-        val notes = sheet?.warnings ?: listOf(state.projectionError ?: "Preparando el plano…")
+        val notes = sheet?.warnings ?: listOf(failure ?: state.projectionError ?: "Preparando el plano…")
         (notes.take(3) + listOfNotNull(message)).forEach {
             Text(it, style = MaterialTheme.typography.labelMedium)
         }

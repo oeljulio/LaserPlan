@@ -42,5 +42,5 @@
   `SpatialRenderer`. Sin conexión ni servicios.
 - Proyecto: https://github.com/google/filament
 - Licencia: Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
-- Pendiente antes de una Release: incluir el texto de la licencia y los avisos
-  en los assets de la APK y validar R8.
+- Texto y aviso incluidos en `app/src/main/assets/third_party/`.
+- Pendiente antes de una Release: validar R8 y la revisión legal.

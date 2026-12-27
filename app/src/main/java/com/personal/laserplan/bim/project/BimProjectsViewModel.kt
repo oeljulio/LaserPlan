@@ -36,9 +36,13 @@ class BimProjectsViewModel(
     }
 
     /** Crea un proyecto y lo abre. */
+    /** Crea y abre un proyecto; sin nombre recibe uno correlativo. */
     fun create(name: String) {
-        if (name.isBlank()) return
-        open(store.create(name).id)
+        val used = (store.list() + store.deleted()).map { it.name }.toSet()
+        val chosen = name.trim().ifEmpty {
+            generateSequence(1) { it + 1 }.map { "Proyecto $it" }.first { it !in used }
+        }
+        open(store.create(chosen).id)
     }
 
     /** Renombra el proyecto abierto. */
@@ -67,14 +71,17 @@ class BimProjectsViewModel(
     }
 
     /** Crea un proyecto desde una copia y lo abre. */
-    fun import(input: InputStream?) {
+    fun import(input: InputStream?): Boolean {
+        var imported = false
         notice = runCatching {
             val (project, document, settings) =
                 store.import(requireNotNull(input) { "No se pudo leer el archivo." })
             preferences?.importProject(document.id.value, settings)
             open(project.id)
+            imported = true
             "Importado «" + project.name + "»."
         }.getOrElse { "No se pudo importar: " + it.message }
+        return imported
     }
 
     /** Lleva a la papelera el proyecto abierto y abre el principal. */

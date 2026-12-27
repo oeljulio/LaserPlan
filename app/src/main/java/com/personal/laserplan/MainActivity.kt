@@ -2,6 +2,7 @@ package com.personal.laserplan
 
 import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -12,11 +13,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import com.personal.laserplan.bim.project.BimDrawingPreferences
 import com.personal.laserplan.bim.project.BimProjectStore
 import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.ui.BimEditorRoute
+import com.personal.laserplan.bim.ui.BimHomeScreen
 import com.personal.laserplan.bim.ui.BimProjectBar
 
 /** Activity raíz: mantiene abierta una sesión documental BIM offline, la del proyecto actual. */
@@ -47,9 +53,19 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    // key() descarta todo el estado de pantalla al cambiar de proyecto.
-                    key(projects.current.id) {
-                        BimEditorRoute(projects.editor, projects.current.name) { BimProjectBar(projects) }
+                    // La app arranca en el inicio; el botón Atrás del editor vuelve a él.
+                    var home by rememberSaveable { mutableStateOf(true) }
+                    if (home) {
+                        BimHomeScreen(projects, onEnter = { home = false })
+                    } else {
+                        // Declarado antes que el editor: sus propios «Atrás» tienen prioridad.
+                        BackHandler { home = true }
+                        // key() descarta todo el estado de pantalla al cambiar de proyecto.
+                        key(projects.current.id) {
+                            BimEditorRoute(projects.editor, projects.current.name) {
+                                BimProjectBar(projects, onHome = { home = true })
+                            }
+                        }
                     }
                 }
             }

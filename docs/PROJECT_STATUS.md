@@ -4943,3 +4943,10 @@ ambos criterios.
 - Acciones de CI fijadas por SHA.
 - d97141f, CI #444 (run 52035312670) correcto, con la firma fija.
 
+
+### Inicio y correcciones de la segunda auditoría (2026-12-27, pendiente de aceptación)
+
+- Rama `bim/inicio-y-correcciones`. No se une a `main` hasta que el usuario la pruebe.
+- Pantalla de inicio: continuar, proyecto nuevo, cargar `.laserplan`, abrir recientes (por fecha de guardado) y papelera. «Nuevo objeto paramétrico» visible y desactivado: el editor de objetos está en diseño y sin aprobar.
+- Importar crea una identidad de documento nueva y traslada sus preferencias. Las copias importadas antes siguen compartiéndolas.
+- Preferencias con sustitución atómica y copia anterior. Aviso y licencia de Filament en los assets. El plano muestra por qué falla.

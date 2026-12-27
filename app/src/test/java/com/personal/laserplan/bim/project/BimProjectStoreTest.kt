@@ -2,6 +2,7 @@ package com.personal.laserplan.bim.project
 
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 /** Varios proyectos sin mover el plano que ya existía. */
@@ -32,11 +33,13 @@ class BimProjectStoreTest {
             val store = BimProjectStore(root)
             val copy = java.io.ByteArrayOutputStream()
             val document = com.personal.laserplan.geometry.bim.BimDocument.empty()
-            store.export("Casa", document, java.util.Properties(), copy)
+            val preferences = java.util.Properties().apply { setProperty("block." + document.id.value, "cajetín") }
+            store.export("Casa", document, preferences, copy)
 
-            val (project, loaded, _) = store.import(copy.toByteArray().inputStream())
+            val (project, loaded, settings) = store.import(copy.toByteArray().inputStream())
+            assertEquals("cajetín", settings.getProperty("block." + loaded.id.value))
             assertEquals("Casa", project.name)
-            assertEquals(document.id, loaded.id)
+            assertNotEquals(document.id, loaded.id)
 
             store.delete(project.id)
             assertEquals(1, store.list().size)

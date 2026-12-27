@@ -507,6 +507,16 @@ class BimDocument internal constructor(
     internal val parameterProvenanceStore: Map<Pair<String, String>, BimParameterProvenance> =
         immutableMap(parameterProvenance)
 
+    /**
+     * El mismo contenido como documento distinto. Se usa al importar una copia, para que
+     * no comparta identidad (ni preferencias de dibujo) con el proyecto del que salió.
+     */
+    fun withNewIdentity(newId: BimDocumentId = BimDocumentId.generate()): BimDocument = BimDocument(
+        newId, name, revision, levelStore, nodeStore, wallStore, openingStore, spaceStore,
+        documentationStore, draftingStore, parameterProvenanceStore, wallTypeStore, materialStore,
+        openingStyleStore, slabStore, slabTypeStore, elementStore
+    )
+
     init {
         if (name.isBlank()) throw BimModelException("El nombre del documento no puede estar vacío.")
         if (revision < 0L) throw BimModelException("La revisión no puede ser negativa.")
