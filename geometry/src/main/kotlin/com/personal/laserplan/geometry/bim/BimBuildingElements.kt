@@ -78,8 +78,26 @@ data class BimStair(
     val treadMm: Double,
     val turnsLeft: Boolean = true,
     /** Abre su hueco en el forjado de la planta a la que llega. */
-    val cutsSlab: Boolean = true
+    val cutsSlab: Boolean = true,
+    /** Altura libre que debe quedar sobre cada peldaño; 2200 mm en uso general (CTE DB SUA 2). */
+    val headroomMm: Double = DEFAULT_HEADROOM_MM,
+    /** Largo del hueco a medida, en el sentido de arranque; nulo lo calcula la norma. */
+    val holeLengthMm: Double? = null,
+    /** Ancho del hueco a medida; nulo lo calcula la norma. */
+    val holeWidthMm: Double? = null
 ) : BimBuildingElement {
+    init {
+        require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
+        require((holeLengthMm == null) == (holeWidthMm == null)) { "El hueco a medida necesita largo y ancho." }
+        require(listOfNotNull(holeLengthMm, holeWidthMm).all { it.isFinite() && it >= 100.0 }) {
+            "El hueco debe medir 100 mm o más."
+        }
+    }
+
+    companion object {
+        const val DEFAULT_HEADROOM_MM = 2200.0
+    }
+
     val riserMm: Double get() = riseMm / riserCount
 }
 

@@ -47,6 +47,31 @@ class BimBuildingTest {
     }
 
     @Test
+    fun theStairOpeningKeepsTheHeadroomAndCanBeSetByHand() {
+        val stair = BimStair(
+            BimBuildingId("e"), "Escalera 1", level, BimPoint2(0.0, 0.0), BimStairShape.STRAIGHT, 0.0, 900.0,
+            2900.0, 16, 280.0
+        )
+        // Bajo un forjado a 2600 con 2200 libres, los dos primeros peldaños no necesitan hueco.
+        assertEquals(13, BimBuildingGeometry.stairOpening(stair, 2600.0).size)
+        val size = BimBuildingGeometry.openingSize(stair, 2600.0)!!
+        assertEquals(13 * 280.0, size.first, 1e-6)
+        assertEquals(900.0, size.second, 1e-6)
+        val manual = stair.copy(holeLengthMm = 3000.0, holeWidthMm = 1000.0)
+        val ring = BimBuildingGeometry.stairOpening(manual, 2600.0).single()
+        // Conserva el desembarco, en x = 15 huellas.
+        assertEquals(15 * 280.0, ring.maxOf { it.xMm }, 1e-6)
+        assertEquals(15 * 280.0 - 3000.0, ring.minOf { it.xMm }, 1e-6)
+
+        val document = BimCommandProcessor.execute(BimDocument.empty(), BimCommand.PutElement(
+            manual.copy(levelId = BimDocument.empty().levels().single().id)
+        )).document
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(17, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(document.elements().single(), BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
     fun aCornerColumnStaysFlushWithTheOuterFaces() {
         var document = BimDocument.empty()
         val id = document.levels().single().id

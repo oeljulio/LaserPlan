@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Hueco de escalera según altura libre (2026-12-27, pendiente de aceptación)
+
+- El hueco abarca los peldaños que no dejan la altura libre (2200 mm por defecto, editable) bajo lo que hay encima.
+- Puede fijarse a medida (largo y ancho); avisa si queda menor que el de la norma.
+- Formato 17 solo en planos que cambian esos valores; los anteriores usan el cálculo según norma al abrirse,
+  por lo que su hueco puede quedar algo más corto que antes.
+
 ## Arrastrar y girar objetos en planta (2026-12-27, pendiente de aceptación)
 
 - Pilares, escaleras, huecos de forjado, puertas y ventanas se arrastran con un dedo.

@@ -112,6 +112,8 @@ object BimNativeCodec {
 
     /** Muros y pilares de altura fija, que no siguen a la planta superior. */
     const val FIXED_HEIGHT_SCHEMA_VERSION = 16
+    /** Altura libre o hueco a medida en escaleras. */
+    const val STAIR_OPENING_SCHEMA_VERSION = 17
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -347,7 +349,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (document.elements().any { it is BimStair && customOpening(it) }) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -393,7 +395,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..FIXED_HEIGHT_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..STAIR_OPENING_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -893,13 +895,24 @@ object BimNativeCodec {
                 "widthMm" to element.widthMm, "riseMm" to element.riseMm,
                 "riserCount" to element.riserCount.toDouble(), "treadMm" to element.treadMm,
                 "turnsLeft" to element.turnsLeft, "cutsSlab" to element.cutsSlab
-            ))
+            )).also {
+                // Solo se escriben si cambian, para que el resto de planos conserve su versión.
+                if (customOpening(element)) map.putAll(linkedMapOf<String, Any?>(
+                    "headroomMm" to element.headroomMm, "holeLengthMm" to element.holeLengthMm,
+                    "holeWidthMm" to element.holeWidthMm
+                ))
+            }
             is BimSlabHole -> map.putAll(linkedMapOf<String, Any?>(
                 "widthMm" to element.widthMm, "depthMm" to element.depthMm, "rotationDeg" to element.rotationDeg
             ))
         }
         return map
     }
+
+    private val STAIR_OPENING_KEYS = setOf("headroomMm", "holeLengthMm", "holeWidthMm")
+
+    private fun customOpening(stair: BimStair): Boolean =
+        stair.headroomMm != BimStair.DEFAULT_HEADROOM_MM || stair.holeLengthMm != null
 
     private fun decodeElement(raw: Any?, path: String): BimBuildingElement {
         val item = objectValue(raw, path)
@@ -915,7 +928,8 @@ object BimNativeCodec {
             "hole" -> setOf("widthMm", "depthMm", "rotationDeg")
             else -> throw BimModelException("Elemento desconocido en " + path + ".")
         }
-        exactKeys(item, own + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
+        val opening = if (kind == "stair" && "headroomMm" in item) STAIR_OPENING_KEYS else emptySet()
+        exactKeys(item, own + opening + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
         val id = BimBuildingId(string(item, "id", path))
         val name = string(item, "name", path)
         val level = BimLevelId(string(item, "levelId", path))
@@ -937,7 +951,10 @@ object BimNativeCodec {
                 id, name, level, at,
                 enumValue(string(item, "shape", path), BimStairShape.values(), path + ".shape"),
                 value("directionDeg"), value("widthMm"), value("riseMm"), value("riserCount").toInt(),
-                value("treadMm"), flag("turnsLeft"), flag("cutsSlab")
+                value("treadMm"), flag("turnsLeft"), flag("cutsSlab"),
+                if (opening.isEmpty()) BimStair.DEFAULT_HEADROOM_MM else value("headroomMm"),
+                if (item["holeLengthMm"] == null) null else value("holeLengthMm"),
+                if (item["holeWidthMm"] == null) null else value("holeWidthMm")
             )
             else -> BimSlabHole(id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"))
         }

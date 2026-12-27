@@ -165,11 +165,69 @@ object BimBuildingGeometry {
         return result
     }
 
+    /**
+     * Hueco que la escalera abre en lo que tiene encima, cuya cara inferior está a
+     * [undersideMm] sobre el arranque. Según norma abarca los peldaños que no
+     * dejarían [BimStair.headroomMm] libres; a medida es un rectángulo que conserva
+     * el borde de desembarco.
+     */
+    fun stairOpening(stair: BimStair, undersideMm: Double): List<List<BimPoint2>> {
+        val length = stair.holeLengthMm
+        val width = stair.holeWidthMm
+        if (length == null || width == null) {
+            return steps(stair).filter { it.topMm + stair.headroomMm > undersideMm + 0.5 }.map { it.ring }
+        }
+        val box = openingBox(stair, undersideMm) ?: return emptyList()
+        val side = if (stair.turnsLeft) 1.0 else -1.0
+        var u0 = (box.u0 + box.u1 - length) / 2.0
+        var v0 = (box.v0 + box.v1 - width) / 2.0
+        when (stair.shape) {
+            BimStairShape.STRAIGHT -> u0 = box.u1 - length
+            BimStairShape.U -> u0 = box.u0
+            BimStairShape.L -> v0 = if (side > 0.0) box.v1 - width else box.v0
+        }
+        return listOf(
+            listOf(u0 to v0, u0 + length to v0, u0 + length to v0 + width, u0 to v0 + width)
+                .map { (u, v) -> turned(stair.location, stair.directionDeg, u, v) }
+        )
+    }
+
+    /** Largo y ancho del hueco que pide la norma, en los ejes de la escalera. */
+    fun openingSize(stair: BimStair, undersideMm: Double): Pair<Double, Double>? =
+        openingBox(stair.copy(holeLengthMm = null, holeWidthMm = null), undersideMm)
+            ?.let { (it.u1 - it.u0) to (it.v1 - it.v0) }
+
+    /** Cara inferior de lo que la escalera encuentra al llegar, medida desde su arranque. */
+    fun stairUnderside(document: BimDocument, stair: BimStair): Double {
+        val from = document.level(stair.levelId)?.elevationMm ?: 0.0
+        val arrival = from + stair.riseMm
+        val level = document.levels().filter { it.elevationMm > from + 1.0 }
+            .minByOrNull { abs(it.elevationMm - arrival) }?.takeIf { abs(it.elevationMm - arrival) <= 500.0 }
+        val under = level?.let { up ->
+            document.slabs().filter { it.levelId == up.id }.minOfOrNull { it.topOffsetMm - it.thicknessMm }
+        } ?: -DEFAULT_SLAB_MM
+        return (level?.elevationMm ?: arrival) + under - from
+    }
+
+    private class Box(val u0: Double, val u1: Double, val v0: Double, val v1: Double)
+
+    /** Rectángulo, en los ejes de la escalera, que envuelve el hueco según norma. */
+    private fun openingBox(stair: BimStair, undersideMm: Double): Box? {
+        val points = steps(stair).filter { it.topMm + stair.headroomMm > undersideMm + 0.5 }.flatMap { it.ring }
+        if (points.isEmpty()) return null
+        val a = Math.toRadians(stair.directionDeg)
+        val u = points.map { (it.xMm - stair.location.xMm) * cos(a) + (it.yMm - stair.location.yMm) * sin(a) }
+        val v = points.map { -(it.xMm - stair.location.xMm) * sin(a) + (it.yMm - stair.location.yMm) * cos(a) }
+        return Box(u.min(), u.max(), v.min(), v.max())
+    }
+
+    private const val DEFAULT_SLAB_MM = 300.0
+
     /** Escaleras que atraviesan o alcanzan una cubierta plana entre [bottom] y [top]. */
     fun roofCuts(document: BimDocument, bottom: Double, top: Double): List<List<BimPoint2>> =
         document.elements().filterIsInstance<BimStair>().filter { it.cutsSlab }.flatMap { stair ->
             val from = document.level(stair.levelId)?.elevationMm ?: return@flatMap emptyList()
-            if (from < top - 1.0 && from + stair.riseMm >= bottom - 500.0) steps(stair).map { it.ring }
+            if (from < top - 1.0 && from + stair.riseMm >= bottom - 500.0) stairOpening(stair, bottom - from)
             else emptyList()
         }
 
@@ -182,7 +240,7 @@ object BimBuildingGeometry {
                     val from = document.level(element.levelId)?.elevationMm ?: return@flatMap emptyList()
                     if (from < level.elevationMm - 1.0 && from + element.riseMm >= level.elevationMm - 500.0 &&
                         from + element.riseMm <= level.elevationMm + 500.0
-                    ) steps(element).map { it.ring } else emptyList()
+                    ) stairOpening(element, stairUnderside(document, element)) else emptyList()
                 }
                 else -> emptyList()
             }

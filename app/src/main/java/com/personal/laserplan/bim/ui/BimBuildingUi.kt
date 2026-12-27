@@ -59,6 +59,44 @@ private fun Choice(current: String, options: List<Pair<String, () -> Unit>>) {
     }
 }
 
+/** Hueco que abre la escalera: según la altura libre de la norma o a medida. */
+@Composable
+private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimEditorViewModel) {
+    val underside = BimBuildingGeometry.stairUnderside(document, stair)
+    val norm = BimBuildingGeometry.openingSize(stair, underside)
+    val length = stair.holeLengthMm
+    val width = stair.holeWidthMm
+    val manual = length != null && width != null
+    Choice(if (manual) "Hueco a medida" else "Hueco según norma", listOf(
+        "Hueco según norma" to { viewModel.updateElement(stair.copy(holeLengthMm = null, holeWidthMm = null)) },
+        "Hueco a medida" to {
+            // Empieza en las medidas de la norma para retocarlas.
+            viewModel.updateElement(stair.copy(
+                holeLengthMm = length ?: norm?.first ?: (stair.widthMm * 2),
+                holeWidthMm = width ?: norm?.second ?: stair.widthMm
+            ))
+        }
+    ))
+    Text(
+        "La norma pide " + (norm?.let { millimeters(it.first) + " × " + millimeters(it.second) + " mm" }
+            ?: "que no haya hueco") + " (altura libre " + millimeters(stair.headroomMm) + " mm)." +
+            if (manual && norm != null && (length!! < norm.first - 1 || width!! < norm.second - 1))
+                " El hueco a medida es menor: no cumple." else "",
+        style = MaterialTheme.typography.bodySmall,
+        color = if (manual && norm != null && (length!! < norm.first - 1 || width!! < norm.second - 1))
+            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    )
+    if (manual) {
+        Numbers(stair, listOf(Field("Largo hueco mm", length!!), Field("Ancho hueco mm", width!!)), viewModel) {
+            stair.copy(holeLengthMm = it[0], holeWidthMm = it[1])
+        }
+    } else {
+        Numbers(stair, listOf(Field("Altura libre mm", stair.headroomMm)), viewModel) {
+            stair.copy(headroomMm = it[0])
+        }
+    }
+}
+
 /** Fila de números y botón Guardar; [build] recibe los valores en el mismo orden. */
 @Composable
 private fun Numbers(
@@ -177,6 +215,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     "Sin hueco arriba" to { viewModel.updateElement(element.copy(cutsSlab = false)) }
                 ))
                 Text(BimBuildingGeometry.stairNotes(element), style = MaterialTheme.typography.bodySmall)
+                if (element.cutsSlab) StairOpening(document, element, viewModel)
                 Numbers(element, listOf(
                     Field("Ancho mm", element.widthMm), Field("Huella mm", element.treadMm),
                     Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
