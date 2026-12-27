@@ -4939,7 +4939,7 @@ ambos criterios.
 ### Retirada del editor 2D heredado (2026-12-27, pendiente de aceptación)
 
 - Autorizada por el usuario, en la rama `bim/retirar-editor-antiguo`; no se une a `main` hasta que la pruebe.
-- Borrados 223 archivos (69.296 líneas): `editor/`, `project/`, `LegacyEditorActivity`, la geometría y persistencia que solo usaban, y sus pruebas. Recuperables desde el historial (`b2e0ce5`).
+- Borrados 223 archivos (69.296 líneas): `editor/`, `project/`, `LegacyEditorActivity`, la geometría y persistencia que solo usaban, y sus pruebas; también los textos del editor antiguo en `strings.xml`. Recuperables desde el historial (`b2e0ce5`).
 - Acciones de CI fijadas por SHA.
 - d97141f, CI #444 (run 52035312670) correcto, con la firma fija.
 
