@@ -289,6 +289,17 @@ fun BimEditorScreen(
                                 viewModel, latestState, snapTolerancePx, latestAligning,
                                 onAligned = { aligningArea = false }
                             ) { areaDraft = it }
+                        } else if (state.outline != null) {
+                            Modifier
+                                .bimOutline(viewModel, latestState, snapTolerancePx)
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { centroid, pan, zoom, _ ->
+                                        viewModel.transformViewport(
+                                            zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                            centroid.x - size.width / 2.0, centroid.y - size.height / 2.0
+                                        )
+                                    }
+                                }
                         } else if (state.activeTool == BimEditorTool.OPENING) {
                             Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
@@ -445,6 +456,7 @@ fun BimEditorScreen(
                 }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
                 drawElementDrag(state, primaryColor)
+                drawOutlines(state, viewModel, textMeasurer, primaryColor)
                 state.separatorStart?.let {
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))

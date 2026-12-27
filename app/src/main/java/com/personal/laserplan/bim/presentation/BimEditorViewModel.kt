@@ -57,6 +57,7 @@ import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimStairFit
+import com.personal.laserplan.geometry.bim.BimOutlines
 import com.personal.laserplan.geometry.bim.BimSnapEngine
 import com.personal.laserplan.geometry.bim.BimSnapContext
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -150,6 +151,19 @@ private val AXIS_SNAP_KINDS = setOf(
     BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
 )
 
+/** Qué hace un toque mientras se edita un contorno. */
+enum class BimOutlineMode { MOVE, ADD, REMOVE }
+
+/** Edición de contorno: de un forjado o de una cubierta, con la silueta que se está arrastrando. */
+data class BimOutlineEdit(
+    val slabId: BimSlabId? = null,
+    val roofId: BimBuildingId? = null,
+    val mode: BimOutlineMode = BimOutlineMode.MOVE,
+    val preview: List<BimPoint2>? = null,
+    /** Borde tocado, para escribir cuánto moverlo. */
+    val askEdge: Int? = null
+)
+
 /** Opciones de la escalera [stairId]; [index] es la puesta. */
 data class BimStairChoice(val stairId: BimBuildingId, val options: List<BimStair>, val index: Int = 0) {
     val current: BimStair get() = options[index]
@@ -174,6 +188,8 @@ data class BimEditorUiState(
     val detailsId: String? = null,
     /** Objeto que se está arrastrando o girando, aún sin guardar. */
     val elementPreview: BimBuildingElement? = null,
+    /** Forjado o cubierta cuyo contorno se está editando con tiradores. */
+    val outline: BimOutlineEdit? = null,
     /** Escalera recién encajada en un recuadro y las demás que caben en él. */
     val stairFit: BimStairChoice? = null,
     val elementGuides: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
@@ -403,6 +419,7 @@ class BimEditorViewModel(
             selectedOpeningId = null,
             selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, elementPreview = null, elementGuides = emptyList(),
             stairFit = null,
+            outline = null,
             separatorStart = null,
             selectedSeparatorId = null,
             editingStyleId = null,
@@ -1699,7 +1716,7 @@ class BimEditorViewModel(
 
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
-        state = state.copy(stairFit = null)
+        state = state.copy(stairFit = null, outline = state.outline?.copy(preview = null, askEdge = null))
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.undo(state.document.revision) ?: return
@@ -1711,7 +1728,7 @@ class BimEditorViewModel(
 
     /** Rehace la última operación deshecha. */
     fun redo() {
-        state = state.copy(stairFit = null)
+        state = state.copy(stairFit = null, outline = state.outline?.copy(preview = null, askEdge = null))
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.redo(state.document.revision) ?: return
@@ -1836,6 +1853,14 @@ class BimEditorViewModel(
     }
 
     private fun placeSlab(point: BimPoint2) {
+        val existing = slabAt(point) ?: state.document.slabs().firstOrNull {
+            it.levelId == state.activeLevelId && it.outline.isNotEmpty() &&
+                BimRoomGeometry.shellAt(listOf(it.outline), point) != null
+        }
+        if (existing != null) {
+            editOutline(BimOutlineEdit(slabId = existing.id), existing.name)
+            return
+        }
         try {
             val slab = BimSlabCommands.create(
                 state.document, state.activeLevelId, slabShells(), point, state.slabThicknessMm,
@@ -1875,6 +1900,8 @@ class BimEditorViewModel(
         } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }
             ?: if (!roofs) null else BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
                 elements.filterIsInstance<BimRoof>().firstOrNull { inside(ring) && BimRoomGeometry.shellAt(listOf(ring), it.location) != null }
+            } ?: if (!roofs) null else elements.filterIsInstance<BimRoof>().firstOrNull {
+                it.outline.isNotEmpty() && inside(it.outline)
             }
     }
 
@@ -1886,6 +1913,10 @@ class BimEditorViewModel(
             BimEditorTool.STAIR -> existing is BimStair
             BimEditorTool.HOLE -> existing is BimSlabHole
             else -> existing is BimRoof
+        }
+        if (existing is BimRoof && same) {
+            editOutline(BimOutlineEdit(roofId = existing.id), existing.name)
+            return
         }
         if (existing != null && same) {
             setTool(BimEditorTool.SELECT)
@@ -2003,6 +2034,99 @@ class BimEditorViewModel(
         )
     }
 
+    private fun editOutline(edit: BimOutlineEdit, name: String) {
+        state = state.copy(
+            outline = edit,
+            message = "Editando «" + name + "»: arrastra un borde (cuadrado) o una esquina (círculo)."
+        )
+        if (outlineRing() == null) {
+            state = state.copy(outline = null, message = "No hay contorno: faltan muros que lo cierren.")
+        }
+    }
+
+    /** Contorno que se edita: el propio, o el que sale de los muros. */
+    fun outlineRing(): List<BimPoint2>? {
+        val edit = state.outline ?: return null
+        edit.preview?.let { return it }
+        val slab = edit.slabId?.let(state.document::slab)
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof
+        val own = slab?.outline ?: roof?.outline ?: return null
+        if (own.isNotEmpty()) return own
+        val shell = BimRoomGeometry.shellAt(slabShells(), slab?.location ?: roof!!.location) ?: return null
+        // La cubierta se edita por su borde visible, con el alero incluido.
+        val edge = if (roof == null) shell else BimRoomGeometry.expanded(shell, roof.overhangMm)
+        return BimOutlines.clean(edge)
+    }
+
+    fun setOutlineMode(mode: BimOutlineMode) {
+        val edit = state.outline ?: return
+        val next = if (edit.mode == mode) BimOutlineMode.MOVE else mode
+        state = state.copy(
+            outline = edit.copy(mode = next, preview = null),
+            message = when (next) {
+                BimOutlineMode.ADD -> "Toca un borde donde quieras la esquina nueva."
+                BimOutlineMode.REMOVE -> "Toca la esquina que sobra."
+                BimOutlineMode.MOVE -> "Arrastra un borde o una esquina."
+            }
+        )
+    }
+
+    /** Silueta durante el arrastre; no guarda nada. */
+    fun previewOutline(ring: List<BimPoint2>?) {
+        val edit = state.outline ?: return
+        state = state.copy(outline = edit.copy(preview = ring))
+    }
+
+    fun askOutlineEdge(edge: Int?) {
+        val edit = state.outline ?: return
+        state = state.copy(outline = edit.copy(askEdge = edge, preview = null))
+    }
+
+    /** Guarda [ring] como contorno propio. */
+    fun commitOutline(ring: List<BimPoint2>) {
+        val edit = state.outline ?: return
+        state = state.copy(outline = edit.copy(preview = null, askEdge = null))
+        BimOutlines.problem(ring)?.let { state = state.copy(message = it); return }
+        val slab = edit.slabId?.let(state.document::slab)
+        if (slab != null) {
+            runWallCommand(BimCommand.PutSlab(slab.copy(outline = ring)), "Contorno del forjado cambiado.")
+            return
+        }
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof ?: return
+        // El alero pasa a estar dibujado; el apoyo baja lo justo para que los faldones no se muevan.
+        val drop = if (roof.outline.isEmpty() && roof.form != BimRoofForm.FLAT) {
+            roof.overhangMm * roof.slopePercent / 100.0
+        } else 0.0
+        val changed = roof.copy(outline = ring, overhangMm = 0.0, baseOffsetMm = roof.baseOffsetMm - drop)
+        try {
+            checkRoof(changed)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "Forma no válida.")
+            return
+        }
+        runWallCommand(BimCommand.PutElement(changed), "Contorno de la cubierta cambiado.")
+    }
+
+    /** Recupera el contorno automático de los muros. */
+    fun resetOutline() {
+        val edit = state.outline ?: return
+        val slab = edit.slabId?.let(state.document::slab)
+        if (slab != null) {
+            runWallCommand(BimCommand.PutSlab(slab.copy(outline = emptyList())), "El forjado vuelve a los muros.")
+            return
+        }
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof ?: return
+        runWallCommand(BimCommand.PutElement(roof.copy(outline = emptyList())), "La cubierta vuelve a los muros.")
+    }
+
+    /** Sale de los tiradores y abre las propiedades. */
+    fun openOutlineProperties() {
+        val edit = state.outline ?: return
+        setTool(BimEditorTool.SELECT)
+        edit.slabId?.let(::selectSlab)
+        edit.roofId?.let(::selectElement)
+    }
+
     /** Muestra la planta [id]. */
     fun goToLevel(id: BimLevelId) {
         state.document.level(id)?.takeIf { it.id != state.activeLevelId }?.let(::showLevel)
@@ -2018,7 +2142,8 @@ class BimEditorViewModel(
 
     /** Falla con un mensaje claro si la forma no sirve para esa planta. */
     private fun checkRoof(roof: BimRoof) {
-        val shell = BimRoomGeometry.shellAt(slabShells(), roof.location) ?: return
+        val shell = roof.outline.ifEmpty { BimRoomGeometry.shellAt(slabShells(), roof.location).orEmpty() }
+        if (shell.isEmpty()) return
         BimBuildingGeometry.faces(roof, shell)
         val level = state.document.level(roof.levelId) ?: return
         val open = BimRoomGeometry.minus(shell, BimStoreys.shellsAbove(state.document, level))

@@ -62,7 +62,9 @@ data class BimRoof(
     val overhangMm: Double,
     val baseOffsetMm: Double,
     val thicknessMm: Double,
-    val typeId: BimSlabTypeId? = null
+    val typeId: BimSlabTypeId? = null,
+    /** Contorno de apoyo editado a mano; vacío sigue a los muros. */
+    val outline: List<BimPoint2> = emptyList()
 ) : BimBuildingElement
 
 /**

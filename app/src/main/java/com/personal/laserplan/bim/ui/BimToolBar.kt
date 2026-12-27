@@ -68,6 +68,7 @@ internal fun BimToolBar(
 
     if (state.activeTool != BimEditorTool.SELECT) {
         if (state.activeTool == BimEditorTool.STAIR) BimStairChoiceBar(state, viewModel)
+        BimOutlineBar(state, viewModel)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = { viewModel.setTool(BimEditorTool.SELECT) },

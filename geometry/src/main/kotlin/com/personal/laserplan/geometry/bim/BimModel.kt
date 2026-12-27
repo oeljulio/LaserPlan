@@ -369,7 +369,9 @@ data class BimSlab(
     val thicknessMm: Double,
     val topOffsetMm: Double = 0.0,
     /** Nulo: forjado genérico de espesor libre. */
-    val typeId: BimSlabTypeId? = null
+    val typeId: BimSlabTypeId? = null,
+    /** Contorno editado a mano; vacío sigue a los muros. */
+    val outline: List<BimPoint2> = emptyList()
 )
 
 /** Anotación documental vinculada a un nivel; no es una entidad constructiva. */

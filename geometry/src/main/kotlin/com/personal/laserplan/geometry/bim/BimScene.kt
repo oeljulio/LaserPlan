@@ -159,7 +159,8 @@ object BimSceneBuilder {
             )
             // Los muros suben hasta la cara inferior de su cubierta.
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
-                val ring = BimRoomGeometry.shellAt(shells, roof.location) ?: continue
+                val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(shells, roof.location).orEmpty() }
+                if (ring.isEmpty()) continue
                 val faces = runCatching { BimBuildingGeometry.faces(roof, ring) }.getOrNull() ?: continue
                 val support = level.elevationMm + roof.baseOffsetMm
                 for ((wallId, outline, top) in wallTops) {
@@ -179,7 +180,8 @@ object BimSceneBuilder {
             }
             for (slab in document.slabs().filter { it.levelId == level.id }) {
                 // Sin muros que lo cierren se conserva en el modelo, pero no se dibuja.
-                val ring = BimRoomGeometry.shellAt(shells, slab.location) ?: continue
+                val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shells, slab.location).orEmpty() }
+                if (ring.isEmpty()) continue
                 val top = level.elevationMm + slab.topOffsetMm
                 val bottom = top - slab.thicknessMm
                 val triangles = ArrayList<BimPoint3>()
@@ -210,7 +212,10 @@ object BimSceneBuilder {
                     }
                     is BimRoof -> {
                         if (!roofs) continue
-                        val ring = BimRoomGeometry.shellAt(shells, element.location) ?: continue
+                        val ring = element.outline.ifEmpty {
+                            BimRoomGeometry.shellAt(shells, element.location).orEmpty()
+                        }
+                        if (ring.isEmpty()) continue
                         val base = level.elevationMm + element.baseOffsetMm
                         val vertical = element.thicknessMm * BimBuildingGeometry.verticalFactor(element)
                         val faces = runCatching { BimBuildingGeometry.faces(element, ring) }.getOrNull()

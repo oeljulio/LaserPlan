@@ -1,0 +1,247 @@
+package com.personal.laserplan.bim.ui
+
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.BimOutlineMode
+import com.personal.laserplan.geometry.bim.BimOutlines
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimRoof
+import kotlin.math.hypot
+
+private const val GRAB_DP = 24
+
+/** Gestos sobre el contorno en edición: arrastrar borde o esquina, o tocar para escribir, añadir o quitar. */
+internal fun Modifier.bimOutline(
+    viewModel: BimEditorViewModel,
+    state: State<BimEditorUiState>,
+    tolerancePx: Double
+): Modifier = pointerInput(viewModel) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        val current = state.value
+        val edit = current.outline ?: return@awaitEachGesture
+        val ring = viewModel.outlineRing() ?: return@awaitEachGesture
+        val width = size.width.toDouble()
+        val height = size.height.toDouble()
+        val viewport = current.viewport
+        val scale = viewport.scaleFor(width, height)
+        val toleranceMm = tolerancePx / scale
+        fun model(at: Offset) = viewport.screenToModel(at.x.toDouble(), at.y.toDouble(), width, height)
+        fun screen(p: BimPoint2) = viewport.modelToScreen(p, width, height)
+            .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+        fun gap(a: Offset) = hypot(down.position.x - a.x, down.position.y - a.y)
+        val reach = GRAB_DP.dp.toPx()
+        val vertex = ring.indices.minByOrNull { gap(screen(ring[it])) }
+            ?.takeIf { gap(screen(ring[it])) <= reach }
+        val edge = ring.indices.minByOrNull { gap(screen(middle(ring, it))) }
+            ?.takeIf { vertex == null && gap(screen(middle(ring, it))) <= reach }
+        val levelId = current.activeLevelId
+        var dragging = false
+        var latest: List<BimPoint2>? = null
+        try {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } >= 2) {
+                    latest = null
+                    break
+                }
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                val moved = change.position - down.position
+                if (!dragging && moved.getDistance() > viewConfiguration.touchSlop) dragging = true
+                if (dragging && edit.mode == BimOutlineMode.MOVE && (vertex != null || edge != null)) {
+                    change.consume()
+                    if (change.pressed) {
+                        latest = if (vertex != null) {
+                            val to = BimOutlines.snappedVertex(
+                                current.document, levelId, ring, vertex, model(change.position), toleranceMm
+                            )
+                            BimOutlines.moveVertex(ring, vertex, to)
+                        } else {
+                            val normal = BimOutlines.outward(ring, edge!!)
+                            val raw = moved.x / scale * normal.first - moved.y / scale * normal.second
+                            val distance = BimOutlines.snappedDistance(
+                                current.document, levelId, ring, edge, raw, toleranceMm
+                            )
+                            BimOutlines.moveEdge(ring, edge, distance)
+                        }
+                        viewModel.previewOutline(latest)
+                    }
+                }
+                if (!change.pressed) {
+                    val ready = latest
+                    if (ready != null) viewModel.commitOutline(ready)
+                    else if (!dragging) {
+                        val at = model(change.position)
+                        when (edit.mode) {
+                            BimOutlineMode.MOVE -> edge?.let(viewModel::askOutlineEdge)
+                            BimOutlineMode.ADD -> {
+                                val (near, distance) = BimOutlines.nearestEdge(ring, at)
+                                if (distance <= toleranceMm * 2) viewModel.commitOutline(BimOutlines.insert(ring, near, at))
+                            }
+                            BimOutlineMode.REMOVE -> vertex?.let {
+                                viewModel.commitOutline(BimOutlines.remove(ring, it))
+                            }
+                        }
+                    }
+                    break
+                }
+            }
+        } finally {
+            // Si el gesto se interrumpe no queda una silueta sin guardar.
+            if (viewModel.state.outline?.preview != null) viewModel.previewOutline(null)
+        }
+    }
+}
+
+private fun middle(ring: List<BimPoint2>, edge: Int): BimPoint2 {
+    val a = ring[edge]
+    val b = ring[(edge + 1) % ring.size]
+    return BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+}
+
+/** Contornos propios de la planta, a trazos, y los tiradores del que se edita. */
+internal fun DrawScope.drawOutlines(
+    state: BimEditorUiState, viewModel: BimEditorViewModel, measurer: TextMeasurer, ink: Color
+) {
+    val width = size.width.toDouble()
+    val height = size.height.toDouble()
+    fun screen(p: BimPoint2) = state.viewport.modelToScreen(p, width, height)
+        .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+    fun path(ring: List<BimPoint2>) = Path().apply {
+        ring.forEachIndexed { i, p ->
+            val at = screen(p)
+            if (i == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+        }
+        close()
+    }
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(18f, 10f))
+    val own = state.document.slabs().filter { it.levelId == state.activeLevelId }.map { it.outline } +
+        state.document.elements().filterIsInstance<BimRoof>().filter { it.levelId == state.activeLevelId }
+            .map { it.outline }
+    own.filter { it.isNotEmpty() }.forEach {
+        drawPath(path(it), Color(0xFF667085), style = Stroke(1.5.dp.toPx(), pathEffect = dashes))
+    }
+    val edit = state.outline ?: return
+    val ring = viewModel.outlineRing() ?: return
+    drawPath(path(ring), ink.copy(alpha = 0.10f))
+    drawPath(path(ring), ink, style = Stroke(2.dp.toPx()))
+    val half = 7.dp.toPx()
+    ring.indices.forEach { i ->
+        val a = ring[i]
+        val b = ring[(i + 1) % ring.size]
+        val at = screen(middle(ring, i))
+        if (edit.mode == BimOutlineMode.MOVE) {
+            drawRect(Color.White, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half))
+            drawRect(ink, Offset(at.x - half, at.y - half), Size(2 * half, 2 * half), style = Stroke(2.dp.toPx()))
+        }
+        val layout = measurer.measure(
+            Math.round(a.distanceTo(b)).toString(), TextStyle(color = ink, fontSize = 11.sp, background = Color.White)
+        )
+        // La longitud queda por dentro del borde.
+        val normal = BimOutlines.outward(ring, i)
+        val inset = 18.dp.toPx()
+        val place = Offset(
+            at.x - normal.first.toFloat() * inset - layout.size.width / 2f,
+            at.y + normal.second.toFloat() * inset - layout.size.height / 2f
+        )
+        if (place.x >= 0f && place.y >= 0f && place.x < size.width && place.y < size.height) {
+            drawText(layout, topLeft = place)
+        }
+    }
+    ring.forEach {
+        val at = screen(it)
+        val color = if (edit.mode == BimOutlineMode.REMOVE) Color(0xFFD92D20) else ink
+        drawCircle(Color.White, 9.dp.toPx(), at)
+        drawCircle(color, 9.dp.toPx(), at, style = Stroke(2.dp.toPx()))
+    }
+}
+
+/** Acciones de la edición de contorno y el cuadro para mover un borde una distancia exacta. */
+@Composable
+internal fun BimOutlineBar(state: BimEditorUiState, viewModel: BimEditorViewModel) {
+    val edit = state.outline ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = edit.mode == BimOutlineMode.ADD,
+                onClick = { viewModel.setOutlineMode(BimOutlineMode.ADD) },
+                label = { Text("+ Esquina") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            )
+            FilterChip(
+                selected = edit.mode == BimOutlineMode.REMOVE,
+                onClick = { viewModel.setOutlineMode(BimOutlineMode.REMOVE) },
+                label = { Text("− Esquina") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
+                onClick = viewModel::resetOutline, contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) { Text("Seguir muros", maxLines = 1) }
+            OutlinedButton(
+                onClick = viewModel::openOutlineProperties, contentPadding = PaddingValues(horizontal = 4.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) { Text("Propiedades", maxLines = 1) }
+        }
+    }
+    val edge = edit.askEdge ?: return
+    val ring = viewModel.outlineRing() ?: return
+    if (edge !in ring.indices) return
+    var text by remember(edge) { mutableStateOf("") }
+    val value = text.trim().replace(',', '.').toDoubleOrNull()
+    AlertDialog(
+        onDismissRequest = { viewModel.askOutlineEdge(null) },
+        title = { Text("Mover este borde") },
+        text = {
+            Column {
+                Text("Hacia fuera en mm. Con signo menos, hacia dentro.")
+                OutlinedTextField(
+                    text, { text = it }, label = { Text("Distancia mm") }, singleLine = true,
+                    modifier = Modifier.testTag("outline-distance")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = value != null && value != 0.0,
+                onClick = { viewModel.commitOutline(BimOutlines.moveEdge(ring, edge, value!!)) }
+            ) { Text("Mover") }
+        },
+        dismissButton = { TextButton(onClick = { viewModel.askOutlineEdge(null) }) { Text("Cancelar") } }
+    )
+}

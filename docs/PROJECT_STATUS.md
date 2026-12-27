@@ -6,6 +6,7 @@
 - Nivel nuevo por debajo (Sótano N).
 - Barra por fases de obra: Replanteo, Estructura, Albañilería, Carpintería, Anotar, Vista.
 - Formato 20 solo en planos con ejes.
+- Contorno editable de forjados y cubiertas (Forjado o Cubierta y tocar el existente): arrastrar bordes y esquinas, distancia escrita, añadir y quitar esquinas, volver a los muros. Formato 21 solo si hay contorno propio. Pendiente: tiradores en huecos y pendiente por borde.
 - Selector de planta fijo sobre el plano.
 - Escalera por recuadro: al tocar entre muros o ejes se encaja y se cambia con Recta/L/U, Girar, uso y «Repetir arriba». Sin recuadro se coloca libre.
 - Asistente de ejes con dibujo en vivo, un campo por tramo y aviso «Empieza como en obra» en proyectos vacíos.

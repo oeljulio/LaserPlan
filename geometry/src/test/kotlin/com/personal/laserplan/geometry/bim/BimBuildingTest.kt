@@ -164,6 +164,36 @@ class BimBuildingTest {
     }
 
     @Test
+    fun anOutlineGrowsABalconyAndIsSaved() {
+        val square = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val wider = BimOutlines.moveEdge(square, 0, 500.0)
+        assertEquals(-500.0, wider.minOf { it.yMm }, 1e-6)
+        assertEquals(4, wider.size)
+        // Dos esquinas nuevas y sacar el tramo central hace un balcón.
+        val split = BimOutlines.insert(
+            BimOutlines.insert(square, 0, BimPoint2(2000.0, 0.0)), 1, BimPoint2(5000.0, 0.0)
+        )
+        val balcony = BimOutlines.moveEdge(split, 1, 1200.0)
+        assertEquals(8, balcony.size)
+        assertNull(BimOutlines.problem(balcony))
+        assertTrue(BimPoint2(2000.0, -1200.0) in balcony && BimPoint2(5000.0, -1200.0) in balcony)
+        assertTrue(BimOutlines.problem(BimOutlines.moveVertex(square, 0, BimPoint2(9000.0, 3000.0))) != null)
+
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val slab = BimSlab(
+            BimSlabId.generate(), "Forjado 1", level, BimPoint2(1000.0, 1000.0), 300.0, outline = balcony
+        )
+        document = BimCommandProcessor.execute(document, BimCommand.PutSlab(slab)).document
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(21, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(balcony, BimNativeCodec.decode(encoded).slabs().single().outline)
+        assertTrue(BimStoreys.uncovered(document).isEmpty())
+    }
+
+    @Test
     fun aStairFitsTheCellBetweenAxes() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

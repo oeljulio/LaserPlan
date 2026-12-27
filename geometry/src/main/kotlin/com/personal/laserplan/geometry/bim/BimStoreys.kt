@@ -96,9 +96,9 @@ object BimStoreys {
         val cache = HashMap<BimLevelId, List<List<BimPoint2>>>()
         fun lost(level: BimLevelId, at: BimPoint2) =
             BimRoomGeometry.shellAt(cache.getOrPut(level) { shells(document, level) }, at) == null
-        val slabs = document.slabs().filter { lost(it.levelId, it.location) }.map { it.id.value to it.name }
+        val slabs = document.slabs().filter { it.outline.isEmpty() && lost(it.levelId, it.location) }.map { it.id.value to it.name }
         val roofs = document.elements().filterIsInstance<BimRoof>()
-            .filter { lost(it.levelId, it.location) }.map { it.id.value to it.name }
+            .filter { it.outline.isEmpty() && lost(it.levelId, it.location) }.map { it.id.value to it.name }
         return (slabs + roofs).toMap()
     }
 
