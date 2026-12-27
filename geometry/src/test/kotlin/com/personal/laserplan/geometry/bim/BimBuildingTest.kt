@@ -238,7 +238,8 @@ class BimBuildingTest {
         run(BimBuildingCommands.put(document, BimBuildingCommands.roof(document, first, middle, defaults, null)))
 
         val text = BimNativeCodec.encode(document)
-        assertEquals(15, BimNativeCodec.schemaVersionOf(text))
+        // La escalera nueva calcula sus peldaños según norma: formato 19.
+        assertEquals(19, BimNativeCodec.schemaVersionOf(text))
         assertEquals(document.elements(), BimNativeCodec.decode(text).elements())
 
         val (level, command) = BimBuildingCommands.addLevel(document, first)
