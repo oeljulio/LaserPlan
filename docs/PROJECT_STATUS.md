@@ -4927,3 +4927,10 @@ ambos criterios.
 ### Firma fija de pruebas (2026-12-27, pendiente del secreto)
 
 - Rama `bim/firma-estable`, c44b516, CI #439 correcto. La CI firma Debug con el secreto `LASERPLAN_KEYSTORE_B64` si existe; la clave no está en el repositorio.
+
+### Correcciones de la auditoría (2026-12-27, pendiente de aceptación)
+
+- Rama `bim/correcciones-auditoria`, c3f6a11, CI #442 (run 52031524907) correcto, firmado con la clave fija (huella 95:13…4C:0F).
+- Exportar e importar proyectos (`.laserplan`), papelera recuperable (el principal no se borra); editar y borrar plantas; aviso de forjado o cubierta sin contorno; planta y 3D sin recálculos innecesarios; altura en obra del muro y plano de corte con ella; pilares alineados entre plantas se mueven juntos.
+- El punto de la auditoría sobre muros con recintos era erróneo: los recintos de la app se definen por un punto y no bloquean. La masa del muro es por m² y no depende de la altura.
+- Sin hacer: retirar el editor heredado (requiere autorización) y fijar las acciones de CI por SHA (sin acceso a esos repositorios).
