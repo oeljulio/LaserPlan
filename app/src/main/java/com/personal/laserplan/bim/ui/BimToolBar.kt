@@ -57,7 +57,7 @@ internal fun BimToolBar(
     // Un proyecto vacío dice por dónde empezar.
     var hintClosed by rememberSaveable(state.document.id.toString()) { mutableStateOf(false) }
     val untouched = !hintClosed && state.activeTool == BimEditorTool.SELECT && state.document.nodes().isEmpty() &&
-        state.document.draftingItems().isEmpty() && state.document.buildingElements().isEmpty()
+        state.document.draftingItems().isEmpty() && state.document.elements().isEmpty()
     var editingLevel by rememberSaveable { mutableStateOf(false) }
     if (editingLevel) BimLevelDialog(state, viewModel) { editingLevel = false }
     @Composable
