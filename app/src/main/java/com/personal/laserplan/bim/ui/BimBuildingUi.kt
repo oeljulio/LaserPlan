@@ -62,6 +62,44 @@ private fun Choice(current: String, options: List<Pair<String, () -> Unit>>) {
     }
 }
 
+/** Salida, llegada y cálculo de los peldaños. */
+@Composable
+private fun StairLevels(document: BimDocument, stair: BimStair, viewModel: BimEditorViewModel) {
+    val base = document.level(stair.levelId) ?: return
+    val levels = document.levels().sortedBy { it.elevationMm }
+    fun link(changed: BimStair, link: BimTopLink?) {
+        runCatching { BimLevelCommands.linked(document, changed, link) }
+            .onSuccess(viewModel::updateElement)
+            .onFailure { viewModel.showMessage(it.message ?: "No se pudo cambiar la escalera.") }
+    }
+    if (levels.size > 1) {
+        Choice("Desde " + base.name, levels.map { level ->
+            ("Desde " + level.name) to {
+                val keep = stair.topLink?.takeIf {
+                    (document.level(it.levelId)?.elevationMm ?: 0.0) > level.elevationMm + 1.0
+                }
+                link(stair.copy(levelId = level.id), keep)
+            }
+        })
+        val top = stair.topLink
+        Choice(
+            top?.let { "Hasta " + document.level(it.levelId)?.name } ?: "Desnivel fijo",
+            listOf<Pair<String, () -> Unit>>("Desnivel fijo" to { link(stair, null) }) +
+                levels.filter { it.elevationMm > base.elevationMm + 1.0 }.map { level ->
+                    ("Hasta " + level.name) to { link(stair, BimTopLink(level.id)) }
+                }
+        )
+    }
+    Choice(if (stair.autoSteps) "Peldaños según norma" else "Peldaños a mano", listOf(
+        "Peldaños según norma" to { viewModel.updateElement(stair.copy(autoSteps = true).adapted()) },
+        "Peldaños a mano" to { viewModel.updateElement(stair.copy(autoSteps = false)) }
+    ))
+    Choice(if (stair.restrictedUse) "Uso restringido (vivienda)" else "Uso general", listOf(
+        "Uso general" to { viewModel.updateElement(stair.copy(restrictedUse = false).adapted()) },
+        "Uso restringido (vivienda)" to { viewModel.updateElement(stair.copy(restrictedUse = true).adapted()) }
+    ))
+}
+
 /** Hueco que abre la escalera: según la altura libre de la norma o a medida. */
 @Composable
 private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimEditorViewModel) {
@@ -250,6 +288,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     "Abre hueco arriba" to { viewModel.updateElement(element.copy(cutsSlab = true)) },
                     "Sin hueco arriba" to { viewModel.updateElement(element.copy(cutsSlab = false)) }
                 ))
+                StairLevels(document, element, viewModel)
                 Text(BimBuildingGeometry.stairNotes(element), style = MaterialTheme.typography.bodySmall)
                 if (element.cutsSlab) StairOpening(document, element, viewModel)
                 Numbers(element, listOf(
@@ -257,10 +296,13 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
                     Field("Giro °", element.directionDeg)
                 ), viewModel) {
+                    // Tocar los peldaños los deja a mano; escribir el desnivel lo suelta del nivel.
+                    val byHand = it[1] != element.treadMm || it[2].toInt() != element.riserCount
                     element.copy(
                         widthMm = it[0], treadMm = it[1], riserCount = it[2].toInt(), riseMm = it[3],
-                        directionDeg = it[4]
-                    )
+                        directionDeg = it[4], autoSteps = element.autoSteps && !byHand,
+                        topLink = element.topLink.takeIf { _ -> it[3] == element.riseMm }
+                    ).adapted()
                 }
             }
             is BimSlabHole -> Numbers(element, listOf(

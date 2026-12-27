@@ -61,11 +61,14 @@ object BimBuildingCommands {
 
     fun stair(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimStair {
         val rise = rise(document, levelId)
+        // Llega a la planta de encima, si la hay, y la sigue.
+        val above = document.level(levelId)?.let { BimStoreys.next(document, it) }
         return BimStair(
             BimBuildingId.generate(), freeName(document, "Escalera"), levelId, at, defaults.stairShape,
             defaults.stairDirectionDeg, defaults.stairWidthMm, rise,
-            ceil(rise / 185.0).toInt().coerceAtLeast(3), defaults.stairTreadMm
-        )
+            ceil(rise / 185.0).toInt().coerceAtLeast(3), defaults.stairTreadMm,
+            topLink = above?.let { BimTopLink(it.id) }, autoSteps = true
+        ).adapted()
     }
 
     fun hole(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimSlabHole =

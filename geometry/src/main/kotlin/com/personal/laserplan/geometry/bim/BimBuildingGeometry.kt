@@ -82,7 +82,18 @@ object BimBuildingGeometry {
         val general = t >= 280 && r in 130.0..185.0 && (2 * r + t) in 540.0..700.0
         return "Contrahuella ${r.toInt()} · huella ${t.toInt()} · 2C+H ${(2 * r + t).toInt()} mm. " +
             "Uso restringido (vivienda): " + (if (restricted) "cumple" else "no cumple") +
-            ". Uso general: " + (if (general) "cumple medidas de peldaño" else "no cumple") + "."
+            ". Uso general: " + (if (general) "cumple medidas de peldaño" else "no cumple") + "." +
+            flightNote(stair)
+    }
+
+    /** La L y la U parten la subida en dos tramos con su meseta. */
+    private fun flightNote(stair: BimStair): String {
+        val treads = stair.riserCount - 1
+        val risers = if (stair.shape == BimStairShape.STRAIGHT) stair.riserCount
+        else maxOf(treads / 2 + 1, stair.riserCount - treads / 2 - 1)
+        val flight = risers * stair.riserMm
+        return if (stair.restrictedUse || flight <= 3200.0) ""
+        else " Un tramo salva ${flight.toInt()} mm y el máximo son 3200: usa otra forma o añade una planta intermedia."
     }
 
     private fun isConvex(ring: List<BimPoint2>): Boolean = ring.indices.all { i ->
@@ -203,11 +214,15 @@ object BimBuildingGeometry {
         val arrival = from + stair.riseMm
         val level = document.levels().filter { it.elevationMm > from + 1.0 }
             .minByOrNull { abs(it.elevationMm - arrival) }?.takeIf { abs(it.elevationMm - arrival) <= 500.0 }
-        val under = level?.let { up ->
-            document.slabs().filter { it.levelId == up.id }.minOfOrNull { it.topOffsetMm - it.thicknessMm }
-        } ?: -DEFAULT_SLAB_MM
-        return (level?.elevationMm ?: arrival) + under - from
+        return (level?.let { underside(document, it) } ?: (arrival - DEFAULT_SLAB_MM)) - from
     }
+
+    /** Cota de la cara inferior de los forjados de [level]. */
+    private fun underside(document: BimDocument, level: BimLevel): Double =
+        level.elevationMm + (
+            document.slabs().filter { it.levelId == level.id }.minOfOrNull { it.topOffsetMm - it.thicknessMm }
+                ?: -DEFAULT_SLAB_MM
+            )
 
     private class Box(val u0: Double, val u1: Double, val v0: Double, val v1: Double)
 
@@ -238,9 +253,10 @@ object BimBuildingGeometry {
                 element is BimSlabHole && element.levelId == level.id -> listOf(footprint(element))
                 element is BimStair && element.cutsSlab -> {
                     val from = document.level(element.levelId)?.elevationMm ?: return@flatMap emptyList()
-                    if (from < level.elevationMm - 1.0 && from + element.riseMm >= level.elevationMm - 500.0 &&
-                        from + element.riseMm <= level.elevationMm + 500.0
-                    ) stairOpening(element, stairUnderside(document, element)) else emptyList()
+                    // También abre los forjados intermedios si salta varias plantas.
+                    if (from < level.elevationMm - 1.0 && from + element.riseMm >= level.elevationMm - 500.0) {
+                        stairOpening(element, underside(document, level) - from)
+                    } else emptyList()
                 }
                 else -> emptyList()
             }
