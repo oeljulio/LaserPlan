@@ -293,6 +293,7 @@ fun BimEditorScreen(
                             Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
                             Modifier
+                                .bimDrag(viewModel, latestState, snapTolerancePx)
                                 .pointerInput(state.document.revision, state.activeLevelId) {
                                     detectTapGestures { offset ->
                                         tapModel(viewModel, latestState.value, offset, snapTolerancePx)
@@ -439,6 +440,7 @@ fun BimEditorScreen(
                     drawOpening(state, opening, surfaceColor, ink)
                 }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
+                drawElementDrag(state, primaryColor)
                 state.separatorStart?.let {
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))

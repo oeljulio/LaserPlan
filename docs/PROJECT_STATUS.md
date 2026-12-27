@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Arrastrar y girar objetos en planta (2026-12-27, pendiente de aceptación)
+
+- Pilares, escaleras, huecos de forjado, puertas y ventanas se arrastran con un dedo.
+- Junto a un muro el objeto se orienta y se apoya en su cara; si no, se alinea con otros objetos.
+- Un tirador y el botón «Girar 90°» giran el objeto. El ajuste se desactiva con el snap.
+- Sustituye al botón «Mover». Solo en planta; las cubiertas no se mueven.
+
 ## Estado vigente — 2026-12-26
 
 - **Etapa 5, entregas 2 a 4 (integradas en `main`). Aceptadas por el usuario en

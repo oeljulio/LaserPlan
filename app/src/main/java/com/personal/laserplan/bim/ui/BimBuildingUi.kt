@@ -90,8 +90,8 @@ private fun Numbers(
                 viewModel.updateElement(build(values.filterNotNull()))
             }
         }) { Text("Guardar") }
-        if (element !is BimRoof) {
-            TextButton(onClick = viewModel::startMovingElement) { Text("Mover") }
+        if (element !is BimRoof && !(element is BimColumn && element.circular)) {
+            TextButton(onClick = viewModel::turnSelectedElement) { Text("Girar 90°") }
         }
         TextButton(onClick = viewModel::deleteSelectedElement) {
             Text("Borrar", color = MaterialTheme.colorScheme.error)

@@ -25,6 +25,7 @@ import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
+import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
@@ -160,7 +161,9 @@ data class BimEditorUiState(
     /** Pilar, cubierta, escalera o hueco seleccionado. */
     val selectedElementId: BimBuildingId? = null,
     /** El siguiente toque lleva allí el elemento seleccionado. */
-    val movingElement: Boolean = false,
+    /** Objeto que se está arrastrando o girando, aún sin guardar. */
+    val elementPreview: BimBuildingElement? = null,
+    val elementGuides: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
     /** Valores con los que nace cada elemento nuevo. */
     val building: BimBuildingDefaults = BimBuildingDefaults(),
     val roofTypeId: BimSlabTypeId? = null,
@@ -385,7 +388,7 @@ class BimEditorViewModel(
             distanceInputMm = "",
             openingPreview = null,
             selectedOpeningId = null,
-            selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, movingElement = false,
+            selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, elementPreview = null, elementGuides = emptyList(),
             separatorStart = null,
             selectedSeparatorId = null,
             editingStyleId = null,
@@ -447,12 +450,6 @@ class BimEditorViewModel(
         if (state.activeTool == BimEditorTool.DIMENSION) {
             placeDimension(point, hitToleranceMm)
             return
-        }
-        if (state.activeTool == BimEditorTool.SELECT && state.movingElement) {
-            state.selectedElementId?.let(state.document::element)?.let {
-                moveElement(it, point, hitToleranceMm)
-                return
-            }
         }
         if (state.activeTool == BimEditorTool.SELECT) {
             val moving = selectedDimension()
@@ -1827,8 +1824,12 @@ class BimEditorViewModel(
         selectWall(null)
         val element = id?.let(state.document::element)
         state = state.copy(
-            selectedElementId = element?.id, selectedSlabId = null, movingElement = false,
-            message = if (element == null) "Sin selección." else element.name + " seleccionado."
+            selectedElementId = element?.id, selectedSlabId = null, elementPreview = null, elementGuides = emptyList(),
+            message = when (element) {
+                null -> "Sin selección."
+                is BimRoof -> element.name + " seleccionado."
+                else -> element.name + " seleccionado. Arrástralo para moverlo; el círculo lo gira."
+            }
         )
     }
 
@@ -1938,31 +1939,156 @@ class BimEditorViewModel(
         savePreferences()
     }
 
-    fun startMovingElement() {
-        state = state.copy(movingElement = true, message = "Toca el nuevo sitio en la planta.")
+    /** Lo que el dedo puede arrastrar en planta. */
+    private sealed interface DragTarget {
+        data class Element(val element: BimBuildingElement) : DragTarget
+        data class Opening(val opening: BimOpening) : DragTarget
     }
 
-    /** Lleva el elemento seleccionado a [point], con el mismo ajuste que al colocarlo. */
-    private fun moveElement(element: BimBuildingElement, point: BimPoint2, toleranceMm: Double) {
-        val at = nearestNode(point, toleranceMm)
-        val moved = when (element) {
-            is BimColumn -> aligned(element.copy(location = point), toleranceMm)
-            is BimStair -> element.copy(location = at)
-            is BimSlabHole -> element.copy(location = at)
-            is BimRoof -> return
+    private var dragTarget: DragTarget? = null
+
+    /** Toma el hueco u objeto que hay en [point] para arrastrarlo; `false` si no hay ninguno. */
+    fun grabAt(point: BimPoint2, toleranceMm: Double): Boolean {
+        dragTarget = null
+        if (state.storageError != null || state.migrationRequired) return false
+        val draggingTools = setOf(
+            BimEditorTool.SELECT, BimEditorTool.COLUMN, BimEditorTool.STAIR,
+            BimEditorTool.HOLE, BimEditorTool.ROOF
+        )
+        if (state.activeTool !in draggingTools) return false
+        dragTarget = openingAt(point, toleranceMm)?.let { DragTarget.Opening(it) }
+            ?: elementAt(point, toleranceMm, false)?.let { DragTarget.Element(it) }
+        return dragTarget != null
+    }
+
+    /** Toma el objeto seleccionado por su tirador de giro. */
+    fun grabSelected(): Boolean {
+        val element = state.selectedElementId?.let(state.document::element)
+        dragTarget = element?.let { DragTarget.Element(it) }
+        return element != null
+    }
+
+    /** Vista previa del arrastre: desplazamiento desde donde se tomó, y el punto bajo el dedo. */
+    fun dragBy(dxMm: Double, dyMm: Double, finger: BimPoint2, toleranceMm: Double) {
+        when (val target = dragTarget) {
+            is DragTarget.Opening -> dragOpening(target.opening, dxMm, dyMm, finger, toleranceMm)
+            is DragTarget.Element -> {
+                val original = target.element
+                val raw = BimElementPlacement.moved(original, dxMm, dyMm)
+                val aligned = if (raw is BimColumn && state.snapEnabled) aligned(raw, toleranceMm) else raw
+                val snap = if (!state.snapEnabled || aligned != raw) null else BimElementPlacement.snap(
+                    state.document, raw, toleranceMm, stackedWith(original).map { it.id }.toSet()
+                )
+                state = state.copy(
+                    elementPreview = snap?.element ?: aligned, elementGuides = snap?.guides.orEmpty(),
+                    message = when {
+                        aligned != raw -> "Ajustado al muro."
+                        snap?.toWall == true -> "Apoyado en la cara del muro."
+                        snap?.guides?.isNotEmpty() == true -> "Alineado con otro objeto."
+                        else -> "Suelta para dejarlo aquí."
+                    }
+                )
+            }
+            null -> return
         }
-        // Un pilar apilado en varias plantas es uno solo para quien dibuja: se mueve entero.
-        val stacked = if (moved !is BimColumn) emptyList() else state.document.elements()
+    }
+
+    /** Vista previa del giro, con imán a los muros y a los múltiplos de 45°. */
+    fun turnTo(degrees: Double) {
+        val element = (dragTarget as? DragTarget.Element)?.element ?: return
+        val angle = if (state.snapEnabled) {
+            BimElementPlacement.magnetAngle(state.document, element.levelId, degrees)
+        } else degrees
+        val turned = BimElementPlacement.turned(element, angle)
+        state = state.copy(
+            elementPreview = turned, elementGuides = emptyList(),
+            message = "Giro " + Math.round(BimElementPlacement.angle(turned)) + "°."
+        )
+    }
+
+    /** Gira 90° el objeto seleccionado. */
+    fun turnSelectedElement() {
+        val element = state.selectedElementId?.let(state.document::element) ?: return
+        commitElement(element, BimElementPlacement.turned(element, BimElementPlacement.angle(element) + 90.0))
+    }
+
+    /** Guarda lo arrastrado; se puede deshacer. */
+    fun dropDrag() {
+        val target = dragTarget ?: return
+        dragTarget = null
+        when (target) {
+            is DragTarget.Element -> {
+                val preview = state.elementPreview
+                state = state.copy(elementPreview = null, elementGuides = emptyList())
+                if (preview == null) return
+                if (state.activeTool != BimEditorTool.SELECT) setTool(BimEditorTool.SELECT)
+                selectElement(preview.id)
+                if (preview != target.element) commitElement(target.element, preview)
+            }
+            is DragTarget.Opening -> {
+                val preview = state.openingPreview
+                state = state.copy(openingPreview = null)
+                if (preview == null) return
+                if (state.activeTool != BimEditorTool.SELECT) setTool(BimEditorTool.SELECT)
+                selectOpening(preview.id)
+                if (preview != target.opening) updateOpening(preview)
+            }
+        }
+    }
+
+    /** Abandona el arrastre sin cambiar nada. */
+    fun cancelDrag() {
+        if (dragTarget == null) return
+        dragTarget = null
+        state = state.copy(elementPreview = null, elementGuides = emptyList(), openingPreview = null)
+    }
+
+    /** El hueco se desliza por su muro y salta a otro si el dedo llega a él. */
+    private fun dragOpening(
+        original: BimOpening, dxMm: Double, dyMm: Double, finger: BimPoint2, toleranceMm: Double
+    ) {
+        val host = state.document.wall(original.hostWallId) ?: return
+        val start = state.document.node(host.startNodeId)!!.position
+        val end = state.document.node(host.endNodeId)!!.position
+        val length = start.distanceTo(end)
+        val ux = (end.xMm - start.xMm) / length
+        val uy = (end.yMm - start.yMm) / length
+        val wall = wallAt(finger, toleranceMm) ?: host
+        // En el mismo muro conserva el punto por el que se tomó.
+        val station = original.offsetFromStartMm + original.widthMm / 2.0 + dxMm * ux + dyMm * uy
+        val touch = if (wall.id != host.id) finger
+        else BimPoint2(start.xMm + ux * station, start.yMm + uy * station)
+        try {
+            val placed = BimOpeningPlacement.place(
+                state.document, wall.id, touch, original.type, original.widthMm, original.heightMm,
+                0.0, original.id
+            )
+            state = state.copy(
+                openingPreview = original.copy(
+                    hostWallId = wall.id, offsetFromStartMm = placed.offsetFromStartMm
+                ),
+                message = "Suelta para dejar el hueco aquí."
+            )
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "Aquí no cabe.")
+        }
+    }
+
+    /** Un pilar apilado en varias plantas es uno solo para quien dibuja: se mueve entero. */
+    private fun stackedWith(element: BimBuildingElement): List<BimColumn> =
+        if (element !is BimColumn) emptyList() else state.document.elements()
             .filterIsInstance<BimColumn>()
             .filter { it.id != element.id && it.location.distanceTo(element.location) < 1.0 }
+
+    private fun commitElement(original: BimBuildingElement, moved: BimBuildingElement) {
+        val stacked = if (moved !is BimColumn) emptyList() else stackedWith(original)
             .map { BimCommand.PutElement(it.copy(location = moved.location, rotationDeg = moved.rotationDeg)) }
         runWallCommand(
             if (stacked.isEmpty()) BimCommand.PutElement(moved)
             else BimCommand.Batch(listOf(BimCommand.PutElement(moved)) + stacked),
-            "«" + element.name + "» movido." +
+            "«" + original.name + "» colocado." +
                 if (stacked.isEmpty()) "" else " También " + stacked.size + " alineado(s) en otras plantas."
         )
-        state = state.copy(movingElement = false)
     }
 
     private fun nearestNode(point: BimPoint2, toleranceMm: Double): BimPoint2 =
