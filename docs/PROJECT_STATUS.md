@@ -4923,3 +4923,15 @@ ambos criterios.
 - **Correcciones tras la primera prueba (commit 725e9c8, CI #435, run 52017677676, correcto; pendiente de aceptación):** el pilar se enrasa con la cara exterior al colocarlo o moverlo y recorta los muros; los muros suben hasta la cubierta inclinada (derivado, el dato del muro no cambia); la escalera abre hueco en la cubierta plana que alcanza; pilares, escaleras y huecos se pueden mover en planta; las cotas al tocar ya no se salen del plano.
 - **Plantas enlazadas (commit 792a07a, CI #437, run 52023096574, correcto; pendiente de aceptación):** muros y pilares llegan a la planta superior (muro bajo su forjado, pilar hasta su cota) salvo «Altura fija»; una planta nueva deja el espesor del forjado elegido; la cubierta no se genera bajo otra planta; el pilar atraviesa plantas, se ve en sus plantas y perfora forjado y cubierta; «+ Planta» copiando lleva pilares y sube la cubierta. Formato v16 solo si hay alturas fijas. Altura, masa y cortes de plano siguen usando la altura guardada.
 - **Aceptado en dispositivo por el usuario (2026-12-26).** Unida a `main`.
+
+### Firma fija de pruebas (2026-12-27, pendiente del secreto)
+
+- Rama `bim/firma-estable`, c44b516, CI #439 correcto. La CI firma Debug con el secreto `LASERPLAN_KEYSTORE_B64` si existe; la clave no está en el repositorio.
+
+### Correcciones de la auditoría (2026-12-27, pendiente de aceptación)
+
+- Rama `bim/correcciones-auditoria`, c3f6a11, CI #442 (run 52031524907) correcto, firmado con la clave fija (huella 95:13…4C:0F).
+- Exportar e importar proyectos (`.laserplan`), papelera recuperable (el principal no se borra); editar y borrar plantas; aviso de forjado o cubierta sin contorno; planta y 3D sin recálculos innecesarios; altura en obra del muro y plano de corte con ella; pilares alineados entre plantas se mueven juntos.
+- El punto de la auditoría sobre muros con recintos era erróneo: los recintos de la app se definen por un punto y no bloquean. La masa del muro es por m² y no depende de la altura.
+- Sin hacer: retirar el editor heredado (requiere autorización) y fijar las acciones de CI por SHA (sin acceso a esos repositorios).
+- **Aceptado en dispositivo por el usuario (2026-12-27), con la firma fija.** Unida a `main`.

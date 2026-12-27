@@ -22,6 +22,10 @@ val hasReleaseSigning = listOf(
     releaseKeyPassword
 ).all { !it.isNullOrBlank() }
 
+// Firma fija de las APK Debug de prueba: permite actualizar sin desinstalar.
+// La clave llega desde un secreto de CI; sin ella se usa la firma Debug local.
+val testKeystorePath: String? = System.getenv("LASERPLAN_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "com.personal.laserplan"
     compileSdk {
@@ -43,6 +47,15 @@ android {
     }
 
     signingConfigs {
+        if (testKeystorePath != null) {
+            // Contraseña y alias convencionales de Android Debug: lo secreto es el archivo.
+            getByName("debug") {
+                storeFile = file(testKeystorePath)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = rootProject.file(releaseKeystorePath!!)

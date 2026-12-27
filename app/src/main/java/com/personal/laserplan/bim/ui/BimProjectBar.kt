@@ -22,11 +22,27 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.project.BimProjectsViewModel
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.personal.laserplan.bim.project.BimProjectStore
 
 /** Nombre del proyecto abierto y diálogo para crear, renombrar o abrir otro. */
 @Composable
 fun BimProjectBar(projects: BimProjectsViewModel) {
     var shown by remember { mutableStateOf(false) }
+    var deleting by remember(projects.current.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val export = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) projects.export(runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull())
+        shown = true
+    }
+    val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) projects.import(runCatching { context.contentResolver.openInputStream(uri) }.getOrNull())
+        shown = true
+    }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // El nombre abre los proyectos.
         TextButton(onClick = { shown = true }) {
@@ -62,6 +78,19 @@ fun BimProjectBar(projects: BimProjectsViewModel) {
                         enabled = name.isNotBlank()
                     ) { Text("Renombrar actual") }
                 }
+                Text("Copia de seguridad", style = MaterialTheme.typography.titleSmall)
+                Row {
+                    TextButton(onClick = { export.launch(projects.current.name + ".laserplan") }) {
+                        Text("Exportar")
+                    }
+                    TextButton(onClick = { import.launch(arrayOf("*/*")) }) { Text("Importar") }
+                }
+                projects.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (projects.current.id != BimProjectStore.MAIN_ID) {
+                    TextButton(onClick = {
+                        if (deleting) projects.deleteCurrent() else deleting = true
+                    }) { Text(if (deleting) "Confirmar: a la papelera" else "Borrar este proyecto") }
+                }
                 Text("Abrir", style = MaterialTheme.typography.titleSmall)
                 projects.list().forEach { project ->
                     TextButton(
@@ -69,6 +98,16 @@ fun BimProjectBar(projects: BimProjectsViewModel) {
                         enabled = project.id != projects.current.id,
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(project.name) }
+                }
+                val trashed = projects.deleted()
+                if (trashed.isNotEmpty()) {
+                    Text("Papelera (toca para recuperar)", style = MaterialTheme.typography.titleSmall)
+                    trashed.forEach { project ->
+                        TextButton(
+                            onClick = { projects.restore(project.id); shown = false },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(project.name) }
+                    }
                 }
             }
         },

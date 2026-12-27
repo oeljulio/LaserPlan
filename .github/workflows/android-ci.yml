@@ -50,6 +50,17 @@ jobs:
           ./gradlew --version
           sdkmanager --list_installed
 
+      - name: Prepare fixed test signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.LASERPLAN_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/laserplan-test.p12"
+            echo "LASERPLAN_KEYSTORE_PATH=$RUNNER_TEMP/laserplan-test.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Sin secreto LASERPLAN_KEYSTORE_B64: firma Debug temporal."
+          fi
+
       - name: Run unit tests, lint and build debug APK
         run: |
           ./gradlew \
@@ -58,6 +69,10 @@ jobs:
             :app:lintDebug \
             :app:assembleDebug \
             --stacktrace
+
+      - name: Show APK signing certificate
+        run: |
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/*.apk | grep -i "SHA-256"
 
       - name: Upload G0.1 geometry test reports
         if: always()

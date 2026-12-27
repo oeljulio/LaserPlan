@@ -96,6 +96,7 @@ import kotlin.math.min
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
+import com.personal.laserplan.geometry.bim.BimStoreys
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
@@ -270,6 +271,10 @@ fun BimEditorScreen(
                     else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
                 }
             } else {
+            // Fuera del dibujo: no se recalculan al desplazar o acercar.
+            val planShapes = remember(state.document, state.activeLevelId) {
+                BimPlanShapes.of(state.document, state.activeLevelId)
+            }
             Canvas(
                 modifier = Modifier.fillMaxSize()
                     // El plano nunca se pinta sobre los controles.
@@ -417,7 +422,7 @@ fun BimEditorScreen(
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
                 }
 
-                BimPlanShapes.of(state.document, state.activeLevelId).forEach { shape ->
+                planShapes.forEach { shape ->
                     val ink = if (shape.id == state.selectedElementId) primaryColor else Color(0xFF344054)
                     shape.outlines.forEach { ring ->
                         val path = Path().apply { addModelRing(this, camera, ring, width, height) }
@@ -1059,6 +1064,15 @@ private fun WallPropertiesPanel(
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
             if (state.document.levels().size > 1) {
+                val built = remember(state.document, wall.id) {
+                    state.document.level(wall.levelId)?.let { level ->
+                        BimStoreys.wallTop(state.document, wall, BimStoreys.shellsAbove(state.document, level)) -
+                            level.elevationMm - wall.baseOffsetMm
+                    } ?: wall.heightMm
+                }
+                if (built != wall.heightMm) {
+                    Text("Altura en obra: " + formatMillimeters(built) + " mm")
+                }
                 OutlinedButton(
                     onClick = { viewModel.toggleWallHeightLink(wall.id) }, modifier = Modifier.fillMaxWidth()
                 ) { Text(if (wall.fixedHeight) "Altura fija" else "Llega a la planta superior") }

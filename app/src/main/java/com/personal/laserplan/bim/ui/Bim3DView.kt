@@ -41,6 +41,8 @@ import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
 import com.personal.laserplan.geometry.bim.BimSceneBuilder
 import com.personal.laserplan.geometry.bim.BimWallRuns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Grados de giro por cada píxel independiente arrastrado. */
 private const val DEGREES_PER_DP = 0.4f
@@ -59,6 +61,8 @@ private fun pivotFor(scene: BimScene, selected: Set<String>): BimPoint3 {
     return BimPoint3(middle { it.xMm }, middle { it.yMm }, middle { it.zMm })
 }
 
+private const val SYNC_SCENE_LIMIT = 40
+
 /**
  * Vista 3D del modelo. Un dedo gira, dos desplazan y acercan, y un toque elige
  * el elemento. La cámara se guarda fuera para conservarla al volver.
@@ -70,9 +74,19 @@ internal fun Bim3DView(
     onCamera: (BimOrbitCamera?) -> Unit,
     onPick: (String?) -> Unit
 ) {
-    val scene = remember(state.document, state.showRoofs) {
-        runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull()
+    // Los modelos pequeños se generan al momento; los grandes, fuera del hilo de la
+    // interfaz, mostrando mientras tanto la escena anterior.
+    val small = state.document.walls().size + state.document.elements().size <= SYNC_SCENE_LIMIT
+    val immediate = remember(state.document, state.showRoofs, small) {
+        if (small) runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull() else null
     }
+    var deferred by remember { mutableStateOf<BimScene?>(null) }
+    LaunchedEffect(state.document, state.showRoofs, small) {
+        if (!small) deferred = withContext(Dispatchers.Default) {
+            runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull()
+        }
+    }
+    val scene = if (small) immediate else deferred
     var size by remember { mutableStateOf(IntSize.Zero) }
     val context = LocalContext.current
     val renderer: SpatialRenderer? = remember {

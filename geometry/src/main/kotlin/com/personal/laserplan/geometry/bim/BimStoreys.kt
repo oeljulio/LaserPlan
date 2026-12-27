@@ -73,6 +73,17 @@ object BimStoreys {
         }
     }
 
+    /** Forjados y cubiertas sin contorno cerrado que los dibuje, por identidad. */
+    fun uncovered(document: BimDocument): Map<String, String> {
+        val cache = HashMap<BimLevelId, List<List<BimPoint2>>>()
+        fun lost(level: BimLevelId, at: BimPoint2) =
+            BimRoomGeometry.shellAt(cache.getOrPut(level) { shells(document, level) }, at) == null
+        val slabs = document.slabs().filter { lost(it.levelId, it.location) }.map { it.id.value to it.name }
+        val roofs = document.elements().filterIsInstance<BimRoof>()
+            .filter { lost(it.levelId, it.location) }.map { it.id.value to it.name }
+        return (slabs + roofs).toMap()
+    }
+
     /** Pilares que se ven en una planta: los suyos y los que suben desde abajo. */
     fun columnsOn(document: BimDocument, levelId: BimLevelId): List<ColumnSpan> {
         val level = document.level(levelId) ?: return emptyList()

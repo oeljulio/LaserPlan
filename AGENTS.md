@@ -14,7 +14,14 @@ Funciones previstas:
 - Modelo BIM espacial 3D único como fuente de verdad, con vistas 2D y 3D editables sobre el mismo modelo (el entorno 3D se deriva del modelo geométrico compartido).
 - Hardware láser BLE propio como evolución futura.
 
-## Estado vigente del proyecto BIM (2026-12-25)
+## Estado actual (2026-12-27)
+
+La app abre el editor BIM (muros por tipos, puertas y ventanas, recintos, forjados,
+pilares, cubiertas, escaleras, huecos, plantas, plano a escala y vista 3D con
+Filament). El detalle vigente está en `docs/PROJECT_STATUS.md`. El editor 2D de
+`editor/` y `project/` es heredado y está congelado. Lo que sigue es histórico.
+
+## Estado histórico del proyecto BIM (2026-12-25)
 
 - **BIM-0 CERRADA:** contratos G0.1–G0.6 y evidencia experimental test-only. No implementó el kernel productivo.
 - **BIM-1 CERRADA:** documento espacial JVM, entidades/topología, comandos transaccionales, ChangeSet, Undo/Redo, proyección de planta y persistencia nativa.

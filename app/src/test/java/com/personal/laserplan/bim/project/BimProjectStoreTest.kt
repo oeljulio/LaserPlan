@@ -24,4 +24,31 @@ class BimProjectStoreTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun exportaImportaBorraYRecupera() {
+        val root = Files.createTempDirectory("projects")
+        try {
+            val store = BimProjectStore(root)
+            val copy = java.io.ByteArrayOutputStream()
+            val document = com.personal.laserplan.geometry.bim.BimDocument.empty()
+            store.export("Casa", document, java.util.Properties(), copy)
+
+            val (project, loaded, _) = store.import(copy.toByteArray().inputStream())
+            assertEquals("Casa", project.name)
+            assertEquals(document.id, loaded.id)
+
+            store.delete(project.id)
+            assertEquals(1, store.list().size)
+            assertEquals(listOf("Casa"), store.deleted().map { it.name })
+            store.restore(project.id)
+            assertEquals(2, store.list().size)
+
+            val invalid = runCatching { store.import("no es un zip".byteInputStream()) }
+            assertEquals(true, invalid.isFailure)
+            assertEquals(2, store.list().size)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
 }
