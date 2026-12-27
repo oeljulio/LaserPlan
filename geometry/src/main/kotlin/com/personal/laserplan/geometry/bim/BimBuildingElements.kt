@@ -64,7 +64,9 @@ data class BimRoof(
     val thicknessMm: Double,
     val typeId: BimSlabTypeId? = null,
     /** Contorno de apoyo editado a mano; vacío sigue a los muros. */
-    val outline: List<BimPoint2> = emptyList()
+    val outline: List<BimPoint2> = emptyList(),
+    /** Huecos propios: lucernarios, salidas, patinillos. */
+    val holes: List<BimRoofHole> = emptyList()
 ) : BimBuildingElement
 
 /**
@@ -98,10 +100,13 @@ data class BimStair(
     /** Escalera de uso restringido (interior de una vivienda), CTE DB SUA 1, 4.1. */
     val restrictedUse: Boolean = false,
     /** Hueco dibujado a mano, en los ejes de la escalera (se mueve y gira con ella); vacío es automático. */
-    val holeOutline: List<BimPoint2> = emptyList()
+    val holeOutline: List<BimPoint2> = emptyList(),
+    /** Espesor de la losa inclinada, perpendicular a ella. Predimensionado: no está calculado. */
+    val waistMm: Double = DEFAULT_WAIST_MM
 ) : BimBuildingElement {
     init {
         require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
+        require(waistMm.isFinite() && waistMm in 60.0..500.0) { "La losa de escalera debe medir de 60 a 500 mm." }
         require((holeLengthMm == null) == (holeWidthMm == null)) { "El hueco a medida necesita largo y ancho." }
         require(listOfNotNull(holeLengthMm, holeWidthMm).all { it.isFinite() && it >= 100.0 }) {
             "El hueco debe medir 100 mm o más."
@@ -110,6 +115,7 @@ data class BimStair(
 
     companion object {
         const val DEFAULT_HEADROOM_MM = 2200.0
+        const val DEFAULT_WAIST_MM = 150.0
     }
 
     val riserMm: Double get() = riseMm / riserCount
@@ -125,6 +131,9 @@ data class BimStair(
         return copy(riserCount = count, treadMm = maxOf(tread, if (restrictedUse) 220.0 else 280.0))
     }
 }
+
+/** Hueco de una cubierta: contorno antihorario en el plano. */
+data class BimRoofHole(val id: BimBuildingId, val ring: List<BimPoint2>)
 
 /** Hueco rectangular en los forjados de su planta. */
 data class BimSlabHole(

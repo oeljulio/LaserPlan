@@ -43,7 +43,6 @@ data class BimScene(
 object BimSceneBuilder {
     const val DOOR_PANEL_MM = 40.0
     const val GLASS_MM = 24.0
-    private const val STAIR_WAIST_MM = 150.0
 
     /** Hueco medido sobre el eje y en altura absoluta. */
     private data class Hole(val from: Double, val to: Double, val bottom: Double, val top: Double)
@@ -203,10 +202,11 @@ object BimSceneBuilder {
                     }
                     is BimStair -> {
                         val base = level.elevationMm
-                        for (step in BimBuildingGeometry.steps(element)) {
-                            val top = base + step.topMm
-                            val bottom = maxOf(base, top - element.riserMm - STAIR_WAIST_MM)
-                            solid(listOf(step.ring), { bottom }, { top }, triangles, edges)
+                        for (part in BimBuildingGeometry.solids(element)) {
+                            solid(
+                                listOf(part.ring), { base + part.bottomAt(it) }, { base + part.topMm },
+                                triangles, edges
+                            )
                         }
                         BimMeshKind.STAIR
                     }
@@ -224,7 +224,7 @@ object BimSceneBuilder {
                         // Donde hay planta encima no hay cubierta: queda solo la terraza.
                         val through = allColumns.filter { it.base < base - 1.0 && it.top >= base + vertical - 1.0 }
                             .map { it.footprint }
-                        val cuts = upper + through + if (element.form != BimRoofForm.FLAT) emptyList()
+                        val cuts = upper + through + element.holes.map { it.ring } + if (element.form != BimRoofForm.FLAT) emptyList()
                             else BimBuildingGeometry.roofCuts(document, base, base + vertical)
                         for (face in faces) {
                             for (rings in BimRoomGeometry.minus(face.ring, cuts)) {

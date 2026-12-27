@@ -35,6 +35,7 @@ import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimTopLink
 import com.personal.laserplan.geometry.bim.BimRoofForm
+import com.personal.laserplan.geometry.bim.BimRoofHole
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimBuildingId
@@ -139,7 +140,8 @@ object BimNativeCodec {
         val ruledStairs = document.elements().any { it is BimStair && ruled(it) }
         val outlined = document.slabs().any { it.outline.isNotEmpty() } ||
             document.elements().any {
-                (it is BimRoof && it.outline.isNotEmpty()) || (it is BimStair && it.holeOutline.isNotEmpty()) ||
+                (it is BimRoof && (it.outline.isNotEmpty() || it.holes.isNotEmpty())) ||
+                    (it is BimStair && (it.holeOutline.isNotEmpty() || it.waistMm != BimStair.DEFAULT_WAIST_MM)) ||
                     (it is BimSlabHole && it.outline.isNotEmpty())
             }
         // Un contorno propio exige las mismas secciones que los ejes.
@@ -954,6 +956,9 @@ object BimNativeCodec {
                 "typeId" to element.typeId?.value
             ))
                 if (element.outline.isNotEmpty()) map["outline"] = encodeRing(element.outline)
+                if (element.holes.isNotEmpty()) map["holes"] = element.holes.map {
+                    linkedMapOf<String, Any?>("id" to it.id.value, "ring" to encodeRing(it.ring))
+                }
             }
             is BimStair -> map.putAll(linkedMapOf<String, Any?>(
                 "shape" to element.shape.name, "directionDeg" to element.directionDeg,
@@ -971,6 +976,7 @@ object BimNativeCodec {
                     map["restrictedUse"] = element.restrictedUse
                 }
                 if (element.holeOutline.isNotEmpty()) map["holeOutline"] = encodeRing(element.holeOutline)
+                if (element.waistMm != BimStair.DEFAULT_WAIST_MM) map["waistMm"] = element.waistMm
             }
             is BimSlabHole -> {
                 map.putAll(linkedMapOf<String, Any?>(
@@ -1006,8 +1012,9 @@ object BimNativeCodec {
         val opening = if (kind == "stair" && "headroomMm" in item) STAIR_OPENING_KEYS else emptySet()
         val rules = if (kind == "stair" && "autoSteps" in item) setOf("autoSteps", "restrictedUse") else emptySet()
         val outline = when {
-            (kind == "roof" || kind == "hole") && "outline" in item -> setOf("outline")
-            kind == "stair" && "holeOutline" in item -> setOf("holeOutline")
+            kind == "hole" && "outline" in item -> setOf("outline")
+            kind == "roof" -> setOf("outline", "holes").filter { it in item }.toSet()
+            kind == "stair" -> setOf("holeOutline", "waistMm").filter { it in item }.toSet()
             else -> emptySet()
         }
         exactKeys(item, own + opening + rules + outline + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
@@ -1027,7 +1034,8 @@ object BimNativeCodec {
                 id, name, level, at, enumValue(string(item, "form", path), BimRoofForm.values(), path + ".form"),
                 value("slopePercent"), value("directionDeg"), value("overhangMm"), value("baseOffsetMm"),
                 value("thicknessMm"), nullableString(item["typeId"], path + ".typeId")?.let(::BimSlabTypeId),
-                if (outline.isEmpty()) emptyList() else decodeRing(item["outline"], path + ".outline")
+                if ("outline" in outline) decodeRing(item["outline"], path + ".outline") else emptyList(),
+                if ("holes" in outline) decodeRoofHoles(item["holes"], path + ".holes") else emptyList()
             )
             "stair" -> BimStair(
                 id, name, level, at,
@@ -1039,13 +1047,24 @@ object BimNativeCodec {
                 if (item["holeWidthMm"] == null) null else value("holeWidthMm"),
                 autoSteps = rules.isNotEmpty() && flag("autoSteps"),
                 restrictedUse = rules.isNotEmpty() && flag("restrictedUse"),
-                holeOutline = if (outline.isEmpty()) emptyList()
-                else decodeRing(item["holeOutline"], path + ".holeOutline")
+                holeOutline = if ("holeOutline" in outline) {
+                    decodeRing(item["holeOutline"], path + ".holeOutline")
+                } else emptyList(),
+                waistMm = if ("waistMm" in outline) value("waistMm") else BimStair.DEFAULT_WAIST_MM
             )
             else -> BimSlabHole(
                 id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"),
                 if (outline.isEmpty()) emptyList() else decodeRing(item["outline"], path + ".outline")
             )
+        }
+    }
+
+    private fun decodeRoofHoles(raw: Any?, path: String): List<BimRoofHole> {
+        val list = raw as? List<*> ?: throw BimNativeFormatException(path + " debe ser una lista.")
+        return list.map { entry ->
+            val item = objectValue(entry, path)
+            exactKeys(item, setOf("id", "ring"), path)
+            BimRoofHole(BimBuildingId(string(item, "id", path)), decodeRing(item["ring"], path + ".ring"))
         }
     }
 

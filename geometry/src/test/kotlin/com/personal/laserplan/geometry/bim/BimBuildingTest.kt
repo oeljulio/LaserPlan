@@ -226,6 +226,47 @@ class BimBuildingTest {
     }
 
     @Test
+    fun aStairHasASlopedSlabAndARoofKeepsItsHoles() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val stair = BimStair(
+            BimBuildingId.generate(), "Escalera", level, BimPoint2(0.0, 0.0), BimStairShape.STRAIGHT,
+            0.0, 1000.0, 3000.0, 17, 280.0
+        )
+        val drop = 150.0 * kotlin.math.sqrt(1.0 + (stair.riserMm / 280.0).let { it * it })
+        val solids = BimBuildingGeometry.solids(stair)
+        // Bajo el último peldaño la losa es inclinada: un espesor bajo la línea de narices.
+        val last = solids.last()
+        val low = BimPoint2(15 * 280.0, 0.0)
+        val high = BimPoint2(16 * 280.0, 0.0)
+        assertEquals(15 * stair.riserMm - drop, last.bottomAt(low), 0.01)
+        assertEquals(16 * stair.riserMm - drop, last.bottomAt(high), 0.01)
+        assertTrue(solids.all { part -> part.ring.all { part.bottomAt(it) >= 0.0 } })
+
+        val hole = BimRoofHole(
+            BimBuildingId.generate(),
+            listOf(
+                BimPoint2(1000.0, 1000.0), BimPoint2(2000.0, 1000.0),
+                BimPoint2(2000.0, 2000.0), BimPoint2(1000.0, 2000.0)
+            )
+        )
+        val roof = BimRoof(
+            BimBuildingId.generate(), "Cubierta", level, BimPoint2(100.0, 100.0), BimRoofForm.FLAT,
+            0.0, 0.0, 0.0, 3000.0, 300.0,
+            outline = listOf(
+                BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 6000.0), BimPoint2(0.0, 6000.0)
+            ),
+            holes = listOf(hole)
+        )
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(roof)).document
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(stair.copy(waistMm = 180.0))).document
+        val saved = BimNativeCodec.decode(BimNativeCodec.encode(document))
+        assertEquals(roof, saved.element(roof.id))
+        assertEquals(180.0, (saved.element(stair.id) as BimStair).waistMm, 0.0)
+        assertTrue(BimBuildingGeometry.roofHoles(saved, roof, 3000.0).any { it.first == hole.id })
+    }
+
+    @Test
     fun aStairFitsTheCellBetweenAxes() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

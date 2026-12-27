@@ -7,7 +7,16 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Peldaño o meseta: su planta y la cota de su cara superior sobre el arranque. */
-data class BimStairStep(val ring: List<BimPoint2>, val topMm: Double)
+data class BimStairStep(
+    val ring: List<BimPoint2>,
+    val topMm: Double,
+    /** Puntos medios del borde bajo y alto, en el sentido de subida; nulos en la meseta. */
+    val climbFrom: BimPoint2? = null,
+    val climbTo: BimPoint2? = null
+)
+
+/** Parte maciza bajo un peldaño: su planta y las cotas inferior y superior sobre el arranque. */
+class BimStairSolid(val ring: List<BimPoint2>, val topMm: Double, val bottomAt: (BimPoint2) -> Double)
 
 /** Faldón: su planta y la cota de su cara inferior sobre el apoyo. */
 data class BimRoofFace(val ring: List<BimPoint2>, val heightAt: (BimPoint2) -> Double)
@@ -47,32 +56,85 @@ object BimBuildingGeometry {
         val r = stair.riserMm
         val s = if (stair.turnsLeft) 1.0 else -1.0
         val result = ArrayList<BimStairStep>()
-        fun add(u0: Double, u1: Double, v0: Double, v1: Double, riser: Int) {
+        fun add(
+            u0: Double, u1: Double, v0: Double, v1: Double, riser: Int,
+            from: Pair<Double, Double>? = null, to: Pair<Double, Double>? = null
+        ) {
+            fun at(p: Pair<Double, Double>) = turned(stair.location, stair.directionDeg, p.first, p.second * s)
             var ring = listOf(u0 to v0, u1 to v0, u1 to v1, u0 to v1).map { (u, v) ->
                 turned(stair.location, stair.directionDeg, u, v * s)
             }
             if (BimRoomGeometry.signedArea(ring) < 0.0) ring = ring.reversed()
-            result += BimStairStep(ring, riser * r)
+            result += BimStairStep(ring, riser * r, from?.let(::at), to?.let(::at))
         }
         val treads = stair.riserCount - 1
         if (stair.shape == BimStairShape.STRAIGHT) {
-            for (i in 0 until treads) add(i * t, (i + 1) * t, -w / 2, w / 2, i + 1)
+            for (i in 0 until treads) {
+                add(i * t, (i + 1) * t, -w / 2, w / 2, i + 1, i * t to 0.0, (i + 1) * t to 0.0)
+            }
             return result
         }
         val first = treads / 2
-        for (i in 0 until first) add(i * t, (i + 1) * t, -w / 2, w / 2, i + 1)
+        for (i in 0 until first) {
+            add(i * t, (i + 1) * t, -w / 2, w / 2, i + 1, i * t to 0.0, (i + 1) * t to 0.0)
+        }
         val turn = first * t
         val second = treads - first - 1
         if (stair.shape == BimStairShape.L) {
             add(turn, turn + w, -w / 2, w / 2, first + 1)
-            for (j in 0 until second) add(turn, turn + w, w / 2 + j * t, w / 2 + (j + 1) * t, first + 2 + j)
+            for (j in 0 until second) {
+                val low = w / 2 + j * t
+                add(turn, turn + w, low, low + t, first + 2 + j, turn + w / 2 to low, turn + w / 2 to low + t)
+            }
         } else {
             add(turn, turn + w, -w / 2, 1.5 * w + U_GAP_MM, first + 1)
             for (j in 0 until second) {
-                add(turn - (j + 1) * t, turn - j * t, w / 2 + U_GAP_MM, 1.5 * w + U_GAP_MM, first + 2 + j)
+                val low = turn - j * t
+                add(
+                    low - t, low, w / 2 + U_GAP_MM, 1.5 * w + U_GAP_MM, first + 2 + j,
+                    low to w + U_GAP_MM, low - t to w + U_GAP_MM
+                )
             }
         }
         return result
+    }
+
+    /**
+     * Volumen macizo de la escalera: losa inclinada de [BimStair.waistMm] bajo los tramos y
+     * meseta maciza hasta donde llega el tramo que la alcanza. Nada baja del arranque.
+     */
+    fun solids(stair: BimStair): List<BimStairSolid> {
+        val r = stair.riserMm
+        // Espesor perpendicular pasado a altura vertical bajo la línea de narices.
+        val drop = stair.waistMm * sqrt(1.0 + (r / stair.treadMm).let { it * it })
+        return steps(stair).flatMap { step ->
+            val from = step.climbFrom
+            val to = step.climbTo
+            if (from == null || to == null) {
+                val bottom = maxOf(0.0, step.topMm - r - drop)
+                return@flatMap listOf(BimStairSolid(step.ring, step.topMm) { bottom })
+            }
+            val dx = to.xMm - from.xMm
+            val dy = to.yMm - from.yMm
+            fun line(p: BimPoint2): Double {
+                val along = ((p.xMm - from.xMm) * dx + (p.yMm - from.yMm) * dy) / (dx * dx + dy * dy)
+                return step.topMm - r + along * r - drop
+            }
+            // En el arranque la losa toca el suelo: se parte donde la línea lo cruza.
+            listOf(clip(step.ring) { line(it) }, clip(step.ring) { -line(it) })
+                .filter { it.size >= 3 && abs(BimRoomGeometry.signedArea(it)) > 100.0 }
+                .map { ring -> BimStairSolid(ring, step.topMm) { maxOf(0.0, line(it)) } }
+        }
+    }
+
+    /** Huecos de la cubierta [roof], apoyada en [base]: los propios y los de escaleras si es plana. */
+    fun roofHoles(document: BimDocument, roof: BimRoof, base: Double): List<Pair<BimBuildingId, List<BimPoint2>>> {
+        val stairs = if (roof.form != BimRoofForm.FLAT) emptyList()
+        else document.elements().filterIsInstance<BimStair>().filter { it.cutsSlab }.mapNotNull { stair ->
+            val rings = roofCuts(document, stair, base, base + roof.thicknessMm)
+            if (rings.isEmpty()) null else stair.id to BimOutlines.clean(BimRoomGeometry.merged(rings))
+        }
+        return stairs + roof.holes.map { it.id to it.ring }
     }
 
     /** Cumplimiento de CTE DB-SUA 1 (tramos rectos), para informar sin bloquear. */
@@ -258,11 +320,14 @@ object BimBuildingGeometry {
 
     /** Escaleras que atraviesan o alcanzan una cubierta plana entre [bottom] y [top]. */
     fun roofCuts(document: BimDocument, bottom: Double, top: Double): List<List<BimPoint2>> =
-        document.elements().filterIsInstance<BimStair>().filter { it.cutsSlab }.flatMap { stair ->
-            val from = document.level(stair.levelId)?.elevationMm ?: return@flatMap emptyList()
-            if (from < top - 1.0 && from + stair.riseMm >= bottom - 500.0) stairOpening(stair, bottom - from)
-            else emptyList()
-        }
+        document.elements().filterIsInstance<BimStair>().filter { it.cutsSlab }
+            .flatMap { roofCuts(document, it, bottom, top) }
+
+    private fun roofCuts(document: BimDocument, stair: BimStair, bottom: Double, top: Double): List<List<BimPoint2>> {
+        val from = document.level(stair.levelId)?.elevationMm ?: return emptyList()
+        return if (from < top - 1.0 && from + stair.riseMm >= bottom - 500.0) stairOpening(stair, bottom - from)
+        else emptyList()
+    }
 
     /** Huecos que recortan los forjados de [level]: los propios y los de escaleras que llegan. */
     fun slabCuts(document: BimDocument, level: BimLevel): List<List<BimPoint2>> =

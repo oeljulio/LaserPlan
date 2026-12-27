@@ -130,6 +130,7 @@ internal fun Modifier.bimOutline(
                                     )
                                 }
                             }
+                            BimOutlineMode.HOLE -> viewModel.addHole(at)
                             BimOutlineMode.REMOVE -> if (vertex != null) {
                                 viewModel.commitOutline(BimOutlines.remove(grip.ring, vertex))
                             }
@@ -245,6 +246,17 @@ internal fun BimOutlineBar(state: BimEditorUiState, viewModel: BimEditorViewMode
                 onClick = { viewModel.setOutlineMode(BimOutlineMode.REMOVE) },
                 label = { Text("− Esquina") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
             )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                selected = edit.mode == BimOutlineMode.HOLE,
+                onClick = { viewModel.setOutlineMode(BimOutlineMode.HOLE) },
+                label = { Text("+ Hueco") }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            )
+            OutlinedButton(
+                onClick = viewModel::removeHole, enabled = viewModel.removableHole(),
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+            ) { Text("Quitar hueco", maxLines = 1) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(

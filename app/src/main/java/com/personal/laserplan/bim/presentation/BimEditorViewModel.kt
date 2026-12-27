@@ -58,6 +58,7 @@ import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimStairFit
 import com.personal.laserplan.geometry.bim.BimOutlines
+import com.personal.laserplan.geometry.bim.BimRoofHole
 import com.personal.laserplan.geometry.bim.BimSnapEngine
 import com.personal.laserplan.geometry.bim.BimSnapContext
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -152,7 +153,7 @@ private val AXIS_SNAP_KINDS = setOf(
 )
 
 /** Qué hace un toque mientras se edita un contorno. */
-enum class BimOutlineMode { MOVE, ADD, REMOVE }
+enum class BimOutlineMode { MOVE, ADD, REMOVE, HOLE }
 
 /** Edición de contorno: de un forjado o de una cubierta, con la silueta que se está arrastrando. */
 data class BimOutlineEdit(
@@ -1984,7 +1985,10 @@ class BimEditorViewModel(
         val previous = state.document.element(choice.stairId) as? BimStair
         // El asistente propone desde cero: conserva el hueco dibujado solo si la forma no cambia.
         val (element, holeNote) = keepHole(
-            choice.current.copy(id = choice.stairId, holeOutline = previous?.holeOutline.orEmpty())
+            choice.current.copy(
+                id = choice.stairId, holeOutline = previous?.holeOutline.orEmpty(),
+                waistMm = previous?.waistMm ?: choice.current.waistMm
+            )
         )
         val stair = element as BimStair
         runWallCommand(BimBuildingCommands.put(state.document, stair), message + stairNote(stair) + holeNote)
@@ -2068,11 +2072,62 @@ class BimEditorViewModel(
     /** Huecos que atraviesan el forjado en edición, con la silueta que se arrastra. */
     fun outlineHoles(): List<Pair<BimBuildingId, List<BimPoint2>>> {
         val edit = state.outline ?: return emptyList()
-        val slab = edit.slabId?.let(state.document::slab) ?: return emptyList()
-        val level = state.document.level(slab.levelId) ?: return emptyList()
-        return BimBuildingGeometry.editableHoles(state.document, level).map { (id, ring) ->
-            id to if (id == edit.holeId) edit.preview ?: ring else ring
+        val slab = edit.slabId?.let(state.document::slab)
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof
+        val holes = if (slab != null) {
+            val level = state.document.level(slab.levelId) ?: return emptyList()
+            BimBuildingGeometry.editableHoles(state.document, level)
+        } else if (roof != null) {
+            val level = state.document.level(roof.levelId) ?: return emptyList()
+            BimBuildingGeometry.roofHoles(state.document, roof, level.elevationMm + roof.baseOffsetMm)
+        } else emptyList()
+        return holes.map { (id, ring) -> id to if (id == edit.holeId) edit.preview ?: ring else ring }
+    }
+
+    private fun editedRoof(): BimRoof? = state.outline?.roofId?.let(state.document::element) as? BimRoof
+
+    /** Hueco nuevo de 1 × 1 m centrado en [at], girado como los ejes. */
+    fun addHole(at: BimPoint2) {
+        val edit = state.outline ?: return
+        val angle = BimGridCommands.spec(state.document)?.angleDeg ?: 0.0
+        fun tens(value: Double) = Math.round(value / 10.0) * 10.0
+        val centre = BimPoint2(tens(at.xMm), tens(at.yMm))
+        val ring = listOf(-500.0 to -500.0, 500.0 to -500.0, 500.0 to 500.0, -500.0 to 500.0)
+            .map { (u, v) -> BimOutlines.toModel(centre, angle, BimPoint2(u, v)) }
+        val id = BimBuildingId.generate()
+        val roof = editedRoof()
+        state = state.copy(outline = edit.copy(mode = BimOutlineMode.MOVE, holeId = id, preview = null))
+        if (roof != null) {
+            runWallCommand(
+                BimCommand.PutElement(roof.copy(holes = roof.holes + BimRoofHole(id, ring))),
+                "Hueco añadido a la cubierta."
+            )
+            return
         }
+        val slab = edit.slabId?.let(state.document::slab) ?: return
+        val used = state.document.elements().map { it.name }.toSet()
+        val name = generateSequence(1) { it + 1 }.map { "Hueco $it" }.first { it !in used }
+        runWallCommand(
+            BimCommand.PutElement(BimSlabHole(id, name, slab.levelId, centre, 1000.0, 1000.0, angle)),
+            "Hueco añadido al forjado."
+        )
+    }
+
+    /** El hueco elegido se puede quitar; los de escalera salen de la escalera. */
+    fun removableHole(): Boolean {
+        val id = state.outline?.holeId ?: return false
+        return editedRoof()?.holes?.any { it.id == id } == true || state.document.element(id) is BimSlabHole
+    }
+
+    fun removeHole() {
+        val edit = state.outline ?: return
+        val id = edit.holeId ?: return
+        val roof = editedRoof()
+        val command = if (roof != null && roof.holes.any { it.id == id }) {
+            BimCommand.PutElement(roof.copy(holes = roof.holes.filter { it.id != id }))
+        } else if (state.document.element(id) is BimSlabHole) BimCommand.DeleteElement(id) else return
+        state = state.copy(outline = edit.copy(holeId = null, preview = null))
+        runWallCommand(command, "Hueco quitado.")
     }
 
     /** Anillo sobre el que actúa la edición: un hueco o, si [holeId] es nulo, el exterior. */
@@ -2102,6 +2157,12 @@ class BimEditorViewModel(
     }
 
     private fun commitHole(id: BimBuildingId, ring: List<BimPoint2>) {
+        val roof = editedRoof()
+        if (roof != null && roof.holes.any { it.id == id }) {
+            val holes = roof.holes.map { if (it.id == id) it.copy(ring = ring) else it }
+            runWallCommand(BimCommand.PutElement(roof.copy(holes = holes)), "Hueco cambiado.")
+            return
+        }
         when (val element = state.document.element(id)) {
             is BimStair -> {
                 val changed = element.copy(
@@ -2149,6 +2210,7 @@ class BimEditorViewModel(
                 BimOutlineMode.ADD -> "Toca un borde donde quieras la esquina nueva."
                 BimOutlineMode.REMOVE -> "Toca la esquina que sobra."
                 BimOutlineMode.MOVE -> "Arrastra un borde o una esquina."
+                BimOutlineMode.HOLE -> "Toca donde quieras el hueco nuevo."
             }
         )
     }
