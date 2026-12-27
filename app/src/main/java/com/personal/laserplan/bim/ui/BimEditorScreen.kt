@@ -620,7 +620,8 @@ fun BimEditorScreen(
                         WallPropertiesPanel(state, edited, viewModel)
                         return@Column
                     }
-                    val opening = state.selectedOpeningId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                    val opening = state.selectedOpeningId
+                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (view3d || it.value == state.detailsId) }
                         ?.let(state.document::opening)
                     if (opening != null) {
                         BimOpeningProperties(state, opening, viewModel)
@@ -634,7 +635,8 @@ fun BimEditorScreen(
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
-                    val element = state.selectedElementId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                    val element = state.selectedElementId
+                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (view3d || it.value == state.detailsId) }
                         ?.let(state.document::element)
                     if (element != null) {
                         BimElementProperties(state.document, element, viewModel)
