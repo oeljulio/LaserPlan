@@ -1,5 +1,10 @@
 # LaserPlan — Estado del proyecto
 
+## Propiedades al segundo toque (2026-12-27, pendiente de aceptación)
+
+- Lo anterior (inicio, arrastre, hueco de escalera y niveles paso 1) está aceptado en el móvil y unido a `main`.
+- En planta, el primer toque en puerta, ventana, pilar, escalera o hueco solo lo selecciona; el segundo abre sus propiedades.
+
 ## Muros y pilares unidos a niveles, paso 1 (2026-12-27, pendiente de aceptación)
 
 - Remate: automático (como antes), altura fija o «Hasta <nivel>» con desfase. Al mover el nivel o la base se recalcula la altura.

@@ -77,6 +77,23 @@ class BimEditorViewModelTest {
     }
 
     @Test
+    fun aMovableObjectShowsItsPropertiesOnTheSecondTap() {
+        val viewModel = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-second-tap"))
+        viewModel.setTool(BimEditorTool.STAIR)
+        viewModel.onCanvasTap(BimPoint2(1000.0, 1000.0))
+        val middle = com.personal.laserplan.geometry.bim.BimElementPlacement.centre(
+            viewModel.state.document.elements().single()
+        )
+        viewModel.setTool(BimEditorTool.SELECT)
+        viewModel.selectElement(null)
+        viewModel.onCanvasTap(middle)
+        assertNotNull(viewModel.state.selectedElementId)
+        assertNull(viewModel.state.detailsId)
+        viewModel.onCanvasTap(middle)
+        assertEquals(viewModel.state.selectedElementId!!.value, viewModel.state.detailsId)
+    }
+
+    @Test
     fun wallCreationUndoRedoUsesSingleDocumentHistory() {
         val directory = Files.createTempDirectory("laserplan-bim-session")
         val viewModel = BimEditorViewModel(directory)

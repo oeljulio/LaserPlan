@@ -162,6 +162,8 @@ data class BimEditorUiState(
     /** Pilar, cubierta, escalera o hueco seleccionado. */
     val selectedElementId: BimBuildingId? = null,
     /** El siguiente toque lleva allí el elemento seleccionado. */
+    /** Objeto cuyas propiedades están abiertas en planta; el primer toque solo lo selecciona. */
+    val detailsId: String? = null,
     /** Objeto que se está arrastrando o girando, aún sin guardar. */
     val elementPreview: BimBuildingElement? = null,
     val elementGuides: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
@@ -466,12 +468,14 @@ class BimEditorViewModel(
             if (state.selectedDimensionId != null) state = state.copy(selectedDimensionId = null)
             val opening = openingAt(point, hitToleranceMm)
             if (opening != null) {
-                selectOpening(opening.id)
+                if (opening.id == state.selectedOpeningId) state = state.copy(detailsId = opening.id.value)
+                else selectOpening(opening.id)
                 return
             }
             val element = elementAt(point, hitToleranceMm, false)
             if (element != null) {
-                selectElement(element.id)
+                if (element.id == state.selectedElementId) state = state.copy(detailsId = element.id.value)
+                else selectElement(element.id)
                 return
             }
             if (state.selectedElementId != null) state = state.copy(selectedElementId = null)
@@ -1501,8 +1505,9 @@ class BimEditorViewModel(
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
             selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null,
-            editingStyleId = null,
-            message = if (id == null) "Sin selección." else "Hueco seleccionado."
+            editingStyleId = null, detailsId = null,
+            message = if (id == null) "Sin selección."
+            else "Hueco seleccionado. Arrástralo o tócalo otra vez para ver sus propiedades."
         )
     }
 
@@ -1838,8 +1843,10 @@ class BimEditorViewModel(
             message = when (element) {
                 null -> "Sin selección."
                 is BimRoof -> element.name + " seleccionado."
-                else -> element.name + " seleccionado. Arrástralo para moverlo; el círculo lo gira."
-            }
+                else -> element.name + " seleccionado. Arrástralo o tócalo otra vez para ver sus propiedades."
+            },
+            // La cubierta no se arrastra: se abre directamente.
+            detailsId = (element as? BimRoof)?.id?.value
         )
     }
 
