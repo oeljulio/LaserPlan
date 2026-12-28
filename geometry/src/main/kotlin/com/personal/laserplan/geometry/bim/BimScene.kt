@@ -416,7 +416,7 @@ object BimSceneBuilder {
                 val triangles = layered.getOrPut(band.materialId) { ArrayList() }
                 for ((low, high) in levels.zipWithNext()) {
                     val cuts = band.holes + occupied.filter { it.base <= low && it.top >= high }.map { it.footprint }
-                    for (rings in BimRoomGeometry.minus(part.first(), cuts)) {
+                    for (rings in BimRoomGeometry.minus(part, cuts)) {
                         solid(rings, { low }, { high }, triangles, ArrayList())
                     }
                 }
