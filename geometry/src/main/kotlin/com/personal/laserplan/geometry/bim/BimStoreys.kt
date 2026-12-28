@@ -44,11 +44,7 @@ object BimStoreys {
         val at = column.location
         val next = next(document, level)
         if (next != null) {
-            val reach = maxOf(column.widthMm, column.depthMm) / 2.0
-            val stacked = document.elements().any {
-                it is BimColumn && it.levelId == next.id && it.location.distanceTo(at) <= reach
-            }
-            if (stacked) return null
+            if (stacked(document, next, column)) return null
             val slab = document.slabs().filter { it.levelId == next.id }.firstOrNull { slab ->
                 val ring = slab.outline.ifEmpty {
                     BimRoomGeometry.shellAt(shellsOf(next.id), slab.location).orEmpty()
@@ -72,6 +68,14 @@ object BimStoreys {
         val depth = if (roof.form != BimRoofForm.FLAT) 0.0
             else structuralDepth(document, roof.typeId, roof.thicknessMm)
         return Cover(support, support + depth, support + roof.thicknessMm)
+    }
+
+    /** Si [level] tiene un pilar apoyado sobre [column]. */
+    private fun stacked(document: BimDocument, level: BimLevel, column: BimColumn): Boolean {
+        val reach = maxOf(column.widthMm, column.depthMm) / 2.0
+        return document.elements().any {
+            it is BimColumn && it.levelId == level.id && it.location.distanceTo(column.location) <= reach
+        }
     }
 
     fun next(document: BimDocument, level: BimLevel): BimLevel? =
@@ -179,6 +183,9 @@ object BimStoreys {
         val level = document.level(column.levelId) ?: return column.heightMm
         val nominal = level.elevationMm + column.heightMm
         if (column.fixedHeight || column.topLink != null) return nominal
+        // Con otro pilar encima llega hasta su arranque, haya o no muros en esa planta.
+        val over = next(document, level)
+        if (over != null && stacked(document, over, column)) return over.elevationMm
         val (next, _) = above(document, level, column.location, upper) ?: return nominal
         return next.elevationMm
     }
