@@ -29,6 +29,16 @@ data class BimPlanSettings(
     }
 }
 
+/** Qué dibuja la lámina. */
+enum class BimPlanKind(val label: String) {
+    ARCHITECTURE("Arquitectura"), FOUNDATION("Cimentación"), STRUCTURE("Estructura")
+}
+
+/** Cuadro de una lámina: anchos en mm de papel y filas, la primera de encabezado. */
+private data class SheetTable(val widths: List<Double>, val rows: List<List<String>>) {
+    val width: Double get() = widths.sum()
+}
+
 /** Orden de dibujo en coordenadas de papel: mm desde la esquina superior izquierda. */
 sealed interface BimSheetItem
 
@@ -120,7 +130,6 @@ object BimPlanSheetBuilder {
     private const val TITLE_CAPTION = 24.0
     private const val TAG_RADIUS_MM = 3.2
     private const val TABLE_ROW_MM = 5.0
-    private const val TABLE_WIDTH_MM = 90.0
 
     /** Dibuja en mm de modelo; las plumas y los textos ya van en mm de papel. */
     private class Drawing {
@@ -148,7 +157,8 @@ object BimPlanSheetBuilder {
         cutHeightMm: Double,
         title: String,
         view: BimPrintView? = null,
-        titleBlock: BimTitleBlock = BimTitleBlock()
+        titleBlock: BimTitleBlock = BimTitleBlock(),
+        kind: BimPlanKind = BimPlanKind.ARCHITECTURE
     ): BimPlanSheet {
         require(settings.scale > 0) { "La escala debe ser positiva." }
         val drawing = Drawing()
@@ -156,6 +166,9 @@ object BimPlanSheetBuilder {
         val hidden = view?.hiddenIds.orEmpty()
         fun shows(category: BimPrintCategory) = view == null || category !in view.hiddenCategories
         val level = projection.levelId
+        if (kind != BimPlanKind.ARCHITECTURE) {
+            return structural(drawing, document, projection, settings, title, view, titleBlock, kind, warnings)
+        }
         if (shows(BimPrintCategory.WALLS)) {
             val (shownDocument, shownProjection) = withoutWalls(document, projection, hidden)
             drawWalls(drawing, shownDocument, shownProjection, settings, cutHeightMm)
@@ -187,9 +200,91 @@ object BimPlanSheetBuilder {
         if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
         val rotation = view?.rotationDegrees ?: 0.0
         val items = drawing.items.map { turn(it, rotation) }
-        val schedule = if (settings.schedule) rows else emptyList()
+        val table = if (settings.schedule && rows.isNotEmpty()) carpentryTable(rows) else null
         return layOut(
-            document, level, items, settings, title, warnings, view?.zone, titleBlock, schedule, rotation
+            document, level, items, settings, title, warnings, view?.zone, titleBlock, table, rotation,
+            "Planta"
+        ).copy(rotationDegrees = rotation)
+    }
+
+    /** Planos de cimentación y de estructura, con sus cuadros. */
+    private fun structural(
+        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, settings: BimPlanSettings,
+        title: String, view: BimPrintView?, titleBlock: BimTitleBlock, kind: BimPlanKind,
+        warnings: MutableList<String>
+    ): BimPlanSheet {
+        val scale = settings.scale
+        val foundation = kind == BimPlanKind.FOUNDATION
+        // La cimentación es la de la planta más baja, se esté en la que se esté.
+        val levelId = if (foundation) document.levels().minByOrNull { it.elevationMm }!!.id else projection.levelId
+        val level = document.level(levelId)!!
+        fun label(at: BimPoint2, text: String) = drawing.add(BimSheetText(at, text, 2.2, true))
+        fun centre(ring: List<BimPoint2>) =
+            BimPoint2(ring.sumOf { it.xMm } / ring.size, ring.sumOf { it.yMm } / ring.size)
+
+        if (foundation) {
+            val solids = BimFoundationGeometry.solids(document, level)
+            if (solids.isEmpty()) warnings += "No hay cimentación."
+            solids.filter { it.part == BimFoundationPart.BEAM }
+                .forEach { drawing.path(it.rings, true, pen = PEN_CARPENTRY) }
+            solids.filter { it.part == BimFoundationPart.FOOTING }.forEach { solid ->
+                drawing.path(solid.rings, true, pen = PEN_CUT)
+                val column = solid.columnId?.let(document::element) as? BimColumn
+                val name = level.foundation!!.footing(column?.footing).name
+                val ring = solid.rings.first()
+                label(BimPoint2(ring.minOf { it.xMm } + 3.0 * scale, ring.minOf { it.yMm } - 2.5 * scale), name)
+            }
+        } else {
+            projection.wallRegions.forEach { region ->
+                drawing.path(listOf(region.outerRing) + region.holes, true, pen = PEN_FINE)
+            }
+            // El forjado o la cubierta que hay sobre esta planta, a rayas.
+            val next = BimStoreys.next(document, level)
+            val covers = next?.let { upper ->
+                val shells = BimStoreys.shells(document, upper.id)
+                document.slabs().filter { it.levelId == upper.id }.map { slab ->
+                    slab.outline.ifEmpty { BimRoomGeometry.shellAt(shells, slab.location).orEmpty() } to
+                        "${slab.name} e=${slab.thicknessMm.toInt()}"
+                }
+            }.orEmpty() + document.elements().filterIsInstance<BimRoof>().filter { it.levelId == levelId }.map { roof ->
+                roof.outline.ifEmpty {
+                    BimRoomGeometry.shellAt(BimRoomGeometry.shells(projection.wallRegions), roof.location).orEmpty()
+                } to "${roof.name} e=${roof.thicknessMm.toInt()}"
+            }
+            covers.filter { it.first.isNotEmpty() }.forEach { (ring, text) ->
+                drawing.path(listOf(ring), true, pen = PEN_PROJECTION, dashed = true)
+                label(centre(ring), text)
+            }
+            document.elements().filterIsInstance<BimBeam>().filter { it.levelId == levelId }.forEach { beam ->
+                val ring = BimBeams.footprint(document, beam)
+                drawing.path(listOf(ring), true, pen = PEN_CARPENTRY)
+                label(centre(ring), "${beam.name} ${beam.widthMm.toInt()}×${beam.depthMm.toInt()}")
+            }
+        }
+        val columns = BimStoreys.columnsOn(document, levelId)
+        columns.forEach { span ->
+            drawing.path(listOf(span.footprint), true, fill = SOLID, pen = PEN_CARPENTRY)
+            val ring = span.footprint
+            label(BimPoint2(ring.maxOf { it.xMm } + 4.0 * scale, ring.maxOf { it.yMm } + 1.0 * scale), span.column.name)
+        }
+        drawDrafting(
+            drawing, document, projection.copy(levelId = levelId, drafting = emptyList()), scale, warnings,
+            emptySet(), false
+        )
+        val rows = BimColumnSchedule.rows(document)
+        val table = if (!settings.schedule || rows.isEmpty()) null else SheetTable(
+            listOf(24.0, 16.0, 16.0, 16.0, 28.0),
+            listOf(listOf("Pilares", "Sección", "Desde", "Hasta", "Zapata")) + rows.map {
+                listOf(
+                    it.names.take(16), it.section.take(10), it.fromLevel.take(10), it.toLevel.take(10),
+                    it.footing.take(20)
+                )
+            }
+        )
+        val rotation = view?.rotationDegrees ?: 0.0
+        return layOut(
+            document, levelId, drawing.items.map { turn(it, rotation) }, settings, title, warnings, view?.zone,
+            titleBlock, table, rotation, kind.label
         ).copy(rotationDegrees = rotation)
     }
 
@@ -216,11 +311,9 @@ object BimPlanSheetBuilder {
         }
     }
 
-    /** Cuadro de carpinterías con su esquina superior derecha en ([right], [top]). */
-    private fun scheduleTable(rows: List<BimCarpentryRow>, right: Double, top: Double): List<BimSheetItem> {
-        val widths = listOf(12.0, 38.0, 22.0, 10.0, 8.0)
-        val left = right - widths.sum()
-        val table = listOf(listOf("Marca", "Tipo", "Ancho×Alto", "Alf.", "Ud.")) + rows.map { row ->
+    private fun carpentryTable(rows: List<BimCarpentryRow>) = SheetTable(
+        listOf(12.0, 38.0, 22.0, 10.0, 8.0),
+        listOf(listOf("Marca", "Tipo", "Ancho×Alto", "Alf.", "Ud.")) + rows.map { row ->
             val kind = if (row.type == BimOpeningType.DOOR) "Puerta" else "Ventana"
             listOf(
                 row.mark, (kind + " " + row.styleName).trim().take(26),
@@ -229,6 +322,13 @@ object BimPlanSheetBuilder {
                 row.openings.size.toString()
             )
         }
+    )
+
+    /** Cuadro con su esquina superior derecha en ([right], [top]). */
+    private fun tableItems(data: SheetTable, right: Double, top: Double): List<BimSheetItem> {
+        val widths = data.widths
+        val left = right - data.width
+        val table = data.rows
         val result = ArrayList<BimSheetItem>()
         fun line(a: BimPoint2, b: BimPoint2) {
             result += BimSheetPath(listOf(listOf(a, b)), false, penMm = 0.18)
@@ -560,10 +660,10 @@ object BimPlanSheetBuilder {
     private fun layOut(
         document: BimDocument, levelId: BimLevelId, model: List<BimSheetItem>,
         settings: BimPlanSettings, title: String, warnings: MutableList<String>, zone: BimPrintZone?,
-        titleBlock: BimTitleBlock, schedule: List<BimCarpentryRow>, rotation: Double
+        titleBlock: BimTitleBlock, table: SheetTable?, rotation: Double, heading: String
     ): BimPlanSheet {
         val caption = if (titleBlock.hasText) TITLE_CAPTION else CAPTION
-        val reserved = if (schedule.isEmpty()) 0.0 else TABLE_WIDTH_MM + 2.0
+        val reserved = if (table == null) 0.0 else table.width + 2.0
         val scale = settings.scale.toDouble()
         val points = model.flatMap { item ->
             when (item) {
@@ -632,7 +732,7 @@ object BimPlanSheetBuilder {
             penMm = 0.35
         )
         val levelName = document.level(levelId)?.name.orEmpty()
-        val description = "Planta · $levelName · Escala 1:${settings.scale} · ${paper.name}"
+        val description = "$heading · $levelName · Escala 1:${settings.scale} · ${paper.name}"
         if (!titleBlock.hasText) {
             frame += BimSheetText(BimPoint2(left + 3.0, bottom - 8.0), title, 3.5, false)
             frame += BimSheetText(BimPoint2(left + 3.0, bottom - 3.0), description, 2.8, false)
@@ -654,7 +754,7 @@ object BimPlanSheetBuilder {
             // El giro de la vista también gira el norte.
             frame += northArrow(BimPoint2(left + 14.0, top + 16.0), it + rotation)
         }
-        if (schedule.isNotEmpty()) frame += scheduleTable(schedule, right, top)
+        if (table != null) frame += tableItems(table, right, top)
         // Escala gráfica: cinco tramos de medida real redonda.
         val segment = when {
             settings.scale <= 20 -> 200.0

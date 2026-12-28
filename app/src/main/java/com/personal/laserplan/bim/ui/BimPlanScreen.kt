@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimPlanKind
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -92,6 +94,7 @@ internal fun BimPlanScreen(
         if (view == null) onSettings(next) else change(view.copy(settings = next))
     var mode by remember(index) { mutableStateOf(BimPlanMode.MOVE) }
     var editingBlock by remember { mutableStateOf(false) }
+    var kind by rememberSaveable { mutableStateOf(BimPlanKind.ARCHITECTURE) }
     var zoneStart by remember { mutableStateOf<Offset?>(null) }
     var zoneEnd by remember { mutableStateOf<Offset?>(null) }
     val title = projectName.ifBlank { "Plano" }
@@ -101,7 +104,7 @@ internal fun BimPlanScreen(
     val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }
     val built = remember(
         projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title,
-        state.titleBlock
+        state.titleBlock, kind
     ) {
         projection?.let {
             runCatching {
@@ -110,7 +113,7 @@ internal fun BimPlanScreen(
                     if (view == null) title else "$title · ${view.name}",
                     // Mientras se elige la zona se ve la planta entera.
                     if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) view?.copy(zone = null) else view,
-                    state.titleBlock
+                    state.titleBlock, kind
                 )
             }
         }
@@ -158,6 +161,14 @@ internal fun BimPlanScreen(
                 onClick = { changeSettings(settings.copy(hatched = !settings.hatched)) },
                 label = { Text("Trama") }
             )
+        }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BimPlanKind.values().forEach { item ->
+                FilterChip(selected = kind == item, onClick = { kind = item }, label = { Text(item.label) })
+            }
         }
         // En fila propia para que no queden fuera de la pantalla.
         Row(

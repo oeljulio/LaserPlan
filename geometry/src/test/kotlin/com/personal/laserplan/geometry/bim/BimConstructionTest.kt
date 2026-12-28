@@ -224,6 +224,35 @@ class BimConstructionTest {
     }
 
     @Test
+    fun aFreeContourIsTrimmedSoItNeverOverlaps() {
+        val ring = BimFreeContour.rectangle(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 2000.0), 0.0)!!
+        val taken = BimFreeContour.rectangle(BimPoint2(-1000.0, -1000.0), BimPoint2(1000.0, 3000.0), 0.0)!!
+        val rest = BimFreeContour.without(ring, listOf(taken))
+        assertEquals(1000.0, rest.minOf { it.xMm }, 1e-6)
+        assertEquals(4000.0, rest.maxOf { it.xMm }, 1e-6)
+    }
+
+    @Test
+    fun foundationAndStructureSheetsAreDrawn() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        document = run(document, concrete)
+        document = run(document, BimCommand.PutLevel(level.copy(foundation = BimFoundation())))
+        document = run(document, BimCommand.PutElement(column("P1", level.id, 0.0)))
+        val outcome = BimPlanProjector.project(document, level.id)
+        val projection = (outcome as BimProjectionOutcome.Success).projection
+        for (kind in listOf(BimPlanKind.FOUNDATION, BimPlanKind.STRUCTURE)) {
+            val sheet = BimPlanSheetBuilder.build(
+                document, projection, BimPlanSettings(schedule = true), 1200.0, "Obra", kind = kind
+            )
+            val texts = (sheet.items + sheet.frame).filterIsInstance<BimSheetText>().map { it.text }
+            assertTrue(texts.any { it == "P1" })
+            assertTrue(texts.any { it == "Pilares" })
+            assertTrue(texts.any { it.startsWith(kind.label) })
+        }
+    }
+
+    @Test
     fun axesMoveAddAndRemoveKeepingTheirNames() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

@@ -1,6 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
 import kotlin.math.abs
+import com.personal.laserplan.geometry.bim.BimFreeContour
 import com.personal.laserplan.geometry.bim.BimBeams
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimBeam
@@ -306,7 +307,9 @@ data class BimEditorUiState(
     val pendingWallStart: BimPoint2? = null,
     /** Extremo inicial ya resuelto, ligado a la revisión en que se eligió. */
     val pendingStart: BimWallEnd? = null,
-    /** Primer punto de la viga que se está trazando. */
+    /** Forjado o cubierta por dos esquinas, sin muros que lo cierren. */
+    val freeContour: Boolean = false,
+    /** Primer punto de la viga o del contorno libre que se está trazando. */
     val beamStart: BimPoint2? = null,
     /** Conexión previsualizada que cambiaría muros existentes. */
     val pendingConnection: BimPendingConnection? = null,
@@ -568,6 +571,12 @@ class BimEditorViewModel(
         }
         if (state.activeTool == BimEditorTool.BEAM) {
             placeBeam(point, hitToleranceMm)
+            return
+        }
+        if (state.freeContour &&
+            (state.activeTool == BimEditorTool.SLAB || state.activeTool == BimEditorTool.ROOF)
+        ) {
+            placeFree(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.SLAB) {
@@ -1904,6 +1913,71 @@ class BimEditorViewModel(
         if (state.document.slabs().isEmpty()) return null
         val ring = BimRoomGeometry.shellAt(slabShells(), point) ?: return null
         return BimSlabCommands.slabIn(state.document, state.activeLevelId, ring)
+    }
+
+    fun toggleFreeContour() {
+        val free = !state.freeContour
+        state = state.copy(
+            freeContour = free, beamStart = null,
+            message = if (free) "Toca una esquina y después la opuesta." else "Toca dentro del edificio."
+        )
+    }
+
+    /** Dos esquinas opuestas; se engancha a muros, pilares, ejes y contornos, y no solapa lo existente. */
+    private fun placeFree(point: BimPoint2, toleranceMm: Double) {
+        val levelId = state.activeLevelId
+        val angle = BimFreeContour.angle(state.document, levelId)
+        val at = BimOutlines.snappedVertex(
+            BimOutlines.references(state.document, levelId), emptyList(), -1, point, toleranceMm, angle
+        ).first
+        val start = state.beamStart
+        if (start == null) {
+            state = state.copy(beamStart = at, message = "Toca la esquina opuesta.")
+            return
+        }
+        val ring = BimFreeContour.rectangle(start, at, angle)
+        if (ring == null) {
+            state = state.copy(beamStart = null, message = "Demasiado pequeño: empieza otra vez.")
+            return
+        }
+        try {
+            val shells = slabShells()
+            fun own(outline: List<BimPoint2>, location: BimPoint2) =
+                outline.ifEmpty { BimRoomGeometry.shellAt(shells, location).orEmpty() }
+            val roof = state.activeTool == BimEditorTool.ROOF
+            val taken = if (roof) {
+                state.document.elements().filterIsInstance<BimRoof>().filter { it.levelId == levelId }
+                    .map { own(it.outline, it.location) }
+            } else {
+                state.document.slabs().filter { it.levelId == levelId }.map { own(it.outline, it.location) }
+            }.filter { it.isNotEmpty() }
+            val outline = BimFreeContour.without(ring, taken)
+            val note = if (abs(BimRoomGeometry.signedArea(outline) - BimRoomGeometry.signedArea(ring)) > 1.0) {
+                " Recortado para no solapar lo que ya había."
+            } else ""
+            val centre = BimPoint2(outline.sumOf { it.xMm } / outline.size, outline.sumOf { it.yMm } / outline.size)
+            if (roof) {
+                val element = BimBuildingCommands.roof(
+                    state.document, levelId, centre, state.building,
+                    state.roofTypeId?.let(state.document::slabType)
+                ).copy(outline = outline, overhangMm = 0.0)
+                checkRoof(element)
+                runWallCommand(
+                    BimBuildingCommands.put(state.document, element), "«" + element.name + "» creada." + note
+                )
+            } else {
+                val type = state.slabTypeId?.let(state.document::slabType)
+                val used = state.document.slabs().map { it.name }.toSet()
+                val slab = BimSlab(
+                    BimSlabId.generate(), generateSequence(1) { it + 1 }.map { "Forjado $it" }.first { it !in used },
+                    levelId, centre, type?.thicknessMm ?: state.slabThicknessMm, typeId = type?.id, outline = outline
+                )
+                runWallCommand(BimCommand.PutSlab(slab), "«" + slab.name + "» creado." + note)
+            }
+            state = state.copy(beamStart = null)
+        } catch (error: Exception) {
+            state = state.copy(beamStart = null, message = error.message ?: "No se pudo crear el contorno.")
+        }
     }
 
     private fun placeSlab(point: BimPoint2) {

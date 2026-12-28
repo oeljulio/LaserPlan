@@ -1,5 +1,11 @@
 # LaserPlan — Estado del proyecto
 
+## Contorno libre y planos de cimentación y estructura (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- Forjado o cubierta «Sin muros (2 esquinas)»: rectángulo orientado con el muro más largo, con enganche; se recorta para no solapar lo que hay. La forma se retoca después con la edición de contorno.
+- Plano: Arquitectura, Cimentación o Estructura. «Cuadro» añade el de pilares. La elección no se guarda con las vistas.
+- Pendiente: cuadro de vigas y armado, voladizos sin cálculo.
+
 ## Barandilla desde el peto y vigas (2026-12-28, rama bim/replanteo, pendiente de aceptación)
 
 - La barandilla se escribe sobre el peto; el modelo sigue guardando la altura total desde el pavimento.
