@@ -39,19 +39,11 @@ object BimRoomGeometry {
     /** Holgura al descartar por cajas lo que no puede cortar. */
     private const val REACH_MM = 1.0
 
-    /**
-     * Restas ya hechas. Dependen solo de sus dos entradas, así que al cambiar el
-     * modelo solo se calculan las de las piezas afectadas.
-     */
-    private const val DIFFERENCES = 4096
+    /** Restas y triangulaciones ya hechas. */
     private val differences =
-        object : LinkedHashMap<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(
-            256, 0.75f, true
-        ) {
-            override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>?
-            ) = size > DIFFERENCES
-        }
+        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(4096)
+    private val triangulations =
+        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<BimPoint2>>>(8192)
 
     fun faces(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator> = emptyList()): List<BimRoomFace> {
         if (regions.isEmpty()) return emptyList()
@@ -159,13 +151,15 @@ object BimRoomGeometry {
                 cut.any { it.yMm >= minY } && cut.any { it.yMm <= maxY }
         }
         if (near.isEmpty()) return listOf(listOf(if (signedArea(ring) < 0.0) ring.reversed() else ring))
-        val key = ring.toList() to near
-        synchronized(differences) { differences[key] }?.let { return it }
-        return subtract(ring, near).also { synchronized(differences) { differences[key] = it } }
+        return differences.get(ring.toList() to near) { subtract(ring, near) }
     }
 
     /** Olvida las restas guardadas; las pruebas comparan con el cálculo desde cero. */
-    internal fun clearCache() = synchronized(differences) { differences.clear() }
+    internal fun clearCache() {
+        differences.clear()
+        triangulations.clear()
+        BimPlanUnion.clearCache()
+    }
 
     private fun subtract(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
         val removed = UnaryUnionOp.union(cuts.map { polygon(it, emptyList()) })
@@ -183,7 +177,10 @@ object BimRoomGeometry {
     }
 
     /** Triángulos antihorarios de un contorno con huecos. */
-    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
+    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> =
+        triangulations.get(ring.toList() to holes.map { it.toList() }) { triangulate(ring, holes) }
+
+    private fun triangulate(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
         val result = PolygonTriangulator.triangulate(polygon(ring, holes))
         return (0 until result.numGeometries).map { index ->
             val points = ring((result.getGeometryN(index) as Polygon).exteriorRing.coordinates)

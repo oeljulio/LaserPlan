@@ -13,12 +13,22 @@ import org.locationtech.jts.operation.union.UnaryUnionOp
 object BimPlanUnion {
     private val factory = GeometryFactory()
 
+    private val unions = GeometryMemo<List<List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(512)
+
     /** Sella las grietas de redondeo entre regiones; solo afecta al dibujo. */
     private const val SEAM_MM = 0.01
 
     /** Cada elemento es un polígono: su anillo exterior seguido de sus huecos. */
     fun outlines(regions: List<BimPlanRegion>): List<List<List<BimPoint2>>> {
         if (regions.isEmpty()) return emptyList()
+        // Solo cuentan los contornos: el muro del que vienen no cambia la unión.
+        return unions.get(regions.map { listOf(it.outerRing) + it.holes }) { union(regions) }
+    }
+
+    /** Olvida las uniones guardadas. */
+    internal fun clearCache() = unions.clear()
+
+    private fun union(regions: List<BimPlanRegion>): List<List<List<BimPoint2>>> {
         fun closed(points: List<BimPoint2>) = factory.createLinearRing(
             (points + points.first()).map { Coordinate(it.xMm, it.yMm) }.toTypedArray()
         )
