@@ -1,0 +1,151 @@
+package com.personal.laserplan.bim.ui
+
+import com.personal.laserplan.geometry.bim.BimFoundationIds
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.geometry.bim.BimMeshKind
+import com.personal.laserplan.geometry.bim.BimPlanPiece
+import com.personal.laserplan.geometry.bim.BimPlanView
+import com.personal.laserplan.geometry.bim.BimPlanViewBuilder
+import com.personal.laserplan.geometry.bim.BimPoint2
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Planta en pantalla: [updating] mientras se calcula otra; [error] si no se pudo. */
+internal data class BimPlanViewState(val view: BimPlanView?, val updating: Boolean, val error: String?)
+
+/** Planta calculada fuera del hilo de la interfaz; mientras, se conserva la anterior de la misma planta. */
+@Composable
+internal fun rememberPlanView(state: BimEditorUiState): BimPlanViewState {
+    val wanted = Triple(state.document, state.activeLevelId, state.cutHeightMm)
+    val built by produceState<Pair<Triple<Any, Any, Double>, Result<BimPlanView>>?>(
+        null, state.document, state.activeLevelId, state.cutHeightMm
+    ) {
+        val result = withContext(Dispatchers.Default) {
+            runCatching { BimPlanViewBuilder.of(state.document, state.activeLevelId, state.cutHeightMm) }
+        }
+        value = Triple<Any, Any, Double>(wanted.first, wanted.second, wanted.third) to result
+    }
+    val last = built?.takeIf { it.first.second == state.activeLevelId }
+    val current = last != null && last.first.first === state.document && last.first.third == state.cutHeightMm
+    return BimPlanViewState(
+        last?.second?.getOrNull(), !current,
+        last?.takeIf { current }?.second?.exceptionOrNull()?.let {
+            "No se pudo dibujar la planta: " + (it.message ?: "error desconocido")
+        }
+    )
+}
+
+private val INK = Color(0xFF344054)
+private val SOFT = Color(0xFF667085)
+
+private fun DrawScope.modelPath(state: BimEditorUiState, pieces: List<BimPlanPiece>): Path {
+    val width = size.width.toDouble()
+    val height = size.height.toDouble()
+    val path = Path()
+    path.fillType = PathFillType.EvenOdd
+    pieces.forEach { piece -> piece.rings.forEach { path.ringTo(state, it, width, height) } }
+    return path
+}
+
+private fun Path.ringTo(state: BimEditorUiState, ring: List<BimPoint2>, width: Double, height: Double) {
+    ring.forEachIndexed { index, point ->
+        val at = state.viewport.modelToScreen(point, width, height)
+        if (index == 0) moveTo(at.xPx.toFloat(), at.yPx.toFloat()) else lineTo(at.xPx.toFloat(), at.yPx.toFloat())
+    }
+    close()
+}
+
+/** Lo que se ve bajo el corte, de abajo arriba, tapando lo que queda debajo. */
+internal fun DrawScope.drawPlanBelow(state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color) {
+    val floor = state.document.level(state.activeLevelId)?.elevationMm ?: 0.0
+    view.below.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        val selected = piece.id != null &&
+            (piece.id == state.selectedSlabId?.value || piece.id == state.selectedElementId?.value)
+        // El suelo no tapa la rejilla; lo que sobresale de él sí oculta lo de abajo.
+        if (piece.heightMm > floor + 1.0) drawPath(path, surface)
+        if (selected) drawPath(path, primary.copy(alpha = 0.15f))
+        drawPath(path, if (selected) primary else SOFT, style = Stroke(if (selected) 3f else 1.2f))
+    }
+}
+
+/** Zapatas y riostras, a rayas bajo el suelo. */
+internal fun DrawScope.drawPlanFoundation(state: BimEditorUiState, view: BimPlanView) {
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
+    view.foundation.forEach { piece ->
+        val column = piece.id?.let(BimFoundationIds::column)?.value
+        val selected = column != null && state.selectedFoundation?.endsWith("|$column") == true
+        drawPath(
+            modelPath(state, listOf(piece)), if (selected) Color(0xFF1F5FBF) else Color(0xFF8A6D3B),
+            style = Stroke((if (selected) 3 else 1).dp.toPx(), pathEffect = dashes)
+        )
+    }
+}
+
+/** Secciones, huecos y, a rayas, lo que queda por encima. */
+internal fun DrawScope.drawPlanCut(
+    state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color, selectedWalls: Set<String>
+) {
+    // Cada muro es una región con sus huecos: se pintan juntos sin rayas entre ellos.
+    val walls = modelPath(state, view.walls)
+    drawPath(walls, Color(0xFFB8C6D9))
+    view.layers.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        piece.materialId?.let(state.document::material)?.let { drawPath(path, materialColor(it.color)) }
+        drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
+    }
+    drawPath(walls, INK, style = Stroke(2f))
+    view.cut.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        val selected = piece.id == state.selectedElementId?.value || piece.id == state.selectedOpeningId?.value
+        when (piece.kind) {
+            BimMeshKind.WALL, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL -> Unit
+            BimMeshKind.COLUMN -> drawPath(path, if (selected) primary else INK)
+            BimMeshKind.DOOR, BimMeshKind.WINDOW -> {
+                drawPath(path, surface)
+                drawPath(path, if (selected) primary else INK, style = Stroke(2f))
+            }
+            else -> {
+                drawPath(path, Color(0xFFB8C6D9))
+                drawPath(path, if (selected) primary else INK, style = Stroke(2f))
+            }
+        }
+    }
+    (view.cut.filter { it.kind == BimMeshKind.WALL || it.kind == BimMeshKind.RING_BEAM } + view.marks)
+        .filter { it.id in selectedWalls }.distinct()
+        .let { drawPath(modelPath(state, it).apply { fillType = PathFillType.NonZero }, primary.copy(alpha = 0.4f)) }
+    view.marks.filter { it.id == state.selectedOpeningId?.value }.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        drawPath(path, primary.copy(alpha = 0.2f))
+        drawPath(path, primary, style = Stroke(3f))
+    }
+    view.voids.forEach { piece ->
+        val ink = if (piece.id == state.selectedElementId?.value) primary else INK
+        drawPath(modelPath(state, listOf(piece)), ink, style = Stroke(2f))
+        // El aspa indica que es un vacío.
+        val ring = piece.rings.first()
+        listOf(ring[0] to ring[2], ring[1] to ring[3]).forEach { (a, b) ->
+            val from = state.viewport.modelToScreen(a, size.width.toDouble(), size.height.toDouble())
+            val to = state.viewport.modelToScreen(b, size.width.toDouble(), size.height.toDouble())
+            drawLine(
+                ink, Offset(from.xPx.toFloat(), from.yPx.toFloat()), Offset(to.xPx.toFloat(), to.yPx.toFloat()), 1.5f
+            )
+        }
+    }
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(14f, 9f))
+    view.above.forEach { piece ->
+        val selected = piece.id == state.selectedElementId?.value
+        drawPath(modelPath(state, listOf(piece)), if (selected) primary else SOFT, style = Stroke(2f, pathEffect = dashes))
+    }
+}

@@ -1,5 +1,48 @@
 # LaserPlan — Estado del proyecto
 
+## Editor y manejo (2026-12-28, rama bim/replanteo, pendiente de aceptación en el móvil)
+
+Última compilación de código: GitHub Actions #510, commit 9449c87, APK Debug con la firma fija.
+
+- #493 (planta derivada solo del 3D y limpieza): aceptada por el usuario.
+- El editor se dividió por herramientas (ficheros `BimEditor*.kt`), sin cambiar su comportamiento.
+- Todas las herramientas de dibujo usan el mismo gesto: apuntar, ver la vista previa y la lupa,
+  y crear al soltar; dos dedos mueven el plano.
+- Guía del paso siguiente y barra de acciones al seleccionar (Propiedades, Girar, Borrar).
+- Tiradores en muros y cotas editables a la cara de muro en pilares, escaleras y huecos.
+- Vista de planta y 3D a la vez; en 3D lo seleccionado se arrastra sobre el suelo de su planta.
+
+Limitaciones: no se ha probado en un móvil; los gestos nuevos (tiradores, pantalla partida y
+arrastre en 3D) no tienen prueba automática de pantalla; en 3D no se arrastra mirando el suelo
+de canto ni las cubiertas y forjados.
+
+## Velocidad de la planta (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- El usuario aceptó la APK #493 y pidió acelerar las vistas 2D.
+- La escena 3D se conserva por documento, los encuentros y contornos de muros
+  por planta, y las piezas sin cambios no se vuelven a recortar (en paralelo).
+- La hoja del plano se calcula fuera del hilo de la interfaz.
+- Medido en la JVM de GitHub Actions (no en Android) con 120 muros en 3 plantas:
+  rehacer la escena en caliente pasó de unos 103 ms a 37 ms.
+
+## Limpieza de código y planta sin duplicados (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La planta de trabajo ya no tiene respaldo calculado aparte: capas, cimentación,
+  huecos y puertas salen de la escena 3D. Las capas de muro son piezas reales en
+  el 3D. El PDF conserva su método propio.
+- Eliminado el kernel de sólidos BIM-3 (sólidos, topología, contactos,
+  autointersecciones y derivación `wall-solids`), que la app no consumía, con sus
+  pruebas. Las filas SOL-001…007 de la matriz pasan a NO APLICA y el corpus
+  restante comprueba volúmenes con la partición del kernel de muros.
+- Eliminadas tres excepciones de persistencia y dos miembros sin ningún uso.
+
+## Planta de trabajo desde el 3D (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La planta corta y proyecta la escena 3D (`BimPlanViewBuilder`): sección de muros sin rayas en los encuentros, proyección bajo el corte y rayas por encima. El símbolo de puerta o ventana solo se muestra al seleccionarla.
+- El plano PDF no cambia (salvo el contorno de porches y balcones): conserva los símbolos.
+- Corregidos: forjado sin muros visible y seleccionable, forjado en L, y «Duplicar» copia las vigas.
+- Pendiente: que el plano PDF use el mismo corte; alzados y secciones.
+
 ## Contorno libre y planos de cimentación y estructura (2026-12-28, unido a main; aceptación en dispositivo pendiente)
 
 - Forjado o cubierta «Sin muros (2 esquinas)»: rectángulo orientado con el muro más largo, con enganche; se recorta para no solapar lo que hay. La forma se retoca después con la edición de contorno.

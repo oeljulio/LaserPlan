@@ -1,5 +1,9 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.chooseStairShape
+import com.personal.laserplan.bim.presentation.repeatStairAbove
+import com.personal.laserplan.bim.presentation.setStairUse
+import com.personal.laserplan.bim.presentation.turnFittedStair
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

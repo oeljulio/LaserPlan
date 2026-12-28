@@ -1,5 +1,9 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.deleteText
+import com.personal.laserplan.bim.presentation.saveText
+import com.personal.laserplan.bim.presentation.setTextSize
+import com.personal.laserplan.bim.presentation.startMovingText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

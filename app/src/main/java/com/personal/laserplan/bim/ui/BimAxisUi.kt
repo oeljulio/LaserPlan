@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.addAxis
+import com.personal.laserplan.bim.presentation.closeAxes
+import com.personal.laserplan.bim.presentation.moveAxis
+import com.personal.laserplan.bim.presentation.removeAxis
+import com.personal.laserplan.bim.presentation.updateAxis
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll

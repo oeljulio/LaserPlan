@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -55,6 +56,7 @@ import com.personal.laserplan.bim.plan.printSheet
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPlanSettings
+import com.personal.laserplan.geometry.bim.BimPlanSheet
 import com.personal.laserplan.geometry.bim.BimPlanSheetBuilder
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimPrintCategory
@@ -102,11 +104,13 @@ internal fun BimPlanScreen(
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
     val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }
-    val built = remember(
+    // La hoja se calcula fuera del hilo de la interfaz para que la pantalla no se congele.
+    val built by produceState<Result<BimPlanSheet>?>(
+        null,
         projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title,
         state.titleBlock, kind
     ) {
-        projection?.let {
+        value = withContext(Dispatchers.Default) { projection?.let {
             runCatching {
                 BimPlanSheetBuilder.build(
                     state.document, it, settings, state.cutHeightMm,
@@ -116,7 +120,7 @@ internal fun BimPlanScreen(
                     state.titleBlock, kind
                 )
             }
-        }
+        } }
     }
     val sheet = built?.getOrNull()
     val failure = built?.exceptionOrNull()?.let { "No se pudo generar el plano: " + (it.message ?: "error desconocido") }

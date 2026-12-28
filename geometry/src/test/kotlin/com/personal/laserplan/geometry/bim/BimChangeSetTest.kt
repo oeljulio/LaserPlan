@@ -59,7 +59,7 @@ class BimChangeSetTest {
             change.correspondences
         )
         assertEquals(
-            listOf(BimDerivationKind.WALL_BANDS, BimDerivationKind.WALL_SOLIDS, BimDerivationKind.PLAN_PROJECTION),
+            listOf(BimDerivationKind.WALL_BANDS, BimDerivationKind.PLAN_PROJECTION),
             change.invalidatedDerivations.map { it.kind }
         )
 

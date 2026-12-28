@@ -61,8 +61,8 @@ internal val upperPlan = BimDerivationTarget.planView(F.upper)
 internal val bandsView = BimDerivationTarget(
     BimDerivationKind.WALL_BANDS, BimDerivationScope.Document, BimDerivationPurpose.PRESENTATION
 )
-internal val solidsQuery = BimDerivationTarget(
-    BimDerivationKind.WALL_SOLIDS, BimDerivationScope.Document, BimDerivationPurpose.SPATIAL_QUERY
+internal val bandsQuery = BimDerivationTarget(
+    BimDerivationKind.WALL_BANDS, BimDerivationScope.Document, BimDerivationPurpose.SPATIAL_QUERY
 )
 
 internal fun BimDerivationCoordinator.derive(target: BimDerivationTarget): BimDerivationDisposition? =
@@ -248,7 +248,7 @@ class BimDerivationCoordinatorTest {
     @Test
     fun groupsKeepTheirOwnQuality() {
         val degraded = BimDerivationCoordinator(F.document(), failingUnion)
-        for (target in listOf(bandsView, bandsView.copy(purpose = BimDerivationPurpose.SPATIAL_QUERY), solidsQuery)) {
+        for (target in listOf(bandsView, bandsQuery)) {
             degraded.derive(target)
             val state = degraded.state
             assertIs<BimDerivationUsability.Usable<BimWallGroupView>>(state.groupUsability(target, F.w3.id))
@@ -261,20 +261,20 @@ class BimDerivationCoordinatorTest {
                 assertEquals(BimDerivationUnavailability.Quality.DEGRADED, unavailable(state.usability(target)))
             }
         }
-        val solids = assertIs<BimDerivationUsability.Usable<BimWallGroupView>>(
-            degraded.state.groupUsability(solidsQuery, F.w3.id)
+        val view = assertIs<BimDerivationUsability.Usable<BimWallGroupView>>(
+            degraded.state.groupUsability(bandsQuery, F.w3.id)
         ).value
-        assertEquals(listOf(F.w3.id), solids.group.wallIds)
-        assertTrue(solids.bodies.isNotEmpty() && solids.bodies.all { it.contributingWallIds == listOf(F.w3.id) })
+        assertEquals(listOf(F.w3.id), view.group.wallIds)
+        assertTrue(view.cells.isNotEmpty())
         assertEquals(
             BimDerivationUnavailability.Policy.UNKNOWN_GROUP,
-            unavailable(degraded.state.groupUsability(solidsQuery, BimWallId("nope")))
+            unavailable(degraded.state.groupUsability(bandsQuery, BimWallId("nope")))
         )
     }
 
     @Test
     fun quantitiesAreNeverConsumable() {
-        val target = solidsQuery.copy(purpose = BimDerivationPurpose.QUANTITIES)
+        val target = bandsQuery.copy(purpose = BimDerivationPurpose.QUANTITIES)
         coordinator.derive(target)
         val expected = BimDerivationUnavailability.Policy.PURPOSE_NOT_ENABLED
         assertEquals(expected, unavailable(coordinator.state.usability(target)))
@@ -376,7 +376,7 @@ class BimDerivationCoordinatorTest {
 
     @Test
     fun concurrentCommandsAndDerivationsNeverExposeAStaleResult() {
-        val targets = listOf(groundPlan, upperPlan, bandsView, solidsQuery)
+        val targets = listOf(groundPlan, upperPlan, bandsView, bandsQuery)
         val failures = AtomicReference<Throwable>()
         fun check(state: BimPublishedState) {
             for (target in targets) {

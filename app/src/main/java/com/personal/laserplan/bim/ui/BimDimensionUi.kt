@@ -1,5 +1,13 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.deleteDimension
+import com.personal.laserplan.bim.presentation.selectDimension
+import com.personal.laserplan.bim.presentation.setCotaOrientation
+import com.personal.laserplan.bim.presentation.setCotaReference
+import com.personal.laserplan.bim.presentation.setCotaWholeWall
+import com.personal.laserplan.bim.presentation.startMovingDimension
+import com.personal.laserplan.bim.presentation.toggleCotaCenters
+import com.personal.laserplan.bim.presentation.toggleDimensionLock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement

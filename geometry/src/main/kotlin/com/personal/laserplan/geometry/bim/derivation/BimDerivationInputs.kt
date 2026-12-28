@@ -127,7 +127,7 @@ class BimDerivationInputs private constructor(
                 BimDerivationKind.PLAN_PROJECTION ->
                     planRecords(document, (scope as BimDerivationScope.Level).levelId, records)
                 // Los sólidos se construyen solo desde las bandas: mismas entradas.
-                BimDerivationKind.WALL_BANDS, BimDerivationKind.WALL_SOLIDS -> wallRecords(document, records)
+                BimDerivationKind.WALL_BANDS -> wallRecords(document, records)
             }
             return records
         }

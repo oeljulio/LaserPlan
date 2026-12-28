@@ -275,7 +275,7 @@ internal object BimChangeSetBuilder {
 
     /** Derivaciones existentes cuyas entradas difieren entre los dos snapshots. */
     fun invalidated(before: BimDocument, after: BimDocument): List<BimDerivationEffect> {
-        val candidates = listOf(BimDerivationKind.WALL_BANDS, BimDerivationKind.WALL_SOLIDS)
+        val candidates = listOf(BimDerivationKind.WALL_BANDS)
             .map { BimDerivationEffect(it, BimDerivationScope.Document) } +
             (before.levelStore.keys + after.levelStore.keys).sortedBy { it.value }
                 .map { BimDerivationEffect(BimDerivationKind.PLAN_PROJECTION, BimDerivationScope.Level(it)) }

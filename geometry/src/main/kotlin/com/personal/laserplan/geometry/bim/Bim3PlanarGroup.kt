@@ -286,10 +286,6 @@ internal class Bim3PlanarGroup(walls: List<Bim3PlanarWall>) {
         listOf(it.startNodeId, it.endNodeId).sorted()
     }
 
-    /** Indica si el muro de la feature llega a la cota [z], incluidas sus tapas. */
-    fun reaches(featureKey: String, z: Double): Boolean =
-        featureWall.getValue(featureKey).let { z >= it.bottomMm && z <= it.topMm }
-
     /** El muro de la feature pertenece a [activeWalls]. */
     fun isActive(featureKey: String, activeWalls: Set<BimWallId>): Boolean =
         featureWall.getValue(featureKey).wallId in activeWalls

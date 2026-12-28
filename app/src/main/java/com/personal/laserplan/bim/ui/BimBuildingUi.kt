@@ -1,5 +1,11 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.deleteLevel
+import com.personal.laserplan.bim.presentation.deleteSelectedElement
+import com.personal.laserplan.bim.presentation.editSlabType
+import com.personal.laserplan.bim.presentation.selectElement
+import com.personal.laserplan.bim.presentation.turnSelectedElement
+import com.personal.laserplan.bim.presentation.updateLevel
 import com.personal.laserplan.geometry.bim.BimBeam
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement

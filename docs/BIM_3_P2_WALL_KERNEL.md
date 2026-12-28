@@ -1,5 +1,9 @@
 # BIM-3 P2 — kernel constructivo de muros
 
+> **Nota (2026-12-28):** el kernel de sólidos (`Bim3WallSolidKernel`), su topología
+> y la derivación `wall-solids` se eliminaron del código porque la app nunca los
+> consumió. Lo que aquí se dice de ellos es historia; el kernel de muros sigue.
+
 Estado vigente del kernel JVM de muros (PR #9). Contratos normativos:
 `BIM_3_CONTRACTS_RESOLVED.md` y
 `BIM_3_P2_TOPOLOGY_IDENTITY_PROPOSAL.md` (aprobado). Evidencia por fila:

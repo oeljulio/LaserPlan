@@ -92,11 +92,7 @@ object BimStoreys {
 
     /** Contornos exteriores del edificio en una planta. */
     fun shells(document: BimDocument, levelId: BimLevelId): List<List<BimPoint2>> =
-        BimRoomGeometry.shells(
-            Bim3WallKernel.planProfiles(document, levelId).map {
-                BimPlanRegion(it.planarGroup!!.outline(it.wallId), emptyList(), listOf(it.wallId), 0.0)
-            }
-        )
+        BimLevelGeometry.of(document, levelId).shells
 
     /** Contornos de la planta que hay encima de [level]; vacío si no hay. */
     fun shellsAbove(document: BimDocument, level: BimLevel): List<List<BimPoint2>> =

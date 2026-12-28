@@ -6,9 +6,6 @@ import com.personal.laserplan.geometry.bim.Bim3KernelDiagnostic
 import com.personal.laserplan.geometry.bim.Bim3WallCell
 import com.personal.laserplan.geometry.bim.Bim3WallKernel
 import com.personal.laserplan.geometry.bim.Bim3WallKernelResult
-import com.personal.laserplan.geometry.bim.Bim3WallSolidBody
-import com.personal.laserplan.geometry.bim.Bim3WallSolidKernel
-import com.personal.laserplan.geometry.bim.Bim3WallSolidKernelResult
 import com.personal.laserplan.geometry.bim.Bim3ZBand
 import com.personal.laserplan.geometry.bim.BimDiagnostic
 import com.personal.laserplan.geometry.bim.BimDiagnosticSeverity
@@ -38,11 +35,6 @@ sealed interface BimDerivationValue {
     }
 
     data class WallBands(val result: Bim3WallKernelResult, override val groups: List<BimGroupQuality>) : Walls
-
-    data class WallSolids(
-        val result: Bim3WallSolidKernelResult,
-        override val groups: List<BimGroupQuality>
-    ) : Walls
 }
 
 /**
@@ -52,7 +44,6 @@ sealed interface BimDerivationValue {
 data class BimWallGroupView(
     val group: BimGroupQuality,
     val cells: List<Pair<Bim3ZBand, Bim3WallCell>>,
-    val bodies: List<Bim3WallSolidBody>,
     /** Solo en un grupo DEGRADED de bandas; capa diagnóstica. */
     val diagnosticPrisms: List<Bim3DiagnosticPrism>
 )
@@ -79,11 +70,7 @@ fun BimDerivationState<BimDerivationValue>.groupUsability(
             walls.result.bands.flatMap { band ->
                 band.cells.filter { it.topologyGroupId == id }.map { band.interval to it }
             },
-            emptyList(),
             walls.result.diagnosticPrisms.filter { it.topologyGroupId == id }
-        )
-        is BimDerivationValue.WallSolids -> BimWallGroupView(
-            group, emptyList(), walls.result.bodies.filter { it.topologyGroupId == id }, emptyList()
         )
     }
     return consume(
@@ -117,7 +104,6 @@ class BimKernelDerivationEvaluator internal constructor(
     ): BimDerivationOutcome<BimDerivationValue> = when (kind) {
         BimDerivationKind.PLAN_PROJECTION -> plan(document, scope as BimDerivationScope.Level)
         BimDerivationKind.WALL_BANDS -> bands(document)
-        BimDerivationKind.WALL_SOLIDS -> solids(document)
     }
 
     private fun plan(
@@ -142,25 +128,6 @@ class BimKernelDerivationEvaluator internal constructor(
             BimDerivationValue.WallBands(result, planarGroups(document, result)),
             result.quality,
             result.diagnostics.map(::diagnostic)
-        )
-    }
-
-    private fun solids(document: BimDocument): BimDerivationOutcome<BimDerivationValue> {
-        val planar = Bim3WallKernel.derive(document, overlay)
-        val result = Bim3WallSolidKernel.derive(planar)
-        val bodies = result.bodies.groupBy { it.topologyGroupId }
-        val groups = planarGroups(document, planar).map { group ->
-            val walls = group.wallIds.map { it.value }.toSet()
-            val qualities = bodies[group.topologyGroupId].orEmpty().map { it.quality } + group.quality
-            val codes = group.diagnosticCodes + result.diagnostics
-                .filter { diagnostic -> diagnostic.elementIds.any { it in walls } }
-                .map { it.code }
-            group.copy(quality = qualities.maxBy { it.ordinal }, diagnosticCodes = codes.distinct().sorted())
-        }
-        return BimDerivationOutcome.Computed(
-            BimDerivationValue.WallSolids(result, groups),
-            result.quality,
-            (planar.diagnostics + result.diagnostics).map(::diagnostic)
         )
     }
 

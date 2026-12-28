@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
 import java.util.Collections
 
@@ -65,6 +66,16 @@ sealed interface BimProjectionOutcome {
 object BimPlanProjector {
     const val ALGORITHM_VERSION: Int = 6
 
+    /**
+     * Regiones de muro de la planta. Los grupos topológicos se proyectan por
+     * separado: un solape XY puede ser legítimo si sus intervalos Z no se solapan.
+     */
+    internal fun wallRegions(profiles: List<BimJtsWallProfile>): List<BimPlanRegion> =
+        profiles.groupBy { it.planarGroup }.values
+            .sortedBy { group -> group.minOf { it.wallId.value } }
+            .flatMap(BimPlanarOverlayAdapter::partition)
+            .map { BimPlanRegion(it.outerRing, it.holes, it.contributingWallIds, it.areaMm2) }
+
     /** Proyecta un nivel concreto desde un snapshot validado. */
     fun project(document: BimDocument, levelId: BimLevelId): BimProjectionOutcome {
         if (document.level(levelId) == null) {
@@ -73,21 +84,7 @@ object BimPlanProjector {
             )
         }
         return try {
-            val profiles = Bim3WallKernel.planProfiles(document, levelId)
-            val planarRegions = profiles.groupBy { it.planarGroup }.values
-                .sortedBy { group -> group.minOf { it.wallId.value } }
-                .flatMap(BimPlanarOverlayAdapter::partition)
-
-            // Los grupos topológicos se proyectan por separado. Un solape XY
-            // puede ser legítimo si sus intervalos Z no se solapan.
-            val regions = planarRegions.map { region ->
-                BimPlanRegion(
-                    region.outerRing,
-                    region.holes,
-                    region.contributingWallIds,
-                    region.areaMm2
-                )
-            }
+            val regions = wallRegions(Bim3WallKernel.planProfiles(document, levelId))
 
             val spaces = document.spaces()
                 .filter { it.levelId == levelId && it.location == null }

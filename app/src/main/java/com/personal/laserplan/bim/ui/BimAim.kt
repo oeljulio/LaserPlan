@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BIM_SNAP_OPTIONS
+import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -120,6 +121,12 @@ internal fun Modifier.bimAim(
         while (true) {
             val event = awaitPointerEvent()
             val pressed = event.changes.filter { it.pressed }
+            if (!navigating && event.changes.any { it.isConsumed }) {
+                // Otro gesto (arrastrar un objeto) se ha quedado el dedo: no se crea nada.
+                onFinger(null)
+                viewModel.updatePreviewPoint(null)
+                return@awaitEachGesture
+            }
             if (pressed.size >= 2) {
                 if (!navigating) {
                     navigating = true
@@ -140,6 +147,8 @@ internal fun Modifier.bimAim(
             if (pressed.isEmpty()) break
         }
         onFinger(null)
+        // El muro conserva su vista previa para seguir desde el primer punto.
+        if (state.value.activeTool != BimEditorTool.WALL) viewModel.updatePreviewPoint(null)
         if (!navigating) tapModel(viewModel, state.value, target(finger), tolerancePx, width, height)
     }
 }
@@ -212,7 +221,7 @@ internal fun DrawScope.drawAimAndLoupe(
 @Composable
 internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth: Int) {
     val point: BimPoint2 = state.previewPoint ?: return
-    val name = state.snapCandidate?.kind?.let { kind ->
+    val name = if (state.activeTool != BimEditorTool.WALL) state.previewNote else state.snapCandidate?.kind?.let { kind ->
         BIM_SNAP_OPTIONS.firstOrNull { kind in it.second }?.first
             ?: when (kind) {
                 BimSnapKind.GRID -> "Rejilla"
@@ -222,7 +231,8 @@ internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth:
                 else -> null
             }
     } ?: "Libre"
-    val measure = state.pendingWallStart?.let { start ->
+    val from = state.pendingWallStart ?: state.beamStart ?: state.cotaStart?.point ?: state.separatorStart
+    val measure = from?.let { start ->
         val dx = point.xMm - start.xMm
         val dy = point.yMm - start.yMm
         val angle = (Math.toDegrees(atan2(dy, dx)) + 360.0) % 360.0
@@ -238,7 +248,7 @@ internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth:
                 .testTag("bim-aim-readout")
         ) {
             Text(
-                listOfNotNull(name, measure).joinToString("\n"),
+                listOfNotNull(name, measure).joinToString("\n").ifEmpty { "Suelta para colocar" },
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(6.dp)
             )

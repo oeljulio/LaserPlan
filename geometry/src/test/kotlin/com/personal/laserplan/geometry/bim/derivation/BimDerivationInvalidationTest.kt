@@ -67,7 +67,6 @@ class BimDerivationInvalidationTest {
         val after = result.document
         val cases = listOf(
             Triple(BimDerivationKind.WALL_BANDS, BimDerivationScope.Document as BimDerivationScope, walls),
-            Triple(BimDerivationKind.WALL_SOLIDS, BimDerivationScope.Document as BimDerivationScope, walls),
             Triple(BimDerivationKind.PLAN_PROJECTION, planScope as BimDerivationScope, plan)
         )
         for ((kind, scope, expected) in cases) {

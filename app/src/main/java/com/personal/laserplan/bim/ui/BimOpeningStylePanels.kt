@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.chooseOpeningStyle
+import com.personal.laserplan.bim.presentation.deleteOpeningStyle
+import com.personal.laserplan.bim.presentation.editOpeningStyle
+import com.personal.laserplan.bim.presentation.newOpeningStyle
+import com.personal.laserplan.bim.presentation.saveOpeningStyle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column

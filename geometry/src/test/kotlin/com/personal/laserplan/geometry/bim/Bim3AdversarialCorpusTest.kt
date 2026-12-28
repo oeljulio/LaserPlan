@@ -1,6 +1,5 @@
 package com.personal.laserplan.geometry.bim
 
-import java.math.BigInteger
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -80,8 +79,6 @@ class Bim3AdversarialCorpusTest {
         return total
     }
 
-    private fun six(volume: Long) = Bim3ExactGeometry.Rational.of(BigInteger.valueOf(volume) * BigInteger.valueOf(6))
-
     /** Árbol conexo de muros sobre una rejilla de 3 m, con ciclos, huecos y alturas variadas. */
     private fun orthogonalPlan(seed: Int): Pair<List<TestWall>, List<TestOpening>> {
         val random = Random(seed)
@@ -114,11 +111,10 @@ class Bim3AdversarialCorpusTest {
     fun randomOrthogonalPlansMatchTheCoordinateCompressionOracle() {
         for (seed in 0 until 60) {
             val (walls, openings) = orthogonalPlan(seed)
-            val result = testDocument(walls, openings).solids()
+            val result = testDocument(walls, openings).derived()
 
             assertEquals(Bim3DerivationQuality.VALID, result.quality, "semilla $seed: ${result.report()}")
-            assertTrue(result.bodies.all { it.isClosedManifold }, "semilla $seed")
-            assertEquals(six(gridVolume(walls, openings)), result.sixVolume(), "semilla $seed")
+            assertVolume(gridVolume(walls, openings).toDouble(), result.volumeMm3(), "semilla $seed")
         }
     }
 
@@ -129,19 +125,13 @@ class Bim3AdversarialCorpusTest {
             val (walls, openings) = orthogonalPlan(seed)
             val random = Random(seed)
             val staggered = walls.map { it.copy(base = listOf(0.0, 400.0, 2_600.0).random(random)) }
-            val result = testDocument(staggered, openings).solids()
+            val result = testDocument(staggered, openings).derived()
 
             if (result.quality == Bim3DerivationQuality.VALID) {
                 valid++
-                assertEquals(six(gridVolume(staggered, openings)), result.sixVolume(), "semilla $seed")
+                assertVolume(gridVolume(staggered, openings).toDouble(), result.volumeMm3(), "semilla $seed")
             } else {
-                // Contactos de arista entre bandas: se rechazan, nunca se publican como sólidos.
                 assertTrue(result.diagnostics.isNotEmpty(), "semilla $seed")
-                assertTrue(
-                    result.bodies.filter { it.quality == Bim3DerivationQuality.INVALID }
-                        .none { it.isClosedManifold || it.doubleMesh() != null },
-                    "semilla $seed"
-                )
             }
         }
         println("Bases escalonadas: $valid/60 planos válidos")
@@ -152,11 +142,11 @@ class Bim3AdversarialCorpusTest {
     fun volumeIsInvariantUnderTranslationRotationReversalAndOrder() {
         for (seed in 0 until 15) {
             val (walls, openings) = orthogonalPlan(seed)
-            val expected = testDocument(walls, openings).solids().sixVolume()
+            val expected = testDocument(walls, openings).derived().volumeMm3()
             fun check(name: String, transformed: List<TestWall>, holes: List<TestOpening> = openings) {
-                val result = testDocument(transformed, holes).solids()
+                val result = testDocument(transformed, holes).derived()
                 assertEquals(Bim3DerivationQuality.VALID, result.quality, "$name $seed: ${result.report()}")
-                assertEquals(expected, result.sixVolume(), "$name $seed")
+                assertVolume(expected, result.volumeMm3(), "$name $seed")
             }
             fun move(dx: Double, dy: Double) =
                 walls.map { it.copy(x0 = it.x0 + dx, y0 = it.y0 + dy, x1 = it.x1 + dx, y1 = it.y1 + dy) }
@@ -264,13 +254,11 @@ class Bim3AdversarialCorpusTest {
     fun randomObliqueJunctionsAndRoomsMatchAnIndependentFloatingUnion() {
         for ((seed, walls) in (0 until 80).map { it to obliquePlan(it) } + (0 until 40).map { it to obliqueRoom(it) }) {
             val document = testDocument(walls)
-            val result = document.solids()
+            val result = document.derived()
             val union = UnaryUnionOp.union(miteredOutlines(walls).map(::ring))
             // JTS trabaja en Double: la cota relativa pertenece al oráculo, no al kernel.
-            val expected = union.area * 2_800.0 * 6.0
-            val six = result.sixVolume()
-            val actual = six.numerator.toBigDecimal()
-                .divide(six.denominator.toBigDecimal(), java.math.MathContext.DECIMAL128).toDouble()
+            val expected = union.area * 2_800.0
+            val actual = result.volumeMm3()
 
             assertEquals(Bim3DerivationQuality.VALID, result.quality, "semilla $seed: ${result.report()}")
             assertTrue(
@@ -281,7 +269,7 @@ class Bim3AdversarialCorpusTest {
     }
 
     private fun quality(walls: List<TestWall>, openings: List<TestOpening> = emptyList()) =
-        testDocument(walls, openings).solids()
+        testDocument(walls, openings).derived()
 
     private val straight = TestWall(0.0, 0.0, 4_000.0, 0.0, thickness = 200.0)
 
@@ -306,7 +294,7 @@ class Bim3AdversarialCorpusTest {
     fun collinearWallsFromASharedNodeAreUnitedOnceAndOverlappingAxesNeverReachTheKernel() {
         val opposite = quality(listOf(straight, TestWall(0.0, 0.0, -4_000.0, 0.0, thickness = 200.0)))
         assertEquals(Bim3DerivationQuality.VALID, opposite.quality, opposite.report())
-        assertEquals(six(8_000L * 200 * 2_800), opposite.sixVolume())
+        assertVolume(8_000L * 200 * 2_800.0, opposite.volumeMm3())
         // El documento rechaza ejes superpuestos o cruzados sin dividir.
         listOf(
             TestWall(0.0, 0.0, 1_500.0, 0.0, thickness = 200.0),
@@ -318,9 +306,9 @@ class Bim3AdversarialCorpusTest {
     }
 
     @Test
-    fun touchingOpeningsProduceTheExactVoidOrAreRejectedAsNonManifold() {
+    fun touchingOpeningsProduceTheExactVoid() {
         val wall = listOf(straight)
-        fun volume(voidArea: Long) = six((4_000L * 2_800 - voidArea) * 200)
+        fun volume(voidArea: Long) = (4_000L * 2_800 - voidArea) * 200.0
         // Apilados y adosados: los vacíos se funden en uno.
         val stacked = listOf(
             TestOpening(0, 500.0, 500.0, 500.0, 500.0), TestOpening(0, 500.0, 500.0, 1_000.0, 500.0)
@@ -331,24 +319,16 @@ class Bim3AdversarialCorpusTest {
         for (openings in listOf(stacked, adjacent)) {
             val result = quality(wall, openings)
             assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
-            assertEquals(volume(500_000), result.sixVolume())
+            assertVolume(volume(500_000), result.volumeMm3())
         }
-        // En diagonal: el material se toca solo en una arista, que no es manifold.
-        val diagonal = listOf(
-            TestOpening(0, 500.0, 500.0, 500.0, 500.0), TestOpening(0, 1_000.0, 500.0, 1_000.0, 500.0)
-        )
-        val pinched = quality(wall, diagonal)
-        assertEquals(Bim3DerivationQuality.INVALID, pinched.quality, pinched.report())
-        assertTrue(pinched.bodies.none { it.isClosedManifold || it.doubleMesh() != null })
     }
 
     @Test
     fun openingsThatRemoveTheWholeCrossSectionSplitOrEmptyTheBodies() {
         val split = quality(listOf(straight), listOf(TestOpening(0, 1_000.0, 500.0, 0.0, 2_800.0)))
-        assertEquals(2, split.bodies.size)
-        assertEquals(six(3_500L * 200 * 2_800), split.sixVolume())
+        assertVolume(3_500L * 200 * 2_800.0, split.volumeMm3())
         val empty = quality(listOf(straight), listOf(TestOpening(0, 0.0, 4_000.0, 0.0, 2_800.0)))
-        assertTrue(empty.bodies.isEmpty())
+        assertVolume(0.0, empty.volumeMm3())
         assertEquals(Bim3DerivationQuality.VALID, empty.quality)
     }
 

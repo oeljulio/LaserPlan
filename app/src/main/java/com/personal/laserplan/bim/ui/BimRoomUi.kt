@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.deleteSelectedSpace
+import com.personal.laserplan.bim.presentation.selectSpace
+import com.personal.laserplan.bim.presentation.setRoomName
+import com.personal.laserplan.bim.presentation.startDividing
+import com.personal.laserplan.bim.presentation.updateSelectedSpace
 import com.personal.laserplan.geometry.bim.BimOpeningType
 import com.personal.laserplan.geometry.bim.BimRoomReport
 import androidx.compose.ui.text.input.KeyboardType

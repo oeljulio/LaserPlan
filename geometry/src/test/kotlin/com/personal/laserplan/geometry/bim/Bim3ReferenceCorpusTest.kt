@@ -19,8 +19,6 @@ import kotlin.test.assertTrue
  */
 class Bim3ReferenceCorpusTest {
 
-    private fun six(volume: Long) = Bim3ExactGeometry.Rational.of(BigInteger.valueOf(volume * 6))
-
     private fun areaByOwners(document: BimDocument) = Bim3WallKernel.derive(document).bands.single().cells
         .groupBy { cell -> cell.contributingWallIds.map { it.value } }
         .mapValues { (_, cells) -> cells.sumOf { it.areaMm2 } }
@@ -36,7 +34,7 @@ class Bim3ReferenceCorpusTest {
 
         for ((walls, area) in listOf(l to 700_000L, t to 695_000L, cross to 690_000L)) {
             assertEquals(area.toDouble(), areaByOwners(testDocument(walls)).values.sum())
-            assertEquals(six(area * 2_800), testDocument(walls).solids().sixVolume())
+            assertVolume(area * 2_800.0, testDocument(walls).derived().volumeMm3())
         }
         assertEquals(
             mapOf(listOf("WH") to 400_000.0, listOf("WV") to 300_000.0),
@@ -48,10 +46,9 @@ class Bim3ReferenceCorpusTest {
     fun `NUM-PRECISION-001 hueco de una decima y rasgo de un milimetro`() {
         val apart = testDocument(
             listOf(TestWall(0.0, 0.0, 1_000.0, 0.0), TestWall(1_000.1, 0.0, 2_000.1, 0.0))
-        ).solids()
-        assertEquals(2, apart.bodies.size)
+        ).derived()
         assertTrue(apart.diagnostics.isEmpty(), apart.report())
-        assertEquals(six(200_000L * 2_800), apart.sixVolume())
+        assertVolume(200_000L * 2_800.0, apart.volumeMm3())
 
         val feature = testDocument(
             listOf(TestWall(1_999_999.0, 1_000.5, 2_000_000.0, 1_000.5, thickness = 1.0))
@@ -135,35 +132,6 @@ class Bim3ReferenceCorpusTest {
     }
 
     @Test
-    fun `BODY-INTERFACE-001 interfaz interna eliminada y un solo cuerpo`() {
-        val result = testDocument(
-            listOf(
-                TestWall(0.0, 50.0, 50.0, 50.0, height = 10.0),
-                TestWall(50.0, 50.0, 100.0, 50.0, height = 10.0),
-                TestWall(50.0, 50.0, 100.0, 50.0, height = 10.0, base = 10.0),
-                TestWall(100.0, 50.0, 150.0, 50.0, height = 10.0, base = 10.0)
-            )
-        ).solids()
-
-        assertEquals(1, result.bodies.size, result.report())
-        assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
-        assertEquals(six(200_000), result.sixVolume())
-    }
-
-    @Test
-    fun `BODY-EDGE-001 contacto de arista separa cuerpos`() {
-        val result = testDocument(
-            listOf(
-                TestWall(0.0, 50.0, 100.0, 50.0, height = 10.0),
-                TestWall(100.0, 50.0, 200.0, 50.0, height = 10.0, base = 10.0)
-            )
-        ).solids()
-
-        assertEquals(2, result.bodies.size, result.report())
-        assertEquals(listOf("SOLID_BODY_EDGE_CONTACT"), result.diagnostics.map { it.code })
-    }
-
-    @Test
     fun `OCCLUSION-001 el hueco solo recorta a su anfitrion`() {
         // El manifiesto cruza ambos ejes, algo que el documento BIM prohíbe: el
         // muro no anfitrión arranca 1 mm por encima del eje del anfitrión.
@@ -215,13 +183,10 @@ class Bim3ReferenceCorpusTest {
             listOf(TestWall(0.0, 0.0, 1_000.0, 0.0, id = "a"), TestWall(1_000.0, 0.0, 1_000.0, 900.0, id = "b"))
         )
         val planar = Bim3WallKernel.derive(document, failingUnion)
-        val solids = Bim3WallSolidKernel.derive(planar)
 
         assertEquals(Bim3DerivationQuality.DEGRADED, planar.quality)
         assertEquals(listOf("a", "b"), planar.diagnosticPrisms.map { it.wallId.value })
         assertTrue(planar.bands.all { it.cells.isEmpty() } && planar.connectedComponents.isEmpty())
-        assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)
-        assertTrue(solids.bodies.isEmpty())
         assertFalse(planar.isValidForQuantities)
     }
 
@@ -233,9 +198,9 @@ class Bim3ReferenceCorpusTest {
 
         document(TestOpening(0, 700.0, 1_000.0, 1_000.0, 800.0, "b"))
         assertFailsWith<BimModelException> { document(TestOpening(0, 1_200.0, 600.0, 800.0, 800.0, "c")) }
-        val stacked = document(TestOpening(0, 800.0, 400.0, 1_200.0, 400.0, "d")).solids()
+        val stacked = document(TestOpening(0, 800.0, 400.0, 1_200.0, 400.0, "d")).derived()
         assertEquals(Bim3DerivationQuality.VALID, stacked.quality, stacked.report())
-        assertEquals(six((5_000L * 3_000 - 1_000_000 - 160_000) * 100), stacked.sixVolume())
+        assertVolume((5_000L * 3_000 - 1_000_000 - 160_000) * 100.0, stacked.volumeMm3())
     }
 
     @Test
@@ -274,7 +239,7 @@ class Bim3ReferenceCorpusTest {
         val fits = testDocument(
             listOf(TestWall(0.0, 0.0, 5_000.0, 0.0, height = 2.3)),
             listOf(TestOpening(0, 500.0, 500.0, 1.1, 1.2))
-        ).solids()
+        ).derived()
         assertEquals(Bim3DerivationQuality.VALID, fits.quality, fits.report())
     }
 }

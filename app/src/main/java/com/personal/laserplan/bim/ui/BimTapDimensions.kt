@@ -1,5 +1,11 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimElementPlacement
+import com.personal.laserplan.bim.presentation.moveSelectedElement
+import com.personal.laserplan.bim.presentation.cycleDimensionReference
+import com.personal.laserplan.bim.presentation.setDimensionValue
+import com.personal.laserplan.bim.presentation.updateOpening
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -152,6 +158,29 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
                 viewModel.updateOpening(opening.copy(offsetFromStartMm = right + after - it - opening.widthMm))
             }
         }
+    } else {
+        // Pilar, escalera o hueco: del centro a la cara de muro más cercana en horizontal y vertical.
+        val element = state.selectedElementId?.let(state.document::element)?.takeIf { it !is BimRoof }
+        if (element != null) {
+            val centre = BimElementPlacement.centre(element)
+            val rings = state.projection?.wallRegions.orEmpty().flatMap { listOf(it.outerRing) + it.holes }
+            nearestFace(rings, centre, horizontal = true)?.let { face ->
+                val value = abs(centre.xMm - face.xMm)
+                val side = if (centre.xMm > face.xMm) 1.0 else -1.0
+                dimensions += BimTapDimension("dimension-x", "Del centro a la cara, en horizontal",
+                    screen(face), screen(centre), value) {
+                    viewModel.moveSelectedElement((it - value) * side, 0.0)
+                }
+            }
+            nearestFace(rings, centre, horizontal = false)?.let { face ->
+                val value = abs(centre.yMm - face.yMm)
+                val side = if (centre.yMm > face.yMm) 1.0 else -1.0
+                dimensions += BimTapDimension("dimension-y", "Del centro a la cara, en vertical",
+                    screen(face), screen(centre), value) {
+                    viewModel.moveSelectedElement(0.0, (it - value) * side)
+                }
+            }
+        }
     }
     if (dimensions.isEmpty()) return
 
@@ -218,6 +247,26 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
             }
         }
     }
+}
+
+/**
+ * Punto de la cara de muro más cercana a [from] siguiendo la horizontal o la vertical, o `null`.
+ */
+internal fun nearestFace(rings: List<List<BimPoint2>>, from: BimPoint2, horizontal: Boolean): BimPoint2? {
+    fun along(p: BimPoint2) = if (horizontal) p.xMm else p.yMm
+    fun across(p: BimPoint2) = if (horizontal) p.yMm else p.xMm
+    val level = across(from)
+    val hit = rings.flatMap { ring ->
+        ring.indices.mapNotNull { index ->
+            val a = ring[index]
+            val b = ring[(index + 1) % ring.size]
+            val low = across(a) - level
+            val high = across(b) - level
+            if (low * high > 0 || abs(across(b) - across(a)) < 1e-6) null
+            else along(a) + (along(b) - along(a)) * (level - across(a)) / (across(b) - across(a))
+        }
+    }.filter { abs(it - along(from)) > 1.0 }.minByOrNull { abs(it - along(from)) } ?: return null
+    return if (horizontal) BimPoint2(hit, from.yMm) else BimPoint2(from.xMm, hit)
 }
 
 /** Etiqueta tocable centrada en [center], de tamaño suficiente para el dedo. */

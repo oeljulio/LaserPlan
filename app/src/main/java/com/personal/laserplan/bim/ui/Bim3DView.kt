@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.render.FilamentSpatialRenderer
 import com.personal.laserplan.bim.render.SpatialRenderer
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
@@ -72,7 +73,8 @@ internal fun Bim3DView(
     state: BimEditorUiState,
     camera: BimOrbitCamera?,
     onCamera: (BimOrbitCamera?) -> Unit,
-    onPick: (String?) -> Unit
+    onPick: (String?) -> Unit,
+    viewModel: BimEditorViewModel
 ) {
     // Los modelos pequeños se generan al momento; los grandes, fuera del hilo de la
     // interfaz, mostrando mientras tanto la escena anterior.
@@ -109,6 +111,7 @@ internal fun Bim3DView(
         }
     }
     val latestCamera = rememberUpdatedState(camera)
+    val latestState = rememberUpdatedState(state)
     val latestScene = rememberUpdatedState(scene)
     val latestPick = rememberUpdatedState(onPick)
     val latestSelected = rememberUpdatedState(selected)
@@ -136,6 +139,9 @@ internal fun Bim3DView(
                     var turningAround: BimPoint3? = null
                     // La cámara se acumula aquí: varios movimientos pueden llegar antes de redibujar.
                     var current = latestCamera.value
+                    // Sobre lo ya seleccionado el dedo lo arrastra; en cualquier otro sitio gira.
+                    var move: Bim3DMove? = null
+                    var probed = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
@@ -145,6 +151,8 @@ internal fun Bim3DView(
                         val width = this@pointerInput.size.width
                         val height = this@pointerInput.size.height
                         if (pressed.size >= 2) {
+                            move?.cancel(viewModel)
+                            move = null
                             pivot = null
                             val centre = event.calculateCentroid()
                             if (centre.x.isFinite()) {
@@ -161,12 +169,27 @@ internal fun Bim3DView(
                             // Un temblor del dedo no es un giro: cuenta la distancia al punto inicial.
                             if (!dragging && (change.position - down.position).getDistance() > TAP_SLOP_DP * density) {
                                 dragging = true
+                                val model = latestScene.value
+                                if (!probed && model != null) {
+                                    probed = true
+                                    val hit = start.pickNear(
+                                        model, down.position.x.toDouble(), down.position.y.toDouble(),
+                                        width.toDouble(), height.toDouble(),
+                                        (TOUCH_TOLERANCE_DP * density).toDouble()
+                                    )
+                                    move = Bim3DMove.start(latestState.value, viewModel, hit)
+                                }
                                 turningAround = latestScene.value?.takeIf { !it.isEmpty }?.let {
                                     pivotFor(it, latestSelected.value)
                                 }
+                                if (move != null) turningAround = null
                                 pivot = turningAround
                             }
                             val around = turningAround
+                            move?.drag(
+                                viewModel, start, change.position - down.position,
+                                width.toDouble(), height.toDouble()
+                            )
                             if (dragging && around != null) {
                                 val delta = change.positionChange()
                                 val step = DEGREES_PER_DP / density
@@ -179,6 +202,7 @@ internal fun Bim3DView(
                         }
                         event.changes.forEach { it.consume() }
                     }
+                    move?.drop(viewModel)
                     pivot = null
                     val view = current
                     val model = latestScene.value
@@ -194,6 +218,10 @@ internal fun Bim3DView(
                 }
             }
         )
+        if (camera != null) {
+            val dragInk = MaterialTheme.colorScheme.primary
+            Canvas(Modifier.fillMaxSize()) { draw3DMove(state, camera, dragInk) }
+        }
         val marker = pivot?.let { camera?.project(it, size.width.toDouble(), size.height.toDouble()) }
         if (marker != null) {
             val dot = MaterialTheme.colorScheme.primary

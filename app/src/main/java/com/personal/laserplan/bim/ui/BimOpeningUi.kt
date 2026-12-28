@@ -1,10 +1,12 @@
 package com.personal.laserplan.bim.ui
 
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateCentroid
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
+import com.personal.laserplan.bim.presentation.deleteSelectedOpening
+import com.personal.laserplan.bim.presentation.editOpeningStyle
+import com.personal.laserplan.bim.presentation.newOpeningStyle
+import com.personal.laserplan.bim.presentation.selectOpening
+import com.personal.laserplan.bim.presentation.setOpeningSize
+import com.personal.laserplan.bim.presentation.setOpeningType
+import com.personal.laserplan.bim.presentation.updateOpening
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +23,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,15 +35,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
-import com.personal.laserplan.bim.presentation.BimOpeningSize
 import com.personal.laserplan.geometry.bim.BimCarpentryPart
 import com.personal.laserplan.geometry.bim.BimCutPlane
 import com.personal.laserplan.geometry.bim.BimCutRelation
@@ -80,46 +78,6 @@ private fun sides(document: BimDocument, opening: BimOpening): Pair<String, Stri
         if (dx > 0) "izquierda" to "derecha" else "derecha" to "izquierda"
     } else {
         if (dy > 0) "abajo" to "arriba" else "arriba" to "abajo"
-    }
-}
-
-/** Un dedo coloca el hueco y lo fija al soltar; dos dedos desplazan y acercan. */
-internal fun Modifier.bimPlaceOpening(
-    viewModel: BimEditorViewModel,
-    state: State<BimEditorUiState>,
-    tolerancePx: Double
-): Modifier = pointerInput(viewModel) {
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        val width = size.width.toDouble()
-        val height = size.height.toDouble()
-        fun preview(position: Offset) {
-            val camera = state.value.viewport
-            val point = camera.screenToModel(position.x.toDouble(), position.y.toDouble(), width, height)
-            viewModel.previewOpening(point, tolerancePx / camera.scaleFor(width, height))
-        }
-        preview(down.position)
-        down.consume()
-        var navigating = false
-        while (true) {
-            val event = awaitPointerEvent()
-            val pressed = event.changes.filter { it.pressed }
-            if (pressed.size >= 2) {
-                navigating = true
-                viewModel.previewOpening(null, 0.0)
-                val centroid = event.calculateCentroid()
-                val pan = event.calculatePan()
-                viewModel.transformViewport(
-                    event.calculateZoom().toDouble(), pan.x.toDouble(), pan.y.toDouble(),
-                    centroid.x - width / 2.0, centroid.y - height / 2.0
-                )
-            } else if (!navigating) {
-                pressed.firstOrNull()?.let { preview(it.position) }
-            }
-            event.changes.forEach { if (it.positionChanged()) it.consume() }
-            if (pressed.isEmpty()) break
-        }
-        if (!navigating) viewModel.placeOpening()
     }
 }
 

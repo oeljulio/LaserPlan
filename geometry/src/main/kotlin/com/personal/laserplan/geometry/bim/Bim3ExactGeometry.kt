@@ -259,3 +259,19 @@ internal object Bim3ExactGeometry {
         }
     }
 }
+
+/** Vértice 3D del resultado derivado; las coordenadas permanecen en milímetros. */
+data class Bim3Point3(
+    val xMm: Double,
+    val yMm: Double,
+    val zMm: Double,
+    /**
+     * Posición XY exacta, usada por todos los predicados. [xMm] e [yMm] son su
+     * proyección redondeada: dos vértices distintos pueden compartirla.
+     */
+    val exactXY: Bim3ExactPoint = Bim3ExactPoint.of(
+        java.math.BigDecimal.valueOf(xMm), java.math.BigDecimal.valueOf(yMm)
+    )
+) {
+    init { require(xMm.isFinite() && yMm.isFinite() && zMm.isFinite()) }
+}

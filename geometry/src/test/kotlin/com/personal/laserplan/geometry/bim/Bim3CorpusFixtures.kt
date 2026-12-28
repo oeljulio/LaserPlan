@@ -39,13 +39,14 @@ internal fun testDocument(walls: List<TestWall>, openings: List<TestOpening> = e
     return BimCommandProcessor.execute(source, BimCommand.Batch(commands)).document
 }
 
-internal fun BimDocument.solids() = Bim3WallSolidKernel.derive(Bim3WallKernel.derive(this))
+internal fun BimDocument.derived() = Bim3WallKernel.derive(this)
 
-/** Seis veces el volumen exacto de todos los cuerpos. */
-internal fun Bim3WallSolidKernelResult.sixVolume(): Bim3ExactGeometry.Rational =
-    bodies.fold(Bim3ExactGeometry.Rational.ZERO) { sum, body ->
-        sum + Bim3WallSolidKernel.signedSixVolume(body.faces)
-    }
+/** Volumen de la partición (mm³): suma de área × altura de todas las celdas. */
+internal fun Bim3WallKernelResult.volumeMm3(): Double = partitionedMeasureMm3
 
-internal fun Bim3WallSolidKernelResult.report(): String =
+/** Compara volúmenes en Double con la tolerancia relativa de las áreas derivadas. */
+internal fun assertVolume(expected: Double, actual: Double, message: String = "") =
+    kotlin.test.assertEquals(expected, actual, kotlin.math.abs(expected) * 1e-9 + 1e-6, message)
+
+internal fun Bim3WallKernelResult.report(): String =
     "$quality " + diagnostics.joinToString { "${it.code}: ${it.message}" }

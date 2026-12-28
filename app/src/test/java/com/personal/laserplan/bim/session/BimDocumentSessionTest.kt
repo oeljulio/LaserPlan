@@ -3,7 +3,6 @@ package com.personal.laserplan.bim.session
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimCommandProcessor
 import com.personal.laserplan.geometry.bim.BimDocument
-import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNode
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPoint2

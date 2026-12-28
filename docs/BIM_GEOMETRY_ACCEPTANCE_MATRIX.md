@@ -304,6 +304,11 @@ La interpretación definitiva de topología, bandas, huecos, fallback y toleranc
 
 ## 13. Estado de evidencia por fila — PR #9 (kernel de muros)
 
+**Retirada del kernel de sólidos (2026-12-28).** `Bim3WallSolidKernel`, su
+topología (`Bim3Topology`) y sus pruebas (SK y TOP) se eliminaron. Donde esta
+sección los cite, la evidencia vigente es la partición del kernel de muros
+(volumen de celdas, calidad y diagnósticos).
+
 Sustituye a la nota «Estado del corpus materializado v1» para las filas listadas.
 
 - `APROBADA`: al menos un caso del **corpus de aceptación v4** con resultado
@@ -326,7 +331,7 @@ AD = `Bim3AdversarialCorpusTest`, REF = `Bim3ReferenceCorpusTest`, SK =
 `Bim3WallSolidKernelTest`, EX = `Bim3ExactInvariantsTest`, TOP =
 `Bim3TopologyTest` son evidencia complementaria.
 
-Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas con ID; las filas de sección §9 y §10 no se cuentan).
+Recuento de filas: APROBADA: 86, NO IMPLEMENTADA: 31, NO APLICA: 12 (129 filas con ID; las filas de sección §9 y §10 no se cuentan).
 
 | ID | Estado | Evidencia o motivo |
 |---|---|---|
@@ -451,13 +456,13 @@ Recuento de filas: APROBADA: 93, NO IMPLEMENTADA: 31, NO APLICA: 5 (129 filas co
 | SRC-009 | APROBADA | Corpus `O-012/oclusion-parcial`, `O-012/areas` |
 | SRC-010 | NO APLICA | No se usa Polygonizer; el arreglo nodea siempre |
 | SRC-011 | APROBADA | Corpus `W-005/cruz`. sobre el arreglo exacto; EX `coverageRejects…` |
-| SOL-001 | APROBADA | Corpus `W-001/horizontal-corto`, `W-001/vertical-largo`, `W-001/diagonal-corto`, `W-001/diagonal-largo`, `W-001/seis-caras` |
-| SOL-002 | APROBADA | Corpus `SOL-002/anillo`, `SOL-002/caras-interiores` |
-| SOL-003 | APROBADA | Corpus `Z-008/interfaz-interna` |
-| SOL-004 | APROBADA | Corpus `Z-004/solo-arista`, `SOL-004/un-punto` |
-| SOL-005 | APROBADA | Corpus `SOL-005/union-en-te`. fallo inyectado en la derivación completa; TOP `tJunctionBetweenPatches…` |
-| SOL-006 | APROBADA | Corpus `SOL-006/cara-duplicada`, `SOL-006/cara-invertida`. fallo inyectado en la derivación completa; TOP |
-| SOL-007 | APROBADA | Corpus `W-006/permutacion` |
+| SOL-001 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
+| SOL-002 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
+| SOL-003 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
+| SOL-004 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
+| SOL-005 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
+| SOL-006 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
+| SOL-007 | NO APLICA | Kernel de sólidos BIM-3 retirado el 2026-12-28: la app nunca lo consumió |
 | SOL-008 | NO IMPLEMENTADA | Teselador de renderer: BIM-4, como Q-014. `doubleMesh()` publica caras poligonales; el triangulador exacto solo sirve a la validación y no garantiza el sentido 3D |
 | §9 metamorfismos | APROBADA | Corpus `MET-009/escala-y-elevacion`, `W-006/permutacion`, `W-002/inversion`; AD (traslación y giro) |
 | §10 G0.4 comando × derivación | NO IMPLEMENTADA | La publicación existe desde P3.2; falta una prueba por cada fila de `BIM_COMMAND_DERIVATION_MATRIX.md` |

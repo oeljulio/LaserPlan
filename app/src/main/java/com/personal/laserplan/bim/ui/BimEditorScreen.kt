@@ -1,11 +1,29 @@
 package com.personal.laserplan.bim.ui
 
+import kotlin.math.abs
+import com.personal.laserplan.bim.presentation.BimWallHandle
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimSlabHole
+import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.bim.presentation.turnSelectedElement
+import com.personal.laserplan.bim.presentation.deleteSelection
+import com.personal.laserplan.bim.presentation.openSelectionDetails
+import com.personal.laserplan.bim.presentation.chooseSlabType
+import com.personal.laserplan.bim.presentation.closeAxes
+import com.personal.laserplan.bim.presentation.deleteSelectedSeparator
+import com.personal.laserplan.bim.presentation.editAxes
+import com.personal.laserplan.bim.presentation.editWallType
+import com.personal.laserplan.bim.presentation.flipSelectedWall
+import com.personal.laserplan.bim.presentation.selectElement
+import com.personal.laserplan.bim.presentation.selectOpening
+import com.personal.laserplan.bim.presentation.selectSeparator
+import com.personal.laserplan.bim.presentation.setTitleBlock
+import com.personal.laserplan.bim.presentation.toggleFreeContour
+import androidx.compose.ui.zIndex
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.personal.laserplan.geometry.bim.BimWallStretch
-import com.personal.laserplan.geometry.bim.BimCutRelation
-import com.personal.laserplan.geometry.bim.BimCutPlane
 import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -50,7 +68,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,8 +84,6 @@ import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
-import com.personal.laserplan.geometry.bim.BimPlanRegion
-import com.personal.laserplan.geometry.jts.BimLayerGeometry
 import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingLine
@@ -80,7 +95,6 @@ import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimOpeningType
-import com.personal.laserplan.geometry.bim.BimPlanShapes
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -97,7 +111,6 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import com.personal.laserplan.geometry.bim.BimStoreys
-import com.personal.laserplan.geometry.bim.BimFoundationGeometry
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
@@ -137,23 +150,15 @@ fun BimEditorScreen(
     val hostColor = MaterialTheme.colorScheme.tertiary
     // Representación derivada; si fallara, el muro se sigue viendo macizo.
     /** Una región se dibuja cortada si alguno de sus muros cruza el plano. */
-    fun isCut(region: BimPlanRegion) = region.contributingWallIds.any { id ->
-        state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) == BimCutRelation.CUT } == true
-    }
     var cutDialog by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
+    var split by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
     // En 3D las propiedades se abren a petición, para no tapar el modelo.
     var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId,
         state.selectedElementId
     ) { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
-    val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
-        state.projection?.let {
-            runCatching { BimLayerGeometry.bands(state.document, it.wallRegions.filter(::isCut)) }.getOrNull()
-        }.orEmpty()
-    }
-
     val roomFaces = remember(state.projection) {
         state.projection?.let { plan ->
             runCatching {
@@ -174,9 +179,6 @@ fun BimEditorScreen(
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
-    val foundationSolids = remember(state.document.revision, state.activeLevelId) {
-        state.document.level(state.activeLevelId)?.let { BimFoundationGeometry.solids(state.document, it) }.orEmpty()
-    }
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -211,6 +213,10 @@ fun BimEditorScreen(
                     modifier = Modifier.semantics { contentDescription = "Más opciones" }
                 ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
+                        onClick = { menuOpen = false; split = !split; view3d = false }
+                    )
                     DropdownMenuItem(
                         text = { Text("Guardar") },
                         enabled = state.storageError == null && !state.migrationRequired,
@@ -267,22 +273,50 @@ fun BimEditorScreen(
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
         var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
         val latestAligning = rememberUpdatedState(aligningArea)
+        // Elegir en 3D: si el objeto es de otra planta, primero se cambia a ella.
+        val pick3d: (String?) -> Unit = pick@{ id ->
+            if (state.activeTool != BimEditorTool.SELECT) return@pick
+            val opening = state.document.openings().firstOrNull { it.id.value == id }
+            val slab = state.document.slabs().firstOrNull { it.id.value == id }
+            val element = state.document.elements().firstOrNull { it.id.value == id }
+            if (id != null && BimFoundationIds.parse(id) != null) viewModel.selectFoundation(id)
+            else if (element != null) viewModel.selectElement(element.id)
+            else if (opening != null) viewModel.selectOpening(opening.id)
+            else if (slab != null) viewModel.selectSlab(slab.id)
+            else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
+            val levelId = state.document.elements().firstOrNull { it.id.value == id }?.levelId
+                ?: state.document.walls().firstOrNull { it.id.value == id }?.levelId
+                ?: state.document.openings().firstOrNull { it.id.value == id }
+                    ?.let { state.document.wall(it.hostWallId)?.levelId }
+            if (levelId != null && levelId != state.activeLevelId) {
+                viewModel.goToLevel(levelId)
+                when {
+                    state.document.elements().any { it.id.value == id } ->
+                        viewModel.selectElement(state.document.elements().first { it.id.value == id }.id)
+                    state.document.openings().any { it.id.value == id } ->
+                        viewModel.selectOpening(state.document.openings().first { it.id.value == id }.id)
+                    else -> viewModel.selectWall(state.document.walls().first { it.id.value == id }.id)
+                }
+            }
+        }
+        if (split && !view3d) {
+            Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel)
+            }
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
-                Bim3DView(state, camera3d, { camera3d = it }) { id ->
-                    val opening = state.document.openings().firstOrNull { it.id.value == id }
-                    val slab = state.document.slabs().firstOrNull { it.id.value == id }
-                    val element = state.document.elements().firstOrNull { it.id.value == id }
-                    if (id != null && BimFoundationIds.parse(id) != null) viewModel.selectFoundation(id)
-                    else if (element != null) viewModel.selectElement(element.id)
-                    else if (opening != null) viewModel.selectOpening(opening.id)
-                    else if (slab != null) viewModel.selectSlab(slab.id)
-                    else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
-                }
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel)
             } else {
-            // Fuera del dibujo: no se recalculan al desplazar o acercar.
-            val planShapes = remember(state.document, state.activeLevelId) {
-                BimPlanShapes.of(state.document, state.activeLevelId)
+            val planState = rememberPlanView(state)
+            val planView = planState.view
+            (planState.error ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
+                Text(
+                    note, Modifier.align(Alignment.TopCenter).zIndex(1f).padding(4.dp),
+                    color = if (planState.error != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
             Canvas(
                 modifier = Modifier.fillMaxSize()
@@ -320,8 +354,11 @@ fun BimEditorScreen(
                                         )
                                     }
                                 }
-                        } else if (state.activeTool == BimEditorTool.OPENING) {
-                            Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
+                        } else if (state.activeTool != BimEditorTool.SELECT) {
+                            // Mismo gesto en todas las herramientas; lo ya colocado se sigue arrastrando.
+                            Modifier
+                                .bimDrag(viewModel, latestState, snapTolerancePx)
+                                .bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
                         } else {
                             Modifier
                                 .bimDrag(viewModel, latestState, snapTolerancePx)
@@ -329,8 +366,7 @@ fun BimEditorScreen(
                                     detectTapGestures { offset ->
                                         // Tocar el globo de un eje abre la edición de ejes.
                                         val current = latestState.value
-                                        val bubble = if (current.activeTool != BimEditorTool.SELECT) null
-                                        else axisBubbleAt(current, offset, size.width.toDouble(),
+                                        val bubble = axisBubbleAt(current, offset, size.width.toDouble(),
                                             size.height.toDouble(), 16.dp.toPx())
                                         if (bubble != null) viewModel.editAxes(bubble.id)
                                         else tapModel(viewModel, current, offset, snapTolerancePx)
@@ -377,7 +413,10 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
-                drawFoundation(state, foundationSolids)
+                planView?.let {
+                    drawPlanBelow(state, it, surfaceColor, primaryColor)
+                    drawPlanFoundation(state, it)
+                }
                 drawGrid(state, textMeasurer)
                 state.beamStart?.let {
                     val at = camera.modelToScreen(it, width, height)
@@ -423,74 +462,15 @@ fun BimEditorScreen(
                     }
                 }
 
-                // Un único trazado por capa: pintar cada región por separado deja
-                // costuras de suavizado entre ellas. NonZero funde las regiones
-                // (exterior antihorario, huecos horarios) sin líneas internas.
-                projection?.wallRegions?.let { regions ->
-                    fun union(included: List<BimPlanRegion>) = Path().apply {
-                        fillType = PathFillType.NonZero
-                        included.forEach { region ->
-                            addModelRing(this, camera, region.outerRing, width, height)
-                            region.holes.forEach { addModelRing(this, camera, it, width, height) }
-                        }
-                    }
-                    val (cut, uncut) = regions.partition(::isCut)
-                    // Sin cortar: solo contorno, visto desde arriba o en discontinuo si queda encima.
-                    uncut.forEach { region ->
-                        val above = region.contributingWallIds.all { id ->
-                            state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) } ==
-                                BimCutRelation.ABOVE
-                        }
-                        val dashes = if (above) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null
-                        drawPath(union(listOf(region)), Color(0xFF667085), style = Stroke(2f, pathEffect = dashes))
-                    }
-                    if (uncut.isNotEmpty()) drawPath(union(uncut), surfaceColor)
-                    drawPath(union(cut), Color(0xFFB8C6D9))
-                    layerBands.forEach { band ->
-                        val path = Path().apply {
-                            fillType = PathFillType.EvenOdd
-                            addModelRing(this, camera, band.outerRing, width, height)
-                            band.holes.forEach { addModelRing(this, camera, it, width, height) }
-                        }
-                        state.document.material(band.materialId)?.let { drawPath(path, materialColor(it.color)) }
-                        drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
-                    }
-                    state.selectedWallId?.takeIf { state.document.wall(it) != null }?.let { selectedId ->
-                        val segments = BimWallRuns.of(state.document, selectedId).wallIds.toSet()
-                        drawPath(
-                            union(regions.filter { region -> region.contributingWallIds.any { it in segments } }),
-                            primaryColor.copy(alpha = 0.4f)
-                        )
-                    }
-                }
+                val selectedSegments = state.selectedWallId?.takeIf { state.document.wall(it) != null }
+                    ?.let { BimWallRuns.of(state.document, it).wallIds.map { id -> id.value }.toSet() }.orEmpty()
+                planView?.let { drawPlanCut(state, it, surfaceColor, primaryColor, selectedSegments) }
 
                 projection?.spaces?.forEach { space ->
                     val path = Path().apply { addModelRing(this, camera, space.boundary, width, height) }
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
                 }
 
-                planShapes.forEach { shape ->
-                    val ink = if (shape.id == state.selectedElementId) primaryColor else Color(0xFF344054)
-                    shape.outlines.forEach { ring ->
-                        val path = Path().apply { addModelRing(this, camera, ring, width, height) }
-                        // Opaco: el pilar sustituye al muro donde coinciden.
-                        if (shape.filled) drawPath(path, ink)
-                        drawPath(
-                            path, ink,
-                            style = Stroke(
-                                width = 2f,
-                                pathEffect = if (shape.dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 9f)) else null
-                            )
-                        )
-                    }
-                    shape.lines.forEach { (a, b) -> drawModelLine(camera, a, b, width, height, ink, 1.5f) }
-                }
-
-                projection?.openings?.forEach { mark ->
-                    val opening = state.document.opening(mark.openingId) ?: return@forEach
-                    val ink = if (opening.id == state.selectedOpeningId) primaryColor else Color(0xFF344054)
-                    drawOpening(state, opening, surfaceColor, ink)
-                }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
                 drawElementDrag(state, primaryColor)
                 drawOutlines(state, viewModel, textMeasurer, primaryColor)
@@ -573,6 +553,8 @@ fun BimEditorScreen(
                 }
                 }
                 scene()
+                drawToolPreview(state, primaryColor)
+                drawWallHandles(state, primaryColor)
                 aimFinger?.let { finger ->
                     val shown = state.previewPoint ?: return@let
                     val camera = state.viewport
@@ -585,9 +567,32 @@ fun BimEditorScreen(
             BimDimensionLayer(state, canvasSize)
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
-            if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
+            state.wallDrag?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
+                    tonalElevation = 6.dp, shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
+                            millimetres(abs(it.valueMm)) + " mm",
+                        Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+            if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             else BimLevelSwitcher(state, viewModel, Modifier.align(Alignment.TopCenter))
+            if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp, start = 12.dp, end = 12.dp)
+                        .testTag("bim-tool-guide"),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(it, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            }
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
@@ -642,7 +647,15 @@ fun BimEditorScreen(
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
-                    val touched = if (view3d && !details3d) {
+                    // Al primer toque, nombre y acciones; las propiedades se abren aparte.
+                    val selecting = view3d && !details3d || !view3d && state.activeTool == BimEditorTool.SELECT
+                    val unopened = selecting && when {
+                        view3d -> true
+                        state.selectedOpeningId != null -> state.selectedOpeningId.value != state.detailsId
+                        state.selectedElementId != null -> state.selectedElementId.value != state.detailsId
+                        else -> state.selectedWallId != null && !state.propertiesOpen
+                    }
+                    val touched = if (unopened) {
                         state.selectedOpeningId?.let(state.document::opening)?.let { opening ->
                             val kind = when (opening.type) {
                                 BimOpeningType.DOOR -> "Puerta"
@@ -663,13 +676,28 @@ fun BimEditorScreen(
                     if (touched != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
-                            TextButton(
-                                onClick = {
-                                    if (state.selectedFoundation != null) editingFoundation = true
-                                    else details3d = true
-                                }
-                            ) { Text("Propiedades") }
                             TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = {
+                                    when {
+                                        state.selectedFoundation != null -> editingFoundation = true
+                                        view3d -> details3d = true
+                                        else -> viewModel.openSelectionDetails()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Propiedades") }
+                            val turnable = state.selectedElementId?.let(state.document::element)?.let {
+                                it is BimStair || it is BimSlabHole || it is BimColumn && !it.circular
+                            } == true
+                            if (turnable) OutlinedButton(
+                                onClick = viewModel::turnSelectedElement, modifier = Modifier.weight(1f)
+                            ) { Text("Girar 90°") }
+                            if (state.selectedFoundation == null && state.selectedSlabId == null) OutlinedButton(
+                                onClick = viewModel::deleteSelection, modifier = Modifier.weight(1f)
+                            ) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
                         }
                         return@Column
                     }

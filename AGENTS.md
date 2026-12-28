@@ -31,7 +31,9 @@ historial de git (hasta `b2e0ce5`). Lo que sigue es histórico y puede mencionar
 - **PR #7 integrada en main:** squash `642e8421c29f01a42791662963a8a5f962cc88c5`. CI post-merge #214 (`51438967454`) SUCCESS sobre ese SHA. El usuario confirmó que la aplicación funciona correctamente en el dispositivo.
 - **BIM-3 P1 CERRADA:** PR #8 integrada en main mediante squash `abadd813480dfea91e07825f1e7efc507b80b7b9`. Schema `laserplan-bim` v2, procedencia numérica tipada y migración explícita v1→v2.
 - **BIM-3 P2 (solo kernel de muros): PR #9 fusionada (`2b3fc1b`).** Kernel JVM
-  `Bim3WallKernel`/`Bim3WallSolidKernel`; la app no lo consume. Estado, límites y
+  `Bim3WallKernel` (la planta y el 3D de la app usan sus perfiles; el kernel de
+  sólidos `Bim3WallSolidKernel` y su topología se retiraron el 2026-12-28 porque
+  la app nunca los consumió). Estado, límites y
   cambios del validador en `docs/BIM_3_P2_WALL_KERNEL.md`; matriz fila a fila en
   `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md` §13 y corpus de aceptación v3
   (`Bim3AcceptanceCases`). `isValidForQuantities=false`.
