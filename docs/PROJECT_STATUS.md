@@ -11,9 +11,14 @@ En `bim/3d-rapido` (c681f7f, CI #512 correcto, firma fija):
   que cambian; seleccionar recarga las afectadas. El origen del dibujo es fijo.
 - Menú ⋮ → «Ver tiempos del 3D»: cálculo de la escena, carga en el motor y piezas.
 
-Límites: sin medidas en un móvil; abrir el 3D sigue cargando todas las piezas; las
-aristas se recargan enteras con cada cambio de forma; la carga sigue en el hilo de la
-interfaz. Pendiente: recalcular solo la geometría que cambia.
+Cálculo de la escena (commit 9b33f31, CI #517 correcto, firma fija): cada resta de
+volúmenes descarta los cortes cuya caja no alcanza la pieza y reutiliza las ya hechas. En
+la casa de medición de CI (3 plantas), recalcular tras un cambio pasó de ~1100 ms a
+~100 ms. En el móvil no está medido; antes del cambio el usuario vio 2515 ms.
+
+Límites: sin medidas del cambio en un móvil; abrir el 3D sigue cargando todas las piezas;
+las aristas se recargan enteras con cada cambio de forma; el cálculo y la carga siguen en
+el hilo de la interfaz en planos pequeños.
 
 ## Editor y manejo (2026-12-28, rama bim/replanteo, pendiente de aceptación en el móvil)
 
