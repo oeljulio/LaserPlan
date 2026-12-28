@@ -30,9 +30,9 @@ class BimPlanPerformanceTest {
         val target = Thread.currentThread()
         val counts = HashMap<String, Int>()
         var samples = 0
-        @Volatile var running = true
+        val running = java.util.concurrent.atomic.AtomicBoolean(true)
         val sampler = Thread {
-            while (running) {
+            while (running.get()) {
                 Thread.sleep(2)
                 val own = target.stackTrace.filter { it.className.startsWith("com.personal") && !it.className.contains("Test") }
                 if (own.isEmpty()) continue
@@ -45,7 +45,7 @@ class BimPlanPerformanceTest {
         val end = System.currentTimeMillis() + millis
         var runs = 0
         while (System.currentTimeMillis() < end) work(runs++)
-        running = false
+        running.set(false)
         sampler.join()
         println("PERFIL $name vueltas=$runs media=${millis / runs}ms muestras=$samples")
         counts.entries.sortedByDescending { it.value }.take(30).forEach { println("PERFIL $name ${it.value * 100 / samples}% ${it.key}") }
