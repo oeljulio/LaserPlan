@@ -102,9 +102,7 @@ data class BimFoundationSolid(
 object BimFoundationGeometry {
     private const val ALIGN_MM = 150.0
 
-    fun solids(document: BimDocument, level: BimLevel): List<BimFoundationSolid> = com.personal.laserplan.geometry.Prof.t("foundation") { solids0(document, level) }
-
-    private fun solids0(document: BimDocument, level: BimLevel): List<BimFoundationSolid> {
+    fun solids(document: BimDocument, level: BimLevel): List<BimFoundationSolid> {
         val data = level.foundation ?: return emptyList()
         val columns = document.elements().filterIsInstance<BimColumn>().filter { it.levelId == level.id }
         val walls = document.walls().filter { it.levelId == level.id }.mapNotNull { wall ->

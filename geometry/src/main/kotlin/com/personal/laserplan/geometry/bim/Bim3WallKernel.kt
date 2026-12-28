@@ -118,9 +118,7 @@ object Bim3WallKernel {
      * Perfiles exactos de planta agrupados por identidad topológica. La vista 2D
      * y el kernel constructivo comparten el mismo arreglo planar.
      */
-    internal fun planProfiles(document: BimDocument, levelId: BimLevelId): List<BimJtsWallProfile> = com.personal.laserplan.geometry.Prof.t("kernel") { planProfiles0(document, levelId) }
-
-    private fun planProfiles0(document: BimDocument, levelId: BimLevelId): List<BimJtsWallProfile> {
+    internal fun planProfiles(document: BimDocument, levelId: BimLevelId): List<BimJtsWallProfile> {
         val walls = document.walls().filter { it.levelId == levelId }.sortedBy { it.id.value }
         if (walls.isEmpty()) return emptyList()
         val topology = topologyGroups(walls)
