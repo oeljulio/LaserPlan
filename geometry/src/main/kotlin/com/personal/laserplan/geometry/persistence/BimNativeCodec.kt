@@ -34,6 +34,7 @@ import com.personal.laserplan.geometry.bim.BimSlabHole
 import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimTopLink
+import com.personal.laserplan.geometry.bim.BimRingBeam
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimRoofHole
 import com.personal.laserplan.geometry.bim.BimRoof
@@ -126,6 +127,8 @@ object BimNativeCodec {
     const val GRID_SCHEMA_VERSION = 20
     /** Contorno propio de forjados y cubiertas. */
     const val OUTLINE_SCHEMA_VERSION = 21
+    /** Cerramientos de muro. */
+    const val RING_BEAM_SCHEMA_VERSION = 22
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -138,7 +141,9 @@ object BimNativeCodec {
                 .mapNotNull { s -> s.topLink?.let { s.id.value to it } })
             .sortedBy { it.first }
         val ruledStairs = document.elements().any { it is BimStair && ruled(it) }
-        val outlined = document.slabs().any { it.outline.isNotEmpty() } ||
+        val ringed = document.walls().any { it.ringBeam != null }
+        // Los cerramientos exigen las mismas secciones que los contornos propios.
+        val outlined = ringed || document.slabs().any { it.outline.isNotEmpty() } ||
             document.elements().any {
                 (it is BimRoof && (it.outline.isNotEmpty() || it.holes.isNotEmpty())) ||
                     (it is BimStair && (it.holeOutline.isNotEmpty() || it.waistMm != BimStair.DEFAULT_WAIST_MM)) ||
@@ -199,6 +204,13 @@ object BimNativeCodec {
                     if (runs) put("runId", it.runId)
                     if (typed) put("typeId", it.typeId?.value)
                     if (layered) put("flipped", it.flipped)
+                    it.ringBeam?.let { beam ->
+                        put("ringBeam", linkedMapOf<String, Any?>(
+                            "heightMm" to beam.heightMm, "barCount" to beam.barCount.toDouble(),
+                            "barMm" to beam.barMm, "stirrupMm" to beam.stirrupMm,
+                            "stirrupSpacingMm" to beam.stirrupSpacingMm
+                        ))
+                    }
                 }
             },
             "openings" to document.openings().sortedBy { it.id.value }.map {
@@ -392,7 +404,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -438,7 +450,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..OUTLINE_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..RING_BEAM_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -500,7 +512,8 @@ object BimNativeCodec {
                 val typeKeys = if (version >= TYPES_SCHEMA_VERSION) setOf("typeId") else emptySet()
                 exactKeys(item, setOf("id", "startNodeId", "endNodeId", "levelId",
                     "baseOffsetMm", "thicknessMm", "heightMm") + runKeys + typeKeys +
-                    if (version >= LAYERS_SCHEMA_VERSION) setOf("flipped") else emptySet(), path)
+                    (if (version >= LAYERS_SCHEMA_VERSION) setOf("flipped") else emptySet()) +
+                    if ("ringBeam" in item) setOf("ringBeam") else emptySet(), path)
                 BimWall(
                     BimWallId(string(item, "id", path)),
                     BimNodeId(string(item, "startNodeId", path)),
@@ -512,7 +525,8 @@ object BimNativeCodec {
                     if (version >= RUNS_SCHEMA_VERSION) string(item, "runId", path) else string(item, "id", path),
                     nullableString(item["typeId"], path + ".typeId")?.let(::BimWallTypeId),
                     version >= LAYERS_SCHEMA_VERSION && (item["flipped"] as? Boolean
-                        ?: throw BimNativeFormatException(path + ".flipped debe ser verdadero o falso."))
+                        ?: throw BimNativeFormatException(path + ".flipped debe ser verdadero o falso.")),
+                    ringBeam = if ("ringBeam" in item) decodeRingBeam(item["ringBeam"], path + ".ringBeam") else null
                 )
             }
             val openings = array(payload, "openings", "payload").mapIndexed { index, raw ->
@@ -1066,6 +1080,15 @@ object BimNativeCodec {
             exactKeys(item, setOf("id", "ring"), path)
             BimRoofHole(BimBuildingId(string(item, "id", path)), decodeRing(item["ring"], path + ".ring"))
         }
+    }
+
+    private fun decodeRingBeam(raw: Any?, path: String): BimRingBeam {
+        val item = objectValue(raw, path)
+        exactKeys(item, setOf("heightMm", "barCount", "barMm", "stirrupMm", "stirrupSpacingMm"), path)
+        return BimRingBeam(
+            number(item, "heightMm", path), number(item, "barCount", path).toInt(),
+            number(item, "barMm", path), number(item, "stirrupMm", path), number(item, "stirrupSpacingMm", path)
+        )
     }
 
     private fun encodeRing(ring: List<BimPoint2>) = ring.map { listOf(it.xMm, it.yMm) }

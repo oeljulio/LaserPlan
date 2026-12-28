@@ -1,9 +1,23 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+
+/** Línea (o punto, si los extremos coinciden) a la que puede engancharse un contorno. */
+data class BimSnapReference(val start: BimPoint2, val end: BimPoint2, val label: String) {
+    /** Punto del tramo más cercano a [p]. */
+    fun closest(p: BimPoint2): BimPoint2 {
+        val dx = end.xMm - start.xMm
+        val dy = end.yMm - start.yMm
+        val length = dx * dx + dy * dy
+        if (length < 1e-9) return start
+        val t = (((p.xMm - start.xMm) * dx + (p.yMm - start.yMm) * dy) / length).coerceIn(0.0, 1.0)
+        return BimPoint2(start.xMm + dx * t, start.yMm + dy * t)
+    }
+}
 
 /**
  * Edición del contorno propio de forjados y cubiertas. Los contornos son antihorarios y sin
@@ -141,45 +155,94 @@ object BimOutlines {
         i to hypot(at.xMm - a.xMm - dx * t, at.yMm - a.yMm - dy * t)
     }.minByOrNull { it.second }!!
 
-    /** Distancia a mover el borde, enganchada a ejes y caras de muro paralelos; si no, de 10 en 10 mm. */
+    /** Distancia a mover el borde y la referencia paralela a la que engancha; sin ella, de 10 en 10 mm. */
     fun snappedDistance(
-        document: BimDocument, levelId: BimLevelId, ring: List<BimPoint2>, edge: Int,
+        references: List<BimSnapReference>, ring: List<BimPoint2>, edge: Int,
         distanceMm: Double, toleranceMm: Double
-    ): Double {
+    ): Pair<Double, BimSnapReference?> {
         val n = outward(ring, edge)
         fun along(p: BimPoint2) = (p.xMm - ring[edge].xMm) * n.first + (p.yMm - ring[edge].yMm) * n.second
-        val targets = references(document, levelId).filter { (a, b) -> abs(along(a) - along(b)) < 1.0 }
-            .map { along(it.first) }
-        return targets.filter { abs(it - distanceMm) <= toleranceMm }.minByOrNull { abs(it - distanceMm) }
-            ?: (Math.round(distanceMm / 10.0) * 10.0)
+        val target = references.filter { abs(along(it.start) - along(it.end)) < 1.0 }
+            .filter { abs(along(it.start) - distanceMm) <= toleranceMm }
+            .minByOrNull { abs(along(it.start) - distanceMm) }
+        return if (target != null) along(target.start) to target
+        else (Math.round(distanceMm / 10.0) * 10.0) to null
     }
 
-    /** Esquina arrastrada: cada coordenada se engancha a ejes, caras de muro y demás esquinas. */
+    /**
+     * Esquina arrastrada. Por orden: un vértice de referencia; cada coordenada (en los ejes de la
+     * rejilla) alineada con caras, ejes o las otras esquinas; y el punto más cercano de una
+     * referencia inclinada.
+     */
     fun snappedVertex(
-        document: BimDocument, levelId: BimLevelId, ring: List<BimPoint2>, vertex: Int,
-        at: BimPoint2, toleranceMm: Double
-    ): BimPoint2 {
-        val angle = Math.toRadians(BimGridCommands.spec(document)?.angleDeg ?: 0.0)
+        references: List<BimSnapReference>, ring: List<BimPoint2>, vertex: Int,
+        at: BimPoint2, toleranceMm: Double, angleDeg: Double
+    ): Pair<BimPoint2, List<BimSnapReference>> {
+        references.flatMap { listOf(it.start to it, it.end to it) }
+            .filter { it.first.distanceTo(at) <= toleranceMm }
+            .minByOrNull { it.first.distanceTo(at) }
+            ?.let { return it.first to listOf(it.second) }
+        val angle = Math.toRadians(angleDeg)
         val c = cos(angle)
         val s = sin(angle)
         fun u(p: BimPoint2) = p.xMm * c + p.yMm * s
         fun v(p: BimPoint2) = -p.xMm * s + p.yMm * c
-        val others = ring.filterIndexed { i, _ -> i != vertex }.map { it to it }
-        val lines = references(document, levelId) + others
-        fun snap(value: Double, of: (BimPoint2) -> Double): Double =
-            lines.filter { (a, b) -> abs(of(a) - of(b)) < 1.0 }.map { of(it.first) }
-                .filter { abs(it - value) <= toleranceMm }.minByOrNull { abs(it - value) }
-                ?: (Math.round(value / 10.0) * 10.0)
-        val x = snap(u(at), ::u)
-        val y = snap(v(at), ::v)
-        return BimPoint2(clean(x * c - y * s), clean(x * s + y * c))
+        val corners = ring.filterIndexed { i, _ -> i != vertex }.map { BimSnapReference(it, it, "esquina") }
+        val lines = references + corners
+        fun snap(value: Double, of: (BimPoint2) -> Double): BimSnapReference? =
+            lines.filter { abs(of(it.start) - of(it.end)) < 1.0 && abs(of(it.start) - value) <= toleranceMm }
+                .minByOrNull { abs(of(it.start) - value) }
+        val alongU = snap(u(at), ::u)
+        val alongV = snap(v(at), ::v)
+        if (alongU == null && alongV == null) {
+            val nearest = references.map { it to it.closest(at) }.filter { it.second.distanceTo(at) <= toleranceMm }
+                .minByOrNull { it.second.distanceTo(at) }
+            if (nearest != null) {
+                return BimPoint2(clean(nearest.second.xMm), clean(nearest.second.yMm)) to listOf(nearest.first)
+            }
+        }
+        val x = alongU?.let { u(it.start) } ?: (Math.round(u(at) / 10.0) * 10.0)
+        val y = alongV?.let { v(it.start) } ?: (Math.round(v(at) / 10.0) * 10.0)
+        return BimPoint2(clean(x * c - y * s), clean(x * s + y * c)) to listOfNotNull(alongU, alongV)
     }
 
-    private fun references(document: BimDocument, levelId: BimLevelId): List<Pair<BimPoint2, BimPoint2>> =
-        document.walls().filter { it.levelId == levelId }.flatMap { wall ->
-            val ring = document.wallFootprint(wall.id)
-            ring.indices.map { ring[it] to ring[(it + 1) % ring.size] }
-        } + BimGridCommands.lines(document).map { it.start to it.end }
+    /** Los lados de [ring] como referencias de enganche. */
+    fun edges(ring: List<BimPoint2>, label: String): List<BimSnapReference> =
+        ring.indices.map { BimSnapReference(ring[it], ring[(it + 1) % ring.size], label) }
+
+    /** Muros, ejes, pilares, escaleras y contornos de la planta y de la inmediata inferior. */
+    fun references(document: BimDocument, levelId: BimLevelId): List<BimSnapReference> {
+        val level = document.level(levelId) ?: return emptyList()
+        val below = document.levels().filter { it.elevationMm < level.elevationMm - 1.0 }
+            .maxByOrNull { it.elevationMm }
+        val result = ArrayList<BimSnapReference>()
+        for ((id, suffix) in listOfNotNull(levelId to "", below?.let { it.id to " de abajo" })) {
+            for (wall in document.walls().filter { it.levelId == id }) {
+                result += edges(document.wallFootprint(wall.id), "cara de muro" + suffix)
+                val start = document.node(wall.startNodeId)?.position ?: continue
+                val end = document.node(wall.endNodeId)?.position ?: continue
+                result += BimSnapReference(start, end, "eje de muro" + suffix)
+            }
+            for (element in document.elements().filter { it.levelId == id }) {
+                if (element is BimStair) {
+                    val rings = BimBuildingGeometry.steps(element).map { it.ring }
+                    result += edges(clean(BimRoomGeometry.merged(rings)), "escalera" + suffix)
+                }
+                if (element is BimRoof && suffix.isNotEmpty() && element.outline.isNotEmpty()) {
+                    result += edges(element.outline, "cubierta" + suffix)
+                }
+            }
+            if (suffix.isNotEmpty()) {
+                document.slabs().filter { it.levelId == id && it.outline.isNotEmpty() }
+                    .forEach { result += edges(it.outline, "forjado" + suffix) }
+            }
+        }
+        BimStoreys.columns(document)
+            .filter { it.base <= level.elevationMm + 1.0 && it.top >= level.elevationMm - 500.0 }
+            .forEach { result += edges(it.footprint, "pilar") }
+        BimGridCommands.lines(document).forEach { result += BimSnapReference(it.start, it.end, "eje " + it.label) }
+        return result
+    }
 
     private fun clean(value: Double) = Math.round(value * 1000.0) / 1000.0
 

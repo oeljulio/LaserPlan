@@ -7,6 +7,8 @@
 - Barra por fases de obra: Replanteo, Estructura, Albañilería, Carpintería, Anotar, Vista.
 - Formato 20 solo en planos con ejes.
 - Contorno editable de forjados y cubiertas (Forjado o Cubierta y tocar el existente): arrastrar bordes y esquinas, distancia escrita, añadir y quitar esquinas, volver a los muros. Formato 21 solo si hay contorno propio. Los huecos (escalera y manuales) se ven y se retocan al editar el forjado; el de escalera se guarda en ella, se mueve con ella y avisa si es menor que la norma. Pendiente: pendiente por borde.
+- Enganche del contorno a caras y ejes de muro (planta e inferior), pilares, escaleras, ejes y otros contornos, con guía y nombre.
+- Cerramientos (zuncho de coronación): propiedad del muro, dentro de su altura, ancho del muro completo; armado declarado sin cálculo. Formato 22 solo si hay cerramientos. Pendiente: dinteles.
 - Escalera con losa inclinada de 150 mm editable (predimensionado, sin cálculo); meseta maciza. Huecos propios en cubierta (+ Hueco / Quitar hueco), también en forjado desde su edición.
 - Selector de planta fijo sobre el plano.
 - Escalera por recuadro: al tocar entre muros o ejes se encaja y se cambia con Recta/L/U, Girar, uso y «Repetir arriba». Sin recuadro se coloca libre.

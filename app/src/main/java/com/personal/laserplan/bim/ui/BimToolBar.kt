@@ -93,7 +93,8 @@ internal fun BimToolBar(
             tool("Cubierta", BimEditorTool.ROOF)
         )
         BimToolCategory.MASONRY -> listOf(
-            tool("Muro", BimEditorTool.WALL), tool("Recinto", BimEditorTool.ROOM)
+            tool("Muro", BimEditorTool.WALL), tool("Recinto", BimEditorTool.ROOM),
+            "Cerramiento" to { viewModel.toggleLevelRingBeams() }
         )
         BimToolCategory.CARPENTRY -> listOf(
             "Puerta" to BimOpeningType.DOOR, "Ventana" to BimOpeningType.WINDOW, "Paso" to BimOpeningType.PASSAGE

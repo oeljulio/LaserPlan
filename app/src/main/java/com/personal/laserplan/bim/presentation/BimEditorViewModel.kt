@@ -58,6 +58,9 @@ import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimStairFit
 import com.personal.laserplan.geometry.bim.BimOutlines
+import com.personal.laserplan.geometry.bim.BimRingBeam
+import com.personal.laserplan.geometry.bim.BimRingBeams
+import com.personal.laserplan.geometry.bim.BimSnapReference
 import com.personal.laserplan.geometry.bim.BimRoofHole
 import com.personal.laserplan.geometry.bim.BimSnapEngine
 import com.personal.laserplan.geometry.bim.BimSnapContext
@@ -164,7 +167,9 @@ data class BimOutlineEdit(
     /** Borde tocado, para escribir cuánto moverlo. */
     val askEdge: Int? = null,
     /** Hueco que se está retocando; nulo es el contorno exterior. */
-    val holeId: BimBuildingId? = null
+    val holeId: BimBuildingId? = null,
+    /** Referencias a las que está enganchado lo que se arrastra. */
+    val guides: List<BimSnapReference> = emptyList()
 )
 
 /** Opciones de la escalera [stairId]; [index] es la puesta. */
@@ -2216,9 +2221,36 @@ class BimEditorViewModel(
     }
 
     /** Silueta durante el arrastre; no guarda nada. */
-    fun previewOutline(ring: List<BimPoint2>?) {
+    fun previewOutline(ring: List<BimPoint2>?, guides: List<BimSnapReference> = emptyList()) {
         val edit = state.outline ?: return
-        state = state.copy(outline = edit.copy(preview = ring))
+        state = state.copy(outline = edit.copy(preview = ring, guides = guides))
+    }
+
+    /** Pone cerramiento en los muros de bloque de la planta; si ya lo tienen todos, lo quita. */
+    fun toggleLevelRingBeams() {
+        val walls = BimRingBeams.eligible(state.document, state.activeLevelId)
+        if (walls.isEmpty()) {
+            state = state.copy(message = "No hay muros de bloque en esta planta.")
+            return
+        }
+        val add = walls.any { it.ringBeam == null }
+        val changed = if (add) walls.filter { it.ringBeam == null }.map { it.copy(ringBeam = BimRingBeam()) }
+        else state.document.walls().filter { it.levelId == state.activeLevelId && it.ringBeam != null }
+            .map { it.copy(ringBeam = null) }
+        runWallCommand(
+            BimCommand.Batch(changed.map { BimCommand.PutWall(it) }),
+            if (add) "Cerramientos puestos en " + changed.size + " muro(s). Míralos en 3D."
+            else "Cerramientos quitados de la planta."
+        )
+    }
+
+    /** Cerramiento del muro entero; nulo lo quita. */
+    fun setRingBeam(id: BimWallId, beam: BimRingBeam?) {
+        val walls = BimWallRuns.of(state.document, id).wallIds.mapNotNull(state.document::wall)
+        runWallCommand(
+            BimCommand.Batch(walls.map { BimCommand.PutWall(it.copy(ringBeam = beam)) }),
+            if (beam == null) "Cerramiento quitado." else "Cerramiento guardado."
+        )
     }
 
     fun askOutlineEdge(edge: Int?) {

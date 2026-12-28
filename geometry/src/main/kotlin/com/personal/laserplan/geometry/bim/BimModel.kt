@@ -238,8 +238,32 @@ data class BimWall(
     /** Si no, su remate sigue a la planta superior cuando hay una encima. */
     val fixedHeight: Boolean = false,
     /** Nivel al que se une el remate; tiene prioridad sobre [fixedHeight]. */
-    val topLink: BimTopLink? = null
+    val topLink: BimTopLink? = null,
+    /** Cerramiento de hormigón armado que remata el muro por arriba, dentro de su altura. */
+    val ringBeam: BimRingBeam? = null
 )
+
+/**
+ * Cerramiento (zuncho de coronación). El armado es un dato declarado: la app no lo calcula.
+ */
+data class BimRingBeam(
+    val heightMm: Double = 200.0,
+    val barCount: Int = 4,
+    val barMm: Double = 10.0,
+    val stirrupMm: Double = 6.0,
+    val stirrupSpacingMm: Double = 200.0
+) {
+    init {
+        require(heightMm.isFinite() && heightMm in 50.0..1000.0) { "El cerramiento debe medir de 50 a 1000 mm." }
+        require(barCount in 2..32) { "El cerramiento lleva de 2 a 32 barras." }
+        require(listOf(barMm, stirrupMm).all { it.isFinite() && it in 4.0..40.0 }) {
+            "Los diámetros van de 4 a 40 mm."
+        }
+        require(stirrupSpacingMm.isFinite() && stirrupSpacingMm in 50.0..600.0) {
+            "Los estribos se separan de 50 a 600 mm."
+        }
+    }
+}
 
 /** Tipología semántica cerrada de huecos BIM v1. */
 enum class BimOpeningType { DOOR, WINDOW, PASSAGE }

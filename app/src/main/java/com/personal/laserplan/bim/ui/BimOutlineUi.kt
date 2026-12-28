@@ -40,7 +40,9 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimOutlineMode
 import com.personal.laserplan.geometry.bim.BimBuildingId
+import com.personal.laserplan.geometry.bim.BimGridCommands
 import com.personal.laserplan.geometry.bim.BimOutlines
+import com.personal.laserplan.geometry.bim.BimSnapReference
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimRoof
 import kotlin.math.abs
@@ -49,6 +51,8 @@ import kotlin.math.hypot
 private const val GRAB_DP = 24
 /** Bordes más cortos en pantalla no muestran cuadrado: estorbaría a las esquinas. */
 private const val MIN_EDGE_DP = 40
+/** El enganche es más corto que el agarre, para poder dejar un borde cerca de un muro sin pegarse. */
+private const val SNAP_SHARE = 0.6
 
 /** Gestos sobre el contorno en edición: arrastrar borde o esquina, o tocar para escribir, añadir o quitar. */
 internal fun Modifier.bimOutline(
@@ -81,6 +85,12 @@ internal fun Modifier.bimOutline(
         val edge = grip?.edge
         if (grip != null) viewModel.setOutlineTarget(grip.holeId)
         val levelId = current.activeLevelId
+        // Las referencias se calculan una vez por gesto: el modelo no cambia mientras se arrastra.
+        val references = if (grip == null) emptyList() else BimOutlines.references(current.document, levelId) +
+            rings.filter { it.second !== grip.ring }
+                .flatMap { BimOutlines.edges(it.second, if (it.first == null) "contorno" else "hueco") }
+        val angle = BimGridCommands.spec(current.document)?.angleDeg ?: 0.0
+        val snapMm = toleranceMm * SNAP_SHARE
         var dragging = false
         var latest: List<BimPoint2>? = null
         try {
@@ -97,20 +107,21 @@ internal fun Modifier.bimOutline(
                     change.consume()
                     if (change.pressed) {
                         val ring = grip.ring
-                        latest = if (vertex != null) {
-                            val to = BimOutlines.snappedVertex(
-                                current.document, levelId, ring, vertex, model(change.position), toleranceMm
+                        val guides: List<BimSnapReference>
+                        if (vertex != null) {
+                            val snap = BimOutlines.snappedVertex(
+                                references, ring, vertex, model(change.position), snapMm, angle
                             )
-                            BimOutlines.moveVertex(ring, vertex, to)
+                            latest = BimOutlines.moveVertex(ring, vertex, snap.first)
+                            guides = snap.second
                         } else {
                             val normal = BimOutlines.outward(ring, edge!!)
                             val raw = moved.x / scale * normal.first - moved.y / scale * normal.second
-                            val distance = BimOutlines.snappedDistance(
-                                current.document, levelId, ring, edge, raw, toleranceMm
-                            )
-                            BimOutlines.moveEdge(ring, edge, distance)
+                            val snap = BimOutlines.snappedDistance(references, ring, edge, raw, snapMm)
+                            latest = BimOutlines.moveEdge(ring, edge, snap.first)
+                            guides = listOfNotNull(snap.second)
                         }
-                        viewModel.previewOutline(latest)
+                        viewModel.previewOutline(latest, guides)
                     }
                 }
                 if (!change.pressed) {
@@ -222,6 +233,37 @@ internal fun DrawScope.drawOutlines(
             drawCircle(Color.White, 8.dp.toPx(), at)
             drawCircle(rim, 8.dp.toPx(), at, style = Stroke(2.dp.toPx()))
         }
+    }
+    if (edit.preview != null) drawSnapGuides(edit.guides, ::screen, measurer)
+}
+
+/** La referencia enganchada, prolongada por toda la vista y con su nombre. */
+private fun DrawScope.drawSnapGuides(
+    guides: List<BimSnapReference>, screen: (BimPoint2) -> Offset, measurer: TextMeasurer
+) {
+    val color = Color(0xFFD6249F)
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))
+    guides.forEachIndexed { index, guide ->
+        val a = screen(guide.start)
+        val b = screen(guide.end)
+        val length = hypot(b.x - a.x, b.y - a.y)
+        if (length > 1f) {
+            val reach = (size.width + size.height) / length
+            val along = b - a
+            drawLine(color, a - along * reach, b + along * reach, 1.dp.toPx(), pathEffect = dashes)
+            drawLine(color, a, b, 3.dp.toPx())
+        } else {
+            drawCircle(color, 12.dp.toPx(), a, style = Stroke(2.dp.toPx()))
+        }
+        val layout = measurer.measure(
+            guide.label, TextStyle(color = color, fontSize = 13.sp, background = Color.White)
+        )
+        // Arriba, donde el dedo no la tapa; una por línea.
+        drawText(
+            layout, topLeft = Offset(
+                (size.width - layout.size.width) / 2f, 72.dp.toPx() + index * (layout.size.height + 4.dp.toPx())
+            )
+        )
     }
 }
 

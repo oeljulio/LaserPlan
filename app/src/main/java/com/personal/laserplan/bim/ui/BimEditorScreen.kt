@@ -1084,6 +1084,7 @@ private fun WallPropertiesPanel(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
+            BimRingBeamRow(wall, viewModel)
             if (state.document.levels().size > 1) {
                 val built = remember(state.document, wall.id) {
                     state.document.level(wall.levelId)?.let { level ->

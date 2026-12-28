@@ -267,6 +267,48 @@ class BimBuildingTest {
     }
 
     @Test
+    fun anOutlineSnapsToWallsAndColumnsAndSaysWhichOne() {
+        val face = BimSnapReference(BimPoint2(0.0, -150.0), BimPoint2(8000.0, -150.0), "cara de muro")
+        val ring = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val edge = BimOutlines.snappedDistance(listOf(face), ring, 0, 120.0, 100.0)
+        assertEquals(150.0, edge.first, 1e-6)
+        assertEquals("cara de muro", edge.second?.label)
+        assertNull(BimOutlines.snappedDistance(listOf(face), ring, 0, 400.0, 100.0).second)
+
+        val corner = BimOutlines.snappedVertex(listOf(face), ring, 0, BimPoint2(40.0, -100.0), 100.0, 0.0)
+        assertEquals(BimPoint2(0.0, -150.0), corner.first)
+        val alongFace = BimOutlines.snappedVertex(listOf(face), ring, 0, BimPoint2(3000.0, -100.0), 100.0, 0.0)
+        assertEquals(-150.0, alongFace.first.yMm, 1e-6)
+        val slope = BimSnapReference(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 3000.0), "eje de muro")
+        val on = BimOutlines.snappedVertex(listOf(slope), ring, 0, BimPoint2(2040.0, 1450.0), 100.0, 0.0)
+        assertEquals("eje de muro", on.second.single().label)
+    }
+
+    @Test
+    fun aRingBeamTakesTheTopOfTheWallAndIsSaved() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val creation = BimWallEditorCommands.create(
+            document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), 200.0, 2600.0
+        )
+        document = BimCommandProcessor.execute(document, creation.command).document
+        val wall = BimRingBeams.eligible(document, level).single()
+        document = BimCommandProcessor.execute(
+            document, BimCommand.PutWall(wall.copy(ringBeam = BimRingBeam()))
+        ).document
+        val meshes = BimSceneBuilder.build(document).meshes
+        val beam = meshes.single { it.kind == BimMeshKind.RING_BEAM }
+        assertEquals(2400.0, beam.triangles.minOf { it.zMm }, 1e-6)
+        assertEquals(2600.0, beam.triangles.maxOf { it.zMm }, 1e-6)
+        assertEquals(2400.0, meshes.single { it.kind == BimMeshKind.WALL }.triangles.maxOf { it.zMm }, 1e-6)
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(22, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(BimRingBeam(), BimNativeCodec.decode(encoded).walls().single().ringBeam)
+    }
+
+    @Test
     fun aStairFitsTheCellBetweenAxes() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

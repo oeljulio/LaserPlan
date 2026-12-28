@@ -8,7 +8,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -134,6 +134,16 @@ object BimSceneBuilder {
                     hole
                 }
 
+                // El cerramiento ocupa lo alto del muro; donde un hueco llega a él, se recorta.
+                val beamBottom = wall.ringBeam?.let { maxOf(base, top - it.heightMm) } ?: top
+                val beam = ArrayList<BimPoint3>()
+                if (beamBottom < top) {
+                    free.forEach { rings ->
+                        bands.getOrPut(beamBottom to top) { ArrayList() } +=
+                            BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
+                    }
+                }
+
                 val cuts = holes.flatMap { listOf(it.from, it.to) }.distinct().sorted()
                 val triangles = ArrayList<BimPoint3>()
                 val limits = listOf(Double.NEGATIVE_INFINITY) + cuts + Double.POSITIVE_INFINITY
@@ -145,13 +155,22 @@ object BimSceneBuilder {
                     val covering = holes.filter { it.from <= limits[i] && it.to >= limits[i + 1] }
                         .sortedBy { it.bottom }
                     var floor = base
+                    fun span(low: Double, high: Double) {
+                        if (minOf(high, beamBottom) > low) {
+                            addWall(triangles, piece, low, minOf(high, beamBottom), columns)
+                        }
+                        if (high > maxOf(low, beamBottom)) {
+                            addWall(beam, piece, maxOf(low, beamBottom), high, columns)
+                        }
+                    }
                     for (hole in covering) {
-                        if (hole.bottom > floor) addWall(triangles, piece, floor, hole.bottom, columns)
+                        if (hole.bottom > floor) span(floor, hole.bottom)
                         floor = maxOf(floor, hole.top)
                     }
-                    if (top > floor) addWall(triangles, piece, floor, top, columns)
+                    if (top > floor) span(floor, top)
                 }
                 meshes += BimMesh(wall.id.value, BimMeshKind.WALL, triangles)
+                if (beam.isNotEmpty()) meshes += BimMesh(wall.id.value, BimMeshKind.RING_BEAM, beam)
             }
             val shells = BimRoomGeometry.shells(
                 profiles.map { BimPlanRegion(outlines.getValue(it.wallId), emptyList(), listOf(it.wallId), 0.0) }
