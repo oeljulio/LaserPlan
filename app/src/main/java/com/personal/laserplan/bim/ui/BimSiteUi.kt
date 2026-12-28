@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.setStructure
+import com.personal.laserplan.bim.presentation.showElement
+import com.personal.laserplan.bim.presentation.showIssue
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

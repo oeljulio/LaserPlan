@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.setGrid
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll

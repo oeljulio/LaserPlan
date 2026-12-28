@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.setFoundation
 import com.personal.laserplan.geometry.bim.GENERAL_FOOTING
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 import com.personal.laserplan.geometry.bim.BimFootingType

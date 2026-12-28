@@ -1,5 +1,20 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.addHole
+import com.personal.laserplan.bim.presentation.askOutlineEdge
+import com.personal.laserplan.bim.presentation.commitOutline
+import com.personal.laserplan.bim.presentation.customHole
+import com.personal.laserplan.bim.presentation.editedRing
+import com.personal.laserplan.bim.presentation.openOutlineProperties
+import com.personal.laserplan.bim.presentation.outlineHoles
+import com.personal.laserplan.bim.presentation.outlineRing
+import com.personal.laserplan.bim.presentation.previewOutline
+import com.personal.laserplan.bim.presentation.removableHole
+import com.personal.laserplan.bim.presentation.removeHole
+import com.personal.laserplan.bim.presentation.resetHole
+import com.personal.laserplan.bim.presentation.resetOutline
+import com.personal.laserplan.bim.presentation.setOutlineMode
+import com.personal.laserplan.bim.presentation.setOutlineTarget
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement

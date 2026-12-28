@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.cycleDimensionReference
+import com.personal.laserplan.bim.presentation.setDimensionValue
+import com.personal.laserplan.bim.presentation.updateOpening
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
