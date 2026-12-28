@@ -36,6 +36,23 @@ object BimRoomGeometry {
     private const val SEPARATOR_HALF_MM = 0.5
     private const val SEPARATOR_REACH_MM = 2.0
 
+    /** Holgura al descartar por cajas lo que no puede cortar. */
+    private const val REACH_MM = 1.0
+
+    /**
+     * Restas ya hechas. Dependen solo de sus dos entradas, así que al cambiar el
+     * modelo solo se calculan las de las piezas afectadas.
+     */
+    private const val DIFFERENCES = 4096
+    private val differences =
+        object : LinkedHashMap<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(
+            256, 0.75f, true
+        ) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>?
+            ) = size > DIFFERENCES
+        }
+
     fun faces(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator> = emptyList()): List<BimRoomFace> {
         if (regions.isEmpty()) return emptyList()
         val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
@@ -138,6 +155,25 @@ object BimRoomGeometry {
 
     private fun minus0(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
         if (cuts.isEmpty()) return listOf(listOf(ring))
+        // Lo que no llega a la caja del contorno no le quita nada.
+        val minX = ring.minOf { it.xMm } - REACH_MM
+        val maxX = ring.maxOf { it.xMm } + REACH_MM
+        val minY = ring.minOf { it.yMm } - REACH_MM
+        val maxY = ring.maxOf { it.yMm } + REACH_MM
+        val near = cuts.filter { cut ->
+            cut.any { it.xMm >= minX } && cut.any { it.xMm <= maxX } &&
+                cut.any { it.yMm >= minY } && cut.any { it.yMm <= maxY }
+        }
+        if (near.isEmpty()) return listOf(listOf(if (signedArea(ring) < 0.0) ring.reversed() else ring))
+        val key = ring.toList() to near
+        synchronized(differences) { differences[key] }?.let { return it }
+        return subtract(ring, near).also { synchronized(differences) { differences[key] = it } }
+    }
+
+    /** Olvida las restas guardadas; las pruebas comparan con el cálculo desde cero. */
+    internal fun clearCache() = synchronized(differences) { differences.clear() }
+
+    private fun subtract(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
         val removed = UnaryUnionOp.union(cuts.map { polygon(it, emptyList()) })
         val rest = polygon(ring, emptyList()).difference(removed)
         fun oriented(coordinates: Array<Coordinate>, counter: Boolean): List<BimPoint2> {
