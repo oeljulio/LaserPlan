@@ -25,44 +25,6 @@ class BimPlanPerformanceTest {
         return document
     }
 
-    /** Muestreo temporal para localizar el cuello de botella. */
-    private fun profile(name: String, millis: Long, work: (Int) -> Unit) {
-        val target = Thread.currentThread()
-        val counts = HashMap<String, Int>()
-        var samples = 0
-        val running = java.util.concurrent.atomic.AtomicBoolean(true)
-        val sampler = Thread {
-            while (running.get()) {
-                Thread.sleep(2)
-                val own = target.stackTrace.filter { it.className.startsWith("com.personal") && !it.className.contains("Test") }
-                if (own.isEmpty()) continue
-                samples++
-                own.map { it.className.substringAfterLast('.') + "." + it.methodName + ":" + it.lineNumber }
-                    .distinct().forEach { counts[it] = (counts[it] ?: 0) + 1 }
-            }
-        }
-        sampler.start()
-        val end = System.currentTimeMillis() + millis
-        var runs = 0
-        while (System.currentTimeMillis() < end) work(runs++)
-        running.set(false)
-        sampler.join()
-        println("PERFIL $name vueltas=$runs media=${millis / runs}ms muestras=$samples")
-        counts.entries.sortedByDescending { it.value }.take(30).forEach { println("PERFIL $name ${it.value * 100 / samples}% ${it.key}") }
-    }
-
-    @Test
-    fun whereTheTimeGoes() {
-        val first = house()
-        val level = first.levels().first().id
-        val second = BimCommandProcessor.execute(
-            first, BimCommand.PutLevel(first.level(level)!!.copy(name = "Baja"))
-        ).document
-        profile("escena", 8_000) { BimSceneBuilder.build(if (it % 2 == 0) first else second) }
-        val scene = BimSceneBuilder.build(first)
-        profile("planta", 6_000) { BimPlanViewBuilder.of(first, level, 1_000.0 + (it % 2000) * 0.5, scene) }
-    }
-
     @Test
     fun planIsBuiltReusingTheSceneAndTheWallJoints() {
         val document = house()

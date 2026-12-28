@@ -1,5 +1,14 @@
 # LaserPlan — Estado del proyecto
 
+## Velocidad de la planta (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- El usuario aceptó la APK #493 y pidió acelerar las vistas 2D.
+- La escena 3D se conserva por documento, los encuentros y contornos de muros
+  por planta, y las piezas sin cambios no se vuelven a recortar (en paralelo).
+- La hoja del plano se calcula fuera del hilo de la interfaz.
+- Medido en la JVM de GitHub Actions (no en Android) con 120 muros en 3 plantas:
+  rehacer la escena en caliente pasó de unos 103 ms a 37 ms.
+
 ## Limpieza de código y planta sin duplicados (2026-12-28, rama bim/replanteo, pendiente de aceptación)
 
 - La planta de trabajo ya no tiene respaldo calculado aparte: capas, cimentación,
