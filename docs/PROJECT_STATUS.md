@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Barandilla desde el peto y vigas (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La barandilla se escribe sobre el peto; el modelo sigue guardando la altura total desde el pavimento.
+- Cubierta «Solo mantenimiento»: no pide barrera. Aviso de peto escalable (300–500 mm).
+- Vigas rectas de dos toques, sin cálculo: rematan bajo la capa resistente, pasan continuas sobre pilares; forjados, cubiertas planas, muros y cerramientos les ceden el volumen. A rayas en planta; no salen en el PDF.
+- Pendiente: forjados sin muros, planos de cimentación y estructura, armado, cálculo, vigas inclinadas.
+
 ## Uniones, zapatas, azotea, datos de cálculo y revisión (2026-12-28, rama bim/replanteo, pendiente de aceptación)
 
 - La capa resistente del forjado o cubierta plana pasa continua; el pilar inferior llega a su cara inferior y las demás capas se abren alrededor del pilar superior.

@@ -79,7 +79,8 @@ object BimBuildingCommands {
 
     /** Guarda el elemento junto con el material de catálogo que le falte. */
     fun put(document: BimDocument, element: BimBuildingElement): BimCommand {
-        val material = (element as? BimColumn)?.materialId?.takeIf { document.material(it) == null }
+        val wanted = (element as? BimColumn)?.materialId ?: (element as? BimBeam)?.materialId
+        val material = wanted?.takeIf { document.material(it) == null }
             ?.let(BimSlabCatalog::material)
         val put = BimCommand.PutElement(element)
         return if (material == null) put else BimCommand.Batch(listOf(BimCommand.PutMaterial(material), put))

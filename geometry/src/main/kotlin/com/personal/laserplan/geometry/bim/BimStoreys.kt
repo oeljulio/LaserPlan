@@ -78,6 +78,15 @@ object BimStoreys {
         }
     }
 
+    /** Cara superior de la capa resistente que cubre [at] desde [level]; nulo si no hay nada. */
+    fun structureTopAt(document: BimDocument, level: BimLevel, at: BimPoint2): Double? {
+        // Un pilar imaginario en ese punto, sin nada apoyado encima.
+        val probe = BimColumn(
+            BimBuildingId("probe"), "probe", level.id, at, false, 1.0, 1.0, 0.0, 1.0, BimMaterialId("probe")
+        )
+        return coverOf(document, level, probe) { shells(document, it) }?.structure
+    }
+
     fun next(document: BimDocument, level: BimLevel): BimLevel? =
         document.levels().filter { it.elevationMm > level.elevationMm + 1.0 }.minByOrNull { it.elevationMm }
 

@@ -379,6 +379,10 @@ fun BimEditorScreen(
 
                 drawFoundation(state, foundationSolids)
                 drawGrid(state, textMeasurer)
+                state.beamStart?.let {
+                    val at = camera.modelToScreen(it, width, height)
+                    drawCircle(inkColor, 7.dp.toPx(), Offset(at.xPx.toFloat(), at.yPx.toFloat()), style = Stroke(3f))
+                }
 
                 val projection = state.projection
                 projection?.drafting?.forEach { item ->
@@ -471,7 +475,13 @@ fun BimEditorScreen(
                         val path = Path().apply { addModelRing(this, camera, ring, width, height) }
                         // Opaco: el pilar sustituye al muro donde coinciden.
                         if (shape.filled) drawPath(path, ink)
-                        drawPath(path, ink, style = Stroke(width = 2f))
+                        drawPath(
+                            path, ink,
+                            style = Stroke(
+                                width = 2f,
+                                pathEffect = if (shape.dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 9f)) else null
+                            )
+                        )
                     }
                     shape.lines.forEach { (a, b) -> drawModelLine(camera, a, b, width, height, ink, 1.5f) }
                 }

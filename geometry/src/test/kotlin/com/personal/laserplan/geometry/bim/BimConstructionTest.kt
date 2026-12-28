@@ -196,6 +196,34 @@ class BimConstructionTest {
     }
 
     @Test
+    fun aBeamRunsOverItsColumnsWithoutOverlapAndIsSaved() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        document = run(document, concrete)
+        document = run(document, BimCommand.PutElement(column("a", level.id, 0.0)))
+        document = run(document, BimCommand.PutElement(column("b", level.id, 4000.0)))
+        val beam = BimBeam(
+            BimBuildingId("v"), "Viga 1", level.id, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0),
+            300.0, 400.0, BimMaterialId("hormigon-armado")
+        )
+        document = run(document, BimCommand.PutElement(beam))
+        // Sobre los pilares la viga se alarga hasta su cara exterior.
+        val ring = BimBeams.footprint(document, beam)
+        assertEquals(-150.0, ring.minOf { it.xMm }, 1e-6)
+        assertEquals(4150.0, ring.maxOf { it.xMm }, 1e-6)
+        val top = BimBeams.top(document, beam)
+        val meshes = BimSceneBuilder.build(document).meshes
+        val drawn = meshes.single { it.kind == BimMeshKind.BEAM }
+        assertEquals(top - 400.0, drawn.triangles.minOf { it.zMm }, 1e-6)
+        meshes.filter { it.kind == BimMeshKind.COLUMN }.forEach { mesh ->
+            assertTrue(mesh.triangles.maxOf { it.zMm } <= top - 400.0 + 1e-6)
+        }
+        assertTrue(BimSiteReview.issues(document).none { it.message.contains("Viga") })
+        val read = BimNativeCodec.decode(BimNativeCodec.encode(document))
+        assertEquals(beam, read.elements().filterIsInstance<BimBeam>().single())
+    }
+
+    @Test
     fun axesMoveAddAndRemoveKeepingTheirNames() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

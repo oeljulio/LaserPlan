@@ -1137,6 +1137,8 @@ object BimDocumentValidator {
                 is BimStair -> positive(element.widthMm, element.riseMm, element.treadMm) &&
                     element.riserCount in 3..100 && element.directionDeg.isFinite()
                 is BimSlabHole -> positive(element.widthMm, element.depthMm) && element.rotationDeg.isFinite()
+                is BimBeam -> positive(element.widthMm, element.depthMm) &&
+                    element.location.distanceTo(element.end) >= 100.0 && element.materialId in document.materialStore
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)
             if (element is BimRoof) element.typeId?.let { typeId ->

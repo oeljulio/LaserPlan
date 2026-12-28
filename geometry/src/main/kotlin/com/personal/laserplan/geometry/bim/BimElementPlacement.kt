@@ -26,6 +26,20 @@ object BimElementPlacement {
         is BimStair -> BimBuildingGeometry.steps(element).map { it.ring }
         is BimSlabHole -> listOf(BimBuildingGeometry.footprint(element))
         is BimRoof -> emptyList()
+        // Sin documento: el rectángulo sin alargar los extremos.
+        is BimBeam -> listOf(beamRing(element))
+    }
+
+    private fun beamRing(beam: BimBeam): List<BimPoint2> {
+        val turn = Math.toRadians(angle(beam))
+        val dx = -sin(turn) * beam.widthMm / 2.0
+        val dy = cos(turn) * beam.widthMm / 2.0
+        val a = beam.location
+        val b = beam.end
+        return listOf(
+            BimPoint2(a.xMm - dx, a.yMm - dy), BimPoint2(b.xMm - dx, b.yMm - dy),
+            BimPoint2(b.xMm + dx, b.yMm + dy), BimPoint2(a.xMm + dx, a.yMm + dy)
+        )
     }
 
     /** Giro del objeto en planta, en grados. */
@@ -34,6 +48,9 @@ object BimElementPlacement {
         is BimStair -> element.directionDeg
         is BimSlabHole -> element.rotationDeg
         is BimRoof -> element.directionDeg
+        is BimBeam -> Math.toDegrees(
+            atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
+        )
     }
 
     /** Centro del rectángulo que envuelve el objeto, orientado como él. */
@@ -56,6 +73,9 @@ object BimElementPlacement {
             is BimStair -> element.copy(location = to)
             is BimSlabHole -> element.copy(location = to)
             is BimRoof -> element
+            is BimBeam -> element.copy(
+                location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm)
+            )
         }
     }
 
@@ -76,6 +96,13 @@ object BimElementPlacement {
             is BimStair -> element.copy(location = at, directionDeg = value)
             is BimSlabHole -> element.copy(location = at, rotationDeg = value)
             is BimRoof -> element
+            is BimBeam -> {
+                val ex = element.end.xMm - pivot.xMm
+                val ey = element.end.yMm - pivot.yMm
+                element.copy(location = at, end = BimPoint2(
+                    pivot.xMm + ex * cos(turn) - ey * sin(turn), pivot.yMm + ex * sin(turn) + ey * cos(turn)
+                ))
+            }
         }
     }
 

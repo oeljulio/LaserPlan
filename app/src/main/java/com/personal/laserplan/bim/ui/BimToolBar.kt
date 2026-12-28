@@ -105,7 +105,7 @@ internal fun BimToolBar(
             "Duplicar" to { viewModel.addLevel(true) }, "Niveles" to { editingLevel = true }
         )
         BimToolCategory.STRUCTURE -> listOf(
-            "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN), tool("Forjado", BimEditorTool.SLAB),
+            "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN), tool("Viga", BimEditorTool.BEAM), tool("Forjado", BimEditorTool.SLAB),
             tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
             tool("Cubierta", BimEditorTool.ROOF), "Pilares" to { columnSchedule = true },
             "Cálculo" to { editingStructure = true }

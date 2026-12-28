@@ -74,7 +74,9 @@ data class BimRoof(
     /** Altura que sube la impermeabilización por los paramentos; 0 no la dibuja. */
     val upstandMm: Double = DEFAULT_UPSTAND_MM,
     /** Altura de protección con barandilla desde el pavimento; 0 sin barandilla. */
-    val railingMm: Double = 0.0
+    val railingMm: Double = 0.0,
+    /** Solo se sube a mantenerla: el CTE DB SUA no le exige barrera. */
+    val maintenanceOnly: Boolean = false
 ) : BimBuildingElement {
     companion object {
         const val DEFAULT_UPSTAND_MM = 200.0
@@ -141,6 +143,26 @@ data class BimStair(
         val count = ceil(riseMm / (if (restrictedUse) 200.0 else 185.0) - 1e-9).toInt().coerceIn(3, 100)
         val tread = ((630.0 - 2.0 * riseMm / count) / 10.0).roundToInt() * 10.0
         return copy(riserCount = count, treadMm = maxOf(tread, if (restrictedUse) 220.0 else 280.0))
+    }
+}
+
+/**
+ * Viga horizontal de [location] a [end], rematando bajo lo que cubre su planta.
+ * Sin cálculo: sus medidas las escribe el usuario.
+ */
+data class BimBeam(
+    override val id: BimBuildingId,
+    override val name: String,
+    override val levelId: BimLevelId,
+    override val location: BimPoint2,
+    val end: BimPoint2,
+    val widthMm: Double,
+    val depthMm: Double,
+    val materialId: BimMaterialId
+) : BimBuildingElement {
+    companion object {
+        const val DEFAULT_WIDTH_MM = 300.0
+        const val DEFAULT_DEPTH_MM = 300.0
     }
 }
 

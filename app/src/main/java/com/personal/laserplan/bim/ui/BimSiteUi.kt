@@ -75,7 +75,7 @@ internal fun BimReviewDialog(state: BimEditorUiState, viewModel: BimEditorViewMo
                     }
                 }
                 Text(
-                    "Comprueba peto y barandilla, umbral de azotea, apoyo de pilares y capas. " +
+                    "Comprueba peto y barandilla, umbral de azotea, apoyo de pilares y vigas, y capas. " +
                         "No sustituye al proyecto.",
                     style = MaterialTheme.typography.bodySmall
                 )

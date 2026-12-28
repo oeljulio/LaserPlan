@@ -1,6 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
 import kotlin.math.abs
+import com.personal.laserplan.geometry.bim.BimBeams
+import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimFoundationPart
 import com.personal.laserplan.geometry.bim.BimFoundationGeometry
 import com.personal.laserplan.geometry.bim.BimSiteIssue
@@ -124,7 +126,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -303,6 +305,8 @@ data class BimEditorUiState(
     val pendingWallStart: BimPoint2? = null,
     /** Extremo inicial ya resuelto, ligado a la revisión en que se eligió. */
     val pendingStart: BimWallEnd? = null,
+    /** Primer punto de la viga que se está trazando. */
+    val beamStart: BimPoint2? = null,
     /** Conexión previsualizada que cambiaría muros existentes. */
     val pendingConnection: BimPendingConnection? = null,
     val previewCandidate: BimConnectionCandidate? = null,
@@ -426,6 +430,7 @@ class BimEditorViewModel(
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */
     fun setTool(tool: BimEditorTool) {
+        state = state.copy(beamStart = null)
         state = state.copy(
             activeTool = tool,
             axis = null,
@@ -463,6 +468,7 @@ class BimEditorViewModel(
                 BimEditorTool.COLUMN -> "Toca donde va el pilar."
                 BimEditorTool.STAIR -> "Toca donde arranca la escalera."
                 BimEditorTool.ROOF -> "Toca dentro del edificio para cubrirlo."
+                BimEditorTool.BEAM -> "Toca el pilar o punto donde empieza la viga."
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
@@ -557,6 +563,10 @@ class BimEditorViewModel(
                 slab != null -> selectSlab(slab.id)
                 else -> selectWallAt(point, hitToleranceMm)
             }
+            return
+        }
+        if (state.activeTool == BimEditorTool.BEAM) {
+            placeBeam(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.SLAB) {
@@ -1954,11 +1964,50 @@ class BimEditorViewModel(
         }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
             BimBuildingGeometry.steps(stair).any { inside(it.ring) }
         } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }
+            // Sobre un muro manda el muro, salvo con la herramienta Viga.
+            ?: elements.filterIsInstance<BimBeam>().firstOrNull {
+                inside(BimBeams.footprint(state.document, it)) &&
+                    (state.activeTool == BimEditorTool.BEAM || wallAt(point, 0.0) == null)
+            }
             ?: if (!roofs) null else BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
                 elements.filterIsInstance<BimRoof>().firstOrNull { inside(ring) && BimRoomGeometry.shellAt(listOf(ring), it.location) != null }
             } ?: if (!roofs) null else elements.filterIsInstance<BimRoof>().firstOrNull {
                 it.outline.isNotEmpty() && inside(it.outline)
             }
+    }
+
+    /** Dos toques: inicio y final. Se engancha a pilares y esquinas y encadena la siguiente. */
+    private fun placeBeam(point: BimPoint2, toleranceMm: Double) {
+        val column = BimStoreys.columnsOn(state.document, state.activeLevelId)
+            .map { it.column.location }.filter { it.distanceTo(point) <= maxOf(toleranceMm, 300.0) }
+            .minByOrNull { it.distanceTo(point) }
+        val start = state.beamStart
+        if (start == null) {
+            val existing = if (column != null) null
+                else elementAt(point, toleranceMm, false) as? BimBeam
+            if (existing != null) {
+                setTool(BimEditorTool.SELECT)
+                selectElement(existing.id)
+                return
+            }
+            state = state.copy(beamStart = column ?: nearestNode(point, toleranceMm), message = "Toca el final de la viga.")
+            return
+        }
+        val end = column ?: nearestNode(point, toleranceMm)
+        if (start.distanceTo(end) < 100.0) {
+            state = state.copy(beamStart = null, message = "Viga cancelada.")
+            return
+        }
+        val beams = state.document.elements().filterIsInstance<BimBeam>()
+        val last = beams.lastOrNull()
+        val used = beams.map { it.name }.toSet()
+        val beam = BimBeam(
+            BimBuildingId.generate(), generateSequence(1) { it + 1 }.map { "Viga $it" }.first { it !in used },
+            state.activeLevelId, start, end, last?.widthMm ?: BimBeam.DEFAULT_WIDTH_MM,
+            last?.depthMm ?: BimBeam.DEFAULT_DEPTH_MM, BimMaterialId("hormigon-armado")
+        )
+        runWallCommand(BimBuildingCommands.put(state.document, beam), "«" + beam.name + "» creada.")
+        if (state.document.element(beam.id) != null) state = state.copy(beamStart = end)
     }
 
     private fun placeElement(point: BimPoint2, toleranceMm: Double) {
@@ -2407,6 +2456,7 @@ class BimEditorViewModel(
                     stairDirectionDeg = element.directionDeg
                 )
                 is BimSlabHole -> old.copy(holeWidthMm = element.widthMm, holeDepthMm = element.depthMm)
+                is BimBeam -> old
             }
         )
         savePreferences()

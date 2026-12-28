@@ -6,7 +6,9 @@ data class BimPlanShape(
     val outlines: List<List<BimPoint2>>,
     val lines: List<Pair<BimPoint2, BimPoint2>>,
     /** Sección cortada: se rellena. */
-    val filled: Boolean
+    val filled: Boolean,
+    /** Está por encima del corte: se traza a rayas. */
+    val dashed: Boolean = false
 )
 
 /** Pilares, escaleras y huecos vistos en planta. La cubierta no se dibuja. */
@@ -31,6 +33,9 @@ object BimPlanShapes {
                     BimPlanShape(element.id, listOf(ring), listOf(ring[0] to ring[2], ring[1] to ring[3]), false)
                 }
                 is BimRoof -> null
+                is BimBeam -> BimPlanShape(
+                    element.id, listOf(BimBeams.footprint(document, element)), emptyList(), false, true
+                )
             }
         }
     }

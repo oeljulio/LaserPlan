@@ -996,6 +996,7 @@ object BimNativeCodec {
                 is BimRoof -> "roof"
                 is BimStair -> "stair"
                 is BimSlabHole -> "hole"
+                is BimBeam -> "beam"
             },
             "id" to element.id.value, "name" to element.name, "levelId" to element.levelId.value,
             "xMm" to element.location.xMm, "yMm" to element.location.yMm
@@ -1020,6 +1021,7 @@ object BimNativeCodec {
                 if (element.parapetMm > 0.0) map["parapetMm"] = element.parapetMm
                 if (element.upstandMm != BimRoof.DEFAULT_UPSTAND_MM) map["upstandMm"] = element.upstandMm
                 if (element.railingMm > 0.0) map["railingMm"] = element.railingMm
+                if (element.maintenanceOnly) map["maintenanceOnly"] = true
             }
             is BimStair -> map.putAll(linkedMapOf<String, Any?>(
                 "shape" to element.shape.name, "directionDeg" to element.directionDeg,
@@ -1045,6 +1047,10 @@ object BimNativeCodec {
                 ))
                 if (element.outline.isNotEmpty()) map["outline"] = encodeRing(element.outline)
             }
+            is BimBeam -> map.putAll(linkedMapOf<String, Any?>(
+                "endXMm" to element.end.xMm, "endYMm" to element.end.yMm, "widthMm" to element.widthMm,
+                "depthMm" to element.depthMm, "materialId" to element.materialId.value
+            ))
         }
         return map
     }
@@ -1101,13 +1107,14 @@ object BimNativeCodec {
                 "shape", "directionDeg", "widthMm", "riseMm", "riserCount", "treadMm", "turnsLeft", "cutsSlab"
             )
             "hole" -> setOf("widthMm", "depthMm", "rotationDeg")
+            "beam" -> setOf("endXMm", "endYMm", "widthMm", "depthMm", "materialId")
             else -> throw BimModelException("Elemento desconocido en " + path + ".")
         }
         val opening = if (kind == "stair" && "headroomMm" in item) STAIR_OPENING_KEYS else emptySet()
         val rules = if (kind == "stair" && "autoSteps" in item) setOf("autoSteps", "restrictedUse") else emptySet()
         val outline = when {
             kind == "hole" && "outline" in item -> setOf("outline")
-            kind == "roof" -> setOf("outline", "holes", "parapetMm", "upstandMm", "railingMm")
+            kind == "roof" -> setOf("outline", "holes", "parapetMm", "upstandMm", "railingMm", "maintenanceOnly")
                 .filter { it in item }.toSet()
             kind == "column" && "footing" in item -> setOf("footing")
             kind == "stair" -> setOf("holeOutline", "waistMm").filter { it in item }.toSet()
@@ -1135,7 +1142,8 @@ object BimNativeCodec {
                 if ("holes" in outline) decodeRoofHoles(item["holes"], path + ".holes") else emptyList(),
                 if ("parapetMm" in outline) value("parapetMm") else 0.0,
                 if ("upstandMm" in outline) value("upstandMm") else BimRoof.DEFAULT_UPSTAND_MM,
-                if ("railingMm" in outline) value("railingMm") else 0.0
+                if ("railingMm" in outline) value("railingMm") else 0.0,
+                "maintenanceOnly" in outline && flag("maintenanceOnly")
             )
             "stair" -> BimStair(
                 id, name, level, at,
@@ -1151,6 +1159,10 @@ object BimNativeCodec {
                     decodeRing(item["holeOutline"], path + ".holeOutline")
                 } else emptyList(),
                 waistMm = if ("waistMm" in outline) value("waistMm") else BimStair.DEFAULT_WAIST_MM
+            )
+            "beam" -> BimBeam(
+                id, name, level, at, BimPoint2(value("endXMm"), value("endYMm")), value("widthMm"),
+                value("depthMm"), BimMaterialId(string(item, "materialId", path))
             )
             else -> BimSlabHole(
                 id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"),

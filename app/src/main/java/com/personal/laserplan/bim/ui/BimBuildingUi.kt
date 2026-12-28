@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimBeam
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -208,7 +210,7 @@ private fun Numbers(
                 viewModel.updateElement(build(values.filterNotNull()))
             }
         }) { Text("Guardar") }
-        if (element !is BimRoof && !(element is BimColumn && element.circular)) {
+        if (element !is BimRoof && element !is BimBeam && !(element is BimColumn && element.circular)) {
             TextButton(onClick = viewModel::turnSelectedElement) { Text("Girar 90°") }
         }
         TextButton(onClick = viewModel::deleteSelectedElement) {
@@ -277,20 +279,32 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     Field("Alero mm", element.overhangMm), Field("Apoyo mm", element.baseOffsetMm)
                 ) + if (element.form == BimRoofForm.FLAT) listOf(
                     Field("Peto mm", element.parapetMm), Field("Remonte mm", element.upstandMm),
-                    Field("Barandilla mm", element.railingMm)
+                    Field("Barandilla sobre peto mm", maxOf(0.0, element.railingMm - element.parapetMm))
                 )
                 else emptyList(), viewModel) {
                     element.copy(
                         slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
                         parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm,
                         upstandMm = it.getOrNull(5)?.coerceAtLeast(0.0) ?: element.upstandMm,
-                        railingMm = it.getOrNull(6)?.coerceAtLeast(0.0) ?: element.railingMm
+                        // Se escribe lo que se encarga; se guarda la altura desde el pavimento.
+                        railingMm = it.getOrNull(6)?.let { over -> if (over > 0.0) it[4].coerceAtLeast(0.0) + over else 0.0 }
+                            ?: element.railingMm
                     )
                 }
                 if (element.form == BimRoofForm.FLAT) {
                     Text(
-                        "Peto o barandilla: 900 mm si la caída es de 6 m o menos; 1100 mm si es mayor (CTE DB-SUA). " +
-                            "La barandilla se mide desde el pavimento.",
+                        "Protección total desde el pavimento: " +
+                            millimeters(maxOf(element.parapetMm, element.railingMm)) + " mm.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    FilterChip(
+                        selected = element.maintenanceOnly,
+                        onClick = { viewModel.updateElement(element.copy(maintenanceOnly = !element.maintenanceOnly)) },
+                        label = { Text("Solo mantenimiento") }
+                    )
+                    Text(
+                        "El total debe llegar a 900 mm si la caída es de 6 m o menos, o 1100 mm si es mayor " +
+                            "(CTE DB-SUA).",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -329,6 +343,15 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         topLink = element.topLink.takeIf { _ -> it[3] == element.riseMm }
                     ).adapted()
                 }
+            }
+            is BimBeam -> {
+                Text(
+                    "Luz entre ejes " + millimeters(element.location.distanceTo(element.end)) +
+                        " mm. Canto igual al forjado: viga plana; mayor: de cuelgue. Sin cálculo.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Numbers(element, listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm)),
+                    viewModel) { element.copy(widthMm = it[0], depthMm = it[1]) }
             }
             is BimSlabHole -> Numbers(element, listOf(
                 Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),

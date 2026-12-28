@@ -14,6 +14,8 @@ object BimSiteReview {
     private const val LOW_BARRIER_MM = 900.0
     private const val HIGH_BARRIER_MM = 1100.0
     private const val HIGH_DROP_MM = 6000.0
+    private const val CLIMB_FROM_MM = 300.0
+    private const val CLIMB_TO_MM = 500.0
 
     fun issues(document: BimDocument): List<BimSiteIssue> {
         val result = ArrayList<BimSiteIssue>()
@@ -29,10 +31,17 @@ object BimSiteReview {
             val drop = level.elevationMm + roof.baseOffsetMm + roof.thicknessMm - ground
             val needed = if (drop > HIGH_DROP_MM) HIGH_BARRIER_MM else LOW_BARRIER_MM
             val protection = maxOf(roof.parapetMm, roof.railingMm)
-            if (protection < needed) {
+            if (!roof.maintenanceOnly && protection < needed) {
                 result += BimSiteIssue(
                     "${roof.name}: peto o barandilla de ${protection.toInt()} mm. Si se pisa, " +
                         "necesita ${needed.toInt()} mm.",
+                    level.id, elementId = roof.id
+                )
+            }
+            if (!roof.maintenanceOnly && roof.parapetMm in CLIMB_FROM_MM..CLIMB_TO_MM) {
+                result += BimSiteIssue(
+                    "${roof.name}: un peto de ${roof.parapetMm.toInt()} mm sirve de apoyo para trepar " +
+                        "(entre 300 y 500 mm, CTE DB-SUA). Súbelo o bájalo.",
                     level.id, elementId = roof.id
                 )
             }
@@ -50,6 +59,13 @@ object BimSiteReview {
         }
         for (slab in document.slabs().filter { it.typeId == null }) {
             result += BimSiteIssue("${slab.name}: sin tipo, no tiene capas.", slab.levelId, slabId = slab.id)
+        }
+        for (beam in document.elements().filterIsInstance<BimBeam>()) {
+            if (!BimBeams.supported(document, beam, beam.location) || !BimBeams.supported(document, beam, beam.end)) {
+                result += BimSiteIssue(
+                    "${beam.name}: un extremo no apoya en pilar, muro ni viga.", beam.levelId, elementId = beam.id
+                )
+            }
         }
         for (stack in BimColumnSchedule.stacks(document)) {
             val foot = stack.first()
