@@ -216,6 +216,12 @@ data class BimEditorUiState(
     val detailsId: String? = null,
     /** Objeto que se está arrastrando o girando, aún sin guardar. */
     val elementPreview: BimBuildingElement? = null,
+    /** Silueta de lo que se creará al soltar el dedo. */
+    val previewGhost: BimBuildingElement? = null,
+    /** Zona o contorno que se usará al soltar el dedo. */
+    val previewRing: List<BimPoint2>? = null,
+    /** Lo que ocurrirá al soltar el dedo, en palabras. */
+    val previewNote: String? = null,
     /** Forjado o cubierta cuyo contorno se está editando con tiradores. */
     val outline: BimOutlineEdit? = null,
     /** Pieza de cimentación tocada en 3D. */
@@ -437,6 +443,7 @@ class BimEditorViewModel(
         state = state.copy(beamStart = null)
         state = state.copy(
             activeTool = tool,
+            previewGhost = null, previewRing = null, previewNote = null,
             axis = null,
             selectedFoundation = null,
             cotaStart = null,
@@ -893,8 +900,11 @@ class BimEditorViewModel(
         toleranceMm: Double = 250.0,
         gridSizeMm: Double = state.gridSizeMm
     ) {
-        if (state.activeTool != BimEditorTool.WALL || state.pendingConnection != null
-        ) return
+        if (state.activeTool != BimEditorTool.WALL) {
+            previewTool(point, toleranceMm)
+            return
+        }
+        if (state.pendingConnection != null) return
         if (point == null) {
             state = state.copy(previewPoint = null, previewCandidate = null, snapCandidate = null)
             return
@@ -1410,6 +1420,10 @@ class BimEditorViewModel(
     }
 
     internal var dragTarget: DragTarget? = null
+
+    /** Zonas cerradas de la última previsualización, para no rehacerlas con cada movimiento. */
+    internal var previewFaces: Pair<Pair<Long, BimLevelId>, List<BimRoomFace>>? = null
+    internal var previewShells: Pair<Pair<Long, BimLevelId>, List<List<BimPoint2>>>? = null
 
     fun chooseRoofType(id: BimSlabTypeId?) {
         state = state.copy(roofTypeId = id)

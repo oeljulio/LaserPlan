@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimColumn
@@ -105,6 +106,35 @@ internal fun Modifier.bimDrag(
             // Sin soltar no se guarda nada; tras soltar no queda nada que cancelar.
             viewModel.cancelDrag()
         }
+    }
+}
+
+/** Lo que creará la herramienta al soltar: silueta, zona o línea desde el primer punto. */
+internal fun DrawScope.drawToolPreview(state: BimEditorUiState, ink: Color) {
+    if (state.activeTool == BimEditorTool.WALL) return
+    val width = size.width.toDouble()
+    val height = size.height.toDouble()
+    fun screen(point: BimPoint2) = state.viewport.modelToScreen(point, width, height)
+        .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+    fun ring(points: List<BimPoint2>, fill: Float) {
+        val path = Path()
+        points.forEachIndexed { index, point ->
+            val at = screen(point)
+            if (index == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
+        }
+        path.close()
+        drawPath(path, ink.copy(alpha = fill))
+        drawPath(path, ink, style = Stroke(width = 2.dp.toPx()))
+    }
+    state.previewRing?.let { ring(it, 0.12f) }
+    state.previewGhost?.let { ghost -> BimElementPlacement.rings(ghost).forEach { ring(it, 0.18f) } }
+    val start = state.beamStart ?: state.cotaStart?.point ?: state.separatorStart
+    val end = state.previewPoint
+    if (start != null && end != null) {
+        drawLine(
+            ink, screen(start), screen(end), 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+        )
     }
 }
 

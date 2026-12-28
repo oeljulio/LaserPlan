@@ -319,8 +319,11 @@ fun BimEditorScreen(
                                         )
                                     }
                                 }
-                        } else if (state.activeTool == BimEditorTool.OPENING) {
-                            Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
+                        } else if (state.activeTool != BimEditorTool.SELECT) {
+                            // Mismo gesto en todas las herramientas; lo ya colocado se sigue arrastrando.
+                            Modifier
+                                .bimDrag(viewModel, latestState, snapTolerancePx)
+                                .bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
                         } else {
                             Modifier
                                 .bimDrag(viewModel, latestState, snapTolerancePx)
@@ -328,8 +331,7 @@ fun BimEditorScreen(
                                     detectTapGestures { offset ->
                                         // Tocar el globo de un eje abre la edición de ejes.
                                         val current = latestState.value
-                                        val bubble = if (current.activeTool != BimEditorTool.SELECT) null
-                                        else axisBubbleAt(current, offset, size.width.toDouble(),
+                                        val bubble = axisBubbleAt(current, offset, size.width.toDouble(),
                                             size.height.toDouble(), 16.dp.toPx())
                                         if (bubble != null) viewModel.editAxes(bubble.id)
                                         else tapModel(viewModel, current, offset, snapTolerancePx)
@@ -516,6 +518,7 @@ fun BimEditorScreen(
                 }
                 }
                 scene()
+                drawToolPreview(state, primaryColor)
                 aimFinger?.let { finger ->
                     val shown = state.previewPoint ?: return@let
                     val camera = state.viewport
