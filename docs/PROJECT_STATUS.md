@@ -1,5 +1,20 @@
 # LaserPlan — Estado del proyecto
 
+## 3D por piezas (2026-12-28, rama bim/3d-rapido, sin unir; pendiente de prueba en el móvil)
+
+`bim/replanteo` se unió a `main` (aac6959, CI #511 correcto, firma fija). Esa unión no
+cuenta como aceptación en dispositivo de lo que incluye.
+
+En `bim/3d-rapido` (c681f7f, CI #512 correcto, firma fija):
+
+- El motor dibuja una pieza por elemento (más una de aristas) y solo vuelve a cargar las
+  que cambian; seleccionar recarga las afectadas. El origen del dibujo es fijo.
+- Menú ⋮ → «Ver tiempos del 3D»: cálculo de la escena, carga en el motor y piezas.
+
+Límites: sin medidas en un móvil; abrir el 3D sigue cargando todas las piezas; las
+aristas se recargan enteras con cada cambio de forma; la carga sigue en el hilo de la
+interfaz. Pendiente: recalcular solo la geometría que cambia.
+
 ## Editor y manejo (2026-12-28, rama bim/replanteo, pendiente de aceptación en el móvil)
 
 Última compilación de código: GitHub Actions #510, commit 9449c87, APK Debug con la firma fija.
