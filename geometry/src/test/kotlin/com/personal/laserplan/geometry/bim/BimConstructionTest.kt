@@ -96,6 +96,35 @@ class BimConstructionTest {
     }
 
     @Test
+    fun aColumnEndsInTheStructuralLayerAndNeverInTheFinishes() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        val template = BimSlabCatalog.templates.first { it.name == "Azotea transitable" }
+        val type = BimSlabType(BimSlabTypeId("t"), template.name, BimSlabUse.ROOF, template.layers)
+        val ring = listOf(
+            BimPoint2(-500.0, -500.0), BimPoint2(4000.0, -500.0), BimPoint2(4000.0, 4000.0),
+            BimPoint2(-500.0, 4000.0)
+        )
+        val roof = BimRoof(
+            BimBuildingId("c"), "Cubierta 1", level.id, BimPoint2(2000.0, 2000.0), BimRoofForm.FLAT, 0.0, 0.0,
+            0.0, 2600.0, type.thicknessMm, type.id, outline = ring
+        )
+        document = run(document, BimCommand.Batch(
+            type.layers.map { it.materialId }.distinct().map {
+                BimCommand.PutMaterial(BimSlabCatalog.material(it)!!)
+            } + BimCommand.PutSlabType(type) + BimCommand.PutElement(roof)
+        ))
+        document = run(document, concrete)
+        document = run(document, BimCommand.PutElement(column("p", level.id, 0.0)))
+        // Yeso (15) y forjado (300): el resto de capas pasa por encima.
+        val span = BimStoreys.columns(document).single()
+        assertEquals(level.elevationMm + 2915.0, span.top, 1e-6)
+        assertEquals(level.elevationMm + 2600.0, span.drawTop, 1e-6)
+        val mesh = BimSceneBuilder.build(document).meshes.single { it.kind == BimMeshKind.COLUMN }
+        assertEquals(level.elevationMm + 2600.0, mesh.triangles.maxOf { it.zMm }, 1e-6)
+    }
+
+    @Test
     fun axesMoveAddAndRemoveKeepingTheirNames() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

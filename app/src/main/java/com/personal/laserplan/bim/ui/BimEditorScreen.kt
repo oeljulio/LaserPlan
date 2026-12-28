@@ -98,6 +98,7 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimFoundationGeometry
+import com.personal.laserplan.geometry.bim.BimFoundationIds
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
@@ -171,6 +172,8 @@ fun BimEditorScreen(
 
     BackHandler(enabled = view3d && state.activeTool == BimEditorTool.SELECT) { view3d = false }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
+    var editingFoundation by remember { mutableStateOf(false) }
+    if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
     val foundationSolids = remember(state.document.revision, state.activeLevelId) {
         state.document.level(state.activeLevelId)?.let { BimFoundationGeometry.solids(state.document, it) }.orEmpty()
     }
@@ -270,7 +273,8 @@ fun BimEditorScreen(
                     val opening = state.document.openings().firstOrNull { it.id.value == id }
                     val slab = state.document.slabs().firstOrNull { it.id.value == id }
                     val element = state.document.elements().firstOrNull { it.id.value == id }
-                    if (element != null) viewModel.selectElement(element.id)
+                    if (id != null && BimFoundationIds.parse(id) != null) viewModel.selectFoundation(id)
+                    else if (element != null) viewModel.selectElement(element.id)
                     else if (opening != null) viewModel.selectOpening(opening.id)
                     else if (slab != null) viewModel.selectSlab(slab.id)
                     else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
@@ -643,11 +647,17 @@ fun BimEditorScreen(
                         } ?: state.selectedSlabId?.let(state.document::slab)?.let { slab ->
                             "${slab.name} · ${slab.thicknessMm.toInt()} de espesor"
                         } ?: state.selectedElementId?.let(state.document::element)?.name
+                            ?: state.selectedFoundation?.let { BimFoundationIds.describe(state.document, it) }
                     } else null
                     if (touched != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
-                            TextButton(onClick = { details3d = true }) { Text("Propiedades") }
+                            TextButton(
+                                onClick = {
+                                    if (state.selectedFoundation != null) editingFoundation = true
+                                    else details3d = true
+                                }
+                            ) { Text("Propiedades") }
                             TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
                         }
                         return@Column

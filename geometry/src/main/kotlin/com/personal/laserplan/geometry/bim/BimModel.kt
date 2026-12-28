@@ -86,6 +86,13 @@ data class BimWallLayer(
     val function: BimLayerFunction
 )
 
+/**
+ * Capa de un forjado o cubierta que sostiene. El hormigón de pendientes solo
+ * evacua el agua, aunque un tipo guardado lo marque como estructura.
+ */
+val BimWallLayer.isResistant: Boolean
+    get() = function == BimLayerFunction.STRUCTURE && materialId.value != "hormigon-pendientes"
+
 /** Grosor total: suma decimal exacta de las capas. */
 fun layersThicknessMm(layers: List<BimWallLayer>): Double =
     layers.fold(BigDecimal.ZERO) { sum, layer -> sum + BigDecimal.valueOf(layer.thicknessMm) }.toDouble()

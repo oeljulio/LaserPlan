@@ -26,7 +26,39 @@ data class BimFoundation(
 }
 
 /** Qué es cada volumen de la cimentación. */
-enum class BimFoundationPart { FOOTING, BEAM, SLAB, GRAVEL }
+enum class BimFoundationPart(val label: String) {
+    FOOTING("Zapata"), BEAM("Riostra"), SLAB("Solera"), GRAVEL("Encachado")
+}
+
+/** Identidad de las mallas derivadas de la cimentación, para poder tocarlas. */
+object BimFoundationIds {
+    private const val PREFIX = "foundation|"
+
+    fun of(level: BimLevelId, part: BimFoundationPart, index: Int): String = "$PREFIX${level.value}|$part|$index"
+
+    /** Planta y pieza de [id]; nulo si no es de una cimentación. */
+    fun parse(id: String): Pair<BimLevelId, BimFoundationPart>? {
+        if (!id.startsWith(PREFIX)) return null
+        val fields = id.removePrefix(PREFIX).split('|')
+        if (fields.size != 3) return null
+        val part = BimFoundationPart.values().firstOrNull { it.name == fields[1] } ?: return null
+        return BimLevelId(fields[0]) to part
+    }
+
+    /** Nombre y medidas de la pieza tocada; nulo si ya no hay cimentación. */
+    fun describe(document: BimDocument, id: String): String? {
+        val (levelId, part) = parse(id) ?: return null
+        val data = document.level(levelId)?.foundation ?: return null
+        fun mm(value: Double) = value.toString().removeSuffix(".0")
+        return part.label + " · " + when (part) {
+            BimFoundationPart.FOOTING ->
+                "${mm(data.footingSideMm)} × ${mm(data.footingSideMm)} × ${mm(data.footingDepthMm)}"
+            BimFoundationPart.BEAM -> "${mm(data.beamWidthMm)} × ${mm(data.beamHeightMm)}"
+            BimFoundationPart.SLAB -> "${mm(data.slabMm)} de espesor"
+            BimFoundationPart.GRAVEL -> "${mm(data.gravelMm)} de grava"
+        }
+    }
+}
 
 /** Volumen derivado: contorno con sus huecos, entre dos cotas absolutas. */
 data class BimFoundationSolid(

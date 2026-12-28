@@ -7,6 +7,8 @@
 - Dinteles automáticos (200 mm de canto y de apoyo) en muros de bloque; petos en cubierta plana.
 - Ejes editables en el plano: mover, añadir, borrar y, opcionalmente, arrastrar muros y pilares.
 - Formato nativo 23 (cimentación y petos).
+- El pilar sin otro encima remata en la cara superior de la capa resistente del forjado o cubierta (sin tipo, en su cara inferior). El hormigón de pendientes no cuenta como resistente.
+- Las piezas de cimentación se pueden tocar en 3D; las medidas siguen siendo comunes a todas. En planta aún no se seleccionan.
 - Pendiente: escalón de la puerta a la azotea, impermeabilización, barandillas, armado de zapatas, cimentación en la vista de plano imprimible.
 - Aceptación en dispositivo: pendiente del usuario.
 

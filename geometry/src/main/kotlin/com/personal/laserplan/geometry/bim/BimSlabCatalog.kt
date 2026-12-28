@@ -82,7 +82,7 @@ object BimSlabCatalog {
 
     private fun roofCore() = listOf(
         BimWallLayer(BimMaterialId("xps"), 50.0, BimLayerFunction.INSULATION),
-        BimWallLayer(bitumen.id, 4.0, BimLayerFunction.WATERPROOFING), structure(slopeConcrete, 80.0),
+        BimWallLayer(bitumen.id, 4.0, BimLayerFunction.WATERPROOFING), finish("hormigon-pendientes", 80.0),
         structure(oneWayCeramic, 300.0), finish("yeso", 15.0)
     )
 
@@ -98,7 +98,7 @@ object BimSlabCatalog {
             roofCore()),
         Template("Azotea con grava (invertida)", BimSlabUse.ROOF, listOf(
             finish("grava", 50.0), BimWallLayer(BimMaterialId("xps"), 60.0, BimLayerFunction.INSULATION),
-            BimWallLayer(bitumen.id, 4.0, BimLayerFunction.WATERPROOFING), structure(slopeConcrete, 80.0),
+            BimWallLayer(bitumen.id, 4.0, BimLayerFunction.WATERPROOFING), finish("hormigon-pendientes", 80.0),
             structure(oneWayCeramic, 300.0), finish("yeso", 15.0)
         )),
         Template("Cubierta de teja", BimSlabUse.ROOF, listOf(

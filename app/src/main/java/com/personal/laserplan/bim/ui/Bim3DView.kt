@@ -95,12 +95,12 @@ internal fun Bim3DView(
     DisposableEffect(renderer) { onDispose { renderer?.destroy() } }
 
     val selected = remember(state.document, state.selectedWallId, state.selectedOpeningId,
-        state.selectedSlabId, state.selectedElementId
+        state.selectedSlabId, state.selectedElementId, state.selectedFoundation
     ) {
         val walls = state.selectedWallId?.takeIf { state.document.wall(it) != null }
             ?.let { id -> BimWallRuns.of(state.document, id).wallIds.map { it.value } }.orEmpty()
         (walls + listOfNotNull(state.selectedOpeningId?.value, state.selectedSlabId?.value,
-            state.selectedElementId?.value)).toSet()
+            state.selectedElementId?.value, state.selectedFoundation)).toSet()
     }
     // Sin cámara (primera vez o «Ajustar») se encuadra todo el modelo.
     LaunchedEffect(scene, size, camera == null) {

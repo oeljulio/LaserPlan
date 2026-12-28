@@ -29,6 +29,7 @@ import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimGridCommands
 import com.personal.laserplan.geometry.bim.BimGridSpec
 import com.personal.laserplan.geometry.bim.BimFoundation
+import com.personal.laserplan.geometry.bim.BimFoundationIds
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
@@ -209,6 +210,8 @@ data class BimEditorUiState(
     val elementPreview: BimBuildingElement? = null,
     /** Forjado o cubierta cuyo contorno se está editando con tiradores. */
     val outline: BimOutlineEdit? = null,
+    /** Pieza de cimentación tocada en 3D. */
+    val selectedFoundation: String? = null,
     /** Edición de ejes en el plano; nulo fuera de ese modo. */
     val axis: BimAxisEdit? = null,
     /** Escalera recién encajada en un recuadro y las demás que caben en él. */
@@ -422,6 +425,7 @@ class BimEditorViewModel(
         state = state.copy(
             activeTool = tool,
             axis = null,
+            selectedFoundation = null,
             cotaStart = null,
             cotaThrough = null,
             selectedDimensionId = null,
@@ -1554,7 +1558,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null,
+            selectedOpeningId = id, selectedFoundation = null, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null,
             editingStyleId = null, detailsId = null,
             message = if (id == null) "Sin selección."
             else "Hueco seleccionado. Arrástralo o tócalo otra vez para ver sus propiedades."
@@ -1592,8 +1596,15 @@ class BimEditorViewModel(
     }
 
     /** Selecciona o deselecciona un muro por identidad BIM. */
+    fun selectFoundation(id: String) {
+        val name = BimFoundationIds.describe(state.document, id) ?: return
+        selectWall(null)
+        state = state.copy(selectedFoundation = id, message = name)
+    }
+
     fun selectWall(id: BimWallId?) {
         state = state.copy(
+            selectedFoundation = null,
             selectedWallId = id,
             selectedOpeningId = null,
             selectedDimensionId = null,
