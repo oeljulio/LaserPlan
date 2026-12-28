@@ -1,5 +1,21 @@
 # LaserPlan — Estado del proyecto
 
+## Editor y manejo (2026-12-28, rama bim/replanteo, pendiente de aceptación en el móvil)
+
+Última compilación de código: GitHub Actions #510, commit 9449c87, APK Debug con la firma fija.
+
+- #493 (planta derivada solo del 3D y limpieza): aceptada por el usuario.
+- El editor se dividió por herramientas (ficheros `BimEditor*.kt`), sin cambiar su comportamiento.
+- Todas las herramientas de dibujo usan el mismo gesto: apuntar, ver la vista previa y la lupa,
+  y crear al soltar; dos dedos mueven el plano.
+- Guía del paso siguiente y barra de acciones al seleccionar (Propiedades, Girar, Borrar).
+- Tiradores en muros y cotas editables a la cara de muro en pilares, escaleras y huecos.
+- Vista de planta y 3D a la vez; en 3D lo seleccionado se arrastra sobre el suelo de su planta.
+
+Limitaciones: no se ha probado en un móvil; los gestos nuevos (tiradores, pantalla partida y
+arrastre en 3D) no tienen prueba automática de pantalla; en 3D no se arrastra mirando el suelo
+de canto ni las cubiertas y forjados.
+
 ## Velocidad de la planta (2026-12-28, rama bim/replanteo, pendiente de aceptación)
 
 - El usuario aceptó la APK #493 y pidió acelerar las vistas 2D.
