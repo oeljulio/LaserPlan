@@ -57,7 +57,19 @@ object BimSceneBuilder {
     /** Volumen que un pilar cede al cerramiento que pasa sobre él. */
     private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
+    private var last: Triple<BimDocument, Boolean, BimScene>? = null
+
+    /**
+     * Escena del documento. Se conserva la última: cambiar de planta o de altura
+     * de corte, o abrir la vista 3D, no la vuelve a calcular.
+     */
+    @Synchronized
     fun build(document: BimDocument, roofs: Boolean = true): BimScene {
+        last?.let { (known, with, scene) -> if (known === document && with == roofs) return scene }
+        return compute(document, roofs).also { last = Triple(document, roofs, it) }
+    }
+
+    private fun compute(document: BimDocument, roofs: Boolean): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
@@ -94,16 +106,15 @@ object BimSceneBuilder {
                 val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
                 meshes += BimMesh(BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString()), kind, triangles)
             }
-            val profiles = Bim3WallKernel.planProfiles(document, level.id)
-            val outlines = profiles.associate { it.wallId to it.planarGroup!!.outline(it.wallId) }
+            val geometry = BimLevelGeometry.of(document, level.id)
+            val profiles = geometry.profiles
             val bands = HashMap<Pair<Double, Double>, MutableList<BimPlanRegion>>()
             val ceiling = BimStoreys.next(document, level)?.elevationMm ?: Double.MAX_VALUE
             // Pilares propios y los que atraviesan esta planta.
             val columns = allColumns.filter { it.base < ceiling - 1.0 && it.top > level.elevationMm + 1.0 }
             val wallTops = ArrayList<Triple<String, List<BimPoint2>, Double>>()
             // Capas de los muros con sus encuentros: las mismas en 3D, en planta y en el plano.
-            val layers = (BimPlanProjector.project(document, level.id) as? BimProjectionOutcome.Success)
-                ?.let { BimLayerGeometry.bands(document, it.projection.wallRegions) }.orEmpty()
+            val layers = geometry.layers
             for (profile in profiles) {
                 val wall = document.wall(profile.wallId) ?: continue
                 val start = document.node(wall.startNodeId)?.position ?: continue
@@ -113,7 +124,7 @@ object BimSceneBuilder {
                 val uy = (end.yMm - start.yMm) / length
                 val base = BimStoreys.wallBase(document, wall)
                 val top = BimStoreys.wallTop(document, wall, upper)
-                val outline = outlines.getValue(wall.id)
+                val outline = profile.ring
                 val free = BimRoomGeometry.minus(outline, columns.map { it.footprint })
                 val occupied = columns.map { Band(it.footprint, it.base, it.top) } + beams
                 free.forEach { rings ->
