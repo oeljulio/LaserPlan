@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.persistence
 
+import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimRoofDetails
 import com.personal.laserplan.geometry.bim.BimStructureData
 import com.personal.laserplan.geometry.bim.BimFootingType
@@ -151,8 +152,8 @@ object BimNativeCodec {
         val ruledStairs = document.elements().any { it is BimStair && ruled(it) }
         val site = document.levels().any { it.structure != null || it.foundation?.types?.isNotEmpty() == true } ||
             document.elements().any {
-                (it is BimColumn && it.footing != null) ||
-                    (it is BimRoof && (it.railingMm > 0.0 || it.upstandMm != BimRoof.DEFAULT_UPSTAND_MM))
+                it is BimBeam || (it is BimColumn && it.footing != null) ||
+                    (it is BimRoof && (it.maintenanceOnly || it.railingMm > 0.0 || it.upstandMm != BimRoof.DEFAULT_UPSTAND_MM))
             } ||
             document.openings().any {
                 it.type == BimOpeningType.DOOR && BimRoofDetails.sill(it) > 0.0
