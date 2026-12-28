@@ -246,12 +246,16 @@ internal fun Bim3DView(
         val timed = load
         if (showTimings && timed != null) {
             val computed = scene?.let(BimSceneBuilder::millisOf)
+            // Las cuatro partes que más pesan, para saber dónde seguir.
+            val parts = scene?.let(BimSceneBuilder::partsOf).orEmpty().take(4)
+                .joinToString(" · ") { (part, millis) -> "$part $millis" }
+            val summary = listOfNotNull(
+                computed?.let { "Cálculo $it ms" },
+                "Carga ${timed.millis} ms",
+                "${timed.loaded} de ${timed.total} piezas"
+            ).joinToString(" · ")
             Text(
-                listOfNotNull(
-                    computed?.let { "Cálculo $it ms" },
-                    "Carga ${timed.millis} ms",
-                    "${timed.loaded} de ${timed.total} piezas"
-                ).joinToString(" · "),
+                if (parts.isEmpty()) summary else "$summary\n$parts",
                 modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
                     .background(MaterialTheme.colorScheme.surface).padding(6.dp).testTag("bim-3d-timings"),
                 style = MaterialTheme.typography.labelSmall

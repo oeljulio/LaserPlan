@@ -59,6 +59,24 @@ object BimSceneBuilder {
 
     private var last: Triple<BimDocument, Boolean, BimScene>? = null
     private var lastMillis = 0L
+    private var lastParts: List<Pair<String, Long>> = emptyList()
+
+    /** Reparte el tiempo del cálculo entre las partes del edificio. */
+    private class Clock {
+        private val nanos = LinkedHashMap<String, Long>()
+        private var from = System.nanoTime()
+
+        /** Apunta a [part] lo transcurrido desde la marca anterior. */
+        fun mark(part: String) {
+            val now = System.nanoTime()
+            nanos[part] = (nanos[part] ?: 0L) + now - from
+            from = now
+        }
+
+        /** Partes de mayor a menor, en milisegundos. */
+        fun parts(): List<Pair<String, Long>> =
+            nanos.entries.sortedByDescending { it.value }.map { it.key to it.value / 1_000_000 }
+    }
 
     /**
      * Escena del documento. Se conserva la última: cambiar de planta o de altura
@@ -68,7 +86,9 @@ object BimSceneBuilder {
     fun build(document: BimDocument, roofs: Boolean = true): BimScene {
         last?.let { (known, with, scene) -> if (known === document && with == roofs) return scene }
         val started = System.nanoTime()
-        return compute(document, roofs).also {
+        val clock = Clock()
+        return compute(document, roofs, clock).also {
+            lastParts = clock.parts()
             last = Triple(document, roofs, it)
             lastMillis = (System.nanoTime() - started) / 1_000_000
         }
@@ -78,7 +98,11 @@ object BimSceneBuilder {
     @Synchronized
     fun millisOf(scene: BimScene): Long? = lastMillis.takeIf { last?.third === scene }
 
-    private fun compute(document: BimDocument, roofs: Boolean): BimScene {
+    /** Reparto de [millisOf] por partes; vacío si [scene] ya no es la última calculada. */
+    @Synchronized
+    fun partsOf(scene: BimScene): List<Pair<String, Long>> = if (last?.third === scene) lastParts else emptyList()
+
+    private fun compute(document: BimDocument, roofs: Boolean, clock: Clock): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
@@ -101,6 +125,7 @@ object BimSceneBuilder {
             beams += Band(footprint, bottom, top)
             meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
         }
+        clock.mark("vigas y preparación")
         for (level in document.levels()) {
             val upper = BimStoreys.shellsAbove(document, level)
             // Solo la planta superior con forjado propio sustituye a la cubierta.
@@ -109,12 +134,14 @@ object BimSceneBuilder {
                 BimSlabCommands.slabIn(document, next.id, it) != null
             }
             val masonry = BimRingBeams.eligible(document, level.id).map { it.id }.toSet()
+            clock.mark("contornos")
             for ((index, part) in BimFoundationGeometry.solids(document, level).withIndex()) {
                 val triangles = ArrayList<BimPoint3>()
                 solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, edges)
                 val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
                 meshes += BimMesh(BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString()), kind, triangles)
             }
+            clock.mark("cimientos")
             val geometry = BimLevelGeometry.of(document, level.id)
             val profiles = geometry.profiles
             val bands = HashMap<Pair<Double, Double>, MutableList<BimPlanRegion>>()
@@ -124,6 +151,7 @@ object BimSceneBuilder {
             val wallTops = ArrayList<Triple<String, List<BimPoint2>, Double>>()
             // Capas de los muros con sus encuentros: las mismas en 3D, en planta y en el plano.
             val layers = geometry.layers
+            clock.mark("uniones de muros")
             for (profile in profiles) {
                 val wall = document.wall(profile.wallId) ?: continue
                 val start = document.node(wall.startNodeId)?.position ?: continue
@@ -263,7 +291,9 @@ object BimSceneBuilder {
                 }
                 if (beam.isNotEmpty()) meshes += BimMesh(wall.id.value, BimMeshKind.RING_BEAM, beam)
             }
+            clock.mark("muros")
             val shells = geometry.shells
+            clock.mark("contornos")
             // Los muros suben hasta la cara inferior de su cubierta.
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
                 val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(shells, roof.location).orEmpty() }
@@ -285,6 +315,7 @@ object BimSceneBuilder {
                     if (raised.isNotEmpty()) meshes += BimMesh(wallId, BimMeshKind.WALL, raised)
                 }
             }
+            clock.mark("remates bajo cubierta")
             for (slab in document.slabs().filter { it.levelId == level.id }) {
                 // Sin muros que lo cierren se conserva en el modelo, pero no se dibuja.
                 val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shells, slab.location).orEmpty() }
@@ -299,6 +330,7 @@ object BimSceneBuilder {
                 )
                 meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
             }
+            clock.mark("forjados")
             for (element in document.elements().filter { it.levelId == level.id }) {
                 val triangles = ArrayList<BimPoint3>()
                 val kind = when (element) {
@@ -371,7 +403,9 @@ object BimSceneBuilder {
                     is BimSlabHole, is BimBeam -> continue
                 }
                 meshes += BimMesh(element.id.value, kind, triangles)
+                clock.mark(if (kind == BimMeshKind.STAIR) "escaleras" else "cubierta")
             }
+            clock.mark("otros")
             // Aristas del conjunto de muros de igual altura, sin líneas en las uniones.
             for ((band, regions) in bands) {
                 for (ring in BimPlanUnion.outlines(regions).flatten()) {
@@ -390,6 +424,7 @@ object BimSceneBuilder {
                     }
                 }
             }
+            clock.mark("aristas de muros")
         }
         for (span in allColumns) {
             val triangles = ArrayList<BimPoint3>()
@@ -404,6 +439,7 @@ object BimSceneBuilder {
             }
             meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
         }
+        clock.mark("pilares")
         // Caja envolvente en una sola pasada.
         var minX = 0.0
         var minY = 0.0
@@ -425,6 +461,7 @@ object BimSceneBuilder {
         }
         val minimum = BimPoint3(minX, minY, minZ)
         val maximum = BimPoint3(maxX, maxY, maxZ)
+        clock.mark("otros")
         return BimScene(meshes, edges, minimum, maximum, volumes)
     }
 
