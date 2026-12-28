@@ -18,3 +18,6 @@ tasks.test {
         rootProject.file("app/src/test/java/com/personal/laserplan/bim/presentation/BimEditorViewModelTest.kt")
     ).withPathSensitivity(PathSensitivity.RELATIVE)
 }
+
+// Los tiempos de las pruebas de rendimiento deben verse en el registro de GitHub Actions.
+tasks.withType<Test>().configureEach { testLogging.showStandardStreams = true }
