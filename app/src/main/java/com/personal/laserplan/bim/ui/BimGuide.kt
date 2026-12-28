@@ -1,0 +1,37 @@
+package com.personal.laserplan.bim.ui
+
+import com.personal.laserplan.bim.presentation.BimEditorTool
+import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.geometry.bim.BimOpeningType
+
+/** Siguiente paso de la herramienta activa, en una frase; `null` si no hace falta guía. */
+internal fun toolGuide(state: BimEditorUiState): String? = when (state.activeTool) {
+    BimEditorTool.SELECT, BimEditorTool.AREA -> null
+    BimEditorTool.WALL -> if (state.pendingWallStart == null) "1 · Apoya el dedo donde empieza el muro"
+    else "2 · Arrastra hasta el final y suelta"
+    BimEditorTool.OPENING -> "Apunta a un muro y suelta: " + when (state.openingType) {
+        BimOpeningType.DOOR -> "puerta"
+        BimOpeningType.WINDOW -> "ventana"
+        BimOpeningType.PASSAGE -> "paso"
+    }
+    BimEditorTool.COLUMN -> "Apunta y suelta para poner el pilar"
+    BimEditorTool.BEAM -> if (state.beamStart == null) "1 · Inicio de la viga" else "2 · Final de la viga"
+    BimEditorTool.SLAB, BimEditorTool.ROOF -> when {
+        !state.freeContour -> "Suelta dentro de los muros"
+        state.beamStart == null -> "1 · Primera esquina"
+        else -> "2 · Esquina opuesta"
+    }
+    BimEditorTool.ROOM -> when {
+        !state.dividingRooms -> "Suelta dentro de una zona cerrada"
+        state.separatorStart == null -> "1 · Cara de un muro donde empieza la división"
+        else -> "2 · Cara donde termina"
+    }
+    BimEditorTool.STAIR -> "Suelta dentro del recuadro de la escalera"
+    BimEditorTool.HOLE -> "Suelta donde va el hueco del forjado"
+    BimEditorTool.DIMENSION -> when {
+        state.cotaWholeWall && state.cotaReference != null -> "Suelta sobre el muro que quieres acotar"
+        state.cotaStart == null -> "1 · Primer punto de la cota"
+        else -> "2 · Siguiente punto (repite uno para terminar)"
+    }
+    BimEditorTool.TEXT -> if (state.textPoint == null) "Suelta donde va el texto" else "Escribe el texto abajo"
+}

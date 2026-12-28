@@ -1,5 +1,11 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimSlabHole
+import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.bim.presentation.turnSelectedElement
+import com.personal.laserplan.bim.presentation.deleteSelection
+import com.personal.laserplan.bim.presentation.openSelectionDetails
 import com.personal.laserplan.bim.presentation.chooseSlabType
 import com.personal.laserplan.bim.presentation.closeAxes
 import com.personal.laserplan.bim.presentation.deleteSelectedSeparator
@@ -534,6 +540,17 @@ fun BimEditorScreen(
             if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             else BimLevelSwitcher(state, viewModel, Modifier.align(Alignment.TopCenter))
+            if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp, start = 12.dp, end = 12.dp)
+                        .testTag("bim-tool-guide"),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = MaterialTheme.shapes.small
+                ) {
+                    Text(it, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            }
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
@@ -588,7 +605,15 @@ fun BimEditorScreen(
                         Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
-                    val touched = if (view3d && !details3d) {
+                    // Al primer toque, nombre y acciones; las propiedades se abren aparte.
+                    val selecting = view3d && !details3d || !view3d && state.activeTool == BimEditorTool.SELECT
+                    val unopened = selecting && when {
+                        view3d -> true
+                        state.selectedOpeningId != null -> state.selectedOpeningId.value != state.detailsId
+                        state.selectedElementId != null -> state.selectedElementId.value != state.detailsId
+                        else -> state.selectedWallId != null && !state.propertiesOpen
+                    }
+                    val touched = if (unopened) {
                         state.selectedOpeningId?.let(state.document::opening)?.let { opening ->
                             val kind = when (opening.type) {
                                 BimOpeningType.DOOR -> "Puerta"
@@ -609,13 +634,28 @@ fun BimEditorScreen(
                     if (touched != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
-                            TextButton(
-                                onClick = {
-                                    if (state.selectedFoundation != null) editingFoundation = true
-                                    else details3d = true
-                                }
-                            ) { Text("Propiedades") }
                             TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Button(
+                                onClick = {
+                                    when {
+                                        state.selectedFoundation != null -> editingFoundation = true
+                                        view3d -> details3d = true
+                                        else -> viewModel.openSelectionDetails()
+                                    }
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) { Text("Propiedades") }
+                            val turnable = state.selectedElementId?.let(state.document::element)?.let {
+                                it is BimStair || it is BimSlabHole || it is BimColumn && !it.circular
+                            } == true
+                            if (turnable) OutlinedButton(
+                                onClick = viewModel::turnSelectedElement, modifier = Modifier.weight(1f)
+                            ) { Text("Girar 90°") }
+                            if (state.selectedFoundation == null && state.selectedSlabId == null) OutlinedButton(
+                                onClick = viewModel::deleteSelection, modifier = Modifier.weight(1f)
+                            ) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
                         }
                         return@Column
                     }
