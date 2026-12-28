@@ -94,9 +94,9 @@ object BimPlanViewBuilder {
                 below += BimPlanPiece(null, BimMeshKind.WALL, it, key.toDouble())
             }
         }
-        val walls = BimSectionGeometry.section(masonrySegments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane) }
+        val walls = section(masonrySegments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane) }
         val layers = layerSegments.flatMap { (material, segments) ->
-            BimSectionGeometry.section(segments).map {
+            section(segments).map {
                 BimPlanPiece(null, BimMeshKind.WALL, it, plane, material)
             }
         }
@@ -209,6 +209,21 @@ object BimPlanViewBuilder {
             above += BimPlanPiece(mesh.elementId, mesh.kind, it, top)
         }
         return Part(below, cut, above, marks, segments, lowWalls)
+    }
+
+    /** Últimas secciones conjuntas: si los muros no cambian, no se vuelven a unir. */
+    private val sections =
+        object : LinkedHashMap<List<Pair<BimPoint2, BimPoint2>>, List<List<List<BimPoint2>>>>(16, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<List<Pair<BimPoint2, BimPoint2>>, List<List<List<BimPoint2>>>>?
+            ) = size > 24
+        }
+
+    private fun section(segments: List<Pair<BimPoint2, BimPoint2>>): List<List<List<BimPoint2>>> {
+        synchronized(sections) { sections[segments] }?.let { return it }
+        val result = BimSectionGeometry.section(segments)
+        synchronized(sections) { sections[segments] = result }
+        return result
     }
 
     private fun flat(point: BimPoint3) = BimPoint2(point.xMm, point.yMm)

@@ -2,6 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimLayerBand
 import com.personal.laserplan.geometry.jts.BimLayerGeometry
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 
 /**
  * Encuentros de los muros de una planta: contornos recortados y bandas de capas.
@@ -12,6 +13,11 @@ internal class BimLevelGeometry(
     val profiles: List<BimWallOutline>,
     val layers: List<BimLayerBand>
 ) {
+    /** Contornos exteriores del edificio en la planta; se calculan una sola vez. */
+    val shells: List<List<BimPoint2>> by lazy {
+        BimRoomGeometry.shells(profiles.map { BimPlanRegion(it.ring, emptyList(), listOf(it.wallId), 0.0) })
+    }
+
     companion object {
         private const val CAPACITY = 16
         private val cache = object : LinkedHashMap<List<Any?>, BimLevelGeometry>(CAPACITY, 0.75f, true) {

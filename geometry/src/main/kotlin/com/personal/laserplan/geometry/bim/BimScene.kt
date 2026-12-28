@@ -254,9 +254,7 @@ object BimSceneBuilder {
                 }
                 if (beam.isNotEmpty()) meshes += BimMesh(wall.id.value, BimMeshKind.RING_BEAM, beam)
             }
-            val shells = BimRoomGeometry.shells(
-                profiles.map { BimPlanRegion(it.ring, emptyList(), listOf(it.wallId), 0.0) }
-            )
+            val shells = geometry.shells
             // Los muros suben hasta la cara inferior de su cubierta.
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
                 val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(shells, roof.location).orEmpty() }
@@ -397,12 +395,27 @@ object BimSceneBuilder {
             }
             meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
         }
-        val points = meshes.flatMap { it.triangles }
-        val zero = BimPoint3(0.0, 0.0, 0.0)
-        val minimum = if (points.isEmpty()) zero else
-            BimPoint3(points.minOf { it.xMm }, points.minOf { it.yMm }, points.minOf { it.zMm })
-        val maximum = if (points.isEmpty()) zero else
-            BimPoint3(points.maxOf { it.xMm }, points.maxOf { it.yMm }, points.maxOf { it.zMm })
+        // Caja envolvente en una sola pasada.
+        var minX = 0.0
+        var minY = 0.0
+        var minZ = 0.0
+        var maxX = 0.0
+        var maxY = 0.0
+        var maxZ = 0.0
+        var first = true
+        meshes.forEach { mesh ->
+            mesh.triangles.forEach { p ->
+                if (first || p.xMm < minX) minX = p.xMm
+                if (first || p.yMm < minY) minY = p.yMm
+                if (first || p.zMm < minZ) minZ = p.zMm
+                if (first || p.xMm > maxX) maxX = p.xMm
+                if (first || p.yMm > maxY) maxY = p.yMm
+                if (first || p.zMm > maxZ) maxZ = p.zMm
+                first = false
+            }
+        }
+        val minimum = BimPoint3(minX, minY, minZ)
+        val maximum = BimPoint3(maxX, maxY, maxZ)
         return BimScene(meshes, edges, minimum, maximum, volumes)
     }
 
