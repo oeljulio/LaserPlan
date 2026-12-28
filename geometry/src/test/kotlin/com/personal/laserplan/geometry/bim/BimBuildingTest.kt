@@ -291,7 +291,7 @@ class BimBuildingTest {
         var document = BimDocument.empty()
         val level = document.levels().single().id
         val creation = BimWallEditorCommands.create(
-            document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), 200.0, 2600.0
+            document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), thicknessMm = 200.0, heightMm = 2600.0
         )
         document = BimCommandProcessor.execute(document, creation.command).document
         val wall = BimRingBeams.eligible(document, level).single()
