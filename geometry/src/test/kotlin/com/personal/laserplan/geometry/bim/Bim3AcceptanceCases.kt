@@ -15,7 +15,7 @@ import com.personal.laserplan.geometry.bim.derivation.groundPlan
 import com.personal.laserplan.geometry.bim.derivation.height
 import com.personal.laserplan.geometry.bim.derivation.renameGround
 import com.personal.laserplan.geometry.bim.derivation.requireBands
-import com.personal.laserplan.geometry.bim.derivation.solidsQuery
+import com.personal.laserplan.geometry.bim.derivation.bandsQuery
 import com.personal.laserplan.geometry.bim.derivation.thickness
 import com.personal.laserplan.geometry.bim.derivation.upperPlan
 import com.personal.laserplan.geometry.bim.derivation.BimDerivationFixtures as F
@@ -24,8 +24,6 @@ import com.personal.laserplan.geometry.jts.Bim3PlanarOverlayOperations
 import com.personal.laserplan.geometry.jts.BimJtsRegion
 import com.personal.laserplan.geometry.jts.BimJtsWallProfile
 import com.personal.laserplan.geometry.jts.BimPlanarOverlayAdapter
-import java.math.BigInteger
-import kotlin.math.hypot
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
@@ -61,18 +59,13 @@ internal object Bim3AcceptanceCases {
         val elevationMm: Double = 0.0,
         val quality: Bim3DerivationQuality? = Bim3DerivationQuality.VALID,
         val volumeMm3: Long? = null,
-        val bodies: Int? = null,
         val bands: List<Pair<Double, Double>>? = null,
-        /** Lista exacta de diagnósticos del sólido. */
-        val solidCodes: List<String>? = null,
         /** Lista exacta de diagnósticos de la partición. */
         val planarCodes: List<String>? = null,
         /** Diagnósticos de partición que deben figurar, entre otros posibles. */
         val planarIncludes: List<String> = emptyList(),
         /** Área por conjunto exacto de contribuyentes, en la única banda. */
-        val areas: Map<String, Double>? = null,
-        /** Suma de longitudes de las caras verticales: perímetro de la unión. */
-        val lateralPerimeterMm: Double? = null
+        val areas: Map<String, Double>? = null
     )
 
     private fun document(spec: Solid): BimDocument {
@@ -86,20 +79,14 @@ internal object Bim3AcceptanceCases {
     private fun check(spec: Solid) {
         val document = document(spec)
         val planar = Bim3WallKernel.derive(document)
-        val result = Bim3WallSolidKernel.derive(planar)
-        val report = result.report()
+        val report = planar.report()
 
         assertTrue(!planar.isValidForQuantities, "Las cantidades BIM están deshabilitadas.")
-        spec.quality?.let { assertEquals(it, result.quality, report) }
-        if (spec.quality == Bim3DerivationQuality.VALID) {
-            assertTrue(result.bodies.isNotEmpty() && result.bodies.all { it.isClosedManifold }, report)
-        }
-        spec.volumeMm3?.let { assertEquals(six(it), result.sixVolume(), report) }
-        spec.bodies?.let { assertEquals(it, result.bodies.size, report) }
+        spec.quality?.let { assertEquals(it, planar.quality, report) }
+        spec.volumeMm3?.let { assertVolume(it.toDouble(), planar.volumeMm3(), report) }
         spec.bands?.let { expected ->
             assertEquals(expected, planar.bands.map { it.interval.bottomMm to it.interval.topMm })
         }
-        spec.solidCodes?.let { assertEquals(it, result.diagnostics.map { d -> d.code }, report) }
         spec.planarCodes?.let { assertEquals(it, planar.diagnostics.map { d -> d.code }) }
         for (code in spec.planarIncludes) {
             assertTrue(planar.diagnostics.any { it.code == code }, "$code en ${planar.diagnostics}")
@@ -110,20 +97,9 @@ internal object Bim3AcceptanceCases {
                 .mapValues { (_, cells) -> cells.sumOf { it.areaMm2 } }
             assertEquals(expected, actual)
         }
-        spec.lateralPerimeterMm?.let { expected ->
-            val lateral = result.bodies.flatMap { it.faces }.filter {
-                it.kind == Bim3SolidFaceKind.VERTICAL_OUTER || it.kind == Bim3SolidFaceKind.VERTICAL_INNER
-            }.sumOf {
-                hypot(it.outerLoop[1].xMm - it.outerLoop[0].xMm, it.outerLoop[1].yMm - it.outerLoop[0].yMm)
-            }
-            assertEquals(expected, lateral)
-        }
         // La derivación no muta el documento.
         assertEquals(document.walls(), document(spec).walls())
     }
-
-    private fun six(volume: Long) =
-        Bim3ExactGeometry.Rational.of(BigInteger.valueOf(volume) * BigInteger.valueOf(6))
 
     private fun rejected(code: String, block: () -> Unit) {
         val failure = assertFailsWith<BimModelException> { block() }
@@ -147,9 +123,11 @@ internal object Bim3AcceptanceCases {
         emptyMap(), emptyMap(), emptyMap()
     )
 
-    private fun BimDocument.vertices() = solids().bodies.flatMap { body ->
-        body.faces.flatMap { face -> (listOf(face.outerLoop) + face.innerLoops).flatten() }
-    }.map { it.exactXY to it.zMm }.toSet()
+    /** Vértices de todas las celdas, con su intervalo vertical. */
+    private fun BimDocument.vertices() = derived().bands.flatMap { band ->
+        band.cells.flatMap { cell -> cell.outerRing + cell.innerRings.flatten() }
+            .map { Triple(it, band.interval.bottomMm, band.interval.topMm) }
+    }.toSet()
 
     private fun window(
         id: String, offset: Double, width: Double, sill: BimSillHeight, height: Double,
@@ -173,11 +151,11 @@ internal object Bim3AcceptanceCases {
     private val crossWalls = halves + TestWall(2_000.0, 0.0, 2_000.0, 1_500.0, id = "c") +
         TestWall(2_000.0, 0.0, 2_000.0, -1_500.0, id = "d")
     private val tSpec = Solid(
-        tWalls, volumeMm3 = 695_000L * 2_800, bodies = 1, lateralPerimeterMm = 14_100.0,
+        tWalls, volumeMm3 = 695_000L * 2_800
         areas = mapOf("a" to 200_000.0, "b" to 200_000.0, "c" to 295_000.0)
     )
     private val crossSpec = Solid(
-        crossWalls, volumeMm3 = 690_000L * 2_800, bodies = 1, lateralPerimeterMm = 14_000.0,
+        crossWalls, volumeMm3 = 690_000L * 2_800
         areas = mapOf(
             "a" to 200_000.0, "b" to 200_000.0, "c" to 145_000.0, "d" to 145_000.0
         )
@@ -197,7 +175,7 @@ internal object Bim3AcceptanceCases {
             TestWall(50.0, 50.0, 100.0, 50.0, height = 10.0, base = 10.0),
             TestWall(100.0, 50.0, 150.0, 50.0, height = 10.0, base = 10.0)
         ),
-        volumeMm3 = 200_000, bodies = 1
+        volumeMm3 = 200_000
     )
     private val narrowSpec = Solid(
         listOf(
@@ -236,13 +214,9 @@ internal object Bim3AcceptanceCases {
             Triple("diagonal-largo", TestWall(0.0, 0.0, -600_000.0, 800_000.0, thickness = 200.0), 1_000_000L)
         )) {
             solid(
-                "W-001/$name", "W-001", "SOL-001", oracle = "longitud 3-4-5 entera × espesor × altura",
-                spec = Solid(listOf(wall), volumeMm3 = length * 200 * 2_800, bodies = 1)
+                "W-001/$name", "W-001", oracle = "longitud 3-4-5 entera × espesor × altura",
+                spec = Solid(listOf(wall), volumeMm3 = length * 200 * 2_800)
             )
-        }
-        case("W-001/seis-caras", "W-001", "SOL-001", oracle = "un prisma rectangular tiene seis caras") {
-            val faces = testDocument(single).solids().bodies.single().faces
-            assertEquals(6, faces.size)
         }
         case("W-002/inversion", "W-002", oracle = "offset invertido = L - offset - ancho; mismos vértices") {
             val walls = listOf(
@@ -254,15 +228,15 @@ internal object Bim3AcceptanceCases {
             val original = testDocument(walls, listOf(TestOpening(0, 500.0, 900.0, 900.0, 1_000.0)))
             val inverted = testDocument(reversed, listOf(TestOpening(0, 2_600.0, 900.0, 900.0, 1_000.0)))
 
-            assertEquals(Bim3DerivationQuality.VALID, original.solids().quality)
-            assertEquals(Bim3DerivationQuality.VALID, inverted.solids().quality)
+            assertEquals(Bim3DerivationQuality.VALID, original.derived().quality)
+            assertEquals(Bim3DerivationQuality.VALID, inverted.derived().quality)
             assertEquals(original.vertices(), inverted.vertices())
-            assertEquals(original.solids().sixVolume(), inverted.solids().sixVolume())
+            assertVolume(original.derived().volumeMm3(), inverted.derived().volumeMm3())
         }
         solid(
             "W-003/ele", "W-003", oracle = "inglete: 400000 + 300000 sin solape",
             spec = Solid(
-                lWalls, volumeMm3 = 700_000L * 2_800, bodies = 1,
+                lWalls, volumeMm3 = 700_000L * 2_800,
                 areas = mapOf("a" to 400_000.0, "b" to 300_000.0)
             )
         )
@@ -281,11 +255,14 @@ internal object Bim3AcceptanceCases {
                 assertEquals(1, planar.connectedComponents.size)
             }
         }
-        case("W-006/permutacion", "W-006", "W-014", "SOL-007", oracle = "metamórfico: orden de inserción") {
+        case("W-006/permutacion", "W-006", "W-014", oracle = "metamórfico: orden de inserción") {
             val document = testDocument(oblique, obliqueOpenings)
-            val first = document.solids()
+            val first = document.derived()
+            val second = document.reinserted().derived()
             assertEquals(Bim3DerivationQuality.VALID, first.quality, first.report())
-            assertEquals(first, document.reinserted().solids())
+            fun cells(result: Bim3WallKernelResult) =
+                result.bands.flatMap { band -> band.cells.map { Triple(band.interval, it.outerRing, it.areaMm2) } }
+            assertEquals(cells(first), cells(second))
         }
         case("W-007/nodos-distintos", "W-007", oracle = "coincidir en coordenadas no conecta") {
             val source = BimDocument.empty()
@@ -315,7 +292,7 @@ internal object Bim3AcceptanceCases {
                     TestWall(0.0, 0.0, 1_000.0, 0.0, height = 1_000.0, base = -500.0),
                     TestWall(0.0, 0.0, -1_000.0, 0.0, height = 1_000.0, base = 250.0)
                 ),
-                volumeMm3 = 200_000_000, bodies = 1,
+                volumeMm3 = 200_000_000,
                 bands = listOf(-500.0 to 250.0, 250.0 to 500.0, 500.0 to 1_250.0)
             )
         )
@@ -323,14 +300,14 @@ internal object Bim3AcceptanceCases {
             "W-010/alturas", "W-010", oracle = "400000×2800 + 300000×1500 - 2500×1500",
             spec = Solid(
                 listOf(lWalls[0], lWalls[1].copy(height = 1_500.0)),
-                volumeMm3 = 1_566_250_000, bodies = 1, bands = listOf(0.0 to 1_500.0, 1_500.0 to 2_800.0)
+                volumeMm3 = 1_566_250_000, bands = listOf(0.0 to 1_500.0, 1_500.0 to 2_800.0)
             )
         )
         solid(
             "W-011/contacto-lateral", "W-011", oracle = "cara con cara: dos cuerpos, sin soldar",
             spec = Solid(
                 single + TestWall(2_000.0, 50.0, 2_000.0, 1_050.0),
-                volumeMm3 = 1_400_000_000, bodies = 2, solidCodes = listOf("SOLID_BODY_FACE_CONTACT")
+                volumeMm3 = 1_400_000_000
             )
         )
         solid(
@@ -360,7 +337,7 @@ internal object Bim3AcceptanceCases {
             "W-013/separacion-una-decima", "W-013", oracle = "0,1 mm de separación: no se fusiona",
             spec = Solid(
                 listOf(TestWall(0.0, 0.0, 1_000.0, 0.0), TestWall(1_000.1, 0.0, 2_000.1, 0.0)),
-                volumeMm3 = 560_000_000, bodies = 2, solidCodes = emptyList()
+                volumeMm3 = 560_000_000
             )
         )
         solid(
@@ -382,7 +359,6 @@ internal object Bim3AcceptanceCases {
                 listOf(TestWall(0.0, 0.0, 1_000.0, 0.0), TestWall(0.0, 50.0, 1_000.0, 50.0))
             )
             val planar = Bim3WallKernel.derive(document)
-            val solids = Bim3WallSolidKernel.derive(planar)
 
             assertEquals(listOf("DISCONNECTED_GROUP_OVERLAP"), planar.diagnostics.map { it.code })
             assertEquals(2, planar.connectedComponents.size)
@@ -390,8 +366,6 @@ internal object Bim3AcceptanceCases {
                 listOf(Bim3DerivationQuality.INVALID, Bim3DerivationQuality.INVALID),
                 planar.groupQualities.map { it.quality }
             )
-            assertEquals(Bim3DerivationQuality.INVALID, solids.quality)
-            assertTrue(solids.bodies.none { it.isClosedManifold || it.doubleMesh() != null })
             assertTrue(!planar.isValidForQuantities)
         }
     }
@@ -428,17 +402,17 @@ internal object Bim3AcceptanceCases {
                     TestWall(0.0, 0.0, -1_000.0, 0.0, height = 1_400.0),
                     TestWall(0.0, 0.0, 0.0, 1_000.0, height = 1_400.0, base = 1_400.0)
                 ),
-                volumeMm3 = 280_000_000, bodies = 1, bands = listOf(0.0 to 1_400.0, 1_400.0 to 2_800.0)
+                volumeMm3 = 280_000_000, bands = listOf(0.0 to 1_400.0, 1_400.0 to 2_800.0)
             )
         )
         solid(
-            "Z-004/solo-arista", "Z-004", "SOL-004", oracle = "contacto de arista: dos cuerpos",
+            "Z-004/solo-arista", "Z-004", oracle = "contacto de arista: dos cuerpos",
             spec = Solid(
                 listOf(
                     TestWall(0.0, 50.0, 100.0, 50.0, height = 10.0),
                     TestWall(100.0, 50.0, 200.0, 50.0, height = 10.0, base = 10.0)
                 ),
-                volumeMm3 = 200_000, bodies = 2, solidCodes = listOf("SOLID_BODY_EDGE_CONTACT")
+                volumeMm3 = 200_000
             )
         )
         solid(
@@ -448,7 +422,7 @@ internal object Bim3AcceptanceCases {
                     TestWall(0.0, 0.0, 4_000.0, 0.0, height = 1_000.0),
                     TestWall(2_000.0, -2_000.0, 2_000.0, 2_000.0, height = 1_000.0, base = 1_500.0)
                 ),
-                volumeMm3 = 800_000_000, bodies = 2, solidCodes = emptyList(), planarCodes = emptyList()
+                volumeMm3 = 800_000_000, planarCodes = emptyList()
             )
         )
         solid("Z-006/banda-estrecha", "Z-006", "Z-009", oracle = "banda de 0,1 mm conservada", spec = narrowSpec)
@@ -466,7 +440,7 @@ internal object Bim3AcceptanceCases {
                 )
             )
         )
-        solid("Z-008/interfaz-interna", "Z-008", "SOL-003", oracle = "4 prismas de 50000 mm³", spec = interfaceSpec)
+        solid("Z-008/interfaz-interna", "Z-008", oracle = "4 prismas de 50000 mm³", spec = interfaceSpec)
         solid(
             "Z-010/cotas-iguales", "Z-010", oracle = "0.1 + 0.2 + 2800 = 0.1 + 2800.2 en decimal",
             spec = Solid(
@@ -488,11 +462,9 @@ internal object Bim3AcceptanceCases {
                 )
             )
             val planar = Bim3WallKernel.derive(document)
-            val solids = Bim3WallSolidKernel.derive(planar)
 
             assertTrue("Z_BOUNDARY_NOT_REPRESENTABLE" in planar.diagnostics.map { it.code })
-            assertEquals(Bim3DerivationQuality.INVALID, solids.quality, solids.report())
-            assertTrue(solids.bodies.none { it.isClosedManifold || it.doubleMesh() != null })
+            assertEquals(Bim3DerivationQuality.INVALID, planar.quality, planar.report())
         }
     }
 
@@ -506,15 +478,15 @@ internal object Bim3AcceptanceCases {
                     ).map { BimCommand.PutOpening(it) }
                 )
             )
-            val result = document.solids()
+            val result = document.derived()
             assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
-            assertEquals(six(670_000_000), result.sixVolume())
+            assertVolume((670_000_000).toDouble(), result.volumeMm3())
         }
         case("O-002/paso", "O-002", oracle = "(4000×2800 - 900×2100)×100") {
             val passage = window("p", 1_000.0, 900.0, BimSillHeight.Defined(0.0), 2_100.0, BimOpeningType.PASSAGE)
-            val result = hostDocument().with(BimCommand.PutOpening(passage)).solids()
+            val result = hostDocument().with(BimCommand.PutOpening(passage)).derived()
             assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
-            assertEquals(six(931_000_000), result.sixVolume())
+            assertVolume((931_000_000).toDouble(), result.volumeMm3())
         }
         solid(
             "O-003/base-negativa", "O-003", oracle = "zBase = 3000 - 200",
@@ -551,9 +523,9 @@ internal object Bim3AcceptanceCases {
                 ),
                 Bim3WallKernel.derive(document).bands.map { it.interval.bottomMm to it.interval.topMm }
             )
-            val result = document.solids()
+            val result = document.derived()
             assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
-            assertEquals(six(2L * 1_030_000_000), result.sixVolume())
+            assertVolume((2L * 1_030_000_000).toDouble(), result.volumeMm3())
         }
         case("O-004/unset", "O-004", "T-010", oracle = "sin corte: 4000×100 = 400000 mm², con símbolo") {
             val legacy = window("legacy", 900.0, 600.0, BimSillHeight.Unset, 1_000.0)
@@ -580,7 +552,7 @@ internal object Bim3AcceptanceCases {
                 // En Double 1024.4 + 48.9 > 1073.3; en decimal termina justo en el extremo.
                 at(1_073.3, 1_024.4, 48.9)
             )) {
-                assertEquals(Bim3DerivationQuality.VALID, document.solids().quality)
+                assertEquals(Bim3DerivationQuality.VALID, document.derived().quality)
             }
             rejected("OPENING_OUTSIDE_HOST") { at(4_000.0, 3_100.0001, 900.0) }
             rejected("OPENING_OFFSET_INVALID") { at(4_000.0, -0.0001, 900.0) }
@@ -589,8 +561,8 @@ internal object Bim3AcceptanceCases {
             fun at(sill: Double, height: Double) = testDocument(
                 single, listOf(TestOpening(0, 1_000.0, 900.0, sill, height))
             )
-            assertEquals(Bim3DerivationQuality.VALID, at(0.0, 1_000.0).solids().quality)
-            assertEquals(Bim3DerivationQuality.VALID, at(800.0, 2_000.0).solids().quality)
+            assertEquals(Bim3DerivationQuality.VALID, at(0.0, 1_000.0).derived().quality)
+            assertEquals(Bim3DerivationQuality.VALID, at(800.0, 2_000.0).derived().quality)
             rejected("OPENING_TOP_OUTSIDE_HOST") { at(800.0, 2_000.0001) }
             rejected("OPENING_SILL_INVALID") { at(-0.0001, 1_000.0) }
             // En Double 1.1 + 1.2 > 2.3; en decimal encaja exactamente.
@@ -598,7 +570,7 @@ internal object Bim3AcceptanceCases {
                 listOf(TestWall(0.0, 0.0, 5_000.0, 0.0, height = 2.3)),
                 listOf(TestOpening(0, 500.0, 500.0, 1.1, 1.2))
             )
-            assertEquals(Bim3DerivationQuality.VALID, exact.solids().quality)
+            assertEquals(Bim3DerivationQuality.VALID, exact.derived().quality)
         }
         case("O-006/decimal-de-origen", "O-006", oracle = "solo el decimal de origen distingue el exceso") {
             val source = testDocument(listOf(TestWall(0.0, 0.0, 4_000.0, 0.0, height = 2_300.0, id = "host")))
@@ -694,7 +666,7 @@ internal object Bim3AcceptanceCases {
             }
             val changed = document.with(BimCommand.PutWall(wall.copy(baseOffsetMm = 100.0, thicknessMm = 250.0)))
             assertEquals(document.openings(), changed.openings())
-            assertEquals(Bim3DerivationQuality.VALID, changed.solids().quality)
+            assertEquals(Bim3DerivationQuality.VALID, changed.derived().quality)
         }
         solid(
             "O-012/oclusion-parcial", "O-012", "SRC-009", oracle = "solo se resta el anfitrión",
@@ -802,26 +774,25 @@ internal object Bim3AcceptanceCases {
                 val planar = Bim3WallKernel.derive(document, overlay)
                 assertTrue(planar.diagnostics.any { it.code == code }, "$code en ${planar.diagnostics}")
                 assertEquals(Bim3DerivationQuality.INVALID, planar.quality)
-                assertEquals(Bim3DerivationQuality.INVALID, Bim3WallSolidKernel.derive(planar).quality)
             }
         }
         case("T-005/undo-redo", "T-005", oracle = "revisiones nuevas; la geometría se recalcula") {
             val history = BimCommandHistory(testDocument(single))
-            val original = history.document.solids()
+            val original = history.document.derived()
             history.execute(BimCommand.PutWall(history.document.walls().single().copy(heightMm = 2_000.0)))
-            val edited = history.document.solids()
+            val edited = history.document.derived()
             history.undo()
-            val undone = history.document.solids()
+            val undone = history.document.derived()
             history.redo()
-            val redone = history.document.solids()
+            val redone = history.document.derived()
 
             val revisions = listOf(original, edited, undone, redone).map { it.sourceRevision }
             assertEquals(revisions.distinct().sorted(), revisions)
-            assertEquals(six(1_120_000_000), undone.sixVolume())
-            assertEquals(six(800_000_000), redone.sixVolume())
+            assertVolume((1_120_000_000).toDouble(), undone.volumeMm3())
+            assertVolume((800_000_000).toDouble(), redone.volumeMm3())
             assertEquals(history.document.revision, redone.sourceRevision)
         }
-        case("T-009/fallback", "T-009", oracle = "prismas sueltos DEGRADED, sin cuerpos") {
+        case("T-009/fallback", "T-009", oracle = "prismas sueltos DEGRADED, sin celdas") {
             val failingUnion = object : Bim3PlanarOverlayOperations by BimPlanarOverlayAdapter {
                 override fun partition(profiles: List<BimJtsWallProfile>): List<BimJtsRegion> {
                     if (profiles.size > 1) throw Bim3OverlayFailure("union")
@@ -832,13 +803,10 @@ internal object Bim3AcceptanceCases {
                 listOf(TestWall(0.0, 0.0, 1_000.0, 0.0, id = "a"), TestWall(1_000.0, 0.0, 1_000.0, 900.0, id = "b"))
             )
             val planar = Bim3WallKernel.derive(document, failingUnion)
-            val solids = Bim3WallSolidKernel.derive(planar)
 
             assertEquals(Bim3DerivationQuality.DEGRADED, planar.quality)
             assertEquals(listOf("a", "b"), planar.diagnosticPrisms.map { it.wallId.value })
             assertTrue(planar.bands.all { it.cells.isEmpty() } && planar.connectedComponents.isEmpty())
-            assertEquals(Bim3DerivationQuality.DEGRADED, solids.quality)
-            assertTrue(solids.bodies.isEmpty())
             assertTrue(!planar.isValidForQuantities)
         }
         case("T-012/sin-fallback", "T-012", oracle = "tampoco deriva el perfil: INVALID sin fallback") {
@@ -847,12 +815,9 @@ internal object Bim3AcceptanceCases {
                     throw Bim3OverlayFailure("profile")
             }
             val planar = Bim3WallKernel.derive(testDocument(single), failing)
-            val solids = Bim3WallSolidKernel.derive(planar)
 
             assertEquals(Bim3DerivationQuality.INVALID, planar.quality)
             assertTrue(planar.diagnosticPrisms.isEmpty() && planar.bands.all { it.cells.isEmpty() })
-            assertEquals(Bim3DerivationQuality.INVALID, solids.quality)
-            assertTrue(solids.bodies.isEmpty())
         }
     }
 
@@ -953,37 +918,37 @@ internal object Bim3AcceptanceCases {
             val probe = ProbeEvaluator()
             val coordinator = BimDerivationCoordinator(F.document(), probe)
             coordinator.execute(height(2_900.0))
-            assertTrue(coordinator.state.derivation(solidsQuery) is BimDerivationState.NotRequested)
+            assertTrue(coordinator.state.derivation(bandsQuery) is BimDerivationState.NotRequested)
             assertEquals(
                 BimDerivationUsability.Unavailable(BimDerivationUnavailability.Lifecycle.NOT_REQUESTED),
-                coordinator.state.usability(solidsQuery)
+                coordinator.state.usability(bandsQuery)
             )
             assertEquals(0, probe.calls.get())
             assertEquals(
                 BimDerivationUsability.Unavailable(BimDerivationUnavailability.Lifecycle.NOT_REQUESTED),
-                coordinator.state.groupUsability(solidsQuery, F.w1.id)
+                coordinator.state.groupUsability(bandsQuery, F.w1.id)
             )
             // Exigir una precondición no solicita las derivaciones de otras finalidades.
             coordinator.execute(height(2_700.0), requireBands())
             assertTrue(coordinator.state.derivation(bandsView) is BimDerivationState.NotRequested)
-            assertTrue(coordinator.state.derivation(solidsQuery) is BimDerivationState.NotRequested)
+            assertTrue(coordinator.state.derivation(bandsQuery) is BimDerivationState.NotRequested)
         }
         case("T-008/ciclo-y-calidad", "T-008", oracle = "STALE/FAILED son ciclo de vida, no calidad; no consumibles") {
             val probe = ProbeEvaluator(failingUnion)
             val coordinator = BimDerivationCoordinator(F.document(), probe)
             fun reason() =
-                (coordinator.state.usability(solidsQuery) as BimDerivationUsability.Unavailable).reason
+                (coordinator.state.usability(bandsQuery) as BimDerivationUsability.Unavailable).reason
             probe.before = { error("fallo") }
-            coordinator.derive(solidsQuery)
+            coordinator.derive(bandsQuery)
             assertEquals(BimDerivationUnavailability.Lifecycle.FAILED, reason())
             probe.before = {}
-            coordinator.derive(solidsQuery)
+            coordinator.derive(bandsQuery)
             assertEquals(BimDerivationUnavailability.Quality.DEGRADED, reason())
             coordinator.execute(height(2_900.0))
             assertEquals(BimDerivationUnavailability.Lifecycle.STALE, reason())
             assertEquals(
                 BimDerivationUsability.Unavailable(BimDerivationUnavailability.Lifecycle.STALE),
-                coordinator.state.groupUsability(solidsQuery, F.w3.id)
+                coordinator.state.groupUsability(bandsQuery, F.w3.id)
             )
 
             // Medición: la finalidad QUANTITIES no consume ni un resultado VALID.
@@ -999,85 +964,9 @@ internal object Bim3AcceptanceCases {
         }
     }
 
-    /** Deriva un prisma aislado alterando sus caras antes de construir la topología. */
-    private fun defective(code: String, fault: (List<Bim3SolidFace>) -> List<Bim3SolidFace>) {
-        val planar = Bim3WallKernel.derive(testDocument(single))
-        val result = Bim3WallSolidKernel.derive(planar, fault)
-
-        assertEquals(Bim3DerivationQuality.INVALID, result.quality, result.report())
-        assertEquals(listOf(code), result.diagnostics.map { it.code }, result.report())
-        assertTrue(result.bodies.none { it.isClosedManifold || it.doubleMesh() != null })
-    }
-
-    private fun solidsValidity() {
-        solid(
-            "SOL-002/anillo", "SOL-002", oracle = "esquinas en inglete: 4×400000×2800",
-            spec = Solid(
-                listOf(
-                    TestWall(0.0, 0.0, 4_000.0, 0.0), TestWall(4_000.0, 0.0, 4_000.0, 4_000.0),
-                    TestWall(4_000.0, 4_000.0, 0.0, 4_000.0), TestWall(0.0, 4_000.0, 0.0, 0.0)
-                ),
-                volumeMm3 = 4_480_000_000, bodies = 1
-            )
-        )
-        case("SOL-002/caras-interiores", "SOL-002", oracle = "el vacío conserva sus caras") {
-            val ring = listOf(
-                TestWall(0.0, 0.0, 4_000.0, 0.0), TestWall(4_000.0, 0.0, 4_000.0, 4_000.0),
-                TestWall(4_000.0, 4_000.0, 0.0, 4_000.0), TestWall(0.0, 4_000.0, 0.0, 0.0)
-            )
-            val faces = testDocument(ring).solids().bodies.single().faces
-            assertTrue(faces.any { it.kind == Bim3SolidFaceKind.VERTICAL_INNER })
-        }
-        solid(
-            "SOL-004/un-punto", "SOL-004", oracle = "contacto puntual: dos cuerpos",
-            spec = Solid(
-                listOf(
-                    TestWall(0.0, 50.0, 100.0, 50.0, height = 10.0),
-                    TestWall(100.0, 150.0, 200.0, 150.0, height = 10.0, base = 10.0)
-                ),
-                volumeMm3 = 200_000, bodies = 2, solidCodes = listOf("SOLID_BODY_EDGE_CONTACT")
-            )
-        )
-        case("SOL-005/union-en-te", "SOL-005", oracle = "vértice en un solo parche: arista sin pareja") {
-            defective("SOLID_BOUNDARY_NOT_MANIFOLD") { faces ->
-                faces.map { face ->
-                    if (face.kind != Bim3SolidFaceKind.TOP_CAP) return@map face
-                    val a = face.outerLoop[0]
-                    val b = face.outerLoop[1]
-                    val middle = Bim3Point3((a.xMm + b.xMm) / 2, (a.yMm + b.yMm) / 2, a.zMm)
-                    val segment = face.outerSegmentFeatureKeys[0]
-                    fun <T> List<T>.inserted(value: T) = take(1) + value + drop(1)
-                    face.copy(
-                        outerLoop = face.outerLoop.inserted(middle),
-                        outerSegmentFeatureKeys = face.outerSegmentFeatureKeys.inserted(segment),
-                        outerVertexFeatureKeys = face.outerVertexFeatureKeys.inserted(
-                            (segment + "fault:midpoint").distinct().sorted()
-                        )
-                    )
-                }
-            }
-        }
-        case("SOL-006/cara-duplicada", "SOL-006", oracle = "identidad de cara repetida") {
-            defective("SOLID_TOPOLOGY_IDENTITY_INCONSISTENT") { it + it.first() }
-        }
-        case("SOL-006/cara-invertida", "SOL-006", oracle = "dos usos en el mismo sentido") {
-            defective("SOLID_BOUNDARY_NOT_MANIFOLD") { faces ->
-                val face = faces.first()
-                val count = face.outerLoop.size
-                listOf(
-                    face.copy(
-                        outerLoop = face.outerLoop.reversed(),
-                        // La arista i del bucle invertido es la original n-2-i.
-                        outerSegmentFeatureKeys = List(count) {
-                            face.outerSegmentFeatureKeys[(2 * count - 2 - it) % count]
-                        },
-                        outerVertexFeatureKeys = face.outerVertexFeatureKeys.reversed()
-                    )
-                ) + faces.drop(1)
-            }
-        }
+    private fun metamorphisms() {
         case("MET-009/escala-y-elevacion", oracle = "volumen × factor³, invariante a la elevación") {
-            fun volume(factor: Int, elevation: Double): Bim3ExactGeometry.Rational {
+            fun volume(factor: Int, elevation: Double): Double {
                 val result = document(
                     Solid(
                         listOf(
@@ -1087,16 +976,16 @@ internal object Bim3AcceptanceCases {
                         listOf(TestOpening(0, 500.0 * factor, 600.0 * factor, 300.0 * factor, 800.0 * factor)),
                         elevationMm = elevation
                     )
-                ).solids()
+                ).derived()
                 assertEquals(Bim3DerivationQuality.VALID, result.quality, result.report())
-                return result.sixVolume()
+                return result.volumeMm3()
             }
             // Inglete de 2000x100 y 1500x200 (sin solape), menos el hueco 600x800x100.
             val base = (200_000L + 300_000) * 1_400 - 600L * 800 * 100
 
-            assertEquals(six(base), volume(1, 0.0))
-            assertEquals(six(base), volume(1, -12_345.5))
-            assertEquals(six(base * 27), volume(3, 7_000.0))
+            assertVolume(base.toDouble(), volume(1, 0.0))
+            assertVolume(base.toDouble(), volume(1, -12_345.5))
+            assertVolume(base * 27.0, volume(3, 7_000.0))
         }
     }
 
@@ -1107,7 +996,7 @@ internal object Bim3AcceptanceCases {
         bands()
         openings()
         transactions()
-        solidsValidity()
+        metamorphisms()
         derivationPublication()
         cases.toList() + Bim3TopologyCommandCases.cases
     }

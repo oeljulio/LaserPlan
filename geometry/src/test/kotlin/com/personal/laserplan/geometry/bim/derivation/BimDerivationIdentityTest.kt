@@ -82,11 +82,8 @@ class BimDerivationIdentityTest {
         assertEquals(document.revision, base.sourceRevision)
         assertEquals(document.id, base.key.documentId)
         assertNotEquals(base, id(document, purpose = BimDerivationPurpose.SPATIAL_QUERY))
-        assertNotEquals(base, id(document, kind = BimDerivationKind.WALL_SOLIDS))
-        assertEquals(
-            listOf("wall-kernel", "wall-solid"),
-            id(document, kind = BimDerivationKind.WALL_SOLIDS).algorithmVersions.map { it.component }
-        )
+        assertNotEquals(base, id(document, kind = BimDerivationKind.PLAN_PROJECTION, scope = BimDerivationScope.Level(F.ground)))
+        assertEquals(listOf("wall-kernel"), base.algorithmVersions.map { it.component })
         assertFalseSameInputs(base, base.copy(algorithmVersions = listOf(BimComponentVersion("wall-kernel", 4))))
         assertFalseSameInputs(
             plan(document),

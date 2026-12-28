@@ -1,5 +1,16 @@
 # LaserPlan — Estado del proyecto
 
+## Limpieza de código y planta sin duplicados (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La planta de trabajo ya no tiene respaldo calculado aparte: capas, cimentación,
+  huecos y puertas salen de la escena 3D. Las capas de muro son piezas reales en
+  el 3D. El PDF conserva su método propio.
+- Eliminado el kernel de sólidos BIM-3 (sólidos, topología, contactos,
+  autointersecciones y derivación `wall-solids`), que la app no consumía, con sus
+  pruebas. Las filas SOL-001…007 de la matriz pasan a NO APLICA y el corpus
+  restante comprueba volúmenes con la partición del kernel de muros.
+- Eliminadas tres excepciones de persistencia y dos miembros sin ningún uso.
+
 ## Planta de trabajo desde el 3D (2026-12-28, rama bim/replanteo, pendiente de aceptación)
 
 - La planta corta y proyecta la escena 3D (`BimPlanViewBuilder`): sección de muros sin rayas en los encuentros, proyección bajo el corte y rayas por encima. El símbolo de puerta o ventana solo se muestra al seleccionarla.

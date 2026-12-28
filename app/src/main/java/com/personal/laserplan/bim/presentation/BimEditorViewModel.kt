@@ -1127,9 +1127,6 @@ class BimEditorViewModel(
         return BimPoint2(x, y)
     }
 
-    private fun changesTopology(end: BimWallEnd): Boolean =
-        end is BimWallEnd.Connected && end.candidate !is BimConnectionCandidate.ExistingNode
-
     private fun describe(candidate: BimConnectionCandidate): String = when (candidate) {
         is BimConnectionCandidate.ExistingNode -> "Conectado a un nodo existente."
         is BimConnectionCandidate.WallAxisPoint -> "Se dividirá el muro resaltado."

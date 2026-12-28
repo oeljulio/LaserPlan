@@ -43,9 +43,7 @@ data class BimSnapContext(
 )
 
 /** Punto resuelto y candidato visual opcional. */
-data class BimSnapResult(val point: BimPoint2, val candidate: BimSnapCandidate?) {
-    val isSnapped: Boolean get() = candidate != null
-}
+data class BimSnapResult(val point: BimPoint2, val candidate: BimSnapCandidate?)
 
 /**
  * Captura determinista sobre entidades BIM del nivel activo.

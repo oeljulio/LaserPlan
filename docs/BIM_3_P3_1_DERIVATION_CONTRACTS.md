@@ -1,5 +1,9 @@
 # BIM-3 P3.1 — contratos e identidad de derivaciones
 
+> **Nota (2026-12-28):** el kernel de sólidos (`Bim3WallSolidKernel`), su topología
+> y la derivación `wall-solids` se eliminaron del código porque la app nunca los
+> consumió. Lo que aquí se dice de ellos es historia; el kernel de muros sigue.
+
 **Alcance:** tipos y reglas puras en `:geometry`
 (`geometry.bim.derivation`). **No hay coordinador, publicación, caché ni
 consumidores.** Nada de la aplicación usa estos contratos. Cantidades

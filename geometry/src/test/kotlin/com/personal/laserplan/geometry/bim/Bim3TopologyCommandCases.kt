@@ -155,7 +155,7 @@ internal object Bim3TopologyCommandCases {
                 listOf("host" to "100", "tail" to "100"),
                 result.parameterProvenance().map { it.elementId to it.sourceDecimal }
             )
-            assertEquals(source.solids().sixVolume(), result.solids().sixVolume())
+            assertVolume(source.derived().volumeMm3(), result.derived().volumeMm3())
 
             val atEnd = source.run(split(BimPoint2(1_100.0, 0.0)))
             assertEquals(host to 500.0, atEnd.offset(first))
@@ -181,7 +181,7 @@ internal object Bim3TopologyCommandCases {
             assertEquals(host to 2_100.0, result.offset(second))
             assertEquals(host to 0.0, result.offset(BimOpeningId("third")))
             assertEquals(marks(source), marks(result))
-            assertEquals(source.solids().sixVolume(), result.solids().sixVolume())
+            assertVolume(source.derived().volumeMm3(), result.derived().volumeMm3())
         },
         case("T-016/undo-redo", "T-016", oracle = "contenido idéntico, ventana heredada incluida") {
             val source = twoWindows()
@@ -300,8 +300,8 @@ internal object Bim3TopologyCommandCases {
             val point = assertNotNull(BimExactGeometry.pointOnAxis(start, end, BimPoint2(1_000.0, 333.33)))
             assertTrue(BimExactGeometry.isStrictlyInside(start, end, point))
             val result = roundTrip(source, split(point))
-            assertEquals(Bim3DerivationQuality.VALID, result.solids().quality, result.solids().report())
-            assertEquals(source.solids().sixVolume(), result.solids().sixVolume())
+            assertEquals(Bim3DerivationQuality.VALID, result.derived().quality, result.derived().report())
+            assertVolume(source.derived().volumeMm3(), result.derived().volumeMm3())
             rejected(source, "SPLIT_POINT_NOT_ON_AXIS", split(BimPoint2(1_000.0, 333.34)))
         },
         case("SPLIT/estacion-irracional", oracle = "no se aproxima un offset: raíz de 2 500 000 es irracional") {
@@ -323,7 +323,7 @@ internal object Bim3TopologyCommandCases {
             )
             rejected(source, "TOPOLOGY_CONTACT_WITHOUT_SHARED_IDENTITY", split(BimPoint2(3_980.0, 0.0)))
             val result = source.run(split(BimPoint2(3_900.0, 0.0)))
-            assertEquals(Bim3DerivationQuality.VALID, result.solids().quality, result.solids().report())
+            assertEquals(Bim3DerivationQuality.VALID, result.derived().quality, result.derived().report())
         },
         case("SPLIT/espacio", oracle = "el nodo entra en el anillo entre los extremos del muro") {
             val source = spaces()
@@ -342,17 +342,15 @@ internal object Bim3TopologyCommandCases {
                     BimWallConnection.create(document, level, end(from), end(to), 100.0, 2_800.0).command
                 )
             }
-            fun volume(area: Long) = Bim3ExactGeometry.Rational.of(
-                java.math.BigInteger.valueOf(area * 2_800 * 6)
-            )
+            fun volume(area: Long) = area * 2_800.0
             val base = straight()
             val tee = connect(base, BimPoint2(2_000.0, 1_500.0), BimPoint2(2_000.0, 4.0))
             assertEquals(3, tee.walls().size)
-            assertEquals(Bim3DerivationQuality.VALID, tee.solids().quality, tee.solids().report())
+            assertEquals(Bim3DerivationQuality.VALID, tee.derived().quality, tee.derived().report())
             val cross = connect(tee, BimPoint2(2_000.0, 0.0), BimPoint2(2_000.0, -1_500.0))
             assertEquals(4, cross.walls().size)
-            assertEquals(volume(690_000), cross.solids().sixVolume(), cross.solids().report())
-            assertEquals(volume(545_000), tee.solids().sixVolume())
+            assertVolume(volume(690_000), cross.derived().volumeMm3(), cross.derived().report())
+            assertVolume(volume(545_000), tee.derived().volumeMm3())
         }
     )
 }

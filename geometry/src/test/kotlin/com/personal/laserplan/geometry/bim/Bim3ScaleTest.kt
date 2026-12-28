@@ -22,12 +22,10 @@ class Bim3ScaleTest {
     private fun measure(name: String, walls: List<TestWall>, openings: List<TestOpening> = emptyList()) {
         val document = testDocument(walls, openings)
         lateinit var planar: Bim3WallKernelResult
-        lateinit var solids: Bim3WallSolidKernelResult
         val planarMillis = measureTimeMillis { planar = Bim3WallKernel.derive(document) }
-        val solidMillis = measureTimeMillis { solids = Bim3WallSolidKernel.derive(planar) }
-        println("ESCALA $name muros=${walls.size} huecos=${openings.size} planar=${planarMillis}ms solidos=${solidMillis}ms")
-        assertEquals(Bim3DerivationQuality.VALID, solids.quality, solids.report())
-        assert(planarMillis + solidMillis < 120_000) { "$name: ${planarMillis + solidMillis} ms" }
+        println("ESCALA $name muros=${walls.size} huecos=${openings.size} planar=${planarMillis}ms")
+        assertEquals(Bim3DerivationQuality.VALID, planar.quality, planar.report())
+        assert(planarMillis < 120_000) { "$name: $planarMillis ms" }
     }
 
     @Test

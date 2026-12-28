@@ -1,7 +1,6 @@
 package com.personal.laserplan.geometry.bim.derivation
 
 import com.personal.laserplan.geometry.bim.Bim3WallKernel
-import com.personal.laserplan.geometry.bim.Bim3WallSolidKernel
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDocumentId
 import com.personal.laserplan.geometry.bim.BimLevelId
@@ -27,10 +26,7 @@ enum class BimDerivationKind(val code: String, val isLevelScoped: Boolean) {
     PLAN_PROJECTION("plan-projection", true),
 
     /** [Bim3WallKernel]: bandas y celdas de todos los muros. */
-    WALL_BANDS("wall-bands", false),
-
-    /** [Bim3WallSolidKernel] sobre el resultado de [WALL_BANDS]. */
-    WALL_SOLIDS("wall-solids", false);
+    WALL_BANDS("wall-bands", false);
 
     /**
      * Versiones vigentes de todo el código que interviene. Un cambio de reglas,
@@ -40,10 +36,6 @@ enum class BimDerivationKind(val code: String, val isLevelScoped: Boolean) {
     fun algorithmVersions(): List<BimComponentVersion> = when (this) {
         PLAN_PROJECTION -> listOf(BimComponentVersion("plan-projector", BimPlanProjector.ALGORITHM_VERSION))
         WALL_BANDS -> listOf(BimComponentVersion("wall-kernel", Bim3WallKernel.ALGORITHM_VERSION))
-        WALL_SOLIDS -> listOf(
-            BimComponentVersion("wall-kernel", Bim3WallKernel.ALGORITHM_VERSION),
-            BimComponentVersion("wall-solid", Bim3WallSolidKernel.ALGORITHM_VERSION)
-        )
     }
 }
 

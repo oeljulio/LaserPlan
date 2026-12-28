@@ -1,5 +1,9 @@
 # BIM-3 — contratos técnicos resueltos y puerta de implementación
 
+> **Nota (2026-12-28):** el kernel de sólidos (`Bim3WallSolidKernel`), su topología
+> y la derivación `wall-solids` se eliminaron del código porque la app nunca los
+> consumió. Lo que aquí se dice de ellos es historia; el kernel de muros sigue.
+
 **Estado:** contratos de diseño cerrados en esta revisión; BIM-3 NO INICIADA. No se ha modificado código, dependencias, módulos, configuración ni workflows. Este documento concreta G0.1–G0.5 y D4/D5 sin reabrir BIM-0/1/2/2.1.
 
 > **Nota de vigencia (2026-12-25).** «BIM-3 NO INICIADA» y la puerta de §9
