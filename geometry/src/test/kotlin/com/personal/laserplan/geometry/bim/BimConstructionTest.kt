@@ -184,8 +184,11 @@ class BimConstructionTest {
         document = run(document, BimCommand.PutElement(column("arriba", upper.id, 0.0)))
         val meshes = BimSceneBuilder.build(document).meshes
         val lower = meshes.single { it.kind == BimMeshKind.COLUMN && it.elementId == "abajo" }
-        // La capa resistente la ocupa la cubierta, que pasa continua: el pilar acaba debajo.
-        assertEquals(level.elevationMm + 2615.0, lower.triangles.maxOf { it.zMm }, 1e-6)
+        // La capa resistente la ocupa la cubierta, que pasa continua: el pilar se interrumpe
+        // en ella y sigue encima hasta el arranque del superior.
+        val heights = lower.triangles.map { it.zMm - level.elevationMm }
+        assertTrue(heights.none { it > 2615.001 && it < 2914.999 })
+        assertEquals(3000.0, heights.max(), 1e-6)
         // En el resto de capas la cubierta se abre alrededor del pilar de arriba.
         val roof = meshes.single { it.kind == BimMeshKind.ROOF }
         val inside = roof.triangles.filter { kotlin.math.hypot(it.xMm, it.yMm) < 1.0 }
