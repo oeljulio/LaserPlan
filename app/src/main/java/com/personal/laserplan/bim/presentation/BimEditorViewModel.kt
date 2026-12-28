@@ -2,6 +2,7 @@ package com.personal.laserplan.bim.presentation
 
 import kotlin.math.abs
 import com.personal.laserplan.geometry.bim.BimBeams
+import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimFoundationPart
 import com.personal.laserplan.geometry.bim.BimFoundationGeometry
