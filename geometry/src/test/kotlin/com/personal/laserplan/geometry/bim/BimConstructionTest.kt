@@ -161,6 +161,38 @@ class BimConstructionTest {
     }
 
     @Test
+    fun aRoofAroundAColumnThatGoesOnDoesNotOverlapIt() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        val upper = BimLevel(BimLevelId("p1"), "Planta 1", level.elevationMm + 3000.0)
+        val template = BimSlabCatalog.templates.first { it.name == "Azotea transitable" }
+        val type = BimSlabType(BimSlabTypeId("t"), template.name, BimSlabUse.ROOF, template.layers)
+        val ring = listOf(
+            BimPoint2(-500.0, -500.0), BimPoint2(4000.0, -500.0), BimPoint2(4000.0, 4000.0),
+            BimPoint2(-500.0, 4000.0)
+        )
+        document = run(document, BimCommand.Batch(
+            type.layers.map { it.materialId }.distinct().map {
+                BimCommand.PutMaterial(BimSlabCatalog.material(it)!!)
+            } + BimCommand.PutSlabType(type) + BimCommand.PutLevel(upper) + BimCommand.PutElement(BimRoof(
+                BimBuildingId("c"), "Cubierta 1", level.id, BimPoint2(2000.0, 2000.0), BimRoofForm.FLAT,
+                0.0, 0.0, 0.0, 2600.0, type.thicknessMm, type.id, outline = ring
+            ))
+        ))
+        document = run(document, concrete)
+        document = run(document, BimCommand.PutElement(column("abajo", level.id, 0.0)))
+        document = run(document, BimCommand.PutElement(column("arriba", upper.id, 0.0)))
+        val meshes = BimSceneBuilder.build(document).meshes
+        val lower = meshes.single { it.kind == BimMeshKind.COLUMN && it.elementId == "abajo" }
+        // La capa resistente la ocupa la cubierta, que pasa continua: el pilar acaba debajo.
+        assertEquals(level.elevationMm + 2615.0, lower.triangles.maxOf { it.zMm }, 1e-6)
+        // En el resto de capas la cubierta se abre alrededor del pilar de arriba.
+        val roof = meshes.single { it.kind == BimMeshKind.ROOF }
+        val inside = roof.triangles.filter { kotlin.math.hypot(it.xMm, it.yMm) < 1.0 }
+        assertTrue(inside.all { it.zMm <= level.elevationMm + 2915.0 })
+    }
+
+    @Test
     fun axesMoveAddAndRemoveKeepingTheirNames() {
         var document = BimDocument.empty()
         val level = document.levels().single().id

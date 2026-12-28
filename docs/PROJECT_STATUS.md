@@ -1,5 +1,14 @@
 # LaserPlan — Estado del proyecto
 
+## Uniones, zapatas, azotea, datos de cálculo y revisión (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La capa resistente del forjado o cubierta plana pasa continua; el pilar inferior llega a su cara inferior y las demás capas se abren alrededor del pilar superior.
+- Tipos de zapata (Z1 general, Z2…) con medidas escritas, asignables por pilar; zapatas y riostras se seleccionan en planta. Cuadro de pilares (no sale en el PDF).
+- Cubierta plana: remonte de impermeabilización, barandilla y peldaño exterior bajo puertas con umbral. El peldaño interior no se modela.
+- Datos de cálculo por planta (hormigón, acero, exposición, recubrimiento, sobrecarga, terreno). Sin cálculo. La fórmula del módulo de elasticidad está sin contrastar con el Código Estructural.
+- Revisión de obra con salto al problema. Formato nativo 24 solo si se usa algo de lo anterior.
+- Pendiente: vigas, combinadas, armado, cuadro de pilares en plano, módulo de cálculo.
+
 ## Fase de obra: cimentación, unión del casetón, dinteles, petos y ejes (2026-12-28, rama bim/replanteo)
 
 - Cimentación bajo la planta más baja (zapata por pilar, riostras, encachado y solera). Es un predimensionado declarado, sin cálculo geotécnico ni estructural.
