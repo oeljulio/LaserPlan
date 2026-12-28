@@ -58,17 +58,53 @@ class BimGlbTest {
     }
 
     @Test
-    fun writesAWellFormedBinaryGltfAndNothingForAnEmptyScene() {
-        val bytes = BimGlb.write(scene, emptySet())!!
-        val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        assertEquals(0x46546C67, data.getInt(0))
-        assertEquals(bytes.size, data.getInt(8))
-        val length = data.getInt(12)
-        assertEquals(0, length % 4)
-        val json = String(bytes, 20, length, Charsets.UTF_8)
-        assertTrue(json.contains("KHR_materials_unlit"))
+    fun writesAWellFormedBinaryGltfPerPieceAndNothingForAnEmptyOne() {
+        val pieces = BimScenePieces.of(scene, emptySet())
+        assertEquals(setOf("w", BimScenePieces.EDGES), pieces.keys)
         // Tres vértices de muro y dos de arista: 32 bytes cada uno.
-        assertEquals(5 * 32, data.getInt(20 + length))
-        assertNull(BimGlb.write(BimScene(emptyList(), emptyList(), low, low), emptySet()))
+        for ((id, vertices) in listOf("w" to 3, BimScenePieces.EDGES to 2)) {
+            val bytes = BimGlb.write(pieces.getValue(id), low)!!
+            val data = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            assertEquals(0x46546C67, data.getInt(0))
+            assertEquals(bytes.size, data.getInt(8))
+            val length = data.getInt(12)
+            assertEquals(0, length % 4)
+            assertTrue(String(bytes, 20, length, Charsets.UTF_8).contains("KHR_materials_unlit"))
+            assertEquals(vertices * 32, data.getInt(20 + length))
+        }
+        assertTrue(BimScenePieces.of(BimScene(emptyList(), emptyList(), low, low), emptySet()).isEmpty())
+        assertNull(BimGlb.write(BimScenePiece(emptyList(), emptyList(), false), low))
+    }
+
+    @Test
+    fun onlyWhatChangedIsLoadedAgain() {
+        val other = BimMesh("v", BimMeshKind.WALL, listOf(low, BimPoint3(0.0, 2000.0, 0.0), high))
+        val two = scene.copy(meshes = scene.meshes + other)
+        val shown = BimScenePieces.of(two, emptySet())
+
+        // Recalcular lo mismo no rehace nada, aunque las listas sean nuevas.
+        val again = two.copy(meshes = two.meshes.map { it.copy(triangles = it.triangles.toList()) })
+        val same = BimScenePieces.changes(shown, BimScenePieces.of(again, emptySet()))
+        assertTrue(same.removed.isEmpty() && same.loaded.isEmpty())
+
+        // Seleccionar solo rehace lo seleccionado.
+        val picked = BimScenePieces.changes(shown, BimScenePieces.of(two, setOf("w")))
+        assertEquals(setOf("w"), picked.loaded.keys)
+        assertTrue(picked.removed.isEmpty())
+
+        // Borrar quita su pieza y no toca las demás.
+        val erased = BimScenePieces.changes(shown, BimScenePieces.of(scene, emptySet()))
+        assertEquals(setOf("v"), erased.removed)
+        assertTrue(erased.loaded.isEmpty())
+    }
+
+    @Test
+    fun theDrawingOriginOnlyMovesWhenTheModelIsFarFromIt() {
+        val first = BimGlb.origin(null, scene)
+        assertEquals(BimGlb.centre(scene), first)
+        val grown = scene.copy(maximum = BimPoint3(20000.0, 2000.0, 2000.0))
+        assertEquals(first, BimGlb.origin(first, grown))
+        val away = BimScene(emptyList(), emptyList(), BimPoint3(2e6, 0.0, 0.0), BimPoint3(2e6, 0.0, 0.0))
+        assertEquals(BimGlb.centre(away), BimGlb.origin(first, away))
     }
 }

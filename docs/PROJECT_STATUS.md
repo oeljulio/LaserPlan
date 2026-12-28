@@ -1,5 +1,32 @@
 # LaserPlan — Estado del proyecto
 
+## 3D por piezas (2026-12-28, rama bim/3d-rapido, unida a main a petición del usuario)
+
+`bim/replanteo` se unió a `main` (aac6959, CI #511 correcto, firma fija). Esa unión no
+cuenta como aceptación en dispositivo de lo que incluye.
+
+En `bim/3d-rapido` (c681f7f, CI #512 correcto, firma fija):
+
+- El motor dibuja una pieza por elemento (más una de aristas) y solo vuelve a cargar las
+  que cambian; seleccionar recarga las afectadas. El origen del dibujo es fijo.
+- Menú ⋮ → «Ver tiempos del 3D»: cálculo de la escena, carga en el motor y piezas.
+
+Cálculo de la escena (commit 9b33f31, CI #517 correcto, firma fija): cada resta de
+volúmenes descarta los cortes cuya caja no alcanza la pieza y reutiliza las ya hechas. En
+la casa de medición de CI (3 plantas), recalcular tras un cambio pasó de ~1100 ms a
+~100 ms. En el móvil no está medido; antes del cambio el usuario vio 2515 ms.
+
+Límites: sin medidas del cambio en un móvil; abrir el 3D sigue cargando todas las piezas;
+las aristas se recargan enteras con cada cambio de forma; el cálculo y la carga siguen en
+el hilo de la interfaz en planos pequeños.
+
+En el móvil (2026-12-28, «Vivienda Tipo»): el cálculo marca 500-600 ms (antes 2515 ms).
+
+Pendiente, detectado por el usuario en el móvil: al escribir una altura de muro mayor que la
+libre (2500 → 3000), el muro invade el forjado y la planta superior, sin aviso, y en 3D se
+ve a manchas. Regla propuesta, sin implementar: el forjado corta el muro y se avisa de que
+para una planta más alta hay que cambiar la cota del nivel.
+
 ## Editor y manejo (2026-12-28, rama bim/replanteo, pendiente de aceptación en el móvil)
 
 Última compilación de código: GitHub Actions #510, commit 9449c87, APK Debug con la firma fija.

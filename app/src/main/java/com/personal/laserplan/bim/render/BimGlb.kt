@@ -13,8 +13,8 @@ import kotlin.math.sqrt
 class BimRenderPose(val eye: DoubleArray, val target: DoubleArray, val up: DoubleArray, val back: Double)
 
 /**
- * Convierte la escena en un glTF binario en memoria, en metros, con Y hacia
- * arriba y centrado en el modelo. El sombreado va en el color de cada vértice,
+ * Convierte cada pieza de la escena en un glTF binario en memoria, en metros,
+ * con Y hacia arriba y respecto a un origen común. El sombreado va en el color de cada vértice,
  * así que no hacen falta luces y los colores son siempre los mismos.
  */
 object BimGlb {
@@ -36,7 +36,23 @@ object BimGlb {
         val count get() = positions.size / 3
     }
 
-    /** Centro de la escena, que pasa a ser el origen del glTF. */
+    /** Distancia a partir de la cual el origen se vuelve a centrar, por precisión. */
+    private const val ORIGIN_REACH_MM = 500_000.0
+
+    /**
+     * Origen del dibujo. Se conserva entre cambios: si siguiera siempre al
+     * centro, al crecer el modelo habría que rehacer todas las piezas.
+     */
+    fun origin(previous: BimPoint3?, scene: BimScene): BimPoint3 {
+        val centre = centre(scene)
+        if (previous == null) return centre
+        val far = maxOf(
+            abs(centre.xMm - previous.xMm), abs(centre.yMm - previous.yMm), abs(centre.zMm - previous.zMm)
+        )
+        return if (far > ORIGIN_REACH_MM) centre else previous
+    }
+
+    /** Centro de la escena. */
     fun centre(scene: BimScene) = BimPoint3(
         (scene.minimum.xMm + scene.maximum.xMm) / 2.0,
         (scene.minimum.yMm + scene.maximum.yMm) / 2.0,
@@ -57,9 +73,8 @@ object BimGlb {
     fun direction(d: BimPoint3) = doubleArrayOf(d.xMm, d.zMm, -d.yMm)
 
     /** Dónde poner la cámara del dibujo para ver lo mismo que [camera]. */
-    fun pose(camera: BimOrbitCamera, scene: BimScene): BimRenderPose {
-        val centre = centre(scene)
-        val eye = point(centre, camera.eye())
+    fun pose(camera: BimOrbitCamera, scene: BimScene, origin: BimPoint3 = centre(scene)): BimRenderPose {
+        val eye = point(origin, camera.eye())
         // En paralela el ojo se aleja para que nada quede detrás de la cámara.
         val dx = scene.maximum.xMm - scene.minimum.xMm
         val dy = scene.maximum.yMm - scene.minimum.yMm
@@ -68,32 +83,28 @@ object BimGlb {
         val towards = direction(camera.basis().third)
         return BimRenderPose(
             DoubleArray(3) { eye[it] + towards[it] * back },
-            point(centre, camera.target),
+            point(origin, camera.target),
             direction(camera.upDirection()),
             back
         )
     }
 
     /** Nulo si no hay nada que dibujar. */
-    fun write(scene: BimScene, selected: Set<String>): ByteArray? {
-        if (scene.isEmpty) return null
-        val centre = centre(scene)
+    fun write(piece: BimScenePiece, origin: BimPoint3): ByteArray? {
         val groups = Group.values().associateWith { Buffers(it) }
 
         fun add(buffers: Buffers, p: BimPoint3, shade: Float) {
-            point(centre, p).forEach { buffers.positions += it.toFloat() }
+            point(origin, p).forEach { buffers.positions += it.toFloat() }
             buffers.colors += linear(buffers.group.red * shade)
             buffers.colors += linear(buffers.group.green * shade)
             buffers.colors += linear(buffers.group.blue * shade)
             buffers.colors += buffers.group.alpha
         }
 
-        // Un paso no tiene hoja: seleccionado se marca su volumen.
-        val passages = scene.openingVolumes.filter { it.kind == BimMeshKind.PASSAGE && it.elementId in selected }
-        (scene.meshes + passages).forEach { mesh ->
+        piece.meshes.forEach { mesh ->
             val buffers = groups.getValue(
                 when {
-                    mesh.elementId in selected -> Group.SELECTED
+                    piece.selected -> Group.SELECTED
                     mesh.kind == BimMeshKind.SLAB -> Group.SLAB
                     mesh.kind == BimMeshKind.ROOF || mesh.kind == BimMeshKind.UPSTAND -> Group.ROOF
                     mesh.kind == BimMeshKind.COLUMN || mesh.kind == BimMeshKind.STAIR ||
@@ -110,8 +121,9 @@ object BimGlb {
                 triangle.forEach { add(buffers, it, shade) }
             }
         }
-        scene.edges.forEach { add(groups.getValue(Group.EDGES), it, 1f) }
-        return pack(groups.values.filter { it.count > 0 })
+        piece.edges.forEach { add(groups.getValue(Group.EDGES), it, 1f) }
+        val drawn = groups.values.filter { it.count > 0 }
+        return if (drawn.isEmpty()) null else pack(drawn)
     }
 
     /** El motor trabaja en color lineal; aquí los colores se definen como se ven. */
