@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.render.FilamentSpatialRenderer
 import com.personal.laserplan.bim.render.SpatialRenderer
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
