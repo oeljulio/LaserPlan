@@ -14,6 +14,9 @@ class BimConstructionTest {
         BimWallEditorCommands.create(document, level, from, to, thicknessMm = 200.0, heightMm = 2600.0).command
     )
 
+    private val concrete =
+        BimCommand.PutMaterial(BimSlabCatalog.material(BimMaterialId("hormigon-armado"))!!)
+
     private fun column(id: String, level: BimLevelId, x: Double) = BimColumn(
         BimBuildingId(id), id, level, BimPoint2(x, 0.0), false, 300.0, 300.0, 0.0, 2600.0,
         BimMaterialId("hormigon-armado")
@@ -26,6 +29,7 @@ class BimConstructionTest {
         document = wall(document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0))
         val built = document.walls().single().copy(ringBeam = BimRingBeam())
         document = run(document, BimCommand.PutWall(built))
+        document = run(document, concrete)
         document = run(document, BimCommand.PutElement(column("p", level, 0.0)))
         document = run(document, BimCommand.PutOpening(
             BimOpening(
@@ -47,6 +51,7 @@ class BimConstructionTest {
     fun foundationsGoUnderTheLowestLevelAndAreSaved() {
         var document = BimDocument.empty()
         val level = document.levels().single()
+        document = run(document, concrete)
         document = run(document, BimCommand.PutElement(column("a", level.id, 0.0)))
         document = run(document, BimCommand.PutElement(column("b", level.id, 4000.0)))
         document = run(document, BimCommand.PutLevel(level.copy(foundation = BimFoundation())))
@@ -91,6 +96,7 @@ class BimConstructionTest {
         document = run(
             document, BimGridCommands.replace(document, BimGridSpec(listOf(4000.0, 4000.0), listOf(3000.0)))
         )
+        document = run(document, concrete)
         document = run(document, BimCommand.PutElement(column("p", level, 4000.0)))
         fun axis(label: String) = BimGridCommands.lines(document).single { it.label == label }
 
@@ -117,9 +123,15 @@ class BimConstructionTest {
             BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 4000.0), BimPoint2(0.0, 4000.0)
         )
         for (level in listOf(ground.id, top.id)) {
-            for (i in corners.indices) {
-                document = wall(document, level, corners[i], corners[(i + 1) % corners.size])
+            val nodes = corners.map { BimNode(BimNodeId.generate(), level, it) }
+            val walls = nodes.indices.map {
+                BimWall(
+                    BimWallId.generate(), nodes[it].id, nodes[(it + 1) % nodes.size].id, level, 0.0, 200.0, 2600.0
+                )
             }
+            document = run(document, BimCommand.Batch(
+                nodes.map { BimCommand.PutNode(it) } + walls.map { BimCommand.PutWall(it) }
+            ))
         }
         document = run(document, BimCommand.PutElement(
             BimRoof(

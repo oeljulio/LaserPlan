@@ -35,7 +35,10 @@ class BimSceneTest {
         val scene = BimSceneBuilder.build(document)
         val walls = scene.meshes.filter { it.kind == BimMeshKind.WALL }
         val expected = (4000.0 + 3000.0) * 200.0 * 2600.0 - 1200.0 * 1200.0 * 200.0
-        assertEquals(expected, walls.sumOf(::volume), 1.0)
+        // El dintel ocupa parte del muro sobre la ventana.
+        val lintels = scene.meshes.filter { it.kind == BimMeshKind.LINTEL }
+        assertEquals(1600.0 * 200.0 * 200.0, lintels.sumOf(::volume), 1.0)
+        assertEquals(expected, (walls + lintels).sumOf(::volume), 1.0)
         val glass = scene.meshes.single { it.kind == BimMeshKind.WINDOW }
         assertEquals(1200.0 * 1200.0 * BimSceneBuilder.GLASS_MM, volume(glass), 1.0)
         assertTrue(scene.edges.size % 2 == 0 && scene.edges.isNotEmpty())
