@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import kotlin.math.abs
+import com.personal.laserplan.bim.presentation.BimWallHandle
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimSlabHole
 import com.personal.laserplan.geometry.bim.BimStair
@@ -525,6 +527,7 @@ fun BimEditorScreen(
                 }
                 scene()
                 drawToolPreview(state, primaryColor)
+                drawWallHandles(state, primaryColor)
                 aimFinger?.let { finger ->
                     val shown = state.previewPoint ?: return@let
                     val camera = state.viewport
@@ -537,7 +540,19 @@ fun BimEditorScreen(
             BimDimensionLayer(state, canvasSize)
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
-            if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
+            state.wallDrag?.let {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
+                    tonalElevation = 6.dp, shape = MaterialTheme.shapes.small
+                ) {
+                    Text(
+                        (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
+                            millimetres(abs(it.valueMm)) + " mm",
+                        Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+            if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             else BimLevelSwitcher(state, viewModel, Modifier.align(Alignment.TopCenter))
             if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {

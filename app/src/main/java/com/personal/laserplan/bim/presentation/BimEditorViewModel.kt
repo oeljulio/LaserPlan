@@ -222,6 +222,8 @@ data class BimEditorUiState(
     val previewRing: List<BimPoint2>? = null,
     /** Lo que ocurrirá al soltar el dedo, en palabras. */
     val previewNote: String? = null,
+    /** Posición que tendrá el muro seleccionado mientras se arrastra uno de sus tiradores. */
+    val wallDrag: BimWallDrag? = null,
     /** Forjado o cubierta cuyo contorno se está editando con tiradores. */
     val outline: BimOutlineEdit? = null,
     /** Pieza de cimentación tocada en 3D. */

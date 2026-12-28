@@ -23,6 +23,11 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.cancelWallHandle
+import com.personal.laserplan.bim.presentation.dropWallHandle
+import com.personal.laserplan.bim.presentation.dragWallHandle
+import com.personal.laserplan.bim.presentation.selectedWallAxis
+import com.personal.laserplan.bim.presentation.BimWallHandle
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -61,6 +66,34 @@ internal fun Modifier.bimDrag(
         val scale = viewport.scaleFor(width, height)
         val toleranceMm = tolerancePx / scale
         fun model(at: Offset) = viewport.screenToModel(at.x.toDouble(), at.y.toDouble(), width, height)
+
+        val wallHandle = if (current.activeTool != BimEditorTool.SELECT) null else
+            wallHandles(current, width, height)
+                .map { it to hypot(down.position.x - it.second.x, down.position.y - it.second.y) }
+                .filter { it.second <= 28.dp.toPx() }.minByOrNull { it.second }?.first?.first
+        if (wallHandle != null) {
+            var dragging = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } >= 2) break
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    val moved = change.position - down.position
+                    if (!dragging && moved.getDistance() > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) {
+                        change.consume()
+                        if (change.pressed) viewModel.dragWallHandle(wallHandle, moved.x / scale, -moved.y / scale)
+                    }
+                    if (!change.pressed) {
+                        if (dragging) viewModel.dropWallHandle()
+                        break
+                    }
+                }
+            } finally {
+                viewModel.cancelWallHandle()
+            }
+            return@awaitEachGesture
+        }
 
         val handle = turnHandle(current, width, height)?.takeIf {
             hypot(down.position.x - it.second.x, down.position.y - it.second.y) <= 28.dp.toPx()
@@ -135,6 +168,41 @@ internal fun DrawScope.drawToolPreview(state: BimEditorUiState, ink: Color) {
             ink, screen(start), screen(end), 2.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
         )
+    }
+}
+
+/** Tiradores del muro seleccionado en píxeles: los dos extremos y el centro. */
+private fun wallHandles(
+    state: BimEditorUiState, width: Double, height: Double
+): List<Pair<BimWallHandle, Offset>> {
+    val (a, b) = state.selectedWallAxis() ?: return emptyList()
+    fun screen(point: BimPoint2) = state.viewport.modelToScreen(point, width, height)
+        .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+    val from = screen(a)
+    val to = screen(b)
+    return listOf(
+        BimWallHandle.START to from, BimWallHandle.MIDDLE to (from + to) / 2f, BimWallHandle.END to to
+    )
+}
+
+/** Dibuja los tiradores y, al arrastrarlos, dónde quedará el muro y su medida. */
+internal fun DrawScope.drawWallHandles(state: BimEditorUiState, ink: Color) {
+    if (state.activeTool != BimEditorTool.SELECT) return
+    val width = size.width.toDouble()
+    val height = size.height.toDouble()
+    fun screen(point: BimPoint2) = state.viewport.modelToScreen(point, width, height)
+        .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+    state.wallDrag?.let {
+        drawLine(
+            ink, screen(it.start), screen(it.end), 3.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f))
+        )
+        drawCircle(ink, 6.dp.toPx(), screen(it.start))
+        drawCircle(ink, 6.dp.toPx(), screen(it.end))
+    }
+    wallHandles(state, width, height).forEach { (_, at) ->
+        drawCircle(Color.White, 9.dp.toPx(), at)
+        drawCircle(ink, 9.dp.toPx(), at, style = Stroke(width = 3.dp.toPx()))
     }
 }
 
