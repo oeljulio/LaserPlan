@@ -1404,7 +1404,7 @@ class BimEditorViewModel(
     }
 
     /** Lo que el dedo puede arrastrar en planta. */
-    private sealed interface DragTarget {
+    internal sealed interface DragTarget {
         data class Element(val element: BimBuildingElement) : DragTarget
         data class Opening(val opening: BimOpening) : DragTarget
     }

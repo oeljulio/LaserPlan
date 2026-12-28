@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.bim.presentation.BimEditorViewModel.DragTarget
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimElementPlacement
