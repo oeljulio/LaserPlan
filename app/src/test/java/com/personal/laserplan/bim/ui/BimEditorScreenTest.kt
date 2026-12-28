@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.selectDimension
+import com.personal.laserplan.bim.presentation.setCotaReference
+import com.personal.laserplan.bim.presentation.setCotaWholeWall
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
