@@ -42,7 +42,7 @@ class BimPlanPerformanceTest {
         ).document
         val again = measureTimeMillis { BimSceneBuilder.build(moved) }
         println("PLANTA muros=${document.walls().size} encuentros=${joints}ms escena=${cold}ms planta=${plan}ms otroCorte=${cut}ms otraRevision=${again}ms")
-        assertSame(scene.let { BimSceneBuilder.build(moved) }, BimSceneBuilder.build(moved))
+        assertSame(BimSceneBuilder.build(moved), BimSceneBuilder.build(moved))
         assertEquals(view.walls.size, BimPlanViewBuilder.of(moved, level, 1_200.0).walls.size)
     }
 }

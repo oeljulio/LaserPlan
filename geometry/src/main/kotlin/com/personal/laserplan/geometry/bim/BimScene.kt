@@ -255,7 +255,7 @@ object BimSceneBuilder {
                 if (beam.isNotEmpty()) meshes += BimMesh(wall.id.value, BimMeshKind.RING_BEAM, beam)
             }
             val shells = BimRoomGeometry.shells(
-                profiles.map { BimPlanRegion(outlines.getValue(it.wallId), emptyList(), listOf(it.wallId), 0.0) }
+                profiles.map { BimPlanRegion(it.ring, emptyList(), listOf(it.wallId), 0.0) }
             )
             // Los muros suben hasta la cara inferior de su cubierta.
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
