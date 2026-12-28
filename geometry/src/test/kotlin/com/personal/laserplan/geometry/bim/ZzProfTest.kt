@@ -12,14 +12,18 @@ class ZzProfTest {
         for (y in ys) for (i in 0 until 2) walls += TestWall(xs[i], y, xs[i + 1], y, 200.0)
         for (x in xs) for (j in 0 until 3) walls += TestWall(x, ys[j], x, ys[j + 1], 200.0)
         var document = testDocument(walls, (0 until 10).map { TestOpening(it, 1200.0, 1000.0, 900.0, 1000.0) })
-        fun run(command: BimCommand) { document = BimCommandProcessor.execute(document, command).document }
+        fun run(command: BimCommand) {
+            try { document = BimCommandProcessor.execute(document, command).document }
+            catch (e: Exception) { println("PROF error ${e.message} en ${command.toString().take(300)}"); throw e }
+        }
         val ground = document.levels().single().id
         run(BimCommand.PutLevel(document.level(ground)!!.copy(foundation = BimFoundation())))
         document.walls().forEach { run(BimCommand.PutWall(it.copy(ringBeam = BimRingBeam()))) }
+        run(BimCommand.PutMaterial(BimSlabCatalog.material(BimMaterialId("hormigon-armado"))!!))
         var n = 0
         for (x in xs) for (y in ys) run(BimCommand.PutElement(BimColumn(
             BimBuildingId("p${n++}"), "Pilar $n", ground, BimPoint2(x, y), false, 300.0, 300.0, 0.0, 2600.0,
-            BimMaterialId("hormigon")
+            BimMaterialId("hormigon-armado")
         )))
         repeat(2) { run(BimBuildingCommands.addLevel(document, document.levels().last().id).second) }
         val levels = document.levels().sortedBy { it.elevationMm }
