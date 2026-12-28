@@ -151,11 +151,11 @@ internal object Bim3AcceptanceCases {
     private val crossWalls = halves + TestWall(2_000.0, 0.0, 2_000.0, 1_500.0, id = "c") +
         TestWall(2_000.0, 0.0, 2_000.0, -1_500.0, id = "d")
     private val tSpec = Solid(
-        tWalls, volumeMm3 = 695_000L * 2_800
+        tWalls, volumeMm3 = 695_000L * 2_800,
         areas = mapOf("a" to 200_000.0, "b" to 200_000.0, "c" to 295_000.0)
     )
     private val crossSpec = Solid(
-        crossWalls, volumeMm3 = 690_000L * 2_800
+        crossWalls, volumeMm3 = 690_000L * 2_800,
         areas = mapOf(
             "a" to 200_000.0, "b" to 200_000.0, "c" to 145_000.0, "d" to 145_000.0
         )
