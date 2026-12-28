@@ -1,0 +1,247 @@
+package com.personal.laserplan.bim.presentation
+
+import com.personal.laserplan.geometry.bim.BimBeams
+import com.personal.laserplan.geometry.bim.BimMaterialId
+import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimFoundationPart
+import com.personal.laserplan.geometry.bim.BimFoundationGeometry
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.bim.BimModelException
+import com.personal.laserplan.geometry.bim.BimSlabHole
+import com.personal.laserplan.geometry.bim.BimStairShape
+import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimFoundationIds
+import com.personal.laserplan.geometry.bim.BimStoreys
+import com.personal.laserplan.geometry.bim.BimBuildingId
+import com.personal.laserplan.geometry.bim.BimBuildingGeometry
+import com.personal.laserplan.geometry.bim.BimBuildingElement
+import com.personal.laserplan.geometry.bim.BimBuildingCommands
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimStairFit
+
+// Pilares, vigas, cubiertas, cimientos y escaleras.
+// Separado de BimEditorViewModel sin cambiar su comportamiento.
+
+/** Selecciona un pilar, cubierta, escalera o hueco. */
+fun BimEditorViewModel.selectElement(id: BimBuildingId?) {
+    selectWall(null)
+    val element = id?.let(state.document::element)
+    state = state.copy(
+        selectedElementId = element?.id, selectedSlabId = null, elementPreview = null, elementGuides = emptyList(),
+        message = when (element) {
+            null -> "Sin selección."
+            is BimRoof -> element.name + " seleccionado."
+            else -> element.name + " seleccionado. Arrástralo o tócalo otra vez para ver sus propiedades."
+        },
+        // La cubierta no se arrastra: se abre directamente.
+        detailsId = (element as? BimRoof)?.id?.value
+    )
+}
+
+/** Elemento de la planta activa bajo el dedo; la cubierta solo con su herramienta. */
+/** Zapata o riostra de la planta activa bajo el dedo. */
+internal fun BimEditorViewModel.foundationAt(point: BimPoint2): String? {
+    val level = state.document.level(state.activeLevelId) ?: return null
+    val solids = BimFoundationGeometry.solids(state.document, level).withIndex().toList()
+    return listOf(BimFoundationPart.FOOTING, BimFoundationPart.BEAM).firstNotNullOfOrNull { part ->
+        solids.firstOrNull { (_, solid) ->
+            solid.part == part && BimRoomGeometry.shellAt(listOf(solid.rings.first()), point) != null
+        }?.let { (index, solid) ->
+            BimFoundationIds.of(level.id, part, solid.columnId?.value ?: index.toString())
+        }
+    }
+}
+
+internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double, roofs: Boolean): BimBuildingElement? {
+    val level = state.activeLevelId
+    fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
+    val elements = state.document.elements().filter { it.levelId == level }
+    return BimStoreys.columnsOn(state.document, level).firstOrNull {
+        it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint)
+    }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
+        BimBuildingGeometry.steps(stair).any { inside(it.ring) }
+    } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }
+        // Sobre un muro manda el muro, salvo con la herramienta Viga.
+        ?: elements.filterIsInstance<BimBeam>().firstOrNull {
+            inside(BimBeams.footprint(state.document, it)) &&
+                (state.activeTool == BimEditorTool.BEAM || wallAt(point, 0.0) == null)
+        }
+        ?: if (!roofs) null else BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
+            elements.filterIsInstance<BimRoof>().firstOrNull { inside(ring) && BimRoomGeometry.shellAt(listOf(ring), it.location) != null }
+        } ?: if (!roofs) null else elements.filterIsInstance<BimRoof>().firstOrNull {
+            it.outline.isNotEmpty() && inside(it.outline)
+        }
+}
+
+/** Dos toques: inicio y final. Se engancha a pilares y esquinas y encadena la siguiente. */
+internal fun BimEditorViewModel.placeBeam(point: BimPoint2, toleranceMm: Double) {
+    val column = BimStoreys.columnsOn(state.document, state.activeLevelId)
+        .map { it.column.location }.filter { it.distanceTo(point) <= maxOf(toleranceMm, 300.0) }
+        .minByOrNull { it.distanceTo(point) }
+    val start = state.beamStart
+    if (start == null) {
+        val existing = if (column != null) null
+            else elementAt(point, toleranceMm, false) as? BimBeam
+        if (existing != null) {
+            setTool(BimEditorTool.SELECT)
+            selectElement(existing.id)
+            return
+        }
+        state = state.copy(beamStart = column ?: nearestNode(point, toleranceMm), message = "Toca el final de la viga.")
+        return
+    }
+    val end = column ?: nearestNode(point, toleranceMm)
+    if (start.distanceTo(end) < 100.0) {
+        state = state.copy(beamStart = null, message = "Viga cancelada.")
+        return
+    }
+    val beams = state.document.elements().filterIsInstance<BimBeam>()
+    val last = beams.lastOrNull()
+    val used = beams.map { it.name }.toSet()
+    val beam = BimBeam(
+        BimBuildingId.generate(), generateSequence(1) { it + 1 }.map { "Viga $it" }.first { it !in used },
+        state.activeLevelId, start, end, last?.widthMm ?: BimBeam.DEFAULT_WIDTH_MM,
+        last?.depthMm ?: BimBeam.DEFAULT_DEPTH_MM, BimMaterialId("hormigon-armado")
+    )
+    runWallCommand(BimBuildingCommands.put(state.document, beam), "«" + beam.name + "» creada.")
+    if (state.document.element(beam.id) != null) state = state.copy(beamStart = end)
+}
+
+internal fun BimEditorViewModel.placeElement(point: BimPoint2, toleranceMm: Double) {
+    val tool = state.activeTool
+    val existing = elementAt(point, toleranceMm, tool == BimEditorTool.ROOF)
+    val same = when (tool) {
+        BimEditorTool.COLUMN -> existing is BimColumn
+        BimEditorTool.STAIR -> existing is BimStair
+        BimEditorTool.HOLE -> existing is BimSlabHole
+        else -> existing is BimRoof
+    }
+    if (existing is BimRoof && same) {
+        editOutline(BimOutlineEdit(roofId = existing.id), existing.name)
+        return
+    }
+    if (existing != null && same) {
+        setTool(BimEditorTool.SELECT)
+        selectElement(existing.id)
+        return
+    }
+    state = state.copy(stairFit = null)
+    if (tool == BimEditorTool.STAIR && fitStair(point)) return
+    try {
+        // Cerca de una esquina o extremo de muro se coloca justo en él.
+        val at = nearestNode(point, toleranceMm)
+        val element: BimBuildingElement = when (tool) {
+            BimEditorTool.COLUMN -> onAxes(
+                BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
+            ) ?: aligned(
+                BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
+            )
+            BimEditorTool.STAIR -> BimBuildingCommands.stair(state.document, state.activeLevelId, at, state.building)
+            BimEditorTool.HOLE -> BimBuildingCommands.hole(state.document, state.activeLevelId, at, state.building)
+            else -> {
+                if (BimRoomGeometry.shellAt(slabShells(), at) == null) {
+                    throw BimModelException("Toca dentro de un espacio cerrado por muros.")
+                }
+                BimBuildingCommands.roof(
+                    state.document, state.activeLevelId, at, state.building,
+                    state.roofTypeId?.let(state.document::slabType)
+                ).also { checkRoof(it) }
+            }
+        }
+        val note = if (element is BimStair) stairNote(element) else ""
+        runWallCommand(BimBuildingCommands.put(state.document, element), "«" + element.name + "» creado." + note)
+    } catch (error: Exception) {
+        state = state.copy(message = error.message ?: "No se pudo crear el elemento.")
+    }
+}
+
+/**
+ * Encaja una escalera en el recuadro de muros o ejes que rodea [point]. Devuelve `false` si ahí
+ * no hay recuadro, para colocarla libre.
+ */
+internal fun BimEditorViewModel.fitStair(point: BimPoint2): Boolean = try {
+    val cell = BimStairFit.cell(state.document, state.activeLevelId, point)
+    if (cell == null) false else {
+        val base = BimBuildingCommands.stair(state.document, state.activeLevelId, point, state.building)
+        val options = BimStairFit.options(base, cell)
+        if (options.isEmpty()) {
+            val need = BimStairFit.smallest(base)
+            state = state.copy(
+                message = "No cabe: el recuadro mide " + cell.widthMm.toInt() + " × " + cell.depthMm.toInt() +
+                    " mm y la más compacta necesita " + need.first.toInt() + " × " + need.second.toInt() + " mm."
+            )
+        } else {
+            putStair(BimStairChoice(base.id, options), "«" + base.name + "» creada.")
+        }
+        true
+    }
+} catch (error: Exception) {
+    state = state.copy(message = error.message ?: "No se pudo crear la escalera.")
+    true
+}
+
+internal fun BimEditorViewModel.putStair(choice: BimStairChoice, message: String) {
+    val previous = state.document.element(choice.stairId) as? BimStair
+    // El asistente propone desde cero: conserva el hueco dibujado solo si la forma no cambia.
+    val (element, holeNote) = keepHole(
+        choice.current.copy(
+            id = choice.stairId, holeOutline = previous?.holeOutline.orEmpty(),
+            waistMm = previous?.waistMm ?: choice.current.waistMm
+        )
+    )
+    val stair = element as BimStair
+    runWallCommand(BimBuildingCommands.put(state.document, stair), message + stairNote(stair) + holeNote)
+    if (state.document.element(stair.id) != null) state = state.copy(stairFit = choice)
+}
+
+/** Cambia a la opción más cómoda de la forma [shape]. */
+fun BimEditorViewModel.chooseStairShape(shape: BimStairShape) {
+    val choice = state.stairFit ?: return
+    val index = choice.options.indexOfFirst { it.shape == shape }
+    if (index >= 0) putStair(choice.copy(index = index), "Escalera cambiada.")
+}
+
+/** Siguiente arranque y sentido posible de la misma forma. */
+fun BimEditorViewModel.turnFittedStair() {
+    val choice = state.stairFit ?: return
+    val same = choice.options.indices.filter { choice.options[it].shape == choice.current.shape }
+    val next = same[(same.indexOf(choice.index) + 1) % same.size]
+    putStair(choice.copy(index = next), "Escalera girada.")
+}
+
+/** Uso restringido (interior de vivienda) o general: cambia peldaños y vuelve a encajar. */
+fun BimEditorViewModel.setStairUse(restricted: Boolean) {
+    val choice = state.stairFit ?: return
+    val stair = choice.current
+    val points = BimBuildingGeometry.steps(stair).flatMap { it.ring }
+    val centre = BimPoint2(
+        (points.minOf { it.xMm } + points.maxOf { it.xMm }) / 2.0,
+        (points.minOf { it.yMm } + points.maxOf { it.yMm }) / 2.0
+    )
+    val cell = BimStairFit.cell(state.document, stair.levelId, centre) ?: return
+    val options = BimStairFit.options(
+        stair.copy(id = choice.stairId, restrictedUse = restricted).adapted(), cell
+    )
+    if (options.isEmpty()) {
+        state = state.copy(message = "Con ese uso no cabe en el recuadro.")
+        return
+    }
+    val index = options.indexOfFirst { it.shape == stair.shape }.coerceAtLeast(0)
+    putStair(BimStairChoice(choice.stairId, options, index), "Peldaños recalculados.")
+}
+
+/** La misma escalera en la planta de encima, hasta la siguiente. */
+fun BimEditorViewModel.repeatStairAbove() {
+    val choice = state.stairFit ?: return
+    val stair = state.document.element(choice.stairId) as? BimStair ?: return
+    val above = state.document.level(stair.levelId)?.let { BimStoreys.next(state.document, it) } ?: return
+    val copy = BimBuildingCommands.stair(state.document, above.id, stair.location, state.building).copy(
+        shape = stair.shape, directionDeg = stair.directionDeg, widthMm = stair.widthMm,
+        turnsLeft = stair.turnsLeft, restrictedUse = stair.restrictedUse
+    ).adapted()
+    runWallCommand(
+        BimBuildingCommands.put(state.document, copy), "Repetida en " + above.name + "." + stairNote(copy)
+    )
+}
