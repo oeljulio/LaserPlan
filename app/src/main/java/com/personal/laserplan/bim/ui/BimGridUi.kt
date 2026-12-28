@@ -62,9 +62,14 @@ internal fun DrawScope.drawGrid(state: BimEditorUiState, measurer: TextMeasurer)
     val dashes = PathEffect.dashPathEffect(floatArrayOf(24f, 6f, 4f, 6f))
     val radius = 11.dp.toPx()
     lines.forEach { line ->
-        val a = screen(line.start)
-        val b = screen(line.end)
-        drawLine(AXIS_INK, a, b, 1.dp.toPx(), pathEffect = dashes)
+        val edit = state.axis
+        val chosen = edit != null && edit.selected == line.id
+        val delta = if (chosen) edit?.delta ?: 0.0 else 0.0
+        val (nx, ny) = BimGridCommands.normal(line)
+        fun moved(p: BimPoint2) = screen(BimPoint2(p.xMm + nx * delta, p.yMm + ny * delta))
+        val a = moved(line.start)
+        val b = moved(line.end)
+        drawLine(AXIS_INK, a, b, if (chosen) 3.dp.toPx() else 1.dp.toPx(), pathEffect = dashes)
         listOf(a, b).forEach { end ->
             drawCircle(Color.White, radius, end)
             drawCircle(AXIS_INK, radius, end, style = Stroke(1.dp.toPx()))

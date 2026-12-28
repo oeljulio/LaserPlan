@@ -37,6 +37,7 @@ import com.personal.laserplan.geometry.bim.BimTopLink
 import com.personal.laserplan.geometry.bim.BimRingBeam
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimRoofHole
+import com.personal.laserplan.geometry.bim.BimFoundation
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimBuildingId
@@ -129,6 +130,8 @@ object BimNativeCodec {
     const val OUTLINE_SCHEMA_VERSION = 21
     /** Cerramientos de muro. */
     const val RING_BEAM_SCHEMA_VERSION = 22
+    /** Cimentación de planta y petos de cubierta. */
+    const val FOUNDATION_SCHEMA_VERSION = 23
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -141,7 +144,9 @@ object BimNativeCodec {
                 .mapNotNull { s -> s.topLink?.let { s.id.value to it } })
             .sortedBy { it.first }
         val ruledStairs = document.elements().any { it is BimStair && ruled(it) }
-        val ringed = document.walls().any { it.ringBeam != null }
+        val founded = document.levels().any { it.foundation != null } ||
+            document.elements().any { it is BimRoof && it.parapetMm > 0.0 }
+        val ringed = founded || document.walls().any { it.ringBeam != null }
         // Los cerramientos exigen las mismas secciones que los contornos propios.
         val outlined = ringed || document.slabs().any { it.outline.isNotEmpty() } ||
             document.elements().any {
@@ -181,7 +186,15 @@ object BimNativeCodec {
                     "name" to it.name,
                     "elevationMm" to it.elevationMm,
                     "heightMm" to it.heightMm
-                )
+                ).apply {
+                    it.foundation?.let { f ->
+                        put("foundation", linkedMapOf<String, Any?>(
+                            "footingSideMm" to f.footingSideMm, "footingDepthMm" to f.footingDepthMm,
+                            "beamWidthMm" to f.beamWidthMm, "beamHeightMm" to f.beamHeightMm,
+                            "slabMm" to f.slabMm, "gravelMm" to f.gravelMm
+                        ))
+                    }
+                }
             },
             "nodes" to document.nodes().sortedBy { it.id.value }.map {
                 linkedMapOf<String, Any?>(
@@ -404,7 +417,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -450,7 +463,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..RING_BEAM_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..FOUNDATION_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -485,12 +498,14 @@ object BimNativeCodec {
             val levels = array(payload, "levels", "payload").mapIndexed { index, raw ->
                 val path = "payload.levels[" + index + "]"
                 val item = objectValue(raw, path)
-                exactKeys(item, setOf("id", "name", "elevationMm", "heightMm"), path)
+                val founding = if ("foundation" in item) setOf("foundation") else emptySet()
+                exactKeys(item, setOf("id", "name", "elevationMm", "heightMm") + founding, path)
                 BimLevel(
                     BimLevelId(string(item, "id", path)),
                     string(item, "name", path),
                     number(item, "elevationMm", path),
-                    nullableNumber(item["heightMm"], path + ".heightMm")
+                    nullableNumber(item["heightMm"], path + ".heightMm"),
+                    item["foundation"]?.let { decodeFoundation(it, path + ".foundation") }
                 )
             }
             val nodes = array(payload, "nodes", "payload").mapIndexed { index, raw ->
@@ -973,6 +988,7 @@ object BimNativeCodec {
                 if (element.holes.isNotEmpty()) map["holes"] = element.holes.map {
                     linkedMapOf<String, Any?>("id" to it.id.value, "ring" to encodeRing(it.ring))
                 }
+                if (element.parapetMm > 0.0) map["parapetMm"] = element.parapetMm
             }
             is BimStair -> map.putAll(linkedMapOf<String, Any?>(
                 "shape" to element.shape.name, "directionDeg" to element.directionDeg,
@@ -1002,6 +1018,18 @@ object BimNativeCodec {
         return map
     }
 
+    private fun decodeFoundation(raw: Any?, path: String): BimFoundation {
+        val item = objectValue(raw, path)
+        exactKeys(item, setOf(
+            "footingSideMm", "footingDepthMm", "beamWidthMm", "beamHeightMm", "slabMm", "gravelMm"
+        ), path)
+        fun value(key: String) = number(item, key, path)
+        return BimFoundation(
+            value("footingSideMm"), value("footingDepthMm"), value("beamWidthMm"), value("beamHeightMm"),
+            value("slabMm"), value("gravelMm")
+        )
+    }
+
     private val STAIR_OPENING_KEYS = setOf("headroomMm", "holeLengthMm", "holeWidthMm")
 
     private fun customOpening(stair: BimStair): Boolean =
@@ -1027,7 +1055,7 @@ object BimNativeCodec {
         val rules = if (kind == "stair" && "autoSteps" in item) setOf("autoSteps", "restrictedUse") else emptySet()
         val outline = when {
             kind == "hole" && "outline" in item -> setOf("outline")
-            kind == "roof" -> setOf("outline", "holes").filter { it in item }.toSet()
+            kind == "roof" -> setOf("outline", "holes", "parapetMm").filter { it in item }.toSet()
             kind == "stair" -> setOf("holeOutline", "waistMm").filter { it in item }.toSet()
             else -> emptySet()
         }
@@ -1049,7 +1077,8 @@ object BimNativeCodec {
                 value("slopePercent"), value("directionDeg"), value("overhangMm"), value("baseOffsetMm"),
                 value("thicknessMm"), nullableString(item["typeId"], path + ".typeId")?.let(::BimSlabTypeId),
                 if ("outline" in outline) decodeRing(item["outline"], path + ".outline") else emptyList(),
-                if ("holes" in outline) decodeRoofHoles(item["holes"], path + ".holes") else emptyList()
+                if ("holes" in outline) decodeRoofHoles(item["holes"], path + ".holes") else emptyList(),
+                if ("parapetMm" in outline) value("parapetMm") else 0.0
             )
             "stair" -> BimStair(
                 id, name, level, at,

@@ -49,8 +49,49 @@ object BimStoreys {
         val b = document.node(wall.endNodeId)?.position ?: return nominal
         val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
         val (next, slab) = above(document, level, middle, upper) ?: return nominal
-        val top = next.elevationMm + (slab?.let { it.topOffsetMm - it.thicknessMm } ?: 0.0)
+        var top = next.elevationMm + (slab?.let { it.topOffsetMm - it.thicknessMm } ?: 0.0)
+        if (slab == null) {
+            // Bajo un casetón la cubierta sigue: el muro remata debajo de ella.
+            flatRoofAt(document, level, middle)?.let { roof ->
+                val support = level.elevationMm + roof.baseOffsetMm
+                if (support > base + 1.0 && support < top) top = support
+            }
+        }
         return if (top > base + 1.0) top else nominal
+    }
+
+    /** Cubierta plana de [level] que cubre [point]. */
+    private fun flatRoofAt(document: BimDocument, level: BimLevel, point: BimPoint2): BimRoof? {
+        val roofs = document.elements().filterIsInstance<BimRoof>()
+            .filter { it.levelId == level.id && it.form == BimRoofForm.FLAT }
+        if (roofs.isEmpty()) return null
+        val own by lazy { shells(document, level.id) }
+        return roofs.firstOrNull { roof ->
+            val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(own, roof.location).orEmpty() }
+            ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), point) != null
+        }
+    }
+
+    /**
+     * Arranque absoluto de un muro. El que apoya en una cubierta sin forjado propio
+     * (casetón) empieza sobre su cara superior.
+     */
+    fun wallBase(document: BimDocument, wall: BimWall): Double {
+        val level = document.level(wall.levelId) ?: return wall.baseOffsetMm
+        val base = level.elevationMm + wall.baseOffsetMm
+        if (wall.baseOffsetMm != 0.0) return base
+        val below = document.levels().filter { it.elevationMm < level.elevationMm - 1.0 }
+            .maxByOrNull { it.elevationMm } ?: return base
+        val a = document.node(wall.startNodeId)?.position ?: return base
+        val b = document.node(wall.endNodeId)?.position ?: return base
+        val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+        val roof = flatRoofAt(document, below, middle) ?: return base
+        if (document.slabs().any { it.levelId == level.id }) {
+            val ring = BimRoomGeometry.shellAt(shells(document, level.id), middle)
+            if (ring != null && BimSlabCommands.slabIn(document, level.id, ring) != null) return base
+        }
+        val roofTop = below.elevationMm + roof.baseOffsetMm + roof.thicknessMm
+        return if (kotlin.math.abs(roofTop - level.elevationMm) <= 600.0) roofTop else base
     }
 
     /** Remate absoluto de un pilar; llega a la cota superior y atraviesa su forjado. */
@@ -85,7 +126,9 @@ object BimStoreys {
             val level = document.level(column.levelId) ?: return@mapNotNull null
             val upper = cache.getOrPut(level.id) { shellsAbove(document, level) }
             ColumnSpan(
-                column, BimBuildingGeometry.footprint(column), level.elevationMm,
+                column, BimBuildingGeometry.footprint(column),
+                // Sobre cimentación el pilar baja hasta la cara superior de la zapata.
+                level.elevationMm - (level.foundation?.slabMm ?: 0.0),
                 columnTop(document, column, upper)
             )
         }

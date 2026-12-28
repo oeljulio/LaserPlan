@@ -156,6 +156,14 @@ object BimRoomGeometry {
     }
 
     /** Partes comunes de dos contornos simples, en sentido antihorario. */
+    fun inset(ring: List<BimPoint2>, distanceMm: Double): List<List<BimPoint2>> {
+        val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
+        val inner = BufferOp.bufferOp(polygon(ring, emptyList()), -distanceMm, parameters)
+        return (0 until inner.numGeometries).mapNotNull { inner.getGeometryN(it) as? Polygon }
+            .filter { !it.isEmpty }
+            .map { part -> part.exteriorRing.coordinates.dropLast(1).map { BimPoint2(it.x, it.y) } }
+    }
+
     fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
         val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
         return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }

@@ -191,7 +191,9 @@ data class BimLevel(
     val id: BimLevelId,
     val name: String,
     val elevationMm: Double,
-    val heightMm: Double? = null
+    val heightMm: Double? = null,
+    /** Zapatas, riostras y solera bajo esta planta; nulo si no apoya en el terreno. */
+    val foundation: BimFoundation? = null
 ) {
     init {
         require(name.isNotBlank()) { "El nombre del nivel no puede estar vacío." }

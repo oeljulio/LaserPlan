@@ -275,9 +275,17 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 Numbers(element, listOf(
                     Field("Pendiente %", element.slopePercent), Field("Orientación °", element.directionDeg),
                     Field("Alero mm", element.overhangMm), Field("Apoyo mm", element.baseOffsetMm)
-                ), viewModel) {
+                ) + if (element.form == BimRoofForm.FLAT) listOf(Field("Peto mm", element.parapetMm))
+                else emptyList(), viewModel) {
                     element.copy(
-                        slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3]
+                        slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
+                        parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm
+                    )
+                }
+                if (element.form == BimRoofForm.FLAT) {
+                    Text(
+                        "Peto: 900 mm si la caída es de 6 m o menos; 1100 mm si es mayor (CTE DB-SUA).",
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }

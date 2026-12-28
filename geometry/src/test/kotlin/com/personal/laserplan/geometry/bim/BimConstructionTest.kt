@@ -1,0 +1,138 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BimConstructionTest {
+    private fun run(document: BimDocument, command: BimCommand) =
+        BimCommandProcessor.execute(document, command).document
+
+    private fun wall(document: BimDocument, level: BimLevelId, from: BimPoint2, to: BimPoint2) = run(
+        document,
+        BimWallEditorCommands.create(document, level, from, to, thicknessMm = 200.0, heightMm = 2600.0).command
+    )
+
+    private fun column(id: String, level: BimLevelId, x: Double) = BimColumn(
+        BimBuildingId(id), id, level, BimPoint2(x, 0.0), false, 300.0, 300.0, 0.0, 2600.0,
+        BimMaterialId("hormigon-armado")
+    )
+
+    @Test
+    fun theRingBeamRunsOverTheColumnAndOpeningsGetALintel() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        document = wall(document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0))
+        val built = document.walls().single().copy(ringBeam = BimRingBeam())
+        document = run(document, BimCommand.PutWall(built))
+        document = run(document, BimCommand.PutElement(column("p", level, 0.0)))
+        document = run(document, BimCommand.PutOpening(
+            BimOpening(
+                BimOpeningId("v"), built.id, BimOpeningType.WINDOW, 1500.0, 1000.0,
+                BimSillHeight.Defined(900.0), 1000.0
+            )
+        ))
+        val meshes = BimSceneBuilder.build(document).meshes
+        val beam = meshes.single { it.kind == BimMeshKind.RING_BEAM }
+        assertTrue(beam.triangles.minOf { it.xMm } <= 0.0)
+        val lintel = meshes.single { it.kind == BimMeshKind.LINTEL }
+        assertEquals(1900.0, lintel.triangles.minOf { it.zMm }, 1e-6)
+        assertEquals(2100.0, lintel.triangles.maxOf { it.zMm }, 1e-6)
+        assertEquals(1300.0, lintel.triangles.minOf { it.xMm }, 1e-6)
+        assertEquals(2700.0, lintel.triangles.maxOf { it.xMm }, 1e-6)
+    }
+
+    @Test
+    fun foundationsGoUnderTheLowestLevelAndAreSaved() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        document = run(document, BimCommand.PutElement(column("a", level.id, 0.0)))
+        document = run(document, BimCommand.PutElement(column("b", level.id, 4000.0)))
+        document = run(document, BimCommand.PutLevel(level.copy(foundation = BimFoundation())))
+        val solids = BimFoundationGeometry.solids(document, document.levels().single())
+        assertEquals(2, solids.count { it.part == BimFoundationPart.FOOTING })
+        assertTrue(solids.any { it.part == BimFoundationPart.BEAM })
+        assertTrue(solids.any { it.part == BimFoundationPart.SLAB })
+        val footing = solids.first { it.part == BimFoundationPart.FOOTING }
+        assertEquals(level.elevationMm - 150.0, footing.topMm, 1e-6)
+        assertEquals(level.elevationMm - 650.0, footing.bottomMm, 1e-6)
+        // El pilar apoya en la zapata.
+        assertEquals(footing.topMm, BimStoreys.columns(document).first().base, 1e-6)
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(23, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(BimFoundation(), BimNativeCodec.decode(encoded).levels().single().foundation)
+    }
+
+    @Test
+    fun aFlatRoofCanHaveAParapet() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val ring = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val roof = BimRoof(
+            BimBuildingId("c"), "Cubierta 1", level, BimPoint2(2000.0, 3000.0), BimRoofForm.FLAT, 0.0, 0.0,
+            0.0, 2600.0, 300.0, outline = ring, parapetMm = 900.0
+        )
+        document = run(document, BimCommand.PutElement(roof))
+        val parapet = BimSceneBuilder.build(document).meshes.single { it.kind == BimMeshKind.PARAPET }
+        assertEquals(2900.0, parapet.triangles.minOf { it.zMm }, 1e-6)
+        assertEquals(3800.0, parapet.triangles.maxOf { it.zMm }, 1e-6)
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(23, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(roof, BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
+    fun axesMoveAddAndRemoveKeepingTheirNames() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        document = run(
+            document, BimGridCommands.replace(document, BimGridSpec(listOf(4000.0, 4000.0), listOf(3000.0)))
+        )
+        document = run(document, BimCommand.PutElement(column("p", level, 4000.0)))
+        fun axis(label: String) = BimGridCommands.lines(document).single { it.label == label }
+
+        document = run(document, BimGridCommands.move(document, axis("2").id, 500.0, true))
+        assertEquals(listOf(4500.0, 3500.0), BimGridCommands.spec(document)!!.numbered)
+        assertEquals(4500.0, (document.elements().single() as BimColumn).location.xMm, 1e-6)
+
+        document = run(document, BimGridCommands.add(document, axis("1").id, 2000.0))
+        assertEquals(listOf(2000.0, 2500.0, 3500.0), BimGridCommands.spec(document)!!.numbered)
+        assertEquals("3", BimGridCommands.lines(document).single { it.start.xMm == 4500.0 }.label)
+
+        document = run(document, BimGridCommands.remove(document, axis("2").id))
+        assertEquals(listOf(4500.0, 3500.0), BimGridCommands.spec(document)!!.numbered)
+        assertEquals(listOf(3000.0), BimGridCommands.spec(document)!!.lettered)
+    }
+
+    @Test
+    fun aStairBoxSitsOnTheRoofAndTheWallsBelowStopUnderIt() {
+        var document = BimDocument.empty()
+        val ground = document.levels().single()
+        val top = BimLevel(BimLevelId("azotea"), "Azotea", ground.elevationMm + 2900.0)
+        document = run(document, BimCommand.PutLevel(top))
+        val corners = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 4000.0), BimPoint2(0.0, 4000.0)
+        )
+        for (level in listOf(ground.id, top.id)) {
+            for (i in corners.indices) {
+                document = wall(document, level, corners[i], corners[(i + 1) % corners.size])
+            }
+        }
+        document = run(document, BimCommand.PutElement(
+            BimRoof(
+                BimBuildingId("c"), "Cubierta 1", ground.id, BimPoint2(2000.0, 2000.0), BimRoofForm.FLAT,
+                0.0, 0.0, 0.0, 2600.0, 300.0
+            )
+        ))
+        val upper = BimStoreys.shellsAbove(document, ground)
+        val below = document.walls().first { it.levelId == ground.id }
+        val above = document.walls().first { it.levelId == top.id }
+        assertEquals(ground.elevationMm + 2600.0, BimStoreys.wallTop(document, below, upper), 1e-6)
+        assertEquals(ground.elevationMm + 2900.0, BimStoreys.wallBase(document, above), 1e-6)
+        val roof = BimSceneBuilder.build(document).meshes.single { it.kind == BimMeshKind.ROOF }
+        assertTrue(roof.triangles.isNotEmpty())
+    }
+}

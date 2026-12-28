@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.personal.laserplan.geometry.bim.BimGridLine
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
@@ -58,6 +59,8 @@ internal fun BimToolBar(
     var hintClosed by rememberSaveable(state.document.id.toString()) { mutableStateOf(false) }
     val untouched = !hintClosed && state.activeTool == BimEditorTool.SELECT && state.document.nodes().isEmpty() &&
         state.document.draftingItems().isEmpty() && state.document.elements().isEmpty()
+    var editingFoundation by rememberSaveable { mutableStateOf(false) }
+    if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
     var editingLevel by rememberSaveable { mutableStateOf(false) }
     if (editingLevel) BimLevelDialog(state, viewModel) { editingLevel = false }
     @Composable
@@ -65,6 +68,11 @@ internal fun BimToolBar(
         onClick = { onAids(!aidsOpen) }, modifier = modifier.heightIn(min = 48.dp),
         contentPadding = PaddingValues(horizontal = 4.dp)
     ) { Text(if (aidsOpen) "Cerrar ayudas" else "Ayudas") }
+
+    if (state.axis != null) {
+        BimAxisBar(state, viewModel) { editingGrid = true }
+        return
+    }
 
     if (state.activeTool != BimEditorTool.SELECT) {
         if (state.activeTool == BimEditorTool.STAIR) BimStairChoiceBar(state, viewModel)
@@ -83,12 +91,15 @@ internal fun BimToolBar(
         label to { onAids(false); viewModel.setTool(tool) }
     val tools: List<Pair<String, () -> Unit>> = when (category) {
         BimToolCategory.SETOUT -> listOf(
-            "Ejes" to { editingGrid = true },
+            "Ejes" to {
+                if (state.document.draftingItems().any { it is BimGridLine }) viewModel.editAxes()
+                else editingGrid = true
+            },
             "+ Arriba" to { viewModel.addLevel(false) }, "+ Abajo" to { viewModel.addLevelBelow() },
             "Duplicar" to { viewModel.addLevel(true) }, "Niveles" to { editingLevel = true }
         )
         BimToolCategory.STRUCTURE -> listOf(
-            tool("Pilar", BimEditorTool.COLUMN), tool("Forjado", BimEditorTool.SLAB),
+            "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN), tool("Forjado", BimEditorTool.SLAB),
             tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
             tool("Cubierta", BimEditorTool.ROOF)
         )

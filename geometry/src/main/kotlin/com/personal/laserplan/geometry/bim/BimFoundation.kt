@@ -1,0 +1,135 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * Cimentación superficial de una planta. Las medidas son un predimensionado
+ * declarado por el usuario, sin cálculo geotécnico ni estructural. La cota de la
+ * planta es la cara superior de la solera.
+ */
+data class BimFoundation(
+    val footingSideMm: Double = 1000.0,
+    val footingDepthMm: Double = 500.0,
+    val beamWidthMm: Double = 400.0,
+    val beamHeightMm: Double = 400.0,
+    val slabMm: Double = 150.0,
+    val gravelMm: Double = 200.0
+) {
+    init {
+        require(listOf(footingSideMm, footingDepthMm, beamWidthMm, beamHeightMm, slabMm)
+            .all { it.isFinite() && it >= 50.0 }) { "Las medidas de la cimentación deben ser de 50 mm o más." }
+        require(gravelMm.isFinite() && gravelMm >= 0.0) { "El encachado no puede ser negativo." }
+    }
+}
+
+/** Qué es cada volumen de la cimentación. */
+enum class BimFoundationPart { FOOTING, BEAM, SLAB, GRAVEL }
+
+/** Volumen derivado: contorno con sus huecos, entre dos cotas absolutas. */
+data class BimFoundationSolid(
+    val part: BimFoundationPart,
+    val rings: List<List<BimPoint2>>,
+    val bottomMm: Double,
+    val topMm: Double
+)
+
+/** Zapatas bajo los pilares, riostras bajo muros y entre pilares, encachado y solera. */
+object BimFoundationGeometry {
+    private const val ALIGN_MM = 150.0
+
+    fun solids(document: BimDocument, level: BimLevel): List<BimFoundationSolid> {
+        val data = level.foundation ?: return emptyList()
+        val columns = document.elements().filterIsInstance<BimColumn>().filter { it.levelId == level.id }
+        val walls = document.walls().filter { it.levelId == level.id }.mapNotNull { wall ->
+            val a = document.node(wall.startNodeId)?.position ?: return@mapNotNull null
+            val b = document.node(wall.endNodeId)?.position ?: return@mapNotNull null
+            Triple(a, b, wall.thicknessMm)
+        }
+        val top = level.elevationMm
+        val under = top - data.slabMm
+        val result = ArrayList<BimFoundationSolid>()
+        val taken = ArrayList<List<BimPoint2>>()
+
+        fun add(part: BimFoundationPart, ring: List<BimPoint2>, depth: Double) {
+            BimRoomGeometry.minus(ring, taken).forEach { rings ->
+                result += BimFoundationSolid(part, rings, under - depth, under)
+            }
+            taken += ring
+        }
+        columns.forEach { column ->
+            add(
+                BimFoundationPart.FOOTING,
+                square(column.location, data.footingSideMm, column.rotationDeg), data.footingDepthMm
+            )
+        }
+        val links = links(columns)
+        (walls.map { it.first to it.second } + links).forEach { (a, b) ->
+            strip(a, b, data.beamWidthMm)?.let { add(BimFoundationPart.BEAM, it, data.beamHeightMm) }
+        }
+
+        // La solera llega hasta la cara exterior de muros y pilares.
+        val outlines = columns.map { BimBuildingGeometry.footprint(it) } +
+            walls.mapNotNull { (a, b, thickness) -> strip(a, b, thickness) } +
+            links.mapNotNull { (a, b) -> strip(a, b, columns.minOf { it.widthMm }) }
+        if (outlines.isEmpty()) return result
+        val shells = BimRoomGeometry.shells(
+            outlines.map { BimPlanRegion(it, emptyList(), emptyList(), 0.0) }
+        )
+        val footprints = columns.map { BimBuildingGeometry.footprint(it) }
+        for (shell in shells) {
+            // Un forjado dibujado en la planta manda sobre la solera derivada.
+            if (BimSlabCommands.slabIn(document, level.id, shell) == null) {
+                BimRoomGeometry.minus(shell, footprints).forEach { rings ->
+                    result += BimFoundationSolid(BimFoundationPart.SLAB, rings, under, top)
+                }
+            }
+            if (data.gravelMm > 0.0) {
+                BimRoomGeometry.minus(shell, taken).forEach { rings ->
+                    result += BimFoundationSolid(BimFoundationPart.GRAVEL, rings, under - data.gravelMm, under)
+                }
+            }
+        }
+        return result
+    }
+
+    /** Cada pilar se ata con el vecino alineado más próximo en sus dos direcciones. */
+    private fun links(columns: List<BimColumn>): List<Pair<BimPoint2, BimPoint2>> = columns.flatMap { column ->
+        val a = Math.toRadians(column.rotationDeg)
+        listOf(cos(a) to sin(a), -sin(a) to cos(a)).flatMap { (ux, uy) ->
+            listOf(1.0, -1.0).mapNotNull { sign ->
+                columns.filter { other ->
+                    val dx = other.location.xMm - column.location.xMm
+                    val dy = other.location.yMm - column.location.yMm
+                    (dx * ux + dy * uy) * sign > ALIGN_MM && abs(dy * ux - dx * uy) <= ALIGN_MM
+                }.minByOrNull { it.location.distanceTo(column.location) }?.let { other ->
+                    // Siempre en el mismo orden, para no repetir el tramo.
+                    if (column.id.value < other.id.value) column.location to other.location
+                    else other.location to column.location
+                }
+            }
+        }
+    }.distinct()
+
+    private fun square(at: BimPoint2, side: Double, rotationDeg: Double): List<BimPoint2> {
+        val a = Math.toRadians(rotationDeg)
+        val half = side / 2.0
+        return listOf(-half to -half, half to -half, half to half, -half to half).map { (u, v) ->
+            BimPoint2(at.xMm + u * cos(a) - v * sin(a), at.yMm + u * sin(a) + v * cos(a))
+        }
+    }
+
+    /** Banda de [width] sobre el eje, prolongada media anchura en los extremos. */
+    private fun strip(a: BimPoint2, b: BimPoint2, width: Double): List<BimPoint2>? {
+        val length = a.distanceTo(b)
+        if (length < 1.0) return null
+        val ux = (b.xMm - a.xMm) / length
+        val uy = (b.yMm - a.yMm) / length
+        val half = width / 2.0
+        fun at(station: Double, side: Double) =
+            BimPoint2(a.xMm + ux * station - uy * side, a.yMm + uy * station + ux * side)
+        return listOf(at(-half, -half), at(length + half, -half), at(length + half, half), at(-half, half))
+    }
+}

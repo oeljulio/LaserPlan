@@ -28,6 +28,7 @@ import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimGridCommands
 import com.personal.laserplan.geometry.bim.BimGridSpec
+import com.personal.laserplan.geometry.bim.BimFoundation
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
@@ -158,6 +159,16 @@ private val AXIS_SNAP_KINDS = setOf(
 /** Qué hace un toque mientras se edita un contorno. */
 enum class BimOutlineMode { MOVE, ADD, REMOVE, HOLE }
 
+/** Modo de edición de ejes: el elegido, el que se arrastra y cómo se mueve. */
+data class BimAxisEdit(
+    val selected: BimDraftingId? = null,
+    /** El siguiente toque sitúa un eje paralelo al elegido. */
+    val adding: Boolean = false,
+    val withElements: Boolean = false,
+    /** Desplazamiento en mm mientras se arrastra. */
+    val delta: Double? = null
+)
+
 /** Edición de contorno: de un forjado o de una cubierta, con la silueta que se está arrastrando. */
 data class BimOutlineEdit(
     val slabId: BimSlabId? = null,
@@ -198,6 +209,8 @@ data class BimEditorUiState(
     val elementPreview: BimBuildingElement? = null,
     /** Forjado o cubierta cuyo contorno se está editando con tiradores. */
     val outline: BimOutlineEdit? = null,
+    /** Edición de ejes en el plano; nulo fuera de ese modo. */
+    val axis: BimAxisEdit? = null,
     /** Escalera recién encajada en un recuadro y las demás que caben en él. */
     val stairFit: BimStairChoice? = null,
     val elementGuides: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
@@ -408,6 +421,7 @@ class BimEditorViewModel(
     fun setTool(tool: BimEditorTool) {
         state = state.copy(
             activeTool = tool,
+            axis = null,
             cotaStart = null,
             cotaThrough = null,
             selectedDimensionId = null,
@@ -2564,6 +2578,65 @@ class BimEditorViewModel(
     }
 
     /** Crea, cambia o quita (con `null`) los ejes de replanteo. */
+    fun editAxes(selected: BimDraftingId? = null) {
+        setTool(BimEditorTool.SELECT)
+        selectWall(null)
+        state = state.copy(
+            axis = BimAxisEdit(selected), selectedElementId = null, selectedSlabId = null,
+            message = "Toca un eje y arrástralo, o usa los botones de abajo."
+        )
+    }
+
+    fun closeAxes() {
+        state = state.copy(axis = null, message = "Ejes guardados.")
+    }
+
+    fun updateAxis(edit: BimAxisEdit) {
+        state = state.copy(axis = edit)
+    }
+
+    /** Mueve el eje elegido [delta] mm: hacia la derecha o hacia arriba si es positivo. */
+    fun moveAxis(delta: Double) {
+        val edit = state.axis ?: return
+        val id = edit.selected ?: return
+        state = state.copy(axis = edit.copy(delta = null))
+        if (Math.abs(delta) < 1.0) return
+        applyAxis(
+            if (edit.withElements) "Eje movido con sus muros y pilares." else "Eje movido."
+        ) { BimGridCommands.move(state.document, id, delta, edit.withElements) }
+    }
+
+    fun addAxis(offset: Double) {
+        val edit = state.axis ?: return
+        val id = edit.selected ?: return
+        state = state.copy(axis = edit.copy(adding = false))
+        applyAxis("Eje añadido.") { BimGridCommands.add(state.document, id, offset) }
+    }
+
+    fun removeAxis() {
+        val edit = state.axis ?: return
+        val id = edit.selected ?: return
+        state = state.copy(axis = edit.copy(selected = null, adding = false))
+        applyAxis("Eje borrado.") { BimGridCommands.remove(state.document, id) }
+    }
+
+    private fun applyAxis(message: String, command: () -> BimCommand) {
+        try {
+            runWallCommand(command(), message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudieron cambiar los ejes.")
+        }
+    }
+
+    /** Pone, cambia o quita la cimentación bajo la planta más baja. */
+    fun setFoundation(foundation: BimFoundation?) {
+        val level = state.document.levels().minByOrNull { it.elevationMm } ?: return
+        runWallCommand(
+            BimCommand.PutLevel(level.copy(foundation = foundation)),
+            if (foundation == null) "Cimentación quitada." else "Cimentación guardada en «" + level.name + "»."
+        )
+    }
+
     fun setGrid(spec: BimGridSpec?) {
         try {
             runWallCommand(

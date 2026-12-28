@@ -66,7 +66,9 @@ data class BimRoof(
     /** Contorno de apoyo editado a mano; vacío sigue a los muros. */
     val outline: List<BimPoint2> = emptyList(),
     /** Huecos propios: lucernarios, salidas, patinillos. */
-    val holes: List<BimRoofHole> = emptyList()
+    val holes: List<BimRoofHole> = emptyList(),
+    /** Altura del peto perimetral sobre una cubierta plana; 0 sin peto. */
+    val parapetMm: Double = 0.0
 ) : BimBuildingElement
 
 /**

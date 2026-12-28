@@ -97,7 +97,8 @@ object BimGlb {
                     mesh.kind == BimMeshKind.SLAB -> Group.SLAB
                     mesh.kind == BimMeshKind.ROOF -> Group.ROOF
                     mesh.kind == BimMeshKind.COLUMN || mesh.kind == BimMeshKind.STAIR ||
-                        mesh.kind == BimMeshKind.RING_BEAM -> Group.STRUCTURE
+                        mesh.kind == BimMeshKind.RING_BEAM || mesh.kind == BimMeshKind.LINTEL ||
+                        mesh.kind == BimMeshKind.FOOTING -> Group.STRUCTURE
                     mesh.kind == BimMeshKind.DOOR -> Group.DOOR
                     mesh.kind == BimMeshKind.WINDOW -> Group.WINDOW
                     else -> Group.WALL

@@ -97,6 +97,7 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import com.personal.laserplan.geometry.bim.BimStoreys
+import com.personal.laserplan.geometry.bim.BimFoundationGeometry
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
@@ -169,6 +170,10 @@ fun BimEditorScreen(
     }
 
     BackHandler(enabled = view3d && state.activeTool == BimEditorTool.SELECT) { view3d = false }
+    BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
+    val foundationSolids = remember(state.document.revision, state.activeLevelId) {
+        state.document.level(state.activeLevelId)?.let { BimFoundationGeometry.solids(state.document, it) }.orEmpty()
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -289,6 +294,17 @@ fun BimEditorScreen(
                                 viewModel, latestState, snapTolerancePx, latestAligning,
                                 onAligned = { aligningArea = false }
                             ) { areaDraft = it }
+                        } else if (state.axis != null) {
+                            Modifier
+                                .bimAxis(viewModel, latestState)
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { centroid, pan, zoom, _ ->
+                                        viewModel.transformViewport(
+                                            zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                            centroid.x - size.width / 2.0, centroid.y - size.height / 2.0
+                                        )
+                                    }
+                                }
                         } else if (state.outline != null) {
                             Modifier
                                 .bimOutline(viewModel, latestState, snapTolerancePx)
@@ -307,7 +323,13 @@ fun BimEditorScreen(
                                 .bimDrag(viewModel, latestState, snapTolerancePx)
                                 .pointerInput(state.document.revision, state.activeLevelId) {
                                     detectTapGestures { offset ->
-                                        tapModel(viewModel, latestState.value, offset, snapTolerancePx)
+                                        // Tocar el globo de un eje abre la edición de ejes.
+                                        val current = latestState.value
+                                        val bubble = if (current.activeTool != BimEditorTool.SELECT) null
+                                        else axisBubbleAt(current, offset, size.width.toDouble(),
+                                            size.height.toDouble(), 16.dp.toPx())
+                                        if (bubble != null) viewModel.editAxes(bubble.id)
+                                        else tapModel(viewModel, current, offset, snapTolerancePx)
                                     }
                                 }
                                 .pointerInput(Unit) {
@@ -351,6 +373,7 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
+                drawFoundation(state, foundationSolids)
                 drawGrid(state, textMeasurer)
 
                 val projection = state.projection

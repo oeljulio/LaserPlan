@@ -1,5 +1,15 @@
 # LaserPlan — Estado del proyecto
 
+## Fase de obra: cimentación, unión del casetón, dinteles, petos y ejes (2026-12-28, rama bim/replanteo)
+
+- Cimentación bajo la planta más baja (zapata por pilar, riostras, encachado y solera). Es un predimensionado declarado, sin cálculo geotécnico ni estructural.
+- La cubierta continúa bajo el casetón; los muros inferiores rematan bajo ella y los del casetón arrancan encima. El cerramiento pasa continuo sobre los pilares.
+- Dinteles automáticos (200 mm de canto y de apoyo) en muros de bloque; petos en cubierta plana.
+- Ejes editables en el plano: mover, añadir, borrar y, opcionalmente, arrastrar muros y pilares.
+- Formato nativo 23 (cimentación y petos).
+- Pendiente: escalón de la puerta a la azotea, impermeabilización, barandillas, armado de zapatas, cimentación en la vista de plano imprimible.
+- Aceptación en dispositivo: pendiente del usuario.
+
 ## Recorrido de obra, paso 1: replanteo (2026-12-27, pendiente de aceptación)
 
 - Ejes de replanteo por separaciones, con origen y giro; se ven en todas las plantas y en el plano PDF. Muros, pilares y objetos se enganchan a ellos. Los muros no quedan ligados: mover los ejes no los mueve.
