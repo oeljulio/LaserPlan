@@ -152,6 +152,7 @@ fun BimEditorScreen(
     /** Una región se dibuja cortada si alguno de sus muros cruza el plano. */
     var cutDialog by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
+    var split by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
     // En 3D las propiedades se abren a petición, para no tapar el modelo.
     var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId,
@@ -213,6 +214,10 @@ fun BimEditorScreen(
                 ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
+                        text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
+                        onClick = { menuOpen = false; split = !split; view3d = false }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Guardar") },
                         enabled = state.storageError == null && !state.migrationRequired,
                         onClick = { menuOpen = false; viewModel.saveNow() }
@@ -268,18 +273,40 @@ fun BimEditorScreen(
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
         var aligningArea by remember(state.activeTool, state.printViewIndex) { mutableStateOf(false) }
         val latestAligning = rememberUpdatedState(aligningArea)
+        // Elegir en 3D: si el objeto es de otra planta, primero se cambia a ella.
+        val pick3d: (String?) -> Unit = pick@{ id ->
+            if (state.activeTool != BimEditorTool.SELECT) return@pick
+            val opening = state.document.openings().firstOrNull { it.id.value == id }
+            val slab = state.document.slabs().firstOrNull { it.id.value == id }
+            val element = state.document.elements().firstOrNull { it.id.value == id }
+            if (id != null && BimFoundationIds.parse(id) != null) viewModel.selectFoundation(id)
+            else if (element != null) viewModel.selectElement(element.id)
+            else if (opening != null) viewModel.selectOpening(opening.id)
+            else if (slab != null) viewModel.selectSlab(slab.id)
+            else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
+            val levelId = state.document.elements().firstOrNull { it.id.value == id }?.levelId
+                ?: state.document.walls().firstOrNull { it.id.value == id }?.levelId
+                ?: state.document.openings().firstOrNull { it.id.value == id }
+                    ?.let { state.document.wall(it.hostWallId)?.levelId }
+            if (levelId != null && levelId != state.activeLevelId) {
+                viewModel.goToLevel(levelId)
+                when {
+                    state.document.elements().any { it.id.value == id } ->
+                        viewModel.selectElement(state.document.elements().first { it.id.value == id }.id)
+                    state.document.openings().any { it.id.value == id } ->
+                        viewModel.selectOpening(state.document.openings().first { it.id.value == id }.id)
+                    else -> viewModel.selectWall(state.document.walls().first { it.id.value == id }.id)
+                }
+            }
+        }
+        if (split && !view3d) {
+            Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel)
+            }
+        }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
-                Bim3DView(state, camera3d, { camera3d = it }) { id ->
-                    val opening = state.document.openings().firstOrNull { it.id.value == id }
-                    val slab = state.document.slabs().firstOrNull { it.id.value == id }
-                    val element = state.document.elements().firstOrNull { it.id.value == id }
-                    if (id != null && BimFoundationIds.parse(id) != null) viewModel.selectFoundation(id)
-                    else if (element != null) viewModel.selectElement(element.id)
-                    else if (opening != null) viewModel.selectOpening(opening.id)
-                    else if (slab != null) viewModel.selectSlab(slab.id)
-                    else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
-                }
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel)
             } else {
             val planState = rememberPlanView(state)
             val planView = planState.view
