@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Cálculo del 3D, segunda mejora (2026-12-28, rama bim/3d-fluido, sin unir)
+
+Commit 74c812f, CI #521 correcto, firma fija. Además de las restas, se reutilizan las
+triangulaciones y las uniones de contornos (`GeometryMemo`). En la casa de medición de CI,
+el recálculo tras cambiar la altura de un muro promedió ~50 ms (antes ~100 ms). Sin medir
+en un móvil.
+
 ## 3D por piezas (2026-12-28, rama bim/3d-rapido, unida a main a petición del usuario)
 
 `bim/replanteo` se unió a `main` (aac6959, CI #511 correcto, firma fija). Esa unión no
