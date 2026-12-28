@@ -139,10 +139,12 @@ object BimBuildingCommands {
                     it.copy(id = BimOpeningId.generate(), hostWallId = wallIds.getValue(it.hostWallId))
                 )
             }
-            // Los pilares continúan y la cubierta pasa arriba.
+            // Los pilares y las vigas continúan y la cubierta pasa arriba.
             document.elements().filter { it.levelId == copyWallsFrom }.forEach {
                 if (it is BimColumn) {
                     commands += BimCommand.PutElement(it.copy(id = BimBuildingId.generate(), levelId = level.id, topLink = null))
+                } else if (it is BimBeam) {
+                    commands += BimCommand.PutElement(it.copy(id = BimBuildingId.generate(), levelId = level.id))
                 } else if (it is BimRoof) {
                     commands += BimCommand.PutElement(it.copy(levelId = level.id))
                 }

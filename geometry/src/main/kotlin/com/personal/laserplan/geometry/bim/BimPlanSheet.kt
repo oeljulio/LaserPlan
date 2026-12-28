@@ -179,6 +179,12 @@ object BimPlanSheetBuilder {
                 .sortedBy { it.id.value }
                 .forEach { drawOpening(drawing, document, it, cutHeightMm, settings.scale) }
         }
+        // Porches y balcones: forjados con contorno propio.
+        if (shows(BimPrintCategory.WALLS)) {
+            document.slabs().filter { it.levelId == level && it.outline.isNotEmpty() }.forEach {
+                drawing.path(listOf(it.outline), true, pen = PEN_PROJECTION)
+            }
+        }
         BimPlanShapes.of(document, level).filter { !it.dashed }.filter { it.id.value !in hidden && shows(BimPrintCategory.WALLS) }
             .forEach { shape ->
                 shape.outlines.forEach {

@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Planta de trabajo desde el 3D (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La planta corta y proyecta la escena 3D (`BimPlanViewBuilder`): sección de muros sin rayas en los encuentros, proyección bajo el corte y rayas por encima. El símbolo de puerta o ventana solo se muestra al seleccionarla.
+- El plano PDF no cambia (salvo el contorno de porches y balcones): conserva los símbolos.
+- Corregidos: forjado sin muros visible y seleccionable, forjado en L, y «Duplicar» copia las vigas.
+- Pendiente: que el plano PDF use el mismo corte; alzados y secciones.
+
 ## Contorno libre y planos de cimentación y estructura (2026-12-28, unido a main; aceptación en dispositivo pendiente)
 
 - Forjado o cubierta «Sin muros (2 esquinas)»: rectángulo orientado con el muro más largo, con enganche; se recorta para no solapar lo que hay. La forma se retoca después con la edición de contorno.

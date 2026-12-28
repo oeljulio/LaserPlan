@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimSlabHole
+import androidx.compose.ui.graphics.drawscope.clipPath
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -284,6 +286,7 @@ fun BimEditorScreen(
             val planShapes = remember(state.document, state.activeLevelId) {
                 BimPlanShapes.of(state.document, state.activeLevelId)
             }
+            val planView = rememberPlanView(state)
             Canvas(
                 modifier = Modifier.fillMaxSize()
                     // El plano nunca se pinta sobre los controles.
@@ -377,6 +380,7 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
+                planView?.let { drawPlanBelow(state, it, surfaceColor, primaryColor) }
                 drawFoundation(state, foundationSolids)
                 drawGrid(state, textMeasurer)
                 state.beamStart?.let {
@@ -426,7 +430,27 @@ fun BimEditorScreen(
                 // Un único trazado por capa: pintar cada región por separado deja
                 // costuras de suavizado entre ellas. NonZero funde las regiones
                 // (exterior antihorario, huecos horarios) sin líneas internas.
-                projection?.wallRegions?.let { regions ->
+                val selectedSegments = state.selectedWallId?.takeIf { state.document.wall(it) != null }
+                    ?.let { BimWallRuns.of(state.document, it).wallIds.map { id -> id.value }.toSet() }.orEmpty()
+                planView?.let { view ->
+                    drawPlanCut(state, view, surfaceColor, primaryColor, selectedSegments) { walls ->
+                        // Las capas solo se ven donde el muro está realmente cortado.
+                        clipPath(walls) {
+                            layerBands.forEach { band ->
+                                val path = Path().apply {
+                                    fillType = PathFillType.EvenOdd
+                                    addModelRing(this, camera, band.outerRing, width, height)
+                                    band.holes.forEach { addModelRing(this, camera, it, width, height) }
+                                }
+                                state.document.material(band.materialId)
+                                    ?.let { drawPath(path, materialColor(it.color)) }
+                                drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
+                            }
+                        }
+                    }
+                }
+                // Si la planta aún no está calculada, se dibujan los muros por sus contornos.
+                projection?.wallRegions?.takeIf { planView == null }?.let { regions ->
                     fun union(included: List<BimPlanRegion>) = Path().apply {
                         fillType = PathFillType.NonZero
                         included.forEach { region ->
@@ -469,7 +493,9 @@ fun BimEditorScreen(
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
                 }
 
-                planShapes.forEach { shape ->
+                // Los huecos de forjado son vacíos: se señalan con su aspa.
+                planShapes.filter { planView == null || state.document.element(it.id) is BimSlabHole }
+                    .forEach { shape ->
                     val ink = if (shape.id == state.selectedElementId) primaryColor else Color(0xFF344054)
                     shape.outlines.forEach { ring ->
                         val path = Path().apply { addModelRing(this, camera, ring, width, height) }
@@ -488,6 +514,8 @@ fun BimEditorScreen(
 
                 projection?.openings?.forEach { mark ->
                     val opening = state.document.opening(mark.openingId) ?: return@forEach
+                    // El símbolo, con su giro, solo en el elegido; el resto se ve como está en 3D.
+                    if (planView != null && opening.id != state.selectedOpeningId) return@forEach
                     val ink = if (opening.id == state.selectedOpeningId) primaryColor else Color(0xFF344054)
                     drawOpening(state, opening, surfaceColor, ink)
                 }

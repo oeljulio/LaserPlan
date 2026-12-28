@@ -1,6 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.jts.BimSectionGeometry
 
 /** Forjados definidos por un punto: su contorno se deduce de los muros. */
 object BimSlabCommands {
@@ -9,7 +10,11 @@ object BimSlabCommands {
     /** Forjado existente cuyo punto está dentro de [ring]. */
     fun slabIn(document: BimDocument, levelId: BimLevelId, ring: List<BimPoint2>): BimSlab? =
         document.slabs().firstOrNull {
-            it.levelId == levelId && BimRoomGeometry.shellAt(listOf(ring), it.location) != null
+            it.levelId == levelId && BimRoomGeometry.shellAt(
+                listOf(ring),
+                // En un contorno propio en L el punto guardado puede caer fuera de él.
+                if (it.outline.isEmpty()) it.location else BimSectionGeometry.interiorPoint(it.outline)
+            ) != null
         }
 
     /** Nombre de tipo libre a partir de [base]. */

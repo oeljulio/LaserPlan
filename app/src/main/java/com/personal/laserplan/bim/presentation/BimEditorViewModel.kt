@@ -1911,6 +1911,11 @@ class BimEditorViewModel(
 
     private fun slabAt(point: BimPoint2): BimSlab? {
         if (state.document.slabs().isEmpty()) return null
+        // Primero los de contorno propio, que pueden estar fuera de los muros.
+        state.document.slabs().firstOrNull {
+            it.levelId == state.activeLevelId && it.outline.isNotEmpty() &&
+                BimRoomGeometry.shellAt(listOf(it.outline), point) != null
+        }?.let { return it }
         val ring = BimRoomGeometry.shellAt(slabShells(), point) ?: return null
         return BimSlabCommands.slabIn(state.document, state.activeLevelId, ring)
     }
@@ -1981,10 +1986,7 @@ class BimEditorViewModel(
     }
 
     private fun placeSlab(point: BimPoint2) {
-        val existing = slabAt(point) ?: state.document.slabs().firstOrNull {
-            it.levelId == state.activeLevelId && it.outline.isNotEmpty() &&
-                BimRoomGeometry.shellAt(listOf(it.outline), point) != null
-        }
+        val existing = slabAt(point)
         if (existing != null) {
             editOutline(BimOutlineEdit(slabId = existing.id), existing.name)
             return
