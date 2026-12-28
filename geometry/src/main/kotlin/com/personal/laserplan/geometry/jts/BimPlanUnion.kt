@@ -17,7 +17,9 @@ object BimPlanUnion {
     private const val SEAM_MM = 0.01
 
     /** Cada elemento es un polígono: su anillo exterior seguido de sus huecos. */
-    fun outlines(regions: List<BimPlanRegion>): List<List<List<BimPoint2>>> {
+    fun outlines(regions: List<BimPlanRegion>): List<List<List<BimPoint2>>> = com.personal.laserplan.geometry.Prof.t("outlines") { outlines0(regions) }
+
+    private fun outlines0(regions: List<BimPlanRegion>): List<List<List<BimPoint2>>> {
         if (regions.isEmpty()) return emptyList()
         fun closed(points: List<BimPoint2>) = factory.createLinearRing(
             (points + points.first()).map { Coordinate(it.xMm, it.yMm) }.toTypedArray()

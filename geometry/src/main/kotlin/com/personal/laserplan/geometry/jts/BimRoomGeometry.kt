@@ -85,7 +85,9 @@ object BimRoomGeometry {
      * Contorno exterior de cada conjunto de muros que cierra alguna zona, en
      * sentido antihorario. Es el borde de un forjado.
      */
-    fun shells(regions: List<BimPlanRegion>): List<List<BimPoint2>> {
+    fun shells(regions: List<BimPlanRegion>): List<List<BimPoint2>> = com.personal.laserplan.geometry.Prof.t("shells") { shells0(regions) }
+
+    private fun shells0(regions: List<BimPlanRegion>): List<List<BimPoint2>> {
         if (regions.isEmpty()) return emptyList()
         val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
         // El mismo sellado de grietas que al detectar recintos.
@@ -103,7 +105,9 @@ object BimRoomGeometry {
     }
 
     /** Contorno de [shells] que contiene [point], o nulo. */
-    fun shellAt(shells: List<List<BimPoint2>>, point: BimPoint2): List<BimPoint2>? {
+    fun shellAt(shells: List<List<BimPoint2>>, point: BimPoint2): List<BimPoint2>? = com.personal.laserplan.geometry.Prof.t("shellAt") { shellAt0(shells, point) }
+
+    private fun shellAt0(shells: List<List<BimPoint2>>, point: BimPoint2): List<BimPoint2>? {
         val target = factory.createPoint(Coordinate(point.xMm, point.yMm))
         return shells.firstOrNull { polygon(it, emptyList()).contains(target) }
     }
@@ -130,7 +134,9 @@ object BimRoomGeometry {
      * [ring] menos [cuts]: cada pieza es su contorno antihorario seguido de sus
      * huecos en sentido horario.
      */
-    fun minus(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
+    fun minus(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> = com.personal.laserplan.geometry.Prof.t("minus") { minus0(ring, cuts) }
+
+    private fun minus0(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
         if (cuts.isEmpty()) return listOf(listOf(ring))
         val removed = UnaryUnionOp.union(cuts.map { polygon(it, emptyList()) })
         val rest = polygon(ring, emptyList()).difference(removed)
@@ -147,7 +153,10 @@ object BimRoomGeometry {
     }
 
     /** Triángulos antihorarios de un contorno con huecos. */
-    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
+    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> =
+        com.personal.laserplan.geometry.Prof.t("triangles") { triangles0(ring, holes) }
+
+    private fun triangles0(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
         val result = PolygonTriangulator.triangulate(polygon(ring, holes))
         return (0 until result.numGeometries).map { index ->
             val points = ring((result.getGeometryN(index) as Polygon).exteriorRing.coordinates)
@@ -156,7 +165,9 @@ object BimRoomGeometry {
     }
 
     /** Partes comunes de dos contornos simples, en sentido antihorario. */
-    fun inset(ring: List<BimPoint2>, distanceMm: Double): List<List<BimPoint2>> {
+    fun inset(ring: List<BimPoint2>, distanceMm: Double): List<List<BimPoint2>> = com.personal.laserplan.geometry.Prof.t("inset") { inset0(ring, distanceMm) }
+
+    private fun inset0(ring: List<BimPoint2>, distanceMm: Double): List<List<BimPoint2>> {
         val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
         val inner = BufferOp.bufferOp(polygon(ring, emptyList()), -distanceMm, parameters)
         return (0 until inner.numGeometries).mapNotNull { inner.getGeometryN(it) as? Polygon }
@@ -164,7 +175,9 @@ object BimRoomGeometry {
             .map { part -> part.exteriorRing.coordinates.dropLast(1).map { BimPoint2(it.x, it.y) } }
     }
 
-    fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
+    fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> = com.personal.laserplan.geometry.Prof.t("common") { common0(first, second) }
+
+    private fun common0(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
         val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
         return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }
             .filter { !it.isEmpty && it.area >= 1.0 }

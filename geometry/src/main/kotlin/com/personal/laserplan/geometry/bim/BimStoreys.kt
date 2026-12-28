@@ -195,7 +195,9 @@ object BimStoreys {
         return next.elevationMm
     }
 
-    fun columns(document: BimDocument): List<ColumnSpan> {
+    fun columns(document: BimDocument): List<ColumnSpan> = com.personal.laserplan.geometry.Prof.t("columns") { columns0(document) }
+
+    private fun columns0(document: BimDocument): List<ColumnSpan> {
         val cache = HashMap<BimLevelId, List<List<BimPoint2>>>()
         val own = HashMap<BimLevelId, List<List<BimPoint2>>>()
         return document.elements().filterIsInstance<BimColumn>().mapNotNull { column ->

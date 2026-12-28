@@ -34,7 +34,9 @@ data class BimLayerBand(
 object BimLayerGeometry {
     private val factory = GeometryFactory()
 
-    fun bands(document: BimDocument, regions: List<BimPlanRegion>): List<BimLayerBand> {
+    fun bands(document: BimDocument, regions: List<BimPlanRegion>): List<BimLayerBand> = com.personal.laserplan.geometry.Prof.t("layers") { bands0(document, regions) }
+
+    private fun bands0(document: BimDocument, regions: List<BimPlanRegion>): List<BimLayerBand> {
         val layered = document.walls().filter { wall ->
             wall.typeId?.let(document::wallType)?.layers?.isNotEmpty() == true
         }.associateBy { it.id }
