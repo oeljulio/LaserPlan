@@ -54,9 +54,15 @@ class BimConstructionTest {
         document = run(document, concrete)
         document = run(document, BimCommand.PutElement(column("a", level.id, 0.0)))
         document = run(document, BimCommand.PutElement(column("b", level.id, 4000.0)))
+        // Cuatro pilares: sus riostras cierran la zona que cubre la solera.
+        listOf("c" to 4000.0, "d" to 0.0).forEach { (id, x) ->
+            document = run(
+                document, BimCommand.PutElement(column(id, level.id, x).copy(location = BimPoint2(x, 3000.0)))
+            )
+        }
         document = run(document, BimCommand.PutLevel(level.copy(foundation = BimFoundation())))
         val solids = BimFoundationGeometry.solids(document, document.levels().single())
-        assertEquals(2, solids.count { it.part == BimFoundationPart.FOOTING })
+        assertEquals(4, solids.count { it.part == BimFoundationPart.FOOTING })
         assertTrue(solids.any { it.part == BimFoundationPart.BEAM })
         assertTrue(solids.any { it.part == BimFoundationPart.SLAB })
         val footing = solids.first { it.part == BimFoundationPart.FOOTING }

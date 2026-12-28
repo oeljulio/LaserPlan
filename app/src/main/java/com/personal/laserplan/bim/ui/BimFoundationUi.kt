@@ -73,7 +73,8 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Zapata bajo cada pilar, riostras, encachado y solera. Son medidas de partida: " +
-                        "las definitivas salen del estudio del terreno y del cálculo.",
+                        "las definitivas salen del estudio del terreno y del cálculo. " +
+                        "La solera aparece cuando muros o riostras cierran una zona.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 labels.forEachIndexed { index, label ->
