@@ -960,8 +960,10 @@ private fun WallPropertiesPanel(
                 Text(
                     "Muro (mm)",
                     style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
+                BimRingBeamButton(wall, viewModel)
                 TextButton(onClick = { arranging = !arranging }) {
                     Text(if (arranging) "Propiedades" else "Mover o borrar")
                 }
@@ -1084,7 +1086,6 @@ private fun WallPropertiesPanel(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
-            BimRingBeamRow(wall, viewModel)
             if (state.document.levels().size > 1) {
                 val built = remember(state.document, wall.id) {
                     state.document.level(wall.levelId)?.let { level ->

@@ -1,14 +1,12 @@
 package com.personal.laserplan.bim.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,20 +23,16 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimRingBeam
 import com.personal.laserplan.geometry.bim.BimWall
 
-/** Cerramiento del muro seleccionado: un botón que abre sus medidas y armado. */
+/** Cerramiento del muro seleccionado: un botón de la cabecera que abre sus medidas y armado. */
 @Composable
-internal fun BimRingBeamRow(wall: BimWall, viewModel: BimEditorViewModel) {
+internal fun BimRingBeamButton(wall: BimWall, viewModel: BimEditorViewModel) {
     var editing by remember(wall.id) { mutableStateOf(false) }
     val beam = wall.ringBeam
-    OutlinedButton(
+    TextButton(
         onClick = { editing = true },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("ring-beam")
-    ) {
-        Text(
-            if (beam == null) "Añadir cerramiento"
-            else "Cerramiento " + short(beam.heightMm) + " mm · " + beam.barCount + "Ø" + short(beam.barMm)
-        )
-    }
+        contentPadding = PaddingValues(horizontal = 6.dp),
+        modifier = Modifier.testTag("ring-beam")
+    ) { Text(if (beam == null) "+ Cerram." else "Cerram. ✓", maxLines = 1) }
     if (!editing) return
     val start = beam ?: BimRingBeam()
     val labels = listOf("Alto mm", "Barras", "Ø barras mm", "Ø estribos mm", "Estribos cada mm")
