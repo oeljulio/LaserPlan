@@ -6,12 +6,10 @@ data class BimPlanShape(
     val outlines: List<List<BimPoint2>>,
     val lines: List<Pair<BimPoint2, BimPoint2>>,
     /** Sección cortada: se rellena. */
-    val filled: Boolean,
-    /** Está por encima del corte: se traza a rayas. */
-    val dashed: Boolean = false
+    val filled: Boolean
 )
 
-/** Pilares, escaleras y huecos vistos en planta. La cubierta no se dibuja. */
+/** Símbolos del plano normativo: pilares, escaleras y huecos de forjado. */
 object BimPlanShapes {
     fun of(document: BimDocument, levelId: BimLevelId): List<BimPlanShape> {
         val columns = BimStoreys.columnsOn(document, levelId).map {
@@ -32,10 +30,8 @@ object BimPlanShapes {
                     val ring = BimBuildingGeometry.footprint(element)
                     BimPlanShape(element.id, listOf(ring), listOf(ring[0] to ring[2], ring[1] to ring[3]), false)
                 }
-                is BimRoof -> null
-                is BimBeam -> BimPlanShape(
-                    element.id, listOf(BimBeams.footprint(document, element)), emptyList(), false, true
-                )
+                // La cubierta no se dibuja y las vigas van en el plano de estructura.
+                is BimRoof, is BimBeam -> null
             }
         }
     }

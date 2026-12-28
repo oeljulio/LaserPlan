@@ -23,42 +23,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimFoundation
-import com.personal.laserplan.geometry.bim.BimFoundationPart
-import com.personal.laserplan.geometry.bim.BimFoundationSolid
-
-/** Zapatas y riostras en planta, con trazo discontinuo porque quedan bajo la solera. */
-internal fun DrawScope.drawFoundation(state: BimEditorUiState, solids: List<BimFoundationSolid>) {
-    val width = size.width.toDouble()
-    val height = size.height.toDouble()
-    val dashes = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-    solids.filter { it.part == BimFoundationPart.FOOTING || it.part == BimFoundationPart.BEAM }.forEach { part ->
-        part.rings.forEach { ring ->
-            val path = Path()
-            ring.forEachIndexed { i, point ->
-                val at = state.viewport.modelToScreen(point, width, height)
-                if (i == 0) path.moveTo(at.xPx.toFloat(), at.yPx.toFloat())
-                else path.lineTo(at.xPx.toFloat(), at.yPx.toFloat())
-            }
-            path.close()
-            val id = part.columnId?.value
-            val selected = id != null && state.selectedFoundation?.endsWith("|$id") == true
-            drawPath(
-                path, if (selected) Color(0xFF1F5FBF) else Color(0xFF8A6D3B),
-                style = Stroke((if (selected) 3 else 1).dp.toPx(), pathEffect = dashes)
-            )
-        }
-    }
-}
 
 /** Medidas de la cimentación de la planta más baja y tipos de zapata. */
 @Composable

@@ -55,7 +55,6 @@ import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
 import com.personal.laserplan.geometry.bim.BimDocumentationId
 import com.personal.laserplan.geometry.bim.BimDocumentationItem
 import com.personal.laserplan.geometry.bim.BimDraftingId
-import com.personal.laserplan.geometry.bim.BimDraftingItem
 import com.personal.laserplan.geometry.bim.BimDraftingLine
 import com.personal.laserplan.geometry.bim.BimGridLine
 import com.personal.laserplan.geometry.bim.BimOutlines

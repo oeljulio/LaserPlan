@@ -1,13 +1,10 @@
 package com.personal.laserplan.bim.ui
 
-import com.personal.laserplan.geometry.bim.BimSlabHole
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.zIndex
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.personal.laserplan.geometry.bim.BimWallStretch
-import com.personal.laserplan.geometry.bim.BimCutRelation
-import com.personal.laserplan.geometry.bim.BimCutPlane
 import androidx.compose.material3.AlertDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
@@ -52,7 +49,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -69,8 +65,6 @@ import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimEditorUiState
-import com.personal.laserplan.geometry.bim.BimPlanRegion
-import com.personal.laserplan.geometry.jts.BimLayerGeometry
 import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
 import com.personal.laserplan.geometry.bim.BimDraftingLine
@@ -82,7 +76,6 @@ import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimOpeningType
-import com.personal.laserplan.geometry.bim.BimPlanShapes
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -99,7 +92,6 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import com.personal.laserplan.geometry.bim.BimStoreys
-import com.personal.laserplan.geometry.bim.BimFoundationGeometry
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
@@ -139,9 +131,6 @@ fun BimEditorScreen(
     val hostColor = MaterialTheme.colorScheme.tertiary
     // Representación derivada; si fallara, el muro se sigue viendo macizo.
     /** Una región se dibuja cortada si alguno de sus muros cruza el plano. */
-    fun isCut(region: BimPlanRegion) = region.contributingWallIds.any { id ->
-        state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) == BimCutRelation.CUT } == true
-    }
     var cutDialog by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
@@ -150,12 +139,6 @@ fun BimEditorScreen(
         state.selectedElementId
     ) { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
-    val layerBands = remember(state.document, state.projection, state.cutHeightMm) {
-        state.projection?.let {
-            runCatching { BimLayerGeometry.bands(state.document, it.wallRegions.filter(::isCut)) }.getOrNull()
-        }.orEmpty()
-    }
-
     val roomFaces = remember(state.projection) {
         state.projection?.let { plan ->
             runCatching {
@@ -176,9 +159,6 @@ fun BimEditorScreen(
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
-    val foundationSolids = remember(state.document.revision, state.activeLevelId) {
-        state.document.level(state.activeLevelId)?.let { BimFoundationGeometry.solids(state.document, it) }.orEmpty()
-    }
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -282,11 +262,16 @@ fun BimEditorScreen(
                     else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
                 }
             } else {
-            // Fuera del dibujo: no se recalculan al desplazar o acercar.
-            val planShapes = remember(state.document, state.activeLevelId) {
-                BimPlanShapes.of(state.document, state.activeLevelId)
+            val planState = rememberPlanView(state)
+            val planView = planState.view
+            (planState.error ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
+                Text(
+                    note, Modifier.align(Alignment.TopCenter).zIndex(1f).padding(4.dp),
+                    color = if (planState.error != null) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall
+                )
             }
-            val planView = rememberPlanView(state)
             Canvas(
                 modifier = Modifier.fillMaxSize()
                     // El plano nunca se pinta sobre los controles.
@@ -380,8 +365,10 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
-                planView?.let { drawPlanBelow(state, it, surfaceColor, primaryColor) }
-                drawFoundation(state, foundationSolids)
+                planView?.let {
+                    drawPlanBelow(state, it, surfaceColor, primaryColor)
+                    drawPlanFoundation(state, it)
+                }
                 drawGrid(state, textMeasurer)
                 state.beamStart?.let {
                     val at = camera.modelToScreen(it, width, height)
@@ -427,98 +414,15 @@ fun BimEditorScreen(
                     }
                 }
 
-                // Un único trazado por capa: pintar cada región por separado deja
-                // costuras de suavizado entre ellas. NonZero funde las regiones
-                // (exterior antihorario, huecos horarios) sin líneas internas.
                 val selectedSegments = state.selectedWallId?.takeIf { state.document.wall(it) != null }
                     ?.let { BimWallRuns.of(state.document, it).wallIds.map { id -> id.value }.toSet() }.orEmpty()
-                planView?.let { view ->
-                    drawPlanCut(state, view, surfaceColor, primaryColor, selectedSegments) { walls ->
-                        // Las capas solo se ven donde el muro está realmente cortado.
-                        clipPath(walls) {
-                            layerBands.forEach { band ->
-                                val path = Path().apply {
-                                    fillType = PathFillType.EvenOdd
-                                    addModelRing(this, camera, band.outerRing, width, height)
-                                    band.holes.forEach { addModelRing(this, camera, it, width, height) }
-                                }
-                                state.document.material(band.materialId)
-                                    ?.let { drawPath(path, materialColor(it.color)) }
-                                drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
-                            }
-                        }
-                    }
-                }
-                // Si la planta aún no está calculada, se dibujan los muros por sus contornos.
-                projection?.wallRegions?.takeIf { planView == null }?.let { regions ->
-                    fun union(included: List<BimPlanRegion>) = Path().apply {
-                        fillType = PathFillType.NonZero
-                        included.forEach { region ->
-                            addModelRing(this, camera, region.outerRing, width, height)
-                            region.holes.forEach { addModelRing(this, camera, it, width, height) }
-                        }
-                    }
-                    val (cut, uncut) = regions.partition(::isCut)
-                    // Sin cortar: solo contorno, visto desde arriba o en discontinuo si queda encima.
-                    uncut.forEach { region ->
-                        val above = region.contributingWallIds.all { id ->
-                            state.document.wall(id)?.let { BimCutPlane.of(it, state.cutHeightMm) } ==
-                                BimCutRelation.ABOVE
-                        }
-                        val dashes = if (above) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null
-                        drawPath(union(listOf(region)), Color(0xFF667085), style = Stroke(2f, pathEffect = dashes))
-                    }
-                    if (uncut.isNotEmpty()) drawPath(union(uncut), surfaceColor)
-                    drawPath(union(cut), Color(0xFFB8C6D9))
-                    layerBands.forEach { band ->
-                        val path = Path().apply {
-                            fillType = PathFillType.EvenOdd
-                            addModelRing(this, camera, band.outerRing, width, height)
-                            band.holes.forEach { addModelRing(this, camera, it, width, height) }
-                        }
-                        state.document.material(band.materialId)?.let { drawPath(path, materialColor(it.color)) }
-                        drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
-                    }
-                    state.selectedWallId?.takeIf { state.document.wall(it) != null }?.let { selectedId ->
-                        val segments = BimWallRuns.of(state.document, selectedId).wallIds.toSet()
-                        drawPath(
-                            union(regions.filter { region -> region.contributingWallIds.any { it in segments } }),
-                            primaryColor.copy(alpha = 0.4f)
-                        )
-                    }
-                }
+                planView?.let { drawPlanCut(state, it, surfaceColor, primaryColor, selectedSegments) }
 
                 projection?.spaces?.forEach { space ->
                     val path = Path().apply { addModelRing(this, camera, space.boundary, width, height) }
                     drawPath(path, Color(0xFF4F8A72), style = Stroke(width = 1.5f))
                 }
 
-                // Los huecos de forjado son vacíos: se señalan con su aspa.
-                planShapes.filter { planView == null || state.document.element(it.id) is BimSlabHole }
-                    .forEach { shape ->
-                    val ink = if (shape.id == state.selectedElementId) primaryColor else Color(0xFF344054)
-                    shape.outlines.forEach { ring ->
-                        val path = Path().apply { addModelRing(this, camera, ring, width, height) }
-                        // Opaco: el pilar sustituye al muro donde coinciden.
-                        if (shape.filled) drawPath(path, ink)
-                        drawPath(
-                            path, ink,
-                            style = Stroke(
-                                width = 2f,
-                                pathEffect = if (shape.dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 9f)) else null
-                            )
-                        )
-                    }
-                    shape.lines.forEach { (a, b) -> drawModelLine(camera, a, b, width, height, ink, 1.5f) }
-                }
-
-                projection?.openings?.forEach { mark ->
-                    val opening = state.document.opening(mark.openingId) ?: return@forEach
-                    // El símbolo, con su giro, solo en el elegido; el resto se ve como está en 3D.
-                    if (planView != null && opening.id != state.selectedOpeningId) return@forEach
-                    val ink = if (opening.id == state.selectedOpeningId) primaryColor else Color(0xFF344054)
-                    drawOpening(state, opening, surfaceColor, ink)
-                }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
                 drawElementDrag(state, primaryColor)
                 drawOutlines(state, viewModel, textMeasurer, primaryColor)

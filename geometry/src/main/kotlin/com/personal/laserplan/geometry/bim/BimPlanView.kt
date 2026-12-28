@@ -8,7 +8,8 @@ data class BimPlanPiece(
     val id: String?,
     val kind: BimMeshKind,
     val rings: List<List<BimPoint2>>,
-    val heightMm: Double = 0.0
+    val heightMm: Double = 0.0,
+    val materialId: BimMaterialId? = null
 )
 
 /** Planta derivada del volumen 3D: no se guarda. */
@@ -20,7 +21,15 @@ data class BimPlanView(
     /** Sección de cada elemento atravesado por el plano. */
     val cut: List<BimPlanPiece>,
     /** Lo que queda entero por encima y se indica a rayas. */
-    val above: List<BimPlanPiece>
+    val above: List<BimPlanPiece>,
+    /** Sección de las capas de los muros, por material. */
+    val layers: List<BimPlanPiece> = emptyList(),
+    /** Zapatas y riostras bajo esta planta. */
+    val foundation: List<BimPlanPiece> = emptyList(),
+    /** Huecos de forjado: los mismos contornos con los que se perfora en 3D. */
+    val voids: List<BimPlanPiece> = emptyList(),
+    /** Solo para señalar lo elegido: muros que no llegan al corte y volúmenes de los huecos de muro. */
+    val marks: List<BimPlanPiece> = emptyList()
 )
 
 /** Corta y proyecta la escena 3D de una planta. */
@@ -33,6 +42,9 @@ object BimPlanViewBuilder {
         scene: BimScene = BimSceneBuilder.build(document)
     ): BimPlanView {
         val level = document.level(levelId) ?: return BimPlanView(emptyList(), emptyList(), emptyList(), emptyList())
+        val foundation = ArrayList<BimPlanPiece>()
+        val marks = ArrayList<BimPlanPiece>()
+        val layerSegments = LinkedHashMap<BimMaterialId, MutableList<Pair<BimPoint2, BimPoint2>>>()
         val floor = level.elevationMm
         // Un pelo más arriba, para no cortar justo por una cara.
         val plane = floor + cutHeightMm + 0.013
@@ -50,9 +62,17 @@ object BimPlanViewBuilder {
         val masonrySegments = ArrayList<Pair<BimPoint2, BimPoint2>>()
         val lowWalls = HashMap<Long, MutableList<List<BimPoint2>>>()
         for (mesh in scene.meshes) {
-            // La cimentación tiene su propio dibujo y su propio plano.
-            if (mesh.kind == BimMeshKind.FOOTING || BimFoundationIds.parse(mesh.elementId) != null) continue
             if (mesh.triangles.isEmpty()) continue
+            val founded = BimFoundationIds.parse(mesh.elementId)
+            if (founded != null) {
+                // La solera queda bajo el suelo; zapatas y riostras se ven a rayas.
+                if (founded.first == levelId && mesh.kind == BimMeshKind.FOOTING) {
+                    BimSectionGeometry.union(mesh.triangles.chunked(3).map { t -> counter(t.map(::flat)) }).forEach {
+                        foundation += BimPlanPiece(mesh.elementId, mesh.kind, it)
+                    }
+                }
+                continue
+            }
             val own = owners[mesh.elementId] == levelId
             val bottom = mesh.triangles.minOf { it.zMm }
             val top = mesh.triangles.maxOf { it.zMm }
@@ -62,8 +82,13 @@ object BimPlanViewBuilder {
             if (bottom < plane && top > plane) {
                 val segments = triangles.mapNotNull { slice(it, plane) }
                 if (mesh.kind in MASONRY) masonrySegments += segments
+                mesh.materialId?.let { layerSegments.getOrPut(it) { ArrayList() } += segments }
                 BimSectionGeometry.section(segments).forEach {
                     cut += BimPlanPiece(mesh.elementId, mesh.kind, it, plane)
+                }
+            } else if (own && mesh.kind == BimMeshKind.WALL) {
+                BimSectionGeometry.union(triangles.map { t -> counter(t.map(::flat)) }).forEach {
+                    marks += BimPlanPiece(mesh.elementId, mesh.kind, it)
                 }
             }
 
@@ -113,8 +138,23 @@ object BimPlanViewBuilder {
             }
         }
         val walls = BimSectionGeometry.section(masonrySegments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane) }
-        return BimPlanView(below.sortedBy { it.heightMm }, walls, cut, above)
+        val layers = layerSegments.flatMap { (material, segments) ->
+            BimSectionGeometry.section(segments).map {
+                BimPlanPiece(null, BimMeshKind.WALL, it, plane, material)
+            }
+        }
+        scene.openingVolumes.filter { owners[it.elementId] == levelId }.forEach { volume ->
+            BimSectionGeometry.union(volume.triangles.chunked(3).map { t -> counter(t.map(::flat)) }).forEach {
+                marks += BimPlanPiece(volume.elementId, volume.kind, it)
+            }
+        }
+        val voids = document.elements().filterIsInstance<BimSlabHole>().filter { it.levelId == levelId }.map {
+            BimPlanPiece(it.id.value, BimMeshKind.SLAB, listOf(BimBuildingGeometry.footprint(it)))
+        }
+        return BimPlanView(below.sortedBy { it.heightMm }, walls, cut, above, layers, foundation, voids, marks)
     }
+
+    private fun flat(point: BimPoint3) = BimPoint2(point.xMm, point.yMm)
 
     private fun counter(ring: List<BimPoint2>): List<BimPoint2> {
         val (a, b, c) = ring

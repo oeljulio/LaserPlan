@@ -42,7 +42,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
-import com.personal.laserplan.bim.presentation.BimOpeningSize
 import com.personal.laserplan.geometry.bim.BimCarpentryPart
 import com.personal.laserplan.geometry.bim.BimCutPlane
 import com.personal.laserplan.geometry.bim.BimCutRelation
