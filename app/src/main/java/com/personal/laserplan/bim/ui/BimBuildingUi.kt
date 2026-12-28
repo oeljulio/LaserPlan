@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimBeam
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,11 +110,15 @@ private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimE
     val length = stair.holeLengthMm
     val width = stair.holeWidthMm
     val manual = length != null && width != null
-    Choice(if (manual) "Hueco a medida" else "Hueco según norma", listOf(
-        "Hueco según norma" to { viewModel.updateElement(stair.copy(holeLengthMm = null, holeWidthMm = null)) },
+    val drawn = stair.holeOutline.isNotEmpty()
+    Choice(if (drawn) "Hueco dibujado" else if (manual) "Hueco a medida" else "Hueco según norma", listOf(
+        "Hueco según norma" to {
+            viewModel.updateElement(stair.copy(holeLengthMm = null, holeWidthMm = null, holeOutline = emptyList()))
+        },
         "Hueco a medida" to {
             // Empieza en las medidas de la norma para retocarlas.
             viewModel.updateElement(stair.copy(
+                holeOutline = emptyList(),
                 holeLengthMm = length ?: norm?.first ?: (stair.widthMm * 2),
                 holeWidthMm = width ?: norm?.second ?: stair.widthMm
             ))
@@ -127,7 +133,10 @@ private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimE
         color = if (manual && norm != null && (length!! < norm.first - 1 || width!! < norm.second - 1))
             MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     )
-    if (manual) {
+    if (drawn) {
+        Text("Se retoca en planta: herramienta Forjado y toca el forjado al que llega.",
+            style = MaterialTheme.typography.bodySmall)
+    } else if (manual) {
         Numbers(stair, listOf(Field("Largo hueco mm", length!!), Field("Ancho hueco mm", width!!)), viewModel) {
             stair.copy(holeLengthMm = it[0], holeWidthMm = it[1])
         }
@@ -201,7 +210,7 @@ private fun Numbers(
                 viewModel.updateElement(build(values.filterNotNull()))
             }
         }) { Text("Guardar") }
-        if (element !is BimRoof && !(element is BimColumn && element.circular)) {
+        if (element !is BimRoof && element !is BimBeam && !(element is BimColumn && element.circular)) {
             TextButton(onClick = viewModel::turnSelectedElement) { Text("Girar 90°") }
         }
         TextButton(onClick = viewModel::deleteSelectedElement) {
@@ -268,9 +277,35 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 Numbers(element, listOf(
                     Field("Pendiente %", element.slopePercent), Field("Orientación °", element.directionDeg),
                     Field("Alero mm", element.overhangMm), Field("Apoyo mm", element.baseOffsetMm)
-                ), viewModel) {
+                ) + if (element.form == BimRoofForm.FLAT) listOf(
+                    Field("Peto mm", element.parapetMm), Field("Remonte mm", element.upstandMm),
+                    Field("Barandilla sobre peto mm", maxOf(0.0, element.railingMm - element.parapetMm))
+                )
+                else emptyList(), viewModel) {
                     element.copy(
-                        slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3]
+                        slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
+                        parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm,
+                        upstandMm = it.getOrNull(5)?.coerceAtLeast(0.0) ?: element.upstandMm,
+                        // Se escribe lo que se encarga; se guarda la altura desde el pavimento.
+                        railingMm = it.getOrNull(6)?.let { over -> if (over > 0.0) it[4].coerceAtLeast(0.0) + over else 0.0 }
+                            ?: element.railingMm
+                    )
+                }
+                if (element.form == BimRoofForm.FLAT) {
+                    Text(
+                        "Protección total desde el pavimento: " +
+                            millimeters(maxOf(element.parapetMm, element.railingMm)) + " mm.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    FilterChip(
+                        selected = element.maintenanceOnly,
+                        onClick = { viewModel.updateElement(element.copy(maintenanceOnly = !element.maintenanceOnly)) },
+                        label = { Text("Solo mantenimiento") }
+                    )
+                    Text(
+                        "El total debe llegar a 900 mm si la caída es de 6 m o menos, o 1100 mm si es mayor " +
+                            "(CTE DB-SUA).",
+                        style = MaterialTheme.typography.bodySmall
                     )
                 }
             }
@@ -291,19 +326,32 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 StairLevels(document, element, viewModel)
                 Text(BimBuildingGeometry.stairNotes(element), style = MaterialTheme.typography.bodySmall)
                 if (element.cutsSlab) StairOpening(document, element, viewModel)
+                Text(
+                    "Losa inclinada: predimensionado, sin cálculo estructural.",
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Numbers(element, listOf(
                     Field("Ancho mm", element.widthMm), Field("Huella mm", element.treadMm),
                     Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
-                    Field("Giro °", element.directionDeg)
+                    Field("Giro °", element.directionDeg), Field("Espesor losa mm", element.waistMm)
                 ), viewModel) {
                     // Tocar los peldaños los deja a mano; escribir el desnivel lo suelta del nivel.
                     val byHand = it[1] != element.treadMm || it[2].toInt() != element.riserCount
                     element.copy(
                         widthMm = it[0], treadMm = it[1], riserCount = it[2].toInt(), riseMm = it[3],
-                        directionDeg = it[4], autoSteps = element.autoSteps && !byHand,
+                        directionDeg = it[4], waistMm = it[5], autoSteps = element.autoSteps && !byHand,
                         topLink = element.topLink.takeIf { _ -> it[3] == element.riseMm }
                     ).adapted()
                 }
+            }
+            is BimBeam -> {
+                Text(
+                    "Luz entre ejes " + millimeters(element.location.distanceTo(element.end)) +
+                        " mm. Canto igual al forjado: viga plana; mayor: de cuelgue. Sin cálculo.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Numbers(element, listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm)),
+                    viewModel) { element.copy(widthMm = it[0], depthMm = it[1]) }
             }
             is BimSlabHole -> Numbers(element, listOf(
                 Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),

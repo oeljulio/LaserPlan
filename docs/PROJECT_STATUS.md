@@ -1,5 +1,53 @@
 # LaserPlan — Estado del proyecto
 
+## Contorno libre y planos de cimentación y estructura (2026-12-28, unido a main; aceptación en dispositivo pendiente)
+
+- Forjado o cubierta «Sin muros (2 esquinas)»: rectángulo orientado con el muro más largo, con enganche; se recorta para no solapar lo que hay. La forma se retoca después con la edición de contorno.
+- Plano: Arquitectura, Cimentación o Estructura. «Cuadro» añade el de pilares. La elección no se guarda con las vistas.
+- Pendiente: cuadro de vigas y armado, voladizos sin cálculo.
+
+## Barandilla desde el peto y vigas (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La barandilla se escribe sobre el peto; el modelo sigue guardando la altura total desde el pavimento.
+- Cubierta «Solo mantenimiento»: no pide barrera. Aviso de peto escalable (300–500 mm).
+- Vigas rectas de dos toques, sin cálculo: rematan bajo la capa resistente, pasan continuas sobre pilares; forjados, cubiertas planas, muros y cerramientos les ceden el volumen. A rayas en planta; no salen en el PDF.
+- Pendiente: forjados sin muros, planos de cimentación y estructura, armado, cálculo, vigas inclinadas.
+
+## Uniones, zapatas, azotea, datos de cálculo y revisión (2026-12-28, rama bim/replanteo, pendiente de aceptación)
+
+- La capa resistente del forjado o cubierta plana pasa continua; el pilar inferior llega a su cara inferior y las demás capas se abren alrededor del pilar superior.
+- Tipos de zapata (Z1 general, Z2…) con medidas escritas, asignables por pilar; zapatas y riostras se seleccionan en planta. Cuadro de pilares (no sale en el PDF).
+- Cubierta plana: remonte de impermeabilización, barandilla y peldaño exterior bajo puertas con umbral. El peldaño interior no se modela.
+- Datos de cálculo por planta (hormigón, acero, exposición, recubrimiento, sobrecarga, terreno). Sin cálculo. La fórmula del módulo de elasticidad está sin contrastar con el Código Estructural.
+- Revisión de obra con salto al problema. Formato nativo 24 solo si se usa algo de lo anterior.
+- Pendiente: vigas, combinadas, armado, cuadro de pilares en plano, módulo de cálculo.
+
+## Fase de obra: cimentación, unión del casetón, dinteles, petos y ejes (2026-12-28, rama bim/replanteo)
+
+- Cimentación bajo la planta más baja (zapata por pilar, riostras, encachado y solera). Es un predimensionado declarado, sin cálculo geotécnico ni estructural.
+- La cubierta continúa bajo el casetón; los muros inferiores rematan bajo ella y los del casetón arrancan encima. El cerramiento pasa continuo sobre los pilares.
+- Dinteles automáticos (200 mm de canto y de apoyo) en muros de bloque; petos en cubierta plana.
+- Ejes editables en el plano: mover, añadir, borrar y, opcionalmente, arrastrar muros y pilares.
+- Formato nativo 23 (cimentación y petos).
+- El pilar sin otro encima remata en la cara superior de la capa resistente del forjado o cubierta (sin tipo, en su cara inferior). El hormigón de pendientes no cuenta como resistente.
+- Las piezas de cimentación se pueden tocar en 3D; las medidas siguen siendo comunes a todas. En planta aún no se seleccionan.
+- Pendiente: escalón de la puerta a la azotea, impermeabilización, barandillas, armado de zapatas, cimentación en la vista de plano imprimible.
+- Aceptación en dispositivo: pendiente del usuario.
+
+## Recorrido de obra, paso 1: replanteo (2026-12-27, pendiente de aceptación)
+
+- Ejes de replanteo por separaciones, con origen y giro; se ven en todas las plantas y en el plano PDF. Muros, pilares y objetos se enganchan a ellos. Los muros no quedan ligados: mover los ejes no los mueve.
+- Nivel nuevo por debajo (Sótano N).
+- Barra por fases de obra: Replanteo, Estructura, Albañilería, Carpintería, Anotar, Vista.
+- Formato 20 solo en planos con ejes.
+- Contorno editable de forjados y cubiertas (Forjado o Cubierta y tocar el existente): arrastrar bordes y esquinas, distancia escrita, añadir y quitar esquinas, volver a los muros. Formato 21 solo si hay contorno propio. Los huecos (escalera y manuales) se ven y se retocan al editar el forjado; el de escalera se guarda en ella, se mueve con ella y avisa si es menor que la norma. Pendiente: pendiente por borde.
+- Enganche del contorno a caras y ejes de muro (planta e inferior), pilares, escaleras, ejes y otros contornos, con guía y nombre.
+- Cerramientos (zuncho de coronación): propiedad del muro, dentro de su altura, ancho del muro completo; armado declarado sin cálculo. Formato 22 solo si hay cerramientos. Pendiente: dinteles.
+- Escalera con losa inclinada de 150 mm editable (predimensionado, sin cálculo); meseta maciza. Huecos propios en cubierta (+ Hueco / Quitar hueco), también en forjado desde su edición.
+- Selector de planta fijo sobre el plano.
+- Escalera por recuadro: al tocar entre muros o ejes se encaja y se cambia con Recta/L/U, Girar, uso y «Repetir arriba». Sin recuadro se coloca libre.
+- Asistente de ejes con dibujo en vivo, un campo por tramo y aviso «Empieza como en obra» en proyectos vacíos.
+
 ## Escaleras entre niveles, paso 2 (2026-12-27, pendiente de aceptación)
 
 - La escalera sale de un nivel y llega a otro (o desnivel fijo) y se ajusta al mover niveles.

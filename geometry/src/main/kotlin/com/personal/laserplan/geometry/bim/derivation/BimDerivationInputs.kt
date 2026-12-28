@@ -214,6 +214,8 @@ class BimDerivationInputs private constructor(
             is BimDraftingPolyline -> listOf("polyline") + item.points.flatMap(::point)
             is BimDraftingCircle -> listOf("circle") + point(item.center) + number(item.radiusMm)
             is BimDraftingPoint -> listOf("point") + point(item.position)
+            is com.personal.laserplan.geometry.bim.BimGridLine ->
+                listOf("grid", item.label) + point(item.start) + point(item.end)
             is BimDraftingRectangle ->
                 listOf("rectangle") + point(item.origin) + number(item.widthMm) + number(item.heightMm)
             is BimDraftingText -> listOf("text") + point(item.anchor) + item.text + number(item.heightMm)

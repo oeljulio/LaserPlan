@@ -97,6 +97,8 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import com.personal.laserplan.geometry.bim.BimStoreys
+import com.personal.laserplan.geometry.bim.BimFoundationGeometry
+import com.personal.laserplan.geometry.bim.BimFoundationIds
 
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
@@ -169,6 +171,12 @@ fun BimEditorScreen(
     }
 
     BackHandler(enabled = view3d && state.activeTool == BimEditorTool.SELECT) { view3d = false }
+    BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
+    var editingFoundation by remember { mutableStateOf(false) }
+    if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
+    val foundationSolids = remember(state.document.revision, state.activeLevelId) {
+        state.document.level(state.activeLevelId)?.let { BimFoundationGeometry.solids(state.document, it) }.orEmpty()
+    }
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
@@ -265,7 +273,8 @@ fun BimEditorScreen(
                     val opening = state.document.openings().firstOrNull { it.id.value == id }
                     val slab = state.document.slabs().firstOrNull { it.id.value == id }
                     val element = state.document.elements().firstOrNull { it.id.value == id }
-                    if (element != null) viewModel.selectElement(element.id)
+                    if (id != null && BimFoundationIds.parse(id) != null) viewModel.selectFoundation(id)
+                    else if (element != null) viewModel.selectElement(element.id)
                     else if (opening != null) viewModel.selectOpening(opening.id)
                     else if (slab != null) viewModel.selectSlab(slab.id)
                     else viewModel.selectWall(state.document.walls().firstOrNull { it.id.value == id }?.id)
@@ -289,6 +298,28 @@ fun BimEditorScreen(
                                 viewModel, latestState, snapTolerancePx, latestAligning,
                                 onAligned = { aligningArea = false }
                             ) { areaDraft = it }
+                        } else if (state.axis != null) {
+                            Modifier
+                                .bimAxis(viewModel, latestState)
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { centroid, pan, zoom, _ ->
+                                        viewModel.transformViewport(
+                                            zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                            centroid.x - size.width / 2.0, centroid.y - size.height / 2.0
+                                        )
+                                    }
+                                }
+                        } else if (state.outline != null) {
+                            Modifier
+                                .bimOutline(viewModel, latestState, snapTolerancePx)
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { centroid, pan, zoom, _ ->
+                                        viewModel.transformViewport(
+                                            zoom.toDouble(), pan.x.toDouble(), pan.y.toDouble(),
+                                            centroid.x - size.width / 2.0, centroid.y - size.height / 2.0
+                                        )
+                                    }
+                                }
                         } else if (state.activeTool == BimEditorTool.OPENING) {
                             Modifier.bimPlaceOpening(viewModel, latestState, snapTolerancePx)
                         } else {
@@ -296,7 +327,13 @@ fun BimEditorScreen(
                                 .bimDrag(viewModel, latestState, snapTolerancePx)
                                 .pointerInput(state.document.revision, state.activeLevelId) {
                                     detectTapGestures { offset ->
-                                        tapModel(viewModel, latestState.value, offset, snapTolerancePx)
+                                        // Tocar el globo de un eje abre la edición de ejes.
+                                        val current = latestState.value
+                                        val bubble = if (current.activeTool != BimEditorTool.SELECT) null
+                                        else axisBubbleAt(current, offset, size.width.toDouble(),
+                                            size.height.toDouble(), 16.dp.toPx())
+                                        if (bubble != null) viewModel.editAxes(bubble.id)
+                                        else tapModel(viewModel, current, offset, snapTolerancePx)
                                     }
                                 }
                                 .pointerInput(Unit) {
@@ -340,6 +377,13 @@ fun BimEditorScreen(
                     gy += gridMm
                 }
 
+                drawFoundation(state, foundationSolids)
+                drawGrid(state, textMeasurer)
+                state.beamStart?.let {
+                    val at = camera.modelToScreen(it, width, height)
+                    drawCircle(inkColor, 7.dp.toPx(), Offset(at.xPx.toFloat(), at.yPx.toFloat()), style = Stroke(3f))
+                }
+
                 val projection = state.projection
                 projection?.drafting?.forEach { item ->
                     when (item) {
@@ -372,6 +416,8 @@ fun BimEditorScreen(
                             drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
                         }
                         is BimDimensionLine -> Unit
+                        // Los ejes se dibujan aparte, en todas las plantas.
+                        is com.personal.laserplan.geometry.bim.BimGridLine -> Unit
                         // Los textos se dibujan en su propia capa.
                         is BimDraftingText -> Unit
                     }
@@ -429,7 +475,13 @@ fun BimEditorScreen(
                         val path = Path().apply { addModelRing(this, camera, ring, width, height) }
                         // Opaco: el pilar sustituye al muro donde coinciden.
                         if (shape.filled) drawPath(path, ink)
-                        drawPath(path, ink, style = Stroke(width = 2f))
+                        drawPath(
+                            path, ink,
+                            style = Stroke(
+                                width = 2f,
+                                pathEffect = if (shape.dashed) PathEffect.dashPathEffect(floatArrayOf(14f, 9f)) else null
+                            )
+                        )
                     }
                     shape.lines.forEach { (a, b) -> drawModelLine(camera, a, b, width, height, ink, 1.5f) }
                 }
@@ -441,6 +493,7 @@ fun BimEditorScreen(
                 }
                 state.openingPreview?.let { drawOpening(state, it, surfaceColor, primaryColor) }
                 drawElementDrag(state, primaryColor)
+                drawOutlines(state, viewModel, textMeasurer, primaryColor)
                 state.separatorStart?.let {
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
@@ -534,6 +587,7 @@ fun BimEditorScreen(
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             if (state.activeTool == BimEditorTool.SELECT) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            else BimLevelSwitcher(state, viewModel, Modifier.align(Alignment.TopCenter))
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
@@ -603,11 +657,18 @@ fun BimEditorScreen(
                         } ?: state.selectedSlabId?.let(state.document::slab)?.let { slab ->
                             "${slab.name} · ${slab.thicknessMm.toInt()} de espesor"
                         } ?: state.selectedElementId?.let(state.document::element)?.name
-                    } else null
+                            ?: state.selectedFoundation?.let { BimFoundationIds.describe(state.document, it) }
+                    } else state.selectedFoundation?.takeIf { !view3d }
+                        ?.let { BimFoundationIds.describe(state.document, it) }
                     if (touched != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
-                            TextButton(onClick = { details3d = true }) { Text("Propiedades") }
+                            TextButton(
+                                onClick = {
+                                    if (state.selectedFoundation != null) editingFoundation = true
+                                    else details3d = true
+                                }
+                            ) { Text("Propiedades") }
                             TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
                         }
                         return@Column
@@ -692,6 +753,12 @@ fun BimEditorScreen(
                         BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
                     }
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.SLAB || state.activeTool == BimEditorTool.ROOF) {
+                        FilterChip(
+                            selected = state.freeContour, onClick = viewModel::toggleFreeContour,
+                            label = { Text("Sin muros (2 esquinas)") }
+                        )
+                    }
                     if (state.activeTool == BimEditorTool.ROOF) {
                         BimSlabTypeSelector(
                             state.document, state.roofTypeId, viewModel, viewModel::chooseRoofType, roof = true
@@ -943,8 +1010,10 @@ private fun WallPropertiesPanel(
                 Text(
                     "Muro (mm)",
                     style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
+                BimRingBeamButton(wall, viewModel)
                 TextButton(onClick = { arranging = !arranging }) {
                     Text(if (arranging) "Propiedades" else "Mover o borrar")
                 }

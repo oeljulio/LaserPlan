@@ -8,7 +8,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -43,18 +43,53 @@ data class BimScene(
 object BimSceneBuilder {
     const val DOOR_PANEL_MM = 40.0
     const val GLASS_MM = 24.0
-    private const val STAIR_WAIST_MM = 150.0
+    const val LINTEL_MM = 200.0
+    const val LINTEL_BEARING_MM = 200.0
+    const val PARAPET_THICKNESS_MM = 150.0
 
     /** Hueco medido sobre el eje y en altura absoluta. */
     private data class Hole(val from: Double, val to: Double, val bottom: Double, val top: Double)
+
+    /** Volumen que un pilar cede al cerramiento que pasa sobre él. */
+    private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
     fun build(document: BimDocument, roofs: Boolean = true): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
         val allColumns = BimStoreys.columns(document)
+        val ringBeams = ArrayList<Band>()
+        // Capas resistentes: pasan continuas y el pilar se interrumpe en ellas.
+        val resistant = ArrayList<Band>()
+        // Vigas: pasan continuas; forjados, muros y pilares les ceden su sitio.
+        val beams = ArrayList<Band>()
+        for (beam in document.elements().filterIsInstance<BimBeam>()) {
+            val top = BimBeams.top(document, beam)
+            val bottom = top - beam.depthMm
+            val footprint = BimBeams.footprint(document, beam)
+            // Donde dos vigas se cruzan, el nudo lo pone la primera.
+            val crossed = beams.filter { it.base < top - 0.01 && it.top > bottom + 0.01 }.map { it.footprint }
+            val triangles = ArrayList<BimPoint3>()
+            for (rings in BimRoomGeometry.minus(footprint, crossed)) {
+                solid(rings, { bottom }, { top }, triangles, edges)
+            }
+            beams += Band(footprint, bottom, top)
+            meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
+        }
         for (level in document.levels()) {
             val upper = BimStoreys.shellsAbove(document, level)
+            // Solo la planta superior con forjado propio sustituye a la cubierta.
+            val next = BimStoreys.next(document, level)
+            val covered = if (next == null) emptyList() else upper.filter {
+                BimSlabCommands.slabIn(document, next.id, it) != null
+            }
+            val masonry = BimRingBeams.eligible(document, level.id).map { it.id }.toSet()
+            for ((index, part) in BimFoundationGeometry.solids(document, level).withIndex()) {
+                val triangles = ArrayList<BimPoint3>()
+                solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, edges)
+                val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
+                meshes += BimMesh(BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString()), kind, triangles)
+            }
             val profiles = Bim3WallKernel.planProfiles(document, level.id)
             val outlines = profiles.associate { it.wallId to it.planarGroup!!.outline(it.wallId) }
             val bands = HashMap<Pair<Double, Double>, MutableList<BimPlanRegion>>()
@@ -69,10 +104,11 @@ object BimSceneBuilder {
                 val length = start.distanceTo(end)
                 val ux = (end.xMm - start.xMm) / length
                 val uy = (end.yMm - start.yMm) / length
-                val base = level.elevationMm + wall.baseOffsetMm
+                val base = BimStoreys.wallBase(document, wall)
                 val top = BimStoreys.wallTop(document, wall, upper)
                 val outline = outlines.getValue(wall.id)
                 val free = BimRoomGeometry.minus(outline, columns.map { it.footprint })
+                val occupied = columns.map { Band(it.footprint, it.base, it.top) } + beams
                 free.forEach { rings ->
                     bands.getOrPut(base to top) { ArrayList() } +=
                         BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
@@ -135,8 +171,26 @@ object BimSceneBuilder {
                     hole
                 }
 
-                val cuts = holes.flatMap { listOf(it.from, it.to) }.distinct().sorted()
+                // El cerramiento ocupa lo alto del muro y pasa continuo sobre los pilares.
+                val beamBottom = wall.ringBeam?.let { maxOf(base, top - it.heightMm) } ?: top
+                val beam = ArrayList<BimPoint3>()
+                if (beamBottom < top) {
+                    bands.getOrPut(beamBottom to top) { ArrayList() } +=
+                        BimPlanRegion(outline, emptyList(), listOf(wall.id), 0.0)
+                    ringBeams += Band(outline, beamBottom, top)
+                }
+
+                // Dintel de cada hueco en muro de bloque; si casi toca el cerramiento, se funde con él.
+                val lintels = if (wall.id !in masonry) emptyList() else holes.mapNotNull { hole ->
+                    var head = hole.top + LINTEL_MM
+                    if (head >= beamBottom - 50.0) head = beamBottom
+                    if (head <= hole.top + 1.0) null
+                    else Hole(hole.from - LINTEL_BEARING_MM, hole.to + LINTEL_BEARING_MM, hole.top, head)
+                }
+
+                val cuts = (holes + lintels).flatMap { listOf(it.from, it.to) }.distinct().sorted()
                 val triangles = ArrayList<BimPoint3>()
+                val lintel = ArrayList<BimPoint3>()
                 val limits = listOf(Double.NEGATIVE_INFINITY) + cuts + Double.POSITIVE_INFINITY
                 for (i in 0 until limits.size - 1) {
                     var piece = outline
@@ -145,21 +199,44 @@ object BimSceneBuilder {
                     if (piece.size < 3) continue
                     val covering = holes.filter { it.from <= limits[i] && it.to >= limits[i + 1] }
                         .sortedBy { it.bottom }
+                    val above = lintels.filter { it.from <= limits[i] && it.to >= limits[i + 1] }
+                        .sortedBy { it.bottom }
                     var floor = base
+                    fun body(low: Double, high: Double) {
+                        var from = low
+                        for (part in above) {
+                            val start = maxOf(from, part.bottom)
+                            val end = minOf(high, part.top)
+                            if (end <= start) continue
+                            if (start > from) addWall(triangles, piece, from, start, occupied)
+                            addWall(lintel, piece, start, end, occupied)
+                            from = end
+                        }
+                        if (high > from) addWall(triangles, piece, from, high, occupied)
+                    }
+                    fun span(low: Double, high: Double) {
+                        if (minOf(high, beamBottom) > low) body(low, minOf(high, beamBottom))
+                        if (high > maxOf(low, beamBottom)) {
+                            addWall(beam, piece, maxOf(low, beamBottom), high, beams)
+                        }
+                    }
                     for (hole in covering) {
-                        if (hole.bottom > floor) addWall(triangles, piece, floor, hole.bottom, columns)
+                        if (hole.bottom > floor) span(floor, hole.bottom)
                         floor = maxOf(floor, hole.top)
                     }
-                    if (top > floor) addWall(triangles, piece, floor, top, columns)
+                    if (top > floor) span(floor, top)
                 }
+                if (lintel.isNotEmpty()) meshes += BimMesh(wall.id.value, BimMeshKind.LINTEL, lintel)
                 meshes += BimMesh(wall.id.value, BimMeshKind.WALL, triangles)
+                if (beam.isNotEmpty()) meshes += BimMesh(wall.id.value, BimMeshKind.RING_BEAM, beam)
             }
             val shells = BimRoomGeometry.shells(
                 profiles.map { BimPlanRegion(outlines.getValue(it.wallId), emptyList(), listOf(it.wallId), 0.0) }
             )
             // Los muros suben hasta la cara inferior de su cubierta.
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
-                val ring = BimRoomGeometry.shellAt(shells, roof.location) ?: continue
+                val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(shells, roof.location).orEmpty() }
+                if (ring.isEmpty()) continue
                 val faces = runCatching { BimBuildingGeometry.faces(roof, ring) }.getOrNull() ?: continue
                 val support = level.elevationMm + roof.baseOffsetMm
                 for ((wallId, outline, top) in wallTops) {
@@ -168,7 +245,7 @@ object BimSceneBuilder {
                     val raised = ArrayList<BimPoint3>()
                     for (face in faces) {
                         val open = BimRoomGeometry.common(outline, face.ring)
-                            .flatMap { BimRoomGeometry.minus(it, upper) }.map { it.first() }
+                            .flatMap { BimRoomGeometry.minus(it, covered) }.map { it.first() }
                         for (piece in open) {
                             if (piece.all { support + face.heightAt(it) <= top + 1.0 }) continue
                             solid(listOf(piece), { top }, { maxOf(top, support + face.heightAt(it)) }, raised, edges)
@@ -179,59 +256,88 @@ object BimSceneBuilder {
             }
             for (slab in document.slabs().filter { it.levelId == level.id }) {
                 // Sin muros que lo cierren se conserva en el modelo, pero no se dibuja.
-                val ring = BimRoomGeometry.shellAt(shells, slab.location) ?: continue
+                val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shells, slab.location).orEmpty() }
+                if (ring.isEmpty()) continue
                 val top = level.elevationMm + slab.topOffsetMm
                 val bottom = top - slab.thicknessMm
                 val triangles = ArrayList<BimPoint3>()
-                // El pilar que sube atraviesa el forjado y queda a la vista.
-                val through = allColumns.filter { it.base < bottom - 1.0 && it.top >= top - 1.0 }
-                    .map { it.footprint }
-                for (piece in BimRoomGeometry.minus(ring, BimBuildingGeometry.slabCuts(document, level) + through)) {
-                    solid(piece, { bottom }, { top }, triangles, edges)
-                }
+                val range = BimStoreys.resistantRange(document, slab.typeId, slab.thicknessMm)
+                layered(
+                    ring, BimBuildingGeometry.slabCuts(document, level), bottom, top,
+                    bottom + range.first, bottom + range.second, allColumns, beams, resistant, triangles, edges
+                )
                 meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
             }
             for (element in document.elements().filter { it.levelId == level.id }) {
                 val triangles = ArrayList<BimPoint3>()
                 val kind = when (element) {
-                    is BimColumn -> {
-                        val span = allColumns.first { it.column.id == element.id }
-                        solid(listOf(span.footprint), { span.base }, { span.top }, triangles, edges)
-                        BimMeshKind.COLUMN
-                    }
+                    // Los pilares se dibujan al final, cuando ya se conocen los cerramientos.
+                    is BimColumn -> continue
                     is BimStair -> {
                         val base = level.elevationMm
-                        for (step in BimBuildingGeometry.steps(element)) {
-                            val top = base + step.topMm
-                            val bottom = maxOf(base, top - element.riserMm - STAIR_WAIST_MM)
-                            solid(listOf(step.ring), { bottom }, { top }, triangles, edges)
+                        for (part in BimBuildingGeometry.solids(element)) {
+                            solid(
+                                listOf(part.ring), { base + part.bottomAt(it) }, { base + part.topMm },
+                                triangles, edges
+                            )
                         }
                         BimMeshKind.STAIR
                     }
                     is BimRoof -> {
                         if (!roofs) continue
-                        val ring = BimRoomGeometry.shellAt(shells, element.location) ?: continue
+                        val ring = element.outline.ifEmpty {
+                            BimRoomGeometry.shellAt(shells, element.location).orEmpty()
+                        }
+                        if (ring.isEmpty()) continue
                         val base = level.elevationMm + element.baseOffsetMm
                         val vertical = element.thicknessMm * BimBuildingGeometry.verticalFactor(element)
                         val faces = runCatching { BimBuildingGeometry.faces(element, ring) }.getOrNull()
                             ?: continue
                         // Una escalera que llega a la azotea abre su hueco en la cubierta plana.
                         // Donde hay planta encima no hay cubierta: queda solo la terraza.
-                        val through = allColumns.filter { it.base < base - 1.0 && it.top >= base + vertical - 1.0 }
+                        // En las inclinadas el pilar que sigue hacia arriba las atraviesa enteras.
+                        val flat = element.form == BimRoofForm.FLAT
+                        val through = if (flat) emptyList() else allColumns
+                            .filter { it.base < base - 1.0 && it.top >= base + vertical - 1.0 }
                             .map { it.footprint }
-                        val cuts = upper + through + if (element.form != BimRoofForm.FLAT) emptyList()
+                        val cuts = covered + through + element.holes.map { it.ring } + if (element.form != BimRoofForm.FLAT) emptyList()
                             else BimBuildingGeometry.roofCuts(document, base, base + vertical)
                         for (face in faces) {
-                            for (rings in BimRoomGeometry.minus(face.ring, cuts)) {
-                                solid(
-                                    rings, { base + face.heightAt(it) },
-                                    { base + face.heightAt(it) + vertical }, triangles, edges
+                            if (flat) {
+                                val range = BimStoreys.resistantRange(document, element.typeId, vertical)
+                                layered(
+                                    face.ring, cuts, base, base + vertical, base + range.first,
+                                    base + range.second, allColumns, beams, resistant, triangles, edges
                                 )
+                            } else {
+                                for (rings in BimRoomGeometry.minus(face.ring, cuts)) {
+                                    solid(
+                                        rings, { base + face.heightAt(it) },
+                                        { base + face.heightAt(it) + vertical }, triangles, edges
+                                    )
+                                }
                             }
+                        }
+                        if (flat) {
+                            meshes += BimRoofDetails.meshes(
+                                document, level, element, faces.map { it.ring }, base + vertical, upper, edges
+                            )
+                        }
+                        if (element.form == BimRoofForm.FLAT && element.parapetMm > 0.0) {
+                            val parapet = ArrayList<BimPoint3>()
+                            val roofTop = base + vertical
+                            for (face in faces) {
+                                val inner = BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
+                                for (rings in BimRoomGeometry.minus(face.ring, inner + upper)) {
+                                    solid(rings, { roofTop }, { roofTop + element.parapetMm }, parapet, edges)
+                                }
+                            }
+                            meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, parapet)
                         }
                         BimMeshKind.ROOF
                     }
-                    is BimSlabHole -> continue
+                    // Las vigas ya están dibujadas.
+                    is BimSlabHole, is BimBeam -> continue
                 }
                 meshes += BimMesh(element.id.value, kind, triangles)
             }
@@ -254,6 +360,19 @@ object BimSceneBuilder {
                 }
             }
         }
+        for (span in allColumns) {
+            val triangles = ArrayList<BimPoint3>()
+            val cutting = ringBeams + resistant + beams
+            val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < span.top } +
+                span.base + span.top).distinct().sorted()
+            for ((low, high) in levels.zipWithNext()) {
+                val cuts = cutting.filter { it.base <= low + 0.01 && it.top >= high - 0.01 }.map { it.footprint }
+                for (rings in BimRoomGeometry.minus(span.footprint, cuts)) {
+                    solid(rings, { low }, { high }, triangles, edges)
+                }
+            }
+            meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
+        }
         val points = meshes.flatMap { it.triangles }
         val zero = BimPoint3(0.0, 0.0, 0.0)
         val minimum = if (points.isEmpty()) zero else
@@ -267,7 +386,7 @@ object BimSceneBuilder {
      * Volumen entre dos superficies sobre una planta: [rings] es el contorno
      * antihorario seguido de sus huecos horarios.
      */
-    private fun solid(
+    internal fun solid(
         rings: List<List<BimPoint2>>, bottom: (BimPoint2) -> Double, top: (BimPoint2) -> Double,
         triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>
     ) {
@@ -290,7 +409,7 @@ object BimSceneBuilder {
     /** Tramo de muro entre dos cotas, sin el volumen que ocupan los pilares. */
     private fun addWall(
         triangles: MutableList<BimPoint3>, piece: List<BimPoint2>, bottom: Double, top: Double,
-        columns: List<BimStoreys.ColumnSpan>
+        columns: List<Band>
     ) {
         if (columns.isEmpty()) {
             triangles += prism(piece, bottom, top)
@@ -304,6 +423,40 @@ object BimSceneBuilder {
             for (rings in BimRoomGeometry.minus(piece, cuts)) {
                 // Sin aristas propias: las del muro ya salen de su contorno.
                 solid(rings, { low }, { high }, triangles, ArrayList())
+            }
+        }
+    }
+
+    /**
+     * Forjado o cubierta plana por franjas: la resistente solo pierde sus huecos;
+     * las demás rodean además a los pilares que las ocupan.
+     */
+    private fun layered(
+        ring: List<BimPoint2>, cuts: List<List<BimPoint2>>, bottom: Double, top: Double,
+        low: Double, high: Double, columns: List<BimStoreys.ColumnSpan>, beams: List<Band>, resistant: MutableList<Band>,
+        triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>
+    ) {
+        val pieces = BimRoomGeometry.minus(ring, cuts)
+        if (high > low + 0.01) pieces.forEach { resistant += Band(it.first(), low, high) }
+        val crossing = columns.filter { it.base < top - 1.0 && it.top > bottom + 1.0 }
+        val levels = (listOf(bottom, top, low, high) + crossing.flatMap { listOf(it.base, it.top) } +
+            beams.flatMap { listOf(it.base, it.top) })
+            .filter { it >= bottom && it <= top }.distinct().sorted()
+        val bands = levels.zipWithNext().filter { (a, b) -> b - a > 0.01 }.map { (a, b) ->
+            val solidBand = a >= low - 0.01 && b <= high + 0.01
+            val around = if (solidBand) emptyList() else crossing
+                .filter { it.base <= a + 0.01 && it.top >= b - 0.01 }.map { it.footprint }
+            Triple(a, b, around + beams.filter { it.base <= a + 0.01 && it.top >= b - 0.01 }.map { it.footprint })
+        }
+        if (bands.all { it.third.isEmpty() }) {
+            pieces.forEach { solid(it, { bottom }, { top }, triangles, edges) }
+            return
+        }
+        // Las aristas salen del volumen entero, sin rayas entre franjas.
+        pieces.forEach { solid(it, { bottom }, { top }, ArrayList(), edges) }
+        for ((a, b, around) in bands) {
+            for (piece in BimRoomGeometry.minus(ring, cuts + around)) {
+                solid(piece, { a }, { b }, triangles, ArrayList())
             }
         }
     }

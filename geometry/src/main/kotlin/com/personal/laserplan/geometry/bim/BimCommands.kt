@@ -447,8 +447,9 @@ object BimCommandProcessor {
         private fun reject(code: String, message: String): Nothing = throw BimModelException("$code: $message")
 
         private fun requireDoorSill(value: BimOpening) {
-            if (value.type != BimOpeningType.WINDOW && value.sillHeightMm != BimSillHeight.Defined(0.0)) {
-                throw BimModelException("Puertas y pasos requieren alféizar definido en 0 mm.")
+            // Una puerta puede llevar umbral; un paso arranca en el suelo.
+            if (value.type == BimOpeningType.PASSAGE && value.sillHeightMm != BimSillHeight.Defined(0.0)) {
+                throw BimModelException("Los pasos requieren alféizar definido en 0 mm.")
             }
         }
 

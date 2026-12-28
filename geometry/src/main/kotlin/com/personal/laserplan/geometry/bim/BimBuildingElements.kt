@@ -42,7 +42,9 @@ data class BimColumn(
     /** Si no, su remate sigue a la planta superior cuando hay una encima. */
     val fixedHeight: Boolean = false,
     /** Nivel al que se une la cabeza del pilar; tiene prioridad sobre [fixedHeight]. */
-    val topLink: BimTopLink? = null
+    val topLink: BimTopLink? = null,
+    /** Tipo de zapata bajo este pilar; nulo usa la general (Z1). */
+    val footing: String? = null
 ) : BimBuildingElement
 
 /**
@@ -62,8 +64,24 @@ data class BimRoof(
     val overhangMm: Double,
     val baseOffsetMm: Double,
     val thicknessMm: Double,
-    val typeId: BimSlabTypeId? = null
-) : BimBuildingElement
+    val typeId: BimSlabTypeId? = null,
+    /** Contorno de apoyo editado a mano; vacío sigue a los muros. */
+    val outline: List<BimPoint2> = emptyList(),
+    /** Huecos propios: lucernarios, salidas, patinillos. */
+    val holes: List<BimRoofHole> = emptyList(),
+    /** Altura del peto perimetral sobre una cubierta plana; 0 sin peto. */
+    val parapetMm: Double = 0.0,
+    /** Altura que sube la impermeabilización por los paramentos; 0 no la dibuja. */
+    val upstandMm: Double = DEFAULT_UPSTAND_MM,
+    /** Altura de protección con barandilla desde el pavimento; 0 sin barandilla. */
+    val railingMm: Double = 0.0,
+    /** Solo se sube a mantenerla: el CTE DB SUA no le exige barrera. */
+    val maintenanceOnly: Boolean = false
+) : BimBuildingElement {
+    companion object {
+        const val DEFAULT_UPSTAND_MM = 200.0
+    }
+}
 
 /**
  * Escalera que arranca en [location] (centro del primer peldaño) y sube
@@ -94,10 +112,15 @@ data class BimStair(
     /** Contrahuellas y huella se calculan solas según la norma al cambiar el desnivel. */
     val autoSteps: Boolean = false,
     /** Escalera de uso restringido (interior de una vivienda), CTE DB SUA 1, 4.1. */
-    val restrictedUse: Boolean = false
+    val restrictedUse: Boolean = false,
+    /** Hueco dibujado a mano, en los ejes de la escalera (se mueve y gira con ella); vacío es automático. */
+    val holeOutline: List<BimPoint2> = emptyList(),
+    /** Espesor de la losa inclinada, perpendicular a ella. Predimensionado: no está calculado. */
+    val waistMm: Double = DEFAULT_WAIST_MM
 ) : BimBuildingElement {
     init {
         require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
+        require(waistMm.isFinite() && waistMm in 60.0..500.0) { "La losa de escalera debe medir de 60 a 500 mm." }
         require((holeLengthMm == null) == (holeWidthMm == null)) { "El hueco a medida necesita largo y ancho." }
         require(listOfNotNull(holeLengthMm, holeWidthMm).all { it.isFinite() && it >= 100.0 }) {
             "El hueco debe medir 100 mm o más."
@@ -106,6 +129,7 @@ data class BimStair(
 
     companion object {
         const val DEFAULT_HEADROOM_MM = 2200.0
+        const val DEFAULT_WAIST_MM = 150.0
     }
 
     val riserMm: Double get() = riseMm / riserCount
@@ -122,6 +146,29 @@ data class BimStair(
     }
 }
 
+/**
+ * Viga horizontal de [location] a [end], rematando bajo lo que cubre su planta.
+ * Sin cálculo: sus medidas las escribe el usuario.
+ */
+data class BimBeam(
+    override val id: BimBuildingId,
+    override val name: String,
+    override val levelId: BimLevelId,
+    override val location: BimPoint2,
+    val end: BimPoint2,
+    val widthMm: Double,
+    val depthMm: Double,
+    val materialId: BimMaterialId
+) : BimBuildingElement {
+    companion object {
+        const val DEFAULT_WIDTH_MM = 300.0
+        const val DEFAULT_DEPTH_MM = 300.0
+    }
+}
+
+/** Hueco de una cubierta: contorno antihorario en el plano. */
+data class BimRoofHole(val id: BimBuildingId, val ring: List<BimPoint2>)
+
 /** Hueco rectangular en los forjados de su planta. */
 data class BimSlabHole(
     override val id: BimBuildingId,
@@ -130,5 +177,7 @@ data class BimSlabHole(
     override val location: BimPoint2,
     val widthMm: Double,
     val depthMm: Double,
-    val rotationDeg: Double
+    val rotationDeg: Double,
+    /** Contorno a mano en los ejes del hueco; vacío es el rectángulo de sus medidas. */
+    val outline: List<BimPoint2> = emptyList()
 ) : BimBuildingElement

@@ -156,6 +156,14 @@ object BimRoomGeometry {
     }
 
     /** Partes comunes de dos contornos simples, en sentido antihorario. */
+    fun inset(ring: List<BimPoint2>, distanceMm: Double): List<List<BimPoint2>> {
+        val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
+        val inner = BufferOp.bufferOp(polygon(ring, emptyList()), -distanceMm, parameters)
+        return (0 until inner.numGeometries).mapNotNull { inner.getGeometryN(it) as? Polygon }
+            .filter { !it.isEmpty }
+            .map { part -> part.exteriorRing.coordinates.dropLast(1).map { BimPoint2(it.x, it.y) } }
+    }
+
     fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
         val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
         return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }
@@ -220,4 +228,23 @@ object BimRoomGeometry {
         )
         return factory.createPolygon(closed(outer), holes.map(::closed).toTypedArray())
     }
+
+    /** Contorno exterior de la unión de [rings]; si quedan trozos sueltos, el mayor. */
+    fun merged(rings: List<List<BimPoint2>>): List<BimPoint2> {
+        // Medio milímetro de holgura cose las costuras entre peldaños girados.
+        val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
+        val union = BufferOp.bufferOp(
+            BufferOp.bufferOp(UnaryUnionOp.union(rings.map { polygon(it, emptyList()) }), 0.5, parameters),
+            -0.5, parameters
+        )
+        val largest = (0 until union.numGeometries).map { union.getGeometryN(it) }
+            .filterIsInstance<Polygon>().maxByOrNull { it.area } ?: return rings.first()
+        return largest.exteriorRing.coordinates.dropLast(1)
+            .map { BimPoint2(Math.round(it.x * 10.0) / 10.0, Math.round(it.y * 10.0) / 10.0) }
+    }
+
+    /** Parte de [required] que [hole] no abre, en mm². */
+    fun uncoveredArea(required: List<List<BimPoint2>>, hole: List<BimPoint2>): Double =
+        UnaryUnionOp.union(required.map { polygon(it, emptyList()) })
+            .difference(polygon(hole, emptyList())).area
 }

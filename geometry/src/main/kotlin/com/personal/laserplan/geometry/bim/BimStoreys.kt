@@ -8,8 +8,84 @@ import com.personal.laserplan.geometry.jts.BimRoomGeometry
  * la planta superior cuando queda debajo de ella; si no, conserva su altura.
  */
 object BimStoreys {
-    /** Pilar con su base y remate absolutos. */
+    /**
+     * Pilar con su base y remate absolutos. Las capas resistentes que cruza se
+     * le descuentan al dibujarlo: ahí el forjado pasa continuo.
+     */
     data class ColumnSpan(val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double)
+
+    /** Forjado o cubierta que remata un pilar: cara inferior, cara resistente y acabado. */
+    private data class Cover(val bottom: Double, val structure: Double, val top: Double)
+
+    /**
+     * Cotas, desde la cara inferior, entre las que está la parte resistente. Sin
+     * tipo o sin capa resistente, todo el espesor.
+     */
+    fun resistantRange(document: BimDocument, typeId: BimSlabTypeId?, thickness: Double): Pair<Double, Double> {
+        val layers = typeId?.let(document::slabType)?.layers ?: return 0.0 to thickness
+        val first = layers.indexOfFirst { it.isResistant }
+        if (first < 0) return 0.0 to thickness
+        val last = layers.indexOfLast { it.isResistant }
+        val high = thickness - layers.take(first).sumOf { it.thicknessMm }
+        val low = thickness - layers.take(last + 1).sumOf { it.thicknessMm }
+        return low.coerceIn(0.0, thickness) to high.coerceIn(0.0, thickness)
+    }
+
+    /** Altura sobre la cara inferior a la que se ancla un pilar que termina. */
+    private fun structuralDepth(document: BimDocument, typeId: BimSlabTypeId?, thickness: Double): Double {
+        if (typeId?.let(document::slabType)?.layers?.none { it.isResistant } != false) return 0.0
+        return resistantRange(document, typeId, thickness).second
+    }
+
+    /** Lo que cubre la cabeza del pilar; nulo si encima sigue otro pilar o no hay nada. */
+    private fun coverOf(
+        document: BimDocument, level: BimLevel, column: BimColumn, shellsOf: (BimLevelId) -> List<List<BimPoint2>>
+    ): Cover? {
+        val at = column.location
+        val next = next(document, level)
+        if (next != null) {
+            if (stacked(document, next, column)) return null
+            val slab = document.slabs().filter { it.levelId == next.id }.firstOrNull { slab ->
+                val ring = slab.outline.ifEmpty {
+                    BimRoomGeometry.shellAt(shellsOf(next.id), slab.location).orEmpty()
+                }
+                ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), at) != null
+            }
+            if (slab != null) {
+                val top = next.elevationMm + slab.topOffsetMm
+                val bottom = top - slab.thicknessMm
+                return Cover(bottom, bottom + structuralDepth(document, slab.typeId, slab.thicknessMm), top)
+            }
+        }
+        val roof = document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }
+            .firstOrNull { roof ->
+                val ring = roof.outline.ifEmpty {
+                    BimRoomGeometry.shellAt(shellsOf(level.id), roof.location).orEmpty()
+                }
+                ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), at) != null
+            } ?: return null
+        val support = level.elevationMm + roof.baseOffsetMm
+        val depth = if (roof.form != BimRoofForm.FLAT) 0.0
+            else structuralDepth(document, roof.typeId, roof.thicknessMm)
+        return Cover(support, support + depth, support + roof.thicknessMm)
+    }
+
+    /** Si [level] tiene un pilar apoyado sobre [column]. */
+    private fun stacked(document: BimDocument, level: BimLevel, column: BimColumn): Boolean {
+        val reach = maxOf(column.widthMm, column.depthMm) / 2.0
+        return document.elements().any {
+            it is BimColumn && it.levelId == level.id && it.location.distanceTo(column.location) <= reach
+        }
+    }
+
+    /** Cara superior de la capa resistente que cubre [at] desde [level]; nulo si no hay nada. */
+    fun structureTopAt(document: BimDocument, level: BimLevel, at: BimPoint2): Double? {
+        // Un pilar imaginario en ese punto, sin nada apoyado encima.
+        val probe = BimColumn(
+            BimBuildingId("probe"), "probe", level.id, at, false, 1.0, 1.0, 0.0, 1.0, BimMaterialId("probe")
+        )
+        return coverOf(document, level, probe) { shells(document, it) }?.structure
+    }
 
     fun next(document: BimDocument, level: BimLevel): BimLevel? =
         document.levels().filter { it.elevationMm > level.elevationMm + 1.0 }.minByOrNull { it.elevationMm }
@@ -49,8 +125,49 @@ object BimStoreys {
         val b = document.node(wall.endNodeId)?.position ?: return nominal
         val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
         val (next, slab) = above(document, level, middle, upper) ?: return nominal
-        val top = next.elevationMm + (slab?.let { it.topOffsetMm - it.thicknessMm } ?: 0.0)
+        var top = next.elevationMm + (slab?.let { it.topOffsetMm - it.thicknessMm } ?: 0.0)
+        if (slab == null) {
+            // Bajo un casetón la cubierta sigue: el muro remata debajo de ella.
+            flatRoofAt(document, level, middle)?.let { roof ->
+                val support = level.elevationMm + roof.baseOffsetMm
+                if (support > base + 1.0 && support < top) top = support
+            }
+        }
         return if (top > base + 1.0) top else nominal
+    }
+
+    /** Cubierta plana de [level] que cubre [point]. */
+    private fun flatRoofAt(document: BimDocument, level: BimLevel, point: BimPoint2): BimRoof? {
+        val roofs = document.elements().filterIsInstance<BimRoof>()
+            .filter { it.levelId == level.id && it.form == BimRoofForm.FLAT }
+        if (roofs.isEmpty()) return null
+        val own by lazy { shells(document, level.id) }
+        return roofs.firstOrNull { roof ->
+            val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(own, roof.location).orEmpty() }
+            ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), point) != null
+        }
+    }
+
+    /**
+     * Arranque absoluto de un muro. El que apoya en una cubierta sin forjado propio
+     * (casetón) empieza sobre su cara superior.
+     */
+    fun wallBase(document: BimDocument, wall: BimWall): Double {
+        val level = document.level(wall.levelId) ?: return wall.baseOffsetMm
+        val base = level.elevationMm + wall.baseOffsetMm
+        if (wall.baseOffsetMm != 0.0) return base
+        val below = document.levels().filter { it.elevationMm < level.elevationMm - 1.0 }
+            .maxByOrNull { it.elevationMm } ?: return base
+        val a = document.node(wall.startNodeId)?.position ?: return base
+        val b = document.node(wall.endNodeId)?.position ?: return base
+        val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+        val roof = flatRoofAt(document, below, middle) ?: return base
+        if (document.slabs().any { it.levelId == level.id }) {
+            val ring = BimRoomGeometry.shellAt(shells(document, level.id), middle)
+            if (ring != null && BimSlabCommands.slabIn(document, level.id, ring) != null) return base
+        }
+        val roofTop = below.elevationMm + roof.baseOffsetMm + roof.thicknessMm
+        return if (kotlin.math.abs(roofTop - level.elevationMm) <= 600.0) roofTop else base
     }
 
     /** Remate absoluto de un pilar; llega a la cota superior y atraviesa su forjado. */
@@ -75,18 +192,29 @@ object BimStoreys {
         val level = document.level(column.levelId) ?: return column.heightMm
         val nominal = level.elevationMm + column.heightMm
         if (column.fixedHeight || column.topLink != null) return nominal
+        // Con otro pilar encima llega hasta su arranque, haya o no muros en esa planta.
+        val over = next(document, level)
+        if (over != null && stacked(document, over, column)) return over.elevationMm
         val (next, _) = above(document, level, column.location, upper) ?: return nominal
         return next.elevationMm
     }
 
     fun columns(document: BimDocument): List<ColumnSpan> {
         val cache = HashMap<BimLevelId, List<List<BimPoint2>>>()
+        val own = HashMap<BimLevelId, List<List<BimPoint2>>>()
         return document.elements().filterIsInstance<BimColumn>().mapNotNull { column ->
             val level = document.level(column.levelId) ?: return@mapNotNull null
             val upper = cache.getOrPut(level.id) { shellsAbove(document, level) }
+            val nominal = columnTop(document, column, upper)
+            val automatic = !column.fixedHeight && column.topLink == null
+            // Nunca sobresale: acaba en la capa resistente de lo que lo cubre.
+            val cover = coverOf(document, level, column) { id -> own.getOrPut(id) { shells(document, id) } }
+                ?.takeIf { automatic || (nominal >= it.bottom - 1.0 && nominal <= it.top + 50.0) }
             ColumnSpan(
-                column, BimBuildingGeometry.footprint(column), level.elevationMm,
-                columnTop(document, column, upper)
+                column, BimBuildingGeometry.footprint(column),
+                // Sobre cimentación el pilar baja hasta la cara superior de la zapata.
+                level.elevationMm - (level.foundation?.slabMm ?: 0.0),
+                cover?.structure ?: nominal
             )
         }
     }
@@ -96,9 +224,9 @@ object BimStoreys {
         val cache = HashMap<BimLevelId, List<List<BimPoint2>>>()
         fun lost(level: BimLevelId, at: BimPoint2) =
             BimRoomGeometry.shellAt(cache.getOrPut(level) { shells(document, level) }, at) == null
-        val slabs = document.slabs().filter { lost(it.levelId, it.location) }.map { it.id.value to it.name }
+        val slabs = document.slabs().filter { it.outline.isEmpty() && lost(it.levelId, it.location) }.map { it.id.value to it.name }
         val roofs = document.elements().filterIsInstance<BimRoof>()
-            .filter { lost(it.levelId, it.location) }.map { it.id.value to it.name }
+            .filter { it.outline.isEmpty() && lost(it.levelId, it.location) }.map { it.id.value to it.name }
         return (slabs + roofs).toMap()
     }
 

@@ -365,6 +365,7 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
                 field(1, "Alto", Modifier.weight(1f))
             }
             if (opening.type == BimOpeningType.WINDOW) field(2, "Alféizar", Modifier.weight(1f))
+            if (opening.type == BimOpeningType.DOOR) field(2, "Umbral", Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             field(3, "A la " + names.first, Modifier.weight(1f))
@@ -375,7 +376,7 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
                 val values = texts.map { it.millimeters() }
                 val wide = values[0]
                 val high = values[1]
-                val bottom = if (opening.type == BimOpeningType.WINDOW) values[2] else 0.0
+                val bottom = if (opening.type == BimOpeningType.PASSAGE) 0.0 else values[2]
                 val first = values[3]
                 val second = values[4]
                 if (wide == null || high == null || bottom == null || first == null || second == null) {

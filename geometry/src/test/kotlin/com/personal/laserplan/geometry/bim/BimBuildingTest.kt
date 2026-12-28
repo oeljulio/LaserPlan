@@ -3,6 +3,7 @@ package com.personal.laserplan.geometry.bim
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.abs
@@ -133,6 +134,206 @@ class BimBuildingTest {
         val encoded = BimNativeCodec.encode(moved)
         assertEquals(19, BimNativeCodec.schemaVersionOf(encoded))
         assertEquals(taller, BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
+    fun settingOutAxesAreSavedEditedAndCaughtByTheSnap() {
+        var document = BimDocument.empty()
+        val spec = BimGridSpec(listOf(4000.0, 3500.0), listOf(5000.0), BimPoint2(100.0, 200.0), 30.0)
+        document = BimCommandProcessor.execute(document, BimGridCommands.replace(document, spec)).document
+        assertEquals(listOf("1", "2", "3", "A", "B"), BimGridCommands.lines(document).map { it.label }.sorted())
+        assertEquals(6, BimGridCommands.crossings(BimGridCommands.lines(document)).size)
+        val read = BimGridCommands.spec(document)!!
+        assertEquals(spec.numbered, read.numbered)
+        assertEquals(spec.lettered, read.lettered)
+        assertEquals(100.0, read.origin.xMm, 1e-3)
+        assertEquals(200.0, read.origin.yMm, 1e-3)
+        assertEquals(30.0, read.angleDeg, 1e-6)
+
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(20, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(BimGridCommands.lines(document), BimGridCommands.lines(BimNativeCodec.decode(encoded)))
+
+        // Borrar la planta que los guarda no los borra.
+        val (below, add) = BimBuildingCommands.addLevelBelow(document)
+        assertTrue(below.elevationMm < 0.0)
+        document = BimCommandProcessor.execute(document, add).document
+        val first = BimGridCommands.lines(document).first().levelId
+        document = BimCommandProcessor.execute(document, BimLevelCommands.delete(document, first)).document
+        assertEquals(5, BimGridCommands.lines(document).size)
+    }
+
+    @Test
+    fun anOutlineGrowsABalconyAndIsSaved() {
+        val square = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val wider = BimOutlines.moveEdge(square, 0, 500.0)
+        assertEquals(-500.0, wider.minOf { it.yMm }, 1e-6)
+        assertEquals(4, wider.size)
+        // Dos esquinas nuevas y sacar el tramo central hace un balcón.
+        val split = BimOutlines.insert(
+            BimOutlines.insert(square, 0, BimPoint2(2000.0, 0.0)), 1, BimPoint2(5000.0, 0.0)
+        )
+        val balcony = BimOutlines.moveEdge(split, 1, 1200.0)
+        assertEquals(8, balcony.size)
+        assertNull(BimOutlines.problem(balcony))
+        assertTrue(BimPoint2(2000.0, -1200.0) in balcony && BimPoint2(5000.0, -1200.0) in balcony)
+        assertTrue(BimOutlines.problem(BimOutlines.moveVertex(square, 0, BimPoint2(9000.0, 3000.0))) != null)
+
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val slab = BimSlab(
+            BimSlabId.generate(), "Forjado 1", level, BimPoint2(1000.0, 1000.0), 300.0, outline = balcony
+        )
+        document = BimCommandProcessor.execute(document, BimCommand.PutSlab(slab)).document
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(21, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(balcony, BimNativeCodec.decode(encoded).slabs().single().outline)
+        assertTrue(BimStoreys.uncovered(document).isEmpty())
+    }
+
+    @Test
+    fun aStairHoleIsEditedWithoutChangingTheStair() {
+        var document = BimDocument.empty()
+        val ground = document.levels().single().id
+        val stair = BimStair(
+            BimBuildingId.generate(), "Escalera", ground, BimPoint2(0.0, 0.0), BimStairShape.U,
+            30.0, 1000.0, 3000.0, 17, 280.0
+        )
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(stair)).document
+        val (upper, command) = BimBuildingCommands.addLevel(document, null)
+        document = BimCommandProcessor.execute(document, command).document
+        val automatic = BimBuildingGeometry.editableHoles(document, upper).single().second
+        assertNull(BimOutlines.problem(automatic))
+        assertTrue(automatic.size <= 12)
+        assertEquals(0.0, BimBuildingGeometry.holeShortfall(
+            document, stair.copy(holeOutline = automatic.map { BimOutlines.toLocal(stair.location, 30.0, it) })
+        ), 10_000.0)
+
+        val smaller = BimOutlines.moveEdge(automatic, 0, -300.0)
+        val drawn = stair.copy(holeOutline = smaller.map { BimOutlines.toLocal(stair.location, 30.0, it) })
+        assertTrue(BimBuildingGeometry.holeShortfall(document, drawn) > 10_000.0)
+        assertEquals(BimBuildingGeometry.steps(stair), BimBuildingGeometry.steps(drawn))
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(drawn)).document
+        val saved = BimNativeCodec.decode(BimNativeCodec.encode(document))
+        assertEquals(drawn, saved.element(stair.id))
+        val cut = BimBuildingGeometry.slabCuts(saved, upper).single()
+        cut.zip(smaller).forEach { (a, b) -> assertTrue(a.distanceTo(b) < 0.01) }
+        // El hueco viaja con la escalera.
+        val moved = BimBuildingGeometry.stairOpening(drawn.copy(location = BimPoint2(500.0, 0.0)), 2700.0).single()
+        assertEquals(cut.first().xMm + 500.0, moved.first().xMm, 0.01)
+    }
+
+    @Test
+    fun aStairHasASlopedSlabAndARoofKeepsItsHoles() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val stair = BimStair(
+            BimBuildingId.generate(), "Escalera", level, BimPoint2(0.0, 0.0), BimStairShape.STRAIGHT,
+            0.0, 1000.0, 3000.0, 17, 280.0
+        )
+        val drop = 150.0 * kotlin.math.sqrt(1.0 + (stair.riserMm / 280.0).let { it * it })
+        val solids = BimBuildingGeometry.solids(stair)
+        // Bajo el último peldaño la losa es inclinada: un espesor bajo la línea de narices.
+        val last = solids.last()
+        val low = BimPoint2(15 * 280.0, 0.0)
+        val high = BimPoint2(16 * 280.0, 0.0)
+        assertEquals(15 * stair.riserMm - drop, last.bottomAt(low), 0.01)
+        assertEquals(16 * stair.riserMm - drop, last.bottomAt(high), 0.01)
+        assertTrue(solids.all { part -> part.ring.all { part.bottomAt(it) >= 0.0 } })
+
+        val hole = BimRoofHole(
+            BimBuildingId.generate(),
+            listOf(
+                BimPoint2(1000.0, 1000.0), BimPoint2(2000.0, 1000.0),
+                BimPoint2(2000.0, 2000.0), BimPoint2(1000.0, 2000.0)
+            )
+        )
+        val roof = BimRoof(
+            BimBuildingId.generate(), "Cubierta", level, BimPoint2(100.0, 100.0), BimRoofForm.FLAT,
+            0.0, 0.0, 0.0, 3000.0, 300.0,
+            outline = listOf(
+                BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 6000.0), BimPoint2(0.0, 6000.0)
+            ),
+            holes = listOf(hole)
+        )
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(roof)).document
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(stair.copy(waistMm = 180.0))).document
+        val saved = BimNativeCodec.decode(BimNativeCodec.encode(document))
+        assertEquals(roof, saved.element(roof.id))
+        assertEquals(180.0, (saved.element(stair.id) as BimStair).waistMm, 0.0)
+        assertTrue(BimBuildingGeometry.roofHoles(saved, roof, 3000.0).any { it.first == hole.id })
+    }
+
+    @Test
+    fun anOutlineSnapsToWallsAndColumnsAndSaysWhichOne() {
+        val face = BimSnapReference(BimPoint2(0.0, -150.0), BimPoint2(8000.0, -150.0), "cara de muro")
+        val ring = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val edge = BimOutlines.snappedDistance(listOf(face), ring, 0, 120.0, 100.0)
+        assertEquals(150.0, edge.first, 1e-6)
+        assertEquals("cara de muro", edge.second?.label)
+        assertNull(BimOutlines.snappedDistance(listOf(face), ring, 0, 400.0, 100.0).second)
+
+        val corner = BimOutlines.snappedVertex(listOf(face), ring, 0, BimPoint2(40.0, -100.0), 100.0, 0.0)
+        assertEquals(BimPoint2(0.0, -150.0), corner.first)
+        val alongFace = BimOutlines.snappedVertex(listOf(face), ring, 0, BimPoint2(3000.0, -100.0), 100.0, 0.0)
+        assertEquals(-150.0, alongFace.first.yMm, 1e-6)
+        val slope = BimSnapReference(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 3000.0), "eje de muro")
+        val on = BimOutlines.snappedVertex(listOf(slope), ring, 0, BimPoint2(2040.0, 1450.0), 100.0, 0.0)
+        assertEquals("eje de muro", on.second.single().label)
+    }
+
+    @Test
+    fun aRingBeamTakesTheTopOfTheWallAndIsSaved() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val creation = BimWallEditorCommands.create(
+            document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), thicknessMm = 200.0, heightMm = 2600.0
+        )
+        document = BimCommandProcessor.execute(document, creation.command).document
+        val wall = BimRingBeams.eligible(document, level).single()
+        document = BimCommandProcessor.execute(
+            document, BimCommand.PutWall(wall.copy(ringBeam = BimRingBeam()))
+        ).document
+        val meshes = BimSceneBuilder.build(document).meshes
+        val beam = meshes.single { it.kind == BimMeshKind.RING_BEAM }
+        assertEquals(2400.0, beam.triangles.minOf { it.zMm }, 1e-6)
+        assertEquals(2600.0, beam.triangles.maxOf { it.zMm }, 1e-6)
+        assertEquals(2400.0, meshes.single { it.kind == BimMeshKind.WALL }.triangles.maxOf { it.zMm }, 1e-6)
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(22, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(BimRingBeam(), BimNativeCodec.decode(encoded).walls().single().ringBeam)
+    }
+
+    @Test
+    fun aStairFitsTheCellBetweenAxes() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val grid = BimGridSpec(listOf(4000.0), listOf(3000.0))
+        document = BimCommandProcessor.execute(document, BimGridCommands.replace(document, grid)).document
+        val cell = BimStairFit.cell(document, level, BimPoint2(2000.0, 1500.0))!!
+        assertEquals(4000.0, cell.widthMm, 1e-6)
+        assertEquals(3000.0, cell.depthMm, 1e-6)
+        val base = BimBuildingCommands.stair(document, level, BimPoint2(0.0, 0.0), BimBuildingDefaults())
+        val options = BimStairFit.options(base, cell)
+        assertEquals(BimStairShape.U, options.first().shape)
+        options.forEach { stair ->
+            BimBuildingGeometry.steps(stair).flatMap { it.ring }.forEach {
+                assertTrue(it.xMm > -1.0 && it.xMm < 4001.0 && it.yMm > -1.0 && it.yMm < 3001.0)
+            }
+        }
+        assertNull(BimStairFit.cell(document, level, BimPoint2(9000.0, 1500.0)))
+
+        // El hueco de una U incluye el ojo entre tramos.
+        val u = options.first().copy(location = BimPoint2(0.0, 0.0), directionDeg = 0.0, turnsLeft = true)
+        val gap = BimPoint2((u.riserCount - 1) / 2 * u.treadMm - 10.0, u.widthMm / 2.0 + 50.0)
+        assertTrue(BimBuildingGeometry.stairOpening(u, 2600.0).any { ring ->
+            gap.xMm > ring.minOf { it.xMm } && gap.xMm < ring.maxOf { it.xMm } &&
+                gap.yMm > ring.minOf { it.yMm } && gap.yMm < ring.maxOf { it.yMm }
+        })
     }
 
     @Test

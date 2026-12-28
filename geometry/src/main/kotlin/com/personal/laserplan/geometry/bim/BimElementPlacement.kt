@@ -26,6 +26,20 @@ object BimElementPlacement {
         is BimStair -> BimBuildingGeometry.steps(element).map { it.ring }
         is BimSlabHole -> listOf(BimBuildingGeometry.footprint(element))
         is BimRoof -> emptyList()
+        // Sin documento: el rectángulo sin alargar los extremos.
+        is BimBeam -> listOf(beamRing(element))
+    }
+
+    private fun beamRing(beam: BimBeam): List<BimPoint2> {
+        val turn = Math.toRadians(angle(beam))
+        val dx = -sin(turn) * beam.widthMm / 2.0
+        val dy = cos(turn) * beam.widthMm / 2.0
+        val a = beam.location
+        val b = beam.end
+        return listOf(
+            BimPoint2(a.xMm - dx, a.yMm - dy), BimPoint2(b.xMm - dx, b.yMm - dy),
+            BimPoint2(b.xMm + dx, b.yMm + dy), BimPoint2(a.xMm + dx, a.yMm + dy)
+        )
     }
 
     /** Giro del objeto en planta, en grados. */
@@ -34,6 +48,9 @@ object BimElementPlacement {
         is BimStair -> element.directionDeg
         is BimSlabHole -> element.rotationDeg
         is BimRoof -> element.directionDeg
+        is BimBeam -> Math.toDegrees(
+            atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
+        )
     }
 
     /** Centro del rectángulo que envuelve el objeto, orientado como él. */
@@ -56,6 +73,9 @@ object BimElementPlacement {
             is BimStair -> element.copy(location = to)
             is BimSlabHole -> element.copy(location = to)
             is BimRoof -> element
+            is BimBeam -> element.copy(
+                location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm)
+            )
         }
     }
 
@@ -76,6 +96,13 @@ object BimElementPlacement {
             is BimStair -> element.copy(location = at, directionDeg = value)
             is BimSlabHole -> element.copy(location = at, rotationDeg = value)
             is BimRoof -> element
+            is BimBeam -> {
+                val ex = element.end.xMm - pivot.xMm
+                val ey = element.end.yMm - pivot.yMm
+                element.copy(location = at, end = BimPoint2(
+                    pivot.xMm + ex * cos(turn) - ey * sin(turn), pivot.yMm + ex * sin(turn) + ey * cos(turn)
+                ))
+            }
         }
     }
 
@@ -131,12 +158,33 @@ object BimElementPlacement {
             it.levelId == element.levelId && it.id != element.id && it.id !in ignored && it !is BimRoof &&
                 abs(quarter(angle(it) - angle(current))) < 1.0
         }.sortedBy { it.id.value }
+        val grid = BimGridCommands.lines(document)
         val (u, v) = axes(angle(current))
         listOf(u to v, v to u).forEach { (axis, across) ->
             if (used.any { abs(dot(it, axis)) > 1.0 - PARALLEL }) return@forEach
             val mine = span(rings(current).flatten(), axis)
             val middle = (mine.first + mine.second) / 2.0
             var best: Triple<Double, Double, BimBuildingElement>? = null
+            // Un eje de replanteo perpendicular a este sentido atrae bordes y centro.
+            var axisShift = Double.MAX_VALUE
+            var axisLine: BimGridLine? = null
+            grid.forEach { line ->
+                if (abs(dot(line.end, axis) - dot(line.start, axis)) > 1.0) return@forEach
+                val target = dot(line.start, axis)
+                listOf(mine.first, middle, mine.second).forEach { own ->
+                    val shift = target - own
+                    if (abs(shift) <= toleranceMm && abs(shift) < abs(axisShift)) {
+                        axisShift = shift
+                        axisLine = line
+                    }
+                }
+            }
+            val found = axisLine
+            if (found != null) {
+                current = moved(current, axis.first * axisShift, axis.second * axisShift)
+                guides += found.start to found.end
+                return@forEach
+            }
             others.forEach { other ->
                 val theirs = span(rings(other).flatten(), axis)
                 val centre = (theirs.first + theirs.second) / 2.0

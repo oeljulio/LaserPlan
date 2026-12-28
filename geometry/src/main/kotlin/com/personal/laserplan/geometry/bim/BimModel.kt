@@ -86,6 +86,13 @@ data class BimWallLayer(
     val function: BimLayerFunction
 )
 
+/**
+ * Capa de un forjado o cubierta que sostiene. El hormigón de pendientes solo
+ * evacua el agua, aunque un tipo guardado lo marque como estructura.
+ */
+val BimWallLayer.isResistant: Boolean
+    get() = function == BimLayerFunction.STRUCTURE && materialId.value != "hormigon-pendientes"
+
 /** Grosor total: suma decimal exacta de las capas. */
 fun layersThicknessMm(layers: List<BimWallLayer>): Double =
     layers.fold(BigDecimal.ZERO) { sum, layer -> sum + BigDecimal.valueOf(layer.thicknessMm) }.toDouble()
@@ -191,7 +198,11 @@ data class BimLevel(
     val id: BimLevelId,
     val name: String,
     val elevationMm: Double,
-    val heightMm: Double? = null
+    val heightMm: Double? = null,
+    /** Zapatas, riostras y solera bajo esta planta; nulo si no apoya en el terreno. */
+    val foundation: BimFoundation? = null,
+    /** Datos para el cálculo de estructuras. */
+    val structure: BimStructureData? = null
 ) {
     init {
         require(name.isNotBlank()) { "El nombre del nivel no puede estar vacío." }
@@ -238,8 +249,32 @@ data class BimWall(
     /** Si no, su remate sigue a la planta superior cuando hay una encima. */
     val fixedHeight: Boolean = false,
     /** Nivel al que se une el remate; tiene prioridad sobre [fixedHeight]. */
-    val topLink: BimTopLink? = null
+    val topLink: BimTopLink? = null,
+    /** Cerramiento de hormigón armado que remata el muro por arriba, dentro de su altura. */
+    val ringBeam: BimRingBeam? = null
 )
+
+/**
+ * Cerramiento (zuncho de coronación). El armado es un dato declarado: la app no lo calcula.
+ */
+data class BimRingBeam(
+    val heightMm: Double = 200.0,
+    val barCount: Int = 4,
+    val barMm: Double = 10.0,
+    val stirrupMm: Double = 6.0,
+    val stirrupSpacingMm: Double = 200.0
+) {
+    init {
+        require(heightMm.isFinite() && heightMm in 50.0..1000.0) { "El cerramiento debe medir de 50 a 1000 mm." }
+        require(barCount in 2..32) { "El cerramiento lleva de 2 a 32 barras." }
+        require(listOf(barMm, stirrupMm).all { it.isFinite() && it in 4.0..40.0 }) {
+            "Los diámetros van de 4 a 40 mm."
+        }
+        require(stirrupSpacingMm.isFinite() && stirrupSpacingMm in 50.0..600.0) {
+            "Los estribos se separan de 50 a 600 mm."
+        }
+    }
+}
 
 /** Tipología semántica cerrada de huecos BIM v1. */
 enum class BimOpeningType { DOOR, WINDOW, PASSAGE }
@@ -369,7 +404,9 @@ data class BimSlab(
     val thicknessMm: Double,
     val topOffsetMm: Double = 0.0,
     /** Nulo: forjado genérico de espesor libre. */
-    val typeId: BimSlabTypeId? = null
+    val typeId: BimSlabTypeId? = null,
+    /** Contorno editado a mano; vacío sigue a los muros. */
+    val outline: List<BimPoint2> = emptyList()
 )
 
 /** Anotación documental vinculada a un nivel; no es una entidad constructiva. */
@@ -429,6 +466,15 @@ data class BimDraftingPoint(
     override val id: BimDraftingId,
     override val levelId: BimLevelId,
     val position: BimPoint2
+) : BimDraftingItem
+
+/** Eje de replanteo con su etiqueta; se ve en todas las plantas. */
+data class BimGridLine(
+    override val id: BimDraftingId,
+    override val levelId: BimLevelId,
+    val start: BimPoint2,
+    val end: BimPoint2,
+    val label: String
 ) : BimDraftingItem
 
 /** Rectángulo gráfico libre alineado con los ejes locales XY. */
@@ -1008,8 +1054,8 @@ object BimDocumentValidator {
                     ) {
                         error("OPENING_TOP_OUTSIDE_HOST", "La coronación del hueco excede la altura local del muro.", opening.id.value, wall.id.value)
                     }
-                    if (opening.type != BimOpeningType.WINDOW && sill.valueMm != 0.0) {
-                        error("OPENING_SILL_TYPE_MISMATCH", "Puertas y pasos deben usar alféizar definido en 0 mm.", opening.id.value)
+                    if (opening.type == BimOpeningType.PASSAGE && sill.valueMm != 0.0) {
+                        error("OPENING_SILL_TYPE_MISMATCH", "Los pasos deben usar alféizar definido en 0 mm.", opening.id.value)
                     }
                 }
             }
@@ -1091,6 +1137,8 @@ object BimDocumentValidator {
                 is BimStair -> positive(element.widthMm, element.riseMm, element.treadMm) &&
                     element.riserCount in 3..100 && element.directionDeg.isFinite()
                 is BimSlabHole -> positive(element.widthMm, element.depthMm) && element.rotationDeg.isFinite()
+                is BimBeam -> positive(element.widthMm, element.depthMm) &&
+                    element.location.distanceTo(element.end) >= 100.0 && element.materialId in document.materialStore
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)
             if (element is BimRoof) element.typeId?.let { typeId ->
@@ -1226,6 +1274,9 @@ object BimDocumentValidator {
                     ) error("DRAFTING_CIRCLE_INVALID", "El radio y la extensión del círculo deben ser finitos y positivos.", item.id.value)
                 }
                 is BimDraftingPoint -> Unit
+                is BimGridLine -> if (item.label.isBlank() ||
+                    item.start.distanceTo(item.end) < BimDomainLimits.MIN_LINEAR_FEATURE_MM
+                ) error("GRID_LINE_INVALID", "El eje necesita etiqueta y longitud.", item.id.value)
                 is BimDimensionLine -> if (!item.offsetMm.isFinite() ||
                     listOf(item.from, item.to).any { !it.point.xMm.isFinite() || !it.point.yMm.isFinite() }
                 ) error("DIMENSION_INVALID", "La cota tiene valores no finitos.", item.id.value)
@@ -1252,6 +1303,7 @@ object BimDocumentValidator {
                 when (item) {
                     is BimRoomSeparator -> listOf(item.start, item.end)
                     is BimDraftingLine -> listOf(item.start, item.end)
+                    is BimGridLine -> listOf(item.start, item.end)
                     is BimDraftingPolyline -> item.points
                     is BimDraftingCircle -> {
                         val minX = item.center.xMm - item.radiusMm

@@ -1,6 +1,14 @@
 package com.personal.laserplan.bim.presentation
 
 import kotlin.math.abs
+import com.personal.laserplan.geometry.bim.BimFreeContour
+import com.personal.laserplan.geometry.bim.BimBeams
+import com.personal.laserplan.geometry.bim.BimMaterialId
+import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimFoundationPart
+import com.personal.laserplan.geometry.bim.BimFoundationGeometry
+import com.personal.laserplan.geometry.bim.BimSiteIssue
+import com.personal.laserplan.geometry.bim.BimStructureData
 import com.personal.laserplan.geometry.bim.BimDraftingId
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
@@ -26,6 +34,10 @@ import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimElementPlacement
+import com.personal.laserplan.geometry.bim.BimGridCommands
+import com.personal.laserplan.geometry.bim.BimGridSpec
+import com.personal.laserplan.geometry.bim.BimFoundation
+import com.personal.laserplan.geometry.bim.BimFoundationIds
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingGeometry
@@ -54,6 +66,12 @@ import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimNodeId
 import com.personal.laserplan.geometry.bim.BimPlanProjection
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimStairFit
+import com.personal.laserplan.geometry.bim.BimOutlines
+import com.personal.laserplan.geometry.bim.BimRingBeam
+import com.personal.laserplan.geometry.bim.BimRingBeams
+import com.personal.laserplan.geometry.bim.BimSnapReference
+import com.personal.laserplan.geometry.bim.BimRoofHole
 import com.personal.laserplan.geometry.bim.BimSnapEngine
 import com.personal.laserplan.geometry.bim.BimSnapContext
 import com.personal.laserplan.geometry.bim.BimSnapKind
@@ -110,7 +128,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -147,6 +165,38 @@ private val AXIS_SNAP_KINDS = setOf(
     BimSnapKind.PERPENDICULAR, BimSnapKind.EXTENSION, BimSnapKind.PARALLEL
 )
 
+/** Qué hace un toque mientras se edita un contorno. */
+enum class BimOutlineMode { MOVE, ADD, REMOVE, HOLE }
+
+/** Modo de edición de ejes: el elegido, el que se arrastra y cómo se mueve. */
+data class BimAxisEdit(
+    val selected: BimDraftingId? = null,
+    /** El siguiente toque sitúa un eje paralelo al elegido. */
+    val adding: Boolean = false,
+    val withElements: Boolean = false,
+    /** Desplazamiento en mm mientras se arrastra. */
+    val delta: Double? = null
+)
+
+/** Edición de contorno: de un forjado o de una cubierta, con la silueta que se está arrastrando. */
+data class BimOutlineEdit(
+    val slabId: BimSlabId? = null,
+    val roofId: BimBuildingId? = null,
+    val mode: BimOutlineMode = BimOutlineMode.MOVE,
+    val preview: List<BimPoint2>? = null,
+    /** Borde tocado, para escribir cuánto moverlo. */
+    val askEdge: Int? = null,
+    /** Hueco que se está retocando; nulo es el contorno exterior. */
+    val holeId: BimBuildingId? = null,
+    /** Referencias a las que está enganchado lo que se arrastra. */
+    val guides: List<BimSnapReference> = emptyList()
+)
+
+/** Opciones de la escalera [stairId]; [index] es la puesta. */
+data class BimStairChoice(val stairId: BimBuildingId, val options: List<BimStair>, val index: Int = 0) {
+    val current: BimStair get() = options[index]
+}
+
 /** Estado inmutable de presentación; no contiene un segundo modelo editable. */
 data class BimEditorUiState(
     val document: BimDocument,
@@ -166,6 +216,14 @@ data class BimEditorUiState(
     val detailsId: String? = null,
     /** Objeto que se está arrastrando o girando, aún sin guardar. */
     val elementPreview: BimBuildingElement? = null,
+    /** Forjado o cubierta cuyo contorno se está editando con tiradores. */
+    val outline: BimOutlineEdit? = null,
+    /** Pieza de cimentación tocada en 3D. */
+    val selectedFoundation: String? = null,
+    /** Edición de ejes en el plano; nulo fuera de ese modo. */
+    val axis: BimAxisEdit? = null,
+    /** Escalera recién encajada en un recuadro y las demás que caben en él. */
+    val stairFit: BimStairChoice? = null,
     val elementGuides: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
     /** Valores con los que nace cada elemento nuevo. */
     val building: BimBuildingDefaults = BimBuildingDefaults(),
@@ -249,6 +307,10 @@ data class BimEditorUiState(
     val pendingWallStart: BimPoint2? = null,
     /** Extremo inicial ya resuelto, ligado a la revisión en que se eligió. */
     val pendingStart: BimWallEnd? = null,
+    /** Forjado o cubierta por dos esquinas, sin muros que lo cierren. */
+    val freeContour: Boolean = false,
+    /** Primer punto de la viga o del contorno libre que se está trazando. */
+    val beamStart: BimPoint2? = null,
     /** Conexión previsualizada que cambiaría muros existentes. */
     val pendingConnection: BimPendingConnection? = null,
     val previewCandidate: BimConnectionCandidate? = null,
@@ -372,8 +434,11 @@ class BimEditorViewModel(
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */
     fun setTool(tool: BimEditorTool) {
+        state = state.copy(beamStart = null)
         state = state.copy(
             activeTool = tool,
+            axis = null,
+            selectedFoundation = null,
             cotaStart = null,
             cotaThrough = null,
             selectedDimensionId = null,
@@ -392,6 +457,8 @@ class BimEditorViewModel(
             openingPreview = null,
             selectedOpeningId = null,
             selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, elementPreview = null, elementGuides = emptyList(),
+            stairFit = null,
+            outline = null,
             separatorStart = null,
             selectedSeparatorId = null,
             editingStyleId = null,
@@ -405,6 +472,7 @@ class BimEditorViewModel(
                 BimEditorTool.COLUMN -> "Toca donde va el pilar."
                 BimEditorTool.STAIR -> "Toca donde arranca la escalera."
                 BimEditorTool.ROOF -> "Toca dentro del edificio para cubrirlo."
+                BimEditorTool.BEAM -> "Toca el pilar o punto donde empieza la viga."
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
@@ -485,6 +553,12 @@ class BimEditorViewModel(
                 selectSeparator(line.id)
                 return
             }
+            val footing = if (wallAt(point, hitToleranceMm) == null) foundationAt(point) else null
+            if (footing != null) {
+                selectFoundation(footing)
+                return
+            }
+            if (state.selectedFoundation != null) state = state.copy(selectedFoundation = null)
             val room = if (wallAt(point, 0.0) == null) roomAt(point) else null
             // Fuera de recintos y muros se puede tocar el forjado.
             val slab = if (room == null && wallAt(point, hitToleranceMm) == null) slabAt(point) else null
@@ -493,6 +567,16 @@ class BimEditorViewModel(
                 slab != null -> selectSlab(slab.id)
                 else -> selectWallAt(point, hitToleranceMm)
             }
+            return
+        }
+        if (state.activeTool == BimEditorTool.BEAM) {
+            placeBeam(point, hitToleranceMm)
+            return
+        }
+        if (state.freeContour &&
+            (state.activeTool == BimEditorTool.SLAB || state.activeTool == BimEditorTool.ROOF)
+        ) {
+            placeFree(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.SLAB) {
@@ -1035,7 +1119,7 @@ class BimEditorViewModel(
     private fun captured(point: BimPoint2, marker: BimSnapCandidate?, start: BimPoint2?): BimPoint2 {
         when (marker?.kind) {
             BimSnapKind.VERTEX, BimSnapKind.ENDPOINT, BimSnapKind.DRAFTING_POINT,
-            BimSnapKind.CENTER, BimSnapKind.QUADRANT -> return point
+            BimSnapKind.CENTER, BimSnapKind.QUADRANT, BimSnapKind.AXIS_CROSS -> return point
             else -> Unit
         }
         val x = if (point.xMm == start?.xMm) point.xMm else BimExactGeometry.capture(point.xMm)
@@ -1504,7 +1588,7 @@ class BimEditorViewModel(
     /** Selecciona un hueco y muestra sus propiedades. */
     fun selectOpening(id: BimOpeningId?) {
         state = state.copy(
-            selectedOpeningId = id, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null,
+            selectedOpeningId = id, selectedFoundation = null, selectedDimensionId = null, selectedTextId = null, selectedSpaceId = null, selectedSlabId = null, selectedElementId = null, selectedSeparatorId = null, selectedWallId = null, propertiesOpen = false, editingTypeId = null, editingSlabTypeId = null,
             editingStyleId = null, detailsId = null,
             message = if (id == null) "Sin selección."
             else "Hueco seleccionado. Arrástralo o tócalo otra vez para ver sus propiedades."
@@ -1542,8 +1626,15 @@ class BimEditorViewModel(
     }
 
     /** Selecciona o deselecciona un muro por identidad BIM. */
+    fun selectFoundation(id: String) {
+        val name = BimFoundationIds.describe(state.document, id) ?: return
+        selectWall(null)
+        state = state.copy(selectedFoundation = id, message = name)
+    }
+
     fun selectWall(id: BimWallId?) {
         state = state.copy(
+            selectedFoundation = null,
             selectedWallId = id,
             selectedOpeningId = null,
             selectedDimensionId = null,
@@ -1688,6 +1779,7 @@ class BimEditorViewModel(
 
     /** Deshace la última operación como una revisión compensatoria nueva. */
     fun undo() {
+        state = state.copy(stairFit = null, outline = state.outline?.copy(preview = null, askEdge = null))
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.undo(state.document.revision) ?: return
@@ -1699,6 +1791,7 @@ class BimEditorViewModel(
 
     /** Rehace la última operación deshecha. */
     fun redo() {
+        state = state.copy(stairFit = null, outline = state.outline?.copy(preview = null, askEdge = null))
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.redo(state.document.revision) ?: return
@@ -1767,7 +1860,7 @@ class BimEditorViewModel(
     fun fitViewport(widthPx: Double, heightPx: Double, paddingPx: Double) {
         val points = state.document.nodes()
             .filter { it.levelId == state.activeLevelId }
-            .map { it.position }
+            .map { it.position } + BimGridCommands.lines(state.document).flatMap { listOf(it.start, it.end) }
         if (points.isEmpty()) {
             state = state.copy(viewport = BimViewportTransform())
             return
@@ -1822,7 +1915,80 @@ class BimEditorViewModel(
         return BimSlabCommands.slabIn(state.document, state.activeLevelId, ring)
     }
 
+    fun toggleFreeContour() {
+        val free = !state.freeContour
+        state = state.copy(
+            freeContour = free, beamStart = null,
+            message = if (free) "Toca una esquina y después la opuesta." else "Toca dentro del edificio."
+        )
+    }
+
+    /** Dos esquinas opuestas; se engancha a muros, pilares, ejes y contornos, y no solapa lo existente. */
+    private fun placeFree(point: BimPoint2, toleranceMm: Double) {
+        val levelId = state.activeLevelId
+        val angle = BimFreeContour.angle(state.document, levelId)
+        val at = BimOutlines.snappedVertex(
+            BimOutlines.references(state.document, levelId), emptyList(), -1, point, toleranceMm, angle
+        ).first
+        val start = state.beamStart
+        if (start == null) {
+            state = state.copy(beamStart = at, message = "Toca la esquina opuesta.")
+            return
+        }
+        val ring = BimFreeContour.rectangle(start, at, angle)
+        if (ring == null) {
+            state = state.copy(beamStart = null, message = "Demasiado pequeño: empieza otra vez.")
+            return
+        }
+        try {
+            val shells = slabShells()
+            fun own(outline: List<BimPoint2>, location: BimPoint2) =
+                outline.ifEmpty { BimRoomGeometry.shellAt(shells, location).orEmpty() }
+            val roof = state.activeTool == BimEditorTool.ROOF
+            val taken = if (roof) {
+                state.document.elements().filterIsInstance<BimRoof>().filter { it.levelId == levelId }
+                    .map { own(it.outline, it.location) }
+            } else {
+                state.document.slabs().filter { it.levelId == levelId }.map { own(it.outline, it.location) }
+            }.filter { it.isNotEmpty() }
+            val outline = BimFreeContour.without(ring, taken)
+            val note = if (abs(BimRoomGeometry.signedArea(outline) - BimRoomGeometry.signedArea(ring)) > 1.0) {
+                " Recortado para no solapar lo que ya había."
+            } else ""
+            val centre = BimPoint2(outline.sumOf { it.xMm } / outline.size, outline.sumOf { it.yMm } / outline.size)
+            if (roof) {
+                val element = BimBuildingCommands.roof(
+                    state.document, levelId, centre, state.building,
+                    state.roofTypeId?.let(state.document::slabType)
+                ).copy(outline = outline, overhangMm = 0.0)
+                checkRoof(element)
+                runWallCommand(
+                    BimBuildingCommands.put(state.document, element), "«" + element.name + "» creada." + note
+                )
+            } else {
+                val type = state.slabTypeId?.let(state.document::slabType)
+                val used = state.document.slabs().map { it.name }.toSet()
+                val slab = BimSlab(
+                    BimSlabId.generate(), generateSequence(1) { it + 1 }.map { "Forjado $it" }.first { it !in used },
+                    levelId, centre, type?.thicknessMm ?: state.slabThicknessMm, typeId = type?.id, outline = outline
+                )
+                runWallCommand(BimCommand.PutSlab(slab), "«" + slab.name + "» creado." + note)
+            }
+            state = state.copy(beamStart = null)
+        } catch (error: Exception) {
+            state = state.copy(beamStart = null, message = error.message ?: "No se pudo crear el contorno.")
+        }
+    }
+
     private fun placeSlab(point: BimPoint2) {
+        val existing = slabAt(point) ?: state.document.slabs().firstOrNull {
+            it.levelId == state.activeLevelId && it.outline.isNotEmpty() &&
+                BimRoomGeometry.shellAt(listOf(it.outline), point) != null
+        }
+        if (existing != null) {
+            editOutline(BimOutlineEdit(slabId = existing.id), existing.name)
+            return
+        }
         try {
             val slab = BimSlabCommands.create(
                 state.document, state.activeLevelId, slabShells(), point, state.slabThicknessMm,
@@ -1851,6 +2017,19 @@ class BimEditorViewModel(
     }
 
     /** Elemento de la planta activa bajo el dedo; la cubierta solo con su herramienta. */
+    /** Zapata o riostra de la planta activa bajo el dedo. */
+    private fun foundationAt(point: BimPoint2): String? {
+        val level = state.document.level(state.activeLevelId) ?: return null
+        val solids = BimFoundationGeometry.solids(state.document, level).withIndex().toList()
+        return listOf(BimFoundationPart.FOOTING, BimFoundationPart.BEAM).firstNotNullOfOrNull { part ->
+            solids.firstOrNull { (_, solid) ->
+                solid.part == part && BimRoomGeometry.shellAt(listOf(solid.rings.first()), point) != null
+            }?.let { (index, solid) ->
+                BimFoundationIds.of(level.id, part, solid.columnId?.value ?: index.toString())
+            }
+        }
+    }
+
     private fun elementAt(point: BimPoint2, toleranceMm: Double, roofs: Boolean): BimBuildingElement? {
         val level = state.activeLevelId
         fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
@@ -1860,9 +2039,50 @@ class BimEditorViewModel(
         }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
             BimBuildingGeometry.steps(stair).any { inside(it.ring) }
         } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }
+            // Sobre un muro manda el muro, salvo con la herramienta Viga.
+            ?: elements.filterIsInstance<BimBeam>().firstOrNull {
+                inside(BimBeams.footprint(state.document, it)) &&
+                    (state.activeTool == BimEditorTool.BEAM || wallAt(point, 0.0) == null)
+            }
             ?: if (!roofs) null else BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
                 elements.filterIsInstance<BimRoof>().firstOrNull { inside(ring) && BimRoomGeometry.shellAt(listOf(ring), it.location) != null }
+            } ?: if (!roofs) null else elements.filterIsInstance<BimRoof>().firstOrNull {
+                it.outline.isNotEmpty() && inside(it.outline)
             }
+    }
+
+    /** Dos toques: inicio y final. Se engancha a pilares y esquinas y encadena la siguiente. */
+    private fun placeBeam(point: BimPoint2, toleranceMm: Double) {
+        val column = BimStoreys.columnsOn(state.document, state.activeLevelId)
+            .map { it.column.location }.filter { it.distanceTo(point) <= maxOf(toleranceMm, 300.0) }
+            .minByOrNull { it.distanceTo(point) }
+        val start = state.beamStart
+        if (start == null) {
+            val existing = if (column != null) null
+                else elementAt(point, toleranceMm, false) as? BimBeam
+            if (existing != null) {
+                setTool(BimEditorTool.SELECT)
+                selectElement(existing.id)
+                return
+            }
+            state = state.copy(beamStart = column ?: nearestNode(point, toleranceMm), message = "Toca el final de la viga.")
+            return
+        }
+        val end = column ?: nearestNode(point, toleranceMm)
+        if (start.distanceTo(end) < 100.0) {
+            state = state.copy(beamStart = null, message = "Viga cancelada.")
+            return
+        }
+        val beams = state.document.elements().filterIsInstance<BimBeam>()
+        val last = beams.lastOrNull()
+        val used = beams.map { it.name }.toSet()
+        val beam = BimBeam(
+            BimBuildingId.generate(), generateSequence(1) { it + 1 }.map { "Viga $it" }.first { it !in used },
+            state.activeLevelId, start, end, last?.widthMm ?: BimBeam.DEFAULT_WIDTH_MM,
+            last?.depthMm ?: BimBeam.DEFAULT_DEPTH_MM, BimMaterialId("hormigon-armado")
+        )
+        runWallCommand(BimBuildingCommands.put(state.document, beam), "«" + beam.name + "» creada.")
+        if (state.document.element(beam.id) != null) state = state.copy(beamStart = end)
     }
 
     private fun placeElement(point: BimPoint2, toleranceMm: Double) {
@@ -1874,16 +2094,24 @@ class BimEditorViewModel(
             BimEditorTool.HOLE -> existing is BimSlabHole
             else -> existing is BimRoof
         }
+        if (existing is BimRoof && same) {
+            editOutline(BimOutlineEdit(roofId = existing.id), existing.name)
+            return
+        }
         if (existing != null && same) {
             setTool(BimEditorTool.SELECT)
             selectElement(existing.id)
             return
         }
+        state = state.copy(stairFit = null)
+        if (tool == BimEditorTool.STAIR && fitStair(point)) return
         try {
             // Cerca de una esquina o extremo de muro se coloca justo en él.
             val at = nearestNode(point, toleranceMm)
             val element: BimBuildingElement = when (tool) {
-                BimEditorTool.COLUMN -> aligned(
+                BimEditorTool.COLUMN -> onAxes(
+                    BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
+                ) ?: aligned(
                     BimBuildingCommands.column(state.document, state.activeLevelId, point, state.building), toleranceMm
                 )
                 BimEditorTool.STAIR -> BimBuildingCommands.stair(state.document, state.activeLevelId, at, state.building)
@@ -1905,6 +2133,354 @@ class BimEditorViewModel(
         }
     }
 
+    /**
+     * Encaja una escalera en el recuadro de muros o ejes que rodea [point]. Devuelve `false` si ahí
+     * no hay recuadro, para colocarla libre.
+     */
+    private fun fitStair(point: BimPoint2): Boolean = try {
+        val cell = BimStairFit.cell(state.document, state.activeLevelId, point)
+        if (cell == null) false else {
+            val base = BimBuildingCommands.stair(state.document, state.activeLevelId, point, state.building)
+            val options = BimStairFit.options(base, cell)
+            if (options.isEmpty()) {
+                val need = BimStairFit.smallest(base)
+                state = state.copy(
+                    message = "No cabe: el recuadro mide " + cell.widthMm.toInt() + " × " + cell.depthMm.toInt() +
+                        " mm y la más compacta necesita " + need.first.toInt() + " × " + need.second.toInt() + " mm."
+                )
+            } else {
+                putStair(BimStairChoice(base.id, options), "«" + base.name + "» creada.")
+            }
+            true
+        }
+    } catch (error: Exception) {
+        state = state.copy(message = error.message ?: "No se pudo crear la escalera.")
+        true
+    }
+
+    private fun putStair(choice: BimStairChoice, message: String) {
+        val previous = state.document.element(choice.stairId) as? BimStair
+        // El asistente propone desde cero: conserva el hueco dibujado solo si la forma no cambia.
+        val (element, holeNote) = keepHole(
+            choice.current.copy(
+                id = choice.stairId, holeOutline = previous?.holeOutline.orEmpty(),
+                waistMm = previous?.waistMm ?: choice.current.waistMm
+            )
+        )
+        val stair = element as BimStair
+        runWallCommand(BimBuildingCommands.put(state.document, stair), message + stairNote(stair) + holeNote)
+        if (state.document.element(stair.id) != null) state = state.copy(stairFit = choice)
+    }
+
+    /** Cambia a la opción más cómoda de la forma [shape]. */
+    fun chooseStairShape(shape: BimStairShape) {
+        val choice = state.stairFit ?: return
+        val index = choice.options.indexOfFirst { it.shape == shape }
+        if (index >= 0) putStair(choice.copy(index = index), "Escalera cambiada.")
+    }
+
+    /** Siguiente arranque y sentido posible de la misma forma. */
+    fun turnFittedStair() {
+        val choice = state.stairFit ?: return
+        val same = choice.options.indices.filter { choice.options[it].shape == choice.current.shape }
+        val next = same[(same.indexOf(choice.index) + 1) % same.size]
+        putStair(choice.copy(index = next), "Escalera girada.")
+    }
+
+    /** Uso restringido (interior de vivienda) o general: cambia peldaños y vuelve a encajar. */
+    fun setStairUse(restricted: Boolean) {
+        val choice = state.stairFit ?: return
+        val stair = choice.current
+        val points = BimBuildingGeometry.steps(stair).flatMap { it.ring }
+        val centre = BimPoint2(
+            (points.minOf { it.xMm } + points.maxOf { it.xMm }) / 2.0,
+            (points.minOf { it.yMm } + points.maxOf { it.yMm }) / 2.0
+        )
+        val cell = BimStairFit.cell(state.document, stair.levelId, centre) ?: return
+        val options = BimStairFit.options(
+            stair.copy(id = choice.stairId, restrictedUse = restricted).adapted(), cell
+        )
+        if (options.isEmpty()) {
+            state = state.copy(message = "Con ese uso no cabe en el recuadro.")
+            return
+        }
+        val index = options.indexOfFirst { it.shape == stair.shape }.coerceAtLeast(0)
+        putStair(BimStairChoice(choice.stairId, options, index), "Peldaños recalculados.")
+    }
+
+    /** La misma escalera en la planta de encima, hasta la siguiente. */
+    fun repeatStairAbove() {
+        val choice = state.stairFit ?: return
+        val stair = state.document.element(choice.stairId) as? BimStair ?: return
+        val above = state.document.level(stair.levelId)?.let { BimStoreys.next(state.document, it) } ?: return
+        val copy = BimBuildingCommands.stair(state.document, above.id, stair.location, state.building).copy(
+            shape = stair.shape, directionDeg = stair.directionDeg, widthMm = stair.widthMm,
+            turnsLeft = stair.turnsLeft, restrictedUse = stair.restrictedUse
+        ).adapted()
+        runWallCommand(
+            BimBuildingCommands.put(state.document, copy), "Repetida en " + above.name + "." + stairNote(copy)
+        )
+    }
+
+    private fun editOutline(edit: BimOutlineEdit, name: String) {
+        state = state.copy(
+            outline = edit,
+            message = "Editando «" + name + "»: arrastra un borde (cuadrado) o una esquina (círculo)."
+        )
+        if (outlineRing() == null) {
+            state = state.copy(outline = null, message = "No hay contorno: faltan muros que lo cierren.")
+        }
+    }
+
+    /** Contorno que se edita: el propio, o el que sale de los muros. */
+    fun outlineRing(): List<BimPoint2>? {
+        val edit = state.outline ?: return null
+        if (edit.holeId == null) edit.preview?.let { return it }
+        val slab = edit.slabId?.let(state.document::slab)
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof
+        val own = slab?.outline ?: roof?.outline ?: return null
+        if (own.isNotEmpty()) return own
+        val shell = BimRoomGeometry.shellAt(slabShells(), slab?.location ?: roof!!.location) ?: return null
+        // La cubierta se edita por su borde visible, con el alero incluido.
+        val edge = if (roof == null) shell else BimRoomGeometry.expanded(shell, roof.overhangMm)
+        return BimOutlines.clean(edge)
+    }
+
+    /** Huecos que atraviesan el forjado en edición, con la silueta que se arrastra. */
+    fun outlineHoles(): List<Pair<BimBuildingId, List<BimPoint2>>> {
+        val edit = state.outline ?: return emptyList()
+        val slab = edit.slabId?.let(state.document::slab)
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof
+        val holes = if (slab != null) {
+            val level = state.document.level(slab.levelId) ?: return emptyList()
+            BimBuildingGeometry.editableHoles(state.document, level)
+        } else if (roof != null) {
+            val level = state.document.level(roof.levelId) ?: return emptyList()
+            BimBuildingGeometry.roofHoles(state.document, roof, level.elevationMm + roof.baseOffsetMm)
+        } else emptyList()
+        return holes.map { (id, ring) -> id to if (id == edit.holeId) edit.preview ?: ring else ring }
+    }
+
+    private fun editedRoof(): BimRoof? = state.outline?.roofId?.let(state.document::element) as? BimRoof
+
+    /** Hueco nuevo de 1 × 1 m centrado en [at], girado como los ejes. */
+    fun addHole(at: BimPoint2) {
+        val edit = state.outline ?: return
+        val angle = BimGridCommands.spec(state.document)?.angleDeg ?: 0.0
+        fun tens(value: Double) = Math.round(value / 10.0) * 10.0
+        val centre = BimPoint2(tens(at.xMm), tens(at.yMm))
+        val ring = listOf(-500.0 to -500.0, 500.0 to -500.0, 500.0 to 500.0, -500.0 to 500.0)
+            .map { (u, v) -> BimOutlines.toModel(centre, angle, BimPoint2(u, v)) }
+        val id = BimBuildingId.generate()
+        val roof = editedRoof()
+        state = state.copy(outline = edit.copy(mode = BimOutlineMode.MOVE, holeId = id, preview = null))
+        if (roof != null) {
+            runWallCommand(
+                BimCommand.PutElement(roof.copy(holes = roof.holes + BimRoofHole(id, ring))),
+                "Hueco añadido a la cubierta."
+            )
+            return
+        }
+        val slab = edit.slabId?.let(state.document::slab) ?: return
+        val used = state.document.elements().map { it.name }.toSet()
+        val name = generateSequence(1) { it + 1 }.map { "Hueco $it" }.first { it !in used }
+        runWallCommand(
+            BimCommand.PutElement(BimSlabHole(id, name, slab.levelId, centre, 1000.0, 1000.0, angle)),
+            "Hueco añadido al forjado."
+        )
+    }
+
+    /** El hueco elegido se puede quitar; los de escalera salen de la escalera. */
+    fun removableHole(): Boolean {
+        val id = state.outline?.holeId ?: return false
+        return editedRoof()?.holes?.any { it.id == id } == true || state.document.element(id) is BimSlabHole
+    }
+
+    fun removeHole() {
+        val edit = state.outline ?: return
+        val id = edit.holeId ?: return
+        val roof = editedRoof()
+        val command = if (roof != null && roof.holes.any { it.id == id }) {
+            BimCommand.PutElement(roof.copy(holes = roof.holes.filter { it.id != id }))
+        } else if (state.document.element(id) is BimSlabHole) BimCommand.RemoveElement(id) else return
+        state = state.copy(outline = edit.copy(holeId = null, preview = null))
+        runWallCommand(command, "Hueco quitado.")
+    }
+
+    /** Anillo sobre el que actúa la edición: un hueco o, si [holeId] es nulo, el exterior. */
+    fun editedRing(holeId: BimBuildingId? = state.outline?.holeId): List<BimPoint2>? =
+        if (holeId == null) outlineRing() else outlineHoles().firstOrNull { it.first == holeId }?.second
+
+    fun setOutlineTarget(holeId: BimBuildingId?) {
+        val edit = state.outline ?: return
+        if (edit.holeId != holeId) state = state.copy(outline = edit.copy(holeId = holeId, preview = null))
+    }
+
+    /** El hueco elegido tiene forma o medidas puestas a mano. */
+    fun customHole(): Boolean = when (val element = state.outline?.holeId?.let(state.document::element)) {
+        is BimStair -> element.holeOutline.isNotEmpty() || element.holeLengthMm != null
+        is BimSlabHole -> element.outline.isNotEmpty()
+        else -> false
+    }
+
+    fun resetHole() {
+        val element = state.outline?.holeId?.let(state.document::element) ?: return
+        val automatic = when (element) {
+            is BimStair -> element.copy(holeOutline = emptyList(), holeLengthMm = null, holeWidthMm = null)
+            is BimSlabHole -> element.copy(outline = emptyList())
+            else -> return
+        }
+        runWallCommand(BimCommand.PutElement(automatic), "Hueco automático.")
+    }
+
+    private fun commitHole(id: BimBuildingId, ring: List<BimPoint2>) {
+        val roof = editedRoof()
+        if (roof != null && roof.holes.any { it.id == id }) {
+            val holes = roof.holes.map { if (it.id == id) it.copy(ring = ring) else it }
+            runWallCommand(BimCommand.PutElement(roof.copy(holes = holes)), "Hueco cambiado.")
+            return
+        }
+        when (val element = state.document.element(id)) {
+            is BimStair -> {
+                val changed = element.copy(
+                    holeOutline = ring.map { BimOutlines.toLocal(element.location, element.directionDeg, it) },
+                    holeLengthMm = null, holeWidthMm = null
+                )
+                val short = BimBuildingGeometry.holeShortfall(state.document, changed) > 10_000.0
+                runWallCommand(
+                    BimCommand.PutElement(changed),
+                    "Hueco de la escalera cambiado." +
+                        if (short) " Ojo: es menor de lo que pide la norma (altura libre)." else ""
+                )
+            }
+            is BimSlabHole -> runWallCommand(
+                BimCommand.PutElement(element.copy(
+                    outline = ring.map { BimOutlines.toLocal(element.location, element.rotationDeg, it) }
+                )), "Hueco cambiado."
+            )
+            else -> Unit
+        }
+    }
+
+    /** Si cambia la forma de lo que abre el hueco, el dibujado a mano deja de servir. */
+    private fun keepHole(element: BimBuildingElement): Pair<BimBuildingElement, String> {
+        val old = state.document.element(element.id)
+        val note = " El hueco vuelve a ser automático porque ha cambiado su forma."
+        return when {
+            element is BimStair && old is BimStair && element.holeOutline.isNotEmpty() &&
+                (element.shape != old.shape || element.widthMm != old.widthMm ||
+                    element.turnsLeft != old.turnsLeft || element.treadMm != old.treadMm ||
+                    element.riserCount != old.riserCount) -> element.copy(holeOutline = emptyList()) to note
+            element is BimSlabHole && old is BimSlabHole && element.outline.isNotEmpty() &&
+                (element.widthMm != old.widthMm || element.depthMm != old.depthMm) ->
+                element.copy(outline = emptyList()) to note
+            else -> element to ""
+        }
+    }
+
+    fun setOutlineMode(mode: BimOutlineMode) {
+        val edit = state.outline ?: return
+        val next = if (edit.mode == mode) BimOutlineMode.MOVE else mode
+        state = state.copy(
+            outline = edit.copy(mode = next, preview = null),
+            message = when (next) {
+                BimOutlineMode.ADD -> "Toca un borde donde quieras la esquina nueva."
+                BimOutlineMode.REMOVE -> "Toca la esquina que sobra."
+                BimOutlineMode.MOVE -> "Arrastra un borde o una esquina."
+                BimOutlineMode.HOLE -> "Toca donde quieras el hueco nuevo."
+            }
+        )
+    }
+
+    /** Silueta durante el arrastre; no guarda nada. */
+    fun previewOutline(ring: List<BimPoint2>?, guides: List<BimSnapReference> = emptyList()) {
+        val edit = state.outline ?: return
+        state = state.copy(outline = edit.copy(preview = ring, guides = guides))
+    }
+
+    /** Pone cerramiento en los muros de bloque de la planta; si ya lo tienen todos, lo quita. */
+    fun toggleLevelRingBeams() {
+        val walls = BimRingBeams.eligible(state.document, state.activeLevelId)
+        if (walls.isEmpty()) {
+            state = state.copy(message = "No hay muros de bloque en esta planta.")
+            return
+        }
+        val add = walls.any { it.ringBeam == null }
+        val changed = if (add) walls.filter { it.ringBeam == null }.map { it.copy(ringBeam = BimRingBeam()) }
+        else state.document.walls().filter { it.levelId == state.activeLevelId && it.ringBeam != null }
+            .map { it.copy(ringBeam = null) }
+        runWallCommand(
+            BimCommand.Batch(changed.map { BimCommand.PutWall(it) }),
+            if (add) "Cerramientos puestos en " + changed.size + " muro(s). Míralos en 3D."
+            else "Cerramientos quitados de la planta."
+        )
+    }
+
+    /** Cerramiento del muro entero; nulo lo quita. */
+    fun setRingBeam(id: BimWallId, beam: BimRingBeam?) {
+        val walls = BimWallRuns.of(state.document, id).wallIds.mapNotNull(state.document::wall)
+        runWallCommand(
+            BimCommand.Batch(walls.map { BimCommand.PutWall(it.copy(ringBeam = beam)) }),
+            if (beam == null) "Cerramiento quitado." else "Cerramiento guardado."
+        )
+    }
+
+    fun askOutlineEdge(edge: Int?) {
+        val edit = state.outline ?: return
+        state = state.copy(outline = edit.copy(askEdge = edge, preview = null))
+    }
+
+    /** Guarda [ring] como contorno propio. */
+    fun commitOutline(ring: List<BimPoint2>) {
+        val edit = state.outline ?: return
+        state = state.copy(outline = edit.copy(preview = null, askEdge = null))
+        BimOutlines.problem(ring)?.let { state = state.copy(message = it); return }
+        edit.holeId?.let { commitHole(it, ring); return }
+        val slab = edit.slabId?.let(state.document::slab)
+        if (slab != null) {
+            runWallCommand(BimCommand.PutSlab(slab.copy(outline = ring)), "Contorno del forjado cambiado.")
+            return
+        }
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof ?: return
+        // El alero pasa a estar dibujado; el apoyo baja lo justo para que los faldones no se muevan.
+        val drop = if (roof.outline.isEmpty() && roof.form != BimRoofForm.FLAT) {
+            roof.overhangMm * roof.slopePercent / 100.0
+        } else 0.0
+        val changed = roof.copy(outline = ring, overhangMm = 0.0, baseOffsetMm = roof.baseOffsetMm - drop)
+        try {
+            checkRoof(changed)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "Forma no válida.")
+            return
+        }
+        runWallCommand(BimCommand.PutElement(changed), "Contorno de la cubierta cambiado.")
+    }
+
+    /** Recupera el contorno automático de los muros. */
+    fun resetOutline() {
+        val edit = state.outline ?: return
+        val slab = edit.slabId?.let(state.document::slab)
+        if (slab != null) {
+            runWallCommand(BimCommand.PutSlab(slab.copy(outline = emptyList())), "El forjado vuelve a los muros.")
+            return
+        }
+        val roof = edit.roofId?.let(state.document::element) as? BimRoof ?: return
+        runWallCommand(BimCommand.PutElement(roof.copy(outline = emptyList())), "La cubierta vuelve a los muros.")
+    }
+
+    /** Sale de los tiradores y abre las propiedades. */
+    fun openOutlineProperties() {
+        val edit = state.outline ?: return
+        setTool(BimEditorTool.SELECT)
+        edit.slabId?.let(::selectSlab)
+        edit.roofId?.let(::selectElement)
+    }
+
+    /** Muestra la planta [id]. */
+    fun goToLevel(id: BimLevelId) {
+        state.document.level(id)?.takeIf { it.id != state.activeLevelId }?.let(::showLevel)
+    }
+
     private fun stairNote(stair: BimStair): String {
         val level = state.document.level(stair.levelId) ?: return ""
         val arrival = level.elevationMm + stair.riseMm
@@ -1915,7 +2491,8 @@ class BimEditorViewModel(
 
     /** Falla con un mensaje claro si la forma no sirve para esa planta. */
     private fun checkRoof(roof: BimRoof) {
-        val shell = BimRoomGeometry.shellAt(slabShells(), roof.location) ?: return
+        val shell = roof.outline.ifEmpty { BimRoomGeometry.shellAt(slabShells(), roof.location).orEmpty() }
+        if (shell.isEmpty()) return
         BimBuildingGeometry.faces(roof, shell)
         val level = state.document.level(roof.levelId) ?: return
         val open = BimRoomGeometry.minus(shell, BimStoreys.shellsAbove(state.document, level))
@@ -1925,14 +2502,17 @@ class BimEditorViewModel(
     }
 
     /** Guarda los cambios de un elemento y los recuerda para los siguientes. */
-    fun updateElement(element: BimBuildingElement) {
+    fun updateElement(changed: BimBuildingElement) {
+        val (element, holeNote) = keepHole(changed)
         try {
             if (element is BimRoof) checkRoof(element)
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "Forma no válida.")
             return
         }
-        runWallCommand(BimBuildingCommands.put(state.document, element), "«" + element.name + "» guardado.")
+        runWallCommand(
+            BimBuildingCommands.put(state.document, element), "«" + element.name + "» guardado." + holeNote
+        )
         if (state.document.element(element.id) != element) return
         val old = state.building
         state = state.copy(
@@ -1951,6 +2531,7 @@ class BimEditorViewModel(
                     stairDirectionDeg = element.directionDeg
                 )
                 is BimSlabHole -> old.copy(holeWidthMm = element.widthMm, holeDepthMm = element.depthMm)
+                is BimBeam -> old
             }
         )
         savePreferences()
@@ -1992,14 +2573,16 @@ class BimEditorViewModel(
             is DragTarget.Element -> {
                 val original = target.element
                 val raw = BimElementPlacement.moved(original, dxMm, dyMm)
-                val aligned = if (raw is BimColumn && state.snapEnabled) aligned(raw, toleranceMm) else raw
+                val aligned = if (raw is BimColumn && state.snapEnabled) {
+                    onAxes(raw, toleranceMm) ?: aligned(raw, toleranceMm)
+                } else raw
                 val snap = if (!state.snapEnabled || aligned != raw) null else BimElementPlacement.snap(
                     state.document, raw, toleranceMm, stackedWith(original).map { it.id }.toSet()
                 )
                 state = state.copy(
                     elementPreview = snap?.element ?: aligned, elementGuides = snap?.guides.orEmpty(),
                     message = when {
-                        aligned != raw -> "Ajustado al muro."
+                        aligned != raw -> "Ajustado."
                         snap?.toWall == true -> "Apoyado en la cara del muro."
                         snap?.guides?.isNotEmpty() == true -> "Alineado con otro objeto."
                         else -> "Suelta para dejarlo aquí."
@@ -2112,6 +2695,16 @@ class BimEditorViewModel(
         state.document.nodes().filter { it.levelId == state.activeLevelId }.map { it.position }
             .filter { it.distanceTo(point) <= toleranceMm }.minByOrNull { it.distanceTo(point) } ?: point
 
+    /** El pilar centrado en el cruce de ejes más cercano y orientado con ellos, si lo hay a mano. */
+    private fun onAxes(column: BimColumn, toleranceMm: Double): BimColumn? {
+        if (!state.snapEnabled) return null
+        val at = BimGridCommands.crossings(BimGridCommands.lines(state.document))
+            .filter { it.distanceTo(column.location) <= toleranceMm }
+            .minByOrNull { it.distanceTo(column.location) } ?: return null
+        val turn = BimGridCommands.spec(state.document)?.angleDeg ?: column.rotationDeg
+        return column.copy(location = at, rotationDeg = turn)
+    }
+
     private fun aligned(column: BimColumn, toleranceMm: Double): BimColumn =
         BimColumnPlacement.align(state.document, column, slabShells(), toleranceMm)
 
@@ -2137,6 +2730,119 @@ class BimEditorViewModel(
     }
 
     /** Muestra la planta siguiente o la anterior. */
+    fun addLevelBelow() {
+        val (level, command) = BimBuildingCommands.addLevelBelow(state.document)
+        runWallCommand(command, level.name + " creado.")
+        if (state.document.level(level.id) != null) showLevel(level)
+    }
+
+    /** Crea, cambia o quita (con `null`) los ejes de replanteo. */
+    fun editAxes(selected: BimDraftingId? = null) {
+        setTool(BimEditorTool.SELECT)
+        selectWall(null)
+        state = state.copy(
+            axis = BimAxisEdit(selected), selectedElementId = null, selectedSlabId = null,
+            message = "Toca un eje y arrástralo, o usa los botones de abajo."
+        )
+    }
+
+    fun closeAxes() {
+        state = state.copy(axis = null, message = "Ejes guardados.")
+    }
+
+    fun updateAxis(edit: BimAxisEdit) {
+        state = state.copy(axis = edit)
+    }
+
+    /** Mueve el eje elegido [delta] mm: hacia la derecha o hacia arriba si es positivo. */
+    fun moveAxis(delta: Double) {
+        val edit = state.axis ?: return
+        val id = edit.selected ?: return
+        state = state.copy(axis = edit.copy(delta = null))
+        if (Math.abs(delta) < 1.0) return
+        applyAxis(
+            if (edit.withElements) "Eje movido con sus muros y pilares." else "Eje movido."
+        ) { BimGridCommands.move(state.document, id, delta, edit.withElements) }
+    }
+
+    fun addAxis(offset: Double) {
+        val edit = state.axis ?: return
+        val id = edit.selected ?: return
+        state = state.copy(axis = edit.copy(adding = false))
+        applyAxis("Eje añadido.") { BimGridCommands.add(state.document, id, offset) }
+    }
+
+    fun removeAxis() {
+        val edit = state.axis ?: return
+        val id = edit.selected ?: return
+        state = state.copy(axis = edit.copy(selected = null, adding = false))
+        applyAxis("Eje borrado.") { BimGridCommands.remove(state.document, id) }
+    }
+
+    private fun applyAxis(message: String, command: () -> BimCommand) {
+        try {
+            runWallCommand(command(), message)
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudieron cambiar los ejes.")
+        }
+    }
+
+    /** Pone, cambia o quita la cimentación bajo la planta más baja. */
+    fun setFoundation(foundation: BimFoundation?, column: BimColumn? = null) {
+        val level = state.document.levels().minByOrNull { it.elevationMm } ?: return
+        // Los pilares con un tipo quitado vuelven a la zapata general.
+        val names = foundation?.types?.map { it.name }.orEmpty().toSet()
+        val columns = state.document.elements().filterIsInstance<BimColumn>().mapNotNull { current ->
+            val wanted = if (current.id == column?.id) column.footing else current.footing
+            val footing = wanted?.takeIf { it in names }
+            if (footing == current.footing) null else BimCommand.PutElement(current.copy(footing = footing))
+        }
+        runWallCommand(
+            BimCommand.Batch(columns + BimCommand.PutLevel(level.copy(foundation = foundation))),
+            if (foundation == null) "Cimentación quitada." else "Cimentación guardada en «" + level.name + "»."
+        )
+    }
+
+    /** Guarda los datos de cálculo en la planta activa o en todas. */
+    fun setStructure(data: BimStructureData, everyLevel: Boolean) {
+        val levels = state.document.levels().filter { everyLevel || it.id == state.activeLevelId }
+        runWallCommand(
+            BimCommand.Batch(levels.map { BimCommand.PutLevel(it.copy(structure = data.takeUnless { d -> d.isEmpty })) }),
+            "Datos de cálculo guardados."
+        )
+    }
+
+    /** Va a la planta de un elemento y lo selecciona. */
+    fun showElement(levelId: BimLevelId, id: BimBuildingId) {
+        state.document.level(levelId)?.let(::showLevel)
+        selectElement(id)
+        state = state.copy(detailsId = id.value)
+    }
+
+    /** Lleva a lo que señala un aviso de la revisión. */
+    fun showIssue(issue: BimSiteIssue) {
+        state.document.level(issue.levelId)?.let(::showLevel)
+        issue.elementId?.let { showElement(issue.levelId, it) }
+        issue.openingId?.let {
+            selectOpening(it)
+            state = state.copy(detailsId = it.value)
+        }
+        issue.slabId?.let(::selectSlab)
+        state = state.copy(message = issue.message)
+    }
+
+    fun setGrid(spec: BimGridSpec?) {
+        try {
+            runWallCommand(
+                if (spec == null) BimGridCommands.clear(state.document)
+                else BimGridCommands.replace(state.document, spec),
+                if (spec == null) "Ejes borrados." else "Ejes guardados."
+            )
+        } catch (error: Exception) {
+            state = state.copy(message = error.message ?: "No se pudieron crear los ejes.")
+        }
+    }
+
     fun changeLevel(step: Int) {
         val levels = state.document.levels().sortedBy { it.elevationMm }
         val index = levels.indexOfFirst { it.id == state.activeLevelId }

@@ -95,8 +95,11 @@ object BimGlb {
                 when {
                     mesh.elementId in selected -> Group.SELECTED
                     mesh.kind == BimMeshKind.SLAB -> Group.SLAB
-                    mesh.kind == BimMeshKind.ROOF -> Group.ROOF
-                    mesh.kind == BimMeshKind.COLUMN || mesh.kind == BimMeshKind.STAIR -> Group.STRUCTURE
+                    mesh.kind == BimMeshKind.ROOF || mesh.kind == BimMeshKind.UPSTAND -> Group.ROOF
+                    mesh.kind == BimMeshKind.COLUMN || mesh.kind == BimMeshKind.STAIR ||
+                        mesh.kind == BimMeshKind.RING_BEAM || mesh.kind == BimMeshKind.LINTEL ||
+                        mesh.kind == BimMeshKind.FOOTING || mesh.kind == BimMeshKind.RAILING ||
+                        mesh.kind == BimMeshKind.BEAM -> Group.STRUCTURE
                     mesh.kind == BimMeshKind.DOOR -> Group.DOOR
                     mesh.kind == BimMeshKind.WINDOW -> Group.WINDOW
                     else -> Group.WALL
