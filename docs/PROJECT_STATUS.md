@@ -1,5 +1,14 @@
 # LaserPlan — Estado del proyecto
 
+## Muro bajo forjado y desglose de tiempos (2026-12-28, rama bim/3d-fluido, sin unir)
+
+Aprobado por el usuario: un muro de altura escrita ya no invade el forjado ni la cubierta
+plana que lo cubre; se corta por debajo y la ficha avisa. El modelo conserva la altura
+escrita, que vuelve a valer si sube la cota de la planta. Sin cubierta ni forjado encima
+respeta la altura. El rótulo de tiempos del 3D muestra las cuatro partes que más pesan.
+Límite: la regla mira el punto medio del muro; longitudes, masa y mediciones que usen la
+altura escrita no descuentan el corte.
+
 ## Cálculo del 3D, segunda mejora (2026-12-28, rama bim/3d-fluido, sin unir)
 
 Commit 74c812f, CI #521 correcto, firma fija. Además de las restas, se reutilizan las
