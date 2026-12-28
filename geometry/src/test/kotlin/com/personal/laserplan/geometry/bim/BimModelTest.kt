@@ -53,7 +53,7 @@ class BimModelTest {
     }
 
     @Test
-    fun newWindowRequiresExplicitSillAndDoorRequiresZeroSill() {
+    fun newWindowRequiresExplicitSillAndPassageRequiresZeroSill() {
         val (document, wallId) = wallDocument()
         val unsetWindow = BimOpening(
             BimOpeningId("window-unset"), wallId, BimOpeningType.WINDOW,
@@ -62,12 +62,13 @@ class BimModelTest {
         assertFailsWith<BimModelException> {
             BimCommandProcessor.execute(document, BimCommand.PutOpening(unsetWindow))
         }
-        val elevatedDoor = BimOpening(
-            BimOpeningId("door-bad"), wallId, BimOpeningType.DOOR,
+        // Las puertas admiten umbral (salida a la azotea); los pasos no.
+        val raisedPassage = BimOpening(
+            BimOpeningId("passage-bad"), wallId, BimOpeningType.PASSAGE,
             100.0, 900.0, BimSillHeight.Defined(1.0), 2_000.0
         )
         assertFailsWith<BimModelException> {
-            BimCommandProcessor.execute(document, BimCommand.PutOpening(elevatedDoor))
+            BimCommandProcessor.execute(document, BimCommand.PutOpening(raisedPassage))
         }
         assertEquals(0, document.openings().size)
     }
