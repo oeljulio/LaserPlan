@@ -41,6 +41,11 @@ class BimPlanPerformanceTest {
             document, BimCommand.PutLevel(document.level(level)!!.copy(name = "Baja"))
         ).document
         val again = measureTimeMillis { BimSceneBuilder.build(moved) }
+        val edited = BimCommandProcessor.execute(
+            document, BimCommand.PutWall(document.walls().first { it.levelId == level }.let { it.copy(heightMm = it.heightMm - 100.0) })
+        ).document
+        val afterEdit = measureTimeMillis { BimPlanViewBuilder.of(edited, level, 1_200.0) }
+        println("PLANTA trasEditar=${afterEdit}ms")
         println("PLANTA muros=${document.walls().size} encuentros=${joints}ms escena=${cold}ms planta=${plan}ms otroCorte=${cut}ms otraRevision=${again}ms")
         assertSame(BimSceneBuilder.build(moved), BimSceneBuilder.build(moved))
         assertEquals(view.walls.size, BimPlanViewBuilder.of(moved, level, 1_200.0).walls.size)

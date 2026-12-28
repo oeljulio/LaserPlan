@@ -1,6 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimSectionGeometry
+import java.util.stream.Collectors
 import kotlin.math.sqrt
 
 /** Pieza de la planta; [rings] es un contorno y sus huecos. [id] es nulo si reúne varios muros. */
@@ -56,81 +57,37 @@ object BimPlanViewBuilder {
         document.slabs().forEach { owners[it.id.value] = it.levelId }
         document.elements().forEach { owners[it.id.value] = it.levelId }
 
-        val below = ArrayList<BimPlanPiece>()
-        val cut = ArrayList<BimPlanPiece>()
-        val above = ArrayList<BimPlanPiece>()
-        val masonrySegments = ArrayList<Pair<BimPoint2, BimPoint2>>()
-        val lowWalls = HashMap<Long, MutableList<List<BimPoint2>>>()
+        val jobs = ArrayList<Job>()
         for (mesh in scene.meshes) {
             if (mesh.triangles.isEmpty()) continue
             val founded = BimFoundationIds.parse(mesh.elementId)
             if (founded != null) {
                 // La solera queda bajo el suelo; zapatas y riostras se ven a rayas.
                 if (founded.first == levelId && mesh.kind == BimMeshKind.FOOTING) {
-                    BimSectionGeometry.union(mesh.triangles.chunked(3).map { t -> counter(t.map(::flat)) }).forEach {
-                        foundation += BimPlanPiece(mesh.elementId, mesh.kind, it)
-                    }
+                    jobs += Job(mesh, floor, plane, own = true, founded = true)
                 }
                 continue
             }
-            val own = owners[mesh.elementId] == levelId
-            val bottom = mesh.triangles.minOf { it.zMm }
-            val top = mesh.triangles.maxOf { it.zMm }
-            if (!own && top < floor - 1.0) continue
-            val triangles = mesh.triangles.chunked(3)
+            jobs += Job(mesh, floor, plane, owners[mesh.elementId] == levelId, founded = false)
+        }
+        // Cada pieza es independiente: se reparten entre los núcleos y se recogen en orden.
+        val parts = jobs.parallelStream().map(::cached).collect(Collectors.toList())
 
-            if (bottom < plane && top > plane) {
-                val segments = triangles.mapNotNull { slice(it, plane) }
-                if (mesh.kind in MASONRY) masonrySegments += segments
-                mesh.materialId?.let { layerSegments.getOrPut(it) { ArrayList() } += segments }
-                BimSectionGeometry.section(segments).forEach {
-                    cut += BimPlanPiece(mesh.elementId, mesh.kind, it, plane)
-                }
-            } else if (own && mesh.kind == BimMeshKind.WALL) {
-                BimSectionGeometry.union(triangles.map { t -> counter(t.map(::flat)) }).forEach {
-                    marks += BimPlanPiece(mesh.elementId, mesh.kind, it)
-                }
-            }
-
-            // Caras que miran arriba: horizontales por cota, inclinadas juntas.
-            val faces = HashMap<Long, MutableList<List<BimPoint2>>>()
-            val heights = HashMap<Long, Double>()
-            val hidden = ArrayList<List<BimPoint2>>()
-            for (triangle in triangles) {
-                val (a, b, c) = triangle
-                val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
-                val ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
-                val nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
-                val length = sqrt(nx * nx + ny * ny + nz * nz)
-                if (length <= 0.0 || nz / length < 0.1) continue
-                val low = under(triangle, plane)
-                if (low.size >= 3) {
-                    val height = low.maxOf { it.zMm }
-                    if (own || height >= floor - 1.0) {
-                        val flat = nz / length > 0.9999
-                        val key = if (flat) Math.round(height) else
-                            Math.round(nx / length * 100.0) * 1_000_003L + Math.round(ny / length * 100.0)
-                        faces.getOrPut(key) { ArrayList() } += low.map { BimPoint2(it.xMm, it.yMm) }
-                        heights[key] = maxOf(heights[key] ?: height, height)
-                    }
-                }
-                // La parte de una escalera que pasa por encima del corte.
-                if (mesh.kind == BimMeshKind.STAIR && own && top > plane && bottom < plane) {
-                    if (triangle.maxOf { it.zMm } > plane) hidden += triangle.map { BimPoint2(it.xMm, it.yMm) }
-                }
-            }
-            faces.forEach { (key, rings) ->
-                if (mesh.kind in MASONRY) lowWalls.getOrPut(key) { ArrayList() } += rings
-                else BimSectionGeometry.union(rings).forEach {
-                    below += BimPlanPiece(mesh.elementId, mesh.kind, it, heights.getValue(key))
-                }
-            }
-            if (own && bottom >= plane && mesh.kind in DASHED_ABOVE) {
-                hidden += triangles.map { t -> t.map { BimPoint2(it.xMm, it.yMm) } }
-            }
-            BimSectionGeometry.union(hidden.map(::counter)).forEach {
-                above += BimPlanPiece(mesh.elementId, mesh.kind, it, top)
-            }
+        val below = ArrayList<BimPlanPiece>()
+        val cut = ArrayList<BimPlanPiece>()
+        val above = ArrayList<BimPlanPiece>()
+        val masonrySegments = ArrayList<Pair<BimPoint2, BimPoint2>>()
+        val lowWalls = HashMap<Long, MutableList<List<BimPoint2>>>()
+        jobs.indices.forEach { index ->
+            val part = parts[index]
+            val mesh = jobs[index].mesh
+            if (jobs[index].founded) foundation += part.below else below += part.below
+            cut += part.cut
+            above += part.above
+            marks += part.marks
+            if (mesh.kind in MASONRY) masonrySegments += part.segments
+            mesh.materialId?.let { layerSegments.getOrPut(it) { ArrayList() } += part.segments }
+            part.lowWalls.forEach { (key, rings) -> lowWalls.getOrPut(key) { ArrayList() } += rings }
         }
         lowWalls.forEach { (key, rings) ->
             BimSectionGeometry.union(rings).forEach {
@@ -152,6 +109,106 @@ object BimPlanViewBuilder {
             BimPlanPiece(it.id.value, BimMeshKind.SLAB, listOf(BimBuildingGeometry.footprint(it)))
         }
         return BimPlanView(below.sortedBy { it.heightMm }, walls, cut, above, layers, foundation, voids, marks)
+    }
+
+    /** Una pieza de la escena vista desde una planta; si no cambia, su resultado se reutiliza. */
+    private data class Job(
+        val mesh: BimMesh, val floor: Double, val plane: Double, val own: Boolean, val founded: Boolean
+    )
+
+    private class Part(
+        val below: List<BimPlanPiece> = emptyList(),
+        val cut: List<BimPlanPiece> = emptyList(),
+        val above: List<BimPlanPiece> = emptyList(),
+        val marks: List<BimPlanPiece> = emptyList(),
+        /** Aristas del corte, para la sección conjunta de muros y capas. */
+        val segments: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
+        /** Caras superiores de muros bajo el corte, por cota. */
+        val lowWalls: Map<Long, List<List<BimPoint2>>> = emptyMap()
+    )
+
+    private const val CACHED_PARTS = 3_000
+
+    private val partsCache = object : LinkedHashMap<Job, Part>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Job, Part>?) = size > CACHED_PARTS
+    }
+
+    private fun cached(job: Job): Part {
+        synchronized(partsCache) { partsCache[job] }?.let { return it }
+        val part = partOf(job)
+        synchronized(partsCache) { partsCache[job] = part }
+        return part
+    }
+
+    private fun partOf(job: Job): Part {
+        val (mesh, floor, plane, own, founded) = job
+        val triangles = mesh.triangles.chunked(3)
+        if (founded) {
+            return Part(below = BimSectionGeometry.union(triangles.map { t -> counter(t.map(::flat)) }).map {
+                BimPlanPiece(mesh.elementId, mesh.kind, it)
+            })
+        }
+        val bottom = mesh.triangles.minOf { it.zMm }
+        val top = mesh.triangles.maxOf { it.zMm }
+        if (!own && top < floor - 1.0) return Part()
+
+        val below = ArrayList<BimPlanPiece>()
+        val cut = ArrayList<BimPlanPiece>()
+        val above = ArrayList<BimPlanPiece>()
+        val marks = ArrayList<BimPlanPiece>()
+        var segments = emptyList<Pair<BimPoint2, BimPoint2>>()
+        val lowWalls = HashMap<Long, MutableList<List<BimPoint2>>>()
+        if (bottom < plane && top > plane) {
+            segments = triangles.mapNotNull { slice(it, plane) }
+            BimSectionGeometry.section(segments).forEach {
+                cut += BimPlanPiece(mesh.elementId, mesh.kind, it, plane)
+            }
+        } else if (own && mesh.kind == BimMeshKind.WALL) {
+            BimSectionGeometry.union(triangles.map { t -> counter(t.map(::flat)) }).forEach {
+                marks += BimPlanPiece(mesh.elementId, mesh.kind, it)
+            }
+        }
+
+        // Caras que miran arriba: horizontales por cota, inclinadas juntas.
+        val faces = HashMap<Long, MutableList<List<BimPoint2>>>()
+        val heights = HashMap<Long, Double>()
+        val hidden = ArrayList<List<BimPoint2>>()
+        for (triangle in triangles) {
+            val (a, b, c) = triangle
+            val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
+            val ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
+            val nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+            val length = sqrt(nx * nx + ny * ny + nz * nz)
+            if (length <= 0.0 || nz / length < 0.1) continue
+            val low = under(triangle, plane)
+            if (low.size >= 3) {
+                val height = low.maxOf { it.zMm }
+                if (own || height >= floor - 1.0) {
+                    val flat = nz / length > 0.9999
+                    val key = if (flat) Math.round(height) else
+                        Math.round(nx / length * 100.0) * 1_000_003L + Math.round(ny / length * 100.0)
+                    faces.getOrPut(key) { ArrayList() } += low.map { BimPoint2(it.xMm, it.yMm) }
+                    heights[key] = maxOf(heights[key] ?: height, height)
+                }
+            }
+            // La parte de una escalera que pasa por encima del corte.
+            if (mesh.kind == BimMeshKind.STAIR && own && top > plane && bottom < plane) {
+                if (triangle.maxOf { it.zMm } > plane) hidden += triangle.map { BimPoint2(it.xMm, it.yMm) }
+            }
+        }
+        faces.forEach { (key, rings) ->
+            if (mesh.kind in MASONRY) lowWalls.getOrPut(key) { ArrayList() } += rings
+            else BimSectionGeometry.union(rings).forEach {
+                below += BimPlanPiece(mesh.elementId, mesh.kind, it, heights.getValue(key))
+            }
+        }
+        if (own && bottom >= plane && mesh.kind in DASHED_ABOVE) {
+            hidden += triangles.map { t -> t.map { BimPoint2(it.xMm, it.yMm) } }
+        }
+        BimSectionGeometry.union(hidden.map(::counter)).forEach {
+            above += BimPlanPiece(mesh.elementId, mesh.kind, it, top)
+        }
+        return Part(below, cut, above, marks, segments, lowWalls)
     }
 
     private fun flat(point: BimPoint3) = BimPoint2(point.xMm, point.yMm)
