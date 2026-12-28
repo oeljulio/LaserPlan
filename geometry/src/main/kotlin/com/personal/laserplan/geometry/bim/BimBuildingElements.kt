@@ -42,7 +42,9 @@ data class BimColumn(
     /** Si no, su remate sigue a la planta superior cuando hay una encima. */
     val fixedHeight: Boolean = false,
     /** Nivel al que se une la cabeza del pilar; tiene prioridad sobre [fixedHeight]. */
-    val topLink: BimTopLink? = null
+    val topLink: BimTopLink? = null,
+    /** Tipo de zapata bajo este pilar; nulo usa la general (Z1). */
+    val footing: String? = null
 ) : BimBuildingElement
 
 /**
@@ -68,8 +70,16 @@ data class BimRoof(
     /** Huecos propios: lucernarios, salidas, patinillos. */
     val holes: List<BimRoofHole> = emptyList(),
     /** Altura del peto perimetral sobre una cubierta plana; 0 sin peto. */
-    val parapetMm: Double = 0.0
-) : BimBuildingElement
+    val parapetMm: Double = 0.0,
+    /** Altura que sube la impermeabilización por los paramentos; 0 no la dibuja. */
+    val upstandMm: Double = DEFAULT_UPSTAND_MM,
+    /** Altura de protección con barandilla desde el pavimento; 0 sin barandilla. */
+    val railingMm: Double = 0.0
+) : BimBuildingElement {
+    companion object {
+        const val DEFAULT_UPSTAND_MM = 200.0
+    }
+}
 
 /**
  * Escalera que arranca en [location] (centro del primer peldaño) y sube

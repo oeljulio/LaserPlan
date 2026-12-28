@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,13 +43,17 @@ fun BimProjectBar(projects: BimProjectsViewModel, onHome: () -> Unit) {
         shown = true
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onHome, modifier = Modifier.testTag("go-home")) { Text("⌂ Inicio") }
+        TextButton(
+            onClick = onHome,
+            modifier = Modifier.testTag("go-home").semantics { contentDescription = "Inicio" },
+            contentPadding = PaddingValues(horizontal = 6.dp)
+        ) { Text("⌂", style = MaterialTheme.typography.titleLarge) }
         // El nombre abre las opciones del proyecto abierto.
-        TextButton(onClick = { shown = true }) {
+        TextButton(onClick = { shown = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
             Text(
                 projects.current.name + " ▾",
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

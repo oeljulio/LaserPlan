@@ -200,7 +200,9 @@ data class BimLevel(
     val elevationMm: Double,
     val heightMm: Double? = null,
     /** Zapatas, riostras y solera bajo esta planta; nulo si no apoya en el terreno. */
-    val foundation: BimFoundation? = null
+    val foundation: BimFoundation? = null,
+    /** Datos para el cálculo de estructuras. */
+    val structure: BimStructureData? = null
 ) {
     init {
         require(name.isNotBlank()) { "El nombre del nivel no puede estar vacío." }
@@ -1052,8 +1054,8 @@ object BimDocumentValidator {
                     ) {
                         error("OPENING_TOP_OUTSIDE_HOST", "La coronación del hueco excede la altura local del muro.", opening.id.value, wall.id.value)
                     }
-                    if (opening.type != BimOpeningType.WINDOW && sill.valueMm != 0.0) {
-                        error("OPENING_SILL_TYPE_MISMATCH", "Puertas y pasos deben usar alféizar definido en 0 mm.", opening.id.value)
+                    if (opening.type == BimOpeningType.PASSAGE && sill.valueMm != 0.0) {
+                        error("OPENING_SILL_TYPE_MISMATCH", "Los pasos deben usar alféizar definido en 0 mm.", opening.id.value)
                     }
                 }
             }

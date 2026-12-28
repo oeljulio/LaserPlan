@@ -1,5 +1,13 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.GENERAL_FOOTING
+import com.personal.laserplan.geometry.bim.BimFoundationIds
+import com.personal.laserplan.geometry.bim.BimFootingType
+import com.personal.laserplan.geometry.bim.BimColumn
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -42,18 +50,25 @@ internal fun DrawScope.drawFoundation(state: BimEditorUiState, solids: List<BimF
                 else path.lineTo(at.xPx.toFloat(), at.yPx.toFloat())
             }
             path.close()
-            drawPath(path, Color(0xFF8A6D3B), style = Stroke(1.dp.toPx(), pathEffect = dashes))
+            val id = part.columnId?.value
+            val selected = id != null && state.selectedFoundation?.endsWith("|$id") == true
+            drawPath(
+                path, if (selected) Color(0xFF1F5FBF) else Color(0xFF8A6D3B),
+                style = Stroke((if (selected) 3 else 1).dp.toPx(), pathEffect = dashes)
+            )
         }
     }
 }
 
-/** Medidas de la cimentación de la planta más baja. */
+/** Medidas de la cimentación de la planta más baja y tipos de zapata. */
 @Composable
 internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorViewModel, onClose: () -> Unit) {
     val level = state.document.levels().minByOrNull { it.elevationMm } ?: return
     val start = level.foundation ?: BimFoundation()
+    val column = state.selectedFoundation?.let(BimFoundationIds::column)
+        ?.let(state.document::element) as? BimColumn
     val labels = listOf(
-        "Zapata: lado mm", "Zapata: canto mm", "Riostra: ancho mm", "Riostra: canto mm",
+        "Zapata Z1: lado mm", "Zapata Z1: canto mm", "Riostra: ancho mm", "Riostra: canto mm",
         "Solera mm", "Encachado de grava mm"
     )
     var texts by remember(level.id) {
@@ -62,29 +77,67 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
             start.slabMm, start.gravelMm
         ).map { millimeters(it) })
     }
-    val result = runCatching {
-        val v = texts.map { it.trim().replace(',', '.').toDouble() }
-        BimFoundation(v[0], v[1], v[2], v[3], v[4], v[5])
+    var types by remember(level.id) {
+        mutableStateOf(start.types.map { Triple(it.name, millimeters(it.sideMm), millimeters(it.depthMm)) })
     }
+    var chosen by remember(column?.id) { mutableStateOf(column?.footing) }
+    fun number(text: String) = text.trim().replace(',', '.').toDouble()
+    val result = runCatching {
+        val v = texts.map(::number)
+        BimFoundation(
+            v[0], v[1], v[2], v[3], v[4], v[5],
+            types.map { (name, side, depth) -> BimFootingType(name, number(side), number(depth)) }
+        )
+    }
+    @Composable
+    fun input(value: String, label: String, onChange: (String) -> Unit) = OutlinedTextField(
+        value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    )
     AlertDialog(
         onDismissRequest = onClose,
         title = { Text("Cimentación de «" + level.name + "»") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (column != null) {
+                    Text("Zapata de «" + column.name + "»", style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        (listOf<String?>(null) + types.map { it.first }).forEach { name ->
+                            FilterChip(
+                                selected = chosen == name, onClick = { chosen = name },
+                                label = { Text(name ?: GENERAL_FOOTING) }
+                            )
+                        }
+                    }
+                }
                 Text(
-                    "Zapata bajo cada pilar, riostras, encachado y solera. Son medidas de partida: " +
-                        "las definitivas salen del estudio del terreno y del cálculo. " +
+                    "Medidas de partida: las definitivas salen del estudio del terreno y del cálculo. " +
                         "La solera aparece cuando muros o riostras cierran una zona.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 labels.forEachIndexed { index, label ->
-                    OutlinedTextField(
-                        value = texts[index],
-                        onValueChange = { new -> texts = texts.toMutableList().also { it[index] = new } },
-                        label = { Text(label) }, singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                    )
+                    input(texts[index], label) { new -> texts = texts.toMutableList().also { it[index] = new } }
                 }
+                types.forEachIndexed { index, type ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Zapata " + type.first, Modifier.weight(1f))
+                        TextButton(onClick = {
+                            types = types.filterIndexed { i, _ -> i != index }
+                            if (chosen == type.first) chosen = null
+                        }) { Text("Quitar") }
+                    }
+                    input(type.second, type.first + ": lado mm") { new ->
+                        types = types.toMutableList().also { it[index] = type.copy(second = new) }
+                    }
+                    input(type.third, type.first + ": canto mm") { new ->
+                        types = types.toMutableList().also { it[index] = type.copy(third = new) }
+                    }
+                }
+                TextButton(onClick = {
+                    val name = generateSequence(2) { it + 1 }.map { "Z$it" }
+                        .first { candidate -> types.none { it.first == candidate } }
+                    types = types + Triple(name, texts[0], texts[1])
+                }) { Text("+ Tipo de zapata") }
                 if (level.foundation != null) {
                     TextButton(onClick = { viewModel.setFoundation(null); onClose() }) {
                         Text("Quitar cimentación", color = MaterialTheme.colorScheme.error)
@@ -95,7 +148,10 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
         confirmButton = {
             TextButton(
                 enabled = result.isSuccess,
-                onClick = { viewModel.setFoundation(result.getOrThrow()); onClose() }
+                onClick = {
+                    viewModel.setFoundation(result.getOrThrow(), column?.copy(footing = chosen))
+                    onClose()
+                }
             ) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } }

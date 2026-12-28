@@ -648,7 +648,8 @@ fun BimEditorScreen(
                             "${slab.name} · ${slab.thicknessMm.toInt()} de espesor"
                         } ?: state.selectedElementId?.let(state.document::element)?.name
                             ?: state.selectedFoundation?.let { BimFoundationIds.describe(state.document, it) }
-                    } else null
+                    } else state.selectedFoundation?.takeIf { !view3d }
+                        ?.let { BimFoundationIds.describe(state.document, it) }
                     if (touched != null) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)

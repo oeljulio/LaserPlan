@@ -61,6 +61,12 @@ internal fun BimToolBar(
         state.document.draftingItems().isEmpty() && state.document.elements().isEmpty()
     var editingFoundation by rememberSaveable { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
+    var columnSchedule by rememberSaveable { mutableStateOf(false) }
+    if (columnSchedule) BimColumnScheduleDialog(state, viewModel) { columnSchedule = false }
+    var reviewing by rememberSaveable { mutableStateOf(false) }
+    if (reviewing) BimReviewDialog(state, viewModel) { reviewing = false }
+    var editingStructure by rememberSaveable { mutableStateOf(false) }
+    if (editingStructure) BimStructureDialog(state, viewModel) { editingStructure = false }
     var editingLevel by rememberSaveable { mutableStateOf(false) }
     if (editingLevel) BimLevelDialog(state, viewModel) { editingLevel = false }
     @Composable
@@ -101,7 +107,8 @@ internal fun BimToolBar(
         BimToolCategory.STRUCTURE -> listOf(
             "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN), tool("Forjado", BimEditorTool.SLAB),
             tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
-            tool("Cubierta", BimEditorTool.ROOF)
+            tool("Cubierta", BimEditorTool.ROOF), "Pilares" to { columnSchedule = true },
+            "Cálculo" to { editingStructure = true }
         )
         BimToolCategory.MASONRY -> listOf(
             tool("Muro", BimEditorTool.WALL), tool("Recinto", BimEditorTool.ROOM),
@@ -115,7 +122,7 @@ internal fun BimToolBar(
         BimToolCategory.NOTE -> listOf(tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT))
         BimToolCategory.VIEW -> listOf(
             tool("Área", BimEditorTool.AREA),
-            "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit,
+            "Revisar" to { reviewing = true }, "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit,
             "Subir" to { viewModel.changeLevel(1) }, "Bajar" to { viewModel.changeLevel(-1) }
         )
     }

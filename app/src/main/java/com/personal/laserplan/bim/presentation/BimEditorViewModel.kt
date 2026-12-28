@@ -1,6 +1,10 @@
 package com.personal.laserplan.bim.presentation
 
 import kotlin.math.abs
+import com.personal.laserplan.geometry.bim.BimFoundationPart
+import com.personal.laserplan.geometry.bim.BimFoundationGeometry
+import com.personal.laserplan.geometry.bim.BimSiteIssue
+import com.personal.laserplan.geometry.bim.BimStructureData
 import com.personal.laserplan.geometry.bim.BimDraftingId
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimSpaceVerticalExtent
@@ -539,6 +543,12 @@ class BimEditorViewModel(
                 selectSeparator(line.id)
                 return
             }
+            val footing = if (wallAt(point, hitToleranceMm) == null) foundationAt(point) else null
+            if (footing != null) {
+                selectFoundation(footing)
+                return
+            }
+            if (state.selectedFoundation != null) state = state.copy(selectedFoundation = null)
             val room = if (wallAt(point, 0.0) == null) roomAt(point) else null
             // Fuera de recintos y muros se puede tocar el forjado.
             val slab = if (room == null && wallAt(point, hitToleranceMm) == null) slabAt(point) else null
@@ -1922,6 +1932,19 @@ class BimEditorViewModel(
     }
 
     /** Elemento de la planta activa bajo el dedo; la cubierta solo con su herramienta. */
+    /** Zapata o riostra de la planta activa bajo el dedo. */
+    private fun foundationAt(point: BimPoint2): String? {
+        val level = state.document.level(state.activeLevelId) ?: return null
+        val solids = BimFoundationGeometry.solids(state.document, level).withIndex().toList()
+        return listOf(BimFoundationPart.FOOTING, BimFoundationPart.BEAM).firstNotNullOfOrNull { part ->
+            solids.firstOrNull { (_, solid) ->
+                solid.part == part && BimRoomGeometry.shellAt(listOf(solid.rings.first()), point) != null
+            }?.let { (index, solid) ->
+                BimFoundationIds.of(level.id, part, solid.columnId?.value ?: index.toString())
+            }
+        }
+    }
+
     private fun elementAt(point: BimPoint2, toleranceMm: Double, roofs: Boolean): BimBuildingElement? {
         val level = state.activeLevelId
         fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
@@ -2640,12 +2663,47 @@ class BimEditorViewModel(
     }
 
     /** Pone, cambia o quita la cimentación bajo la planta más baja. */
-    fun setFoundation(foundation: BimFoundation?) {
+    fun setFoundation(foundation: BimFoundation?, column: BimColumn? = null) {
         val level = state.document.levels().minByOrNull { it.elevationMm } ?: return
+        // Los pilares con un tipo quitado vuelven a la zapata general.
+        val names = foundation?.types?.map { it.name }.orEmpty().toSet()
+        val columns = state.document.elements().filterIsInstance<BimColumn>().mapNotNull { current ->
+            val wanted = if (current.id == column?.id) column.footing else current.footing
+            val footing = wanted?.takeIf { it in names }
+            if (footing == current.footing) null else BimCommand.PutElement(current.copy(footing = footing))
+        }
         runWallCommand(
-            BimCommand.PutLevel(level.copy(foundation = foundation)),
+            BimCommand.Batch(columns + BimCommand.PutLevel(level.copy(foundation = foundation))),
             if (foundation == null) "Cimentación quitada." else "Cimentación guardada en «" + level.name + "»."
         )
+    }
+
+    /** Guarda los datos de cálculo en la planta activa o en todas. */
+    fun setStructure(data: BimStructureData, everyLevel: Boolean) {
+        val levels = state.document.levels().filter { everyLevel || it.id == state.activeLevelId }
+        runWallCommand(
+            BimCommand.Batch(levels.map { BimCommand.PutLevel(it.copy(structure = data.takeUnless { d -> d.isEmpty })) }),
+            "Datos de cálculo guardados."
+        )
+    }
+
+    /** Va a la planta de un elemento y lo selecciona. */
+    fun showElement(levelId: BimLevelId, id: BimBuildingId) {
+        state.document.level(levelId)?.let(::showLevel)
+        selectElement(id)
+        state = state.copy(detailsId = id.value)
+    }
+
+    /** Lleva a lo que señala un aviso de la revisión. */
+    fun showIssue(issue: BimSiteIssue) {
+        state.document.level(issue.levelId)?.let(::showLevel)
+        issue.elementId?.let { showElement(issue.levelId, it) }
+        issue.openingId?.let {
+            selectOpening(it)
+            state = state.copy(detailsId = it.value)
+        }
+        issue.slabId?.let(::selectSlab)
+        state = state.copy(message = issue.message)
     }
 
     fun setGrid(spec: BimGridSpec?) {

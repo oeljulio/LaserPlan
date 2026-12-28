@@ -9,23 +9,32 @@ import com.personal.laserplan.geometry.jts.BimRoomGeometry
  */
 object BimStoreys {
     /**
-     * Pilar con su base y remate absolutos. [drawTop] es hasta donde se ve: la
-     * parte empotrada en el forjado queda oculta dentro de él.
+     * Pilar con su base y remate absolutos. Las capas resistentes que cruza se
+     * le descuentan al dibujarlo: ahí el forjado pasa continuo.
      */
-    data class ColumnSpan(
-        val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double,
-        val drawTop: Double = top
-    )
+    data class ColumnSpan(val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
     /** Forjado o cubierta que remata un pilar: cara inferior, cara resistente y acabado. */
     private data class Cover(val bottom: Double, val structure: Double, val top: Double)
 
-    /** Espesor desde la cara inferior hasta la cara superior de la capa resistente. */
-    private fun structuralDepth(document: BimDocument, typeId: BimSlabTypeId?, thickness: Double): Double {
-        val layers = typeId?.let(document::slabType)?.layers ?: return 0.0
+    /**
+     * Cotas, desde la cara inferior, entre las que está la parte resistente. Sin
+     * tipo o sin capa resistente, todo el espesor.
+     */
+    fun resistantRange(document: BimDocument, typeId: BimSlabTypeId?, thickness: Double): Pair<Double, Double> {
+        val layers = typeId?.let(document::slabType)?.layers ?: return 0.0 to thickness
         val first = layers.indexOfFirst { it.isResistant }
-        if (first < 0) return 0.0
-        return (thickness - layers.take(first).sumOf { it.thicknessMm }).coerceIn(0.0, thickness)
+        if (first < 0) return 0.0 to thickness
+        val last = layers.indexOfLast { it.isResistant }
+        val high = thickness - layers.take(first).sumOf { it.thicknessMm }
+        val low = thickness - layers.take(last + 1).sumOf { it.thicknessMm }
+        return low.coerceIn(0.0, thickness) to high.coerceIn(0.0, thickness)
+    }
+
+    /** Altura sobre la cara inferior a la que se ancla un pilar que termina. */
+    private fun structuralDepth(document: BimDocument, typeId: BimSlabTypeId?, thickness: Double): Double {
+        if (typeId?.let(document::slabType)?.layers?.none { it.isResistant } != false) return 0.0
+        return resistantRange(document, typeId, thickness).second
     }
 
     /** Lo que cubre la cabeza del pilar; nulo si encima sigue otro pilar o no hay nada. */
@@ -189,7 +198,7 @@ object BimStoreys {
                 column, BimBuildingGeometry.footprint(column),
                 // Sobre cimentación el pilar baja hasta la cara superior de la zapata.
                 level.elevationMm - (level.foundation?.slabMm ?: 0.0),
-                cover?.structure ?: nominal, cover?.bottom ?: nominal
+                cover?.structure ?: nominal
             )
         }
     }

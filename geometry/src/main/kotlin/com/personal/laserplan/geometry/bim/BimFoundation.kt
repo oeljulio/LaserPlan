@@ -16,12 +16,33 @@ data class BimFoundation(
     val beamWidthMm: Double = 400.0,
     val beamHeightMm: Double = 400.0,
     val slabMm: Double = 150.0,
-    val gravelMm: Double = 200.0
+    val gravelMm: Double = 200.0,
+    /** Zapatas distintas de la general, que es la Z1. */
+    val types: List<BimFootingType> = emptyList()
 ) {
+    /** Zapata del tipo [name]; si no existe, la general. */
+    fun footing(name: String?): BimFootingType =
+        types.firstOrNull { it.name == name } ?: BimFootingType(GENERAL_FOOTING, footingSideMm, footingDepthMm)
+
     init {
+        require(types.map { it.name }.toSet().size == types.size && types.none { it.name == GENERAL_FOOTING }) {
+            "Hay tipos de zapata con el mismo nombre."
+        }
         require(listOf(footingSideMm, footingDepthMm, beamWidthMm, beamHeightMm, slabMm)
             .all { it.isFinite() && it >= 50.0 }) { "Las medidas de la cimentación deben ser de 50 mm o más." }
         require(gravelMm.isFinite() && gravelMm >= 0.0) { "El encachado no puede ser negativo." }
+    }
+}
+
+const val GENERAL_FOOTING = "Z1"
+
+/** Zapata cuadrada con medidas declaradas por el usuario. */
+data class BimFootingType(val name: String, val sideMm: Double, val depthMm: Double) {
+    init {
+        require(name.isNotBlank()) { "El tipo de zapata necesita nombre." }
+        require(listOf(sideMm, depthMm).all { it.isFinite() && it >= 50.0 }) {
+            "Las medidas de la zapata deben ser de 50 mm o más."
+        }
     }
 }
 
@@ -34,7 +55,12 @@ enum class BimFoundationPart(val label: String) {
 object BimFoundationIds {
     private const val PREFIX = "foundation|"
 
-    fun of(level: BimLevelId, part: BimFoundationPart, index: Int): String = "$PREFIX${level.value}|$part|$index"
+    fun of(level: BimLevelId, part: BimFoundationPart, key: String): String = "$PREFIX${level.value}|$part|$key"
+
+    /** Pilar de la zapata [id]; nulo si no es una zapata. */
+    fun column(id: String): BimBuildingId? =
+        if (parse(id)?.second != BimFoundationPart.FOOTING) null
+        else BimBuildingId(id.substringAfterLast('|'))
 
     /** Planta y pieza de [id]; nulo si no es de una cimentación. */
     fun parse(id: String): Pair<BimLevelId, BimFoundationPart>? {
@@ -51,8 +77,10 @@ object BimFoundationIds {
         val data = document.level(levelId)?.foundation ?: return null
         fun mm(value: Double) = value.toString().removeSuffix(".0")
         return part.label + " · " + when (part) {
-            BimFoundationPart.FOOTING ->
-                "${mm(data.footingSideMm)} × ${mm(data.footingSideMm)} × ${mm(data.footingDepthMm)}"
+            BimFoundationPart.FOOTING -> {
+                val footing = data.footing((column(id)?.let(document::element) as? BimColumn)?.footing)
+                "${footing.name} · ${mm(footing.sideMm)} × ${mm(footing.sideMm)} × ${mm(footing.depthMm)}"
+            }
             BimFoundationPart.BEAM -> "${mm(data.beamWidthMm)} × ${mm(data.beamHeightMm)}"
             BimFoundationPart.SLAB -> "${mm(data.slabMm)} de espesor"
             BimFoundationPart.GRAVEL -> "${mm(data.gravelMm)} de grava"
@@ -65,7 +93,9 @@ data class BimFoundationSolid(
     val part: BimFoundationPart,
     val rings: List<List<BimPoint2>>,
     val bottomMm: Double,
-    val topMm: Double
+    val topMm: Double,
+    /** Pilar al que pertenece una zapata. */
+    val columnId: BimBuildingId? = null
 )
 
 /** Zapatas bajo los pilares, riostras bajo muros y entre pilares, encachado y solera. */
@@ -85,16 +115,17 @@ object BimFoundationGeometry {
         val result = ArrayList<BimFoundationSolid>()
         val taken = ArrayList<List<BimPoint2>>()
 
-        fun add(part: BimFoundationPart, ring: List<BimPoint2>, depth: Double) {
+        fun add(part: BimFoundationPart, ring: List<BimPoint2>, depth: Double, column: BimBuildingId? = null) {
             BimRoomGeometry.minus(ring, taken).forEach { rings ->
-                result += BimFoundationSolid(part, rings, under - depth, under)
+                result += BimFoundationSolid(part, rings, under - depth, under, column)
             }
             taken += ring
         }
         columns.forEach { column ->
+            val footing = data.footing(column.footing)
             add(
                 BimFoundationPart.FOOTING,
-                square(column.location, data.footingSideMm, column.rotationDeg), data.footingDepthMm
+                square(column.location, footing.sideMm, column.rotationDeg), footing.depthMm, column.id
             )
         }
         val links = links(columns)
