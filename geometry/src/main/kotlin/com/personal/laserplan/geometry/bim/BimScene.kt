@@ -58,6 +58,7 @@ object BimSceneBuilder {
     private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
     private var last: Triple<BimDocument, Boolean, BimScene>? = null
+    private var lastMillis = 0L
 
     /**
      * Escena del documento. Se conserva la última: cambiar de planta o de altura
@@ -66,8 +67,16 @@ object BimSceneBuilder {
     @Synchronized
     fun build(document: BimDocument, roofs: Boolean = true): BimScene {
         last?.let { (known, with, scene) -> if (known === document && with == roofs) return scene }
-        return compute(document, roofs).also { last = Triple(document, roofs, it) }
+        val started = System.nanoTime()
+        return compute(document, roofs).also {
+            last = Triple(document, roofs, it)
+            lastMillis = (System.nanoTime() - started) / 1_000_000
+        }
     }
+
+    /** Lo que costó calcular [scene]; nulo si ya no es la última calculada. */
+    @Synchronized
+    fun millisOf(scene: BimScene): Long? = lastMillis.takeIf { last?.third === scene }
 
     private fun compute(document: BimDocument, roofs: Boolean): BimScene {
         val meshes = ArrayList<BimMesh>()

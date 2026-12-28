@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.render.BimRenderLoad
 import com.personal.laserplan.bim.render.FilamentSpatialRenderer
 import com.personal.laserplan.bim.render.SpatialRenderer
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
@@ -74,7 +75,8 @@ internal fun Bim3DView(
     camera: BimOrbitCamera?,
     onCamera: (BimOrbitCamera?) -> Unit,
     onPick: (String?) -> Unit,
-    viewModel: BimEditorViewModel
+    viewModel: BimEditorViewModel,
+    showTimings: Boolean = false
 ) {
     // Los modelos pequeños se generan al momento; los grandes, fuera del hilo de la
     // interfaz, mostrando mientras tanto la escena anterior.
@@ -95,6 +97,7 @@ internal fun Bim3DView(
         runCatching<SpatialRenderer> { FilamentSpatialRenderer(context) }.getOrNull()
     }
     DisposableEffect(renderer) { onDispose { renderer?.destroy() } }
+    var load by remember { mutableStateOf<BimRenderLoad?>(null) }
 
     val selected = remember(state.document, state.selectedWallId, state.selectedOpeningId,
         state.selectedSlabId, state.selectedElementId, state.selectedFoundation
@@ -124,7 +127,7 @@ internal fun Bim3DView(
                 factory = { renderer.surface },
                 modifier = Modifier.fillMaxSize(),
                 update = {
-                    renderer.show(scene, selected)
+                    renderer.show(scene, selected)?.let { load = it }
                     camera?.let { view -> renderer.look(view, scene) }
                 }
             )
@@ -239,6 +242,20 @@ internal fun Bim3DView(
         }
         if (camera != null && scene != null && !scene.isEmpty) {
             BimViewCubeControls(camera, scene, size, onCamera, Modifier.align(Alignment.TopEnd).padding(6.dp))
+        }
+        val timed = load
+        if (showTimings && timed != null) {
+            val computed = scene?.let(BimSceneBuilder::millisOf)
+            Text(
+                listOfNotNull(
+                    computed?.let { "Cálculo $it ms" },
+                    "Carga ${timed.millis} ms",
+                    "${timed.loaded} de ${timed.total} piezas"
+                ).joinToString(" · "),
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                    .background(MaterialTheme.colorScheme.surface).padding(6.dp).testTag("bim-3d-timings"),
+                style = MaterialTheme.typography.labelSmall
+            )
         }
         if (notice != null) {
             Text(

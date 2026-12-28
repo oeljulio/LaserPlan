@@ -21,6 +21,7 @@ import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.gltfio.ResourceLoader
 import com.google.android.filament.gltfio.UbershaderProvider
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -55,7 +56,9 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
     private val loader = AssetLoader(engine, materials, EntityManager.get())
     private val choreographer = Choreographer.getInstance()
     private var swapChain: SwapChain? = null
-    private var asset: FilamentAsset? = null
+    private val assets = HashMap<String, FilamentAsset>()
+    private var pieces = HashMap<String, BimScenePiece>()
+    private var origin: BimPoint3? = null
     private var shown: Pair<BimScene, Set<String>>? = null
     private var looking: Pair<BimOrbitCamera, BimScene>? = null
     private var aspect = 1.0
@@ -100,21 +103,37 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         uiHelper.attachTo(textureView)
     }
 
-    override fun show(scene: BimScene, selected: Set<String>) {
-        if (destroyed || shown?.let { it.first === scene && it.second == selected } == true) return
+    override fun show(scene: BimScene, selected: Set<String>): BimRenderLoad? {
+        if (destroyed || shown?.let { it.first === scene && it.second == selected } == true) return null
+        val started = System.nanoTime()
         shown = scene to selected
-        removeAsset()
-        val bytes = BimGlb.write(scene, selected) ?: return requestFrames()
-        val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-        buffer.put(bytes).flip()
-        asset = loader.createAsset(buffer)?.also {
+        val next = BimScenePieces.of(scene, selected)
+        val at = BimGlb.origin(origin, scene)
+        if (at != origin) removeAll()
+        origin = at
+        val changes = BimScenePieces.changes(pieces, next)
+        changes.removed.forEach(::remove)
+        if (changes.loaded.isNotEmpty()) {
             val resources = ResourceLoader(engine)
-            resources.loadResources(it)
+            changes.loaded.forEach { (id, piece) ->
+                remove(id)
+                val bytes = BimGlb.write(piece, at)
+                if (bytes != null) {
+                    val buffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
+                    buffer.put(bytes).flip()
+                    loader.createAsset(buffer)?.also {
+                        resources.loadResources(it)
+                        it.releaseSourceData()
+                        world.addEntities(it.entities)
+                        assets[id] = it
+                        pieces[id] = piece
+                    }
+                }
+            }
             resources.destroy()
-            it.releaseSourceData()
-            world.addEntities(it.entities)
         }
         requestFrames()
+        return BimRenderLoad(changes.loaded.size, next.size, (System.nanoTime() - started) / 1_000_000)
     }
 
     override fun look(camera: BimOrbitCamera, scene: BimScene) {
@@ -125,7 +144,7 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
     }
 
     private fun apply(orbit: BimOrbitCamera, scene: BimScene) {
-        val pose = BimGlb.pose(orbit, scene)
+        val pose = BimGlb.pose(orbit, scene, origin ?: BimGlb.centre(scene))
         val dx = scene.maximum.xMm - scene.minimum.xMm
         val dy = scene.maximum.yMm - scene.minimum.yMm
         val dz = scene.maximum.zMm - scene.minimum.zMm
@@ -170,20 +189,22 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         if (pendingFrames > 0) schedule()
     }
 
-    private fun removeAsset() {
-        asset?.let {
+    private fun remove(id: String) {
+        assets.remove(id)?.let {
             world.removeEntities(it.entities)
             loader.destroyAsset(it)
         }
-        asset = null
+        pieces.remove(id)
     }
+
+    private fun removeAll() = assets.keys.toList().forEach(::remove)
 
     override fun destroy() {
         if (destroyed) return
         destroyed = true
         choreographer.removeFrameCallback(frame)
         uiHelper.detach()
-        removeAsset()
+        removeAll()
         loader.destroy()
         materials.destroyMaterials()
         materials.destroy()

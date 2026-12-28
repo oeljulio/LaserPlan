@@ -4,6 +4,9 @@ import android.view.View
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimScene
 
+/** Trabajo hecho al mostrar una escena: piezas cargadas, total y tiempo. */
+data class BimRenderLoad(val loaded: Int, val total: Int, val millis: Long)
+
 /**
  * Motor de dibujo 3D (decisión D8). Solo pinta la escena derivada del modelo:
  * no guarda ni cambia geometría.
@@ -12,8 +15,11 @@ interface SpatialRenderer {
     /** Superficie donde se dibuja. */
     val surface: View
 
-    /** Sustituye lo dibujado; [selected] son los elementos resaltados. */
-    fun show(scene: BimScene, selected: Set<String>)
+    /**
+     * Actualiza lo dibujado rehaciendo solo lo que cambia; [selected] son los
+     * elementos resaltados. Nulo si no había nada nuevo.
+     */
+    fun show(scene: BimScene, selected: Set<String>): BimRenderLoad?
 
     fun look(camera: BimOrbitCamera, scene: BimScene)
 

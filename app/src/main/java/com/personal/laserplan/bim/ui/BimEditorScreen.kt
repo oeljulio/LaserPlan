@@ -153,6 +153,7 @@ fun BimEditorScreen(
     var cutDialog by remember { mutableStateOf(false) }
     var view3d by rememberSaveable { mutableStateOf(false) }
     var split by rememberSaveable { mutableStateOf(false) }
+    var timings3d by rememberSaveable { mutableStateOf(false) }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
     // En 3D las propiedades se abren a petición, para no tapar el modelo.
     var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId,
@@ -216,6 +217,10 @@ fun BimEditorScreen(
                     DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
                         onClick = { menuOpen = false; split = !split; view3d = false }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (timings3d) "Ocultar tiempos del 3D" else "Ver tiempos del 3D") },
+                        onClick = { menuOpen = false; timings3d = !timings3d }
                     )
                     DropdownMenuItem(
                         text = { Text("Guardar") },
@@ -301,12 +306,12 @@ fun BimEditorScreen(
         }
         if (split && !view3d) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel)
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d)
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel)
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d)
             } else {
             val planState = rememberPlanView(state)
             val planView = planState.view
