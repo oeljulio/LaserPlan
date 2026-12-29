@@ -150,7 +150,8 @@ class BimWallLayerTest {
             val walls = BimVisibility(categories = setOf(BimVisibilityCategory.WALLS)).hiddenIds(document)
             assertTrue(BimSceneBuilder.build(document, walls).edges.isEmpty())
             val alike = BimVisibility(types = setOf(BimVisibility.typeKey(document, one)!!)).hiddenIds(document)
-            assertEquals(4, alike.size)
+            val type = document.walls().first { it.id.value == one }.typeId
+            assertEquals(document.walls().filter { it.typeId == type }.map { it.id.value }.toSet(), alike)
         }
     }
 
