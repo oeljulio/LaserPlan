@@ -67,6 +67,11 @@ android {
     }
 
     buildTypes {
+        // La APK de pruebas no es depurable: así Android optimiza el código y los
+        // tiempos se parecen a los de uso real. No admite depurador.
+        debug {
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

@@ -26,9 +26,11 @@ data class BimLayerBand(
 
 /**
  * Capas en planta a partir de las huellas ya unidas de la proyección: cada muro
- * reparte su huella en franjas, así que dos muros iguales en esquina se unen
- * capa con capa. En esquina de tipos distintos la junta es una quebrada que
- * empareja caras y núcleos estructurales. En una T, la capa del muro que llega atraviesa las capas de
+ * reparte su huella en franjas. En una esquina de dos muros se resuelve como en
+ * obra: la fábrica de uno pasa hasta la cara exterior de la fábrica del otro,
+ * que se le une a tope, y los acabados y aislamientos doblan la esquina sin
+ * interrumpirse. Pasa el muro elegido por el usuario; sin elección, el más
+ * grueso y, a igual espesor, el más largo. En una T, la capa del muro que llega atraviesa las capas de
  * menor prioridad de la cara del muro que sigue.
  */
 object BimLayerGeometry {
@@ -107,10 +109,18 @@ object BimLayerGeometry {
         shapes: MutableMap<BimWallId, Geometry>
     ) {
         val walls = document.walls()
-        document.nodes().filter { it.throughRunId == null }.forEach corners@{ node ->
+        document.nodes().forEach corners@{ node ->
             val incident = walls.filter { it.startNodeId == node.id || it.endNodeId == node.id }
             if (incident.size != 2) return@corners
-            val (a, b) = incident
+            fun length(wall: BimWall) = document.node(wall.startNodeId)!!.position
+                .distanceTo(document.node(wall.endNodeId)!!.position)
+            // El primero es el muro que pasa.
+            val (a, b) = incident.sortedWith(
+                compareByDescending<BimWall> { it.runId == node.throughRunId }
+                    .thenByDescending { it.thicknessMm }
+                    .thenByDescending { length(it) }
+                    .thenBy { it.id.value }
+            )
             if (a.heightMm != b.heightMm || a.baseOffsetMm != b.baseOffsetMm) return@corners
             val first = shapes[a.id] ?: return@corners
             val second = shapes[b.id] ?: return@corners
@@ -146,16 +156,28 @@ object BimLayerGeometry {
             val legA = Leg(frames.getValue(a.id), ua, side)
             val legB = Leg(frames.getValue(b.id), ub, -side)
 
-            val anchors = if (legA.layers.map { it.function } == legB.layers.map { it.function }) {
-                legA.depths.zip(legB.depths)
+            // Puntos de la junta: (fondo desde la cara exterior en el que pasa, en el otro).
+            // Donde hay fábrica, la junta hace un escalón: la del que pasa llega hasta
+            // la cara de fuera de la otra, y la otra termina en la cara de dentro.
+            val anchors = ArrayList<Pair<Double, Double>>()
+            if (legA.layers.map { it.function } == legB.layers.map { it.function }) {
+                anchors += 0.0 to 0.0
+                legA.layers.forEachIndexed { i, layer ->
+                    if (layer.function == BimLayerFunction.STRUCTURE) {
+                        anchors += legA.depths[i + 1] to legB.depths[i]
+                    }
+                    anchors += legA.depths[i + 1] to legB.depths[i + 1]
+                }
             } else {
                 val coreA = legA.core
                 val coreB = legB.core
-                listOf(0.0 to 0.0) +
-                    (if (coreA != null && coreB != null) {
-                        listOf(coreA.first to coreB.first, coreA.second to coreB.second)
-                    } else emptyList()) +
-                    (legA.depths.last() to legB.depths.last())
+                anchors += 0.0 to 0.0
+                if (coreA != null && coreB != null) {
+                    anchors += coreA.first to coreB.first
+                    anchors += coreA.second to coreB.first
+                    anchors += coreA.second to coreB.second
+                }
+                anchors += legA.depths.last() to legB.depths.last()
             }
             fun meet(depthA: Double, depthB: Double): Coordinate {
                 val oa = legA.frame.half - depthA

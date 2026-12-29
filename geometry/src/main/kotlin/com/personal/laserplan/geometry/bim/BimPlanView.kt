@@ -1,6 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimSectionGeometry
+import java.util.concurrent.atomic.AtomicLong
 import java.util.stream.Collectors
 import kotlin.math.sqrt
 
@@ -89,8 +90,13 @@ object BimPlanViewBuilder {
             jobs += Job(mesh, floor, plane, owners[mesh.elementId] == levelId, founded = false)
         }
         // Cada pieza es independiente: se reparten entre los núcleos y se recogen en orden.
+        sectionNanos.set(0)
+        belowNanos.set(0)
         val parts = jobs.parallelStream().map(::cached).collect(Collectors.toList())
         lap("corte")
+        // Reparto de «corte», sumando lo que trabaja cada núcleo: puede superar al total.
+        millis += "cortar (suma)" to sectionNanos.get() / 1_000_000
+        millis += "ver debajo (suma)" to belowNanos.get() / 1_000_000
 
         val below = ArrayList<BimPlanPiece>()
         val cut = ArrayList<BimPlanPiece>()
@@ -154,6 +160,10 @@ object BimPlanViewBuilder {
 
     private const val CACHED_PARTS = 3_000
 
+    /** Tiempo de todos los núcleos en cortar y en mirar hacia abajo, para medir. */
+    private val sectionNanos = AtomicLong()
+    private val belowNanos = AtomicLong()
+
     private val partsCache = object : LinkedHashMap<Job, Part>(256, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Job, Part>?) = size > CACHED_PARTS
     }
@@ -183,6 +193,7 @@ object BimPlanViewBuilder {
         val marks = ArrayList<BimPlanPiece>()
         var segments = emptyList<Pair<BimPoint2, BimPoint2>>()
         val lowWalls = HashMap<Long, MutableList<List<BimPoint2>>>()
+        val cutStart = System.nanoTime()
         if (bottom < plane && top > plane) {
             segments = triangles.mapNotNull { slice(it, plane) }
             BimSectionGeometry.section(segments).forEach {
@@ -193,6 +204,9 @@ object BimPlanViewBuilder {
                 marks += BimPlanPiece(mesh.elementId, mesh.kind, it)
             }
         }
+
+        val belowStart = System.nanoTime()
+        sectionNanos.addAndGet(belowStart - cutStart)
 
         // Caras que miran arriba: horizontales por cota, inclinadas juntas.
         val faces = HashMap<Long, MutableList<List<BimPoint2>>>()
@@ -233,6 +247,7 @@ object BimPlanViewBuilder {
         BimSectionGeometry.union(hidden.map(::counter)).forEach {
             above += BimPlanPiece(mesh.elementId, mesh.kind, it, top)
         }
+        belowNanos.addAndGet(System.nanoTime() - belowStart)
         return Part(below, cut, above, marks, segments, lowWalls)
     }
 

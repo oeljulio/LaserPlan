@@ -5177,3 +5177,11 @@ ambos criterios.
 - Medido en el móvil (Vivienda Tipo): Nivel 0 1736 ms, de ellos 1022 en fundir muros y capas; apertura 3122 ms, de ellos 2824 en el modelo 3D.
 - La pantalla ya no funde muros ni capas: pinta contornos y rellenos de cada pieza cortada. La fusión queda bajo demanda (pruebas y futura exportación). Confirmado en el móvil: Nivel 0 704 ms, cambio de muro 309 ms y uniones correctas (esquinas en punta corregidas).
 - Apertura: las uniones de muros de cada planta y los volúmenes de cada muro se calculan en paralelo y se recogen en orden; misma geometría. Medido en el móvil, dos arranques: cálculo 2810 → 2175 y 2188 ms; primera planta 3088 → 2462 y 2455 ms; 3D sin cambios visibles.
+
+### Tanda del 2026-12-29 (pendiente de prueba en el móvil)
+
+Aprobada por el usuario en la rama `bim/tiempos-planta`, sin unir a `main`.
+
+- La APK `debug` no es depurable (`isDebuggable = false`); no admite depurador. Falta medir cuánto mejora.
+- «Ver tiempos» separa en «corte» lo que se tarda en cortar y en mirar hacia abajo (sumado de todos los núcleos).
+- Esquinas en L por capas como en obra: la fábrica de un muro pasa, la otra llega a tope y acabados y aislamientos doblan la esquina. Pasa el muro que manda; sin elección, el más grueso y luego el más largo. Antes: inglete en todas las capas. Sin cambio de formato. No se ofrece volver al inglete.

@@ -76,6 +76,32 @@ class BimWallLayerTest {
         }
     }
 
+    /** Como en obra: una fábrica pasa, la otra llega a tope y los enlucidos doblan la esquina. */
+    @Test
+    fun atACornerOneCoreRunsThroughAndTheFinishesWrapAround() {
+        val (first, long) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0))
+        val (document, short) = first.wallTo(BimPoint2(0.0, 0.0), BimPoint2(0.0, 2000.0))
+        fun ys(result: List<BimLayerBand>, wall: BimWallId, material: String) =
+            result.filter { it.wallId == wall && it.materialId.value == material }.flatMap { it.outerRing }
+        val result = bands(document)
+        // Pasa el más largo: su ladrillo llega a la cara de fuera del otro ladrillo (x = -35).
+        assertEquals(-35.0, ys(result, long, "ladrillo-hueco").minOf { it.xMm }, 0.01)
+        // El otro termina en la cara de dentro del que pasa (y = 35).
+        assertEquals(35.0, ys(result, short, "ladrillo-hueco").minOf { it.yMm }, 0.01)
+        // El enlucido exterior dobla la esquina en los dos muros hasta el mismo punto.
+        assertEquals(-50.0, ys(result, long, "yeso").minOf { it.xMm }, 0.01)
+        assertEquals(-50.0, ys(result, short, "yeso").minOf { it.yMm }, 0.01)
+
+        // Elegir el muro corto cambia cuál pasa, sin cambiar la superficie de cada material.
+        val chosen = bands(document.run(BimWallRuns.toggleDominanceCommand(document, short)))
+        assertEquals(-35.0, ys(chosen, short, "ladrillo-hueco").minOf { it.yMm }, 0.01)
+        assertEquals(35.0, ys(chosen, long, "ladrillo-hueco").minOf { it.xMm }, 0.01)
+        assertEquals(-50.0, ys(chosen, short, "yeso").minOf { it.yMm }, 0.01)
+        listOf("yeso", "ladrillo-hueco").forEach {
+            assertEquals(areaOf(result, it), areaOf(chosen, it), 1.0)
+        }
+    }
+
     @Test
     fun layersFlippedWallsAndMaterialDataSurviveSaving() {
         val (straight, wallId) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0))
