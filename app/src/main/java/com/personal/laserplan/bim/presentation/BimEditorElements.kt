@@ -45,21 +45,23 @@ fun BimEditorViewModel.selectElement(id: BimBuildingId?) {
 internal fun BimEditorViewModel.foundationAt(point: BimPoint2): String? {
     val level = state.document.level(state.activeLevelId) ?: return null
     val solids = BimFoundationGeometry.solids(state.document, level).withIndex().toList()
+    val hidden = state.hiddenIds
     return listOf(BimFoundationPart.FOOTING, BimFoundationPart.BEAM).firstNotNullOfOrNull { part ->
         solids.firstOrNull { (_, solid) ->
             solid.part == part && BimRoomGeometry.shellAt(listOf(solid.rings.first()), point) != null
         }?.let { (index, solid) ->
             BimFoundationIds.of(level.id, part, solid.columnId?.value ?: index.toString())
-        }
+        }?.takeIf { it !in hidden }
     }
 }
 
 internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double, roofs: Boolean): BimBuildingElement? {
     val level = state.activeLevelId
     fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
-    val elements = state.document.elements().filter { it.levelId == level }
+    val hidden = state.hiddenIds
+    val elements = state.document.elements().filter { it.levelId == level && it.id.value !in hidden }
     return BimStoreys.columnsOn(state.document, level).firstOrNull {
-        it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint)
+        it.column.id.value !in hidden && (it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint))
     }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
         BimBuildingGeometry.steps(stair).any { inside(it.ring) }
     } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }

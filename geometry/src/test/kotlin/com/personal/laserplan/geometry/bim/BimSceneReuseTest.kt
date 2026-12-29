@@ -20,7 +20,7 @@ class BimSceneReuseTest {
 
         assertSame(scene, BimSceneBuilder.ready(document))
         // Sin cubiertas no hay nada que quitar.
-        assertSame(scene, BimSceneBuilder.build(document, roofs = false))
+        assertSame(scene, BimSceneBuilder.build(document, emptySet()))
         assertNull(BimSceneBuilder.ready(testDocument(square)))
     }
 

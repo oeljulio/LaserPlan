@@ -177,7 +177,7 @@ internal fun BimEditorViewModel.openingAt(point: BimPoint2, toleranceMm: Double)
     val station = ((point.xMm - start.xMm) * (end.xMm - start.xMm) +
         (point.yMm - start.yMm) * (end.yMm - start.yMm)) / length
     return state.document.openings().firstOrNull {
-        it.hostWallId == wall.id && station >= it.offsetFromStartMm &&
+        it.hostWallId == wall.id && it.id.value !in state.hiddenIds && station >= it.offsetFromStartMm &&
             station <= it.offsetFromStartMm + it.widthMm
     }
 }

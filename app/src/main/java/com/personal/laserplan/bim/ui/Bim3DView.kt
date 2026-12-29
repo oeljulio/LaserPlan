@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.hiddenIds
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -83,21 +84,22 @@ internal fun Bim3DView(
     // Lo ya calculado se usa al momento; los modelos pequeños se generan en el acto
     // y los grandes, fuera del hilo de la interfaz, mostrando mientras la escena anterior.
     val small = state.document.walls().size + state.document.elements().size <= SYNC_SCENE_LIMIT
-    val immediate = remember(state.document, state.showRoofs, small) {
-        BimSceneBuilder.ready(state.document, state.showRoofs)
-            ?: if (small) runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull() else null
+    val hidden = state.hiddenIds
+    val immediate = remember(state.document, hidden, small) {
+        BimSceneBuilder.ready(state.document, hidden)
+            ?: if (small) runCatching { BimSceneBuilder.build(state.document, hidden) }.getOrNull() else null
     }
     var failed by remember { mutableStateOf<Any?>(null) }
-    var deferred by remember { mutableStateOf<Pair<Any, BimScene>?>(null) }
-    LaunchedEffect(state.document, state.showRoofs, small) {
+    var deferred by remember { mutableStateOf<Triple<Any, Set<String>, BimScene>?>(null) }
+    LaunchedEffect(state.document, hidden, small) {
         if (immediate == null && !small) {
             val result = withContext(Dispatchers.Default) {
-                runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull()
+                runCatching { BimSceneBuilder.build(state.document, hidden) }.getOrNull()
             }
-            if (result == null) failed = state.document else deferred = state.document to result
+            if (result == null) failed = state.document else deferred = Triple(state.document, hidden, result)
         }
     }
-    val current = immediate ?: deferred?.takeIf { it.first === state.document }?.second
+    val current = immediate ?: deferred?.takeIf { it.first === state.document && it.second == hidden }?.third
     val broken = current == null && (small || failed === state.document)
     val scene = current ?: if (broken) null else host.scene
     SideEffect { if (current != null) host.scene = current }
@@ -258,7 +260,7 @@ internal fun Bim3DView(
         val notice = when {
             broken -> "No se pudo generar la vista 3D de este modelo."
             scene == null -> "Preparando la vista 3D…"
-            scene.isEmpty -> "No hay muros que mostrar."
+            scene.isEmpty -> if (hidden.isEmpty()) "No hay muros que mostrar." else "Todo está oculto."
             renderer == null -> "Este dispositivo no puede dibujar en 3D."
             else -> null
         }

@@ -54,7 +54,9 @@ object BimPlanViewBuilder {
 
     fun of(
         document: BimDocument, levelId: BimLevelId, cutHeightMm: Double,
-        scene: BimScene? = null
+        scene: BimScene? = null,
+        /** Elementos que no se muestran; ver [BimVisibility]. */
+        hidden: Set<String> = emptySet()
     ): BimPlanView {
         var mark = System.nanoTime()
         val millis = ArrayList<Pair<String, Long>>()
@@ -82,7 +84,7 @@ object BimPlanViewBuilder {
 
         val jobs = ArrayList<Job>()
         for (mesh in built.meshes) {
-            if (mesh.triangles.isEmpty()) continue
+            if (mesh.triangles.isEmpty() || mesh.elementId in hidden) continue
             val founded = BimFoundationIds.parse(mesh.elementId)
             if (founded != null) {
                 // La solera queda bajo el suelo; zapatas y riostras se ven a rayas.
@@ -124,12 +126,12 @@ object BimPlanViewBuilder {
             }
         }
         lap("muros bajos")
-        built.openingVolumes.filter { owners[it.elementId] == levelId }.forEach { volume ->
+        built.openingVolumes.filter { owners[it.elementId] == levelId && it.elementId !in hidden }.forEach { volume ->
             BimSectionGeometry.union(volume.triangles.chunked(3).map { t -> counter(t.map(::flat)) }).forEach {
                 marks += BimPlanPiece(volume.elementId, volume.kind, it)
             }
         }
-        val voids = document.elements().filterIsInstance<BimSlabHole>().filter { it.levelId == levelId }.map {
+        val voids = document.elements().filterIsInstance<BimSlabHole>().filter { it.levelId == levelId && it.id.value !in hidden }.map {
             BimPlanPiece(it.id.value, BimMeshKind.SLAB, listOf(BimBuildingGeometry.footprint(it)))
         }
         lap("huecos")

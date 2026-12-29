@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.hiddenIds
 import kotlin.math.abs
 import com.personal.laserplan.bim.presentation.BimWallHandle
 import com.personal.laserplan.bim.presentation.openSelectionDetails
@@ -95,7 +96,6 @@ import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimOpeningType
-import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimWallReferenceBuilder
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
@@ -194,6 +194,8 @@ fun BimEditorScreen(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        var visibilityOpen by remember { mutableStateOf(false) }
+        if (visibilityOpen) BimVisibilityDialog(state, viewModel) { visibilityOpen = false }
         var menuOpen by remember { mutableStateOf(false) }
         var aidsOpen by remember { mutableStateOf(false) }
         var overlayHeight by remember { mutableStateOf(0) }
@@ -239,6 +241,10 @@ fun BimEditorScreen(
                     DropdownMenuItem(
                         text = { Text("Plano de corte") },
                         onClick = { menuOpen = false; cutDialog = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Visibilidad") },
+                        onClick = { menuOpen = false; visibilityOpen = true }
                     )
                     DropdownMenuItem(
                         text = { Text("Ajustar a la pantalla") },
@@ -363,6 +369,7 @@ fun BimEditorScreen(
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+            BimHiddenNotice(state, viewModel, Modifier.align(Alignment.BottomCenter).zIndex(1f))
             if (view3d) {
                 Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d)
             } else {
@@ -546,7 +553,12 @@ fun BimEditorScreen(
                 }
                 drawRooms(state, roomFaces, textMeasurer, inkColor, primaryColor, errorColor)
 
-                state.document.nodes().filter { it.levelId == state.activeLevelId }.forEach { node ->
+                val hidden = state.hiddenIds
+                val shownNodes = if (hidden.isEmpty()) null else state.document.walls()
+                    .filter { it.id.value !in hidden }.flatMap { listOf(it.startNodeId, it.endNodeId) }.toSet()
+                state.document.nodes().filter {
+                    it.levelId == state.activeLevelId && (shownNodes == null || it.id in shownNodes)
+                }.forEach { node ->
                     val p = camera.modelToScreen(node.position, width, height)
                     drawCircle(Color(0xFF344054), 3.5f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                 }
@@ -830,11 +842,6 @@ fun BimEditorScreen(
                         BimSlabTypeSelector(
                             state.document, state.roofTypeId, viewModel, viewModel::chooseRoofType, roof = true
                         )
-                    }
-                    if (view3d && state.document.elements().any { it is BimRoof }) {
-                        TextButton(onClick = viewModel::toggleRoofs) {
-                            Text(if (state.showRoofs) "Ocultar cubiertas" else "Mostrar cubiertas")
-                        }
                     }
                     if (state.activeTool == BimEditorTool.SLAB) {
                         BimSlabTypeSelector(state.document, state.slabTypeId, viewModel, viewModel::chooseSlabType)

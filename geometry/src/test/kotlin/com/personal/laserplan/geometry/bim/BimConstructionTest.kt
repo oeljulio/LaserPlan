@@ -91,11 +91,12 @@ class BimConstructionTest {
         val full = BimSceneBuilder.build(document)
         val parapet = full.meshes.single { it.kind == BimMeshKind.PARAPET }
         // Ocultar la cubierta sale de la misma escena, sin recalcularla.
-        val roofless = BimSceneBuilder.build(document, roofs = false)
+        val roofs = BimVisibility(categories = setOf(BimVisibilityCategory.ROOFS)).hiddenIds(document)
+        val roofless = BimSceneBuilder.build(document, roofs)
         assertTrue(roofless.meshes.none { it.kind == BimMeshKind.PARAPET || it.kind == BimMeshKind.ROOF })
         assertTrue(roofless.edges.isEmpty())
         assertEquals(0.0, roofless.maximum.zMm, 1e-6)
-        assertSame(roofless, BimSceneBuilder.build(document, roofs = false))
+        assertSame(roofless, BimSceneBuilder.build(document, roofs))
         assertSame(full, BimSceneBuilder.build(document))
         assertEquals(2900.0, parapet.triangles.minOf { it.zMm }, 1e-6)
         assertEquals(3800.0, parapet.triangles.maxOf { it.zMm }, 1e-6)

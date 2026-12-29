@@ -1,0 +1,85 @@
+package com.personal.laserplan.geometry.bim
+
+/** Categorías que se pueden ocultar en las vistas. */
+enum class BimVisibilityCategory(val label: String) {
+    WALLS("Muros"), OPENINGS("Puertas y ventanas"), COLUMNS("Pilares"), BEAMS("Vigas"),
+    SLABS("Forjados"), ROOFS("Cubiertas"), STAIRS("Escaleras"), FOUNDATIONS("Cimientos")
+}
+
+/**
+ * Lo que no se quiere ver. Solo afecta a las vistas: no forma parte del modelo, no se guarda
+ * y no cambia medidas, recintos ni cuadros.
+ */
+data class BimVisibility(
+    val categories: Set<BimVisibilityCategory> = emptySet(),
+    /** Claves de [typeKey]: todos los elementos iguales, en todas las plantas. */
+    val types: Set<String> = emptySet(),
+    val elements: Set<String> = emptySet()
+) {
+    val isEmpty: Boolean get() = categories.isEmpty() && types.isEmpty() && elements.isEmpty()
+
+    /**
+     * Identificadores de [document] que no se deben mostrar. Los huecos siguen a su muro:
+     * si el muro se oculta, sus puertas y ventanas también.
+     */
+    fun hiddenIds(document: BimDocument): Set<String> {
+        if (isEmpty) return emptySet()
+        val hidden = HashSet(elements)
+        fun consider(id: String, category: BimVisibilityCategory) {
+            if (category in categories || typeKey(document, id)?.let { it in types } == true) hidden += id
+        }
+        document.walls().forEach { consider(it.id.value, BimVisibilityCategory.WALLS) }
+        document.openings().forEach {
+            consider(it.id.value, BimVisibilityCategory.OPENINGS)
+            if (it.hostWallId.value in hidden) hidden += it.id.value
+        }
+        document.slabs().forEach { consider(it.id.value, BimVisibilityCategory.SLABS) }
+        document.elements().forEach { element ->
+            val category = when (element) {
+                is BimColumn -> BimVisibilityCategory.COLUMNS
+                is BimBeam -> BimVisibilityCategory.BEAMS
+                is BimRoof -> BimVisibilityCategory.ROOFS
+                is BimStair -> BimVisibilityCategory.STAIRS
+                // El hueco de forjado se dibuja sobre el forjado.
+                is BimSlabHole -> BimVisibilityCategory.SLABS
+            }
+            consider(element.id.value, category)
+        }
+        document.levels().forEach { level ->
+            BimFoundationGeometry.solids(document, level).forEachIndexed { index, part ->
+                consider(
+                    BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString()),
+                    BimVisibilityCategory.FOUNDATIONS
+                )
+            }
+        }
+        return hidden
+    }
+
+    companion object {
+        /**
+         * Qué elementos son «iguales» a [id]: mismo tipo en muros, forjados y cubiertas; mismo
+         * tipo de carpintería o medidas en huecos; misma sección en pilares y vigas. Nulo si no existe.
+         */
+        fun typeKey(document: BimDocument, id: String): String? {
+            BimFoundationIds.parse(id)?.let { return "foundation|" + it.second }
+            document.walls().firstOrNull { it.id.value == id }?.let {
+                return "wall|" + (it.typeId?.value ?: it.thicknessMm.toString())
+            }
+            document.openings().firstOrNull { it.id.value == id }?.let {
+                return "opening|" + it.type + "|" + (it.styleId?.value ?: "${it.widthMm}x${it.heightMm}")
+            }
+            document.slabs().firstOrNull { it.id.value == id }?.let {
+                return "slab|" + (it.typeId?.value ?: it.thicknessMm.toString())
+            }
+            return when (val element = document.elements().firstOrNull { it.id.value == id }) {
+                null -> null
+                is BimColumn -> "column|${element.circular}|${element.widthMm}x${element.depthMm}"
+                is BimBeam -> "beam|${element.widthMm}x${element.depthMm}"
+                is BimRoof -> "roof|${element.form}|${element.typeId?.value ?: element.thicknessMm.toString()}"
+                is BimStair -> "stair"
+                is BimSlabHole -> "hole"
+            }
+        }
+    }
+}

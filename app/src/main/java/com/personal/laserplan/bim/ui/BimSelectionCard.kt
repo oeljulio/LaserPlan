@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.hideSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.personal.laserplan.bim.presentation.BimEditorUiState
@@ -44,7 +45,8 @@ internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewM
         slab != null -> SlabCard(slab, viewModel, onMore, close)
         element != null -> ElementCard(element, viewModel, onMore, close)
         foundation != null -> BimCompactCard(
-            foundation, BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close
+            foundation, BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close,
+            onHide = viewModel::hideSelection
         )
     }
 }
@@ -64,6 +66,7 @@ private fun WallCard(
     val trimmed = remember(state.document, wall.id) { BimStoreys.trimmedHeight(state.document, wall) }
     val type = wall.typeId?.let(state.document::wallType)?.name
     BimCompactCard(
+        onHide = viewModel::hideSelection,
         id = wall.id.value,
         title = "Muro" + (type?.let { " · $it" } ?: "") + " (mm)",
         fields = listOf(
@@ -112,6 +115,7 @@ private fun OpeningCard(
         )
     )
     BimCompactCard(
+        onHide = viewModel::hideSelection,
         id = opening.id.value, title = "$name (mm)", fields = fields,
         apply = { texts ->
             // Solo se cambia lo que se haya escrito.
@@ -136,6 +140,7 @@ private fun OpeningCard(
 private fun SlabCard(slab: BimSlab, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit) {
     val initial = listOf(formatMillimeters(slab.thicknessMm), formatMillimeters(slab.topOffsetMm))
     BimCompactCard(
+        onHide = viewModel::hideSelection,
         id = slab.id.value, title = slab.name + " (mm)",
         fields = listOf(
             BimCompactField("Espesor", initial[0], "slab-thickness-field", readOnly = slab.typeId != null),
@@ -191,6 +196,7 @@ private fun ElementCard(
     val initial = measures.map { formatMillimeters(it.value) }
     val turnable = element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular
     BimCompactCard(
+        onHide = viewModel::hideSelection,
         id = element.id.value, title = element.name + " (mm)",
         fields = measures.mapIndexed { index, it -> BimCompactField(it.label, initial[index], "element-field-$index") },
         apply = { texts ->

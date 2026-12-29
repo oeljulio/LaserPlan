@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.hiddenIds
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Text
@@ -37,8 +38,11 @@ import kotlinx.coroutines.withContext
 internal data class BimPlanViewState(val view: BimPlanView?, val updating: Boolean, val error: String?)
 
 /** Planta ya montada y con qué se montó. */
-internal class BimPlanEntry(val document: Any, val cutHeightMm: Double, val result: Result<BimPlanView>) {
-    fun matches(state: BimEditorUiState) = document === state.document && cutHeightMm == state.cutHeightMm
+internal class BimPlanEntry(
+    val document: Any, val cutHeightMm: Double, val hidden: Set<String>, val result: Result<BimPlanView>
+) {
+    fun matches(state: BimEditorUiState) =
+        document === state.document && cutHeightMm == state.cutHeightMm && hidden == state.hiddenIds
 }
 
 /** Última planta de cada nivel: volver del 3D o cambiar de nivel no la rehace. */
@@ -48,12 +52,13 @@ internal typealias BimPlanCache = HashMap<Any, BimPlanEntry>
 @Composable
 internal fun rememberPlanView(state: BimEditorUiState, cache: BimPlanCache): BimPlanViewState {
     var built by remember(state.activeLevelId) { mutableStateOf(cache[state.activeLevelId]) }
-    LaunchedEffect(state.document, state.activeLevelId, state.cutHeightMm) {
+    val hidden = state.hiddenIds
+    LaunchedEffect(state.document, state.activeLevelId, state.cutHeightMm, hidden) {
         val known = cache[state.activeLevelId]?.takeIf { it.matches(state) }
         val entry = known ?: BimPlanEntry(
-            state.document, state.cutHeightMm,
+            state.document, state.cutHeightMm, hidden,
             withContext(Dispatchers.Default) {
-                runCatching { BimPlanViewBuilder.of(state.document, state.activeLevelId, state.cutHeightMm) }
+                runCatching { BimPlanViewBuilder.of(state.document, state.activeLevelId, state.cutHeightMm, hidden = hidden) }
             }
         )
         cache[state.activeLevelId] = entry

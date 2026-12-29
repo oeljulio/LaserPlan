@@ -58,15 +58,33 @@ object BimSceneBuilder {
     /** Volumen que un pilar cede al cerramiento que pasa sobre él. */
     private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
-    /** Tramos de una escena que pertenecen a las cubiertas, para poder ocultarlas. */
-    private class RoofParts {
-        val meshes = ArrayList<IntRange>()
-        val edges = ArrayList<IntRange>()
+    /** Aristas que dibujó cada elemento y bandas de muros, para poder ocultar sin recalcular. */
+    private class EdgeOwners {
+        val ranges = ArrayList<Pair<String, IntRange>>()
+        /** Aristas del conjunto de muros: no son de uno solo y se rehacen al ocultar alguno. */
+        val outlines = ArrayList<IntRange>()
+        val bands = ArrayList<Pair<Pair<Double, Double>, List<BimPlanRegion>>>()
+
+        fun take(owner: String, edges: List<BimPoint3>, from: Int) {
+            if (edges.size > from) ranges += owner to (from until edges.size)
+        }
     }
 
-    /** Escena calculada; la variante sin cubiertas se deriva de ella, no se recalcula. */
-    private class Built(val document: BimDocument, val full: BimScene, parts: RoofParts) {
-        val roofless: BimScene by lazy { without(full, parts) }
+    /** Escena calculada; las variantes con elementos ocultos se derivan de ella, no se recalculan. */
+    private class Built(val document: BimDocument, val full: BimScene, private val owners: EdgeOwners) {
+        private var lastHidden: Set<String> = emptySet()
+        var shown: BimScene = full
+            private set
+
+        @Synchronized
+        fun without(hidden: Set<String>): BimScene {
+            if (hidden.isEmpty()) return full
+            if (hidden != lastHidden) {
+                shown = filtered(document, full, owners, hidden)
+                lastHidden = hidden
+            }
+            return shown
+        }
     }
 
     @Volatile private var last: Built? = null
@@ -92,24 +110,24 @@ object BimSceneBuilder {
 
     /**
      * Escena del documento. Se conserva la última: cambiar de planta o de altura
-     * de corte, abrir la vista 3D u ocultar las cubiertas no la vuelve a calcular.
+     * de corte, abrir la vista 3D u ocultar elementos no la vuelve a calcular.
      */
     @Synchronized
-    fun build(document: BimDocument, roofs: Boolean = true): BimScene {
-        ready(document, roofs)?.let { return it }
+    fun build(document: BimDocument, hidden: Set<String> = emptySet()): BimScene {
+        ready(document, hidden)?.let { return it }
         val started = System.nanoTime()
         val clock = Clock()
-        val parts = RoofParts()
-        val built = Built(document, compute(document, parts, clock), parts)
+        val owners = EdgeOwners()
+        val built = Built(document, compute(document, owners, clock), owners)
         lastParts = clock.parts()
         lastMillis = (System.nanoTime() - started) / 1_000_000
         last = built
-        return if (roofs) built.full else built.roofless
+        return built.without(hidden)
     }
 
     /** La escena ya calculada de [document], sin esperar; nulo si hay que calcularla. */
-    fun ready(document: BimDocument, roofs: Boolean = true): BimScene? =
-        last?.takeIf { it.document === document }?.let { if (roofs) it.full else it.roofless }
+    fun ready(document: BimDocument, hidden: Set<String> = emptySet()): BimScene? =
+        last?.takeIf { it.document === document }?.without(hidden)
 
     /** Lo que costó calcular [scene]; nulo si ya no es la última calculada. */
     @Synchronized
@@ -119,15 +137,43 @@ object BimSceneBuilder {
     @Synchronized
     fun partsOf(scene: BimScene): List<Pair<String, Long>> = if (isLast(scene)) lastParts else emptyList()
 
-    private fun isLast(scene: BimScene) = last?.let { it.full === scene || it.roofless === scene } == true
+    private fun isLast(scene: BimScene) = last?.let { it.full === scene || it.shown === scene } == true
 
-    /** [scene] sin los tramos de [parts], con su caja ajustada a lo que queda. */
-    private fun without(scene: BimScene, parts: RoofParts): BimScene {
-        if (parts.meshes.all { it.isEmpty() } && parts.edges.all { it.isEmpty() }) return scene
-        fun <T> List<T>.outside(ranges: List<IntRange>) = filterIndexed { index, _ -> ranges.none { index in it } }
-        val meshes = scene.meshes.outside(parts.meshes)
+    /** [scene] sin los elementos de [hidden], con su caja ajustada a lo que queda. */
+    private fun filtered(document: BimDocument, scene: BimScene, owners: EdgeOwners, hidden: Set<String>): BimScene {
+        val meshes = scene.meshes.filter { it.elementId !in hidden }
+        val wallHidden = document.walls().any { it.id.value in hidden }
+        val skip = BooleanArray(scene.edges.size)
+        owners.ranges.forEach { (owner, range) -> if (owner in hidden) range.forEach { skip[it] = true } }
+        if (wallHidden) owners.outlines.forEach { range -> range.forEach { skip[it] = true } }
+        val edges = ArrayList<BimPoint3>(scene.edges.size)
+        scene.edges.forEachIndexed { index, point -> if (!skip[index]) edges += point }
+        if (wallHidden) {
+            owners.bands.forEach { (band, regions) ->
+                wallOutlineEdges(band, regions.filter { region -> region.contributingWallIds.none { it.value in hidden } }, edges)
+            }
+        }
         val (minimum, maximum) = bounds(meshes)
-        return BimScene(meshes, scene.edges.outside(parts.edges), minimum, maximum, scene.openingVolumes)
+        return BimScene(meshes, edges, minimum, maximum, scene.openingVolumes.filter { it.elementId !in hidden })
+    }
+
+    /** Aristas del conjunto de muros de igual altura, sin líneas en las uniones. */
+    private fun wallOutlineEdges(band: Pair<Double, Double>, regions: List<BimPlanRegion>, edges: MutableList<BimPoint3>) {
+        for (ring in BimPlanUnion.outlines(regions).flatten()) {
+            for (i in ring.indices) {
+                val a = ring[i]
+                val b = ring[(i + 1) % ring.size]
+                listOf(band.first, band.second).forEach { z ->
+                    edges += BimPoint3(a.xMm, a.yMm, z)
+                    edges += BimPoint3(b.xMm, b.yMm, z)
+                }
+                val previous = ring[(i + ring.size - 1) % ring.size]
+                if (isCorner(previous, a, b)) {
+                    edges += BimPoint3(a.xMm, a.yMm, band.first)
+                    edges += BimPoint3(a.xMm, a.yMm, band.second)
+                }
+            }
+        }
     }
 
     /** Caja envolvente en una sola pasada. */
@@ -153,7 +199,7 @@ object BimSceneBuilder {
         return BimPoint3(minX, minY, minZ) to BimPoint3(maxX, maxY, maxZ)
     }
 
-    private fun compute(document: BimDocument, roofParts: RoofParts, clock: Clock): BimScene {
+    private fun compute(document: BimDocument, owners: EdgeOwners, clock: Clock): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
@@ -173,9 +219,11 @@ object BimSceneBuilder {
             // Donde dos vigas se cruzan, el nudo lo pone la primera.
             val crossed = beams.filter { it.base < top - 0.01 && it.top > bottom + 0.01 }.map { it.footprint }
             val triangles = ArrayList<BimPoint3>()
+            val from = edges.size
             for (rings in BimRoomGeometry.minus(footprint, crossed)) {
                 solid(rings, { bottom }, { top }, triangles, edges)
             }
+            owners.take(beam.id.value, edges, from)
             beams += Band(footprint, bottom, top)
             meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
         }
@@ -191,9 +239,12 @@ object BimSceneBuilder {
             clock.mark("contornos")
             for ((index, part) in BimFoundationGeometry.solids(document, level).withIndex()) {
                 val triangles = ArrayList<BimPoint3>()
+                val from = edges.size
                 solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, edges)
                 val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
-                meshes += BimMesh(BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString()), kind, triangles)
+                val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString())
+                owners.take(id, edges, from)
+                meshes += BimMesh(id, kind, triangles)
             }
             clock.mark("cimientos")
             val geometry = BimLevelGeometry.of(document, level.id)
@@ -210,9 +261,11 @@ object BimSceneBuilder {
             val built = profiles.parallelStream().map { profile ->
                 wallPart(document, profile, columns, beams, masonry, layers, upper)
             }.collect(Collectors.toList())
-            for (part in built) {
+            for ((index, part) in built.withIndex()) {
                 meshes += part.meshes
+                val from = edges.size
                 edges += part.edges
+                owners.take(profiles[index].wallId.value, edges, from)
                 volumes += part.volumes
                 wallTops += part.wallTops
                 ringBeams += part.ringBeams
@@ -231,6 +284,7 @@ object BimSceneBuilder {
                     // Una cubierta apoyada por debajo del muro no lo recrece.
                     if (support < top - 1.0) continue
                     val raised = ArrayList<BimPoint3>()
+                    val from = edges.size
                     for (face in faces) {
                         val open = BimRoomGeometry.common(outline, face.ring)
                             .flatMap { BimRoomGeometry.minus(it, covered) }.map { it.first() }
@@ -239,6 +293,7 @@ object BimSceneBuilder {
                             solid(listOf(piece), { top }, { maxOf(top, support + face.heightAt(it)) }, raised, edges)
                         }
                     }
+                    owners.take(wallId, edges, from)
                     if (raised.isNotEmpty()) meshes += BimMesh(wallId, BimMeshKind.WALL, raised)
                 }
             }
@@ -251,15 +306,16 @@ object BimSceneBuilder {
                 val bottom = top - slab.thicknessMm
                 val triangles = ArrayList<BimPoint3>()
                 val range = BimStoreys.resistantRange(document, slab.typeId, slab.thicknessMm)
+                val from = edges.size
                 layered(
                     ring, BimBuildingGeometry.slabCuts(document, level), bottom, top,
                     bottom + range.first, bottom + range.second, allColumns, beams, resistant, triangles, edges
                 )
+                owners.take(slab.id.value, edges, from)
                 meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
             }
             clock.mark("forjados")
             for (element in document.elements().filter { it.levelId == level.id }) {
-                val meshesFrom = meshes.size
                 val edgesFrom = edges.size
                 val triangles = ArrayList<BimPoint3>()
                 val kind = when (element) {
@@ -331,35 +387,21 @@ object BimSceneBuilder {
                     is BimSlabHole, is BimBeam -> continue
                 }
                 meshes += BimMesh(element.id.value, kind, triangles)
-                if (element is BimRoof) {
-                    roofParts.meshes += meshesFrom until meshes.size
-                    roofParts.edges += edgesFrom until edges.size
-                }
+                owners.take(element.id.value, edges, edgesFrom)
                 clock.mark(if (kind == BimMeshKind.STAIR) "escaleras" else "cubierta")
             }
             clock.mark("otros")
-            // Aristas del conjunto de muros de igual altura, sin líneas en las uniones.
             for ((band, regions) in bands) {
-                for (ring in BimPlanUnion.outlines(regions).flatten()) {
-                    for (i in ring.indices) {
-                        val a = ring[i]
-                        val b = ring[(i + 1) % ring.size]
-                        listOf(band.first, band.second).forEach { z ->
-                            edges += BimPoint3(a.xMm, a.yMm, z)
-                            edges += BimPoint3(b.xMm, b.yMm, z)
-                        }
-                        val previous = ring[(i + ring.size - 1) % ring.size]
-                        if (isCorner(previous, a, b)) {
-                            edges += BimPoint3(a.xMm, a.yMm, band.first)
-                            edges += BimPoint3(a.xMm, a.yMm, band.second)
-                        }
-                    }
-                }
+                val from = edges.size
+                wallOutlineEdges(band, regions, edges)
+                owners.bands += band to regions
+                if (edges.size > from) owners.outlines += from until edges.size
             }
             clock.mark("aristas de muros")
         }
         for (span in allColumns) {
             val triangles = ArrayList<BimPoint3>()
+            val from = edges.size
             val cutting = ringBeams + resistant + beams
             val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < span.top } +
                 span.base + span.top).distinct().sorted()
@@ -369,6 +411,7 @@ object BimSceneBuilder {
                     solid(rings, { low }, { high }, triangles, edges)
                 }
             }
+            owners.take(span.column.id.value, edges, from)
             meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
         }
         clock.mark("pilares")

@@ -5191,3 +5191,8 @@ Aprobada por el usuario en la rama `bim/tiempos-planta`, sin unir a `main`.
 - Móvil con #545 (capas correctas): planta real Sótano 1 518 ms, Nivel 0 123, Planta 1 96, Planta 2 43; 3D cálculo 476, apertura 182, carga 138. El total en pantalla sumaba dos veces el corte; corregido en la rama, pendiente de compilar con la próxima tanda.
 - Aprobado el 2026-12-29 (17:43): resaltado de selección con la junta por capas; aviso en planta si las capas fallan (antes, muros macizos sin avisar; en 3D sigue sin aviso); categorías de la barra todas visibles. CI #546 correcta (105330f), firma fija; pendiente de prueba en el móvil.
 - El usuario prueba la #546 en el móvil (18:22-18:25): resaltado y barra correctos; pide unir a `main`. Pendiente menor: «Planos» y «Ayudas» quedan muy juntas. Siguiente propuesta (sin aprobar): ocultar elementos.
+
+### Ocultar elementos (2026-12-29, rama `bim/visibilidad`, aprobado, pendiente de prueba en el móvil)
+
+- «Ocultar» en la ficha (este elemento o todos los de su tipo), «Visibilidad» en ⋮ por categorías, aviso «Mostrar todo». Sustituye a «Ocultar cubiertas», que no llegaba a verse.
+- Solo afecta a la planta y al 3D: no cambia el modelo ni el formato, no se guarda al cerrar la app; recintos, cuadros y PDF no lo usan. El enganche al dibujar sigue usando los nodos de muros ocultos.

@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimVisibility
 import kotlin.math.abs
 import com.personal.laserplan.geometry.bim.BimFreeContour
 import com.personal.laserplan.geometry.bim.BimBeams
@@ -239,7 +240,8 @@ data class BimEditorUiState(
     val building: BimBuildingDefaults = BimBuildingDefaults(),
     val roofTypeId: BimSlabTypeId? = null,
     /** En 3D las cubiertas pueden ocultarse para ver el interior. */
-    val showRoofs: Boolean = true,
+    /** Lo oculto en las vistas; no forma parte del documento. */
+    val visibility: BimVisibility = BimVisibility(),
     /** Tipo para los forjados nuevos; nulo es genérico. */
     val slabTypeId: BimSlabTypeId? = null,
     val editingSlabTypeId: BimSlabTypeId? = null,
@@ -1452,10 +1454,6 @@ class BimEditorViewModel(
         updateElement(roof.copy(typeId = type?.id, thicknessMm = type?.thicknessMm ?: roof.thicknessMm))
     }
 
-    fun toggleRoofs() {
-        state = state.copy(showRoofs = !state.showRoofs)
-    }
-
     /** Muestra la planta siguiente o la anterior. */
     fun addLevelBelow() {
         val (level, command) = BimBuildingCommands.addLevelBelow(state.document)
@@ -1507,7 +1505,7 @@ class BimEditorViewModel(
 
     internal fun wallAt(point: BimPoint2, hitToleranceMm: Double) =
         state.document.walls()
-            .filter { it.levelId == state.activeLevelId }
+            .filter { it.levelId == state.activeLevelId && it.id.value !in state.hiddenIds }
             .mapNotNull { wall ->
                 val start = state.document.node(wall.startNodeId)?.position ?: return@mapNotNull null
                 val end = state.document.node(wall.endNodeId)?.position ?: return@mapNotNull null
