@@ -40,18 +40,14 @@ object BimRoomGeometry {
     private const val REACH_MM = 1.0
 
     /**
-     * Restas ya hechas. Dependen solo de sus dos entradas, así que al cambiar el
-     * modelo solo se calculan las de las piezas afectadas.
+     * Restas, triangulaciones y partes comunes ya hechas. Caben de sobra las de un
+     * cálculo entero: si no, con muros de capas se descartarían antes de reutilizarse.
      */
-    private const val DIFFERENCES = 4096
     private val differences =
-        object : LinkedHashMap<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(
-            256, 0.75f, true
-        ) {
-            override fun removeEldestEntry(
-                eldest: MutableMap.MutableEntry<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>?
-            ) = size > DIFFERENCES
-        }
+        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(32768)
+    private val commons = GeometryMemo<Pair<List<BimPoint2>, List<BimPoint2>>, List<List<BimPoint2>>>(16384)
+    private val triangulations =
+        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<BimPoint2>>>(32768)
 
     fun faces(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator> = emptyList()): List<BimRoomFace> {
         if (regions.isEmpty()) return emptyList()
@@ -159,13 +155,16 @@ object BimRoomGeometry {
                 cut.any { it.yMm >= minY } && cut.any { it.yMm <= maxY }
         }
         if (near.isEmpty()) return listOf(listOf(if (signedArea(ring) < 0.0) ring.reversed() else ring))
-        val key = ring.toList() to near
-        synchronized(differences) { differences[key] }?.let { return it }
-        return subtract(ring, near).also { synchronized(differences) { differences[key] = it } }
+        return differences.get(ring.toList() to near) { subtract(ring, near) }
     }
 
     /** Olvida las restas guardadas; las pruebas comparan con el cálculo desde cero. */
-    internal fun clearCache() = synchronized(differences) { differences.clear() }
+    internal fun clearCache() {
+        differences.clear()
+        triangulations.clear()
+        commons.clear()
+        BimPlanUnion.clearCache()
+    }
 
     private fun subtract(ring: List<BimPoint2>, cuts: List<List<BimPoint2>>): List<List<List<BimPoint2>>> {
         val removed = UnaryUnionOp.union(cuts.map { polygon(it, emptyList()) })
@@ -183,7 +182,10 @@ object BimRoomGeometry {
     }
 
     /** Triángulos antihorarios de un contorno con huecos. */
-    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
+    fun triangles(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> =
+        triangulations.get(ring.toList() to holes.map { it.toList() }) { triangulate(ring, holes) }
+
+    private fun triangulate(ring: List<BimPoint2>, holes: List<List<BimPoint2>>): List<List<BimPoint2>> {
         val result = PolygonTriangulator.triangulate(polygon(ring, holes))
         return (0 until result.numGeometries).map { index ->
             val points = ring((result.getGeometryN(index) as Polygon).exteriorRing.coordinates)
@@ -201,6 +203,16 @@ object BimRoomGeometry {
     }
 
     fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
+        // Contornos cuyas cajas no llegan a tocarse no comparten nada.
+        if (first.maxOf { it.xMm } < second.minOf { it.xMm } - REACH_MM ||
+            second.maxOf { it.xMm } < first.minOf { it.xMm } - REACH_MM ||
+            first.maxOf { it.yMm } < second.minOf { it.yMm } - REACH_MM ||
+            second.maxOf { it.yMm } < first.minOf { it.yMm } - REACH_MM
+        ) return emptyList()
+        return commons.get(first.toList() to second.toList()) { intersect(first, second) }
+    }
+
+    private fun intersect(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
         val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
         return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }
             .filter { !it.isEmpty && it.area >= 1.0 }

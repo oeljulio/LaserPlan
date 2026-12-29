@@ -113,6 +113,9 @@ import java.util.Locale
 import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 
+
+private const val TRIMMED_WALL_WARNING =
+    "El muro llega al forjado o la cubierta. Para una planta más alta, cambia la cota de la planta."
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
 fun BimEditorRoute(
@@ -683,6 +686,19 @@ fun BimEditorScreen(
                             Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
                             TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
                         }
+                        // Se ve sin abrir las propiedades: la medida escrita no es la construida.
+                        val trimmed = remember(state.document, state.selectedWallId) {
+                            state.selectedWallId?.let(state.document::wall)
+                                ?.let { BimStoreys.trimmedHeight(state.document, it) }
+                        }
+                        if (trimmed != null) {
+                            Text(
+                                "Se corta a ${Math.round(trimmed)} mm. " + TRIMMED_WALL_WARNING,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(horizontal = 8.dp)
+                            )
+                        }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Button(
                                 onClick = {
@@ -1178,6 +1194,9 @@ private fun WallPropertiesPanel(
                 }
                 if (built != wall.heightMm) {
                     Text("Altura en obra: " + formatMillimeters(built) + " mm")
+                }
+                if (remember(state.document, wall.id) { BimStoreys.trimmedHeight(state.document, wall) != null }) {
+                    Text(TRIMMED_WALL_WARNING, color = MaterialTheme.colorScheme.error)
                 }
                 BimTopChoice(state.document, wall.levelId, wall.topLink, wall.fixedHeight) { link, fixed ->
                     viewModel.setWallTop(wall.id, link, fixed)

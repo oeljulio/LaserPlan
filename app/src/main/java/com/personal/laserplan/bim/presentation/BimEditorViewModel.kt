@@ -1167,10 +1167,14 @@ class BimEditorViewModel(
                 }
             }
             val result = session.dispatch(BimCommand.Batch(commands), state.document.revision)
+            val trimmed = BimWallRuns.of(result.document, selected).wallIds.mapNotNull(result.document::wall)
+                .firstNotNullOfOrNull { BimStoreys.trimmedHeight(result.document, it) }
             commitDocument(
                 result.document,
                 selectedWallId = selected,
-                message = "Propiedades aplicadas en la revisión " + result.document.revision + "."
+                message = if (trimmed == null) "Propiedades aplicadas en la revisión " + result.document.revision + "."
+                else "El muro se corta a " + Math.round(trimmed) + " mm, bajo el forjado o la cubierta. " +
+                    "Para una planta más alta, cambia la cota de la planta."
             )
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudieron aplicar las propiedades.")

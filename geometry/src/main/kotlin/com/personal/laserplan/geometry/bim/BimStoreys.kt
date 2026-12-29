@@ -116,7 +116,7 @@ object BimStoreys {
         val base = level.elevationMm + wall.baseOffsetMm
         val nominal = base + wall.heightMm
         wall.topLink?.let { return linkedWallTop(document, wall, it, level, upper, nominal) }
-        if (wall.fixedHeight) return nominal
+        if (wall.fixedHeight) return coveredTop(document, wall, level, upper, nominal) ?: nominal
         val a = document.node(wall.startNodeId)?.position ?: return nominal
         val b = document.node(wall.endNodeId)?.position ?: return nominal
         val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
@@ -130,6 +130,34 @@ object BimStoreys {
             }
         }
         return if (top > base + 1.0) top else nominal
+    }
+
+    /**
+     * Cara inferior del forjado o de la cubierta plana que corta a un muro de altura
+     * escrita; nulo si no llega a tocarlos. El modelo conserva la altura escrita.
+     */
+    private fun coveredTop(
+        document: BimDocument, wall: BimWall, level: BimLevel, upper: List<List<BimPoint2>>, nominal: Double
+    ): Double? {
+        val a = document.node(wall.startNodeId)?.position ?: return null
+        val b = document.node(wall.endNodeId)?.position ?: return null
+        val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+        val over = above(document, level, middle, upper)
+        val slab = over?.second
+        val under = if (over != null && slab != null) {
+            over.first.elevationMm + slab.topOffsetMm - slab.thicknessMm
+        } else {
+            flatRoofAt(document, level, middle)?.let { level.elevationMm + it.baseOffsetMm } ?: return null
+        }
+        return under.takeIf { it > level.elevationMm + wall.baseOffsetMm + 1.0 && it < nominal - 1.0 }
+    }
+
+    /** Altura a la que queda cortado un muro de altura escrita; nulo si cabe entero. */
+    fun trimmedHeight(document: BimDocument, wall: BimWall): Double? {
+        if (!wall.fixedHeight || wall.topLink != null) return null
+        val level = document.level(wall.levelId) ?: return null
+        val base = level.elevationMm + wall.baseOffsetMm
+        return coveredTop(document, wall, level, shellsAbove(document, level), base + wall.heightMm)?.let { it - base }
     }
 
     /** Cubierta plana de [level] que cubre [point]. */
