@@ -14,11 +14,12 @@ Funciones previstas:
 - Modelo BIM espacial 3D único como fuente de verdad, con vistas 2D y 3D editables sobre el mismo modelo (el entorno 3D se deriva del modelo geométrico compartido).
 - Hardware láser BLE propio como evolución futura.
 
-## Estado actual (2026-12-27)
+## Estado actual (2026-12-29)
 
 La app abre el editor BIM (muros por tipos, puertas y ventanas, recintos, forjados,
-pilares, cubiertas, escaleras, huecos, plantas, plano a escala y vista 3D con
-Filament). El detalle vigente está en `docs/PROJECT_STATUS.md`. El editor 2D
+pilares, cubiertas, escaleras, huecos, plantas, plano a escala, vista 3D con
+Filament y, en la rama `bim/laminas`, vistas de impresión y láminas guardadas en
+`laminas.json`, aparte del documento del edificio, con su propia versión). El detalle vigente está en `docs/PROJECT_STATUS.md`. El editor 2D
 heredado (`editor/`, `project/` y su geometría) se retiró el 2026-12-27; está en el
 historial de git (hasta `b2e0ce5`). Lo que sigue es histórico y puede mencionarlo.
 

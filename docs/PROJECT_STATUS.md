@@ -1,5 +1,58 @@
 # LaserPlan — Estado del proyecto
 
+## Situación actual (2026-12-29)
+
+- `main` (`5bdf9ab`): modelado, 3D, planta, plano PDF y ocultar elementos; probado en móvil.
+- `bim/laminas`: láminas y vistas de impresión; CI #561 correcta, **sin probar en móvil y sin
+  unir**.
+- Pendiente de láminas: ver «Segunda auditoría» abajo.
+- Después: secciones con niveles y cotas de altura, alzados, cuadro de superficies e índice.
+- Resto: copiar, simetría y desfase; armado, cuadro de vigas y cálculo; instalaciones
+  (aplazadas); tabla de habitabilidad de Canarias; fórmula del módulo de elasticidad.
+- Las secciones posteriores son el historial; lo último de `bim/tiempos-planta` y
+  `bim/visibilidad` está anotado al final del documento.
+
+## Auditoría y correcciones de láminas (2026-12-29, rama `bim/laminas`)
+
+Aprobado por el usuario tras la primera auditoría. CI #561 `52624751720` SUCCESS sobre
+`8bfeafd`, APK Debug con la firma habitual (artefacto `18187379274`).
+
+Corregido:
+
+- ↶ ↷ de la vista abierta deshacen solo lo hecho en ella (vista y sus cotas y notas).
+- El nombre escrito al duplicar una vista se conserva; cada cota de la copia se corresponde
+  con la original por identificador.
+- Una copia del proyecto con `laminas.json` ilegible recupera el edificio; el archivo se
+  conserva sin modificar y la pantalla avisa.
+- Las notas propias de una vista mantienen su tamaño en papel al cambiar su escala.
+- En un recuadro, las cotas y notas propias no se recortan.
+- No se acota lo oculto y la cota de algo oculto se oculta con ello.
+- Las cotas rotas se ven en rojo en la vista y se pueden borrar.
+- Un área se ofrece en cada planta, para elegirla.
+- El PDF avisa antes de guardar de vistas fuera del papel o que no se pueden dibujar.
+
+Añadido: escala gráfica y norte bajo cada vista (el norte, si el cajetín lo tiene) y cuadros
+de carpintería (por planta) y de pilares como vistas. Los cuadros ya no cortan textos.
+`laminas.json` pasa a versión 3 y lee la 1 y la 2; la APK anterior no lee la 3 y no la
+sobrescribe.
+
+### Segunda auditoría (revisión de código; nada probado en móvil)
+
+- Los textos escritos en la planta del modelo (no en una vista) siguen cambiando de tamaño en
+  papel con la escala de la vista: no guardan la escala con la que se escribieron.
+- Cambiar la escala desde la lámina modifica la altura de los textos propios en el modelo; la
+  lámina no tiene deshacer y «Deshacer» del modelo revierte los textos pero no la escala.
+- El aviso del PDF no detecta vistas superpuestas entre sí o con el cajetín.
+- El cajetín corta los textos largos sin avisar (68 caracteres; 75 en «Plano»).
+- En un recuadro, una cota añadida por la izquierda o por arriba desplaza el dibujo en la
+  lámina.
+- El cuadro de pilares queda ligado a la planta más baja: si se borra, hay que añadirlo otra vez.
+- «Plano» (pantalla anterior) sigue recortando las cotas fuera de la zona.
+- La vista abierta calcula proyección y puntos de cota en el hilo de la interfaz (sin medir).
+- Sin prueba de pantalla: acotar, ocultar, duplicar, cuadros, aviso del PDF y doble toque.
+- Falta: botón «Vistas» en planta y 3D; cambiar o fijar el valor de una cota; borrar vistas;
+  cotas en cubiertas; mover muros desde la vista; deshacer en láminas; imprimir directo.
+
 ## Láminas, primera parte (2026-12-29, rama `bim/laminas`, sin unir a main; pendiente de prueba en móvil)
 
 Aprobado por el usuario: vistas de trabajo y láminas como en Revit (etapa 1).
@@ -51,7 +104,8 @@ Pedido y aprobado por el usuario: no recalcular ni recargar lo que no cambia.
 
 La CI no puede crear el motor 3D: recolocar su superficie, la pantalla partida y la
 liberación por memoria no tienen prueba automática. No se han anotado tiempos en el móvil.
-Pendiente: «Ocultar cubiertas» no llega a mostrarse en el 3D (fallo anterior a esta rama).
+«Ocultar cubiertas» no llegaba a mostrarse en el 3D: sustituido después por ocultar por
+elemento, tipo o categoría (`bim/visibilidad`), probado en móvil.
 
 ### Estudio de la optimización restante
 
