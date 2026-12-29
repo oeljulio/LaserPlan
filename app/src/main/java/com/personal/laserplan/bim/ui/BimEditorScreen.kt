@@ -116,7 +116,10 @@ import com.personal.laserplan.geometry.bim.BimFoundationIds
 
 internal const val TRIMMED_WALL_WARNING =
     "El muro llega al forjado o la cubierta. Para una planta más alta, cambia la cota de la planta."
+private const val LAYERS_FAILED = "No se han podido dibujar las capas: los muros se ven macizos."
+
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
+
 @Composable
 fun BimEditorRoute(
     viewModel: BimEditorViewModel,
@@ -246,7 +249,7 @@ fun BimEditorScreen(
                         onClick = { menuOpen = false; split = !split; view3d = false }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (timings3d) "Ocultar tiempos del 3D" else "Ver tiempos del 3D") },
+                        text = { Text(if (timings3d) "Ocultar tiempos" else "Ver tiempos") },
                         onClick = { menuOpen = false; timings3d = !timings3d }
                     )
                     Text(
@@ -365,12 +368,20 @@ fun BimEditorScreen(
             } else {
             val planState = rememberPlanView(state, plans)
             val planView = planState.view
-            (planState.error ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
+            (planState.error
+                ?: LAYERS_FAILED.takeIf { planView?.layersFailed == true }
+                ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
                 Text(
                     note, Modifier.align(Alignment.TopCenter).zIndex(1f).padding(4.dp),
-                    color = if (planState.error != null) MaterialTheme.colorScheme.error
+                    color = if (planState.error != null || planView?.layersFailed == true) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
+                )
+            }
+            if (timings3d) {
+                BimPlanTimings(
+                    planView, state.projectionMillis,
+                    Modifier.align(Alignment.TopStart).padding(top = 28.dp, start = 6.dp).zIndex(1f)
                 )
             }
             Canvas(

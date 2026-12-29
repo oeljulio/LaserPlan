@@ -5169,3 +5169,25 @@ ambos criterios.
 
 - Corregido: texto sin aplicar que pasaba a otro objeto igual; aceptar sin cambios creaba una revisión; la planta se desplazaba al salir el teclado; el forjado se reabría en ficha completa; tocar en 3D con pantalla partida abría la ficha completa; código sin uso (`selectWallAt`, `changeLevel`).
 - Pendiente: primera apertura del 3D (~2,6 s); unión en L (sin aprobar); PDF con geometría propia; gestos de arrastre sin pruebas; `BimEditorScreen.kt` supera las 1.200 líneas; 10 avisos menores del compilador; la ficha de cimentación no muestra campos de medida (van en su cuadro); `AGENTS.md` conserva texto histórico.
+
+## Medida del tiempo de la planta (rama `bim/tiempos-planta`)
+
+- La primera visita a cada planta la proyecta cortando la escena 3D; el modelo 3D no se recalcula.
+- «⋮ → Ver tiempos» muestra en planta el total y las fases del corte, y aparte los recintos y datos.
+- Medido en el móvil (Vivienda Tipo): Nivel 0 1736 ms, de ellos 1022 en fundir muros y capas; apertura 3122 ms, de ellos 2824 en el modelo 3D.
+- La pantalla ya no funde muros ni capas: pinta contornos y rellenos de cada pieza cortada. La fusión queda bajo demanda (pruebas y futura exportación). Confirmado en el móvil: Nivel 0 704 ms, cambio de muro 309 ms y uniones correctas (esquinas en punta corregidas).
+- Apertura: las uniones de muros de cada planta y los volúmenes de cada muro se calculan en paralelo y se recogen en orden; misma geometría. Medido en el móvil, dos arranques: cálculo 2810 → 2175 y 2188 ms; primera planta 3088 → 2462 y 2455 ms; 3D sin cambios visibles.
+
+### Tanda del 2026-12-29 (pendiente de prueba en el móvil)
+
+Aprobada por el usuario en la rama `bim/tiempos-planta`, sin unir a `main`.
+
+- La APK `debug` no es depurable (`isDebuggable = false`); no admite depurador. Falta medir cuánto mejora.
+- «Ver tiempos» separa en «corte» lo que se tarda en cortar y en mirar hacia abajo (sumado de todos los núcleos).
+- Esquinas en L por capas como en obra: la fábrica de un muro pasa, la otra llega a tope y acabados y aislamientos doblan la esquina. Pasa el muro que manda; sin elección, el más grueso y luego el más largo. Antes: inglete en todas las capas. Sin cambio de formato. No se ofrece volver al inglete.
+- CI #541 correcta (628e466), firma fija. No se pudo descargar la APK desde el entorno para inspeccionar el manifiesto. En la prueba de la CI (modelo sintético): cortar 268 ms y mirar hacia abajo 32 ms, sumados de todos los núcleos.
+- Fallo detectado en el móvil con #541: Nivel 0 y Planta 1 perdían las capas. Causa: el corte en escalón dejaba líneas sueltas y JTS fallaba en los encuentros en T; el fallo se ocultaba mostrando los muros macizos. Corregido y con prueba de una planta completa. CI #545 correcta (4fd98c8), firma fija. Las medidas de #541 no valen como referencia.
+- Pendiente: el resaltado del muro seleccionado sigue dibujando su huella a inglete; si el reparto en capas falla, la app sigue sin avisar.
+- Móvil con #545 (capas correctas): planta real Sótano 1 518 ms, Nivel 0 123, Planta 1 96, Planta 2 43; 3D cálculo 476, apertura 182, carga 138. El total en pantalla sumaba dos veces el corte; corregido en la rama, pendiente de compilar con la próxima tanda.
+- Aprobado el 2026-12-29 (17:43): resaltado de selección con la junta por capas; aviso en planta si las capas fallan (antes, muros macizos sin avisar; en 3D sigue sin aviso); categorías de la barra todas visibles. CI #546 correcta (105330f), firma fija; pendiente de prueba en el móvil.
+- El usuario prueba la #546 en el móvil (18:22-18:25): resaltado y barra correctos; pide unir a `main`. Pendiente menor: «Planos» y «Ayudas» quedan muy juntas. Siguiente propuesta (sin aprobar): ocultar elementos.

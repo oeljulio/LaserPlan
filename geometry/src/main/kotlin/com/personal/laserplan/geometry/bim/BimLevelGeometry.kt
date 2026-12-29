@@ -12,6 +12,8 @@ import com.personal.laserplan.geometry.jts.BimRoomGeometry
 internal class BimLevelGeometry(
     val profiles: List<BimWallOutline>,
     val layers: List<BimLayerBand>,
+    /** Verdadero si el reparto en capas falló y los muros salen macizos. */
+    val layersFailed: Boolean,
     private val joined: Lazy<List<BimPlanRegion>>
 ) {
     /** Muros de la planta ya unidos; los comparten la escena 3D y la planta en pantalla. */
@@ -24,12 +26,17 @@ internal class BimLevelGeometry(
 
     companion object {
         private const val CAPACITY = 16
-        private val cache = object : LinkedHashMap<List<Any?>, BimLevelGeometry>(CAPACITY, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any?>, BimLevelGeometry>?) =
+        private val cache = object : LinkedHashMap<List<Any?>, Lazy<BimLevelGeometry>>(CAPACITY, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<List<Any?>, Lazy<BimLevelGeometry>>?) =
                 size > CAPACITY
         }
 
-        @Synchronized
+        /** Olvida lo calculado; las pruebas comparan con el cálculo desde cero. */
+        internal fun clearCache() = synchronized(cache) { cache.clear() }
+
+        /**
+         * Plantas distintas se calculan a la vez; dos peticiones de la misma comparten el cálculo.
+         */
         fun of(document: BimDocument, levelId: BimLevelId): BimLevelGeometry {
             val walls = document.walls().filter { it.levelId == levelId }.sortedBy { it.id.value }
             val types = walls.mapNotNull { wall -> wall.typeId?.let(document::wallType) }.distinct()
@@ -38,7 +45,8 @@ internal class BimLevelGeometry(
                 walls.map { document.node(it.startNodeId) to document.node(it.endNodeId) },
                 types, types.flatMap { type -> type.layers.map { document.material(it.materialId) } }
             )
-            return cache[key] ?: compute(document, levelId).also { cache[key] = it }
+            // El candado solo cubre la tabla: el cálculo se hace fuera de él.
+            return synchronized(cache) { cache.getOrPut(key) { lazy { compute(document, levelId) } } }.value
         }
 
         private fun compute(document: BimDocument, levelId: BimLevelId): BimLevelGeometry {
@@ -49,10 +57,8 @@ internal class BimLevelGeometry(
             }
             val regions = lazy { BimPlanProjector.wallRegions(profiles) }
             // Si el reparto en capas falla, los muros se muestran macizos.
-            val layers = if (!layered) emptyList() else runCatching {
-                BimLayerGeometry.bands(document, regions.value)
-            }.getOrDefault(emptyList())
-            return BimLevelGeometry(outlines, layers, regions)
+            val bands = if (!layered) null else runCatching { BimLayerGeometry.bands(document, regions.value) }
+            return BimLevelGeometry(outlines, bands?.getOrNull().orEmpty(), bands?.isFailure == true, regions)
         }
     }
 }

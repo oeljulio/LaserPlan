@@ -20,4 +20,8 @@ tasks.test {
 }
 
 // Los tiempos de las pruebas de rendimiento deben verse en el registro de GitHub Actions.
-tasks.withType<Test>().configureEach { testLogging.showStandardStreams = true }
+tasks.withType<Test>().configureEach {
+    testLogging.showStandardStreams = true
+    // El fallo completo en el registro: desde fuera no siempre se puede descargar el informe.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+}

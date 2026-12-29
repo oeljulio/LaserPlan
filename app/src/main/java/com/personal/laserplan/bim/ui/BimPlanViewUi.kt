@@ -1,5 +1,12 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
@@ -13,7 +20,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimMeshKind
@@ -57,6 +66,25 @@ internal fun rememberPlanView(state: BimEditorUiState, cache: BimPlanCache): Bim
         last?.takeIf { current }?.result?.exceptionOrNull()?.let {
             "No se pudo dibujar la planta: " + (it.message ?: "error desconocido")
         }
+    )
+}
+
+/** Lo que tardó en montarse la planta visible: corte del modelo por fases y datos de recintos. */
+@Composable
+internal fun BimPlanTimings(view: BimPlanView?, dataMillis: Long?, modifier: Modifier = Modifier) {
+    val parts = view?.millis.orEmpty()
+    val text = listOfNotNull(
+        // Las fases «(suma)» reparten el corte entre núcleos: no se suman otra vez.
+        view?.let { "Planta " + parts.filterNot { part -> part.first.endsWith("(suma)") }.sumOf { part -> part.second } + " ms" },
+        parts.takeIf { it.isNotEmpty() }?.joinToString(" · ") { (phase, millis) -> "$phase $millis" },
+        dataMillis?.let { "Recintos y datos $it ms" }
+    ).joinToString("\n")
+    if (text.isEmpty()) return
+    Text(
+        text,
+        modifier = modifier.widthIn(max = 220.dp).background(MaterialTheme.colorScheme.surface)
+            .padding(6.dp).testTag("bim-plan-timings"),
+        style = MaterialTheme.typography.labelSmall
     )
 }
 
@@ -107,19 +135,64 @@ internal fun DrawScope.drawPlanFoundation(state: BimEditorUiState, view: BimPlan
     }
 }
 
+private val MASONRY_CUT = setOf(BimMeshKind.WALL, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL)
+private val MASONRY_FILL = Color(0xFFB8C6D9)
+private val LAYER_LINE = Color(0xFF475467)
+
+/**
+ * Muros cortados sin fundir sus piezas: primero los contornos y encima los rellenos, que tapan
+ * las rayas de los encuentros. Cada material repite el orden para conservar la raya entre capas.
+ * El segundo trazo, del color del relleno, sella la junta entre piezas contiguas.
+ */
+private fun DrawScope.drawMasonry(state: BimEditorUiState, pieces: List<BimPlanPiece>) {
+    if (pieces.isEmpty()) return
+    val paths = pieces.map { it to modelPath(state, listOf(it)) }
+    // Uniones redondeadas: en los ingletes, un trazo en punta asoma fuera de la esquina.
+    fun line(path: Path, color: Color, width: Float) =
+        drawPath(path, color, style = Stroke(width, join = StrokeJoin.Round))
+    fun fill(path: Path, color: Color) {
+        drawPath(path, color)
+        line(path, color, 1f)
+    }
+    paths.forEach { (_, path) -> line(path, INK, 5f) }
+    paths.forEach { (_, path) -> fill(path, MASONRY_FILL) }
+    paths.filter { it.first.materialId != null }.groupBy { it.first.materialId }.forEach { (id, group) ->
+        val color = id?.let(state.document::material)?.let { materialColor(it.color) } ?: MASONRY_FILL
+        group.forEach { (_, path) -> line(path, LAYER_LINE, 3f) }
+        group.forEach { (_, path) -> fill(path, color) }
+    }
+}
+
+/**
+ * Resalta los muros elegidos. En los muros por capas la junta de la esquina es la de sus capas,
+ * no el inglete del contorno: se toma su reparto y se limita al material realmente cortado.
+ */
+private fun DrawScope.drawWallSelection(
+    state: BimEditorUiState, view: BimPlanView, primary: Color, selectedWalls: Set<String>
+) {
+    if (selectedWalls.isEmpty()) return
+    val walls = view.cut.filter { it.kind == BimMeshKind.WALL || it.kind == BimMeshKind.RING_BEAM }
+    fun filled(pieces: List<BimPlanPiece>) = modelPath(state, pieces).apply { fillType = PathFillType.NonZero }
+    val (layered, plain) = selectedWalls.partition { it in view.wallShapes }
+    val color = primary.copy(alpha = 0.4f)
+    drawPath(filled((walls + view.marks).filter { it.id in plain }.distinct()), color)
+    if (layered.isEmpty()) return
+    val shape = Path().apply { fillType = PathFillType.EvenOdd }
+    layered.flatMap { view.wallShapes.getValue(it) }.forEach { rings ->
+        rings.forEach { shape.ringTo(state, it, size.width.toDouble(), size.height.toDouble()) }
+    }
+    // Cada trozo por separado: una unión de todos podría anular solapes.
+    (walls + view.marks).distinct().forEach { piece ->
+        val part = Path.combine(PathOperation.Intersect, shape, modelPath(state, listOf(piece)))
+        if (!part.isEmpty) drawPath(part, color)
+    }
+}
+
 /** Secciones, huecos y, a rayas, lo que queda por encima. */
 internal fun DrawScope.drawPlanCut(
     state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color, selectedWalls: Set<String>
 ) {
-    // Cada muro es una región con sus huecos: se pintan juntos sin rayas entre ellos.
-    val walls = modelPath(state, view.walls)
-    drawPath(walls, Color(0xFFB8C6D9))
-    view.layers.forEach { piece ->
-        val path = modelPath(state, listOf(piece))
-        piece.materialId?.let(state.document::material)?.let { drawPath(path, materialColor(it.color)) }
-        drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
-    }
-    drawPath(walls, INK, style = Stroke(2f))
+    drawMasonry(state, view.cut.filter { it.kind in MASONRY_CUT })
     view.cut.forEach { piece ->
         val path = modelPath(state, listOf(piece))
         val selected = piece.id == state.selectedElementId?.value || piece.id == state.selectedOpeningId?.value
@@ -136,9 +209,7 @@ internal fun DrawScope.drawPlanCut(
             }
         }
     }
-    (view.cut.filter { it.kind == BimMeshKind.WALL || it.kind == BimMeshKind.RING_BEAM } + view.marks)
-        .filter { it.id in selectedWalls }.distinct()
-        .let { drawPath(modelPath(state, it).apply { fillType = PathFillType.NonZero }, primary.copy(alpha = 0.4f)) }
+    drawWallSelection(state, view, primary, selectedWalls)
     view.marks.filter { it.id == state.selectedOpeningId?.value }.forEach { piece ->
         val path = modelPath(state, listOf(piece))
         drawPath(path, primary.copy(alpha = 0.2f))
