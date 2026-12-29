@@ -23,6 +23,9 @@ interface SpatialRenderer {
 
     fun look(camera: BimOrbitCamera, scene: BimScene)
 
+    /** Llama a [callback] una vez, al dibujar el próximo fotograma. */
+    fun whenDrawn(callback: () -> Unit)
+
     /** Libera los recursos del motor; después no se puede usar. */
     fun destroy()
 }

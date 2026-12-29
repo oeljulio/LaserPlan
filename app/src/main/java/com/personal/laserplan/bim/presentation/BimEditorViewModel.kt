@@ -1594,9 +1594,21 @@ class BimEditorViewModel(
         val job = session.requestDerivation(BimDerivationTarget.planView(state.activeLevelId))
         showProjection()
         if (job == null) return
+        val target = BimDerivationTarget.planView(state.activeLevelId)
         projectionExecutor.execute {
             session.runDerivation(job, BimCancellation { closed })
+            // Los recintos se detectan aquí, fuera del hilo de la interfaz, y la pantalla los reutiliza.
+            warmRooms(target)
             mainHandler.post { if (!closed) showProjection() }
+        }
+    }
+
+    private fun warmRooms(target: BimDerivationTarget) {
+        val usable = session.published.usability(target)
+        val plan = ((usable as? BimDerivationUsability.Usable)?.value as? BimDerivationValue.Plan)?.projection ?: return
+        runCatching {
+            BimRoomGeometry.faces(plan.wallRegions, plan.drafting.filterIsInstance<BimRoomSeparator>())
+            BimRoomGeometry.faces(plan.wallRegions)
         }
     }
 

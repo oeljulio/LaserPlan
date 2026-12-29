@@ -46,11 +46,17 @@ object BimRoomGeometry {
     private val differences =
         GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(32768)
     private val commons = GeometryMemo<Pair<List<BimPoint2>, List<BimPoint2>>, List<List<BimPoint2>>>(16384)
+    /** Recintos ya detectados: la pantalla los pide desde varios sitios. */
+    private val detected = GeometryMemo<Pair<List<BimPlanRegion>, List<BimRoomSeparator>>, List<BimRoomFace>>(8)
     private val triangulations =
         GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<BimPoint2>>>(32768)
 
     fun faces(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator> = emptyList()): List<BimRoomFace> {
         if (regions.isEmpty()) return emptyList()
+        return detected.get(regions.toList() to separators.toList()) { detect(regions, separators) }
+    }
+
+    private fun detect(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator>): List<BimRoomFace> {
         val parameters = BufferParameters().apply { joinStyle = BufferParameters.JOIN_MITRE }
         val walls = BufferOp.bufferOp(
             UnaryUnionOp.union(regions.map { polygon(it.outerRing, it.holes) }), SEAM_MM, parameters
@@ -161,6 +167,7 @@ object BimRoomGeometry {
     /** Olvida las restas guardadas; las pruebas comparan con el cálculo desde cero. */
     internal fun clearCache() {
         differences.clear()
+        detected.clear()
         triangulations.clear()
         commons.clear()
         BimPlanUnion.clearCache()
