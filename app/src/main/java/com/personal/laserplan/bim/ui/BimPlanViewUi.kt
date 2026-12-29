@@ -73,7 +73,8 @@ internal fun rememberPlanView(state: BimEditorUiState, cache: BimPlanCache): Bim
 internal fun BimPlanTimings(view: BimPlanView?, dataMillis: Long?, modifier: Modifier = Modifier) {
     val parts = view?.millis.orEmpty()
     val text = listOfNotNull(
-        view?.let { "Planta " + parts.sumOf { part -> part.second } + " ms" },
+        // Las fases «(suma)» reparten el corte entre núcleos: no se suman otra vez.
+        view?.let { "Planta " + parts.filterNot { part -> part.first.endsWith("(suma)") }.sumOf { part -> part.second } + " ms" },
         parts.takeIf { it.isNotEmpty() }?.joinToString(" · ") { (phase, millis) -> "$phase $millis" },
         dataMillis?.let { "Recintos y datos $it ms" }
     ).joinToString("\n")
