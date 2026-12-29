@@ -5185,3 +5185,4 @@ Aprobada por el usuario en la rama `bim/tiempos-planta`, sin unir a `main`.
 - La APK `debug` no es depurable (`isDebuggable = false`); no admite depurador. Falta medir cuánto mejora.
 - «Ver tiempos» separa en «corte» lo que se tarda en cortar y en mirar hacia abajo (sumado de todos los núcleos).
 - Esquinas en L por capas como en obra: la fábrica de un muro pasa, la otra llega a tope y acabados y aislamientos doblan la esquina. Pasa el muro que manda; sin elección, el más grueso y luego el más largo. Antes: inglete en todas las capas. Sin cambio de formato. No se ofrece volver al inglete.
+- CI #541 correcta (628e466), firma fija. No se pudo descargar la APK desde el entorno para inspeccionar el manifiesto. En la prueba de la CI (modelo sintético): cortar 268 ms y mirar hacia abajo 32 ms, sumados de todos los núcleos.
