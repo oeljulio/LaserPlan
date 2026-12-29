@@ -246,7 +246,7 @@ fun BimEditorScreen(
                         onClick = { menuOpen = false; split = !split; view3d = false }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (timings3d) "Ocultar tiempos del 3D" else "Ver tiempos del 3D") },
+                        text = { Text(if (timings3d) "Ocultar tiempos" else "Ver tiempos") },
                         onClick = { menuOpen = false; timings3d = !timings3d }
                     )
                     Text(
@@ -371,6 +371,12 @@ fun BimEditorScreen(
                     color = if (planState.error != null) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelSmall
+                )
+            }
+            if (timings3d) {
+                BimPlanTimings(
+                    planView, state.projectionMillis,
+                    Modifier.align(Alignment.TopStart).padding(top = 28.dp, start = 6.dp).zIndex(1f)
                 )
             }
             Canvas(

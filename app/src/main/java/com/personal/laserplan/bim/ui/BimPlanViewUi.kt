@@ -1,5 +1,12 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +64,24 @@ internal fun rememberPlanView(state: BimEditorUiState, cache: BimPlanCache): Bim
         last?.takeIf { current }?.result?.exceptionOrNull()?.let {
             "No se pudo dibujar la planta: " + (it.message ?: "error desconocido")
         }
+    )
+}
+
+/** Lo que tardó en montarse la planta visible: corte del modelo por fases y datos de recintos. */
+@Composable
+internal fun BimPlanTimings(view: BimPlanView?, dataMillis: Long?, modifier: Modifier = Modifier) {
+    val parts = view?.millis.orEmpty()
+    val text = listOfNotNull(
+        view?.let { "Planta " + parts.sumOf { part -> part.second } + " ms" },
+        parts.takeIf { it.isNotEmpty() }?.joinToString(" · ") { (phase, millis) -> "$phase $millis" },
+        dataMillis?.let { "Recintos y datos $it ms" }
+    ).joinToString("\n")
+    if (text.isEmpty()) return
+    Text(
+        text,
+        modifier = modifier.widthIn(max = 220.dp).background(MaterialTheme.colorScheme.surface)
+            .padding(6.dp).testTag("bim-plan-timings"),
+        style = MaterialTheme.typography.labelSmall
     )
 }
 

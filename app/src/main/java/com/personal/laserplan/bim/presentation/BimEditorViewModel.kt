@@ -203,6 +203,8 @@ data class BimEditorUiState(
     val activeLevelId: BimLevelId,
     val projection: BimPlanProjection? = null,
     val projectionError: String? = null,
+    /** Lo que tardó el último cálculo de recintos y datos de la planta. */
+    val projectionMillis: Long? = null,
     val projectionRevision: Long? = null,
     val activeTool: BimEditorTool = BimEditorTool.SELECT,
     /** Nombre que recibirá el próximo recinto. */
@@ -1595,11 +1597,18 @@ class BimEditorViewModel(
         showProjection()
         if (job == null) return
         val target = BimDerivationTarget.planView(state.activeLevelId)
+        val asked = System.nanoTime()
         projectionExecutor.execute {
             session.runDerivation(job, BimCancellation { closed })
             // Los recintos se detectan aquí, fuera del hilo de la interfaz, y la pantalla los reutiliza.
             warmRooms(target)
-            mainHandler.post { if (!closed) showProjection() }
+            val millis = (System.nanoTime() - asked) / 1_000_000L
+            mainHandler.post {
+                if (!closed) {
+                    showProjection()
+                    state = state.copy(projectionMillis = millis)
+                }
+            }
         }
     }
 

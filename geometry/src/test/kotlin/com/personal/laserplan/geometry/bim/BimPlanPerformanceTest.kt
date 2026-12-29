@@ -36,6 +36,7 @@ class BimPlanPerformanceTest {
         val cold = measureTimeMillis { scene = BimSceneBuilder.build(document) }
         lateinit var view: BimPlanView
         val plan = measureTimeMillis { view = BimPlanViewBuilder.of(document, level, 1_200.0, scene) }
+        println("PLANTA fases=${view.millis}")
         val cut = measureTimeMillis { BimPlanViewBuilder.of(document, level, 500.0) }
         val moved = BimCommandProcessor.execute(
             document, BimCommand.PutLevel(document.level(level)!!.copy(name = "Baja"))

@@ -5169,3 +5169,9 @@ ambos criterios.
 
 - Corregido: texto sin aplicar que pasaba a otro objeto igual; aceptar sin cambios creaba una revisión; la planta se desplazaba al salir el teclado; el forjado se reabría en ficha completa; tocar en 3D con pantalla partida abría la ficha completa; código sin uso (`selectWallAt`, `changeLevel`).
 - Pendiente: primera apertura del 3D (~2,6 s); unión en L (sin aprobar); PDF con geometría propia; gestos de arrastre sin pruebas; `BimEditorScreen.kt` supera las 1.200 líneas; 10 avisos menores del compilador; la ficha de cimentación no muestra campos de medida (van en su cuadro); `AGENTS.md` conserva texto histórico.
+
+## Medida del tiempo de la planta (rama `bim/tiempos-planta`)
+
+- La primera visita a cada planta la proyecta cortando la escena 3D; el modelo 3D no se recalcula.
+- «⋮ → Ver tiempos» muestra en planta el total y las fases del corte, y aparte los recintos y datos.
+- Solo mide; no cambia el cálculo. Pendiente de medir en el móvil antes de optimizar.
