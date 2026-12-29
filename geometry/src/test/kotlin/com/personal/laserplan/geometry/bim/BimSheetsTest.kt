@@ -54,7 +54,7 @@ class BimSheetsTest {
         assertEquals(set, BimSheetCodec.decode(BimSheetCodec.encode(set)))
         assertThrows(BimNativeFormatException::class.java) { BimSheetCodec.decode("{}") }
         assertThrows(BimNativeFormatException::class.java) {
-            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":3", "\"version\":4"))
+            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":4", "\"version\":5"))
         }
     }
 
@@ -250,7 +250,7 @@ class BimSheetsTest {
             it.id to BimSheetComposer.content(document, it, projected(document), 1200.0)
         }
         val long = "Reforma y ampliación de vivienda unifamiliar aislada con garaje y piscina en la parcela"
-        val block = BimTitleBlock(project = long)
+        val block = BimTitleBlock(project = long, location = "Calle del Mar 1")
         val problems = BimSheetComposer.problems(set, contents, block)
         assertTrue("Lámina 1: «Otra» se superpone con «Planta baja»." in problems)
         val sheet = set.sheet("a")!!
