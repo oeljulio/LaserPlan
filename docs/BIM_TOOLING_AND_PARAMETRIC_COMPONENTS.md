@@ -226,7 +226,7 @@ La investigación respalda la separación definición/tipo/instancia, parámetro
 - **Fase de componentes paramétricos:** requiere diseño propio de definiciones, tipos, instancias, parámetros, reglas declarativas, conectores, versionado, migraciones y biblioteca local. Debe apoyarse en APIs estables del núcleo, no anticiparse mediante scripts o topología paralela.
 - **Representación/documentación:** motor separado que consume vistas y modelo; no es dueño de la geometría ni de las reglas constructivas.
 
-El orden y los entregables concretos deben acordarse en un roadmap actualizado sin confundir alcance arquitectónico D11 con implementación inmediata. Véase la auditoría transversal docs/BIM_PARAMETRIC_AUDIT.md: BIM-0/1/2/2.1 se conservan; el modelo y la persistencia nativa requieren ampliación planificada antes de depender del sistema paramétrico completo.
+El orden y los entregables concretos deben acordarse en un roadmap actualizado sin confundir alcance arquitectónico D11 con implementación inmediata. Véase la auditoría transversal docs/history/BIM_PARAMETRIC_AUDIT.md: BIM-0/1/2/2.1 se conservan; el modelo y la persistencia nativa requieren ampliación planificada antes de depender del sistema paramétrico completo.
 
 ## 7. Decisiones y pendientes explícitos
 
@@ -270,11 +270,11 @@ Este catálogo no inicia la implementación de herramientas pendientes ni de com
 
 El catálogo distingue expresamente dos niveles: (a) todo elemento semántico BIM nativo debe tener identidad, parámetros tipados, relaciones e invariantes propios de su categoría; (b) D7 permite crear componentes reutilizables personalizados sin programar. No todo muro, hueco o espacio debe convertirse en una familia D7, y una definición D7 no puede reemplazar ni duplicar las categorías nativas.
 
-El contrato técnico común se documenta en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`. La persistencia de definiciones, tipos, instancias y relaciones se diseña en `BIM_NATIVE_FORMAT_EVOLUTION.md`. Las capacidades D7 autorizadas en v1 permanecen limitadas por la decisión D7 (HOST_ATTACH/HOST_OPENING y composición declarativa acíclica); los límites numéricos aún no aprobados no se convierten en requisitos. Nada de este addendum autoriza scripts, mutación topológica directa ni implementación D7 dentro de BIM-3.
+El contrato técnico común se documenta en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`. La persistencia de definiciones, tipos, instancias y relaciones se diseña en `history/BIM_NATIVE_FORMAT_EVOLUTION.md`. Las capacidades D7 autorizadas en v1 permanecen limitadas por la decisión D7 (HOST_ATTACH/HOST_OPENING y composición declarativa acíclica); los límites numéricos aún no aprobados no se convierten en requisitos. Nada de este addendum autoriza scripts, mutación topológica directa ni implementación D7 dentro de BIM-3.
 
 ## Addendum — frontera normativa entre objetos nativos y D7
 
-La matriz de parámetros nativos está en `BIM_NATIVE_PARAMETER_MATRIX.md`; la integración D7 se detalla en `BIM_D7_NATIVE_INTEGRATION.md`. Los campos tipados de nativos siguen siendo fuente única; D7 conserva definiciones versionadas, composición DAG y solo las capacidades v1 aprobadas. BIM-3 no absorbe BIM-6.
+La matriz de parámetros nativos está en `history/BIM_NATIVE_PARAMETER_MATRIX.md`; la integración D7 se detalla en `BIM_D7_NATIVE_INTEGRATION.md`. Los campos tipados de nativos siguen siendo fuente única; D7 conserva definiciones versionadas, composición DAG y solo las capacidades v1 aprobadas. BIM-3 no absorbe BIM-6.
 
 ## Addendum — conexión topológica explícita al dibujar muros
 

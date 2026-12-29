@@ -1,5 +1,7 @@
 # BIM-0 — Contratos geométricos y matriz de aceptación
 
+> **Vigencia (2026-12-29).** BIM-0 se cerró el 2026-12-23 (`BIM_0_CLOSEOUT.md`). La frase de abajo que dice que no está cerrada es anterior.
+
 **Estado:** especificación técnica de trabajo. BIM-0 no está cerrada y no se
 declaran contratos implementados. D1–D11 están aprobadas en su alcance
 arquitectónico. Este documento define G0.1–G0.6 antes de BIM-1/BIM-3.
@@ -838,7 +840,7 @@ licencia y mediciones de Filament en Android.
 ## 9. Estado y límites
 
 El diseño técnico integrado de estos contratos se desarrolla en
-`docs/BIM_0_TECHNICAL_DESIGN.md`. Ese documento concreta propuestas de
+`docs/history/BIM_0_TECHNICAL_DESIGN.md`. Ese documento concreta propuestas de
 arquitectura y flujo, pero no eleva a aprobados los detalles pendientes de
 G0.1–G0.5 ni autoriza implementación.
 

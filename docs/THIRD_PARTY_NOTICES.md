@@ -19,7 +19,7 @@
   de terceros contenido en el `LICENSES.md` de JTS (código de GeoTools bajo
   OSGeo BSD).
 - El jar contiene 732 clases (class version 52 / Java 8). Incluye paquetes
-  `org.locationtech.jts.awt.*` y parsers XML no usados por el motor RAW_UNION;
+  `org.locationtech.jts.awt.*` y parsers XML no usados por la app;
   R8/minificación release los descarta/valida mediante las reglas acotadas de
   `app/proguard-rules.pro`.
 - **Obligación legal aún no concluida:** la selección EDL-1.0 y la inclusión

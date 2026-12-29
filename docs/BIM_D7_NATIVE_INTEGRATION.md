@@ -93,4 +93,4 @@ D7 está aprobada arquitectónicamente en su alcance, pero no implementada. Este
 
 ## Puerta de aceptación
 
-Los criterios de cierre de la frontera D7 antes de BIM-6 están incluidos en `BIM_PARAMETRIC_ROADMAP.md` (P3). No se implementa D7 dentro de BIM-3.
+Los criterios de cierre de la frontera D7 antes de BIM-6 están incluidos en `history/BIM_PARAMETRIC_ROADMAP.md` (P3). No se implementa D7 dentro de BIM-3.

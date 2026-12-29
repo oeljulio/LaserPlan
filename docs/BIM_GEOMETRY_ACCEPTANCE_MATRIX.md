@@ -177,7 +177,7 @@ La aceptación de G0.4 debe cubrir cada fila de `BIM_COMMAND_DERIVATION_MATRIX.m
 | T-011 | Fallback visible en viewport | No se selecciona como geometría válida ni se usa para snap/medición; referencia diagnóstica separada. |
 | T-012 | Falla de perfil individual sin fallback seguro | INVALID, sin sólido consumible y sin publicación parcial como VALID. |
 
-Estos casos prueban la política propuesta en `BIM_3_PARAMETRIC_DESIGN.md`; requieren ratificación técnica antes de fijar severidades/códigos definitivos.
+Estos casos prueban la política propuesta en `history/BIM_3_PARAMETRIC_DESIGN.md`; requieren ratificación técnica antes de fijar severidades/códigos definitivos.
 
 
 ## Addendum — separar estado de cálculo y calidad G0.4
@@ -209,7 +209,7 @@ Los casos de transacción deben comprobar dos ejes distintos: ciclo de vida (NOT
 | SRC-008 | Celdas adyacentes con distintos conjuntos wallId | Se conserva separación semántica/procedencia; frontera no se publica como cara exterior física. |
 | SRC-009 | Hueco anfitrión solapado por otro muro | Solo se resta el anfitrión; la otra contribución permanece y se informa oclusión. |
 
-Estos casos materializan la propuesta de topología, bandas y procedencia de BIM_3_PARAMETRIC_DESIGN.md. No se consideran ejecutados ni aprobados hasta existir fixtures y oráculos.
+Estos casos materializan la propuesta de topología, bandas y procedencia de history/BIM_3_PARAMETRIC_DESIGN.md. No se consideran ejecutados ni aprobados hasta existir fixtures y oráculos.
 
 ## Addendum — BVH y picking sobre superficies analíticas
 

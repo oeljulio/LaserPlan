@@ -1,5 +1,7 @@
 # BIM-3 — Diseño técnico propuesto del kernel constructivo paramétrico
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** propuesta de diseño previa a implementación. BIM-3 continúa NO INICIADA. Este documento adapta su diseño al contrato transversal paramétrico y desarrolla el alcance arquitectónico D11; no aprueba código, dependencias, módulos, cambios de Gradle ni amplía BIM-3 a todas las categorías D11.
 
 ## 1. Objetivo y límites

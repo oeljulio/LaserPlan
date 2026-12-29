@@ -1,5 +1,7 @@
 # LaserPlan — Estrategia de APK Debug, firma futura y primera Release
 
+> **Vigencia (2026-12-29).** Sigue sin haber Release. El «estado actual» de 2026-12-20 es histórico; ver `PROJECT_STATUS.md`.
+
 > **Estado actual (2026-12-20):** `main` =
 > `837e2470487fb304c014456cd284545fa37cedf6`, sincronizada con `origin/main`.
 > La estrategia de APK Debug y preparación condicional de Release está

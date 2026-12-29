@@ -1,5 +1,7 @@
 # LaserPlan — Auditoría y arquitectura BIM v1 (revisión v1.14, D1–D11 aprobadas; vistas geométricas y representación separadas)
 
+> **Vigencia (2026-12-29).** Mandan las decisiones D1–D11 y los contratos. Las frases sobre el estado (ramas, CI, «no iniciado», «no existen sólidos 3D») son de su fecha; el estado actual está en `PROJECT_STATUS.md`.
+
 ## Addendum vinculante — vistas geométricas y representación técnica (2026-12-23)
 
 Esta aclaración acordada por el usuario precisa D1/D10 y prevalece sobre cualquier texto histórico que trate la vista de planta actual como el único tipo de vista 2D o mezcle proyección geométrica con documentación técnica. No modifica D11, no inicia BIM-3 y no autoriza código.
@@ -681,8 +683,8 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
    v1 «no consta validación física» y la consideración de F6.5.1.2 como
    pendiente.
 2. **Documentos de continuidad alineados:** `AGENTS.md`,
-   `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
-   `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` dejan de describir F6.5.1.2 como local
+   `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md` y
+   `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` dejan de describir F6.5.1.2 como local
    o pendiente y registran publicación, CI/APK y validación física. La tarea
    **D12** de v1 queda resuelta en su parte documental; la deuda de KDoc en
    código (`PlanDocumentDto` «esquema 4» y `PlanCodec.encode` «esquema v3»)
@@ -794,8 +796,8 @@ v1 tras la publicación de F6.5.1.2 y su validación física:
 
 Inspección realizada (solo lectura):
 
-- `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`,
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
+- `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md`,
+  `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
   `docs/THIRD_PARTY_NOTICES.md`.
 - Código de `app` y `geometry`: modelo, validación, operaciones, persistencia,
   JTS, presentación, UI, proyecto y pruebas. Para v1.2 se contrastan
@@ -863,12 +865,12 @@ workflows.
 La auditoría confirma que esta propuesta **encaja** con las decisiones
 vigentes y no reabre fases cerradas:
 
-- `AGENTS.md` y `docs/PLAN_EDITOR_2D.md` establecen que el futuro 3D se deriva
+- `AGENTS.md` y `docs/history/PLAN_EDITOR_2D.md` establecen que el futuro 3D se deriva
   del mismo modelo geométrico, que el modelo de proyecto es único, que las
   unidades internas son mm, que la edición es transaccional y que JTS queda
   encapsulado. Este documento desarrolla esa línea para un programa BIM
   posterior, sin implementar 3D dentro de F6.
-- `AGENTS.md` sección F6 y `PLAN_EDITOR_2D.md` §F6 fijan expresamente que el 3D
+- `AGENTS.md` sección F6 y `history/PLAN_EDITOR_2D.md` §F6 fijan expresamente que el 3D
   no se implementa en F6 y que los elementos constructivos deben guardar datos
   suficientes para el futuro 3D. Con **D2 aprobada**, se detienen nuevas
   funcionalidades del modelo heredado; F6.6–F6.9 se absorben en BIM-5 y
@@ -890,8 +892,8 @@ vigentes y no reabre fases cerradas:
 - En v1 las discrepancias documentales detectadas en §2.1 se registraron sin
   corregirlas porque aquella tarea prohibía modificar documentos existentes.
   En v1.1 se alinean los documentos de continuidad (`AGENTS.md`,
-  `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el estado real de F6.5.1.2 y de
+  `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md` y
+  `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`) con el estado real de F6.5.1.2 y de
   `main`. En v1.2 se mantiene esa alineación con `main` en `7d8efdf`. En v1.3
   se alinea la base con `c64a9a6` y se añade la auditoría D1–D11; en v1.4 se
   alinea con `96e81f4` y se corrigen D4/D5/D7/BIM-7; en v1.5 se alinea con
@@ -2909,7 +2911,7 @@ implementación, código, dependencias ni cambios de Gradle. En particular:
 | **D9** (**aprobada**) | Módulos Gradle | **Aprobada:** mantener inicialmente `:geometry` + `:app` con paquetes por subsistema; justificar y aprobar cualquier módulo/dependencia nueva | Crear módulos nuevos ahora: coste CI sin necesidad medida; solo justificar con NDK/JNI o aislamiento comprobado |
 | **D10** (**aprobada**) | Refactor de sesión/UI y concurrencia | **Aprobada (alternativa 1):** sesión única y vistas desacopladas preparadas para edición 2D/3D y crecimiento BIM; modelo central único; ambas vistas editables; edición bidireccional; comandos comunes; estados desacoplados sin duplicar modelo; coherencia transaccional (`ChangeSet`, Undo/Redo, previsualizaciones, derivaciones por revisión y descarte de obsoletos); migración gradual BIM-2 (2D) y BIM-4 (3D) sin reescritura completa. **Detalles técnicos pendientes:** APIs/clases, `ChangeSet`/historial, cola/concurrencia, caché/derivación, estados de vista, migración incremental y pruebas | Ampliar los monolitos actuales o reescribir todo el editor: no elegidos (deuda/riesgo o pérdida de paridad); decisión arquitectónica sin implementación ni autorización de código/Gradle |
 | **D11** (aprobada en su alcance arquitectónico el 22/12/2026; contratos y detalles técnicos pendientes) | Alcance geométrico 3D v1 | **Aprobada (alternativa 1):** geometría constructiva propia en Kotlin/JVM y JTS encapsulado para 2D, `Double`, mm y tolerancias centralizadas; muros verticales, huecos con verticalidad relativa a `zBase`, espacios, losas, pilares, cubiertas y escaleras paramétricas con límites precisos; componentes declarativos conforme a D7; gradual BIM-3/BIM-5/BIM-6; encuentros 3D con bandas Z y perfiles 2D activos (L/T/cruzados/oblicuos, distintas bases/alturas, `baseOffsetMm`, terminaciones y huecos próximos; validación BIM-0); sólidos cerrados/válidos con volumen finito positivo, identidad por IDs BIM, fallback no válido para mediciones/cálculos; sin `SolidKernel` abstracto, OCCT/Manifold/nativas, B-rep general, booleanas 3D generales, malla libre ni IFC (interoperabilidad IFC fuera de D11) | Formas libres/B-rep: requiere kernel pesado (Manifold/OCCT) y más tiempo; posponer fuera de v1/D11 |
-| **D12** (**no es decisión arquitectónica; resuelta documentalmente en v1.1, no se reabre**) | Cierre documental de F6.5.1.2 y correcciones de estado | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`. La deuda KDoc heredada (`PlanDocumentDto` «esquema 4»/`PlanCodec.encode` «esquema v3») se identifica como tarea técnica independiente no bloqueante para BIM, fuera de D12 y no ejecutada en esta tarea documental | No reabrir D12 como decisión arquitectónica; la deuda KDoc heredada no bloquea BIM ni autoriza código por sí sola |
+| **D12** (**no es decisión arquitectónica; resuelta documentalmente en v1.1, no se reabre**) | Cierre documental de F6.5.1.2 y correcciones de estado | Registrados CI/APK y validación física confirmada; actualizados `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md` y `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`. La deuda KDoc heredada (`PlanDocumentDto` «esquema 4»/`PlanCodec.encode` «esquema v3») se identifica como tarea técnica independiente no bloqueante para BIM, fuera de D12 y no ejecutada en esta tarea documental | No reabrir D12 como decisión arquitectónica; la deuda KDoc heredada no bloquea BIM ni autoriza código por sí sola |
 
 > **Estado de decisiones (v1.11):** D1–D11 están **aprobadas** en su alcance
 > arquitectónico en el alcance de §8.0 (D11 aprobada expresamente por el usuario
@@ -4042,7 +4044,7 @@ El protocolo de fixtures, cobertura de fronteras y campañas G0.1/G0.5 se
 especifica en §2.4 y §6 del contrato BIM-0; su documentación no afirma que el
 corpus se haya construido ni ejecutado.
 
-**Diseño técnico integrado:** `docs/BIM_0_TECHNICAL_DESIGN.md` concreta el
+**Diseño técnico integrado:** `docs/history/BIM_0_TECHNICAL_DESIGN.md` concreta el
 modelo de derivación, el pipeline conceptual de bandas Z, la separación de
 regiones/procedencia, el ciclo transaccional, el plan experimental y las
 fronteras G0.6. Es una propuesta para revisión, no una aprobación de APIs,
@@ -4275,7 +4277,7 @@ implementación, código, dependencias ni cambios de Gradle.**
   futura requiere actualizar `THIRD_PARTY_NOTICES`, assets/licenses, R8/Release
   y CI.
 - **Documentación:** `AGENTS.md`, `docs/PROJECT_STATUS.md` y
-  `docs/PLAN_EDITOR_2D.md` se mantienen sincronizados con esta revisión v1.11
+  `docs/history/PLAN_EDITOR_2D.md` se mantienen sincronizados con esta revisión v1.11
   (D1–D11 aprobadas en su alcance arquitectónico; D10: sesión única y vistas
   desacopladas, ambas vistas editables, edición bidireccional, comandos
   comunes, estados desacoplados, coherencia transaccional y migración gradual
@@ -4284,7 +4286,7 @@ implementación, código, dependencias ni cambios de Gradle.**
   BIM; D12 resuelta documentalmente y no reabierta; base `f22b283` publicada
   (KDoc/D12) y esta corrección documental del estado de D11 en commit posterior
   con `[skip ci]`), sin reescribir los
-  contratos F6; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (mantiene
+  contratos F6; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (mantiene
   su referencia de estado v1.5 sin cambio de contrato gráfico).
 
 ---
@@ -4391,8 +4393,8 @@ implementación, código, dependencias ni cambios de Gradle.**
 - `AGENTS.md`, `settings.gradle.kts`, `build.gradle.kts`,
   `app/build.gradle.kts`, `geometry/build.gradle.kts`,
   `gradle/libs.versions.toml`, `.gitignore`, `.github/workflows/android-ci.yml`.
-- `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md`,
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
+- `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md`,
+  `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`, `docs/RELEASE_STRATEGY.md`,
   `docs/THIRD_PARTY_NOTICES.md`.
 - `geometry/src/main/kotlin/com/personal/laserplan/geometry/`:
   `GeometryModel.kt`, `GeometryElement.kt`, `VertexElement.kt`,
@@ -4541,11 +4543,11 @@ debe fijar versión exacta, licencia/avisos, tamaño y R8/CI.
   D8/D9/D10, arquitectura BIM v1.11, separación de detalles técnicos
   propuestos, pendientes reales, sin implementación ni cambios de
   Gradle/código.
-- `docs/PLAN_EDITOR_2D.md`: base `508bc3c`, D10 aprobada en alcance y
+- `docs/history/PLAN_EDITOR_2D.md`: base `508bc3c`, D10 aprobada en alcance y
   referencia BIM v1.11 publicada.
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
+workflows ni assets; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 
 ### 10.4.1 Precisión documental D11 en v1.11 (2026-12-22, registro histórico previo a la aprobación; solo documentación)
@@ -4569,7 +4571,7 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
   generales, malla libre e interoperabilidad IFC (fuera de D11).
 - `AGENTS.md`: resumen y referencias de la propuesta D11 precisada pendiente.
 - `docs/PROJECT_STATUS.md`: estado D11 pendiente y sección de precisión D11.
-- `docs/PLAN_EDITOR_2D.md`: referencia a la arquitectura BIM v1.11 con precisión
+- `docs/history/PLAN_EDITOR_2D.md`: referencia a la arquitectura BIM v1.11 con precisión
   D11 pendiente.
 
 ### 10.4.2 Norma de ingeniería KDoc y estado D12 en v1.11 (2026-12-22, registro histórico de actualización documental)
@@ -4638,11 +4640,11 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 - `docs/PROJECT_STATUS.md`: base `main` `4ce3aae`, estado F6/D2/D3/D4/D5/D6,
   arquitectura BIM v1.10, separación de detalles técnicos propuestos,
   pendientes reales, sin implementación ni cambios de Gradle/código.
-- `docs/PLAN_EDITOR_2D.md`: base `4ce3aae`, D6 aprobada en alcance y referencia
+- `docs/history/PLAN_EDITOR_2D.md`: base `4ce3aae`, D6 aprobada en alcance y referencia
   BIM v1.10 publicada.
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
+workflows ni assets; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 
 ### 10.6 Archivos modificados en la revisión v1.9 (solo documentación)
@@ -4663,11 +4665,11 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 - `docs/PROJECT_STATUS.md`: base `main` `338e92e`, estado F6/D2/D3/D4/D5,
   arquitectura BIM v1.9, separación de detalles técnicos propuestos,
   pendientes reales, sin implementación ni cambios de Gradle/código.
-- `docs/PLAN_EDITOR_2D.md`: base `338e92e`, D5 aprobada en alcance y referencia
+- `docs/history/PLAN_EDITOR_2D.md`: base `338e92e`, D5 aprobada en alcance y referencia
   BIM v1.9 publicada.
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
+workflows ni assets; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 
 ### 10.7 Archivos modificados en la revisión v1.8 (solo documentación)
@@ -4692,11 +4694,11 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 - `docs/PROJECT_STATUS.md`: base `main` `2297856`, estado F6/D2/D3/D4,
   arquitectura BIM v1.8, separación de detalles de implementación propuestos,
   pendientes reales, sin implementación ni cambios de Gradle/código.
-- `docs/PLAN_EDITOR_2D.md`: base `2297856`, D4 aprobada en alcance y referencia
+- `docs/history/PLAN_EDITOR_2D.md`: base `2297856`, D4 aprobada en alcance y referencia
   BIM v1.8 publicada.
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
+workflows ni assets; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 
 ### 10.8 Archivos modificados en la revisión v1.7 y su corrección documental (histórico, solo documentación)
@@ -4718,11 +4720,11 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 - `docs/PROJECT_STATUS.md`: base `main` `1354674`, estado F6/D2/D3, arquitectura
   BIM v1.7 publicada, separación de propuestas técnicas, pendientes reales, sin
   implementación ni cambios de Gradle/código.
-- `docs/PLAN_EDITOR_2D.md`: base `1354674`, D3 aprobada en alcance y referencia
+- `docs/history/PLAN_EDITOR_2D.md`: base `1354674`, D3 aprobada en alcance y referencia
   BIM v1.7 publicada.
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
+workflows ni assets; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica (sin
 cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 
 ### 10.9 Archivos modificados en la revisión v1.6 (histórico, solo documentación)
@@ -4739,11 +4741,11 @@ cambio de contrato gráfico). No se corrige el KDoc de código citado en §2.1.
 - `docs/PROJECT_STATUS.md`: base `main` `b341dcf`, estado F6/D2, arquitectura
   BIM v1.6, pendientes reales y principio paramétrico, sin implementación ni
   cambios de Gradle/código.
-- `docs/PLAN_EDITOR_2D.md`: base `b341dcf`, D2 aprobada y consecuencias sobre
+- `docs/history/PLAN_EDITOR_2D.md`: base `b341dcf`, D2 aprobada y consecuencias sobre
   F6.5/F6.6–F6.12, arquitectura BIM v1.6 y nota de absorción en dependencias.
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
-workflows ni assets; `docs/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica en
+workflows ni assets; `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md` no se modifica en
 v1.6 (su v1.5 mantiene la referencia BIM v1.5 sin cambio de contrato gráfico).
 No se corrige el KDoc de código citado en §2.1.
 
@@ -4760,9 +4762,9 @@ No se corrige el KDoc de código citado en §2.1.
   vigente base `9a54034`, sin implementación ni Gradle.
 - `docs/PROJECT_STATUS.md`: base `main`, estado de arquitectura BIM v1.5,
   decisiones aprobadas y pendientes, sin congelar el legado y evidencia.
-- `docs/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.5 y base
+- `docs/history/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.5 y base
   `main` (sin cambio de contrato F6 ni del roadmap).
-- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
+- `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.5 y base `main` (sin cambio de contrato gráfico).
 
 No se modifican código, pruebas, Gradle, dependencias, `strings.xml`, manifest,
@@ -4775,8 +4777,8 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - `AGENTS.md`: modelo BIM espacial 3D como única fuente de verdad y vistas
   2D/3D editables; base `96e81f4`, referencia BIM v1.4.
 - `docs/PROJECT_STATUS.md`: base `main`, propuesta BIM v1.4 y pendientes.
-- `docs/PLAN_EDITOR_2D.md`: referencia de revisión BIM v1.4 y base `main`.
-- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de revisión BIM v1.4 y base
+- `docs/history/PLAN_EDITOR_2D.md`: referencia de revisión BIM v1.4 y base `main`.
+- `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de revisión BIM v1.4 y base
   `main` (sin cambio de contrato gráfico).
 
 ### 10.12 Archivos modificados en la revisión v1.3 (histórico, solo documentación)
@@ -4786,9 +4788,9 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   resumen de la auditoría D1–D11 pendiente.
 - `docs/PROJECT_STATUS.md`: base `main`, estado de la propuesta BIM v1.3,
   pendientes D1–D11 y evidencia documental/publicación.
-- `docs/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.3 y base
+- `docs/history/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.3 y base
   `main` (sin cambio de contrato F6 ni del roadmap).
-- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
+- `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.3 y base `main` (sin cambio de contrato gráfico).
 
 ### 10.13 Archivos modificados en la revisión v1.2 (histórico, solo documentación)
@@ -4798,9 +4800,9 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   actualización de la sección de arquitectura BIM y de continuidad.
 - `docs/PROJECT_STATUS.md`: base `main`, estado de la propuesta BIM v1.2,
   pendientes y evidencia de publicación documental.
-- `docs/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.2 y base
+- `docs/history/PLAN_EDITOR_2D.md`: referencia de estado de revisión BIM v1.2 y base
   `main` (sin cambio de contrato F6).
-- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
+- `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`: referencia de estado de revisión BIM
   v1.2 y base `main` (sin cambio de contrato gráfico).
 
 ### 10.14 Archivos modificados en la revisión v1.1 (histórico, solo documentación)
@@ -4811,9 +4813,9 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   continuidad.
 - `docs/PROJECT_STATUS.md`: estado actual, evidencia CI/APK de F6.5.1.2,
   validación física, pendientes y evidencia CI.
-- `docs/PLAN_EDITOR_2D.md`: estado del programa F6, sección F6.5.1.2 y tabla de
+- `docs/history/PLAN_EDITOR_2D.md`: estado del programa F6, sección F6.5.1.2 y tabla de
   fases.
-- `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`: estado de F6.5.1.2, leyenda y §9
+- `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`: estado de F6.5.1.2, leyenda y §9
   (sin cambios de contrato gráfico).
 
 ---
@@ -4887,8 +4889,8 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   configuración actual de OpenCode con coste 0; solo lectura, sin shell ni
   delegación; sin cambiar modelo, configuración ni proveedor). Revisó
   `docs/BIM_ARCHITECTURE_V1.md` v1.2 y la coherencia de `AGENTS.md`,
-  `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`.
+  `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md` y
+  `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`.
 - **Dictamen:** **APTO CON OBSERVACIONES**, sin bloqueantes ni importantes. El
   revisor confirma: contrato de componentes inteligentes con reglas de anfitrión
   y operaciones BIM tipadas autorizadas en §4.1/§4.2/§4.5/D7/BIM-0-4-6;
@@ -4969,8 +4971,8 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   configuración actual de OpenCode con coste 0; solo lectura, sin shell ni
   delegación; sin cambiar modelo, configuración ni proveedor). Revisó la
   revisión v1.4 de `docs/BIM_ARCHITECTURE_V1.md` y la sincronización en
-  `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`.
+  `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md` y
+  `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`.
 - **Dictamen:** **APTO CON OBSERVACIONES** (solo observaciones menores; sin
   bloqueantes ni importantes). Confirma las seis correcciones: continuidad
   (`96e81f4`, v1.3 publicada, `total_count = 0`, sin APK), modelo BIM espacial
@@ -5007,8 +5009,8 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   configuración actual de OpenCode con coste 0; solo lectura, sin shell ni
   delegación; sin cambiar modelo, configuración ni proveedor). Revisó la
   revisión v1.5 de `docs/BIM_ARCHITECTURE_V1.md` y la sincronización en
-  `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/PLAN_EDITOR_2D.md` y
-  `docs/ARCHITECTURAL_GRAPHICS_SPEC.md`.
+  `AGENTS.md`, `docs/PROJECT_STATUS.md`, `docs/history/PLAN_EDITOR_2D.md` y
+  `docs/history/ARCHITECTURAL_GRAPHICS_SPEC.md`.
 - **Dictamen:** **APTO CON OBSERVACIONES** (solo observaciones menores; sin
   bloqueantes ni importantes). Confirma que D1, D7, D8 y D9 están integradas
   como aprobadas con el alcance autorizado (modelo BIM espacial 3D único y
@@ -5041,7 +5043,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
   (solo lectura, sin shell ni delegación; sin cambiar modelo, configuración ni
   proveedor). Revisó los cambios documentales sin commitear en
   `docs/BIM_ARCHITECTURE_V1.md` (v1.6), `AGENTS.md`,
-  `docs/PROJECT_STATUS.md` y `docs/PLAN_EDITOR_2D.md`.
+  `docs/PROJECT_STATUS.md` y `docs/history/PLAN_EDITOR_2D.md`.
 - **Dictamen:** **APTO CON OBSERVACIONES** (solo observaciones menores de
   claridad; sin bloqueantes ni importantes). Confirma coherencia interna y entre
   los cuatro documentos con el estado anterior: D2 aprobada (congelar y
@@ -5069,7 +5071,7 @@ workflows ni assets. No se corrige el KDoc de código citado en §2.1.
 - **Revisor:** el mismo subagente `programador` con Nemotron 3.5 Super VL 120B
   (solo lectura, sin shell ni delegación). Revisó los cambios documentales de
   v1.7 en `docs/BIM_ARCHITECTURE_V1.md`, `AGENTS.md`,
-  `docs/PROJECT_STATUS.md` y `docs/PLAN_EDITOR_2D.md`.
+  `docs/PROJECT_STATUS.md` y `docs/history/PLAN_EDITOR_2D.md`.
 - **Dictamen (v1.7 publicada):** **APTO**, sin bloqueantes ni hallazgos
   importantes. Confirmó entonces la coherencia de D3 como formato BIM nativo
   desde cero, sin migración ni compatibilidad legacy, con persistencia offline
@@ -5360,7 +5362,7 @@ sealed interface CommandResult {
 La autorización expresa del propietario para cerrar BIM-1 ratifica los detalles
 técnicos de implementación de esta fase, sin ampliar D1–D11 ni anticipar fases
 posteriores. La especificación operativa completa está en
-`docs/BIM_1_TECHNICAL_DESIGN.md`.
+`docs/history/BIM_1_TECHNICAL_DESIGN.md`.
 
 - Documento inmutable JVM con niveles, nodos, muros, huecos, espacios,
   anotaciones y primitivas de dibujo separadas. Uniones de muros solo mediante
@@ -5407,7 +5409,7 @@ todavía no se declara BIM completa.
 
 ## 12. Auditoría transversal del principio paramétrico (2026-12-23)
 
-La auditoría estática de main tras PR #7 se registra en docs/BIM_PARAMETRIC_AUDIT.md. Su conclusión vinculante para la planificación es:
+La auditoría estática de main tras PR #7 se registra en docs/history/BIM_PARAMETRIC_AUDIT.md. Su conclusión vinculante para la planificación es:
 
 - El principio paramétrico es transversal a los objetos BIM nativos de todas las categorías constructivas; no se limita al editor de familias/componentes D7.
 - Los objetos nativos actuales (BimWall, BimOpening, BimSpace, BimLevel) ya tienen propiedades tipadas, relaciones y algunas geometrías derivadas. Esto constituye parametría específica de categoría, no un framework general.
@@ -5421,17 +5423,17 @@ Esta auditoría no modifica D1–D11, no amplía capacidades D7 y no autoriza c�
 
 El principio paramétrico se aplica a todos los objetos semánticos BIM nativos: identidad estable, parámetros fuente tipados, relaciones explícitas, invariantes de categoría y geometría derivada. Las clases tipadas de BIM-1 se conservan; no se fuerza una familia D7 para cada entidad ni un mapa genérico de propiedades. El contrato técnico propuesto está en `BIM_PARAMETRIC_OBJECT_CONTRACT.md`.
 
-D3 exige persistir el estado paramétrico y permitir reconstruir geometría. El esquema actual `laserplan-bim` v1 cubre el alcance de BIM-1; su evolución y migración nativa propuesta se documentan en `BIM_NATIVE_FORMAT_EVOLUTION.md`. La versión futura, organización exacta y política de migración requieren aprobación antes de código. La exclusión de migración/importación legacy se mantiene.
+D3 exige persistir el estado paramétrico y permitir reconstruir geometría. El esquema actual `laserplan-bim` v1 cubre el alcance de BIM-1; su evolución y migración nativa propuesta se documentan en `history/BIM_NATIVE_FORMAT_EVOLUTION.md`. La versión futura, organización exacta y política de migración requieren aprobación antes de código. La exclusión de migración/importación legacy se mantiene.
 
-D7 sigue siendo un sistema adicional de componentes personalizados declarativos, no el metamodelo obligatorio de todos los objetos nativos. BIM-3 se diseña sobre objetos nativos paramétricos y mantiene su alcance inicial de muros verticales, huecos y espacios; ver `BIM_3_PARAMETRIC_DESIGN.md`. Estos documentos no modifican el alcance aprobado de D1–D11 ni autorizan implementación.
+D7 sigue siendo un sistema adicional de componentes personalizados declarativos, no el metamodelo obligatorio de todos los objetos nativos. BIM-3 se diseña sobre objetos nativos paramétricos y mantiene su alcance inicial de muros verticales, huecos y espacios; ver `history/BIM_3_PARAMETRIC_DESIGN.md`. Estos documentos no modifican el alcance aprobado de D1–D11 ni autorizan implementación.
 
 ## Addendum — contratos paramétricos desglosados (2026-12-23)
 
-La matriz de parámetros fuente/derivados y dependencias de las categorías nativas actuales se documenta en `docs/BIM_NATIVE_PARAMETER_MATRIX.md`. La frontera entre objetos nativos y componentes personalizados D7 se especifica en `docs/BIM_D7_NATIVE_INTEGRATION.md`. La publicación conjunta documento/derivaciones se concreta en `docs/BIM_TRANSACTION_DERIVATION_CONTRACT.md`; la matriz de aceptación geométrica BIM-3 está en `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`; la revisión del formato nativo en `docs/BIM_NATIVE_FORMAT_REVIEW.md`. Estos documentos desarrollan la arquitectura aprobada sin modificar D1–D11: los nativos conservan tipos/campos/relaciones; D7 conserva su sistema declarativo separado; BIM-3 no implementa BIM-6. Detalles técnicos y límites numéricos aún pendientes no se convierten en decisiones aprobadas por esta publicación.
+La matriz de parámetros fuente/derivados y dependencias de las categorías nativas actuales se documenta en `docs/history/BIM_NATIVE_PARAMETER_MATRIX.md`. La frontera entre objetos nativos y componentes personalizados D7 se especifica en `docs/BIM_D7_NATIVE_INTEGRATION.md`. La publicación conjunta documento/derivaciones se concreta en `docs/BIM_TRANSACTION_DERIVATION_CONTRACT.md`; la matriz de aceptación geométrica BIM-3 está en `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`; la revisión del formato nativo en `docs/history/BIM_NATIVE_FORMAT_REVIEW.md`. Estos documentos desarrollan la arquitectura aprobada sin modificar D1–D11: los nativos conservan tipos/campos/relaciones; D7 conserva su sistema declarativo separado; BIM-3 no implementa BIM-6. Detalles técnicos y límites numéricos aún pendientes no se convierten en decisiones aprobadas por esta publicación.
 
 ## Addendum — cierre de revisión de preparación BIM-3 (2026-12-23)
 
-La preparación técnica se detalla en `docs/BIM_PARAMETRIC_ROADMAP.md`. La publicación atómica de documento y derivaciones se especifica en `docs/BIM_TRANSACTION_DERIVATION_CONTRACT.md`; el formato nativo y sus límites se revisan en `docs/BIM_NATIVE_FORMAT_REVIEW.md`; la matriz de casos geométricos/consultas/proyecciones está en `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. El codec v1 puede mantenerse para BIM-3 si no se añaden campos semánticos persistentes. La migración de formato no debe imponerse como trabajo previo sin necesidad. D7/BIM-6 mantiene su propia puerta de persistencia versionada.
+La preparación técnica se detalla en `docs/history/BIM_PARAMETRIC_ROADMAP.md`. La publicación atómica de documento y derivaciones se especifica en `docs/BIM_TRANSACTION_DERIVATION_CONTRACT.md`; el formato nativo y sus límites se revisan en `docs/history/BIM_NATIVE_FORMAT_REVIEW.md`; la matriz de casos geométricos/consultas/proyecciones está en `docs/BIM_GEOMETRY_ACCEPTANCE_MATRIX.md`. El codec v1 puede mantenerse para BIM-3 si no se añaden campos semánticos persistentes. La migración de formato no debe imponerse como trabajo previo sin necesidad. D7/BIM-6 mantiene su propia puerta de persistencia versionada.
 
 ## Addendum técnico D5/G0.1 — cierre previo a BIM-3 (2026-12-23)
 

@@ -1,5 +1,7 @@
 # BIM-0 — Diseño técnico integrado y ratificado
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 > **Estado:** CERRADO el 2026-12-23 como contrato técnico y evidencia experimental. La ratificación final está en §14 y en `docs/BIM_0_CLOSEOUT.md`.  
 > **Fecha inicial del diseño:** 2026-12-22; ratificación técnica: 2026-12-23.  
 > **Ámbito:** G0.1–G0.6.  

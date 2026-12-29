@@ -1,5 +1,7 @@
 # Local Build Optimization — LaserPlan (Andronix Debian)
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** documentación de auditoría y medición local; no es implementación ni autorización de fase. No sustituye la CI oficial de GitHub Actions.
 
 ## 1. Entorno, versiones y recursos

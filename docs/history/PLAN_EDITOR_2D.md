@@ -1,5 +1,7 @@
 # LaserPlan — Diagnóstico y plan de evolución del editor 2D
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 > **Estado vigente (2026-12-23):** BIM-2 y BIM-2.1 están cerradas e
 > integradas en `main`. PR #7 (corrección móvil) fue fusionada mediante
 > squash `642e8421c29f01a42791662963a8a5f962cc88c5`; CI post-merge #214
