@@ -5176,4 +5176,4 @@ ambos criterios.
 - «⋮ → Ver tiempos» muestra en planta el total y las fases del corte, y aparte los recintos y datos.
 - Medido en el móvil (Vivienda Tipo): Nivel 0 1736 ms, de ellos 1022 en fundir muros y capas; apertura 3122 ms, de ellos 2824 en el modelo 3D.
 - La pantalla ya no funde muros ni capas: pinta contornos y rellenos de cada pieza cortada. La fusión queda bajo demanda (pruebas y futura exportación). Confirmado en el móvil: Nivel 0 704 ms, cambio de muro 309 ms y uniones correctas (esquinas en punta corregidas).
-- Apertura: las uniones de muros de cada planta y los volúmenes de cada muro se calculan en paralelo y se recogen en orden; misma geometría. Pendiente de medir en el móvil.
+- Apertura: las uniones de muros de cada planta y los volúmenes de cada muro se calculan en paralelo y se recogen en orden; misma geometría. Medido en el móvil, dos arranques: cálculo 2810 → 2175 y 2188 ms; primera planta 3088 → 2462 y 2455 ms; 3D sin cambios visibles.
