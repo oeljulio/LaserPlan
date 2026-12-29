@@ -1,5 +1,26 @@
 # LaserPlan — Estado del proyecto
 
+## Láminas, primera parte (2026-12-29, rama `bim/laminas`, sin unir a main; pendiente de prueba en móvil)
+
+Aprobado por el usuario: vistas de trabajo y láminas como en Revit (etapa 1).
+
+Hecho:
+
+- Planos → «Láminas»: varias láminas (A4–A1, apaisadas o no), cajetín común y PDF con una
+  página por lámina.
+- «+ Vista»: planta de cada nivel, cubiertas, cimentación, estructura y las áreas dibujadas
+  con Vista → Área (son el recuadro). Se arrastran con el dedo y se alinean entre sí.
+- Escala, familias visibles, trama, etiquetas y nombre por vista. Una vista puede estar en
+  varias láminas; al cambiarla se elige «Duplicar para esta lámina» o «Cambiar en todas».
+- Se guardan en `laminas.json`, dentro del proyecto y de su copia. El formato del edificio
+  no cambia. Un archivo ilegible no se sobrescribe.
+- Los dibujos solo se rehacen si cambia la vista o el modelo.
+- CI #554 `52612545499` SUCCESS sobre `56d17fa`, firma comprobada.
+
+Falta de la etapa 1: cotas y notas propias de cada vista (hoy son las de la planta), nivel de
+detalle bajo/medio/alto, visibilidad objeto por objeto desde la lámina y botón «Vistas» en
+planta y 3D. Sin deshacer en las láminas. La pantalla «Plano» anterior se mantiene.
+
 ## Apertura del 3D y planta sin rehacer (2026-12-29, rama `bim/apertura-3d`, unida a main a petición del usuario, que ve bien la app en el móvil)
 
 Pedido y aprobado por el usuario: no recalcular ni recargar lo que no cambia.
