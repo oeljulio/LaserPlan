@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimMeshKind
@@ -144,15 +145,18 @@ private val LAYER_LINE = Color(0xFF475467)
 private fun DrawScope.drawMasonry(state: BimEditorUiState, pieces: List<BimPlanPiece>) {
     if (pieces.isEmpty()) return
     val paths = pieces.map { it to modelPath(state, listOf(it)) }
+    // Uniones redondeadas: en los ingletes, un trazo en punta asoma fuera de la esquina.
+    fun line(path: Path, color: Color, width: Float) =
+        drawPath(path, color, style = Stroke(width, join = StrokeJoin.Round))
     fun fill(path: Path, color: Color) {
         drawPath(path, color)
-        drawPath(path, color, style = Stroke(1f))
+        line(path, color, 1f)
     }
-    paths.forEach { (_, path) -> drawPath(path, INK, style = Stroke(5f)) }
+    paths.forEach { (_, path) -> line(path, INK, 5f) }
     paths.forEach { (_, path) -> fill(path, MASONRY_FILL) }
     paths.filter { it.first.materialId != null }.groupBy { it.first.materialId }.forEach { (id, group) ->
         val color = id?.let(state.document::material)?.let { materialColor(it.color) } ?: MASONRY_FILL
-        group.forEach { (_, path) -> drawPath(path, LAYER_LINE, style = Stroke(3f)) }
+        group.forEach { (_, path) -> line(path, LAYER_LINE, 3f) }
         group.forEach { (_, path) -> fill(path, color) }
     }
 }
