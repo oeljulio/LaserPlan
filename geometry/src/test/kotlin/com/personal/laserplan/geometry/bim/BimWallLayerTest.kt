@@ -140,6 +140,18 @@ class BimWallLayerTest {
             val view = BimPlanViewBuilder.of(document, level, 1200.0)
             assertEquals(document.walls().map { it.id.value }.toSet(), view.wallShapes.keys)
             assertEquals(false, view.layersFailed)
+            // Ocultar un muro quita sus piezas de la planta y del 3D sin tocar el modelo.
+            val one = document.walls().first().id.value
+            val hidden = BimVisibility(elements = setOf(one)).hiddenIds(document)
+            val scene = BimSceneBuilder.build(document, hidden)
+            assertTrue(scene.meshes.none { it.elementId == one })
+            assertTrue(scene.edges.size % 2 == 0 && scene.edges.isNotEmpty())
+            assertTrue(BimPlanViewBuilder.of(document, level, 1200.0, hidden = hidden).cut.none { it.id == one })
+            val walls = BimVisibility(categories = setOf(BimVisibilityCategory.WALLS)).hiddenIds(document)
+            assertTrue(BimSceneBuilder.build(document, walls).edges.isEmpty())
+            val alike = BimVisibility(types = setOf(BimVisibility.typeKey(document, one)!!)).hiddenIds(document)
+            val type = document.walls().first { it.id.value == one }.typeId
+            assertEquals(document.walls().filter { it.typeId == type }.map { it.id.value }.toSet(), alike)
         }
     }
 

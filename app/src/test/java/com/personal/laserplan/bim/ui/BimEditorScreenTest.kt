@@ -403,4 +403,31 @@ class BimEditorScreenTest {
             assertEquals(revision, viewModel.state.document.revision)
         }
     }
+
+    @Test
+    fun aHiddenWallCannotBeTouchedAndComesBackWithShowAll() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+        }
+        composeRule.onNodeWithTag("card-hide").performClick()
+        composeRule.onNodeWithText("Este elemento").performClick()
+        composeRule.runOnIdle {
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+            assertEquals(null, viewModel.state.selectedWallId)
+            // Sigue en el modelo: solo deja de verse.
+            assertEquals(1, viewModel.state.document.walls().size)
+        }
+        composeRule.onNodeWithTag("hidden-eye").performClick()
+        composeRule.onNodeWithText("Mostrar todo").performClick()
+        composeRule.runOnIdle {
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+            assertEquals(viewModel.state.document.walls().single().id, viewModel.state.selectedWallId)
+        }
+    }
 }

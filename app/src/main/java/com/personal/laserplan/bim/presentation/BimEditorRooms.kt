@@ -62,12 +62,13 @@ internal fun BimEditorViewModel.slabShells(): List<List<BimPoint2>> {
 internal fun BimEditorViewModel.slabAt(point: BimPoint2): BimSlab? {
     if (state.document.slabs().isEmpty()) return null
     // Primero los de contorno propio, que pueden estar fuera de los muros.
+    val hidden = state.hiddenIds
     state.document.slabs().firstOrNull {
-        it.levelId == state.activeLevelId && it.outline.isNotEmpty() &&
+        it.levelId == state.activeLevelId && it.id.value !in hidden && it.outline.isNotEmpty() &&
             BimRoomGeometry.shellAt(listOf(it.outline), point) != null
     }?.let { return it }
     val ring = BimRoomGeometry.shellAt(slabShells(), point) ?: return null
-    return BimSlabCommands.slabIn(state.document, state.activeLevelId, ring)
+    return BimSlabCommands.slabIn(state.document, state.activeLevelId, ring)?.takeIf { it.id.value !in hidden }
 }
 
 fun BimEditorViewModel.toggleFreeContour() {

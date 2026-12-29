@@ -51,6 +51,7 @@ internal fun BimCompactCard(
     onClose: () -> Unit,
     onTurn: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onHide: ((alike: Boolean) -> Unit)? = null,
     warning: String? = null
 ) {
     val initial = fields.map { it.text }
@@ -94,6 +95,8 @@ internal fun BimCompactCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onMore, modifier = Modifier.testTag("card-more")) { Text("Más") }
             if (onTurn != null) TextButton(onClick = onTurn) { Text("Girar 90°") }
+            // Con cambios sin aplicar, su sitio lo ocupa «Aplicar».
+            if (onHide != null && texts == initial) BimHideButton(onHide)
             if (onDelete != null) TextButton(onClick = onDelete) {
                 Text("Borrar", color = MaterialTheme.colorScheme.error)
             }
