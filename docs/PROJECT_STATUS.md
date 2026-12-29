@@ -3,9 +3,14 @@
 ## Situación actual (2026-12-29)
 
 - `main` (`5bdf9ab`): modelado, 3D, planta, plano PDF y ocultar elementos; probado en móvil.
-- `bim/laminas`: láminas y vistas de impresión; CI #561 correcta, **sin probar en móvil y sin
-  unir**.
-- Pendiente de láminas: ver «Segunda auditoría» abajo.
+- `bim/laminas`: láminas y vistas de impresión; CI #563 `52628075184` correcta sobre
+  `ad5ffed`, APK Debug con la firma habitual, **sin probar en móvil y sin unir**.
+- Corregido en #563: los textos guardan la escala con la que se escribieron (los antiguos, la
+  que hubiera al abrir); ↶ ↷ en la lámina mientras se está en esa pantalla; cambiar una escala
+  ya no modifica textos del modelo; aviso de vistas superpuestas o sobre el cajetín; el
+  cajetín no corta textos. `laminas.json` versión 4 (lee 1 a 3; una APK anterior no la lee ni
+  la sobrescribe).
+- Pendiente de láminas: ver «Segunda auditoría» abajo, puntos quinto en adelante.
 - Después: secciones con niveles y cotas de altura, alzados, cuadro de superficies e índice.
 - Resto: copiar, simetría y desfase; armado, cuadro de vigas y cálculo; instalaciones
   (aplazadas); tabla de habitabilidad de Canarias; fórmula del módulo de elasticidad.
