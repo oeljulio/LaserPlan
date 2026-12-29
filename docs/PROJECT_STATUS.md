@@ -5199,3 +5199,4 @@ Aprobada por el usuario en la rama `bim/tiempos-planta`, sin unir a `main`.
 - CI #549 correcta (11fb1d1), firma fija.
 
 Aviso de elementos ocultos: el texto inferior tapaba las categorías; ahora es un ojo tachado junto al selector de planta y arriba a la izquierda en 3D, con «Mostrar todo» y «Visibilidad…».
+Compilación #550 (1d74786) correcta, APK Debug con la firma habitual. Falta la prueba en móvil.
