@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.plan.BimSheetRenderer
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.setTitleBlock
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimLevelId
