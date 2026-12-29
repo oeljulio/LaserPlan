@@ -4,8 +4,11 @@ import com.personal.laserplan.geometry.bim.BimFoundationIds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -24,23 +27,34 @@ import kotlinx.coroutines.withContext
 /** Planta en pantalla: [updating] mientras se calcula otra; [error] si no se pudo. */
 internal data class BimPlanViewState(val view: BimPlanView?, val updating: Boolean, val error: String?)
 
+/** Planta ya montada y con qué se montó. */
+internal class BimPlanEntry(val document: Any, val cutHeightMm: Double, val result: Result<BimPlanView>) {
+    fun matches(state: BimEditorUiState) = document === state.document && cutHeightMm == state.cutHeightMm
+}
+
+/** Última planta de cada nivel: volver del 3D o cambiar de nivel no la rehace. */
+internal typealias BimPlanCache = HashMap<Any, BimPlanEntry>
+
 /** Planta calculada fuera del hilo de la interfaz; mientras, se conserva la anterior de la misma planta. */
 @Composable
-internal fun rememberPlanView(state: BimEditorUiState): BimPlanViewState {
-    val wanted = Triple(state.document, state.activeLevelId, state.cutHeightMm)
-    val built by produceState<Pair<Triple<Any, Any, Double>, Result<BimPlanView>>?>(
-        null, state.document, state.activeLevelId, state.cutHeightMm
-    ) {
-        val result = withContext(Dispatchers.Default) {
-            runCatching { BimPlanViewBuilder.of(state.document, state.activeLevelId, state.cutHeightMm) }
-        }
-        value = Triple<Any, Any, Double>(wanted.first, wanted.second, wanted.third) to result
+internal fun rememberPlanView(state: BimEditorUiState, cache: BimPlanCache): BimPlanViewState {
+    var built by remember(state.activeLevelId) { mutableStateOf(cache[state.activeLevelId]) }
+    LaunchedEffect(state.document, state.activeLevelId, state.cutHeightMm) {
+        val known = cache[state.activeLevelId]?.takeIf { it.matches(state) }
+        val entry = known ?: BimPlanEntry(
+            state.document, state.cutHeightMm,
+            withContext(Dispatchers.Default) {
+                runCatching { BimPlanViewBuilder.of(state.document, state.activeLevelId, state.cutHeightMm) }
+            }
+        )
+        cache[state.activeLevelId] = entry
+        built = entry
     }
-    val last = built?.takeIf { it.first.second == state.activeLevelId }
-    val current = last != null && last.first.first === state.document && last.first.third == state.cutHeightMm
+    val last = cache[state.activeLevelId]?.takeIf { it.matches(state) } ?: built
+    val current = last?.matches(state) == true
     return BimPlanViewState(
-        last?.second?.getOrNull(), !current,
-        last?.takeIf { current }?.second?.exceptionOrNull()?.let {
+        last?.result?.getOrNull(), !current,
+        last?.takeIf { current }?.result?.exceptionOrNull()?.let {
             "No se pudo dibujar la planta: " + (it.message ?: "error desconocido")
         }
     )

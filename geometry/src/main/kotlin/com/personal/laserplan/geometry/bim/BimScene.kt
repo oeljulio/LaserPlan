@@ -57,7 +57,18 @@ object BimSceneBuilder {
     /** Volumen que un pilar cede al cerramiento que pasa sobre él. */
     private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
-    private var last: Triple<BimDocument, Boolean, BimScene>? = null
+    /** Tramos de una escena que pertenecen a las cubiertas, para poder ocultarlas. */
+    private class RoofParts {
+        val meshes = ArrayList<IntRange>()
+        val edges = ArrayList<IntRange>()
+    }
+
+    /** Escena calculada; la variante sin cubiertas se deriva de ella, no se recalcula. */
+    private class Built(val document: BimDocument, val full: BimScene, parts: RoofParts) {
+        val roofless: BimScene by lazy { without(full, parts) }
+    }
+
+    @Volatile private var last: Built? = null
     private var lastMillis = 0L
     private var lastParts: List<Pair<String, Long>> = emptyList()
 
@@ -80,29 +91,68 @@ object BimSceneBuilder {
 
     /**
      * Escena del documento. Se conserva la última: cambiar de planta o de altura
-     * de corte, o abrir la vista 3D, no la vuelve a calcular.
+     * de corte, abrir la vista 3D u ocultar las cubiertas no la vuelve a calcular.
      */
     @Synchronized
     fun build(document: BimDocument, roofs: Boolean = true): BimScene {
-        last?.let { (known, with, scene) -> if (known === document && with == roofs) return scene }
+        ready(document, roofs)?.let { return it }
         val started = System.nanoTime()
         val clock = Clock()
-        return compute(document, roofs, clock).also {
-            lastParts = clock.parts()
-            last = Triple(document, roofs, it)
-            lastMillis = (System.nanoTime() - started) / 1_000_000
-        }
+        val parts = RoofParts()
+        val built = Built(document, compute(document, parts, clock), parts)
+        lastParts = clock.parts()
+        lastMillis = (System.nanoTime() - started) / 1_000_000
+        last = built
+        return if (roofs) built.full else built.roofless
     }
+
+    /** La escena ya calculada de [document], sin esperar; nulo si hay que calcularla. */
+    fun ready(document: BimDocument, roofs: Boolean = true): BimScene? =
+        last?.takeIf { it.document === document }?.let { if (roofs) it.full else it.roofless }
 
     /** Lo que costó calcular [scene]; nulo si ya no es la última calculada. */
     @Synchronized
-    fun millisOf(scene: BimScene): Long? = lastMillis.takeIf { last?.third === scene }
+    fun millisOf(scene: BimScene): Long? = lastMillis.takeIf { isLast(scene) }
 
     /** Reparto de [millisOf] por partes; vacío si [scene] ya no es la última calculada. */
     @Synchronized
-    fun partsOf(scene: BimScene): List<Pair<String, Long>> = if (last?.third === scene) lastParts else emptyList()
+    fun partsOf(scene: BimScene): List<Pair<String, Long>> = if (isLast(scene)) lastParts else emptyList()
 
-    private fun compute(document: BimDocument, roofs: Boolean, clock: Clock): BimScene {
+    private fun isLast(scene: BimScene) = last?.let { it.full === scene || it.roofless === scene } == true
+
+    /** [scene] sin los tramos de [parts], con su caja ajustada a lo que queda. */
+    private fun without(scene: BimScene, parts: RoofParts): BimScene {
+        if (parts.meshes.all { it.isEmpty() } && parts.edges.all { it.isEmpty() }) return scene
+        fun <T> List<T>.outside(ranges: List<IntRange>) = filterIndexed { index, _ -> ranges.none { index in it } }
+        val meshes = scene.meshes.outside(parts.meshes)
+        val (minimum, maximum) = bounds(meshes)
+        return BimScene(meshes, scene.edges.outside(parts.edges), minimum, maximum, scene.openingVolumes)
+    }
+
+    /** Caja envolvente en una sola pasada. */
+    private fun bounds(meshes: List<BimMesh>): Pair<BimPoint3, BimPoint3> {
+        var minX = 0.0
+        var minY = 0.0
+        var minZ = 0.0
+        var maxX = 0.0
+        var maxY = 0.0
+        var maxZ = 0.0
+        var first = true
+        meshes.forEach { mesh ->
+            mesh.triangles.forEach { p ->
+                if (first || p.xMm < minX) minX = p.xMm
+                if (first || p.yMm < minY) minY = p.yMm
+                if (first || p.zMm < minZ) minZ = p.zMm
+                if (first || p.xMm > maxX) maxX = p.xMm
+                if (first || p.yMm > maxY) maxY = p.yMm
+                if (first || p.zMm > maxZ) maxZ = p.zMm
+                first = false
+            }
+        }
+        return BimPoint3(minX, minY, minZ) to BimPoint3(maxX, maxY, maxZ)
+    }
+
+    private fun compute(document: BimDocument, roofParts: RoofParts, clock: Clock): BimScene {
         val meshes = ArrayList<BimMesh>()
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
@@ -332,6 +382,8 @@ object BimSceneBuilder {
             }
             clock.mark("forjados")
             for (element in document.elements().filter { it.levelId == level.id }) {
+                val meshesFrom = meshes.size
+                val edgesFrom = edges.size
                 val triangles = ArrayList<BimPoint3>()
                 val kind = when (element) {
                     // Los pilares se dibujan al final, cuando ya se conocen los cerramientos.
@@ -347,7 +399,6 @@ object BimSceneBuilder {
                         BimMeshKind.STAIR
                     }
                     is BimRoof -> {
-                        if (!roofs) continue
                         val ring = element.outline.ifEmpty {
                             BimRoomGeometry.shellAt(shells, element.location).orEmpty()
                         }
@@ -403,6 +454,10 @@ object BimSceneBuilder {
                     is BimSlabHole, is BimBeam -> continue
                 }
                 meshes += BimMesh(element.id.value, kind, triangles)
+                if (element is BimRoof) {
+                    roofParts.meshes += meshesFrom until meshes.size
+                    roofParts.edges += edgesFrom until edges.size
+                }
                 clock.mark(if (kind == BimMeshKind.STAIR) "escaleras" else "cubierta")
             }
             clock.mark("otros")
@@ -440,27 +495,7 @@ object BimSceneBuilder {
             meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
         }
         clock.mark("pilares")
-        // Caja envolvente en una sola pasada.
-        var minX = 0.0
-        var minY = 0.0
-        var minZ = 0.0
-        var maxX = 0.0
-        var maxY = 0.0
-        var maxZ = 0.0
-        var first = true
-        meshes.forEach { mesh ->
-            mesh.triangles.forEach { p ->
-                if (first || p.xMm < minX) minX = p.xMm
-                if (first || p.yMm < minY) minY = p.yMm
-                if (first || p.zMm < minZ) minZ = p.zMm
-                if (first || p.xMm > maxX) maxX = p.xMm
-                if (first || p.yMm > maxY) maxY = p.yMm
-                if (first || p.zMm > maxZ) maxZ = p.zMm
-                first = false
-            }
-        }
-        val minimum = BimPoint3(minX, minY, minZ)
-        val maximum = BimPoint3(maxX, maxY, maxZ)
+        val (minimum, maximum) = bounds(meshes)
         clock.mark("otros")
         return BimScene(meshes, edges, minimum, maximum, volumes)
     }

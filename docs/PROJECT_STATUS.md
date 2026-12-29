@@ -1,5 +1,33 @@
 # LaserPlan — Estado del proyecto
 
+## Apertura del 3D y planta sin rehacer (2026-12-29, rama `bim/apertura-3d`, unida a main a petición del usuario, que ve bien la app en el móvil)
+
+Pedido y aprobado por el usuario: no recalcular ni recargar lo que no cambia.
+
+- El motor 3D y sus piezas se conservan mientras dura el editor (`Bim3DHost`); al volver se
+  cargan solo las piezas cambiadas. Se sueltan al salir del editor o si Android pide memoria
+  con el 3D oculto.
+- Una sola escena: «Ocultar cubiertas» la filtra, no la recalcula.
+- Se guarda la última planta montada de cada nivel.
+- Las uniones de muros las comparten la escena y la planta; los recintos se detectan una vez
+  y fuera del hilo de la interfaz.
+- «Ver tiempos del 3D» muestra la apertura (hasta el primer fotograma) y el último cálculo.
+- Sin cambios en el modelo ni en el formato.
+
+La CI no puede crear el motor 3D: recolocar su superficie, la pantalla partida y la
+liberación por memoria no tienen prueba automática. No se han anotado tiempos en el móvil.
+Pendiente: «Ocultar cubiertas» no llega a mostrarse en el 3D (fallo anterior a esta rama).
+
+### Estudio de la optimización restante
+
+- Referencias: recálculo incremental con corte temprano (Salsa, computación autoajustable),
+  regeneración de Revit al confirmar cada transacción, documentación de `UiHelper` de Filament.
+- No se ha hecho el recálculo por planta: en un edificio de dos plantas un cambio de muro
+  afecta a la suya y a lo que depende de ella (pilares, vigas, forjados, cubierta), así que
+  se ahorraría poco y una dependencia olvidada dejaría piezas sin actualizar. Antes hay que
+  ver en el móvil cuánto cuesta un cambio y qué parte pesa más.
+- Las aristas siguen siendo una sola pieza y se recargan en cada cambio.
+
 En el móvil (2026-12-29, usuario): un cambio de muro se calcula en 191 ms. Abrir el 3D sigue
 tardando ~2,6 s (muros 1101, preparación 921, cimientos 313): pendiente.
 

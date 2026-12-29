@@ -84,7 +84,7 @@ object BimPlanProjector {
             )
         }
         return try {
-            val regions = wallRegions(Bim3WallKernel.planProfiles(document, levelId))
+            val regions = BimLevelGeometry.of(document, levelId).regions
 
             val spaces = document.spaces()
                 .filter { it.levelId == levelId && it.location == null }

@@ -16,7 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -29,7 +31,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -37,7 +38,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.render.BimRenderLoad
-import com.personal.laserplan.bim.render.FilamentSpatialRenderer
 import com.personal.laserplan.bim.render.SpatialRenderer
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimPoint3
@@ -77,28 +77,46 @@ internal fun Bim3DView(
     onCamera: (BimOrbitCamera?) -> Unit,
     onPick: (String?) -> Unit,
     viewModel: BimEditorViewModel,
-    showTimings: Boolean = false
+    showTimings: Boolean = false,
+    host: Bim3DHost = rememberBim3DHost()
 ) {
-    // Los modelos pequeños se generan al momento; los grandes, fuera del hilo de la
-    // interfaz, mostrando mientras tanto la escena anterior.
+    // Lo ya calculado se usa al momento; los modelos pequeños se generan en el acto
+    // y los grandes, fuera del hilo de la interfaz, mostrando mientras la escena anterior.
     val small = state.document.walls().size + state.document.elements().size <= SYNC_SCENE_LIMIT
     val immediate = remember(state.document, state.showRoofs, small) {
-        if (small) runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull() else null
+        BimSceneBuilder.ready(state.document, state.showRoofs)
+            ?: if (small) runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull() else null
     }
-    var deferred by remember { mutableStateOf<BimScene?>(null) }
+    var failed by remember { mutableStateOf<Any?>(null) }
+    var deferred by remember { mutableStateOf<Pair<Any, BimScene>?>(null) }
     LaunchedEffect(state.document, state.showRoofs, small) {
-        if (!small) deferred = withContext(Dispatchers.Default) {
-            runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull()
+        if (immediate == null && !small) {
+            val result = withContext(Dispatchers.Default) {
+                runCatching { BimSceneBuilder.build(state.document, state.showRoofs) }.getOrNull()
+            }
+            if (result == null) failed = state.document else deferred = state.document to result
         }
     }
-    val scene = if (small) immediate else deferred
-    var size by remember { mutableStateOf(IntSize.Zero) }
-    val context = LocalContext.current
-    val renderer: SpatialRenderer? = remember {
-        runCatching<SpatialRenderer> { FilamentSpatialRenderer(context) }.getOrNull()
+    val current = immediate ?: deferred?.takeIf { it.first === state.document }?.second
+    val broken = current == null && (small || failed === state.document)
+    val scene = current ?: if (broken) null else host.scene
+    SideEffect { if (current != null) host.scene = current }
+    DisposableEffect(host) {
+        host.shown()
+        onDispose { host.hidden() }
     }
-    DisposableEffect(renderer) { onDispose { renderer?.destroy() } }
-    var load by remember { mutableStateOf<BimRenderLoad?>(null) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val renderer: SpatialRenderer? = remember(host) { host.renderer() }
+    var load by remember(host) { mutableStateOf<BimRenderLoad?>(null) }
+    // Desde que se pide la vista hasta que se dibuja su primer fotograma.
+    val opened = remember { System.nanoTime() }
+    var opening by remember { mutableStateOf<Long?>(null) }
+    val drawable = renderer != null && current != null
+    LaunchedEffect(drawable) {
+        if (drawable && opening == null) {
+            renderer?.whenDrawn { opening = (System.nanoTime() - opened) / 1_000_000 }
+        }
+    }
 
     val selected = remember(state.document, state.selectedWallId, state.selectedOpeningId,
         state.selectedSlabId, state.selectedElementId, state.selectedFoundation
@@ -124,14 +142,16 @@ internal fun Bim3DView(
 
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }) {
         if (renderer != null && scene != null) {
-            AndroidView(
-                factory = { renderer.surface },
-                modifier = Modifier.fillMaxSize(),
-                update = {
-                    renderer.show(scene, selected)?.let { load = it }
-                    camera?.let { view -> renderer.look(view, scene) }
-                }
-            )
+            key(renderer) {
+                AndroidView(
+                    factory = { host.detached(renderer.surface) },
+                    modifier = Modifier.fillMaxSize(),
+                    update = {
+                        renderer.show(scene, selected)?.let { load = it }
+                        camera?.let { view -> renderer.look(view, scene) }
+                    }
+                )
+            }
         }
         // Los gestos van encima del motor, así funcionan igual con él o sin él.
         Box(
@@ -236,7 +256,8 @@ internal fun Bim3DView(
             }
         }
         val notice = when {
-            scene == null -> "No se pudo generar la vista 3D de este modelo."
+            broken -> "No se pudo generar la vista 3D de este modelo."
+            scene == null -> "Preparando la vista 3D…"
             scene.isEmpty -> "No hay muros que mostrar."
             renderer == null -> "Este dispositivo no puede dibujar en 3D."
             else -> null
@@ -245,15 +266,16 @@ internal fun Bim3DView(
             BimViewCubeControls(camera, scene, size, onCamera, Modifier.align(Alignment.TopEnd).padding(6.dp))
         }
         val timed = load
-        if (showTimings && timed != null) {
+        if (showTimings && (timed != null || opening != null)) {
             val computed = scene?.let(BimSceneBuilder::millisOf)
             // Las cuatro partes que más pesan, para saber dónde seguir.
             val parts = scene?.let(BimSceneBuilder::partsOf).orEmpty().take(4)
                 .joinToString(" · ") { (part, millis) -> "$part $millis" }
             val summary = listOfNotNull(
-                computed?.let { "Cálculo $it ms" },
-                "Carga ${timed.millis} ms",
-                "${timed.loaded} de ${timed.total} piezas"
+                opening?.let { "Apertura $it ms" },
+                computed?.let { "Último cálculo $it ms" },
+                timed?.let { "Carga ${it.millis} ms" },
+                timed?.let { "${it.loaded} de ${it.total} piezas" } ?: "Sin piezas que cargar"
             ).joinToString(" · ")
             Text(
                 if (parts.isEmpty()) summary else "$summary\n$parts",

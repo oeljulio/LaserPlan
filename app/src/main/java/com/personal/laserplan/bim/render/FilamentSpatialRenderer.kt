@@ -65,6 +65,7 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
     private var pendingFrames = 0
     private var scheduled = false
     private var destroyed = false
+    private var drawn: (() -> Unit)? = null
 
     private val frame = Choreographer.FrameCallback { time -> draw(time) }
 
@@ -143,6 +144,12 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         requestFrames()
     }
 
+    override fun whenDrawn(callback: () -> Unit) {
+        if (destroyed) return
+        drawn = callback
+        requestFrames()
+    }
+
     private fun apply(orbit: BimOrbitCamera, scene: BimScene) {
         val pose = BimGlb.pose(orbit, scene, origin ?: BimGlb.centre(scene))
         val dx = scene.maximum.xMm - scene.minimum.xMm
@@ -184,6 +191,7 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         if (uiHelper.isReadyToRender && renderer.beginFrame(chain, timeNanos)) {
             renderer.render(view)
             renderer.endFrame()
+            drawn?.let { drawn = null; it() }
         }
         pendingFrames--
         if (pendingFrames > 0) schedule()

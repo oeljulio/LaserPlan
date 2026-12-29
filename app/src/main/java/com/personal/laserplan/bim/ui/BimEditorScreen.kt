@@ -157,6 +157,9 @@ fun BimEditorScreen(
     var view3d by rememberSaveable { mutableStateOf(false) }
     var split by rememberSaveable { mutableStateOf(false) }
     var timings3d by rememberSaveable { mutableStateOf(false) }
+    // Se conservan al pasar de 2D a 3D y al revés.
+    val host3d = rememberBim3DHost(viewModel)
+    val plans = remember(viewModel) { BimPlanCache() }
     var camera3d by remember { mutableStateOf<BimOrbitCamera?>(null) }
     // En 3D las propiedades se abren a petición, para no tapar el modelo.
     var details3d by remember(state.selectedWallId, state.selectedOpeningId, state.selectedSlabId,
@@ -353,14 +356,14 @@ fun BimEditorScreen(
         }
         if (split && !view3d) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d)
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d)
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d)
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d)
             } else {
-            val planState = rememberPlanView(state)
+            val planState = rememberPlanView(state, plans)
             val planView = planState.view
             (planState.error ?: if (planState.updating) "Actualizando planta…" else null)?.let { note ->
                 Text(
