@@ -184,7 +184,7 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
         val current = sheet ?: return
         val viewId = current.placements.getOrNull(index)?.viewId ?: return
         if (set.usage(viewId) > 1) pending = index to next
-        else viewModel.setSheets(set.edited(current.id, index, next, true))
+        else viewModel.updateSheets(set.edited(current.id, index, next, true))
     }
 
     fun add(view: BimDrawingView) {
@@ -195,7 +195,7 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
             val content = withContext(Dispatchers.Default) { viewModel.contentOf(document, cut, view) }
             val spot = BimSheetComposer.freeSpot(current, boxes, content.widthMm, content.heightMm)
             contents = contents + (view.id to content)
-            viewModel.setSheets(viewModel.sheets.placed(current.id, view, spot.xMm, spot.yMm))
+            viewModel.updateSheets(viewModel.sheets.placed(current.id, view, spot.xMm, spot.yMm))
             selected = current.placements.size
             busy = false
         }
@@ -227,7 +227,7 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
             }
             TextButton(onClick = {
                 val next = set.withNewSheet()
-                viewModel.setSheets(next)
+                viewModel.updateSheets(next)
                 sheetId = next.sheets.last().id
             }) { Text("+ Lámina") }
         }
@@ -254,13 +254,13 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
             BimPaper.values().forEach { paper ->
                 FilterChip(
                     selected = sheet.paper == paper,
-                    onClick = { viewModel.setSheets(set.changed(sheet.copy(paper = paper))) },
+                    onClick = { viewModel.updateSheets(set.changed(sheet.copy(paper = paper))) },
                     label = { Text(paper.name) }
                 )
             }
             FilterChip(
                 selected = sheet.landscape,
-                onClick = { viewModel.setSheets(set.changed(sheet.copy(landscape = !sheet.landscape))) },
+                onClick = { viewModel.updateSheets(set.changed(sheet.copy(landscape = !sheet.landscape))) },
                 label = { Text("Apaisado") }
             )
             FilterChip(selected = editingBlock, onClick = { editingBlock = !editingBlock }, label = { Text("Cajetín") })
@@ -275,7 +275,7 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
         SheetCanvas(
             sheet, layers, boxes, selected,
             onSelect = { selected = it },
-            onMove = { index, x, y -> viewModel.setSheets(set.moved(sheet.id, index, x, y)) },
+            onMove = { index, x, y -> viewModel.updateSheets(set.moved(sheet.id, index, x, y)) },
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
         val notes = listOfNotNull(viewModel.sheetsError, message, if (busy) "Preparando…" else null) +
@@ -304,7 +304,7 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
                     TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                     TextButton(onClick = {
                         selected = null
-                        viewModel.setSheets(set.removed(sheet.id, index))
+                        viewModel.updateSheets(set.removed(sheet.id, index))
                     }) { Text("Quitar") }
                 }
                 Row(
@@ -360,13 +360,13 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
             text = { Text("¿Cambiarla solo aquí, en una copia, o en todos los sitios donde está?") },
             confirmButton = {
                 TextButton(onClick = {
-                    sheet?.let { viewModel.setSheets(set.edited(it.id, index, next, false)) }
+                    sheet?.let { viewModel.updateSheets(set.edited(it.id, index, next, false)) }
                     pending = null
                 }) { Text("Duplicar para esta lámina") }
             },
             dismissButton = {
                 TextButton(onClick = {
-                    sheet?.let { viewModel.setSheets(set.edited(it.id, index, next, true)) }
+                    sheet?.let { viewModel.updateSheets(set.edited(it.id, index, next, true)) }
                     pending = null
                 }) { Text("Cambiar en todas") }
             }
@@ -404,7 +404,7 @@ internal fun BimSheetsScreen(viewModel: BimEditorViewModel, projectName: String,
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    viewModel.setSheets(set.withoutSheet(sheet.id))
+                    viewModel.updateSheets(set.withoutSheet(sheet.id))
                 }) { Text("Borrar") }
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancelar") } }

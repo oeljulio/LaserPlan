@@ -398,7 +398,7 @@ class BimEditorViewModel(
     internal val sheetContents = ConcurrentHashMap<Triple<BimDrawingView, Long, Double>, BimViewContent>()
 
     /** Cambia las vistas o láminas y las guarda. */
-    fun setSheets(next: BimSheetSet) {
+    fun updateSheets(next: BimSheetSet) {
         if (loadedSheets.isFailure) return
         sheets = next
         sheetsError = runCatching { BimSheetStore.save(directory, next) }.exceptionOrNull()
