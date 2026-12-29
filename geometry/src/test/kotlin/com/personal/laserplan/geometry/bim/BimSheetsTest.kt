@@ -127,7 +127,7 @@ class BimSheetsTest {
         document = BimCommandProcessor.execute(document, BimCommand.PutDrafting(text)).document
         val projection = (BimPlanProjector.project(document, level.id) as BimProjectionOutcome.Success).projection
         fun texts(shown: BimDrawingView, owned: Set<String>) =
-            BimSheetComposer.content(document, shown, projection, 1200.0, owned = owned).items
+            BimSheetComposer.content(document, shown, projection, 1200.0, owned = owned).let { it.items + it.loose }
                 .filterIsInstance<BimSheetText>().count { it.text == "Patio" }
         val zoned = view.copy(zone = BimPrintZone(-1000.0, -1000.0, 3000.0, 2000.0), levelNotes = false)
         assertEquals(1, texts(view, emptySet()))
