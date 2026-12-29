@@ -22,7 +22,11 @@ data class BimPlanSettings(
     /** Etiquetas de puertas y ventanas. */
     val tags: Boolean = true,
     /** Cuadro de carpinterías en la lámina. */
-    val schedule: Boolean = false
+    val schedule: Boolean = false,
+    /** Nivel de detalle de una vista; nulo deja que mande [hatched]. */
+    val detail: BimViewDetail? = null,
+    /** Dibuja también cotas y textos en cimentación y estructura. */
+    val structuralNotes: Boolean = false
 ) {
     companion object {
         val SCALES: List<Int> = listOf(20, 50, 100, 200)
@@ -181,7 +185,7 @@ object BimPlanSheetBuilder {
         }
         // Porches y balcones: forjados con contorno propio.
         if (shows(BimPrintCategory.WALLS)) {
-            document.slabs().filter { it.levelId == level && it.outline.isNotEmpty() }.forEach {
+            document.slabs().filter { it.levelId == level && it.outline.isNotEmpty() && it.id.value !in hidden }.forEach {
                 drawing.path(listOf(it.outline), true, pen = PEN_PROJECTION)
             }
         }
@@ -273,9 +277,11 @@ object BimPlanSheetBuilder {
             val ring = span.footprint
             label(BimPoint2(ring.maxOf { it.xMm } + 4.0 * scale, ring.maxOf { it.yMm } + 1.0 * scale), span.column.name)
         }
+        val notes = if (!settings.structuralNotes || levelId != projection.levelId) emptyList()
+        else projection.drafting.filter { it is BimDimensionLine || it is BimDraftingText }
         drawDrafting(
-            drawing, document, projection.copy(levelId = levelId, drafting = emptyList()), scale, warnings,
-            emptySet(), false
+            drawing, document, projection.copy(levelId = levelId, drafting = notes), scale, warnings,
+            view?.hiddenIds.orEmpty(), settings.structuralNotes
         )
         val rows = BimColumnSchedule.rows(document)
         val table = if (!settings.schedule || rows.isEmpty()) null else SheetTable(
@@ -423,8 +429,10 @@ object BimPlanSheetBuilder {
         }
         if (cut.isEmpty()) return
         val outlines = BimPlanUnion.outlines(cut)
-        outlines.forEach { rings -> drawing.path(rings, true, fill = if (settings.hatched) WHITE else SOLID) }
-        val bands = BimLayerGeometry.bands(document, cut)
+        val hollow = settings.hatched || settings.detail == BimViewDetail.MEDIUM
+        outlines.forEach { rings -> drawing.path(rings, true, fill = if (hollow) WHITE else SOLID) }
+        // Con detalle bajo el muro es un solo macizo.
+        val bands = if (settings.detail == BimViewDetail.LOW) emptyList() else BimLayerGeometry.bands(document, cut)
         val layered = bands.map { it.wallId }.toSet()
         if (settings.hatched) {
             // Muro de una sola pieza: trama simple en toda su sección.

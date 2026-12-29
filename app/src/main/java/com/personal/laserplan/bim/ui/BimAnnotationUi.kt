@@ -45,7 +45,7 @@ import com.personal.laserplan.geometry.bim.BimTitleBlock
 @Composable
 internal fun BimTextLayer(state: BimEditorUiState, size: IntSize) {
     val texts = state.document.draftingItems().filterIsInstance<BimDraftingText>()
-        .filter { it.levelId == state.activeLevelId }
+        .filter { it.levelId == state.activeLevelId && it.id.value !in state.ownedDrafting }
     if (size.width <= 0 || size.height <= 0 || (texts.isEmpty() && state.textPoint == null)) return
     val width = size.width.toDouble()
     val height = size.height.toDouble()

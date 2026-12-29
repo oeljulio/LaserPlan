@@ -30,10 +30,10 @@ class BimSheetsTest {
     }
 
     @Test
-    fun aViewThatIsNowhereIsForgotten() {
+    fun removingAViewFromTheSheetsKeepsIt() {
         val set = twoSheets().removed("a", 0)
         assertEquals(1, set.views.size)
-        assertTrue(set.withoutSheet("b").views.isEmpty())
+        assertEquals(1, set.withoutSheet("b").views.size)
         assertEquals("Lámina 1", set.withoutSheet("a").withNewSheet("c").sheet("c")!!.name)
     }
 
@@ -44,7 +44,9 @@ class BimSheetsTest {
                 "b", 0,
                 view.copy(
                     zone = BimPrintZone(-1.0, -2.0, 3.0, 4.0), rotationDegrees = 12.5,
-                    hiddenCategories = setOf(BimPrintCategory.ROOMS), hiddenIds = setOf("m1"), tags = false
+                    hiddenCategories = setOf(BimPrintCategory.ROOMS), hiddenIds = setOf("m1"), tags = false,
+                    detail = BimViewDetail.MEDIUM, draftingIds = setOf("c1"), hiddenTypes = setOf("wall|200.0"),
+                    hiddenModel = setOf(BimVisibilityCategory.ROOFS)
                 ),
                 false, "v2"
             )
@@ -52,7 +54,7 @@ class BimSheetsTest {
         assertEquals(set, BimSheetCodec.decode(BimSheetCodec.encode(set)))
         assertThrows(BimNativeFormatException::class.java) { BimSheetCodec.decode("{}") }
         assertThrows(BimNativeFormatException::class.java) {
-            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":1", "\"version\":2"))
+            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":2", "\"version\":3"))
         }
     }
 
@@ -99,6 +101,45 @@ class BimSheetsTest {
         assertEquals(420.0, layers[0].widthMm, 0.0)
         assertTrue(layers[0].frame.filterIsInstance<BimSheetText>().any { it.text == "Casa" })
         assertTrue(layers[1].frame.filterIsInstance<BimSheetText>().any { it.text == "Planta baja · E 1:100" })
+    }
+
+    @Test
+    fun eachViewShowsItsOwnNotesAndACopyGetsItsOwn() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        val text = BimDraftingText(BimDraftingId("t1"), level.id, BimPoint2(0.0, 0.0), "Patio", 250.0)
+        document = BimCommandProcessor.execute(document, BimCommand.PutDrafting(text)).document
+        val projection = (BimPlanProjector.project(document, level.id) as BimProjectionOutcome.Success).projection
+        fun texts(shown: BimDrawingView, owned: Set<String>) =
+            BimSheetComposer.content(document, shown, projection, 1200.0, owned = owned).items
+                .filterIsInstance<BimSheetText>().count { it.text == "Patio" }
+        val zoned = view.copy(zone = BimPrintZone(-1000.0, -1000.0, 3000.0, 2000.0), levelNotes = false)
+        assertEquals(1, texts(view, emptySet()))
+        assertEquals(0, texts(zoned, emptySet()))
+        assertEquals(1, texts(zoned.copy(draftingIds = setOf("t1")), setOf("t1")))
+        assertEquals(0, texts(view, setOf("t1")))
+        // La copia recibe su propio texto y la original no cambia.
+        val result = twoSheets().detached(document, "b", 0, "v2") { "t2" }!!
+        assertEquals(listOf("t2"), result.notes.map { it.id.value })
+        assertEquals(setOf("t2"), result.set.view("v2")!!.draftingIds)
+        assertFalse(result.set.view("v2")!!.levelNotes)
+        assertEquals(view, result.set.view("v1"))
+    }
+
+    @Test
+    fun whatIsUnderTheFingerCanBeHidden() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        val nodes = listOf(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0))
+            .map { BimNode(BimNodeId.generate(), level.id, it) }
+        val wall = BimWall(BimWallId("m1"), nodes[0].id, nodes[1].id, level.id, 0.0, 200.0, 2600.0)
+        document = BimCommandProcessor.execute(
+            document, BimCommand.Batch(nodes.map { BimCommand.PutNode(it) } + BimCommand.PutWall(wall))
+        ).document
+        assertEquals("m1", BimViewPick.element(document, level.id, BimPoint2(1000.0, 150.0), 100.0, emptySet()))
+        assertEquals(null, BimViewPick.element(document, level.id, BimPoint2(1000.0, 900.0), 100.0, emptySet()))
+        val hidden = view.copy(hiddenTypes = setOf(BimVisibility.typeKey(document, "m1")!!)).hidden(document)
+        assertEquals(setOf("m1"), hidden)
     }
 
     @Test

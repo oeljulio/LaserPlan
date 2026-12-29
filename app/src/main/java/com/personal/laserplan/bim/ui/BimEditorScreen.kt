@@ -130,8 +130,24 @@ fun BimEditorRoute(
 ) {
     var planOpen by rememberSaveable { mutableStateOf(false) }
     var sheetsOpen by rememberSaveable { mutableStateOf(false) }
-    if (sheetsOpen) {
-        BimSheetsScreen(viewModel, projectName) { sheetsOpen = false }
+    var sheetId by rememberSaveable { mutableStateOf("") }
+    var openView by rememberSaveable { mutableStateOf(-1) }
+    if (sheetsOpen && openView >= 0) {
+        BimViewEditorScreen(
+            viewModel, sheetId, openView,
+            onClose = { openView = -1 },
+            onEditBuilding = { level ->
+                openView = -1
+                sheetsOpen = false
+                viewModel.goToLevel(level)
+            }
+        )
+    } else if (sheetsOpen) {
+        BimSheetsScreen(
+            viewModel, projectName, sheetId, { sheetId = it },
+            onOpen = { sheet, index -> sheetId = sheet; openView = index },
+            onClose = { sheetsOpen = false }
+        )
     } else if (planOpen) {
         BimPlanScreen(
             viewModel.state, projectName, viewModel::setPlanSettings, viewModel::setPrintViews,

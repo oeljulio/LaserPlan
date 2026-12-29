@@ -345,6 +345,8 @@ data class BimEditorUiState(
     val loadWarning: String? = null,
     val migrationRequired: Boolean = false,
     val storageError: String? = null,
+    /** Cotas y textos que son de una vista de lámina: la planta del modelo no los muestra. */
+    val ownedDrafting: Set<String> = emptySet(),
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 ) {
     /** Tipo con el que se dibuja en este plano. */
@@ -362,6 +364,11 @@ data class BimEditorUiState(
     /** Grosor del muro que se va a dibujar. */
     val drawingThicknessMm: Double get() = drawingType?.thicknessMm ?: wallThicknessMm
 }
+
+/** De qué depende el dibujo de una vista: mientras no cambie se reutiliza. */
+internal data class BimSheetKey(
+    val view: BimDrawingView, val revision: Long, val cutHeightMm: Double, val owned: Set<String>
+)
 
 /**
  * Adaptador MVVM de la sesión documental BIM-2.
@@ -395,12 +402,13 @@ class BimEditorViewModel(
         private set
 
     /** Dibujos ya hechos de las vistas: solo se rehace lo que cambia. */
-    internal val sheetContents = ConcurrentHashMap<Triple<BimDrawingView, Long, Double>, BimViewContent>()
+    internal val sheetContents = ConcurrentHashMap<BimSheetKey, BimViewContent>()
 
     /** Cambia las vistas o láminas y las guarda. */
     fun updateSheets(next: BimSheetSet) {
         if (loadedSheets.isFailure) return
         sheets = next
+        state = state.copy(ownedDrafting = next.ownedIds)
         sheetsError = runCatching { BimSheetStore.save(directory, next) }.exceptionOrNull()
             ?.let { "No se pudieron guardar las láminas: " + it.message }
     }
@@ -438,6 +446,7 @@ class BimEditorViewModel(
         internal set
 
     init {
+        state = state.copy(ownedDrafting = sheets.ownedIds)
         preferences?.load(initialDocument.id.value)?.let { saved ->
             state = state.copy(
                 wallReference = saved.wallReference ?: state.wallReference,

@@ -7,7 +7,12 @@ enum class BimViewKind(val label: String) {
     ARCHITECTURE("Planta"), ROOF("Cubiertas"), FOUNDATION("Cimentación"), STRUCTURE("Estructura")
 }
 
-/** Vista guardada: qué se dibuja y cómo. No cambia el modelo. */
+/** Cuánto se ve de los muros: macizos, sus capas o sus capas con trama. */
+enum class BimViewDetail(val label: String) {
+    LOW("Bajo"), MEDIUM("Medio"), HIGH("Alto")
+}
+
+/** Vista guardada: qué se dibuja y cómo. No cambia el edificio. */
 data class BimDrawingView(
     val id: String,
     val name: String,
@@ -19,13 +24,40 @@ data class BimDrawingView(
     val rotationDegrees: Double = 0.0,
     val hiddenCategories: Set<BimPrintCategory> = emptySet(),
     val hiddenIds: Set<String> = emptySet(),
-    val hatched: Boolean = true,
-    val tags: Boolean = true
+    val detail: BimViewDetail = BimViewDetail.HIGH,
+    val tags: Boolean = true,
+    /** Cotas y textos propios de esta vista. */
+    val draftingIds: Set<String> = emptySet(),
+    /** Muestra además las cotas y textos de la planta, los que no son de ninguna vista. */
+    val levelNotes: Boolean = zone == null && kind == BimViewKind.ARCHITECTURE,
+    /** Grupos de elementos iguales ocultos; ver [BimVisibility.typeKey]. */
+    val hiddenTypes: Set<String> = emptySet(),
+    val hiddenModel: Set<BimVisibilityCategory> = emptySet()
 ) {
     init {
         require(scale > 0) { "La escala debe ser positiva." }
     }
+
+    /** Todo lo que esta vista no dibuja de [document]. */
+    fun hidden(document: BimDocument): Set<String> =
+        hiddenIds + BimVisibility(hiddenModel, hiddenTypes).hiddenIds(document)
+
+    /** Si la cota o el texto [id] sale en esta vista; [owned] son los que son de alguna vista. */
+    fun showsNote(id: String, owned: Set<String>): Boolean =
+        id in draftingIds || (levelNotes && id !in owned)
+
+    /** Vuelve a mostrar todo lo oculto. */
+    fun showingAll(): BimDrawingView = copy(
+        hiddenIds = emptySet(), hiddenTypes = emptySet(), hiddenModel = emptySet(), hiddenCategories = emptySet()
+    )
+
+    val hidesSomething: Boolean
+        get() = hiddenIds.isNotEmpty() || hiddenTypes.isNotEmpty() || hiddenModel.isNotEmpty() ||
+            hiddenCategories.isNotEmpty()
 }
+
+/** Resultado de separar una vista compartida: las láminas y las cotas y textos que hay que copiar. */
+data class BimViewCopy(val set: BimSheetSet, val viewId: String, val notes: List<BimDraftingItem>)
 
 /** Sitio de una vista en el papel: esquina superior izquierda del dibujo, en mm. */
 data class BimPlacement(val viewId: String, val xMm: Double, val yMm: Double)
@@ -67,7 +99,14 @@ data class BimSheetSet(
         )
     }
 
-    fun withoutSheet(sheetId: String): BimSheetSet = copy(sheets = sheets.filter { it.id != sheetId }).pruned()
+    /** Cotas y textos que son de alguna vista: la planta del modelo no los muestra. */
+    val ownedIds: Set<String> get() = views.flatMapTo(HashSet()) { it.draftingIds }
+
+    /** Quitar una lámina no borra sus vistas: se pueden volver a colocar. */
+    fun withoutSheet(sheetId: String): BimSheetSet = copy(sheets = sheets.filter { it.id != sheetId })
+
+    /** Sustituye la vista con el mismo identificador. */
+    fun withView(view: BimDrawingView): BimSheetSet = copy(views = views.map { if (it.id == view.id) view else it })
 
     fun changed(sheet: BimSheet): BimSheetSet = copy(sheets = sheets.map { if (it.id == sheet.id) sheet else it })
 
@@ -89,7 +128,7 @@ data class BimSheetSet(
 
     fun removed(sheetId: String, index: Int): BimSheetSet {
         val sheet = sheet(sheetId) ?: return this
-        return changed(sheet.copy(placements = sheet.placements.filterIndexed { i, _ -> i != index })).pruned()
+        return changed(sheet.copy(placements = sheet.placements.filterIndexed { i, _ -> i != index }))
     }
 
     /**
@@ -115,8 +154,27 @@ data class BimSheetSet(
         )
     }
 
-    /** Sin las vistas que ya no están en ninguna lámina. */
-    private fun pruned(): BimSheetSet = copy(views = views.filter { usage(it.id) > 0 })
+    /**
+     * Copia la vista colocada en [index] para que cambie solo ahí. La copia recibe sus propias
+     * cotas y textos, copias de los que mostraba, para que moverlos no afecte a la original.
+     */
+    fun detached(
+        document: BimDocument, sheetId: String, index: Int, newViewId: String = newId(),
+        newItemId: () -> String = ::newId
+    ): BimViewCopy? {
+        val view = sheet(sheetId)?.placements?.getOrNull(index)?.let { view(it.viewId) } ?: return null
+        val owned = ownedIds
+        val notes = document.draftingItems().filter { it.levelId.value == view.levelId }.mapNotNull { item ->
+            if (!view.showsNote(item.id.value, owned)) return@mapNotNull null
+            when (item) {
+                is BimDimensionLine -> item.copy(id = BimDraftingId(newItemId()))
+                is BimDraftingText -> item.copy(id = BimDraftingId(newItemId()))
+                else -> null
+            }
+        }
+        val own = view.copy(draftingIds = notes.map { it.id.value }.toSet(), levelNotes = false)
+        return BimViewCopy(edited(sheetId, index, own, false, newViewId), newViewId, notes)
+    }
 
     companion object {
         fun newId(): String = UUID.randomUUID().toString()

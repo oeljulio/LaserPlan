@@ -7,7 +7,9 @@ import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimPrintZone
 import com.personal.laserplan.geometry.bim.BimSheet
 import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimViewDetail
 import com.personal.laserplan.geometry.bim.BimViewKind
+import com.personal.laserplan.geometry.bim.BimVisibilityCategory
 
 /**
  * Archivo de vistas y láminas del proyecto, aparte del documento del edificio: su
@@ -16,7 +18,7 @@ import com.personal.laserplan.geometry.bim.BimViewKind
 object BimSheetCodec {
     const val FILE_NAME = "laminas.json"
     private const val FORMAT = "laserplan-sheets"
-    private const val VERSION = 1L
+    private const val VERSION = 2L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(
@@ -30,7 +32,10 @@ object BimSheetCodec {
                     "rotation" to view.rotationDegrees,
                     "hiddenCategories" to view.hiddenCategories.map { it.name }.sorted(),
                     "hiddenIds" to view.hiddenIds.sorted(),
-                    "hatched" to view.hatched, "tags" to view.tags
+                    "detail" to view.detail.name, "tags" to view.tags,
+                    "draftingIds" to view.draftingIds.sorted(), "levelNotes" to view.levelNotes,
+                    "hiddenTypes" to view.hiddenTypes.sorted(),
+                    "hiddenModel" to view.hiddenModel.map { it.name }.sorted()
                 )
             },
             "sheets" to set.sheets.map { sheet ->
@@ -48,20 +53,32 @@ object BimSheetCodec {
     /** Falla si el texto no es un archivo de láminas completo: nunca devuelve una parte. */
     fun decode(text: String): BimSheetSet = runCatching {
         val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
-        require(root["format"] == FORMAT && (root["version"] as Number).toLong() == VERSION) {
+        val version = (root["version"] as Number).toLong()
+        require(root["format"] == FORMAT && version in 1L..VERSION) {
             "Versión de láminas no soportada."
         }
         fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }
         fun number(value: Any?) = (value as Number).toDouble()
         val views = maps(root["views"]).map { item ->
-            BimDrawingView(
-                item["id"] as String, item["name"] as String, BimViewKind.valueOf(item["kind"] as String),
-                item["levelId"] as String, (item["scale"] as Number).toInt(),
-                (item["zone"] as List<*>?)?.map(::number)?.let { BimPrintZone(it[0], it[1], it[2], it[3]) },
+            fun strings(key: String) = (item[key] as List<*>).map { it as String }.toSet()
+            val kind = BimViewKind.valueOf(item["kind"] as String)
+            val zone = (item["zone"] as List<*>?)?.map(::number)?.let { BimPrintZone(it[0], it[1], it[2], it[3]) }
+            val view = BimDrawingView(
+                item["id"] as String, item["name"] as String, kind,
+                item["levelId"] as String, (item["scale"] as Number).toInt(), zone,
                 number(item["rotation"]),
-                (item["hiddenCategories"] as List<*>).map { BimPrintCategory.valueOf(it as String) }.toSet(),
-                (item["hiddenIds"] as List<*>).map { it as String }.toSet(),
-                item["hatched"] as Boolean, item["tags"] as Boolean
+                strings("hiddenCategories").map(BimPrintCategory::valueOf).toSet(),
+                strings("hiddenIds"),
+                tags = item["tags"] as Boolean
+            )
+            // La primera versión solo sabía si había trama y no tenía cotas propias.
+            if (version == 1L) view.copy(
+                detail = if (item["hatched"] as Boolean) BimViewDetail.HIGH else BimViewDetail.LOW
+            ) else view.copy(
+                detail = BimViewDetail.valueOf(item["detail"] as String),
+                draftingIds = strings("draftingIds"), levelNotes = item["levelNotes"] as Boolean,
+                hiddenTypes = strings("hiddenTypes"),
+                hiddenModel = strings("hiddenModel").map(BimVisibilityCategory::valueOf).toSet()
             )
         }
         val sheets = maps(root["sheets"]).map { item ->

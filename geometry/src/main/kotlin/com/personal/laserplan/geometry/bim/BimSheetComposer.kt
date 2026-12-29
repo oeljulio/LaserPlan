@@ -11,7 +11,9 @@ data class BimViewContent(
     val items: List<BimSheetItem>,
     val widthMm: Double,
     val heightMm: Double,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    /** Punto de la vista, en mm de modelo ya girados, que cae en la esquina superior izquierda. */
+    val origin: BimPoint2 = BimPoint2(0.0, 0.0)
 )
 
 /** Rectángulo en el papel. */
@@ -43,7 +45,9 @@ object BimSheetComposer {
 
     fun content(
         document: BimDocument, view: BimDrawingView, projection: BimPlanProjection?, cutHeightMm: Double,
-        scene: BimScene? = null
+        scene: BimScene? = null,
+        /** Cotas y textos que son de alguna vista. */
+        owned: Set<String> = emptySet()
     ): BimViewContent {
         if (document.level(BimLevelId(view.levelId)) == null) {
             return placeholder("La planta de esta vista ya no existe.")
@@ -55,13 +59,16 @@ object BimSheetComposer {
             BimViewKind.STRUCTURE -> BimPlanKind.STRUCTURE
             else -> BimPlanKind.ARCHITECTURE
         }
+        val settings = BimPlanSettings(
+            BimPaper.A1, view.scale, view.detail == BimViewDetail.HIGH, view.tags, false, view.detail, true
+        )
+        val hidden = view.hidden(document)
+        val shown = projection.copy(drafting = projection.drafting.filter {
+            (it !is BimDimensionLine && it !is BimDraftingText) || view.showsNote(it.id.value, owned)
+        })
         val sheet = BimPlanSheetBuilder.build(
-            document, projection,
-            BimPlanSettings(BimPaper.A1, view.scale, view.hatched, view.tags, false), cutHeightMm, view.name,
-            BimPrintView(
-                view.name, BimPlanSettings(BimPaper.A1, view.scale, view.hatched, view.tags, false),
-                view.hiddenCategories, view.zone, view.hiddenIds, view.rotationDegrees
-            ),
+            document, shown, settings, cutHeightMm, view.name,
+            BimPrintView(view.name, settings, view.hiddenCategories, view.zone, hidden, view.rotationDegrees),
             BimTitleBlock(), kind
         )
         val warnings = sheet.warnings.filterNot { it.startsWith("La planta no cabe") }
@@ -69,11 +76,12 @@ object BimSheetComposer {
             sheet.paperCenter.xMm + (p.xMm - sheet.modelCenter.xMm) / sheet.scale,
             sheet.paperCenter.yMm - (p.yMm - sheet.modelCenter.yMm) / sheet.scale
         )
-        val zone = view.zone ?: return framed(sheet.items, warnings)
+        val zone = view.zone ?: return framed(sheet.items, warnings) { x, y -> sheet.toView(BimPoint2(x, y)) }
         val from = paper(BimPoint2(zone.minXmm, zone.maxYmm))
         val to = paper(BimPoint2(zone.maxXmm, zone.minYmm))
         return BimViewContent(
-            sheet.items.map { shifted(it, -from.xMm, -from.yMm) }, to.xMm - from.xMm, to.yMm - from.yMm, warnings
+            sheet.items.map { shifted(it, -from.xMm, -from.yMm) }, to.xMm - from.xMm, to.yMm - from.yMm, warnings,
+            BimPoint2(zone.minXmm, zone.maxYmm)
         )
     }
 
@@ -151,7 +159,9 @@ object BimSheetComposer {
     )
 
     /** Recorta al contenido, con un margen para textos y cotas del borde. */
-    private fun framed(items: List<BimSheetItem>, warnings: List<String>): BimViewContent {
+    private fun framed(
+        items: List<BimSheetItem>, warnings: List<String>, viewAt: (Double, Double) -> BimPoint2
+    ): BimViewContent {
         val points = items.flatMap { item ->
             when (item) {
                 is BimSheetPath -> item.rings.flatten()
@@ -173,7 +183,8 @@ object BimSheetComposer {
         val top = points.minOf { it.yMm } - PADDING_MM
         return BimViewContent(
             items.map { shifted(it, -left, -top) },
-            points.maxOf { it.xMm } + PADDING_MM - left, points.maxOf { it.yMm } + PADDING_MM - top, warnings
+            points.maxOf { it.xMm } + PADDING_MM - left, points.maxOf { it.yMm } + PADDING_MM - top, warnings,
+            viewAt(left, top)
         )
     }
 
@@ -196,8 +207,9 @@ object BimSheetComposer {
         val rings = LinkedHashMap<Face, MutableList<List<BimPoint2>>>()
         val heights = HashMap<Face, Double>()
         val slopes = HashMap<Face, Pair<Double, Double>>()
+        val hidden = view.hidden(document)
         scene.meshes.filter {
-            (it.kind == BimMeshKind.ROOF || it.elementId in azoteas) && it.elementId !in view.hiddenIds
+            (it.kind == BimMeshKind.ROOF || it.elementId in azoteas) && it.elementId !in hidden
         }.forEach { mesh ->
             mesh.triangles.chunked(3).forEach { (a, b, c) ->
                 val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
@@ -258,12 +270,15 @@ object BimSheetComposer {
             }
         }
         val all = items + labels
-        val zone = view.zone ?: return framed(all, emptyList())
+        val zone = view.zone ?: return framed(all, emptyList()) { x, y ->
+            BimPoint2(x * view.scale, -y * view.scale)
+        }
         val left = zone.minXmm / view.scale
         val top = -zone.maxYmm / view.scale
         return BimViewContent(
             all.map { shifted(it, -left, -top) },
-            (zone.maxXmm - zone.minXmm) / view.scale, (zone.maxYmm - zone.minYmm) / view.scale
+            (zone.maxXmm - zone.minXmm) / view.scale, (zone.maxYmm - zone.minYmm) / view.scale,
+            origin = BimPoint2(zone.minXmm, zone.maxYmm)
         )
     }
 

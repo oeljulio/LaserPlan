@@ -323,6 +323,26 @@ class BimEditorScreenTest {
             assertEquals(50, editor().sheets.views.single().scale)
             assertEquals(1, editor().sheets.sheets.single().placements.size)
         }
+        // La vista se abre, admite una nota propia y vuelve a su lámina.
+        composeRule.onNodeWithText("Abrir").performScrollTo().performClick()
+        composeRule.onNodeWithText("Nota").performClick()
+        composeRule.waitUntil(5_000) { editor().sheetContents.isNotEmpty() }
+        composeRule.onNodeWithTag("view-canvas").performTouchInput {
+            down(Offset(width * 0.5f, height * 0.5f))
+            up()
+        }
+        composeRule.onNodeWithTag("view-note").performTextInput("Patio")
+        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.runOnIdle {
+            val note = editor().state.document.draftingItems().single() as BimDraftingText
+            assertEquals(setOf(note.id.value), editor().sheets.views.single().draftingIds)
+            assertEquals(setOf(note.id.value), editor().state.ownedDrafting)
+        }
+        composeRule.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bajo").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals("LOW", editor().sheets.views.single().detail.name) }
+        composeRule.onNodeWithText("← Lámina").performClick()
+        composeRule.onNodeWithText("+ Lámina").assertIsDisplayed()
     }
 
     @Test
