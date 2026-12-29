@@ -543,9 +543,7 @@ internal fun BimViewEditorScreen(
                 TextButton(onClick = {
                     pending = null
                     viewModel.sheets.detached(viewModel.state.document, sheetId, index)?.let { copy ->
-                        // Los identificadores de la copia siguen el mismo orden que los originales.
-                        val originals = notes.map { it.id }
-                        val ids = originals.zip(copy.notes.map { it.id }).toMap()
+                        val ids = copy.ids
                         history.record {
                             viewModel.addViewNotes(copy.notes, "Vista duplicada.")
                             viewModel.updateSheets(copy.set)

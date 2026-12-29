@@ -137,6 +137,7 @@ class BimSheetsTest {
         // La copia recibe su propio texto y la original no cambia.
         val result = twoSheets().detached(document, "b", 0, "v2") { "t2" }!!
         assertEquals(listOf("t2"), result.notes.map { it.id.value })
+        assertEquals(mapOf(BimDraftingId("t1") to BimDraftingId("t2")), result.ids)
         assertEquals(setOf("t2"), result.set.view("v2")!!.draftingIds)
         assertFalse(result.set.view("v2")!!.levelNotes)
         assertEquals(view, result.set.view("v1"))

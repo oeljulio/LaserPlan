@@ -71,7 +71,13 @@ data class BimDrawingView(
 }
 
 /** Resultado de separar una vista compartida: las láminas y las cotas y textos que hay que copiar. */
-data class BimViewCopy(val set: BimSheetSet, val viewId: String, val notes: List<BimDraftingItem>)
+data class BimViewCopy(
+    val set: BimSheetSet,
+    val viewId: String,
+    val notes: List<BimDraftingItem>,
+    /** Identificador que tiene en la copia cada cota o texto de la original. */
+    val ids: Map<BimDraftingId, BimDraftingId> = emptyMap()
+)
 
 /** Sitio de una vista en el papel: esquina superior izquierda del dibujo, en mm. */
 data class BimPlacement(val viewId: String, val xMm: Double, val yMm: Double)
@@ -178,16 +184,18 @@ data class BimSheetSet(
     ): BimViewCopy? {
         val view = sheet(sheetId)?.placements?.getOrNull(index)?.let { view(it.viewId) } ?: return null
         val owned = ownedIds
+        val ids = LinkedHashMap<BimDraftingId, BimDraftingId>()
         val notes = document.draftingItems().filter { it.levelId.value == view.levelId }.mapNotNull { item ->
             if (!view.showsNote(item.id.value, owned)) return@mapNotNull null
-            when (item) {
+            val copy = when (item) {
                 is BimDimensionLine -> item.copy(id = BimDraftingId(newItemId()))
                 is BimDraftingText -> item.copy(id = BimDraftingId(newItemId()))
                 else -> null
             }
+            copy?.also { ids[item.id] = it.id }
         }
         val own = view.copy(draftingIds = notes.map { it.id.value }.toSet(), levelNotes = false)
-        return BimViewCopy(edited(sheetId, index, own, false, newViewId), newViewId, notes)
+        return BimViewCopy(edited(sheetId, index, own, false, newViewId), newViewId, notes, ids)
     }
 
     companion object {
