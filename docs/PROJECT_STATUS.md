@@ -1,13 +1,16 @@
 # LaserPlan — Estado del proyecto
 
-## Muros de capas: cálculo del 3D (2026-12-29, rama bim/3d-fluido, sin unir)
+En el móvil (2026-12-29, usuario): un cambio de muro se calcula en 191 ms. Abrir el 3D sigue
+tardando ~2,6 s (muros 1101, preparación 921, cimientos 313): pendiente.
+
+## Muros de capas: cálculo del 3D (2026-12-29, rama bim/3d-fluido, unida a main a petición del usuario)
 
 El desglose en el móvil señaló a los muros (537 de 701 ms). La casa de medición no tenía
 muros de capas; con ellos, CI reprodujo el caso. Se guardan las partes comunes de cada capa
 y se amplía la memoria de resultados: el recálculo medio pasó de ~680 a ~150 ms en CI.
 Sin medir en un móvil. El corte de muro bajo forjado se vio correcto en el móvil.
 
-## Muro bajo forjado y desglose de tiempos (2026-12-28, rama bim/3d-fluido, sin unir)
+## Muro bajo forjado y desglose de tiempos (2026-12-28, rama bim/3d-fluido, unida a main a petición del usuario)
 
 Aprobado por el usuario: un muro de altura escrita ya no invade el forjado ni la cubierta
 plana que lo cubre; se corta por debajo y la ficha avisa. El modelo conserva la altura
@@ -16,7 +19,7 @@ respeta la altura. El rótulo de tiempos del 3D muestra las cuatro partes que m�
 Límite: la regla mira el punto medio del muro; longitudes, masa y mediciones que usen la
 altura escrita no descuentan el corte.
 
-## Cálculo del 3D, segunda mejora (2026-12-28, rama bim/3d-fluido, sin unir)
+## Cálculo del 3D, segunda mejora (2026-12-28, rama bim/3d-fluido, unida a main a petición del usuario)
 
 Commit 74c812f, CI #521 correcto, firma fija. Además de las restas, se reutilizan las
 triangulaciones y las uniones de contornos (`GeometryMemo`). En la casa de medición de CI,
