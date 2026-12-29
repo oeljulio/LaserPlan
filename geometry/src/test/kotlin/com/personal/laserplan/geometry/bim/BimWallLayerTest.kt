@@ -131,7 +131,8 @@ class BimWallLayerTest {
             assertEquals(document.walls().map { it.id }.toSet(), result.map { it.wallId }.toSet())
             // La fábrica de la fachada ocupa un anillo continuo de 200 mm, sin huecos en las esquinas.
             val block = areaOf(result, "bloque-hormigon")
-            val outer = 135.0 - 15.0
+            // La cara exterior queda a la izquierda del muro: dentro o fuera según el sentido de dibujo.
+            val outer = if (ring.first() == corners.first()) 135.0 - 55.0 else 135.0 - 15.0
             val inner = outer - 200.0
             val expected = (8000.0 + 2 * outer) * (10000.0 + 2 * outer) - (8000.0 + 2 * inner) * (10000.0 + 2 * inner)
             assertEquals(expected, block, 5_000.0)
