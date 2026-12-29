@@ -256,4 +256,24 @@ class BimSheetsTest {
         val problems = BimSheetComposer.problems(set, contents, BimTitleBlock())
         assertTrue(problems.any { it.startsWith("Lámina 1, «Planta baja»") && it.endsWith("se sale del papel.") })
     }
+
+    @Test
+    fun aScheduleNeverCutsItsData() {
+        var document = room()
+        val level = document.levels().single()
+        val name = "Puerta de entrada blindada con fijo lateral"
+        val style = BimOpeningCatalog.templates.first { it.category == BimOpeningType.DOOR }
+            .copy(id = BimOpeningStyleId("largo"), name = name)
+        document = BimCommandProcessor.execute(document, BimCommand.PutOpeningStyle(style)).document
+        val opening = BimOpeningPlacement.place(
+            document, BimWallId("m0"), BimPoint2(2000.0, 50.0), style.category,
+            style.holeWidthMm, style.holeHeightMm, style.sillMm
+        ).copy(styleId = style.id)
+        document = BimCommandProcessor.execute(document, BimOpeningPlacement.put(document, opening)).document
+        val content = BimSheetComposer.content(
+            document, view.copy(kind = BimViewKind.CARPENTRY, levelId = level.id.value), null, 1200.0
+        )
+        assertTrue(content.items.filterIsInstance<BimSheetText>().any { it.text == "Puerta $name" })
+        assertTrue(content.widthMm > 91.0)
+    }
 }

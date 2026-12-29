@@ -136,6 +136,8 @@ object BimPlanSheetBuilder {
     private const val TITLE_CAPTION = 24.0
     private const val TAG_RADIUS_MM = 3.2
     private const val TABLE_ROW_MM = 5.0
+    /** Ancho holgado de una letra de cuadro, de 2,2 mm de cuerpo. */
+    private const val TABLE_CHAR_MM = 1.35
 
     /** Dibuja en mm de modelo; las plumas y los textos ya van en mm de papel. */
     private class Drawing(val free: Set<String>) {
@@ -320,14 +322,19 @@ object BimPlanSheetBuilder {
         }
     }
 
-    private fun columnTable(rows: List<BimColumnRow>) = SheetTable(
+    private fun columnTable(rows: List<BimColumnRow>) = fitted(
         listOf(24.0, 16.0, 16.0, 16.0, 28.0),
         listOf(listOf("Pilares", "Sección", "Desde", "Hasta", "Zapata")) + rows.map {
-            listOf(
-                it.names.take(16), it.section.take(10), it.fromLevel.take(10), it.toLevel.take(10),
-                it.footing.take(20)
-            )
+            listOf(it.names, it.section, it.fromLevel, it.toLevel, it.footing)
         }
+    )
+
+    /** Cuadro que no corta ningún dato: cada columna se ensancha hasta su texto más largo. */
+    private fun fitted(minimum: List<Double>, rows: List<List<String>>) = SheetTable(
+        minimum.mapIndexed { column, width ->
+            maxOf(width, rows.maxOf { it[column].length } * TABLE_CHAR_MM + 2.0)
+        },
+        rows
     )
 
     /**
@@ -345,12 +352,12 @@ object BimPlanSheetBuilder {
         )
     }
 
-    private fun carpentryTable(rows: List<BimCarpentryRow>) = SheetTable(
+    private fun carpentryTable(rows: List<BimCarpentryRow>) = fitted(
         listOf(12.0, 38.0, 22.0, 10.0, 8.0),
         listOf(listOf("Marca", "Tipo", "Ancho×Alto", "Alf.", "Ud.")) + rows.map { row ->
             val kind = if (row.type == BimOpeningType.DOOR) "Puerta" else "Ventana"
             listOf(
-                row.mark, (kind + " " + row.styleName).trim().take(26),
+                row.mark, (kind + " " + row.styleName).trim(),
                 "${Math.round(row.widthMm)}×${Math.round(row.heightMm)}",
                 if (row.type == BimOpeningType.WINDOW) Math.round(row.sillMm).toString() else "—",
                 row.openings.size.toString()
