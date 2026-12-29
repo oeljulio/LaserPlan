@@ -1,0 +1,283 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimSectionGeometry
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToLong
+import kotlin.math.sqrt
+
+/** Dibujo de una vista a su escala, en mm de papel desde su esquina superior izquierda. */
+data class BimViewContent(
+    val items: List<BimSheetItem>,
+    val widthMm: Double,
+    val heightMm: Double,
+    val warnings: List<String> = emptyList()
+)
+
+/** Rectángulo en el papel. */
+data class BimPaperBox(val xMm: Double, val yMm: Double, val widthMm: Double, val heightMm: Double) {
+    val rightMm: Double get() = xMm + widthMm
+    val bottomMm: Double get() = yMm + heightMm
+
+    fun contains(point: BimPoint2): Boolean = point.xMm in xMm..rightMm && point.yMm in yMm..bottomMm
+
+    fun overlaps(other: BimPaperBox): Boolean =
+        xMm < other.rightMm && other.xMm < rightMm && yMm < other.bottomMm && other.yMm < bottomMm
+}
+
+/**
+ * Monta las láminas: genera el dibujo de cada vista a su escala y lo coloca. Mover
+ * una vista solo vuelve a colocar el dibujo ya hecho.
+ */
+object BimSheetComposer {
+    const val MARGIN_BINDING_MM = 20.0
+    const val MARGIN_MM = 10.0
+    /** Sitio bajo cada vista para su título. */
+    const val TITLE_MM = 8.0
+    const val BLOCK_WIDTH_MM = 110.0
+    const val BLOCK_HEIGHT_MM = 30.0
+    private const val PADDING_MM = 6.0
+    private const val PEN_ROOF = 0.3
+    private const val PEN_ARROW = 0.13
+    private const val WHITE = -0x1
+
+    fun content(
+        document: BimDocument, view: BimDrawingView, projection: BimPlanProjection?, cutHeightMm: Double,
+        scene: BimScene? = null
+    ): BimViewContent {
+        if (document.level(BimLevelId(view.levelId)) == null) {
+            return placeholder("La planta de esta vista ya no existe.")
+        }
+        if (view.kind == BimViewKind.ROOF) return roof(document, view, scene ?: BimSceneBuilder.build(document))
+        if (projection == null) return placeholder("No se ha podido calcular la planta.")
+        val kind = when (view.kind) {
+            BimViewKind.FOUNDATION -> BimPlanKind.FOUNDATION
+            BimViewKind.STRUCTURE -> BimPlanKind.STRUCTURE
+            else -> BimPlanKind.ARCHITECTURE
+        }
+        val sheet = BimPlanSheetBuilder.build(
+            document, projection,
+            BimPlanSettings(BimPaper.A1, view.scale, view.hatched, view.tags, false), cutHeightMm, view.name,
+            BimPrintView(
+                view.name, BimPlanSettings(BimPaper.A1, view.scale, view.hatched, view.tags, false),
+                view.hiddenCategories, view.zone, view.hiddenIds, view.rotationDegrees
+            ),
+            BimTitleBlock(), kind
+        )
+        val warnings = sheet.warnings.filterNot { it.startsWith("La planta no cabe") }
+        fun paper(p: BimPoint2) = BimPoint2(
+            sheet.paperCenter.xMm + (p.xMm - sheet.modelCenter.xMm) / sheet.scale,
+            sheet.paperCenter.yMm - (p.yMm - sheet.modelCenter.yMm) / sheet.scale
+        )
+        val zone = view.zone ?: return framed(sheet.items, warnings)
+        val from = paper(BimPoint2(zone.minXmm, zone.maxYmm))
+        val to = paper(BimPoint2(zone.maxXmm, zone.minYmm))
+        return BimViewContent(
+            sheet.items.map { shifted(it, -from.xMm, -from.yMm) }, to.xMm - from.xMm, to.yMm - from.yMm, warnings
+        )
+    }
+
+    /** Las capas que se pintan en una lámina: marco y cajetín, y después cada vista. */
+    fun compose(
+        set: BimSheetSet, sheet: BimSheet, contents: Map<String, BimViewContent>,
+        titleBlock: BimTitleBlock, project: String
+    ): List<BimPlanSheet> {
+        val whole = BimPoint2(0.0, 0.0) to BimPoint2(sheet.widthMm, sheet.heightMm)
+        val index = set.sheets.indexOfFirst { it.id == sheet.id }
+        val layers = mutableListOf(
+            BimPlanSheet(
+                sheet.widthMm, sheet.heightMm, whole, emptyList(),
+                frame(sheet, titleBlock, project, "${index + 1}/${set.sheets.size}"), true, emptyList()
+            )
+        )
+        sheet.placements.forEach { placement ->
+            val view = set.view(placement.viewId) ?: return@forEach
+            val content = contents[view.id] ?: return@forEach
+            val box = BimPaperBox(placement.xMm, placement.yMm, content.widthMm, content.heightMm)
+            val fits = box.xMm >= MARGIN_BINDING_MM && box.yMm >= MARGIN_MM &&
+                box.rightMm <= sheet.widthMm - MARGIN_MM && box.bottomMm + TITLE_MM <= sheet.heightMm - MARGIN_MM
+            val title = BimSheetText(
+                BimPoint2(box.xMm, box.bottomMm + 5.0), "${view.name} · E 1:${view.scale}", 3.5, false
+            )
+            layers += BimPlanSheet(
+                sheet.widthMm, sheet.heightMm,
+                BimPoint2(box.xMm, box.yMm) to BimPoint2(box.rightMm, box.bottomMm),
+                content.items.map { shifted(it, box.xMm, box.yMm) }, listOf(title), fits, content.warnings,
+                view.scale.toDouble()
+            )
+        }
+        return layers
+    }
+
+    /** Primer hueco libre para un dibujo de ese tamaño; si no lo hay, arriba a la izquierda. */
+    fun freeSpot(sheet: BimSheet, taken: List<BimPaperBox>, widthMm: Double, heightMm: Double): BimPoint2 {
+        val left = MARGIN_BINDING_MM + 5.0
+        val top = MARGIN_MM + 5.0
+        val occupied = taken.map { it.copy(heightMm = it.heightMm + TITLE_MM) } + BimPaperBox(
+            sheet.widthMm - MARGIN_MM - BLOCK_WIDTH_MM, sheet.heightMm - MARGIN_MM - BLOCK_HEIGHT_MM,
+            BLOCK_WIDTH_MM, BLOCK_HEIGHT_MM
+        )
+        val xs = (listOf(left) + occupied.map { it.rightMm + 5.0 }).sorted()
+        val ys = (listOf(top) + occupied.map { it.bottomMm + 5.0 }).sorted()
+        ys.forEach { y ->
+            xs.forEach { x ->
+                val box = BimPaperBox(x, y, widthMm, heightMm + TITLE_MM)
+                if (box.rightMm <= sheet.widthMm - MARGIN_MM && box.bottomMm <= sheet.heightMm - MARGIN_MM &&
+                    occupied.none(box::overlaps)
+                ) return BimPoint2(x, y)
+            }
+        }
+        return BimPoint2(left, top)
+    }
+
+    /** Ajusta una vista que se arrastra a los bordes y centros de las demás, para alinearlas. */
+    fun snapped(box: BimPaperBox, others: List<BimPaperBox>, toleranceMm: Double): BimPoint2 {
+        fun offset(mine: List<Double>, theirs: List<Double>): Double =
+            mine.flatMap { a -> theirs.map { it - a } }.filter { abs(it) <= toleranceMm }
+                .minByOrNull { abs(it) } ?: 0.0
+        val dx = offset(
+            listOf(box.xMm, box.xMm + box.widthMm / 2, box.rightMm),
+            others.flatMap { listOf(it.xMm, it.xMm + it.widthMm / 2, it.rightMm) }
+        )
+        val dy = offset(
+            listOf(box.yMm, box.yMm + box.heightMm / 2, box.bottomMm),
+            others.flatMap { listOf(it.yMm, it.yMm + it.heightMm / 2, it.bottomMm) }
+        )
+        return BimPoint2(box.xMm + dx, box.yMm + dy)
+    }
+
+    private fun placeholder(warning: String) = BimViewContent(
+        listOf(BimSheetText(BimPoint2(30.0, 15.0), warning, 3.0, true)), 60.0, 30.0, listOf(warning)
+    )
+
+    /** Recorta al contenido, con un margen para textos y cotas del borde. */
+    private fun framed(items: List<BimSheetItem>, warnings: List<String>): BimViewContent {
+        val points = items.flatMap { item ->
+            when (item) {
+                is BimSheetPath -> item.rings.flatten()
+                is BimSheetArc -> listOf(item.center)
+                is BimSheetText -> listOf(item.anchor)
+                is BimSheetHatch -> item.rings.flatten()
+            }
+        }
+        if (points.isEmpty()) return placeholder(warnings.firstOrNull() ?: "No hay nada que dibujar.")
+        val left = points.minOf { it.xMm } - PADDING_MM
+        val top = points.minOf { it.yMm } - PADDING_MM
+        return BimViewContent(
+            items.map { shifted(it, -left, -top) },
+            points.maxOf { it.xMm } + PADDING_MM - left, points.maxOf { it.yMm } + PADDING_MM - top, warnings
+        )
+    }
+
+    private fun shifted(item: BimSheetItem, dx: Double, dy: Double): BimSheetItem {
+        fun move(p: BimPoint2) = BimPoint2(p.xMm + dx, p.yMm + dy)
+        return when (item) {
+            is BimSheetPath -> item.copy(rings = item.rings.map { ring -> ring.map(::move) })
+            is BimSheetHatch -> item.copy(rings = item.rings.map { ring -> ring.map(::move) })
+            is BimSheetArc -> item.copy(center = move(item.center))
+            is BimSheetText -> item.copy(anchor = move(item.anchor))
+        }
+    }
+
+    /** Las cubiertas vistas desde arriba, con la pendiente de cada faldón. */
+    private fun roof(document: BimDocument, view: BimDrawingView, scene: BimScene): BimViewContent {
+        val azoteas = document.slabs()
+            .filter { slab -> slab.typeId?.let(document::slabType)?.use == BimSlabUse.ROOF }
+            .map { it.id.value }.toSet()
+        data class Face(val id: String, val nx: Long, val ny: Long, val offset: Long)
+        val rings = LinkedHashMap<Face, MutableList<List<BimPoint2>>>()
+        val heights = HashMap<Face, Double>()
+        val slopes = HashMap<Face, Pair<Double, Double>>()
+        scene.meshes.filter {
+            (it.kind == BimMeshKind.ROOF || it.elementId in azoteas) && it.elementId !in view.hiddenIds
+        }.forEach { mesh ->
+            mesh.triangles.chunked(3).forEach { (a, b, c) ->
+                val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
+                val ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
+                val nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                val length = sqrt(nx * nx + ny * ny + nz * nz)
+                if (length <= 0.0 || nz / length < 0.1) return@forEach
+                val ux = nx / length
+                val uy = ny / length
+                val uz = nz / length
+                val face = Face(
+                    mesh.elementId, (ux * 1000).roundToLong(), (uy * 1000).roundToLong(),
+                    ((ux * a.xMm + uy * a.yMm + uz * a.zMm) / 10.0).roundToLong()
+                )
+                rings.getOrPut(face) { ArrayList() } += listOf(a, b, c).map { BimPoint2(it.xMm, it.yMm) }
+                heights[face] = maxOf(heights[face] ?: a.zMm, a.zMm, b.zMm, c.zMm)
+                slopes[face] = ux / uz to uy / uz
+            }
+        }
+        if (rings.isEmpty()) return placeholder("No hay cubiertas.")
+        val items = ArrayList<BimSheetItem>()
+        val labels = ArrayList<BimSheetItem>()
+        fun paper(p: BimPoint2): BimPoint2 {
+            val turned = BimPrintView.turned(p, -view.rotationDegrees)
+            return BimPoint2(turned.xMm / view.scale, -turned.yMm / view.scale)
+        }
+        // De abajo arriba: lo alto tapa lo que queda debajo.
+        rings.keys.sortedBy { heights.getValue(it) }.forEach { face ->
+            BimSectionGeometry.union(rings.getValue(face)).forEach { piece ->
+                items += BimSheetPath(piece.map { ring -> ring.map(::paper) }, true, WHITE, PEN_ROOF)
+                val (sx, sy) = slopes.getValue(face)
+                val percent = hypot(sx, sy) * 100.0
+                val outer = piece.first().map(::paper)
+                val wide = outer.maxOf { it.xMm } - outer.minOf { it.xMm }
+                val high = outer.maxOf { it.yMm } - outer.minOf { it.yMm }
+                if (percent >= 0.5 && minOf(wide, high) > 10.0) {
+                    val centre = BimPoint2(outer.sumOf { it.xMm } / outer.size, outer.sumOf { it.yMm } / outer.size)
+                    // La flecha apunta hacia donde corre el agua.
+                    val down = paper(BimPoint2(sx, sy))
+                    val size = hypot(down.xMm, down.yMm)
+                    val dx = down.xMm / size
+                    val dy = down.yMm / size
+                    val tail = BimPoint2(centre.xMm - dx * 4.0, centre.yMm - dy * 4.0)
+                    val tip = BimPoint2(centre.xMm + dx * 4.0, centre.yMm + dy * 4.0)
+                    labels += BimSheetPath(listOf(listOf(tail, tip)), false, penMm = PEN_ARROW)
+                    labels += BimSheetPath(
+                        listOf(
+                            listOf(
+                                BimPoint2(tip.xMm - dx * 2.0 - dy, tip.yMm - dy * 2.0 + dx), tip,
+                                BimPoint2(tip.xMm - dx * 2.0 + dy, tip.yMm - dy * 2.0 - dx)
+                            )
+                        ), false, penMm = PEN_ARROW
+                    )
+                    labels += BimSheetText(
+                        BimPoint2(centre.xMm, centre.yMm - 3.0), "${percent.roundToLong()} %", 2.5, true
+                    )
+                }
+            }
+        }
+        val all = items + labels
+        val zone = view.zone ?: return framed(all, emptyList())
+        val left = zone.minXmm / view.scale
+        val top = -zone.maxYmm / view.scale
+        return BimViewContent(
+            all.map { shifted(it, -left, -top) },
+            (zone.maxXmm - zone.minXmm) / view.scale, (zone.maxYmm - zone.minYmm) / view.scale
+        )
+    }
+
+    private fun frame(sheet: BimSheet, block: BimTitleBlock, project: String, number: String): List<BimSheetItem> {
+        val right = sheet.widthMm - MARGIN_MM
+        val bottom = sheet.heightMm - MARGIN_MM
+        fun box(x0: Double, y0: Double) = BimSheetPath(
+            listOf(listOf(BimPoint2(x0, y0), BimPoint2(right, y0), BimPoint2(right, bottom), BimPoint2(x0, bottom))),
+            true, penMm = 0.35
+        )
+        fun joined(vararg parts: Pair<String, String>) = parts.filter { it.second.isNotBlank() }
+            .joinToString(" · ") { (label, value) -> if (label.isEmpty()) value else "$label: $value" }
+        val x = right - BLOCK_WIDTH_MM
+        val y = bottom - BLOCK_HEIGHT_MM
+        val lines = listOf(
+            block.project.ifBlank { project } to 3.5,
+            joined("Situación" to block.location, "Promotor" to block.client) to 2.5,
+            "${sheet.name} · ${sheet.paper.name}" to 3.0,
+            joined("Autor" to block.author, "Fecha" to block.date, "Plano" to number) to 2.5
+        ).filter { it.first.isNotEmpty() }
+        return listOf(box(MARGIN_BINDING_MM, MARGIN_MM), box(x, y)) + lines.mapIndexed { index, (text, size) ->
+            BimSheetText(BimPoint2(x + 3.0, y + 7.0 + index * 6.5), text.take(68), size, false)
+        }
+    }
+}
