@@ -100,7 +100,8 @@ internal fun BimEditorViewModel.syncOpenView() {
     val viewId = open.sheetId?.let { sheets.sheet(it)?.placements?.getOrNull(open.index)?.viewId }
         ?: open.viewId.takeIf { sheets.view(it) != null } ?: open.originalId
     val view = sheets.view(viewId)
-    if (view == null) {
+    // Deshacer puede quitar la vista o su planta.
+    if (view == null || view.levelId != state.activeLevelId.value) {
         closeView()
         return
     }

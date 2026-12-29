@@ -1431,8 +1431,6 @@ class BimEditorViewModel(
     /** Muestra la planta [id]. */
     fun goToLevel(id: BimLevelId) {
         val level = state.document.level(id)?.takeIf { it.id != state.activeLevelId } ?: return
-        // Una vista es de su planta: al cambiar de planta se vuelve al modelo.
-        closeView()
         showLevel(level)
     }
 
