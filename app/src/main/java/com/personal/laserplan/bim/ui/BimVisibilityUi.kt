@@ -1,18 +1,22 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,7 +28,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
@@ -77,11 +87,50 @@ internal fun BimVisibilityDialog(state: BimEditorUiState, viewModel: BimEditorVi
     )
 }
 
-/** Recuerda que falta algo a la vista, para no confundirlo con un borrado. */
+/**
+ * Ojo tachado que avisa de que hay elementos ocultos; no aparece si se ve todo.
+ * Al tocarlo ofrece mostrarlo todo o abrir la lista de visibilidad.
+ */
 @Composable
-internal fun BimHiddenNotice(state: BimEditorUiState, viewModel: BimEditorViewModel, modifier: Modifier = Modifier) {
+internal fun BimHiddenEye(
+    state: BimEditorUiState,
+    viewModel: BimEditorViewModel,
+    onVisibility: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     if (state.visibility.isEmpty) return
-    Surface(modifier = modifier.padding(6.dp), tonalElevation = 3.dp, shape = MaterialTheme.shapes.medium) {
-        TextButton(onClick = viewModel::showAll) { Text("Hay elementos ocultos · Mostrar todo") }
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Surface(tonalElevation = 3.dp, shape = CircleShape) {
+            IconButton(
+                onClick = { open = true },
+                modifier = Modifier.testTag("hidden-eye").semantics { contentDescription = "Hay elementos ocultos" }
+            ) { CrossedEye() }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("Mostrar todo") }, onClick = { open = false; viewModel.showAll() })
+            DropdownMenuItem(text = { Text("Visibilidad…") }, onClick = { open = false; onVisibility() })
+        }
+    }
+}
+
+/** Icono dibujado aquí para no añadir la librería de iconos ampliada. */
+@Composable
+private fun CrossedEye() {
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(Modifier.size(24.dp)) {
+        val width = 2.dp.toPx()
+        val eye = Path().apply {
+            moveTo(size.width * 0.06f, size.height * 0.5f)
+            quadraticTo(size.width * 0.5f, size.height * 0.05f, size.width * 0.94f, size.height * 0.5f)
+            quadraticTo(size.width * 0.5f, size.height * 0.95f, size.width * 0.06f, size.height * 0.5f)
+            close()
+        }
+        drawPath(eye, color, style = Stroke(width))
+        drawCircle(color, size.width * 0.13f)
+        drawLine(
+            color, Offset(size.width * 0.14f, size.height * 0.12f),
+            Offset(size.width * 0.86f, size.height * 0.88f), width, StrokeCap.Round
+        )
     }
 }

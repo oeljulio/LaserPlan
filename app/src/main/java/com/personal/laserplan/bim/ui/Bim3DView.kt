@@ -281,7 +281,9 @@ internal fun Bim3DView(
             ).joinToString(" · ")
             Text(
                 if (parts.isEmpty()) summary else "$summary\n$parts",
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).widthIn(max = 200.dp)
+                modifier = Modifier.align(Alignment.TopStart)
+                    // Debajo del ojo de elementos ocultos.
+                    .padding(start = 6.dp, top = if (hidden.isEmpty()) 6.dp else 60.dp).widthIn(max = 200.dp)
                     .background(MaterialTheme.colorScheme.surface).padding(6.dp).testTag("bim-3d-timings"),
                 style = MaterialTheme.typography.labelSmall
             )

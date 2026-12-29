@@ -5197,3 +5197,5 @@ Aprobada por el usuario en la rama `bim/tiempos-planta`, sin unir a `main`.
 - «Ocultar» en la ficha (este elemento o todos los de su tipo), «Visibilidad» en ⋮ por categorías, aviso «Mostrar todo». Sustituye a «Ocultar cubiertas», que no llegaba a verse.
 - Solo afecta a la planta y al 3D: no cambia el modelo ni el formato, no se guarda al cerrar la app; recintos, cuadros y PDF no lo usan. El enganche al dibujar sigue usando los nodos de muros ocultos.
 - CI #549 correcta (11fb1d1), firma fija.
+
+Aviso de elementos ocultos: el texto inferior tapaba las categorías; ahora es un ojo tachado junto al selector de planta y arriba a la izquierda en 3D, con «Mostrar todo» y «Visibilidad…».

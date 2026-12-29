@@ -423,7 +423,8 @@ class BimEditorScreenTest {
             // Sigue en el modelo: solo deja de verse.
             assertEquals(1, viewModel.state.document.walls().size)
         }
-        composeRule.onNodeWithText("Hay elementos ocultos · Mostrar todo").performClick()
+        composeRule.onNodeWithTag("hidden-eye").performClick()
+        composeRule.onNodeWithText("Mostrar todo").performClick()
         composeRule.runOnIdle {
             viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
             assertEquals(viewModel.state.document.walls().single().id, viewModel.state.selectedWallId)
