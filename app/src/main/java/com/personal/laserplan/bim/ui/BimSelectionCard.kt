@@ -44,7 +44,7 @@ internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewM
         slab != null -> SlabCard(slab, viewModel, onMore, close)
         element != null -> ElementCard(element, viewModel, onMore, close)
         foundation != null -> BimCompactCard(
-            BimFoundationIds.describe(state.document, foundation), emptyList(), {}, onMore, close
+            BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close
         )
     }
 }
