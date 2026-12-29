@@ -102,6 +102,42 @@ class BimWallLayerTest {
         }
     }
 
+    /** Una planta como la de una vivienda: esquinas, fachada de bloque y tabiques en T. */
+    @Test
+    fun aHousePlanKeepsItsLayersInBothDrawingDirections() {
+        fun typeOf(id: String, name: String) = BimWallCatalog.templates.first { it.name == name }.let {
+            BimWallType(BimWallTypeId(id), it.name, it.function, layersThicknessMm(it.layers), it.layers)
+        }
+        val facade = typeOf("f", "Fachada de bloque de hormigón")
+        val partition = typeOf("p", "Tabique cerámico")
+        fun BimDocument.add(from: BimPoint2, to: BimPoint2, type: BimWallType): BimDocument {
+            fun end(point: BimPoint2) = BimWallConnection.detect(this, level, point, 1.0)
+                ?.let { BimWallEnd.Connected(it) } ?: BimWallEnd.Free(point)
+            return run(
+                BimWallConnection.create(this, level, end(from), end(to), type.thicknessMm, typeId = type.id).command
+            )
+        }
+        val corners = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 10000.0), BimPoint2(0.0, 10000.0)
+        )
+        listOf(corners, corners.reversed()).forEach { ring ->
+            var document = BimDocument.empty().run(BimWallTypeCommands.create(BimDocument.empty(), facade))
+            document = document.run(BimWallTypeCommands.create(document, partition))
+            ring.indices.forEach { document = document.add(ring[it], ring[(it + 1) % ring.size], facade) }
+            document = document.add(BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 10000.0), partition)
+            document = document.add(BimPoint2(0.0, 6500.0), BimPoint2(4000.0, 6500.0), partition)
+            document = document.add(BimPoint2(4000.0, 3500.0), BimPoint2(8000.0, 3500.0), partition)
+            val result = bands(document)
+            assertEquals(document.walls().map { it.id }.toSet(), result.map { it.wallId }.toSet())
+            // La fábrica de la fachada ocupa un anillo continuo de 200 mm, sin huecos en las esquinas.
+            val block = areaOf(result, "bloque-hormigon")
+            val outer = 135.0 - 15.0
+            val inner = outer - 200.0
+            val expected = (8000.0 + 2 * outer) * (10000.0 + 2 * outer) - (8000.0 + 2 * inner) * (10000.0 + 2 * inner)
+            assertEquals(expected, block, 5_000.0)
+        }
+    }
+
     @Test
     fun layersFlippedWallsAndMaterialDataSurviveSaving() {
         val (straight, wallId) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0))
