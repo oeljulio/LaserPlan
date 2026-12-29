@@ -1,5 +1,12 @@
 # LaserPlan — Estado del proyecto
 
+## Muros de capas: cálculo del 3D (2026-12-29, rama bim/3d-fluido, sin unir)
+
+El desglose en el móvil señaló a los muros (537 de 701 ms). La casa de medición no tenía
+muros de capas; con ellos, CI reprodujo el caso. Se guardan las partes comunes de cada capa
+y se amplía la memoria de resultados: el recálculo medio pasó de ~680 a ~150 ms en CI.
+Sin medir en un móvil. El corte de muro bajo forjado se vio correcto en el móvil.
+
 ## Muro bajo forjado y desglose de tiempos (2026-12-28, rama bim/3d-fluido, sin unir)
 
 Aprobado por el usuario: un muro de altura escrita ya no invade el forjado ni la cubierta
