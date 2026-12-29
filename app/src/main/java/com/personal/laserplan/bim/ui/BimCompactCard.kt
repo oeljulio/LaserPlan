@@ -42,6 +42,8 @@ internal class BimCompactField(
  */
 @Composable
 internal fun BimCompactCard(
+    /** Identidad del objeto: lo escrito sin aplicar no pasa a otro igual. */
+    id: String,
     title: String,
     fields: List<BimCompactField>,
     apply: (List<String>) -> Unit,
@@ -52,11 +54,12 @@ internal fun BimCompactCard(
     warning: String? = null
 ) {
     val initial = fields.map { it.text }
-    var texts by remember(title, initial) { mutableStateOf(initial) }
+    var texts by remember(id, initial) { mutableStateOf(initial) }
     val focus = LocalFocusManager.current
     fun commit() {
         focus.clearFocus(force = true)
-        apply(texts)
+        // Aceptar sin cambios no crea una revisión ni un paso de deshacer.
+        if (texts != initial) apply(texts)
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {

@@ -245,6 +245,10 @@ fun BimEditorScreen(
                         text = { Text(if (timings3d) "Ocultar tiempos del 3D" else "Ver tiempos del 3D") },
                         onClick = { menuOpen = false; timings3d = !timings3d }
                     )
+                    Text(
+                        state.saveStatus, style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
                     DropdownMenuItem(
                         text = { Text("Guardar") },
                         enabled = state.storageError == null && !state.migrationRequired,
@@ -300,7 +304,9 @@ fun BimEditorScreen(
         val clearance = with(LocalDensity.current) { 48.dp.toPx() }
         val selectionKey = state.selectedWallId?.value ?: state.selectedOpeningId?.value
             ?: state.selectedElementId?.value
-        LaunchedEffect(selectionKey, overlayHeight, canvasSize, view3d) {
+        LaunchedEffect(selectionKey, state.propertiesOpen, state.detailsId, view3d) {
+            // Espera a que la ficha tenga su altura.
+            delay(120)
             val current = latestState.value
             if (view3d || current.activeTool != BimEditorTool.SELECT || current.wallDrag != null) return@LaunchedEffect
             val point = selectionPoint(current) ?: return@LaunchedEffect
@@ -342,6 +348,7 @@ fun BimEditorScreen(
                     else -> viewModel.selectWall(state.document.walls().first { it.id.value == id }.id)
                 }
             }
+            viewModel.collapseSelection()
         }
         if (split && !view3d) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
@@ -671,7 +678,7 @@ fun BimEditorScreen(
             ) {
                 Column(
                     // Nunca más de la mitad larga de la pantalla: el modelo se sigue viendo.
-                    modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+                    modifier = Modifier.heightIn(max = max(320f, LocalConfiguration.current.screenHeightDp * 0.55f).dp)
                         .verticalScroll(rememberScrollState()).padding(4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {

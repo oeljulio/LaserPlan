@@ -893,6 +893,11 @@ class BimEditorViewModel(
             "No hay un punto exacto sobre ese muro en este lugar. Desactiva Snap para dibujar sin conectar."
     }
 
+    /** Deja lo tocado con la ficha compacta, como tras un primer toque. */
+    fun collapseSelection() {
+        state = state.copy(propertiesOpen = false, detailsId = null)
+    }
+
     /** Publica un mensaje de validación de la interfaz sin tocar el documento. */
     fun showMessage(message: String) {
         state = state.copy(message = message, messageSerial = state.messageSerial + 1)
@@ -1123,7 +1128,7 @@ class BimEditorViewModel(
             selectedTextId = null,
             selectedSpaceId = null, selectedSlabId = null, selectedElementId = null,
             selectedSeparatorId = null,
-            propertiesOpen = id != null,
+            propertiesOpen = id != null, detailsId = null,
             editingTypeId = null, editingSlabTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
         )
@@ -1496,10 +1501,6 @@ class BimEditorViewModel(
             selectWall(hit)
             state = state.copy(propertiesOpen = false)
         }
-    }
-
-    internal fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
-        selectWall(wallAt(point, hitToleranceMm)?.id)
     }
 
     internal fun wallAt(point: BimPoint2, hitToleranceMm: Double) =

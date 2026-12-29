@@ -44,7 +44,7 @@ internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewM
         slab != null -> SlabCard(slab, viewModel, onMore, close)
         element != null -> ElementCard(element, viewModel, onMore, close)
         foundation != null -> BimCompactCard(
-            BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close
+            foundation, BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close
         )
     }
 }
@@ -64,6 +64,7 @@ private fun WallCard(
     val trimmed = remember(state.document, wall.id) { BimStoreys.trimmedHeight(state.document, wall) }
     val type = wall.typeId?.let(state.document::wallType)?.name
     BimCompactCard(
+        id = wall.id.value,
         title = "Muro" + (type?.let { " · $it" } ?: "") + " (mm)",
         fields = listOf(
             BimCompactField("Longitud", initial[0], "wall-length-field"),
@@ -111,7 +112,7 @@ private fun OpeningCard(
         )
     )
     BimCompactCard(
-        title = "$name (mm)", fields = fields,
+        id = opening.id.value, title = "$name (mm)", fields = fields,
         apply = { texts ->
             // Solo se cambia lo que se haya escrito.
             val values = texts.indices.map { if (texts[it] == initial[it]) null else texts[it].number() ?: Double.NaN }
@@ -135,7 +136,7 @@ private fun OpeningCard(
 private fun SlabCard(slab: BimSlab, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit) {
     val initial = listOf(formatMillimeters(slab.thicknessMm), formatMillimeters(slab.topOffsetMm))
     BimCompactCard(
-        title = slab.name + " (mm)",
+        id = slab.id.value, title = slab.name + " (mm)",
         fields = listOf(
             BimCompactField("Espesor", initial[0], "slab-thickness-field", readOnly = slab.typeId != null),
             BimCompactField("Cota superior", initial[1], "slab-top-field")
@@ -190,7 +191,7 @@ private fun ElementCard(
     val initial = measures.map { formatMillimeters(it.value) }
     val turnable = element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular
     BimCompactCard(
-        title = element.name + " (mm)",
+        id = element.id.value, title = element.name + " (mm)",
         fields = measures.mapIndexed { index, it -> BimCompactField(it.label, initial[index], "element-field-$index") },
         apply = { texts ->
             val changed = texts.indices.filter { texts[it] != initial[it] }

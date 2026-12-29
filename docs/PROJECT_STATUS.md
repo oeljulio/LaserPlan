@@ -5128,3 +5128,16 @@ ambos criterios.
 - Pantalla de inicio: continuar, proyecto nuevo, cargar `.laserplan`, abrir recientes (por fecha de guardado) y papelera. «Nuevo objeto paramétrico» visible y desactivado: el editor de objetos está en diseño y sin aprobar.
 - Importar crea una identidad de documento nueva y traslada sus preferencias. Las copias importadas antes siguen compartiéndolas.
 - Preferencias con sustitución atómica y copia anterior. Aviso y licencia de Filament en los assets. El plano muestra por qué falla.
+
+## Interfaz (2026-12-29, rama `bim/interfaz`, sin unir; pendiente de aceptación en móvil)
+
+- Aprobado por el usuario. Al primer toque, ficha compacta: hasta tres medidas, «Más», Borrar. Segundo toque o «Más»: ficha completa, con apartados plegados y como máximo un 55 % de la pantalla. Antes un muro abría la ficha completa al primer toque.
+- La planta se desplaza si la ficha tapa el muro, hueco o elemento tocado (en 3D la cámara no se mueve).
+- Barra: Replanteo, Estructura, Arquitectura, Forjados y Planos. «Cerramiento» pasa a llamarse «Zuncho». Niveles incluye añadir y duplicar; «Cuadros» reúne superficies y pilares. Revisar, Corte y Ajustar, en ⋮. «Unir tramos» está en Encuentros de la ficha del muro.
+- La línea fija de estado se sustituye por avisos de 5 s; el estado del guardado se ve en ⋮ y los errores de guardado quedan fijos.
+- Sin cambios en el modelo ni en el formato.
+
+### Auditoría de la tanda
+
+- Corregido: texto sin aplicar que pasaba a otro objeto igual; aceptar sin cambios creaba una revisión; la planta se desplazaba al salir el teclado; el forjado se reabría en ficha completa; tocar en 3D con pantalla partida abría la ficha completa; código sin uso (`selectWallAt`, `changeLevel`).
+- Pendiente: primera apertura del 3D (~2,6 s); unión en L (sin aprobar); PDF con geometría propia; gestos de arrastre sin pruebas; `BimEditorScreen.kt` supera las 1.200 líneas; 10 avisos menores del compilador; la ficha de cimentación no muestra campos de medida (van en su cuadro); `AGENTS.md` conserva texto histórico.

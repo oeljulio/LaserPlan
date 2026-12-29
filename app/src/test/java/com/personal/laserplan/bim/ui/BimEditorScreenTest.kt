@@ -385,4 +385,22 @@ class BimEditorScreenTest {
         composeRule.onNodeWithContentDescription("Más opciones").performClick()
         composeRule.onNodeWithText("Revisar obra").assertIsDisplayed()
     }
+
+    @Test
+    fun aWallOpensCompactOnTheFirstTapAndFullOnTheSecond() {
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectWall(null)
+            val revision = viewModel.state.document.revision
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+            assertFalse(viewModel.state.propertiesOpen)
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+            assertEquals(true, viewModel.state.propertiesOpen)
+            assertEquals(revision, viewModel.state.document.revision)
+        }
+    }
 }
