@@ -58,6 +58,8 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimSheetKey
 import com.personal.laserplan.bim.presentation.addViewNotes
 import com.personal.laserplan.bim.presentation.setTitleBlock
+import com.personal.laserplan.geometry.bim.BimCarpentrySchedule
+import com.personal.laserplan.geometry.bim.BimColumnSchedule
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimLevelId
@@ -84,7 +86,7 @@ internal fun BimEditorViewModel.contentOf(
 ): BimViewContent {
     val key = BimSheetKey(view.copy(id = "", name = ""), document.revision, cutHeightMm, owned)
     return sheetContents[key] ?: runCatching {
-        val projection = if (view.kind == BimViewKind.ROOF) null else
+        val projection = if (view.kind == BimViewKind.ROOF || view.kind.isTable) null else
             (BimPlanProjector.project(document, BimLevelId(view.levelId)) as? BimProjectionOutcome.Success)
                 ?.projection
         BimSheetComposer.content(document, view, projection, cutHeightMm, owned = owned)
@@ -105,12 +107,23 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
         (if (set.usage(it.id) > 0) "Compartir «${it.name}»" else "Añadir «${it.name}»") + " (1:${it.scale})" to it
     }
     val names = set.views.map { it.name }.toSet()
-    val areas = state.printViews.map { area ->
-        "Área «${area.name}»" to BimDrawingView(
-            BimSheetSet.newId(), area.name, BimViewKind.ARCHITECTURE, state.activeLevelId.value,
-            area.settings.scale, area.zone, area.rotationDegrees, area.hiddenCategories, area.hiddenIds,
-            if (area.settings.hatched) BimViewDetail.HIGH else BimViewDetail.LOW, area.settings.tags
-        )
+    // Un área no guarda en qué planta se dibujó: se ofrece en cada una para que se elija.
+    val areas = state.printViews.flatMap { area ->
+        levels.map { level ->
+            val suffix = if (levels.size > 1) " · ${level.name}" else ""
+            "Área «${area.name}»$suffix" to BimDrawingView(
+                BimSheetSet.newId(), area.name + suffix, BimViewKind.ARCHITECTURE, level.id.value,
+                area.settings.scale, area.zone, area.rotationDegrees, area.hiddenCategories, area.hiddenIds,
+                if (area.settings.hatched) BimViewDetail.HIGH else BimViewDetail.LOW, area.settings.tags
+            )
+        }
+    }
+    val carpentry = levels.filter { BimCarpentrySchedule.rows(state.document, it.id).isNotEmpty() }.map {
+        "Cuadro de carpintería: ${it.name}" to
+            fresh("Carpintería ${it.name}", BimViewKind.CARPENTRY, it.id.value)
+    }
+    val columns = levels.firstOrNull()?.takeIf { BimColumnSchedule.rows(state.document).isNotEmpty() }?.let {
+        listOf("Cuadro de pilares" to fresh("Cuadro de pilares", BimViewKind.COLUMNS, it.id.value))
     }
     val roof = levels.lastOrNull()?.let { listOf("Planta de cubiertas" to fresh("Cubiertas", BimViewKind.ROOF, it.id.value)) }
     val plans = levels.map { "Planta: ${it.name}" to fresh(it.name, BimViewKind.ARCHITECTURE, it.id.value) }
@@ -121,7 +134,7 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
     val structure = levels.map {
         "Estructura: ${it.name}" to fresh("Estructura ${it.name}", BimViewKind.STRUCTURE, it.id.value)
     }
-    return saved + (plans + roof.orEmpty() + areas + foundation.orEmpty() + structure)
+    return saved + (plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
         .filterNot { it.second.name in names }
 }
 
@@ -172,6 +185,8 @@ internal fun BimSheetsScreen(
         drawn[placement.viewId]?.let { BimPaperBox(placement.xMm, placement.yMm, it.widthMm, it.heightMm) }
     }.orEmpty()
 
+    var problems by remember { mutableStateOf<List<String>?>(null) }
+
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) scope.launch {
             busy = true
@@ -193,12 +208,41 @@ internal fun BimSheetsScreen(
         }
     }
 
+    fun launchSave() {
+        runCatching { save.launch("$title láminas.pdf") }
+            .onFailure { message = "No hay dónde guardar archivos en este dispositivo." }
+    }
+
+    /** Antes de guardar, avisa de lo que saldría mal en cualquiera de las láminas. */
+    fun exportPdf() {
+        message = null
+        scope.launch {
+            busy = true
+            val found = withContext(Dispatchers.Default) {
+                val needed = set.sheets.flatMap { it.placements }.mapNotNull { set.view(it.viewId) }.distinct()
+                BimSheetComposer.problems(
+                    set, needed.associate { it.id to viewModel.contentOf(document, cut, it, set.ownedIds) },
+                    state.titleBlock
+                )
+            }
+            busy = false
+            if (found.isEmpty()) launchSave() else problems = found
+        }
+    }
+
+    /** Aplica [next] en todos los sitios donde está [view]; los textos conservan su tamaño en el papel. */
+    fun applyEverywhere(index: Int, view: BimDrawingView, next: BimDrawingView) {
+        val current = sheet ?: return
+        viewModel.addViewNotes(view.rescaledNotes(viewModel.state.document, next.scale))
+        viewModel.updateSheets(viewModel.sheets.edited(current.id, index, next, true))
+    }
+
     /** Si la vista está en más sitios, el usuario decide antes de cambiarla. */
     fun change(index: Int, next: BimDrawingView) {
         val current = sheet ?: return
-        val viewId = current.placements.getOrNull(index)?.viewId ?: return
-        if (set.usage(viewId) > 1) pending = index to next
-        else viewModel.updateSheets(set.edited(current.id, index, next, true))
+        val view = current.placements.getOrNull(index)?.let { set.view(it.viewId) } ?: return
+        if (set.usage(view.id) > 1) pending = index to next
+        else applyEverywhere(index, view, next)
     }
 
     fun add(view: BimDrawingView) {
@@ -220,11 +264,7 @@ internal fun BimSheetsScreen(
             TextButton(onClick = onClose) { Text("← Modelo") }
             Text("Láminas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             Button(
-                onClick = {
-                    message = null
-                    runCatching { save.launch("$title láminas.pdf") }
-                        .onFailure { message = "No hay dónde guardar archivos en este dispositivo." }
-                },
+                onClick = ::exportPdf,
                 enabled = !busy && set.sheets.any { it.placements.isNotEmpty() }
             ) { Text("PDF") }
         }
@@ -290,7 +330,10 @@ internal fun BimSheetsScreen(
             sheet, layers, boxes, selected,
             onSelect = { selected = it },
             onMove = { index, x, y -> viewModel.updateSheets(set.moved(sheet.id, index, x, y)) },
-            onOpen = { onOpen(sheet.id, it) },
+            onOpen = { index ->
+                val kind = sheet.placements.getOrNull(index)?.let { set.view(it.viewId) }?.kind
+                if (kind != null && !kind.isTable) onOpen(sheet.id, index)
+            },
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
         val notes = listOfNotNull(viewModel.sheetsError, message, if (busy) "Preparando…" else null) +
@@ -316,7 +359,7 @@ internal fun BimSheetsScreen(
                         view.name + if (count > 1) " · en $count sitios" else "",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
                     )
-                    TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
+                    if (!view.kind.isTable) TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
                     TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                     TextButton(onClick = {
                         selected = null
@@ -327,7 +370,7 @@ internal fun BimSheetsScreen(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    BimPlanSettings.SCALES.forEach { scale ->
+                    if (!view.kind.isTable) BimPlanSettings.SCALES.forEach { scale ->
                         FilterChip(
                             selected = view.scale == scale,
                             onClick = { if (view.scale != scale) change(index, view.copy(scale = scale)) },
@@ -349,13 +392,17 @@ internal fun BimSheetsScreen(
                     sheet?.let { current ->
                         // La copia recibe también sus propias cotas y textos.
                         set.detached(document, current.id, index)?.let { copy ->
-                            viewModel.addViewNotes(copy.notes)
+                            viewModel.addViewNotes(copy.notes, "Vista duplicada.")
                             val own = copy.set.view(copy.viewId)!!
+                            val before = current.placements.getOrNull(index)?.let { set.view(it.viewId) }
+                            viewModel.addViewNotes(own.rescaledNotes(viewModel.state.document, next.scale))
                             viewModel.updateSheets(
                                 copy.set.withView(
                                     next.copy(
-                                        id = own.id, name = own.name, draftingIds = own.draftingIds,
-                                        levelNotes = own.levelNotes
+                                        id = own.id,
+                                        // Un nombre escrito ahora es el de la copia.
+                                        name = if (next.name != before?.name) next.name else own.name,
+                                        draftingIds = own.draftingIds, levelNotes = own.levelNotes
                                     )
                                 )
                             )
@@ -366,10 +413,24 @@ internal fun BimSheetsScreen(
             },
             dismissButton = {
                 TextButton(onClick = {
-                    sheet?.let { viewModel.updateSheets(set.edited(it.id, index, next, true)) }
+                    sheet?.placements?.getOrNull(index)?.let { set.view(it.viewId) }
+                        ?.let { applyEverywhere(index, it, next) }
                     pending = null
                 }) { Text("Cambiar en todas") }
             }
+        )
+    }
+    problems?.let { found ->
+        AlertDialog(
+            onDismissRequest = { problems = null },
+            title = { Text("Revisa antes de imprimir") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) { found.forEach { Text("• $it") } }
+            },
+            confirmButton = {
+                TextButton(onClick = { problems = null; launchSave() }) { Text("Guardar igual") }
+            },
+            dismissButton = { TextButton(onClick = { problems = null }) { Text("Cancelar") } }
         )
     }
     renaming?.let { text ->
@@ -483,8 +544,9 @@ private fun SheetCanvas(
                                         yMm = (box.yMm + total.y / unit).coerceIn(0.0, sheet.heightMm - 10.0)
                                     )
                                     val others = currentBoxes.filterIndexed { i, _ -> i != hit }
-                                    spot = BimSheetComposer.snapped(free, others, 2.0)
-                                    dragged = hit to BimPoint2(spot!!.xMm - box.xMm, spot!!.yMm - box.yMm)
+                                    val snapped = BimSheetComposer.snapped(free, others, 2.0)
+                                    spot = snapped
+                                    dragged = hit to BimPoint2(snapped.xMm - box.xMm, snapped.yMm - box.yMm)
                                 }
                             }
                         }

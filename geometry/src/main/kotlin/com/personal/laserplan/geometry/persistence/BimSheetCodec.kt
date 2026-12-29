@@ -18,7 +18,8 @@ import com.personal.laserplan.geometry.bim.BimVisibilityCategory
 object BimSheetCodec {
     const val FILE_NAME = "laminas.json"
     private const val FORMAT = "laserplan-sheets"
-    private const val VERSION = 2L
+    /** 2: cotas propias y detalle. 3: cuadros como vistas. */
+    private const val VERSION = 3L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(

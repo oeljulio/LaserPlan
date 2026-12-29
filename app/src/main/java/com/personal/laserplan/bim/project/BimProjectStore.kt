@@ -139,9 +139,9 @@ class BimProjectStore(private val root: Path) {
                 settings.setProperty(it.removeSuffix(suffix) + "." + document.id.value, saved.getProperty(it))
             }
         }
-        // Unas láminas ilegibles detienen la importación antes de crear nada.
+        // Unas láminas ilegibles no impiden recuperar el edificio: su archivo se conserva tal
+        // cual y la pantalla de láminas avisa de que no se pueden leer.
         val sheets = entries[BimSheetCodec.FILE_NAME]
-        sheets?.let { BimSheetCodec.decode(it.toString(Charsets.UTF_8)) }
         val name = entries[NAME_FILE]?.toString(Charsets.UTF_8)?.trim().orEmpty()
         val project = create(name.ifEmpty { "Proyecto importado" })
         BimNativeFileStore.save(project.directory, document)

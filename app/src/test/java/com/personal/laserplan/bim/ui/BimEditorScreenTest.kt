@@ -6,6 +6,7 @@ import com.personal.laserplan.bim.presentation.setCotaWholeWall
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -341,6 +342,20 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Bajo").performScrollTo().performClick()
         composeRule.runOnIdle { assertEquals("LOW", editor().sheets.views.single().detail.name) }
+        // ↶ deshace lo hecho en la vista: primero el detalle y después la nota, con su texto.
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle {
+            assertEquals("HIGH", editor().sheets.views.single().detail.name)
+            assertEquals(1, editor().state.document.draftingItems().size)
+        }
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle {
+            assertEquals(0, editor().state.document.draftingItems().size)
+            assertEquals(emptySet<String>(), editor().sheets.views.single().draftingIds)
+        }
+        composeRule.onNodeWithText("↶").assertIsNotEnabled()
+        composeRule.onNodeWithText("↷").performClick()
+        composeRule.runOnIdle { assertEquals(1, editor().state.document.draftingItems().size) }
         composeRule.onNodeWithText("← Lámina").performClick()
         composeRule.onNodeWithText("+ Lámina").assertIsDisplayed()
     }

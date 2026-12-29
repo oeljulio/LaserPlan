@@ -4,7 +4,11 @@ import java.util.UUID
 
 /** Qué dibuja una vista colocable en una lámina. */
 enum class BimViewKind(val label: String) {
-    ARCHITECTURE("Planta"), ROOF("Cubiertas"), FOUNDATION("Cimentación"), STRUCTURE("Estructura")
+    ARCHITECTURE("Planta"), ROOF("Cubiertas"), FOUNDATION("Cimentación"), STRUCTURE("Estructura"),
+    CARPENTRY("Carpintería"), COLUMNS("Cuadro de pilares");
+
+    /** Un cuadro no tiene escala, norte ni nada que abrir. */
+    val isTable: Boolean get() = this == CARPENTRY || this == COLUMNS
 }
 
 /** Cuánto se ve de los muros: macizos, sus capas o sus capas con trama. */
@@ -45,6 +49,16 @@ data class BimDrawingView(
     /** Si la cota o el texto [id] sale en esta vista; [owned] son los que son de alguna vista. */
     fun showsNote(id: String, owned: Set<String>): Boolean =
         id in draftingIds || (levelNotes && id !in owned)
+
+    /**
+     * Los textos propios de la vista con la altura que conserva su tamaño en el papel al
+     * pasar a [newScale]: la altura se guarda en mm del edificio.
+     */
+    fun rescaledNotes(document: BimDocument, newScale: Int): List<BimDraftingText> =
+        if (newScale == scale) emptyList()
+        else document.draftingItems().filterIsInstance<BimDraftingText>()
+            .filter { it.id.value in draftingIds }
+            .map { it.copy(heightMm = it.heightMm * newScale / scale) }
 
     /** Vuelve a mostrar todo lo oculto. */
     fun showingAll(): BimDrawingView = copy(

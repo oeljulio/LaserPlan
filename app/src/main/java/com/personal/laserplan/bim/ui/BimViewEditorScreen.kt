@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.onSizeChanged
 import com.personal.laserplan.bim.plan.BimSheetRenderer
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.BimViewHistory
 import com.personal.laserplan.bim.presentation.addViewNotes
 import com.personal.laserplan.geometry.bim.BimAnchorKind
 import com.personal.laserplan.geometry.bim.BimCommand
@@ -122,6 +123,7 @@ internal fun BimViewEditorScreen(
     var newTextAt by remember { mutableStateOf<BimPoint2?>(null) }
     var editingText by remember { mutableStateOf<BimDraftingText?>(null) }
     var visibility by remember { mutableStateOf(false) }
+    val history = remember(viewModel) { BimViewHistory(viewModel) }
     var hint by remember { mutableStateOf<String?>(null) }
 
     fun clear() {
@@ -139,7 +141,7 @@ internal fun BimViewEditorScreen(
      */
     fun act(action: (BimDrawingView, (BimDraftingId) -> BimDraftingId) -> Unit) {
         if (!everywhere && viewModel.sheets.usage(view.id) > 1) pending = action
-        else action(view) { it }
+        else history.record { action(view) { it } }
     }
     fun change(next: (BimDrawingView) -> BimDrawingView) = act { target, _ ->
         viewModel.updateSheets(viewModel.sheets.withView(next(target)))
@@ -155,17 +157,22 @@ internal fun BimViewEditorScreen(
         runCatching { (BimPlanProjector.project(document, levelId) as? BimProjectionOutcome.Success)?.projection }
             .getOrNull()
     }
-    val candidates = remember(projection, reference, mode) {
+    val hidden = view.hidden(document)
+    val candidates = remember(projection, reference, mode, hidden) {
         if (mode != BimViewMode.DIMENSION || projection == null) emptyList() else runCatching {
             BimDimensions.candidates(document, levelId, reference, BimDimensions.roomTest(projection))
+                // No se puede acotar a lo que no se ve.
+                .filterNot { BimViewPick.anchorHidden(document, it, hidden) }
         }.getOrDefault(emptyList())
     }
     val notes = document.draftingItems().filter {
         it.levelId == levelId && (it is BimDimensionLine || it is BimDraftingText) &&
-            view.showsNote(it.id.value, set.ownedIds)
+            view.showsNote(it.id.value, set.ownedIds) && (it !is BimDimensionLine ||
+            listOf(it.from, it.to).none { anchor -> BimViewPick.anchorHidden(document, anchor, hidden) })
     }
     val note = notes.firstOrNull { it.id == noteId }
-    val hidden = view.hidden(document)
+    // Cotas cuyo elemento se borró: no se imprimen, pero aquí se ven para poder quitarlas.
+    val broken = notes.filterIsInstance<BimDimensionLine>().filter { BimDimensions.layout(document, it).broken }
 
     var size by remember { mutableStateOf(IntSize.Zero) }
     var camera by remember { mutableStateOf<BimViewCamera?>(null) }
@@ -282,8 +289,13 @@ internal fun BimViewEditorScreen(
                 "Vista: ${view.name} · 1:${view.scale}",
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { clear(); viewModel.undo() }, enabled = state.canUndo) { Text("↶") }
-            TextButton(onClick = { clear(); viewModel.redo() }, enabled = state.canRedo) { Text("↷") }
+            // Deshacen lo hecho en esta vista, no cambios anteriores del edificio.
+            TextButton(
+                onClick = { clear(); everywhere = false; history.undo() }, enabled = history.canUndo
+            ) { Text("↶") }
+            TextButton(
+                onClick = { clear(); everywhere = false; history.redo() }, enabled = history.canRedo
+            ) { Text("↷") }
         }
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -363,8 +375,10 @@ internal fun BimViewEditorScreen(
                     canvas,
                     BimPlanSheet(
                         drawn.widthMm, drawn.heightMm,
-                        BimPoint2(0.0, 0.0) to BimPoint2(drawn.widthMm, drawn.heightMm),
-                        drawn.items, emptyList(), true, emptyList()
+                        drawn.clip?.let { clip ->
+                            BimPoint2(clip.xMm, clip.yMm) to BimPoint2(clip.rightMm, clip.bottomMm)
+                        } ?: (BimPoint2(0.0, 0.0) to BimPoint2(drawn.widthMm, drawn.heightMm)),
+                        drawn.items, drawn.loose, true, emptyList()
                     ),
                     unit, 1f
                 )
@@ -396,6 +410,10 @@ internal fun BimViewEditorScreen(
                         .flatMap { it.outlines } + document.slabs().filter { it.id.value == id }.map { it.outline }
                     rings.forEach { ring -> ring.indices.forEach { line(ring[it], ring[(it + 1) % ring.size]) } }
                 }
+            }
+            broken.forEach {
+                val layout = BimDimensions.layout(document, it)
+                drawLine(Color(0xFFD92D20), toScreen(layout.lineFrom, at), toScreen(layout.lineTo, at), 4f)
             }
             when (val item = note) {
                 is BimDimensionLine -> BimDimensions.layout(document, item).let { line(it.lineFrom, it.lineTo) }
@@ -473,6 +491,15 @@ internal fun BimViewEditorScreen(
                     noteId = null
                 }) { Text("Borrar") }
             }
+            if (broken.isNotEmpty()) TextButton(onClick = {
+                act { _, mapped ->
+                    viewModel.runWallCommand(
+                        BimCommand.Batch(broken.map { BimCommand.RemoveDrafting(mapped(it.id)) }),
+                        "Cotas rotas borradas."
+                    )
+                }
+                noteId = null
+            }) { Text("Borrar cotas rotas (${broken.size})") }
             if (view.hidesSomething) TextButton(onClick = { change { it.showingAll() } }) { Text("Mostrar todo") }
         }
         Row(
@@ -493,7 +520,13 @@ internal fun BimViewEditorScreen(
             BimPlanSettings.SCALES.forEach { scale ->
                 FilterChip(
                     selected = view.scale == scale,
-                    onClick = { if (view.scale != scale) change { it.copy(scale = scale) } },
+                    onClick = {
+                        if (view.scale != scale) act { target, _ ->
+                            // Los textos conservan su tamaño en el papel.
+                            viewModel.addViewNotes(target.rescaledNotes(viewModel.state.document, scale))
+                            viewModel.updateSheets(viewModel.sheets.withView(target.copy(scale = scale)))
+                        }
+                    },
                     label = { Text("1:$scale") }
                 )
             }
@@ -513,10 +546,12 @@ internal fun BimViewEditorScreen(
                         // Los identificadores de la copia siguen el mismo orden que los originales.
                         val originals = notes.map { it.id }
                         val ids = originals.zip(copy.notes.map { it.id }).toMap()
-                        viewModel.addViewNotes(copy.notes)
-                        viewModel.updateSheets(copy.set)
-                        noteId = noteId?.let { ids[it] }
-                        action(copy.set.view(copy.viewId)!!) { ids[it] ?: it }
+                        history.record {
+                            viewModel.addViewNotes(copy.notes, "Vista duplicada.")
+                            viewModel.updateSheets(copy.set)
+                            noteId = noteId?.let { ids[it] }
+                            action(copy.set.view(copy.viewId)!!) { ids[it] ?: it }
+                        }
                     }
                 }) { Text("Duplicar para esta lámina") }
             },
@@ -524,7 +559,7 @@ internal fun BimViewEditorScreen(
                 TextButton(onClick = {
                     pending = null
                     everywhere = true
-                    action(view) { it }
+                    history.record { action(view) { it } }
                 }) { Text("Cambiar en todas") }
             }
         )

@@ -54,7 +54,7 @@ class BimSheetsTest {
         assertEquals(set, BimSheetCodec.decode(BimSheetCodec.encode(set)))
         assertThrows(BimNativeFormatException::class.java) { BimSheetCodec.decode("{}") }
         assertThrows(BimNativeFormatException::class.java) {
-            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":2", "\"version\":3"))
+            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":3", "\"version\":4"))
         }
     }
 
@@ -69,6 +69,9 @@ class BimSheetsTest {
         assertEquals(setOf("m1"), read.hiddenIds)
         assertTrue(read.levelNotes)
         assertTrue(read.draftingIds.isEmpty())
+        // Un archivo de la segunda versión, sin cuadros, también.
+        val second = BimSheetCodec.encode(twoSheets()).replace("\"version\":3", "\"version\":2")
+        assertEquals(twoSheets(), BimSheetCodec.decode(second))
     }
 
     @Test
@@ -165,5 +168,91 @@ class BimSheetsTest {
         val snapped = BimSheetComposer.snapped(BimPaperBox(200.0, box.yMm + 1.5, 50.0, 40.0), listOf(box), 2.0)
         assertEquals(box.yMm, snapped.yMm, 1e-9)
         assertEquals(200.0, snapped.xMm, 1e-9)
+    }
+
+    private fun room(): BimDocument {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        val nodes = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 3000.0), BimPoint2(0.0, 3000.0)
+        ).mapIndexed { i, point -> BimNode(BimNodeId("n$i"), level.id, point) }
+        document = BimCommandProcessor.execute(
+            document,
+            BimCommand.Batch(
+                nodes.map { BimCommand.PutNode(it) } + nodes.indices.map {
+                    BimCommand.PutWall(
+                        BimWall(BimWallId("m$it"), nodes[it].id, nodes[(it + 1) % 4].id, level.id, 0.0, 200.0, 2600.0)
+                    )
+                }
+            )
+        ).document
+        return document
+    }
+
+    private fun projected(document: BimDocument) =
+        (BimPlanProjector.project(document, document.levels().single().id) as BimProjectionOutcome.Success).projection
+
+    private fun corners(document: BimDocument, offsetMm: Double) = BimDimensionLine(
+        BimDraftingId("c1"), document.levels().single().id,
+        BimDimensionAnchor(BimAnchorKind.WALL_START, "m0", 1, BimPoint2(0.0, 100.0)),
+        BimDimensionAnchor(BimAnchorKind.WALL_END, "m0", 1, BimPoint2(4000.0, 100.0)),
+        offsetMm, BimDimensionOrientation.ALIGNED
+    )
+
+    @Test
+    fun aDimensionOutsideTheZoneIsNotCutOff() {
+        var document = room()
+        document = BimCommandProcessor.execute(document, BimCommand.PutDrafting(corners(document, -1500.0))).document
+        val zoned = view.copy(
+            zone = BimPrintZone(0.0, 0.0, 4000.0, 3000.0), levelNotes = false, draftingIds = setOf("c1")
+        )
+        val content = BimSheetComposer.content(document, zoned, projected(document), 1200.0, owned = setOf("c1"))
+        assertTrue(content.loose.isNotEmpty())
+        assertTrue(content.heightMm > 30.0 + 14.0)
+        val clip = content.clip!!
+        assertEquals(40.0, clip.widthMm, 0.01)
+        assertEquals(30.0, clip.heightMm, 0.01)
+        assertTrue(content.loose.filterIsInstance<BimSheetText>().single().anchor.yMm in 0.0..content.heightMm)
+        // La cota de un muro oculto se oculta con él.
+        val without = BimSheetComposer.content(
+            document, zoned.copy(hiddenIds = setOf("m0")), projected(document), 1200.0, owned = setOf("c1")
+        )
+        assertTrue(without.loose.isEmpty())
+        assertTrue(BimViewPick.anchorHidden(document, corners(document, 0.0).from, setOf("m0")))
+        assertFalse(BimViewPick.anchorHidden(document, corners(document, 0.0).from, setOf("m1")))
+    }
+
+    @Test
+    fun textsKeepTheirPaperSizeWhenTheScaleChanges() {
+        var document = room()
+        val level = document.levels().single()
+        val text = BimDraftingText(BimDraftingId("t1"), level.id, BimPoint2(0.0, 0.0), "Patio", 350.0)
+        document = BimCommandProcessor.execute(document, BimCommand.PutDrafting(text)).document
+        val owner = view.copy(draftingIds = setOf("t1"))
+        assertEquals(listOf(175.0), owner.rescaledNotes(document, 50).map { it.heightMm })
+        assertTrue(owner.rescaledNotes(document, 100).isEmpty())
+        assertTrue(view.rescaledNotes(document, 50).isEmpty())
+    }
+
+    @Test
+    fun schedulesAreViewsAndWhatDoesNotFitIsReported() {
+        val document = room()
+        val level = document.levels().single()
+        val empty = BimSheetComposer.content(
+            document, view.copy(kind = BimViewKind.CARPENTRY), null, 1200.0
+        )
+        assertEquals(listOf("No hay puertas ni ventanas."), empty.warnings)
+        val table = BimDrawingView("t", "Cuadro de pilares", BimViewKind.COLUMNS, level.id.value)
+        val set = BimSheetSet().withNewSheet("a").placed("a", table, 30.0, 20.0).placed("a", view, 900.0, 20.0)
+        assertEquals(set, BimSheetCodec.decode(BimSheetCodec.encode(set)))
+        val contents = set.views.associate {
+            it.id to BimSheetComposer.content(document, it, projected(document), 1200.0)
+        }
+        val layers = BimSheetComposer.compose(set, set.sheet("a")!!, contents, BimTitleBlock(northDegrees = 0.0), "Casa")
+        assertTrue(layers[1].frame.filterIsInstance<BimSheetText>().any { it.text == "Cuadro de pilares" })
+        assertTrue(layers[2].frame.filterIsInstance<BimSheetText>().any { it.text == "5 m" })
+        assertTrue(layers[2].frame.filterIsInstance<BimSheetText>().any { it.text == "N" })
+        val problems = BimSheetComposer.problems(set, contents, BimTitleBlock())
+        assertTrue(problems.any { it.startsWith("Lámina 1, «Planta baja»") && it.endsWith("se sale del papel.") })
     }
 }

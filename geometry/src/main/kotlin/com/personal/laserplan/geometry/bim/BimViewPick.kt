@@ -34,6 +34,21 @@ object BimViewPick {
         }?.id?.value
     }
 
+    /** Si el elemento al que va sujeto [anchor] está entre los ocultos [hidden]. */
+    fun anchorHidden(document: BimDocument, anchor: BimDimensionAnchor, hidden: Set<String>): Boolean {
+        val target = anchor.target ?: return false
+        return when (anchor.kind) {
+            BimAnchorKind.FREE -> false
+            // Una esquina se sigue viendo mientras quede uno de sus muros.
+            BimAnchorKind.NODE -> document.walls()
+                .filter { it.startNodeId.value == target || it.endNodeId.value == target }
+                .let { walls -> walls.isNotEmpty() && walls.all { it.id.value in hidden } }
+            BimAnchorKind.WALL_START, BimAnchorKind.WALL_END -> target in hidden
+            BimAnchorKind.JAMB_START, BimAnchorKind.JAMB_CENTER, BimAnchorKind.JAMB_END -> target in hidden ||
+                document.openings().any { it.id.value == target && it.hostWallId.value in hidden }
+        }
+    }
+
     /** Distancia de [point] al segmento [a]-[b]. */
     fun distance(point: BimPoint2, a: BimPoint2, b: BimPoint2): Double {
         val dx = b.xMm - a.xMm

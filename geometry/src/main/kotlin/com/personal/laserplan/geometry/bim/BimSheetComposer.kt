@@ -13,7 +13,11 @@ data class BimViewContent(
     val heightMm: Double,
     val warnings: List<String> = emptyList(),
     /** Punto de la vista, en mm de modelo ya girados, que cae en la esquina superior izquierda. */
-    val origin: BimPoint2 = BimPoint2(0.0, 0.0)
+    val origin: BimPoint2 = BimPoint2(0.0, 0.0),
+    /** Cotas y textos de una vista de zona: se dibujan aunque salgan de ella. */
+    val loose: List<BimSheetItem> = emptyList(),
+    /** Parte del dibujo a la que se recorta [items]; nulo si no se recorta. */
+    val clip: BimPaperBox? = null
 )
 
 /** Rectángulo en el papel. */
@@ -34,8 +38,10 @@ data class BimPaperBox(val xMm: Double, val yMm: Double, val widthMm: Double, va
 object BimSheetComposer {
     const val MARGIN_BINDING_MM = 20.0
     const val MARGIN_MM = 10.0
-    /** Sitio bajo cada vista para su título. */
-    const val TITLE_MM = 8.0
+    /** Sitio bajo cada vista para su título, la escala gráfica y el norte. */
+    const val TITLE_MM = 13.0
+    /** Ancho que ocupa como poco ese rótulo en una vista dibujada a escala. */
+    const val STRIP_MM = 66.0
     const val BLOCK_WIDTH_MM = 110.0
     const val BLOCK_HEIGHT_MM = 30.0
     private const val PADDING_MM = 6.0
@@ -52,6 +58,13 @@ object BimSheetComposer {
         if (document.level(BimLevelId(view.levelId)) == null) {
             return placeholder("La planta de esta vista ya no existe.")
         }
+        if (view.kind.isTable) {
+            return BimPlanSheetBuilder.schedule(
+                document, view.kind == BimViewKind.COLUMNS, BimLevelId(view.levelId)
+            ) ?: placeholder(
+                if (view.kind == BimViewKind.COLUMNS) "No hay pilares." else "No hay puertas ni ventanas."
+            )
+        }
         if (view.kind == BimViewKind.ROOF) return roof(document, view, scene ?: BimSceneBuilder.build(document))
         if (projection == null) return placeholder("No se ha podido calcular la planta.")
         val kind = when (view.kind) {
@@ -64,12 +77,16 @@ object BimSheetComposer {
         )
         val hidden = view.hidden(document)
         val shown = projection.copy(drafting = projection.drafting.filter {
-            (it !is BimDimensionLine && it !is BimDraftingText) || view.showsNote(it.id.value, owned)
+            (it !is BimDimensionLine && it !is BimDraftingText) || (view.showsNote(it.id.value, owned) &&
+                // La cota de algo oculto se oculta con ello.
+                (it !is BimDimensionLine || listOf(it.from, it.to).none { anchor ->
+                    BimViewPick.anchorHidden(document, anchor, hidden)
+                }))
         })
         val sheet = BimPlanSheetBuilder.build(
             document, shown, settings, cutHeightMm, view.name,
             BimPrintView(view.name, settings, view.hiddenCategories, view.zone, hidden, view.rotationDegrees),
-            BimTitleBlock(), kind
+            BimTitleBlock(), kind, if (view.zone == null) emptySet() else view.draftingIds
         )
         val warnings = sheet.warnings.filterNot { it.startsWith("La planta no cabe") }
         fun paper(p: BimPoint2) = BimPoint2(
@@ -79,9 +96,21 @@ object BimSheetComposer {
         val zone = view.zone ?: return framed(sheet.items, warnings) { x, y -> sheet.toView(BimPoint2(x, y)) }
         val from = paper(BimPoint2(zone.minXmm, zone.maxYmm))
         val to = paper(BimPoint2(zone.maxXmm, zone.minYmm))
+        // La vista ocupa su zona y lo que las cotas y textos propios sobresalgan de ella.
+        val loose = sheet.items.filterIndexed { index, _ -> index in sheet.loose }
+        val items = sheet.items.filterIndexed { index, _ -> index !in sheet.loose }
+        val out = bounds(loose)
+        val left = minOf(from.xMm, out.minOfOrNull { it.xMm - PADDING_MM } ?: from.xMm)
+        val top = minOf(from.yMm, out.minOfOrNull { it.yMm - PADDING_MM } ?: from.yMm)
+        val right = maxOf(to.xMm, out.maxOfOrNull { it.xMm + PADDING_MM } ?: to.xMm)
+        val bottom = maxOf(to.yMm, out.maxOfOrNull { it.yMm + PADDING_MM } ?: to.yMm)
         return BimViewContent(
-            sheet.items.map { shifted(it, -from.xMm, -from.yMm) }, to.xMm - from.xMm, to.yMm - from.yMm, warnings,
-            BimPoint2(zone.minXmm, zone.maxYmm)
+            items.map { shifted(it, -left, -top) }, right - left, bottom - top, warnings,
+            BimPoint2(
+                zone.minXmm + (left - from.xMm) * view.scale, zone.maxYmm - (top - from.yMm) * view.scale
+            ),
+            loose.map { shifted(it, -left, -top) },
+            BimPaperBox(from.xMm - left, from.yMm - top, to.xMm - from.xMm, to.yMm - from.yMm)
         )
     }
 
@@ -102,20 +131,47 @@ object BimSheetComposer {
             val view = set.view(placement.viewId) ?: return@forEach
             val content = contents[view.id] ?: return@forEach
             val box = BimPaperBox(placement.xMm, placement.yMm, content.widthMm, content.heightMm)
+            val name = if (view.kind.isTable) view.name else "${view.name} · E 1:${view.scale}"
+            val title = ArrayList<BimSheetItem>()
+            title += BimSheetText(BimPoint2(box.xMm, box.bottomMm + 4.5), name, 3.5, false)
+            var strip = name.length * 3.5 * 0.55
+            if (!view.kind.isTable) {
+                title += BimPlanSheetBuilder.scaleBar(view.scale, box.xMm + 2.0, box.bottomMm + 9.5)
+                strip = maxOf(strip, STRIP_MM)
+                titleBlock.northDegrees?.let {
+                    // A la derecha de la escala y del nombre; el giro de la vista también gira el norte.
+                    title += BimPlanSheetBuilder.northArrow(
+                        BimPoint2(box.xMm + strip + 4.0, box.bottomMm + 8.0), it + view.rotationDegrees, 3.5
+                    )
+                    strip += 10.0
+                }
+            }
             val fits = box.xMm >= MARGIN_BINDING_MM && box.yMm >= MARGIN_MM &&
-                box.rightMm <= sheet.widthMm - MARGIN_MM && box.bottomMm + TITLE_MM <= sheet.heightMm - MARGIN_MM
-            val title = BimSheetText(
-                BimPoint2(box.xMm, box.bottomMm + 5.0), "${view.name} · E 1:${view.scale}", 3.5, false
-            )
+                maxOf(box.rightMm, box.xMm + strip) <= sheet.widthMm - MARGIN_MM &&
+                box.bottomMm + TITLE_MM <= sheet.heightMm - MARGIN_MM
+            val clip = content.clip ?: BimPaperBox(0.0, 0.0, content.widthMm, content.heightMm)
             layers += BimPlanSheet(
                 sheet.widthMm, sheet.heightMm,
-                BimPoint2(box.xMm, box.yMm) to BimPoint2(box.rightMm, box.bottomMm),
-                content.items.map { shifted(it, box.xMm, box.yMm) }, listOf(title), fits, content.warnings,
+                BimPoint2(box.xMm + clip.xMm, box.yMm + clip.yMm) to
+                    BimPoint2(box.xMm + clip.rightMm, box.yMm + clip.bottomMm),
+                content.items.map { shifted(it, box.xMm, box.yMm) },
+                title + content.loose.map { shifted(it, box.xMm, box.yMm) }, fits, content.warnings,
                 view.scale.toDouble()
             )
         }
         return layers
     }
+
+    /** Lo que se vería mal al imprimir todas las láminas; vacío si no hay nada que avisar. */
+    fun problems(
+        set: BimSheetSet, contents: Map<String, BimViewContent>, titleBlock: BimTitleBlock
+    ): List<String> = set.sheets.flatMap { sheet ->
+        val placed = sheet.placements.mapNotNull { set.view(it.viewId) }.filter { it.id in contents }
+        compose(set, sheet, contents, titleBlock, "").drop(1).zip(placed).flatMap { (layer, view) ->
+            (layer.warnings + listOfNotNull(if (layer.fits) null else "se sale del papel."))
+                .map { "${sheet.name}, «${view.name}»: $it" }
+        }
+    }.distinct()
 
     /** Primer hueco libre para un dibujo de ese tamaño; si no lo hay, arriba a la izquierda. */
     fun freeSpot(sheet: BimSheet, taken: List<BimPaperBox>, widthMm: Double, heightMm: Double): BimPoint2 {
@@ -129,7 +185,7 @@ object BimSheetComposer {
         val ys = (listOf(top) + occupied.map { it.bottomMm + 5.0 }).sorted()
         ys.forEach { y ->
             xs.forEach { x ->
-                val box = BimPaperBox(x, y, widthMm, heightMm + TITLE_MM)
+                val box = BimPaperBox(x, y, maxOf(widthMm, STRIP_MM), heightMm + TITLE_MM)
                 if (box.rightMm <= sheet.widthMm - MARGIN_MM && box.bottomMm <= sheet.heightMm - MARGIN_MM &&
                     occupied.none(box::overlaps)
                 ) return BimPoint2(x, y)
@@ -162,22 +218,7 @@ object BimSheetComposer {
     private fun framed(
         items: List<BimSheetItem>, warnings: List<String>, viewAt: (Double, Double) -> BimPoint2
     ): BimViewContent {
-        val points = items.flatMap { item ->
-            when (item) {
-                is BimSheetPath -> item.rings.flatten()
-                is BimSheetArc -> listOf(item.center)
-                is BimSheetText -> {
-                    // Ancho aproximado, para no cortar los textos del borde.
-                    val wide = item.text.length * item.sizeMm * 0.55
-                    val from = if (item.centered) item.anchor.xMm - wide / 2 else item.anchor.xMm
-                    listOf(
-                        BimPoint2(from, item.anchor.yMm - item.sizeMm),
-                        BimPoint2(from + wide, item.anchor.yMm)
-                    )
-                }
-                is BimSheetHatch -> item.rings.flatten()
-            }
-        }
+        val points = bounds(items)
         if (points.isEmpty()) return placeholder(warnings.firstOrNull() ?: "No hay nada que dibujar.")
         val left = points.minOf { it.xMm } - PADDING_MM
         val top = points.minOf { it.yMm } - PADDING_MM
@@ -186,6 +227,21 @@ object BimSheetComposer {
             points.maxOf { it.xMm } + PADDING_MM - left, points.maxOf { it.yMm } + PADDING_MM - top, warnings,
             viewAt(left, top)
         )
+    }
+
+    /** Puntos que ocupa el dibujo. */
+    private fun bounds(items: List<BimSheetItem>): List<BimPoint2> = items.flatMap { item ->
+        when (item) {
+            is BimSheetPath -> item.rings.flatten()
+            is BimSheetArc -> listOf(item.center)
+            is BimSheetText -> {
+                // Ancho aproximado, para no cortar los textos del borde.
+                val wide = item.text.length * item.sizeMm * 0.55
+                val from = if (item.centered) item.anchor.xMm - wide / 2 else item.anchor.xMm
+                listOf(BimPoint2(from, item.anchor.yMm - item.sizeMm), BimPoint2(from + wide, item.anchor.yMm))
+            }
+            is BimSheetHatch -> item.rings.flatten()
+        }
     }
 
     private fun shifted(item: BimSheetItem, dx: Double, dy: Double): BimSheetItem {
