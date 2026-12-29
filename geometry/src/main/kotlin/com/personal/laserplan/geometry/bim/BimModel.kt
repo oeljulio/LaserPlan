@@ -265,8 +265,8 @@ data class BimRingBeam(
     val stirrupSpacingMm: Double = 200.0
 ) {
     init {
-        require(heightMm.isFinite() && heightMm in 50.0..1000.0) { "El cerramiento debe medir de 50 a 1000 mm." }
-        require(barCount in 2..32) { "El cerramiento lleva de 2 a 32 barras." }
+        require(heightMm.isFinite() && heightMm in 50.0..1000.0) { "El zuncho debe medir de 50 a 1000 mm." }
+        require(barCount in 2..32) { "El zuncho lleva de 2 a 32 barras." }
         require(listOf(barMm, stirrupMm).all { it.isFinite() && it in 4.0..40.0 }) {
             "Los diámetros van de 4 a 40 mm."
         }

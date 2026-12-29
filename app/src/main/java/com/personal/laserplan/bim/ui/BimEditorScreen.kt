@@ -2,11 +2,6 @@ package com.personal.laserplan.bim.ui
 
 import kotlin.math.abs
 import com.personal.laserplan.bim.presentation.BimWallHandle
-import com.personal.laserplan.geometry.bim.BimColumn
-import com.personal.laserplan.geometry.bim.BimSlabHole
-import com.personal.laserplan.geometry.bim.BimStair
-import com.personal.laserplan.bim.presentation.turnSelectedElement
-import com.personal.laserplan.bim.presentation.deleteSelection
 import com.personal.laserplan.bim.presentation.openSelectionDetails
 import com.personal.laserplan.bim.presentation.chooseSlabType
 import com.personal.laserplan.bim.presentation.closeAxes
@@ -75,6 +70,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.input.KeyboardType
@@ -114,7 +114,7 @@ import com.personal.laserplan.geometry.bim.BimStoreys
 import com.personal.laserplan.geometry.bim.BimFoundationIds
 
 
-private const val TRIMMED_WALL_WARNING =
+internal const val TRIMMED_WALL_WARNING =
     "El muro llega al forjado o la cubierta. Para una planta más alta, cambia la cota de la planta."
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 @Composable
@@ -191,6 +191,15 @@ fun BimEditorScreen(
         var menuOpen by remember { mutableStateOf(false) }
         var aidsOpen by remember { mutableStateOf(false) }
         var overlayHeight by remember { mutableStateOf(0) }
+        var reviewing by rememberSaveable { mutableStateOf(false) }
+        if (reviewing) BimReviewDialog(state, viewModel) { reviewing = false }
+        fun fit() {
+            if (canvasSize.width > 0 && canvasSize.height > 0) {
+                // El margen deja el plano por encima de los paneles flotantes.
+                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
+                viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { projectBar() }
             TextButton(
@@ -218,12 +227,28 @@ fun BimEditorScreen(
                 ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
+                        text = { Text("Revisar obra") },
+                        onClick = { menuOpen = false; reviewing = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Plano de corte") },
+                        onClick = { menuOpen = false; cutDialog = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Ajustar a la pantalla") },
+                        onClick = { menuOpen = false; if (view3d) camera3d = null else fit() }
+                    )
+                    DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
                         onClick = { menuOpen = false; split = !split; view3d = false }
                     )
                     DropdownMenuItem(
                         text = { Text(if (timings3d) "Ocultar tiempos del 3D" else "Ver tiempos del 3D") },
                         onClick = { menuOpen = false; timings3d = !timings3d }
+                    )
+                    Text(
+                        state.saveStatus, style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                     DropdownMenuItem(
                         text = { Text("Guardar") },
@@ -276,6 +301,24 @@ fun BimEditorScreen(
             )
         }
 
+        // Si la ficha tapa lo tocado, la planta se desplaza para que se siga viendo.
+        val clearance = with(LocalDensity.current) { 80.dp.toPx() }
+        val selectionKey = state.selectedWallId?.value ?: state.selectedOpeningId?.value
+            ?: state.selectedElementId?.value
+        LaunchedEffect(selectionKey, state.propertiesOpen, state.detailsId, view3d) {
+            // Espera a que la ficha se mida: dos fotogramas.
+            repeat(2) { withFrameNanos {} }
+            val current = latestState.value
+            if (view3d || current.activeTool != BimEditorTool.SELECT || current.wallDrag != null) return@LaunchedEffect
+            val point = selectionPoint(current) ?: return@LaunchedEffect
+            val width = canvasSize.width.toDouble()
+            val height = canvasSize.height.toDouble()
+            if (!BimViewportTransform.hasRenderableArea(width, height)) return@LaunchedEffect
+            val y = current.viewport.modelToScreen(point, width, height).yPx
+            val visible = height - overlayHeight - clearance
+            if (visible > 0.0 && y > visible + 1.0) viewModel.transformViewport(1.0, 0.0, visible - y, 0.0, 0.0)
+        }
+
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
@@ -306,6 +349,7 @@ fun BimEditorScreen(
                     else -> viewModel.selectWall(state.document.walls().first { it.id.value == id }.id)
                 }
             }
+            viewModel.collapseSelection()
         }
         if (split && !view3d) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
@@ -620,6 +664,12 @@ fun BimEditorScreen(
                     style = MaterialTheme.typography.labelSmall
                 )
             }
+            BimNotice(
+                state,
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(start = 12.dp, end = 12.dp, bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 4.dp)
+                    .zIndex(1f)
+            )
             // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -628,7 +678,9 @@ fun BimEditorScreen(
                 tonalElevation = 1.dp
             ) {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(4.dp),
+                    // Nunca más de la mitad larga de la pantalla: el modelo se sigue viendo.
+                    modifier = Modifier.heightIn(max = max(320f, LocalConfiguration.current.screenHeightDp * 0.55f).dp)
+                        .verticalScroll(rememberScrollState()).padding(4.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     state.storageError?.let {
@@ -642,17 +694,14 @@ fun BimEditorScreen(
                     }
                     state.editingTypeId?.let(state.document::wallType)?.let { type ->
                         BimWallTypeEditor(state.document, type, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
                     state.editingStyleId?.let(state.document::openingStyle)?.let { style ->
                         BimOpeningStyleEditor(style, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
                     state.editingSlabTypeId?.let(state.document::slabType)?.let { type ->
                         BimSlabTypeEditor(state.document, type, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
                     // Al primer toque, nombre y acciones; las propiedades se abren aparte.
@@ -661,64 +710,22 @@ fun BimEditorScreen(
                         view3d -> true
                         state.selectedOpeningId != null -> state.selectedOpeningId.value != state.detailsId
                         state.selectedElementId != null -> state.selectedElementId.value != state.detailsId
+                        state.selectedSlabId != null -> state.selectedSlabId.value != state.detailsId
                         else -> state.selectedWallId != null && !state.propertiesOpen
                     }
-                    val touched = if (unopened) {
-                        state.selectedOpeningId?.let(state.document::opening)?.let { opening ->
-                            val kind = when (opening.type) {
-                                BimOpeningType.DOOR -> "Puerta"
-                                BimOpeningType.WINDOW -> "Ventana"
-                                BimOpeningType.PASSAGE -> "Paso"
+                    val foundation = state.selectedFoundation?.takeIf { !view3d || unopened }
+                    val hasCard = unopened && (state.selectedOpeningId != null || state.selectedWallId != null ||
+                        state.selectedSlabId != null || state.selectedElementId != null) || foundation != null
+                    if (hasCard) {
+                        BimSelectionCard(state, viewModel) {
+                            when {
+                                state.selectedFoundation != null -> editingFoundation = true
+                                view3d -> {
+                                    details3d = true
+                                    viewModel.openSelectionDetails()
+                                }
+                                else -> viewModel.openSelectionDetails()
                             }
-                            "$kind ${opening.widthMm.toInt()} × ${opening.heightMm.toInt()}"
-                        } ?: state.selectedWallId?.let(state.document::wall)?.let { wall ->
-                            val length = runCatching { BimWallRuns.of(state.document, wall.id).lengthMm }
-                                .getOrDefault(0.0)
-                            "Muro ${length.toInt()} × ${wall.thicknessMm.toInt()} × ${wall.heightMm.toInt()}"
-                        } ?: state.selectedSlabId?.let(state.document::slab)?.let { slab ->
-                            "${slab.name} · ${slab.thicknessMm.toInt()} de espesor"
-                        } ?: state.selectedElementId?.let(state.document::element)?.name
-                            ?: state.selectedFoundation?.let { BimFoundationIds.describe(state.document, it) }
-                    } else state.selectedFoundation?.takeIf { !view3d }
-                        ?.let { BimFoundationIds.describe(state.document, it) }
-                    if (touched != null) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(touched, modifier = Modifier.weight(1f).padding(8.dp), maxLines = 2)
-                            TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
-                        }
-                        // Se ve sin abrir las propiedades: la medida escrita no es la construida.
-                        val trimmed = remember(state.document, state.selectedWallId) {
-                            state.selectedWallId?.let(state.document::wall)
-                                ?.let { BimStoreys.trimmedHeight(state.document, it) }
-                        }
-                        if (trimmed != null) {
-                            Text(
-                                "Se corta a ${Math.round(trimmed)} mm. " + TRIMMED_WALL_WARNING,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 8.dp)
-                            )
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(
-                                onClick = {
-                                    when {
-                                        state.selectedFoundation != null -> editingFoundation = true
-                                        view3d -> details3d = true
-                                        else -> viewModel.openSelectionDetails()
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("Propiedades") }
-                            val turnable = state.selectedElementId?.let(state.document::element)?.let {
-                                it is BimStair || it is BimSlabHole || it is BimColumn && !it.circular
-                            } == true
-                            if (turnable) OutlinedButton(
-                                onClick = viewModel::turnSelectedElement, modifier = Modifier.weight(1f)
-                            ) { Text("Girar 90°") }
-                            if (state.selectedFoundation == null && state.selectedSlabId == null) OutlinedButton(
-                                onClick = viewModel::deleteSelection, modifier = Modifier.weight(1f)
-                            ) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
                         }
                         return@Column
                     }
@@ -735,14 +742,12 @@ fun BimEditorScreen(
                         ?.let(state.document::opening)
                     if (opening != null) {
                         BimOpeningProperties(state, opening, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
                     val room = state.selectedSpaceId?.takeIf { state.activeTool == BimEditorTool.SELECT }
                         ?.let(state.document::space)
                     if (room != null) {
                         BimRoomProperties(state, room, roomFaces, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
                     val element = state.selectedElementId
@@ -750,14 +755,13 @@ fun BimEditorScreen(
                         ?.let(state.document::element)
                     if (element != null) {
                         BimElementProperties(state.document, element, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
-                    val slab = state.selectedSlabId?.takeIf { state.activeTool == BimEditorTool.SELECT }
+                    val slab = state.selectedSlabId
+                        ?.takeIf { state.activeTool == BimEditorTool.SELECT && (view3d || it.value == state.detailsId) }
                         ?.let(state.document::slab)
                     if (slab != null) {
                         BimSlabProperties(state.document, slab, viewModel)
-                        Text(state.message, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                         return@Column
                     }
                     if (view3d) {
@@ -827,22 +831,6 @@ fun BimEditorScreen(
                         BimWallOptions(state, viewModel)
                     }
 
-                    val canMerge = remember(state.document, state.activeLevelId) {
-                        BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) != null
-                    }
-                    if (canMerge && !state.migrationRequired && state.storageError == null) {
-                        OutlinedButton(
-                            onClick = viewModel::mergeAlignedWalls,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("Unir tramos alineados en un solo muro") }
-                    }
-
-                    Text(
-                        text = state.saveStatus + " · " + state.message,
-                        color = if (state.saveStatus.startsWith("Error")) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 2
-                    )
                     if (aidsOpen) {
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -904,18 +892,53 @@ fun BimEditorScreen(
                     BimToolBar(
                         state, viewModel, aidsOpen, { aidsOpen = it }, onPlan,
                         onSchedule = { scheduleOpen = true },
-                        onCut = { cutDialog = true },
-                        onFit = {
-                            if (canvasSize.width > 0 && canvasSize.height > 0) {
-                                // El margen deja el plano por encima de los paneles flotantes.
-                                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
-                                viewModel.fitViewport(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
-                            }
-                        }
+                        onFit = { fit() }
                     )
                 }
             }
         }
+    }
+}
+
+/** Punto del modelo de lo que está tocado, para que la ficha no lo tape. */
+private fun selectionPoint(state: BimEditorUiState): BimPoint2? {
+    val document = state.document
+    state.selectedElementId?.let(document::element)?.let { return it.location }
+    val opening = state.selectedOpeningId?.let(document::opening)
+    val wall = opening?.let { document.wall(it.hostWallId) }
+        ?: state.selectedWallId?.let(document::wall) ?: return null
+    val start = document.node(wall.startNodeId)?.position ?: return null
+    val end = document.node(wall.endNodeId)?.position ?: return null
+    val length = start.distanceTo(end)
+    val share = if (opening == null || length <= 0.0) 0.5
+    else (opening.offsetFromStartMm + opening.widthMm / 2.0) / length
+    return BimPoint2(start.xMm + (end.xMm - start.xMm) * share, start.yMm + (end.yMm - start.yMm) * share)
+}
+
+/** Aviso temporal de lo último que ha pasado; los errores de guardado no se ocultan. */
+@Composable
+private fun BimNotice(state: BimEditorUiState, modifier: Modifier) {
+    val failed = state.saveStatus.startsWith("Error")
+    var shown by remember { mutableStateOf<String?>(null) }
+    // El primer mensaje es el de apertura: no interrumpe.
+    val first = remember { state.message to state.messageSerial }
+    LaunchedEffect(state.message, state.messageSerial) {
+        val message = state.message
+        // Tocar algo ya se ve en su ficha: no hace falta decirlo.
+        val routine = message == "Sin selección." || message.endsWith(" seleccionado.") ||
+            message.endsWith(" seleccionada.")
+        shown = message.takeIf { it.isNotBlank() && !routine && (it to state.messageSerial) != first }
+        delay(5000)
+        shown = null
+    }
+    val text = if (failed) state.saveStatus else shown ?: return
+    Surface(modifier.testTag("bim-notice"), tonalElevation = 6.dp, shadowElevation = 2.dp,
+        shape = MaterialTheme.shapes.small) {
+        Text(
+            text, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), maxLines = 3,
+            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }
 
@@ -1050,9 +1073,11 @@ private fun WallPropertiesPanel(
         mutableStateOf(initialHeightText)
     }
 
-    var arranging by remember(wall.id) { mutableStateOf(false) }
     var moveText by remember { mutableStateOf("100") }
 
+    val canMerge = remember(state.document, state.activeLevelId) {
+        BimWallRuns.mergeAlignedCommand(state.document, state.activeLevelId) != null
+    }
     Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1062,55 +1087,7 @@ private fun WallPropertiesPanel(
                     maxLines = 1,
                     modifier = Modifier.weight(1f)
                 )
-                BimRingBeamButton(wall, viewModel)
-                TextButton(onClick = { arranging = !arranging }) {
-                    Text(if (arranging) "Propiedades" else "Mover o borrar")
-                }
                 TextButton(onClick = { viewModel.selectWall(null) }) { Text("Cerrar") }
-            }
-            if (arranging) {
-                OutlinedTextField(
-                    value = moveText,
-                    onValueChange = { moveText = it },
-                    modifier = Modifier.fillMaxWidth().testTag("wall-move-field"),
-                    label = { Text("Distancia a mover") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        Triple("←", -1.0, 0.0), Triple("→", 1.0, 0.0),
-                        Triple("↑", 0.0, 1.0), Triple("↓", 0.0, -1.0)
-                    ).forEach { (arrow, x, y) ->
-                        OutlinedButton(
-                            onClick = {
-                                val value = moveText.toDoubleFlexible()
-                                if (value != null && value > 0.0) {
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    viewModel.moveSelectedWall(x * value, y * value)
-                                } else {
-                                    viewModel.showMessage("Introduce una distancia positiva en milímetros.")
-                                }
-                            },
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wall-move-$arrow")
-                        ) { Text(arrow) }
-                    }
-                }
-                OutlinedButton(
-                    onClick = viewModel::deleteSelectedWall,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Borrar muro", color = MaterialTheme.colorScheme.error) }
-                return@Column
-            }
-            BimWallTypeSelector(state.document, wall.typeId, viewModel)
-            wall.typeId?.let { typeId ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { viewModel.editWallType(typeId) }) { Text("Editar tipo") }
-                    if (state.document.wallType(typeId)?.layers?.isNotEmpty() == true) {
-                        TextButton(onClick = viewModel::flipSelectedWall) { Text("Voltear cara exterior") }
-                    }
-                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(
@@ -1126,7 +1103,7 @@ private fun WallPropertiesPanel(
                     onValueChange = { thicknessText = it },
                     readOnly = wall.typeId != null,
                     modifier = Modifier.weight(1f).testTag("wall-thickness-field"),
-                    label = { Text("Espesor") },
+                    label = { Text("Ancho") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
@@ -1134,7 +1111,7 @@ private fun WallPropertiesPanel(
                     value = heightText,
                     onValueChange = { heightText = it },
                     modifier = Modifier.weight(1f).testTag("wall-height-field"),
-                    label = { Text("Altura Z") },
+                    label = { Text("Altura") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
@@ -1185,7 +1162,21 @@ private fun WallPropertiesPanel(
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Aplicar propiedades") }
-            if (state.document.levels().size > 1) {
+            if (remember(state.document, wall.id) { BimStoreys.trimmedHeight(state.document, wall) != null }) {
+                Text(TRIMMED_WALL_WARNING, color = MaterialTheme.colorScheme.error)
+            }
+            BimSection("Tipo") {
+            BimWallTypeSelector(state.document, wall.typeId, viewModel)
+            wall.typeId?.let { typeId ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { viewModel.editWallType(typeId) }) { Text("Editar tipo") }
+                    if (state.document.wallType(typeId)?.layers?.isNotEmpty() == true) {
+                        TextButton(onClick = viewModel::flipSelectedWall) { Text("Voltear cara exterior") }
+                    }
+                }
+            }
+            }
+            if (state.document.levels().size > 1) BimSection("Alturas") {
                 val built = remember(state.document, wall.id) {
                     state.document.level(wall.levelId)?.let { level ->
                         BimStoreys.wallTop(state.document, wall, BimStoreys.shellsAbove(state.document, level)) -
@@ -1195,32 +1186,73 @@ private fun WallPropertiesPanel(
                 if (built != wall.heightMm) {
                     Text("Altura en obra: " + formatMillimeters(built) + " mm")
                 }
-                if (remember(state.document, wall.id) { BimStoreys.trimmedHeight(state.document, wall) != null }) {
-                    Text(TRIMMED_WALL_WARNING, color = MaterialTheme.colorScheme.error)
-                }
                 BimTopChoice(state.document, wall.levelId, wall.topLink, wall.fixedHeight) { link, fixed ->
                     viewModel.setWallTop(wall.id, link, fixed)
                 }
             }
-            if (remember(state.document, wall.id) {
-                    BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()
-                }
-            ) {
-                OutlinedButton(
-                    onClick = viewModel::toggleSelectedWallDominance,
-                    modifier = Modifier.fillMaxWidth()
+            BimSection("Encuentros") {
+                if (remember(state.document, wall.id) {
+                        BimWallRuns.dominanceNodes(state.document, wall.id).isNotEmpty()
+                    }
                 ) {
-                    Text(
-                        if (BimWallRuns.dominates(state.document, wall.id)) "Quitar prioridad en encuentros"
-                        else "Este muro manda en sus encuentros"
-                    )
+                    OutlinedButton(
+                        onClick = viewModel::toggleSelectedWallDominance,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (BimWallRuns.dominates(state.document, wall.id)) "Quitar prioridad en encuentros"
+                            else "Este muro manda en sus encuentros"
+                        )
+                    }
                 }
+                if (canMerge && !state.migrationRequired && state.storageError == null) {
+                    OutlinedButton(onClick = viewModel::mergeAlignedWalls, modifier = Modifier.fillMaxWidth()) {
+                        Text("Unir tramos alineados de la planta")
+                    }
+                } else {
+                    Text("No hay tramos alineados que unir.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            BimSection("Zuncho") { BimRingBeamButton(wall, viewModel) }
+            BimSection("Mover o borrar") {
+                OutlinedTextField(
+                    value = moveText,
+                    onValueChange = { moveText = it },
+                    modifier = Modifier.fillMaxWidth().testTag("wall-move-field"),
+                    label = { Text("Distancia a mover") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(
+                        Triple("←", -1.0, 0.0), Triple("→", 1.0, 0.0),
+                        Triple("↑", 0.0, 1.0), Triple("↓", 0.0, -1.0)
+                    ).forEach { (arrow, x, y) ->
+                        OutlinedButton(
+                            onClick = {
+                                val value = moveText.toDoubleFlexible()
+                                if (value != null && value > 0.0) {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
+                                    viewModel.moveSelectedWall(x * value, y * value)
+                                } else {
+                                    viewModel.showMessage("Introduce una distancia positiva en milímetros.")
+                                }
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("wall-move-$arrow")
+                        ) { Text(arrow) }
+                    }
+                }
+                OutlinedButton(
+                    onClick = viewModel::deleteSelectedWall,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Borrar muro", color = MaterialTheme.colorScheme.error) }
             }
         }
     }
 }
 
-private fun formatMillimeters(value: Double): String =
+internal fun formatMillimeters(value: Double): String =
     DecimalFormat("0.###", DecimalFormatSymbols(Locale.US)).format(value)
 
 private fun String.toDoubleFlexible(): Double? = trim().replace(',', '.').toDoubleOrNull()

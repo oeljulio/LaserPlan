@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModelProvider
 import com.personal.laserplan.MainActivity
@@ -137,8 +138,9 @@ class BimEditorScreenTest {
         composeRule.runOnIdle {
             assertEquals(viewModel.state.document.walls().single().id, viewModel.state.selectedWallId)
         }
-        composeRule.onNodeWithTag("wall-length-field").assertDoesNotExist()
-        composeRule.onNodeWithText("Propiedades").performClick()
+        composeRule.onNodeWithText("▸ Tipo").assertDoesNotExist()
+        composeRule.onNodeWithTag("wall-length-field").assertExists()
+        composeRule.onNodeWithTag("card-more").performClick()
         composeRule.onNodeWithTag("wall-length-field").assertExists()
         composeRule.onNodeWithTag("view-cube").assertExists()
         composeRule.onNodeWithText("Isométrica").performClick()
@@ -169,7 +171,7 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("wall-thickness-field").performTextInput("200")
         composeRule.onNodeWithTag("wall-height-field").performTextClearance()
         composeRule.onNodeWithTag("wall-height-field").performTextInput("2800")
-        composeRule.onNodeWithText("Aplicar propiedades").performClick()
+        composeRule.onNodeWithText("Aplicar propiedades").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.runOnIdle {
             val wall = viewModel.state.document.walls().single()
@@ -209,12 +211,12 @@ class BimEditorScreenTest {
             viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectWall(viewModel.state.document.walls().single().id)
         }
-        composeRule.onNodeWithText("Mover o borrar").performClick()
-        composeRule.onNodeWithTag("wall-move-↑").performClick()
+        composeRule.onNodeWithText("▸ Mover o borrar").performScrollTo().performClick()
+        composeRule.onNodeWithTag("wall-move-↑").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(listOf(100.0, 100.0), projects.editor.state.document.nodes().map { it.position.yMm })
         }
-        composeRule.onNodeWithText("Borrar muro").performClick()
+        composeRule.onNodeWithText("Borrar muro").performScrollTo().performClick()
         composeRule.runOnIdle {
             assertEquals(0, projects.editor.state.document.walls().size)
             projects.editor.undo()
@@ -283,7 +285,7 @@ class BimEditorScreenTest {
 
     @Test
     fun aPrintViewCanBeAddedFromThePlan() {
-        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Plano").performClick()
         composeRule.onNodeWithText("+ Vista").performClick()
         composeRule.onNodeWithTag("print-view-name").assertTextContains("Vista 1")
@@ -295,7 +297,7 @@ class BimEditorScreenTest {
 
     @Test
     fun aPrintAreaDrawnOnThePlanIsNamedAndOpensInPrint() {
-        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Área").performClick()
         composeRule.onNodeWithTag("bim-plan-canvas").performTouchInput {
             down(Offset(width * 0.2f, height * 0.1f))
@@ -309,7 +311,7 @@ class BimEditorScreenTest {
 
     @Test
     fun aTextIsWrittenOnThePlanAndTheTitleBlockIsFilled() {
-        composeRule.onNodeWithText("Anotar").performClick()
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Texto").performClick()
         composeRule.onNodeWithTag("bim-plan-canvas").performTouchInput {
             down(Offset(width * 0.3f, height * 0.2f))
@@ -323,7 +325,7 @@ class BimEditorScreenTest {
             assertEquals("Patio", item.text)
         }
         composeRule.onNodeWithText("Terminar").performClick()
-        composeRule.onNodeWithText("Vista").performClick()
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Plano").performClick()
         composeRule.onNodeWithText("Cajetín").performClick()
         composeRule.onNodeWithTag("title-project").performTextInput("Casa")
@@ -344,6 +346,61 @@ class BimEditorScreenTest {
         composeRule.runOnIdle {
             val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
             assertEquals(BimEditorTool.WALL, viewModel.state.activeTool)
+        }
+    }
+
+    @Test
+    fun theCompactCardShowsTheMainMeasuresAndAppliesThem() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            // Como al primer toque: seleccionado y sin abrir la ficha completa.
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+        }
+        composeRule.onNodeWithTag("card-more").assertIsDisplayed()
+        composeRule.onNodeWithText("Aplicar propiedades").assertDoesNotExist()
+        composeRule.onNodeWithTag("wall-height-field").performTextClearance()
+        composeRule.onNodeWithTag("wall-height-field").performTextInput("2800")
+        composeRule.onNodeWithTag("card-apply").performClick()
+        composeRule.runOnIdle {
+            assertEquals(2800.0, viewModel.state.document.walls().single().heightMm, 0.01)
+        }
+        composeRule.onNodeWithTag("card-more").performClick()
+        composeRule.onNodeWithText("▸ Encuentros").assertExists()
+    }
+
+    @Test
+    fun theToolBarGroupsToolsByWhatIsBeingBuilt() {
+        listOf("Muro", "Puerta", "Ventana", "Paso", "Recinto").forEach {
+            composeRule.onNodeWithText(it).assertIsDisplayed()
+        }
+        composeRule.onNodeWithText("Forjados").performScrollTo().performClick()
+        listOf("Forjado", "Cubierta", "Escalera", "Hueco").forEach {
+            composeRule.onNodeWithText(it).assertIsDisplayed()
+        }
+        composeRule.onNodeWithContentDescription("Más opciones").performClick()
+        composeRule.onNodeWithText("Revisar obra").assertIsDisplayed()
+    }
+
+    @Test
+    fun aWallOpensCompactOnTheFirstTapAndFullOnTheSecond() {
+        composeRule.runOnIdle {
+            val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectWall(null)
+            val revision = viewModel.state.document.revision
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+            assertFalse(viewModel.state.propertiesOpen)
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+            assertEquals(true, viewModel.state.propertiesOpen)
+            assertEquals(revision, viewModel.state.document.revision)
         }
     }
 }

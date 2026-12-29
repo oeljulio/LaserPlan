@@ -326,6 +326,8 @@ data class BimEditorUiState(
     val selectedWallId: BimWallId? = null,
     /** El usuario tocó el muro seleccionado: se muestran solo sus propiedades. */
     val propertiesOpen: Boolean = false,
+    /** Cuenta los avisos pedidos por la interfaz, para volver a mostrar uno repetido. */
+    val messageSerial: Int = 0,
     val viewport: BimViewportTransform = BimViewportTransform(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -574,7 +576,7 @@ class BimEditorViewModel(
             when {
                 room != null -> selectSpace(room.id)
                 slab != null -> selectSlab(slab.id)
-                else -> selectWallAt(point, hitToleranceMm)
+                else -> touchWallAt(point, hitToleranceMm)
             }
             return
         }
@@ -891,9 +893,14 @@ class BimEditorViewModel(
             "No hay un punto exacto sobre ese muro en este lugar. Desactiva Snap para dibujar sin conectar."
     }
 
+    /** Deja lo tocado con la ficha compacta, como tras un primer toque. */
+    fun collapseSelection() {
+        state = state.copy(propertiesOpen = false, detailsId = null)
+    }
+
     /** Publica un mensaje de validación de la interfaz sin tocar el documento. */
     fun showMessage(message: String) {
-        state = state.copy(message = message)
+        state = state.copy(message = message, messageSerial = state.messageSerial + 1)
     }
 
     /** Actualiza la previsualización temporal del extremo del muro en construcción. */
@@ -1121,7 +1128,7 @@ class BimEditorViewModel(
             selectedTextId = null,
             selectedSpaceId = null, selectedSlabId = null, selectedElementId = null,
             selectedSeparatorId = null,
-            propertiesOpen = id != null,
+            propertiesOpen = id != null, detailsId = null,
             editingTypeId = null, editingSlabTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."
         )
@@ -1484,8 +1491,16 @@ class BimEditorViewModel(
 
     internal val STRAIGHTEN_MM = 1.0
 
-    internal fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
-        selectWall(wallAt(point, hitToleranceMm)?.id)
+    /** Primer toque: ficha compacta. Segundo sobre el mismo muro: ficha completa, como en huecos y elementos. */
+    private fun touchWallAt(point: BimPoint2, hitToleranceMm: Double) {
+        val hit = wallAt(point, hitToleranceMm)?.id
+        val selected = state.selectedWallId?.takeIf { state.document.wall(it) != null }
+        if (hit != null && selected != null && hit in BimWallRuns.of(state.document, selected).wallIds) {
+            state = state.copy(propertiesOpen = true)
+        } else {
+            selectWall(hit)
+            state = state.copy(propertiesOpen = false)
+        }
     }
 
     internal fun wallAt(point: BimPoint2, hitToleranceMm: Double) =

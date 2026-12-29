@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -256,7 +257,7 @@ internal fun Bim3DView(
             ).joinToString(" · ")
             Text(
                 if (parts.isEmpty()) summary else "$summary\n$parts",
-                modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
+                modifier = Modifier.align(Alignment.TopStart).padding(6.dp).widthIn(max = 200.dp)
                     .background(MaterialTheme.colorScheme.surface).padding(6.dp).testTag("bim-3d-timings"),
                 style = MaterialTheme.typography.labelSmall
             )

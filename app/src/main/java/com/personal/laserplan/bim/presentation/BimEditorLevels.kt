@@ -125,16 +125,6 @@ fun BimEditorViewModel.setGrid(spec: BimGridSpec?) {
     }
 }
 
-fun BimEditorViewModel.changeLevel(step: Int) {
-    val levels = state.document.levels().sortedBy { it.elevationMm }
-    val index = levels.indexOfFirst { it.id == state.activeLevelId }
-    val next = levels.getOrNull(index + step) ?: run {
-        state = state.copy(message = if (step > 0) "No hay planta superior." else "No hay planta inferior.")
-        return
-    }
-    showLevel(next)
-}
-
 internal fun BimEditorViewModel.showLevel(level: BimLevel) {
     setTool(BimEditorTool.SELECT)
     selectWall(null)

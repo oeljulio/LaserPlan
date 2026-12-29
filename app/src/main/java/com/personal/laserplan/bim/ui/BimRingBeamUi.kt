@@ -24,7 +24,7 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimRingBeam
 import com.personal.laserplan.geometry.bim.BimWall
 
-/** Cerramiento del muro seleccionado: un botón de la cabecera que abre sus medidas y armado. */
+/** Zuncho del muro seleccionado: un botón que abre sus medidas y armado. */
 @Composable
 internal fun BimRingBeamButton(wall: BimWall, viewModel: BimEditorViewModel) {
     var editing by remember(wall.id) { mutableStateOf(false) }
@@ -33,7 +33,7 @@ internal fun BimRingBeamButton(wall: BimWall, viewModel: BimEditorViewModel) {
         onClick = { editing = true },
         contentPadding = PaddingValues(horizontal = 6.dp),
         modifier = Modifier.testTag("ring-beam")
-    ) { Text(if (beam == null) "+ Cerram." else "Cerram. ✓", maxLines = 1) }
+    ) { Text(if (beam == null) "Añadir zuncho" else "Editar zuncho", maxLines = 1) }
     if (!editing) return
     val start = beam ?: BimRingBeam()
     val labels = listOf("Alto mm", "Barras", "Ø barras mm", "Ø estribos mm", "Estribos cada mm")
@@ -50,7 +50,7 @@ internal fun BimRingBeamButton(wall: BimWall, viewModel: BimEditorViewModel) {
     }
     AlertDialog(
         onDismissRequest = { editing = false },
-        title = { Text("Cerramiento") },
+        title = { Text("Zuncho") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
@@ -67,7 +67,7 @@ internal fun BimRingBeamButton(wall: BimWall, viewModel: BimEditorViewModel) {
                 }
                 if (beam != null) {
                     TextButton(onClick = { editing = false; viewModel.setRingBeam(wall.id, null) }) {
-                        Text("Quitar cerramiento", color = MaterialTheme.colorScheme.error)
+                        Text("Quitar zuncho", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
