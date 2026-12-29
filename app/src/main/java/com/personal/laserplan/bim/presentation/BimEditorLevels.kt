@@ -126,6 +126,8 @@ fun BimEditorViewModel.setGrid(spec: BimGridSpec?) {
 }
 
 internal fun BimEditorViewModel.showLevel(level: BimLevel) {
+    // Una vista es de su planta: al pasar a otra se vuelve al modelo.
+    if (state.openView != null && openDrawingView()?.levelId != level.id.value) closeView()
     setTool(BimEditorTool.SELECT)
     selectWall(null)
     state = state.copy(

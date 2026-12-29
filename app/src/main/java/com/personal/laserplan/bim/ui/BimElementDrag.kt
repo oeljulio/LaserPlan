@@ -67,6 +67,11 @@ internal fun Modifier.bimDrag(
         val toleranceMm = tolerancePx / scale
         fun model(at: Offset) = viewport.screenToModel(at.x.toDouble(), at.y.toDouble(), width, height)
 
+        // Los tiradores del recuadro de una vista tienen su propio gesto.
+        if (viewHandleAt(viewModel, current, down.position, width, height, 28.dp.toPx()) != null) {
+            return@awaitEachGesture
+        }
+
         val wallHandle = if (current.activeTool != BimEditorTool.SELECT) null else
             wallHandles(current, width, height)
                 .map { it to hypot(down.position.x - it.second.x, down.position.y - it.second.y) }

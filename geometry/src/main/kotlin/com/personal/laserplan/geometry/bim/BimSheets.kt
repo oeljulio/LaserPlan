@@ -210,6 +210,33 @@ data class BimSheetSet(
         return BimViewCopy(set.copy(textScales = set.textScales + scales), newViewId, notes, ids)
     }
 
+    /**
+     * Copia suelta de la vista, sin colocar en ninguna lámina, con sus propias copias de las
+     * cotas y textos que muestra.
+     */
+    fun duplicated(
+        document: BimDocument, viewId: String, newViewId: String = newId(),
+        newItemId: () -> String = ::newId
+    ): BimViewCopy? {
+        val view = view(viewId) ?: return null
+        val spot = BimSheet(newId(), "copia", placements = listOf(BimPlacement(viewId, 0.0, 0.0)))
+        // La copia se hace en una lámina provisional compartida, que después se quita.
+        val shared = copy(sheets = sheets + spot + spot.copy(id = newId()))
+        val made = shared.detached(document, spot.id, 0, newViewId, newItemId) ?: return null
+        val name = made.set.view(made.viewId)?.name ?: view.name
+        return made.copy(
+            set = made.set.copy(
+                sheets = sheets, views = made.set.views.map { if (it.id == newViewId) it.copy(name = name) else it }
+            )
+        )
+    }
+
+    /** Quita la vista de la lista y de todas las láminas donde estuviera. */
+    fun withoutView(viewId: String): BimSheetSet = copy(
+        views = views.filter { it.id != viewId },
+        sheets = sheets.map { sheet -> sheet.copy(placements = sheet.placements.filter { it.viewId != viewId }) }
+    )
+
     companion object {
         fun newId(): String = UUID.randomUUID().toString()
     }

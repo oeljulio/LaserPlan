@@ -91,7 +91,12 @@ object BimSheetComposer {
             BimPrintView(view.name, settings, view.hiddenCategories, view.zone, hidden, view.rotationDegrees),
             BimTitleBlock(), kind, if (view.zone == null) emptySet() else view.draftingIds
         )
-        val warnings = sheet.warnings.filterNot { it.startsWith("La planta no cabe") }
+        // Una planta sin muros (un sótano solo con pilares, la cimentación) no es un fallo.
+        val withWalls = view.kind != BimViewKind.FOUNDATION &&
+            document.walls().any { it.levelId.value == view.levelId }
+        val warnings = sheet.warnings.filterNot {
+            it.startsWith("La planta no cabe") || (!withWalls && it.startsWith("No hay muros"))
+        }
         fun paper(p: BimPoint2) = BimPoint2(
             sheet.paperCenter.xMm + (p.xMm - sheet.modelCenter.xMm) / sheet.scale,
             sheet.paperCenter.yMm - (p.yMm - sheet.modelCenter.yMm) / sheet.scale

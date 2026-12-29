@@ -1,5 +1,15 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimPrintZone
+import com.personal.laserplan.geometry.bim.BimViewKind
+import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.geometry.bim.BimViewDetail
+import com.personal.laserplan.bim.presentation.dropViewHandle
+import com.personal.laserplan.bim.presentation.dragViewHandle
+import com.personal.laserplan.bim.presentation.saveText
+import com.personal.laserplan.bim.presentation.openView
+import com.personal.laserplan.bim.presentation.changeView
 import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaReference
 import com.personal.laserplan.bim.presentation.setCotaWholeWall
@@ -324,25 +334,25 @@ class BimEditorScreenTest {
             assertEquals(50, editor().sheets.views.single().scale)
             assertEquals(1, editor().sheets.sheets.single().placements.size)
         }
-        // La vista se abre, admite una nota propia y vuelve a su lámina.
+        // La vista se abre sobre la planta, admite una nota propia y vuelve a su lámina.
         composeRule.onNodeWithText("Abrir").performScrollTo().performClick()
-        composeRule.onNodeWithText("Nota").performClick()
-        composeRule.waitUntil(5_000) { editor().sheetContents.isNotEmpty() }
-        composeRule.onNodeWithTag("view-canvas").performTouchInput {
-            down(Offset(width * 0.5f, height * 0.5f))
-            up()
+        composeRule.onNodeWithTag("view-bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("bim-plan-canvas").assertIsDisplayed()
+        composeRule.runOnIdle {
+            val vm = editor()
+            vm.setTool(BimEditorTool.TEXT)
+            vm.onCanvasTap(BimPoint2(0.0, 0.0), 50.0, 100.0)
+            vm.saveText("Patio")
         }
-        composeRule.onNodeWithTag("view-note").performTextInput("Patio")
-        composeRule.onNodeWithText("Guardar").performClick()
         composeRule.runOnIdle {
             val note = editor().state.document.draftingItems().single() as BimDraftingText
             assertEquals(setOf(note.id.value), editor().sheets.views.single().draftingIds)
-            assertEquals(setOf(note.id.value), editor().state.ownedDrafting)
+            assertEquals(50, editor().sheets.textScales[note.id.value])
+            // En la vista se ve; en el modelo no.
+            assertEquals(emptySet<String>(), editor().state.ownedDrafting)
+            editor().changeView { it.copy(detail = BimViewDetail.LOW) }
         }
-        composeRule.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Bajo").performScrollTo().performClick()
-        composeRule.runOnIdle { assertEquals("LOW", editor().sheets.views.single().detail.name) }
-        // ↶ deshace lo hecho en la vista: primero el detalle y después la nota, con su texto.
+        // ↶ deshace lo hecho en la vista: primero el detalle y después la nota.
         composeRule.onNodeWithText("↶").performClick()
         composeRule.runOnIdle {
             assertEquals("HIGH", editor().sheets.views.single().detail.name)
@@ -356,7 +366,11 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("↶").assertIsNotEnabled()
         composeRule.onNodeWithText("↷").performClick()
         composeRule.runOnIdle { assertEquals(1, editor().state.document.draftingItems().size) }
-        composeRule.onNodeWithText("← Lámina").performClick()
+        composeRule.onNodeWithText("Lámina").performClick()
+        composeRule.runOnIdle {
+            assertEquals(null, editor().state.openView)
+            assertEquals(1, editor().state.ownedDrafting.size)
+        }
         composeRule.onNodeWithText("+ Lámina").assertIsDisplayed()
         // La lámina también se deshace.
         composeRule.onNodeWithText("↶").assertIsNotEnabled()
@@ -364,6 +378,66 @@ class BimEditorScreenTest {
         composeRule.runOnIdle { assertEquals("A2", editor().sheets.sheets.single().paper.name) }
         composeRule.onNodeWithText("↶").performClick()
         composeRule.runOnIdle { assertEquals("A3", editor().sheets.sheets.single().paper.name) }
+    }
+
+    @Test
+    fun aSharedViewIsCopiedWhenItChangesAndItsFrameGrowsFromThePlan() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.runOnIdle {
+            val vm = editor()
+            val view = BimDrawingView(
+                "v", "Cocina", BimViewKind.ARCHITECTURE, vm.state.activeLevelId.value, 100,
+                BimPrintZone(0.0, 0.0, 4000.0, 3000.0)
+            )
+            vm.updateSheets(
+                BimSheetSet().withNewSheet("s").placed("s", view, 20.0, 20.0).placed("s", view, 150.0, 20.0)
+            )
+            vm.openView("v", "s", 1)
+        }
+        composeRule.onNodeWithTag("view-frame").assertIsDisplayed()
+        composeRule.runOnIdle {
+            val vm = editor()
+            // Fuera del recuadro no se trabaja.
+            vm.setTool(BimEditorTool.WALL)
+            vm.onCanvasTap(BimPoint2(9000.0, 9000.0), 50.0, 100.0)
+            assertEquals(null, vm.state.pendingWallStart)
+            vm.setTool(BimEditorTool.SELECT)
+            // Tocar el borde enseña los tiradores y arrastrar una esquina lo agranda.
+            vm.onCanvasTap(BimPoint2(4000.0, 1500.0), 200.0, 100.0)
+            assertEquals(true, vm.state.openView?.handles)
+            vm.dragViewHandle(2, BimPoint2(5000.0, 3500.0))
+            vm.dropViewHandle()
+        }
+        // Está en dos sitios: se pregunta antes de cambiarla.
+        composeRule.onNodeWithText("Duplicar para esta lámina").performClick()
+        composeRule.runOnIdle {
+            val sheets = editor().sheets
+            assertEquals(2, sheets.views.size)
+            assertEquals(4000.0, sheets.view("v")!!.zone!!.maxXmm, 0.001)
+            val copy = sheets.view(sheets.sheet("s")!!.placements[1].viewId)!!
+            assertEquals(5000.0, copy.zone!!.maxXmm, 0.001)
+            assertEquals(3500.0, copy.zone!!.maxYmm, 0.001)
+        }
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle {
+            assertEquals(1, editor().sheets.views.size)
+            assertEquals("v", editor().state.openView?.viewId)
+        }
+        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.runOnIdle { assertEquals(null, editor().state.openView) }
+    }
+
+    @Test
+    fun aViewIsCreatedAndOpenedFromTheList() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
+        composeRule.onNodeWithText("Vistas").performClick()
+        composeRule.onNodeWithText("Nueva vista").performClick()
+        composeRule.onNodeWithText("Planta: Nivel 0").performClick()
+        composeRule.onNodeWithTag("view-bar").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(1, editor().sheets.views.size) }
+        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.runOnIdle { assertEquals(null, editor().state.openView) }
     }
 
     @Test

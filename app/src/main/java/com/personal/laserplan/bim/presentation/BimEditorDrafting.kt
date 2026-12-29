@@ -50,13 +50,13 @@ fun BimEditorViewModel.selectText(id: BimDraftingId?) {
 fun BimEditorViewModel.saveText(content: String) {
     val value = content.trim()
     if (value.isEmpty()) return
-    val height = state.textSizeMm * state.planSettings.scale
+    val height = state.textSizeMm * noteScale()
     val current = selectedText()
     val next = current?.copy(text = value) ?: state.textPoint?.let {
         BimDraftingText(BimDraftingId.generate(), state.activeLevelId, it, value, height)
     } ?: return
     runDimensionEdit("Texto guardado.") { BimCommand.PutDrafting(next) }
-    if (current == null) updateSheets(sheets.withTextScale(next.id.value, state.planSettings.scale))
+    if (current == null) updateSheets(sheets.withTextScale(next.id.value, noteScale()))
     state = state.copy(textPoint = null)
 }
 
@@ -65,9 +65,9 @@ fun BimEditorViewModel.setTextSize(sizeMm: Double) {
     state = state.copy(textSizeMm = sizeMm)
     val current = selectedText() ?: return
     runDimensionEdit("Tamaño cambiado.") {
-        BimCommand.PutDrafting(current.copy(heightMm = sizeMm * state.planSettings.scale))
+        BimCommand.PutDrafting(current.copy(heightMm = sizeMm * noteScale()))
     }
-    updateSheets(sheets.withTextScale(current.id.value, state.planSettings.scale))
+    if (state.openView?.asking != true) updateSheets(sheets.withTextScale(current.id.value, noteScale()))
 }
 
 /** Activa o cancela la recolocación del texto elegido. */
