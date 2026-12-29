@@ -112,8 +112,8 @@ internal fun Bim3DView(
     var opening by remember { mutableStateOf<Long?>(null) }
     val drawable = renderer != null && current != null
     LaunchedEffect(drawable) {
-        if (drawable && opening == null) {
-            renderer?.whenDrawn { opening = (System.nanoTime() - opened) / 1_000_000 }
+        if (drawable && renderer != null && opening == null) {
+            renderer.whenDrawn { opening = (System.nanoTime() - opened) / 1_000_000 }
         }
     }
 

@@ -1606,7 +1606,8 @@ class BimEditorViewModel(
     private fun warmRooms(target: BimDerivationTarget) {
         val usable = session.published.usability(target)
         val plan = ((usable as? BimDerivationUsability.Usable)?.value as? BimDerivationValue.Plan)?.projection ?: return
-        runCatching {
+        // Si fallara, la pantalla lo vuelve a intentar al pedirlo.
+        val ignored = runCatching {
             BimRoomGeometry.faces(plan.wallRegions, plan.drafting.filterIsInstance<BimRoomSeparator>())
             BimRoomGeometry.faces(plan.wallRegions)
         }

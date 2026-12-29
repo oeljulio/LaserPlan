@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.bim
 
+import kotlin.test.assertSame
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
