@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -112,8 +113,8 @@ internal fun Bim3DView(
     var opening by remember { mutableStateOf<Long?>(null) }
     val drawable = renderer != null && current != null
     LaunchedEffect(drawable) {
-        if (drawable && renderer != null && opening == null) {
-            renderer.whenDrawn { opening = (System.nanoTime() - opened) / 1_000_000 }
+        if (drawable && opening == null) {
+            renderer?.whenDrawn { opening = (System.nanoTime() - opened) / 1_000_000 }
         }
     }
 
@@ -141,14 +142,16 @@ internal fun Bim3DView(
 
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }) {
         if (renderer != null && scene != null) {
-            AndroidView(
-                factory = { host.detached(renderer.surface) },
-                modifier = Modifier.fillMaxSize(),
-                update = {
-                    renderer.show(scene, selected)?.let { load = it }
-                    camera?.let { view -> renderer.look(view, scene) }
-                }
-            )
+            key(renderer) {
+                AndroidView(
+                    factory = { host.detached(renderer.surface) },
+                    modifier = Modifier.fillMaxSize(),
+                    update = {
+                        renderer.show(scene, selected)?.let { load = it }
+                        camera?.let { view -> renderer.look(view, scene) }
+                    }
+                )
+            }
         }
         // Los gestos van encima del motor, así funcionan igual con él o sin él.
         Box(
