@@ -326,6 +326,8 @@ data class BimEditorUiState(
     val selectedWallId: BimWallId? = null,
     /** El usuario tocó el muro seleccionado: se muestran solo sus propiedades. */
     val propertiesOpen: Boolean = false,
+    /** Cuenta los avisos pedidos por la interfaz, para volver a mostrar uno repetido. */
+    val messageSerial: Int = 0,
     val viewport: BimViewportTransform = BimViewportTransform(),
     val canUndo: Boolean = false,
     val canRedo: Boolean = false,
@@ -574,7 +576,7 @@ class BimEditorViewModel(
             when {
                 room != null -> selectSpace(room.id)
                 slab != null -> selectSlab(slab.id)
-                else -> selectWallAt(point, hitToleranceMm)
+                else -> touchWallAt(point, hitToleranceMm)
             }
             return
         }
@@ -893,7 +895,7 @@ class BimEditorViewModel(
 
     /** Publica un mensaje de validación de la interfaz sin tocar el documento. */
     fun showMessage(message: String) {
-        state = state.copy(message = message)
+        state = state.copy(message = message, messageSerial = state.messageSerial + 1)
     }
 
     /** Actualiza la previsualización temporal del extremo del muro en construcción. */
@@ -1483,6 +1485,18 @@ class BimEditorViewModel(
     }
 
     internal val STRAIGHTEN_MM = 1.0
+
+    /** Primer toque: ficha compacta. Segundo sobre el mismo muro: ficha completa, como en huecos y elementos. */
+    private fun touchWallAt(point: BimPoint2, hitToleranceMm: Double) {
+        val hit = wallAt(point, hitToleranceMm)?.id
+        val selected = state.selectedWallId?.takeIf { state.document.wall(it) != null }
+        if (hit != null && selected != null && hit in BimWallRuns.of(state.document, selected).wallIds) {
+            state = state.copy(propertiesOpen = true)
+        } else {
+            selectWall(hit)
+            state = state.copy(propertiesOpen = false)
+        }
+    }
 
     internal fun selectWallAt(point: BimPoint2, hitToleranceMm: Double) {
         selectWall(wallAt(point, hitToleranceMm)?.id)

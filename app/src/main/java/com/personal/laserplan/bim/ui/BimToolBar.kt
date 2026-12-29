@@ -1,7 +1,5 @@
 package com.personal.laserplan.bim.ui
 
-import com.personal.laserplan.bim.presentation.addLevel
-import com.personal.laserplan.bim.presentation.changeLevel
 import com.personal.laserplan.bim.presentation.editAxes
 import com.personal.laserplan.bim.presentation.setOpeningType
 import com.personal.laserplan.bim.presentation.toggleLevelRingBeams
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
@@ -36,10 +35,9 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimOpeningType
 
-/** Fases de obra de la barra inferior, en su orden; solo existen las que tienen herramientas. */
+/** Categorías de la barra inferior, en el orden en que se construye. */
 private enum class BimToolCategory(val label: String) {
-    SETOUT("Replanteo"), STRUCTURE("Estructura"), MASONRY("Albañilería"), CARPENTRY("Carpintería"),
-    NOTE("Anotar"), VIEW("Vista")
+    SETOUT("Replanteo"), STRUCTURE("Estructura"), ARCHITECTURE("Arquitectura"), SLABS("Forjados"), PLANS("Planos")
 }
 
 /**
@@ -54,10 +52,9 @@ internal fun BimToolBar(
     onAids: (Boolean) -> Unit,
     onPlan: () -> Unit,
     onSchedule: () -> Unit,
-    onCut: () -> Unit,
     onFit: () -> Unit
 ) {
-    var category by rememberSaveable { mutableStateOf(BimToolCategory.MASONRY) }
+    var category by rememberSaveable { mutableStateOf(BimToolCategory.ARCHITECTURE) }
     var editingGrid by rememberSaveable { mutableStateOf(false) }
     if (editingGrid) BimGridDialog(state, viewModel, onSaved = onFit) { editingGrid = false }
     // Un proyecto vacío dice por dónde empezar.
@@ -68,8 +65,18 @@ internal fun BimToolBar(
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
     var columnSchedule by rememberSaveable { mutableStateOf(false) }
     if (columnSchedule) BimColumnScheduleDialog(state, viewModel) { columnSchedule = false }
-    var reviewing by rememberSaveable { mutableStateOf(false) }
-    if (reviewing) BimReviewDialog(state, viewModel) { reviewing = false }
+    var schedules by rememberSaveable { mutableStateOf(false) }
+    if (schedules) AlertDialog(
+        onDismissRequest = { schedules = false },
+        title = { Text("Cuadros") },
+        text = {
+            Column {
+                TextButton(onClick = { schedules = false; onSchedule() }) { Text("Superficies útiles") }
+                TextButton(onClick = { schedules = false; columnSchedule = true }) { Text("Pilares") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { schedules = false }) { Text("Cerrar") } }
+    )
     var editingStructure by rememberSaveable { mutableStateOf(false) }
     if (editingStructure) BimStructureDialog(state, viewModel) { editingStructure = false }
     var editingLevel by rememberSaveable { mutableStateOf(false) }
@@ -100,35 +107,33 @@ internal fun BimToolBar(
 
     fun tool(label: String, tool: BimEditorTool): Pair<String, () -> Unit> =
         label to { onAids(false); viewModel.setTool(tool) }
+    fun opening(label: String, type: BimOpeningType): Pair<String, () -> Unit> =
+        label to { onAids(false); viewModel.setOpeningType(type); viewModel.setTool(BimEditorTool.OPENING) }
     val tools: List<Pair<String, () -> Unit>> = when (category) {
         BimToolCategory.SETOUT -> listOf(
             "Ejes" to {
                 if (state.document.draftingItems().any { it is BimGridLine }) viewModel.editAxes()
                 else editingGrid = true
             },
-            "+ Arriba" to { viewModel.addLevel(false) }, "+ Abajo" to { viewModel.addLevelBelow() },
-            "Duplicar" to { viewModel.addLevel(true) }, "Niveles" to { editingLevel = true }
+            "Niveles" to { editingLevel = true }
         )
         BimToolCategory.STRUCTURE -> listOf(
-            "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN), tool("Viga", BimEditorTool.BEAM), tool("Forjado", BimEditorTool.SLAB),
-            tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
-            tool("Cubierta", BimEditorTool.ROOF), "Pilares" to { columnSchedule = true },
+            "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN),
+            tool("Viga", BimEditorTool.BEAM), "Zuncho" to { viewModel.toggleLevelRingBeams() },
             "Cálculo" to { editingStructure = true }
         )
-        BimToolCategory.MASONRY -> listOf(
-            tool("Muro", BimEditorTool.WALL), tool("Recinto", BimEditorTool.ROOM),
-            "Cerramiento" to { viewModel.toggleLevelRingBeams() }
+        BimToolCategory.ARCHITECTURE -> listOf(
+            tool("Muro", BimEditorTool.WALL), opening("Puerta", BimOpeningType.DOOR),
+            opening("Ventana", BimOpeningType.WINDOW), opening("Paso", BimOpeningType.PASSAGE),
+            tool("Recinto", BimEditorTool.ROOM)
         )
-        BimToolCategory.CARPENTRY -> listOf(
-            "Puerta" to BimOpeningType.DOOR, "Ventana" to BimOpeningType.WINDOW, "Paso" to BimOpeningType.PASSAGE
-        ).map { (label, type) ->
-            label to { onAids(false); viewModel.setOpeningType(type); viewModel.setTool(BimEditorTool.OPENING) }
-        }
-        BimToolCategory.NOTE -> listOf(tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT))
-        BimToolCategory.VIEW -> listOf(
-            tool("Área", BimEditorTool.AREA),
-            "Revisar" to { reviewing = true }, "Plano" to onPlan, "Corte" to onCut, "Cuadro" to onSchedule, "Ajustar" to onFit,
-            "Subir" to { viewModel.changeLevel(1) }, "Bajar" to { viewModel.changeLevel(-1) }
+        BimToolCategory.SLABS -> listOf(
+            tool("Forjado", BimEditorTool.SLAB), tool("Cubierta", BimEditorTool.ROOF),
+            tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE)
+        )
+        BimToolCategory.PLANS -> listOf(
+            tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT),
+            tool("Área", BimEditorTool.AREA), "Plano" to onPlan, "Cuadros" to { schedules = true }
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -146,16 +151,17 @@ internal fun BimToolBar(
                 }
             }
         }
-        // Cuatro por fila para que se puedan tocar con el dedo.
-        tools.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Una categoría cabe en una fila que se puede tocar con el dedo.
+        val perRow = if (tools.size > 4) 5 else 4
+        tools.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { (label, action) ->
                     Button(
                         onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp)
-                    ) { Text(label, maxLines = 1) }
+                        contentPadding = PaddingValues(horizontal = 2.dp)
+                    ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {

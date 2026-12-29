@@ -198,7 +198,7 @@ fun BimEditorViewModel.previewOutline(ring: List<BimPoint2>?, guides: List<BimSn
     state = state.copy(outline = edit.copy(preview = ring, guides = guides))
 }
 
-/** Pone cerramiento en los muros de bloque de la planta; si ya lo tienen todos, lo quita. */
+/** Pone zuncho en los muros de bloque de la planta; si ya lo tienen todos, lo quita. */
 fun BimEditorViewModel.toggleLevelRingBeams() {
     val walls = BimRingBeams.eligible(state.document, state.activeLevelId)
     if (walls.isEmpty()) {
@@ -211,8 +211,8 @@ fun BimEditorViewModel.toggleLevelRingBeams() {
         .map { it.copy(ringBeam = null) }
     runWallCommand(
         BimCommand.Batch(changed.map { BimCommand.PutWall(it) }),
-        if (add) "Cerramientos puestos en " + changed.size + " muro(s). Míralos en 3D."
-        else "Cerramientos quitados de la planta."
+        if (add) "Zunchos puestos en " + changed.size + " muro(s). Míralos en 3D."
+        else "Zunchos quitados de la planta."
     )
 }
 
@@ -221,7 +221,7 @@ fun BimEditorViewModel.setRingBeam(id: BimWallId, beam: BimRingBeam?) {
     val walls = BimWallRuns.of(state.document, id).wallIds.mapNotNull(state.document::wall)
     runWallCommand(
         BimCommand.Batch(walls.map { BimCommand.PutWall(it.copy(ringBeam = beam)) }),
-        if (beam == null) "Cerramiento quitado." else "Cerramiento guardado."
+        if (beam == null) "Zuncho quitado." else "Zuncho guardado."
     )
 }
 

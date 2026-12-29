@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.addLevel
 import com.personal.laserplan.bim.presentation.deleteLevel
 import com.personal.laserplan.bim.presentation.deleteSelectedElement
 import com.personal.laserplan.bim.presentation.editSlabType
@@ -233,6 +234,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
         Text(element.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp))
         when (element) {
             is BimColumn -> {
+                BimSection("Forma, material y remate") {
                 Choice(if (element.circular) "Circular" else "Rectangular", listOf(
                     "Rectangular" to { viewModel.updateElement(element.copy(circular = false)) },
                     "Circular" to { viewModel.updateElement(element.copy(circular = true)) }
@@ -248,6 +250,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                             .onSuccess(viewModel::updateElement)
                             .onFailure { viewModel.showMessage(it.message ?: "No se pudo cambiar el remate.") }
                     }
+                }
                 }
                 if (element.circular) {
                     Numbers(element, listOf(
@@ -273,12 +276,14 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimRoof -> {
+                BimSection("Forma y tipo") {
                 Choice(element.form.label, BimRoofForm.values().map { form ->
                     form.label to { viewModel.updateElement(element.copy(form = form)) }
                 })
                 BimSlabTypeSelector(document, element.typeId, viewModel, viewModel::assignRoofType, roof = true)
                 element.typeId?.let { id ->
                     TextButton(onClick = { viewModel.editSlabType(id) }) { Text("Editar capas del tipo") }
+                }
                 }
                 Numbers(element, listOf(
                     Field("Pendiente %", element.slopePercent), Field("Orientación °", element.directionDeg),
@@ -316,6 +321,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimStair -> {
+                BimSection("Forma y niveles") {
                 Choice(element.shape.label, BimStairShape.values().map { shape ->
                     shape.label to { viewModel.updateElement(element.copy(shape = shape)) }
                 })
@@ -330,8 +336,9 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     "Sin hueco arriba" to { viewModel.updateElement(element.copy(cutsSlab = false)) }
                 ))
                 StairLevels(document, element, viewModel)
+                }
                 Text(BimBuildingGeometry.stairNotes(element), style = MaterialTheme.typography.bodySmall)
-                if (element.cutsSlab) StairOpening(document, element, viewModel)
+                if (element.cutsSlab) BimSection("Hueco del forjado") { StairOpening(document, element, viewModel) }
                 Text(
                     "Losa inclinada: predimensionado, sin cálculo estructural.",
                     style = MaterialTheme.typography.bodySmall
@@ -402,6 +409,11 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                     OutlinedTextField(
                         elevation, { elevation = it }, label = { Text("Cota (mm)") }, singleLine = true
                     )
+                    Row {
+                        TextButton(onClick = { viewModel.addLevel(false); onClose() }) { Text("+ Arriba") }
+                        TextButton(onClick = { viewModel.addLevelBelow(); onClose() }) { Text("+ Abajo") }
+                        TextButton(onClick = { viewModel.addLevel(true); onClose() }) { Text("Duplicar") }
+                    }
                     if (state.document.levels().size > 1 && level.id == state.activeLevelId) {
                         TextButton(onClick = { deleting = true }) { Text("Borrar planta") }
                     }
