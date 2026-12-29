@@ -26,7 +26,9 @@ data class BimPlanSettings(
     /** Nivel de detalle de una vista; nulo deja que mande [hatched]. */
     val detail: BimViewDetail? = null,
     /** Dibuja también cotas y textos en cimentación y estructura. */
-    val structuralNotes: Boolean = false
+    val structuralNotes: Boolean = false,
+    /** Escala con la que se escribió cada texto; el que no está usa la de la lámina. */
+    val textScales: Map<String, Int> = emptyMap()
 ) {
     companion object {
         val SCALES: List<Int> = listOf(20, 50, 100, 200)
@@ -204,7 +206,7 @@ object BimPlanSheetBuilder {
                 shape.lines.forEach { (a, b) -> drawing.line(a, b, PEN_FINE) }
             }
         drawDrafting(
-            drawing, document, projection, settings.scale, warnings,
+            drawing, document, projection, settings.scale, settings.textScales, warnings,
             if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
                 .filterIsInstance<BimDraftingText>().map { it.id.value },
             shows(BimPrintCategory.DIMENSIONS)
@@ -287,7 +289,8 @@ object BimPlanSheetBuilder {
         val notes = if (!settings.structuralNotes || levelId != projection.levelId) emptyList()
         else projection.drafting.filter { it is BimDimensionLine || it is BimDraftingText }
         drawDrafting(
-            drawing, document, projection.copy(levelId = levelId, drafting = notes), scale, warnings,
+            drawing, document, projection.copy(levelId = levelId, drafting = notes), scale, settings.textScales,
+            warnings,
             view?.hiddenIds.orEmpty(), settings.structuralNotes
         )
         val rows = BimColumnSchedule.rows(document)
@@ -627,7 +630,7 @@ object BimPlanSheetBuilder {
     /** Las líneas divisorias de recintos no se imprimen. */
     private fun drawDrafting(
         drawing: Drawing, document: BimDocument, projection: BimPlanProjection, scale: Int,
-        warnings: MutableList<String>, hidden: Set<String>, dimensioned: Boolean
+        textScales: Map<String, Int>, warnings: MutableList<String>, hidden: Set<String>, dimensioned: Boolean
     ) {
         // Los ejes son de todo el edificio: salen en el plano de cualquier planta.
         BimGridCommands.lines(document).forEach { axis ->
@@ -662,7 +665,12 @@ object BimPlanSheetBuilder {
                     true, pen = PEN_FINE
                 )
                 is BimDraftingText ->
-                    drawing.add(BimSheetText(item.anchor, item.text, maxOf(2.5, item.heightMm / scale), false))
+                    drawing.add(
+                        BimSheetText(
+                            item.anchor, item.text,
+                            maxOf(2.5, item.heightMm / (textScales[item.id.value] ?: scale)), false
+                        )
+                    )
                 is BimDraftingPoint, is BimRoomSeparator, is BimGridLine -> Unit
                 is BimDimensionLine -> drawDimension(drawing, document, item, scale.toDouble(), warnings)
             }
@@ -817,8 +825,11 @@ object BimPlanSheetBuilder {
                 "$title · $description" to 2.5,
                 joined("Autor" to titleBlock.author, "Plano" to titleBlock.number, "Fecha" to titleBlock.date) to 2.5
             ).filter { it.first.isNotEmpty() }.forEachIndexed { index, (text, size) ->
+                // Un texto largo se reduce hasta caber junto a la escala gráfica; no se corta.
+                val room = right - left - SCALE_BAR_MM - 18.0
                 frame += BimSheetText(
-                    BimPoint2(left + 3.0, bottom - caption + 6.0 + index * 5.0), text.take(75), size, false
+                    BimPoint2(left + 3.0, bottom - caption + 6.0 + index * 5.0), text,
+                    minOf(size, room / (text.length * 0.6)), false
                 )
             }
         }

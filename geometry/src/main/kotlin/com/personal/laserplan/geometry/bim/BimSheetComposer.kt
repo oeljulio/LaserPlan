@@ -45,6 +45,7 @@ object BimSheetComposer {
     const val BLOCK_WIDTH_MM = 110.0
     const val BLOCK_HEIGHT_MM = 30.0
     private const val PADDING_MM = 6.0
+    private const val LINE_MM = 6.5
     private const val PEN_ROOF = 0.3
     private const val PEN_ARROW = 0.13
     private const val WHITE = -0x1
@@ -53,7 +54,9 @@ object BimSheetComposer {
         document: BimDocument, view: BimDrawingView, projection: BimPlanProjection?, cutHeightMm: Double,
         scene: BimScene? = null,
         /** Cotas y textos que son de alguna vista. */
-        owned: Set<String> = emptySet()
+        owned: Set<String> = emptySet(),
+        /** Ver [BimSheetSet.textScales]. */
+        textScales: Map<String, Int> = emptyMap()
     ): BimViewContent {
         if (document.level(BimLevelId(view.levelId)) == null) {
             return placeholder("La planta de esta vista ya no existe.")
@@ -73,7 +76,7 @@ object BimSheetComposer {
             else -> BimPlanKind.ARCHITECTURE
         }
         val settings = BimPlanSettings(
-            BimPaper.A1, view.scale, view.detail == BimViewDetail.HIGH, view.tags, false, view.detail, true
+            BimPaper.A1, view.scale, view.detail == BimViewDetail.HIGH, view.tags, false, view.detail, true, textScales
         )
         val hidden = view.hidden(document)
         val shown = projection.copy(drafting = projection.drafting.filter {
@@ -127,6 +130,13 @@ object BimSheetComposer {
                 frame(sheet, titleBlock, project, "${index + 1}/${set.sheets.size}"), true, emptyList()
             )
         )
+        val blockHeight = blockHeight(sheet, titleBlock, project)
+        val block = BimPaperBox(
+            sheet.widthMm - MARGIN_MM - BLOCK_WIDTH_MM, sheet.heightMm - MARGIN_MM - blockHeight,
+            BLOCK_WIDTH_MM, blockHeight
+        )
+        // Lo que ocupa cada vista ya puesta, sin el margen en blanco de su dibujo.
+        val used = ArrayList<Pair<String, BimPaperBox>>()
         sheet.placements.forEach { placement ->
             val view = set.view(placement.viewId) ?: return@forEach
             val content = contents[view.id] ?: return@forEach
@@ -149,13 +159,22 @@ object BimSheetComposer {
             val fits = box.xMm >= MARGIN_BINDING_MM && box.yMm >= MARGIN_MM &&
                 maxOf(box.rightMm, box.xMm + strip) <= sheet.widthMm - MARGIN_MM &&
                 box.bottomMm + TITLE_MM <= sheet.heightMm - MARGIN_MM
+            val inset = if (view.kind.isTable) 0.5 else PADDING_MM / 2
+            val taken = BimPaperBox(
+                box.xMm + inset, box.yMm + inset, maxOf(box.widthMm - 2 * inset, strip - inset),
+                box.heightMm + TITLE_MM - inset
+            )
+            val overlaps = used.filter { it.second.overlaps(taken) }
+                .map { "«${view.name}» se superpone con «${it.first}»." } +
+                listOfNotNull(if (block.overlaps(taken)) "«${view.name}» tapa el cajetín." else null)
+            used += view.name to taken
             val clip = content.clip ?: BimPaperBox(0.0, 0.0, content.widthMm, content.heightMm)
             layers += BimPlanSheet(
                 sheet.widthMm, sheet.heightMm,
                 BimPoint2(box.xMm + clip.xMm, box.yMm + clip.yMm) to
                     BimPoint2(box.xMm + clip.rightMm, box.yMm + clip.bottomMm),
                 content.items.map { shifted(it, box.xMm, box.yMm) },
-                title + content.loose.map { shifted(it, box.xMm, box.yMm) }, fits, content.warnings,
+                title + content.loose.map { shifted(it, box.xMm, box.yMm) }, fits, content.warnings + overlaps,
                 view.scale.toDouble()
             )
         }
@@ -169,17 +188,22 @@ object BimSheetComposer {
         val placed = sheet.placements.mapNotNull { set.view(it.viewId) }.filter { it.id in contents }
         compose(set, sheet, contents, titleBlock, "").drop(1).zip(placed).flatMap { (layer, view) ->
             (layer.warnings + listOfNotNull(if (layer.fits) null else "se sale del papel."))
-                .map { "${sheet.name}, «${view.name}»: $it" }
+                .map {
+                    if (it.startsWith("«${view.name}»")) "${sheet.name}: $it" else "${sheet.name}, «${view.name}»: $it"
+                }
         }
     }.distinct()
 
     /** Primer hueco libre para un dibujo de ese tamaño; si no lo hay, arriba a la izquierda. */
-    fun freeSpot(sheet: BimSheet, taken: List<BimPaperBox>, widthMm: Double, heightMm: Double): BimPoint2 {
+    fun freeSpot(
+        sheet: BimSheet, taken: List<BimPaperBox>, widthMm: Double, heightMm: Double,
+        blockHeightMm: Double = BLOCK_HEIGHT_MM
+    ): BimPoint2 {
         val left = MARGIN_BINDING_MM + 5.0
         val top = MARGIN_MM + 5.0
         val occupied = taken.map { it.copy(heightMm = it.heightMm + TITLE_MM) } + BimPaperBox(
-            sheet.widthMm - MARGIN_MM - BLOCK_WIDTH_MM, sheet.heightMm - MARGIN_MM - BLOCK_HEIGHT_MM,
-            BLOCK_WIDTH_MM, BLOCK_HEIGHT_MM
+            sheet.widthMm - MARGIN_MM - BLOCK_WIDTH_MM, sheet.heightMm - MARGIN_MM - blockHeightMm,
+            BLOCK_WIDTH_MM, blockHeightMm
         )
         val xs = (listOf(left) + occupied.map { it.rightMm + 5.0 }).sorted()
         val ys = (listOf(top) + occupied.map { it.bottomMm + 5.0 }).sorted()
@@ -345,18 +369,43 @@ object BimSheetComposer {
             listOf(listOf(BimPoint2(x0, y0), BimPoint2(right, y0), BimPoint2(right, bottom), BimPoint2(x0, bottom))),
             true, penMm = 0.35
         )
+        val x = right - BLOCK_WIDTH_MM
+        val lines = blockLines(sheet, block, project, number)
+        val y = bottom - height(lines.size)
+        return listOf(box(MARGIN_BINDING_MM, MARGIN_MM), box(x, y)) + lines.mapIndexed { index, (text, size) ->
+            BimSheetText(BimPoint2(x + 3.0, y + 7.0 + index * LINE_MM), text, size, false)
+        }
+    }
+
+    /** Alto del cajetín: crece con los textos largos en vez de cortarlos. */
+    fun blockHeight(sheet: BimSheet, block: BimTitleBlock, project: String): Double =
+        height(blockLines(sheet, block, project, "00/00").size)
+
+    private fun height(lines: Int) = maxOf(BLOCK_HEIGHT_MM, 10.0 + (lines - 1) * LINE_MM)
+
+    private fun blockLines(
+        sheet: BimSheet, block: BimTitleBlock, project: String, number: String
+    ): List<Pair<String, Double>> {
         fun joined(vararg parts: Pair<String, String>) = parts.filter { it.second.isNotBlank() }
             .joinToString(" · ") { (label, value) -> if (label.isEmpty()) value else "$label: $value" }
-        val x = right - BLOCK_WIDTH_MM
-        val y = bottom - BLOCK_HEIGHT_MM
-        val lines = listOf(
+        return listOf(
             block.project.ifBlank { project } to 3.5,
             joined("Situación" to block.location, "Promotor" to block.client) to 2.5,
             "${sheet.name} · ${sheet.paper.name}" to 3.0,
             joined("Autor" to block.author, "Fecha" to block.date, "Plano" to number) to 2.5
-        ).filter { it.first.isNotEmpty() }
-        return listOf(box(MARGIN_BINDING_MM, MARGIN_MM), box(x, y)) + lines.mapIndexed { index, (text, size) ->
-            BimSheetText(BimPoint2(x + 3.0, y + 7.0 + index * 6.5), text.take(68), size, false)
+        ).filter { it.first.isNotEmpty() }.flatMap { (text, size) ->
+            wrapped(text, ((BLOCK_WIDTH_MM - 6.0) / (size * 0.6)).toInt()).map { it to size }
         }
+    }
+
+    /** Reparte [text] en renglones de [width] letras como mucho, sin perder ninguna palabra. */
+    private fun wrapped(text: String, width: Int): List<String> {
+        val lines = ArrayList<String>()
+        text.split(' ').flatMap { it.chunked(width) }.forEach { word ->
+            val last = lines.lastOrNull()
+            if (last != null && last.length + 1 + word.length <= width) lines[lines.lastIndex] = "$last $word"
+            else lines += word
+        }
+        return lines
     }
 }

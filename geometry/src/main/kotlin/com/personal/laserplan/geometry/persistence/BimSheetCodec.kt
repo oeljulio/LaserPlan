@@ -18,13 +18,14 @@ import com.personal.laserplan.geometry.bim.BimVisibilityCategory
 object BimSheetCodec {
     const val FILE_NAME = "laminas.json"
     private const val FORMAT = "laserplan-sheets"
-    /** 2: cotas propias y detalle. 3: cuadros como vistas. */
-    private const val VERSION = 3L
+    /** 2: cotas propias y detalle. 3: cuadros como vistas. 4: escala de cada texto. */
+    private const val VERSION = 4L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(
             "format" to FORMAT,
             "version" to VERSION,
+            "textScales" to set.textScales.toSortedMap().mapValues { it.value.toLong() },
             "views" to set.views.map { view ->
                 linkedMapOf(
                     "id" to view.id, "name" to view.name, "kind" to view.kind.name, "levelId" to view.levelId,
@@ -94,6 +95,8 @@ object BimSheetCodec {
         require(sheets.all { sheet -> sheet.placements.all { p -> views.any { it.id == p.viewId } } }) {
             "Una lámina usa una vista que no está."
         }
-        BimSheetSet(views, sheets)
+        val textScales = (root["textScales"] as Map<*, *>?).orEmpty()
+            .map { (id, scale) -> (id as String) to (scale as Number).toInt() }.toMap()
+        BimSheetSet(views, sheets, textScales)
     }.getOrElse { throw BimNativeFormatException("El archivo de láminas no se puede leer.", it) }
 }

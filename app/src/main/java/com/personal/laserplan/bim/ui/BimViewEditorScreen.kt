@@ -202,7 +202,8 @@ internal fun BimViewEditorScreen(
 
     fun noteAt(point: BimPoint2, tolerance: Double): BimDraftingItem? {
         notes.filterIsInstance<BimDraftingText>().firstOrNull {
-            val height = maxOf(2.5 * view.scale, it.heightMm)
+            val written = set.textScales[it.id.value] ?: view.scale
+            val height = maxOf(2.5, it.heightMm / written) * view.scale
             point.xMm >= it.anchor.xMm - tolerance && point.yMm >= it.anchor.yMm - tolerance &&
                 point.xMm <= it.anchor.xMm + height * 0.55 * it.text.length + tolerance &&
                 point.yMm <= it.anchor.yMm + height + tolerance
@@ -442,11 +443,18 @@ internal fun BimViewEditorScreen(
                         val value = text.trim()
                         if (current != null) edit(current.id) {
                             BimCommand.PutDrafting((it as BimDraftingText).copy(text = value))
-                        } else if (anchor != null) add(
-                            BimDraftingText(
-                                BimDraftingId.generate(), levelId, anchor, value, state.textSizeMm * view.scale
-                            )
-                        )
+                        } else if (anchor != null) {
+                            val id = BimDraftingId.generate()
+                            act { target, _ ->
+                                viewModel.updateSheets(
+                                    viewModel.sheets.withTextScale(id.value, target.scale)
+                                        .withView(target.copy(draftingIds = target.draftingIds + id.value))
+                                )
+                                viewModel.addViewNotes(listOf(
+                                    BimDraftingText(id, levelId, anchor, value, state.textSizeMm * target.scale)
+                                ))
+                            }
+                        }
                         close()
                     },
                     enabled = text.isNotBlank()
@@ -521,11 +529,7 @@ internal fun BimViewEditorScreen(
                 FilterChip(
                     selected = view.scale == scale,
                     onClick = {
-                        if (view.scale != scale) act { target, _ ->
-                            // Los textos conservan su tamaño en el papel.
-                            viewModel.addViewNotes(target.rescaledNotes(viewModel.state.document, scale))
-                            viewModel.updateSheets(viewModel.sheets.withView(target.copy(scale = scale)))
-                        }
+                        if (view.scale != scale) change { it.copy(scale = scale) }
                     },
                     label = { Text("1:$scale") }
                 )

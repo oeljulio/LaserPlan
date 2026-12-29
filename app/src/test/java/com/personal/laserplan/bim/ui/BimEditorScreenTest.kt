@@ -358,6 +358,12 @@ class BimEditorScreenTest {
         composeRule.runOnIdle { assertEquals(1, editor().state.document.draftingItems().size) }
         composeRule.onNodeWithText("← Lámina").performClick()
         composeRule.onNodeWithText("+ Lámina").assertIsDisplayed()
+        // La lámina también se deshace.
+        composeRule.onNodeWithText("↶").assertIsNotEnabled()
+        composeRule.onNodeWithText("A2").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals("A2", editor().sheets.sheets.single().paper.name) }
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle { assertEquals("A3", editor().sheets.sheets.single().paper.name) }
     }
 
     @Test

@@ -367,7 +367,8 @@ data class BimEditorUiState(
 
 /** De qué depende el dibujo de una vista: mientras no cambie se reutiliza. */
 internal data class BimSheetKey(
-    val view: BimDrawingView, val revision: Long, val cutHeightMm: Double, val owned: Set<String>
+    val view: BimDrawingView, val revision: Long, val cutHeightMm: Double, val owned: Set<String>,
+    val textScales: Map<String, Int>
 )
 
 /**
@@ -481,6 +482,8 @@ class BimEditorViewModel(
             )
         }
         scheduleProjection()
+        // Los textos escritos antes de anotar su escala toman la de su vista o la de la planta.
+        sheets.withTextScales(initialDocument, state.planSettings.scale).let { if (it != sheets) updateSheets(it) }
     }
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */

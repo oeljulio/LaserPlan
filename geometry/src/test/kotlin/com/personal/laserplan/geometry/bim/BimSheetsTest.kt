@@ -70,7 +70,7 @@ class BimSheetsTest {
         assertTrue(read.levelNotes)
         assertTrue(read.draftingIds.isEmpty())
         // Un archivo de la segunda versión, sin cuadros, también.
-        val second = BimSheetCodec.encode(twoSheets()).replace("\"version\":3", "\"version\":2")
+        val second = BimSheetCodec.encode(twoSheets()).replace("\"version\":4", "\"version\":2")
         assertEquals(twoSheets(), BimSheetCodec.decode(second))
     }
 
@@ -229,10 +229,39 @@ class BimSheetsTest {
         val level = document.levels().single()
         val text = BimDraftingText(BimDraftingId("t1"), level.id, BimPoint2(0.0, 0.0), "Patio", 350.0)
         document = BimCommandProcessor.execute(document, BimCommand.PutDrafting(text)).document
-        val owner = view.copy(draftingIds = setOf("t1"))
-        assertEquals(listOf(175.0), owner.rescaledNotes(document, 50).map { it.heightMm })
-        assertTrue(owner.rescaledNotes(document, 100).isEmpty())
-        assertTrue(view.rescaledNotes(document, 50).isEmpty())
+        val set = BimSheetSet().withTextScales(document, 100)
+        assertEquals(mapOf("t1" to 100), set.textScales)
+        assertEquals(set, BimSheetCodec.decode(BimSheetCodec.encode(set)))
+        listOf(50, 100, 200).forEach { scale ->
+            val content = BimSheetComposer.content(
+                document, view.copy(scale = scale), projected(document), 1200.0, textScales = set.textScales
+            )
+            val size = content.items.filterIsInstance<BimSheetText>().single { it.text == "Patio" }.sizeMm
+            assertEquals(3.5, size, 1e-9)
+        }
+    }
+
+    @Test
+    fun overlapsAreReportedAndTheTitleBlockNeverCutsItsText() {
+        val document = room()
+        val other = view.copy(id = "v2", name = "Otra")
+        val set = BimSheetSet().withNewSheet("a").placed("a", view, 40.0, 40.0).placed("a", other, 45.0, 45.0)
+        val contents = set.views.associate {
+            it.id to BimSheetComposer.content(document, it, projected(document), 1200.0)
+        }
+        val long = "Reforma y ampliación de vivienda unifamiliar aislada con garaje y piscina en la parcela"
+        val block = BimTitleBlock(project = long)
+        val problems = BimSheetComposer.problems(set, contents, block)
+        assertTrue("Lámina 1: «Otra» se superpone con «Planta baja»." in problems)
+        val sheet = set.sheet("a")!!
+        val written = BimSheetComposer.compose(set, sheet, contents, block, "Casa")[0].frame
+            .filterIsInstance<BimSheetText>().joinToString(" ") { it.text }
+        assertTrue(long in written)
+        assertTrue(BimSheetComposer.blockHeight(sheet, block, "Casa") > BimSheetComposer.BLOCK_HEIGHT_MM)
+        val corner = BimSheetSet().withNewSheet("a").placed("a", view, 340.0, 240.0)
+        assertTrue(
+            "Lámina 1: «Planta baja» tapa el cajetín." in BimSheetComposer.problems(corner, contents, block)
+        )
     }
 
     @Test

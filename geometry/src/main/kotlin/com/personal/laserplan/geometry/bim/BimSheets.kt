@@ -50,16 +50,6 @@ data class BimDrawingView(
     fun showsNote(id: String, owned: Set<String>): Boolean =
         id in draftingIds || (levelNotes && id !in owned)
 
-    /**
-     * Los textos propios de la vista con la altura que conserva su tamaño en el papel al
-     * pasar a [newScale]: la altura se guarda en mm del edificio.
-     */
-    fun rescaledNotes(document: BimDocument, newScale: Int): List<BimDraftingText> =
-        if (newScale == scale) emptyList()
-        else document.draftingItems().filterIsInstance<BimDraftingText>()
-            .filter { it.id.value in draftingIds }
-            .map { it.copy(heightMm = it.heightMm * newScale / scale) }
-
     /** Vuelve a mostrar todo lo oculto. */
     fun showingAll(): BimDrawingView = copy(
         hiddenIds = emptySet(), hiddenTypes = emptySet(), hiddenModel = emptySet(), hiddenCategories = emptySet()
@@ -100,7 +90,12 @@ data class BimSheet(
  */
 data class BimSheetSet(
     val views: List<BimDrawingView> = emptyList(),
-    val sheets: List<BimSheet> = emptyList()
+    val sheets: List<BimSheet> = emptyList(),
+    /**
+     * Escala con la que se escribió cada texto. Su altura se guarda en mm del edificio: con
+     * esta escala conserva su tamaño en el papel aunque la vista cambie de escala.
+     */
+    val textScales: Map<String, Int> = emptyMap()
 ) {
     fun view(id: String): BimDrawingView? = views.firstOrNull { it.id == id }
 
@@ -108,6 +103,21 @@ data class BimSheetSet(
 
     /** Cuántas veces está colocada la vista en todas las láminas. */
     fun usage(viewId: String): Int = sheets.sumOf { sheet -> sheet.placements.count { it.viewId == viewId } }
+
+    fun withTextScale(id: String, scale: Int): BimSheetSet = copy(textScales = textScales + (id to scale))
+
+    /**
+     * Anota la escala de los textos que aún no la tienen: la de su vista si son de una, y
+     * [planScale], la de la planta, si son del edificio.
+     */
+    fun withTextScales(document: BimDocument, planScale: Int): BimSheetSet {
+        val unknown = document.draftingItems().filterIsInstance<BimDraftingText>()
+            .filter { it.id.value !in textScales }
+        if (unknown.isEmpty()) return this
+        return copy(textScales = textScales + unknown.associate { text ->
+            text.id.value to (views.firstOrNull { text.id.value in it.draftingIds }?.scale ?: planScale)
+        })
+    }
 
     /** Añade una lámina vacía con nombre correlativo. */
     fun withNewSheet(id: String = newId()): BimSheetSet {
@@ -195,7 +205,9 @@ data class BimSheetSet(
             copy?.also { ids[item.id] = it.id }
         }
         val own = view.copy(draftingIds = notes.map { it.id.value }.toSet(), levelNotes = false)
-        return BimViewCopy(edited(sheetId, index, own, false, newViewId), newViewId, notes, ids)
+        val scales = ids.mapNotNull { (from, to) -> textScales[from.value]?.let { to.value to it } }
+        val set = edited(sheetId, index, own, false, newViewId)
+        return BimViewCopy(set.copy(textScales = set.textScales + scales), newViewId, notes, ids)
     }
 
     companion object {
