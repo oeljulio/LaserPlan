@@ -39,11 +39,15 @@ object BimRoomGeometry {
     /** Holgura al descartar por cajas lo que no puede cortar. */
     private const val REACH_MM = 1.0
 
-    /** Restas y triangulaciones ya hechas. */
+    /**
+     * Restas, triangulaciones y partes comunes ya hechas. Caben de sobra las de un
+     * cálculo entero: si no, con muros de capas se descartarían antes de reutilizarse.
+     */
     private val differences =
-        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(4096)
+        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<List<BimPoint2>>>>(32768)
+    private val commons = GeometryMemo<Pair<List<BimPoint2>, List<BimPoint2>>, List<List<BimPoint2>>>(16384)
     private val triangulations =
-        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<BimPoint2>>>(8192)
+        GeometryMemo<Pair<List<BimPoint2>, List<List<BimPoint2>>>, List<List<BimPoint2>>>(32768)
 
     fun faces(regions: List<BimPlanRegion>, separators: List<BimRoomSeparator> = emptyList()): List<BimRoomFace> {
         if (regions.isEmpty()) return emptyList()
@@ -158,6 +162,7 @@ object BimRoomGeometry {
     internal fun clearCache() {
         differences.clear()
         triangulations.clear()
+        commons.clear()
         BimPlanUnion.clearCache()
     }
 
@@ -198,6 +203,16 @@ object BimRoomGeometry {
     }
 
     fun common(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
+        // Contornos cuyas cajas no llegan a tocarse no comparten nada.
+        if (first.maxOf { it.xMm } < second.minOf { it.xMm } - REACH_MM ||
+            second.maxOf { it.xMm } < first.minOf { it.xMm } - REACH_MM ||
+            first.maxOf { it.yMm } < second.minOf { it.yMm } - REACH_MM ||
+            second.maxOf { it.yMm } < first.minOf { it.yMm } - REACH_MM
+        ) return emptyList()
+        return commons.get(first.toList() to second.toList()) { intersect(first, second) }
+    }
+
+    private fun intersect(first: List<BimPoint2>, second: List<BimPoint2>): List<List<BimPoint2>> {
         val shared = polygon(first, emptyList()).intersection(polygon(second, emptyList()))
         return (0 until shared.numGeometries).mapNotNull { shared.getGeometryN(it) as? Polygon }
             .filter { !it.isEmpty && it.area >= 1.0 }
