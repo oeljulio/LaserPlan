@@ -55,7 +55,8 @@ object BimLayerGeometry {
         val pieces = LinkedHashMap<BimWallId, MutableList<Geometry>>()
         shapes.forEach { (id, area) ->
             val frame = frames.getValue(id)
-            pieces[id] = frame.strips.indices.map { area.intersection(frame.strip(it)) }.toMutableList()
+            pieces[id] = frame.strips.indices
+                .map { factory.buildGeometry(polygons(area.intersection(frame.strip(it)))) }.toMutableList()
         }
 
         // Encuentros en T: el muro que llega atraviesa los acabados de menor prioridad.
@@ -75,12 +76,15 @@ object BimLayerGeometry {
                         val zone = host.band(face, face - depth * side, host.offsetStation(document, node))
                         val tongue = frame.strip(index).intersection(zone)
                         if (tongue.isEmpty) return@forEach
+                        val solid = factory.buildGeometry(polygons(tongue))
                         hosts.forEach { through ->
                             pieces[through.wall.id]?.let { list ->
-                                list.indices.forEach { list[it] = list[it].difference(tongue) }
+                                list.indices.forEach {
+                                    list[it] = factory.buildGeometry(polygons(list[it].difference(solid)))
+                                }
                             }
                         }
-                        own[index] = own[index].union(tongue)
+                        own[index] = factory.buildGeometry(polygons(own[index].union(solid)))
                     }
                 }
         }
@@ -210,8 +214,11 @@ object BimLayerGeometry {
             val half = factory.createPolygon(ring.toTypedArray())
             if (!half.isValid) return@corners
             val both = first.union(second)
-            shapes[a.id] = both.intersection(half)
-            shapes[b.id] = both.difference(half)
+            // El corte puede dejar además líneas sueltas donde la junta sigue un borde;
+            // solo las superficies son material, y JTS no opera con la mezcla.
+            fun surfaces(geometry: Geometry): Geometry = factory.buildGeometry(polygons(geometry))
+            shapes[a.id] = surfaces(both.intersection(half))
+            shapes[b.id] = surfaces(both.difference(half))
         }
     }
 
