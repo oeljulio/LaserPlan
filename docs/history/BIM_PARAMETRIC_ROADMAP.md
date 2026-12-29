@@ -1,5 +1,7 @@
 # Plan de cierre técnico paramétrico y puertas de entrada a BIM-3
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** plan de ejecución BIM-3 y continuidad paramétrica. El principio de tipos/instancias y clasificación de parámetros fue aprobado el 2026-12-24. BIM-0, BIM-1, BIM-2 y BIM-2.1 permanecen cerradas y no se modifican D1–D11.
 
 ## 1. Objetivo

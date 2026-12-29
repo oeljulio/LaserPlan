@@ -1,5 +1,7 @@
 # Matriz de parámetros nativos y contrato de evaluación incremental
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** especificación técnica propuesta, contrastada con el modelo actual de `main` el 2026-12-23. No modifica D1–D11 ni autoriza implementación. Los campos enumerados como existentes describen el código; las políticas de evaluación son propuestas hasta su aprobación técnica.
 
 ## 1. Regla fundamental

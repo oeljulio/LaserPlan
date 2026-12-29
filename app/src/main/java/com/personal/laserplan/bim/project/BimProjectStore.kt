@@ -8,6 +8,7 @@ import java.util.UUID
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import com.personal.laserplan.geometry.persistence.BimNativeFileStore
+import com.personal.laserplan.geometry.persistence.BimSheetCodec
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -86,7 +87,9 @@ class BimProjectStore(private val root: Path) {
     }
 
     /** Escribe en [output] una copia completa: nombre, plano y ajustes. */
-    fun export(name: String, document: BimDocument, settings: Properties, output: OutputStream) {
+    fun export(
+        name: String, document: BimDocument, settings: Properties, output: OutputStream, directory: Path? = null
+    ) {
         ZipOutputStream(output).use { zip ->
             fun entry(file: String, bytes: ByteArray) {
                 zip.putNextEntry(ZipEntry(file))
@@ -97,6 +100,8 @@ class BimProjectStore(private val root: Path) {
             entry(BimNativeFileStore.MAIN_FILE_NAME, BimNativeCodec.encode(document).toByteArray(Charsets.UTF_8))
             val values = ByteArrayOutputStream().also { settings.store(it, null) }
             entry(SETTINGS_FILE, values.toByteArray())
+            directory?.resolve(BimSheetCodec.FILE_NAME)?.takeIf { Files.isRegularFile(it) }
+                ?.let { entry(BimSheetCodec.FILE_NAME, Files.readAllBytes(it)) }
         }
     }
 
@@ -134,9 +139,13 @@ class BimProjectStore(private val root: Path) {
                 settings.setProperty(it.removeSuffix(suffix) + "." + document.id.value, saved.getProperty(it))
             }
         }
+        // Unas láminas ilegibles no impiden recuperar el edificio: su archivo se conserva tal
+        // cual y la pantalla de láminas avisa de que no se pueden leer.
+        val sheets = entries[BimSheetCodec.FILE_NAME]
         val name = entries[NAME_FILE]?.toString(Charsets.UTF_8)?.trim().orEmpty()
         val project = create(name.ifEmpty { "Proyecto importado" })
         BimNativeFileStore.save(project.directory, document)
+        sheets?.let { Files.write(project.directory.resolve(BimSheetCodec.FILE_NAME), it) }
         return Triple(project, document, settings)
     }
 
@@ -166,6 +175,7 @@ class BimProjectStore(private val root: Path) {
         private const val CURRENT_FILE = "current.txt"
         private const val SETTINGS_FILE = "settings.properties"
         private const val MAX_ENTRY_BYTES = 64 * 1024 * 1024
-        private val COPY_FILES = setOf(NAME_FILE, BimNativeFileStore.MAIN_FILE_NAME, SETTINGS_FILE)
+        private val COPY_FILES =
+            setOf(NAME_FILE, BimNativeFileStore.MAIN_FILE_NAME, SETTINGS_FILE, BimSheetCodec.FILE_NAME)
     }
 }

@@ -51,6 +51,7 @@ internal fun BimToolBar(
     aidsOpen: Boolean,
     onAids: (Boolean) -> Unit,
     onPlan: () -> Unit,
+    onSheets: () -> Unit,
     onSchedule: () -> Unit,
     onFit: () -> Unit
 ) {
@@ -133,7 +134,7 @@ internal fun BimToolBar(
         )
         BimToolCategory.PLANS -> listOf(
             tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT),
-            tool("Área", BimEditorTool.AREA), "Plano" to onPlan, "Cuadros" to { schedules = true }
+            tool("Área", BimEditorTool.AREA), "Plano" to onPlan, "Láminas" to onSheets, "Cuadros" to { schedules = true }
         )
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -103,7 +103,10 @@ internal fun BimPlanScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }
+    // Las cotas y textos propios de una vista de lámina no salen en este plano.
+    val projection = state.projection?.takeIf { state.projectionRevision == state.document.revision }?.let { plan ->
+        plan.copy(drafting = plan.drafting.filter { it.id.value !in state.ownedDrafting })
+    }
     // La hoja se calcula fuera del hilo de la interfaz para que la pantalla no se congele.
     val built by produceState<Result<BimPlanSheet>?>(
         null,

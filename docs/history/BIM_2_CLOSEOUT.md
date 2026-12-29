@@ -1,5 +1,7 @@
 # BIM-2 — Cierre de implementación
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Fecha:** 2026-12-23  
 **Estado:** implementación integrada y CI de PR satisfactoria; aceptación física pendiente.
 

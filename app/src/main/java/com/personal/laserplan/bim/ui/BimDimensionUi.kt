@@ -42,7 +42,7 @@ import kotlin.math.hypot
 @Composable
 internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
     val lines = state.document.draftingItems().filterIsInstance<BimDimensionLine>()
-        .filter { it.levelId == state.activeLevelId }
+        .filter { it.levelId == state.activeLevelId && it.id.value !in state.ownedDrafting }
     if (size.width <= 0 || size.height <= 0 || (lines.isEmpty() && state.cotaStart == null)) return
     val width = size.width.toDouble()
     val height = size.height.toDouble()

@@ -1,5 +1,7 @@
 # BIM-1 — Diseño técnico del núcleo espacial y documento nativo
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** BIM-1 cerrada e integrada en main mediante PR #4, squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`. CI #152 (`51307199066`) validó el HEAD exacto de la PR `d0e83d36ca3b1e0c8a64de6cc43760e0e56f6648`: 531 pruebas, 0 fallos/errores/omitidas, lint y assembleDebug correctos.  
 **Alcance:** núcleo documental JVM, comandos, proyección 2D derivada y persistencia nativa. No incluye sesión/UI Android (BIM-2), sólidos constructivos 3D (BIM-3), ni renderer (BIM-4).
 

@@ -1,0 +1,49 @@
+# Formatos de archivo
+
+Fuente de verdad: el código (`BimNativeCodec` para el edificio). Esta tabla se actualiza en el
+mismo cambio que añada una versión.
+
+## Edificio: `laserplan-bim`
+
+JSON determinista con SHA-256. Se escribe la versión más baja que admite el contenido (mínimo
+2) y se leen de la 1 a la 24. Guardado atómico con copia de seguridad. No se acepta el formato
+anterior a BIM (`laserplan-plan`).
+
+| Versión | Se usa cuando hay |
+|---|---|
+| 1 | Primera versión (solo lectura) |
+| 2 | Base que se escribe |
+| 3 | Muros de varios tramos y encuentros elegidos |
+| 4 | Tipos de muro |
+| 5 | Materiales, capas y muros volteados |
+| 6 | Propiedades físicas |
+| 7 | Bisagra o lado de apertura cambiados |
+| 8 | Tipos de puerta y ventana |
+| 9 | Prestaciones de carpinterías, accesibilidad y evacuación |
+| 10 | Recintos |
+| 11 | Líneas divisorias |
+| 12 | Cotas permanentes |
+| 13 | Forjados |
+| 14 | Tipos de forjado con capas |
+| 15 | Pilares, cubiertas, escaleras y huecos de forjado |
+| 16 | Muros y pilares de altura fija |
+| 17 | Hueco de escalera por altura libre o a medida |
+| 18 | Remates unidos a un nivel |
+| 19 | Escaleras unidas a un nivel o según norma |
+| 20 | Ejes de replanteo |
+| 21 | Contorno propio de forjados y cubiertas |
+| 22 | Zunchos |
+| 23 | Cimentación de planta y petos |
+| 24 | Tipos de zapata, datos estructurales, azotea y umbrales |
+
+## Láminas: `laminas.json` (`laserplan-sheets`)
+
+Vistas y láminas, aparte del edificio. Lee de la 1 a la 4; una APK anterior no lee una versión
+mayor que la suya ni la sobrescribe. Un archivo ilegible se conserva.
+
+| Versión | Añade |
+|---|---|
+| 1 | Láminas y vistas |
+| 2 | Cotas, notas y detalle propios de cada vista |
+| 3 | Vistas de cuadro (carpintería y pilares) |
+| 4 | Escala con la que se escribió cada texto (`textScales`) |

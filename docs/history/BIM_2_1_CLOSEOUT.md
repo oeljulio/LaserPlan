@@ -1,5 +1,7 @@
 # BIM-2.1 — Cierre de implementación e integración
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** CERRADA a nivel de implementación e integración. La aceptación
 física de esta versión permanece pendiente.
 

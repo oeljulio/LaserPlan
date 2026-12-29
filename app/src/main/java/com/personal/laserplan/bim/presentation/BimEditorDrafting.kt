@@ -28,7 +28,7 @@ internal fun BimEditorViewModel.selectedText(): BimDraftingText? = state.selecte
 /** El texto se ancla por su esquina inferior izquierda. */
 internal fun BimEditorViewModel.textAt(point: BimPoint2, toleranceMm: Double): BimDraftingText? =
     state.document.draftingItems().filterIsInstance<BimDraftingText>()
-        .filter { it.levelId == state.activeLevelId }
+        .filter { it.levelId == state.activeLevelId && it.id.value !in state.ownedDrafting }
         .firstOrNull {
             point.xMm >= it.anchor.xMm - toleranceMm &&
                 point.xMm <= it.anchor.xMm + it.heightMm * 0.55 * it.text.length + toleranceMm &&
@@ -56,6 +56,7 @@ fun BimEditorViewModel.saveText(content: String) {
         BimDraftingText(BimDraftingId.generate(), state.activeLevelId, it, value, height)
     } ?: return
     runDimensionEdit("Texto guardado.") { BimCommand.PutDrafting(next) }
+    if (current == null) updateSheets(sheets.withTextScale(next.id.value, state.planSettings.scale))
     state = state.copy(textPoint = null)
 }
 
@@ -66,6 +67,7 @@ fun BimEditorViewModel.setTextSize(sizeMm: Double) {
     runDimensionEdit("Tamaño cambiado.") {
         BimCommand.PutDrafting(current.copy(heightMm = sizeMm * state.planSettings.scale))
     }
+    updateSheets(sheets.withTextScale(current.id.value, state.planSettings.scale))
 }
 
 /** Activa o cancela la recolocación del texto elegido. */
@@ -95,7 +97,7 @@ internal fun BimEditorViewModel.selectedDimension(): BimDimensionLine? = state.s
 }
 
 internal fun BimEditorViewModel.dimensions() = state.document.draftingItems().filterIsInstance<BimDimensionLine>()
-    .filter { it.levelId == state.activeLevelId }
+    .filter { it.levelId == state.activeLevelId && it.id.value !in state.ownedDrafting }
 
 internal fun BimEditorViewModel.dimensionAt(point: BimPoint2, toleranceMm: Double): BimDimensionLine? = dimensions()
     .map { it to BimDimensions.layout(state.document, it) }

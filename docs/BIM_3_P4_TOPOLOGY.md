@@ -2,7 +2,7 @@
 
 Implementación de `BIM_3_CONTRACTS_RESOLVED.md` §3, §4 y §2.4 en una sola etapa,
 autorizada por el usuario el 2026-12-25. Sustituye a la propuesta
-`BIM_3_P4_TOPOLOGY_PROPOSAL.md`. El estado de CI y de la prueba física está en la
+`history/BIM_3_P4_TOPOLOGY_PROPOSAL.md`. El estado de CI y de la prueba física está en la
 PR; BIM-3 sigue abierta.
 
 ## 1. Arquitectura

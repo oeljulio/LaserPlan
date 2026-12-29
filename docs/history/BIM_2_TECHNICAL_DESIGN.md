@@ -1,5 +1,7 @@
 # BIM-2 — Sesión documental y editor de planta
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** BIM-2 base integrada en `main` mediante PR #5; la ampliación BIM-2.1 quedó integrada por PR #6. No reabre ni altera los contratos base de sesión, persistencia o fuente única. Evidencia BIM-2: `docs/BIM_2_CLOSEOUT.md`; diseño y cierre BIM-2.1: `docs/BIM_2_1_TECHNICAL_DESIGN.md` y `docs/BIM_2_1_CLOSEOUT.md`.
 
 **Base:** BIM-1 integrado en `main` mediante PR #4, squash `027aba4e837cd8eecd47aa1ed953c913bc0d604a`.

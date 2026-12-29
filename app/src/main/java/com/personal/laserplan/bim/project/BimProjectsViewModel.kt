@@ -64,7 +64,8 @@ class BimProjectsViewModel(
             store.export(
                 current.name, document,
                 preferences?.exportProject(document.id.value) ?: Properties(),
-                requireNotNull(output) { "No se pudo crear el archivo." }
+                requireNotNull(output) { "No se pudo crear el archivo." },
+                current.directory
             )
             "Copia guardada."
         }.getOrElse { "No se pudo exportar: " + it.message }

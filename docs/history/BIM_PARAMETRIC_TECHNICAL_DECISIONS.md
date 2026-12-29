@@ -1,5 +1,7 @@
 # Registro de decisiones técnicas — sistema paramétrico LaserPlan
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** recomendaciones técnicas resultantes de la auditoría directa del código en `main` (2026-12-23). No son nuevas decisiones arquitectónicas aprobadas ni autorización de implementación. Desarrollan D1, D3, D7, D10 y D11 sin modificarlas.
 
 ## 1. Evidencia del código actual

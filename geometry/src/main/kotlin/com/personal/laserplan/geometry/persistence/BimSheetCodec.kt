@@ -1,0 +1,102 @@
+package com.personal.laserplan.geometry.persistence
+
+import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.geometry.bim.BimPaper
+import com.personal.laserplan.geometry.bim.BimPlacement
+import com.personal.laserplan.geometry.bim.BimPrintCategory
+import com.personal.laserplan.geometry.bim.BimPrintZone
+import com.personal.laserplan.geometry.bim.BimSheet
+import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimViewDetail
+import com.personal.laserplan.geometry.bim.BimViewKind
+import com.personal.laserplan.geometry.bim.BimVisibilityCategory
+
+/**
+ * Archivo de vistas y láminas del proyecto, aparte del documento del edificio: su
+ * formato no cambia el del modelo.
+ */
+object BimSheetCodec {
+    const val FILE_NAME = "laminas.json"
+    private const val FORMAT = "laserplan-sheets"
+    /** 2: cotas propias y detalle. 3: cuadros como vistas. 4: escala de cada texto. */
+    private const val VERSION = 4L
+
+    fun encode(set: BimSheetSet): String = JsonWriter().write(
+        linkedMapOf(
+            "format" to FORMAT,
+            "version" to VERSION,
+            "textScales" to set.textScales.toSortedMap().mapValues { it.value.toLong() },
+            "views" to set.views.map { view ->
+                linkedMapOf(
+                    "id" to view.id, "name" to view.name, "kind" to view.kind.name, "levelId" to view.levelId,
+                    "scale" to view.scale.toLong(),
+                    "zone" to view.zone?.let { listOf(it.minXmm, it.minYmm, it.maxXmm, it.maxYmm) },
+                    "rotation" to view.rotationDegrees,
+                    "hiddenCategories" to view.hiddenCategories.map { it.name }.sorted(),
+                    "hiddenIds" to view.hiddenIds.sorted(),
+                    "detail" to view.detail.name, "tags" to view.tags,
+                    "draftingIds" to view.draftingIds.sorted(), "levelNotes" to view.levelNotes,
+                    "hiddenTypes" to view.hiddenTypes.sorted(),
+                    "hiddenModel" to view.hiddenModel.map { it.name }.sorted()
+                )
+            },
+            "sheets" to set.sheets.map { sheet ->
+                linkedMapOf(
+                    "id" to sheet.id, "name" to sheet.name, "paper" to sheet.paper.name,
+                    "landscape" to sheet.landscape,
+                    "placements" to sheet.placements.map {
+                        linkedMapOf("viewId" to it.viewId, "x" to it.xMm, "y" to it.yMm)
+                    }
+                )
+            }
+        )
+    )
+
+    /** Falla si el texto no es un archivo de láminas completo: nunca devuelve una parte. */
+    fun decode(text: String): BimSheetSet = runCatching {
+        val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
+        val version = (root["version"] as Number).toLong()
+        require(root["format"] == FORMAT && version in 1L..VERSION) {
+            "Versión de láminas no soportada."
+        }
+        fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }
+        fun number(value: Any?) = (value as Number).toDouble()
+        val views = maps(root["views"]).map { item ->
+            fun strings(key: String) = (item[key] as List<*>).map { it as String }.toSet()
+            val kind = BimViewKind.valueOf(item["kind"] as String)
+            val zone = (item["zone"] as List<*>?)?.map(::number)?.let { BimPrintZone(it[0], it[1], it[2], it[3]) }
+            val view = BimDrawingView(
+                item["id"] as String, item["name"] as String, kind,
+                item["levelId"] as String, (item["scale"] as Number).toInt(), zone,
+                number(item["rotation"]),
+                strings("hiddenCategories").map(BimPrintCategory::valueOf).toSet(),
+                strings("hiddenIds"),
+                tags = item["tags"] as Boolean
+            )
+            // La primera versión solo sabía si había trama y no tenía cotas propias.
+            if (version == 1L) view.copy(
+                detail = if (item["hatched"] as Boolean) BimViewDetail.HIGH else BimViewDetail.LOW
+            ) else view.copy(
+                detail = BimViewDetail.valueOf(item["detail"] as String),
+                draftingIds = strings("draftingIds"), levelNotes = item["levelNotes"] as Boolean,
+                hiddenTypes = strings("hiddenTypes"),
+                hiddenModel = strings("hiddenModel").map(BimVisibilityCategory::valueOf).toSet()
+            )
+        }
+        val sheets = maps(root["sheets"]).map { item ->
+            BimSheet(
+                item["id"] as String, item["name"] as String, BimPaper.valueOf(item["paper"] as String),
+                item["landscape"] as Boolean,
+                maps(item["placements"]).map {
+                    BimPlacement(it["viewId"] as String, number(it["x"]), number(it["y"]))
+                }
+            )
+        }
+        require(sheets.all { sheet -> sheet.placements.all { p -> views.any { it.id == p.viewId } } }) {
+            "Una lámina usa una vista que no está."
+        }
+        val textScales = (root["textScales"] as Map<*, *>?).orEmpty()
+            .map { (id, scale) -> (id as String) to (scale as Number).toInt() }.toMap()
+        BimSheetSet(views, sheets, textScales)
+    }.getOrElse { throw BimNativeFormatException("El archivo de láminas no se puede leer.", it) }
+}

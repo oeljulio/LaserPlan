@@ -70,7 +70,7 @@ Los comandos actuales son Put/Remove/Batch; el validador semántico del document
 
 ## Addendum — precisión de diagnósticos D5
 
-El validador actual compara cotas Z absolutas con igualdad Double. La propuesta refinada compara los parámetros relativos al datum (`baseOffsetMm == 0` y `heightMm == spaceHeightMm`): es igualdad semántica de intervalos, no tolerancia geométrica. Véase `BIM_NATIVE_PARAMETER_MATRIX.md`; requiere revisión y pruebas de invariancia ante traslación Z.
+El validador actual compara cotas Z absolutas con igualdad Double. La propuesta refinada compara los parámetros relativos al datum (`baseOffsetMm == 0` y `heightMm == spaceHeightMm`): es igualdad semántica de intervalos, no tolerancia geométrica. Véase `history/BIM_NATIVE_PARAMETER_MATRIX.md`; requiere revisión y pruebas de invariancia ante traslación Z.
 
 
 ## Addendum — ventana UNSET: comando nuevo frente a dato heredado

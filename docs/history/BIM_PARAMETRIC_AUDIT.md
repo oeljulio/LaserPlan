@@ -1,5 +1,7 @@
 # Auditoría transversal del principio paramétrico — LaserPlan
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Fecha:** 2026-12-23  
 **Base auditada:** main en 77dbb67a68053baeb848ac643761f30565d477a8 (tras BIM-2.1 y PR #7).  
 **Alcance:** lectura de código y documentación de BIM-0, BIM-1, BIM-2 y BIM-2.1; contraste con D1, D3, D7, D10 y D11.  

@@ -54,4 +54,42 @@ class BimProjectStoreTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun laCopiaLlevaLasLaminas() {
+        val root = Files.createTempDirectory("projects")
+        try {
+            val store = BimProjectStore(root)
+            val sheets = com.personal.laserplan.geometry.bim.BimSheetSet().withNewSheet("a")
+            val directory = root.resolve("bim")
+            BimSheetStore.save(directory, sheets)
+            val copy = java.io.ByteArrayOutputStream()
+            val document = com.personal.laserplan.geometry.bim.BimDocument.empty()
+            store.export("Casa", document, java.util.Properties(), copy, directory)
+
+            val (project) = store.import(copy.toByteArray().inputStream())
+            assertEquals(sheets, BimSheetStore.load(project.directory).getOrThrow())
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
+    fun unasLaminasIlegiblesNoImpidenRecuperarElEdificio() {
+        val root = Files.createTempDirectory("projects")
+        try {
+            val store = BimProjectStore(root)
+            val directory = Files.createDirectories(root.resolve("bim"))
+            Files.write(directory.resolve("laminas.json"), "roto".toByteArray())
+            val copy = java.io.ByteArrayOutputStream()
+            val document = com.personal.laserplan.geometry.bim.BimDocument.empty()
+            store.export("Casa", document, java.util.Properties(), copy, directory)
+
+            val (project) = store.import(copy.toByteArray().inputStream())
+            assertEquals("roto", String(Files.readAllBytes(project.directory.resolve("laminas.json"))))
+            assertEquals(true, BimSheetStore.load(project.directory).isFailure)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
 }

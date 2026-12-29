@@ -1,5 +1,9 @@
 # LaserPlan — Especificación gráfica arquitectónica 2D
 
+> Se escribió para el editor 2D retirado. Sus criterios gráficos no se han contrastado con la app actual.
+
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 > **Estado:** documento de **diseño técnico aprobado** (2026-12-20) tras la
 > auditoría gráfica DeepSeek + Nemotron 3.5 Super VL, las observaciones P0/P1,
 > las **decisiones arquitectónicas aprobadas D-B1/D-L1/D-H1/D-H2/D-E1/D-V1**

@@ -124,4 +124,4 @@ finalidad `QUANTITIES`. El bloqueo es una regla de uso: el valor de un estado
 `Current` es público y un consumidor que lo lea directamente la saltaría. Antes
 de añadir mediciones hay que cerrar ese acceso y probarlo con el consumidor real.
 
-Pendientes contractuales: `BIM_3_P4_TOPOLOGY_PROPOSAL.md` §1.1.
+Pendientes contractuales: `history/BIM_3_P4_TOPOLOGY_PROPOSAL.md` §1.1.

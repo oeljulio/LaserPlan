@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.presentation
 
+import java.util.concurrent.ConcurrentHashMap
+import com.personal.laserplan.geometry.bim.BimViewContent
+import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.bim.project.BimSheetStore
 import com.personal.laserplan.geometry.bim.BimVisibility
 import kotlin.math.abs
 import com.personal.laserplan.geometry.bim.BimFreeContour
@@ -340,6 +345,8 @@ data class BimEditorUiState(
     val loadWarning: String? = null,
     val migrationRequired: Boolean = false,
     val storageError: String? = null,
+    /** Cotas y textos que son de una vista de lámina: la planta del modelo no los muestra. */
+    val ownedDrafting: Set<String> = emptySet(),
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 ) {
     /** Tipo con el que se dibuja en este plano. */
@@ -357,6 +364,12 @@ data class BimEditorUiState(
     /** Grosor del muro que se va a dibujar. */
     val drawingThicknessMm: Double get() = drawingType?.thicknessMm ?: wallThicknessMm
 }
+
+/** De qué depende el dibujo de una vista: mientras no cambie se reutiliza. */
+internal data class BimSheetKey(
+    val view: BimDrawingView, val revision: Long, val cutHeightMm: Double, val owned: Set<String>,
+    val textScales: Map<String, Int>
+)
 
 /**
  * Adaptador MVVM de la sesión documental BIM-2.
@@ -376,6 +389,30 @@ class BimEditorViewModel(
     @Volatile internal var closed = false
 
     internal val session = BimDocumentSession.open(directory)
+
+    private val loadedSheets = BimSheetStore.load(directory)
+
+    /** Vistas y láminas del proyecto. */
+    var sheets by mutableStateOf(loadedSheets.getOrDefault(BimSheetSet()))
+        private set
+
+    /** Fallo al leer o guardar las láminas; si no se pudieron leer, no se sobrescriben. */
+    var sheetsError by mutableStateOf(
+        if (loadedSheets.isFailure) "No se pueden leer las láminas guardadas; no se modificarán." else null
+    )
+        private set
+
+    /** Dibujos ya hechos de las vistas: solo se rehace lo que cambia. */
+    internal val sheetContents = ConcurrentHashMap<BimSheetKey, BimViewContent>()
+
+    /** Cambia las vistas o láminas y las guarda. */
+    fun updateSheets(next: BimSheetSet) {
+        if (loadedSheets.isFailure) return
+        sheets = next
+        state = state.copy(ownedDrafting = next.ownedIds)
+        sheetsError = runCatching { BimSheetStore.save(directory, next) }.exceptionOrNull()
+            ?.let { "No se pudieron guardar las láminas: " + it.message }
+    }
     internal val initialDocument = session.initialDocument
     internal val initialLevelId = initialDocument.levels().firstOrNull()?.id
         ?: BimLevelId("unavailable")
@@ -410,6 +447,7 @@ class BimEditorViewModel(
         internal set
 
     init {
+        state = state.copy(ownedDrafting = sheets.ownedIds)
         preferences?.load(initialDocument.id.value)?.let { saved ->
             state = state.copy(
                 wallReference = saved.wallReference ?: state.wallReference,
@@ -444,6 +482,8 @@ class BimEditorViewModel(
             )
         }
         scheduleProjection()
+        // Los textos escritos antes de anotar su escala toman la de su vista o la de la planta.
+        sheets.withTextScales(initialDocument, state.planSettings.scale).let { if (it != sheets) updateSheets(it) }
     }
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */

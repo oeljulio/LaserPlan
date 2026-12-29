@@ -1,5 +1,7 @@
 # BIM-3 P4 — comandos topológicos y conexión de muros (propuesta)
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado: histórico.** El usuario autorizó P4 el 2026-12-25; lo implementado,
 incluidas las diferencias con esta propuesta (R1 se resuelve sin quiebros), está
 en `BIM_3_P4_TOPOLOGY.md`.

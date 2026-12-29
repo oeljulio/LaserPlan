@@ -6,6 +6,7 @@ import com.personal.laserplan.bim.presentation.setCotaWholeWall
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -307,6 +308,62 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("print-area-name").assertTextContains("Área 1")
         composeRule.onNodeWithText("Ver impresión").performClick()
         composeRule.onNodeWithTag("print-view-name").assertTextContains("Área 1")
+    }
+
+    @Test
+    fun aSheetTakesAViewAndItsScaleCanBeChanged() {
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
+        composeRule.onNodeWithText("Láminas").performScrollTo().performClick()
+        composeRule.onNodeWithText("+ Lámina").performClick()
+        composeRule.onNodeWithText("+ Vista").performClick()
+        composeRule.onNodeWithText("Planta: Nivel 0").performClick()
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.waitUntil(5_000) { editor().sheets.views.size == 1 }
+        composeRule.onNodeWithText("1:50").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals(50, editor().sheets.views.single().scale)
+            assertEquals(1, editor().sheets.sheets.single().placements.size)
+        }
+        // La vista se abre, admite una nota propia y vuelve a su lámina.
+        composeRule.onNodeWithText("Abrir").performScrollTo().performClick()
+        composeRule.onNodeWithText("Nota").performClick()
+        composeRule.waitUntil(5_000) { editor().sheetContents.isNotEmpty() }
+        composeRule.onNodeWithTag("view-canvas").performTouchInput {
+            down(Offset(width * 0.5f, height * 0.5f))
+            up()
+        }
+        composeRule.onNodeWithTag("view-note").performTextInput("Patio")
+        composeRule.onNodeWithText("Guardar").performClick()
+        composeRule.runOnIdle {
+            val note = editor().state.document.draftingItems().single() as BimDraftingText
+            assertEquals(setOf(note.id.value), editor().sheets.views.single().draftingIds)
+            assertEquals(setOf(note.id.value), editor().state.ownedDrafting)
+        }
+        composeRule.onNodeWithText("Alto").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bajo").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals("LOW", editor().sheets.views.single().detail.name) }
+        // ↶ deshace lo hecho en la vista: primero el detalle y después la nota, con su texto.
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle {
+            assertEquals("HIGH", editor().sheets.views.single().detail.name)
+            assertEquals(1, editor().state.document.draftingItems().size)
+        }
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle {
+            assertEquals(0, editor().state.document.draftingItems().size)
+            assertEquals(emptySet<String>(), editor().sheets.views.single().draftingIds)
+        }
+        composeRule.onNodeWithText("↶").assertIsNotEnabled()
+        composeRule.onNodeWithText("↷").performClick()
+        composeRule.runOnIdle { assertEquals(1, editor().state.document.draftingItems().size) }
+        composeRule.onNodeWithText("← Lámina").performClick()
+        composeRule.onNodeWithText("+ Lámina").assertIsDisplayed()
+        // La lámina también se deshace.
+        composeRule.onNodeWithText("↶").assertIsNotEnabled()
+        composeRule.onNodeWithText("A2").performScrollTo().performClick()
+        composeRule.runOnIdle { assertEquals("A2", editor().sheets.sheets.single().paper.name) }
+        composeRule.onNodeWithText("↶").performClick()
+        composeRule.runOnIdle { assertEquals("A3", editor().sheets.sheets.single().paper.name) }
     }
 
     @Test

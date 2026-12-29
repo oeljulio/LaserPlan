@@ -1,5 +1,7 @@
 # Auditoría de procedencia numérica y resolución de entrada
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** hallazgo de auditoría y propuesta pendiente de decisión. No cambia G0.1/D3 ni autoriza implementación.
 
 ## 1. Contrato G0.1 que debe respetarse

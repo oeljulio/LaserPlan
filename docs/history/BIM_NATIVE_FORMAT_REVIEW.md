@@ -1,5 +1,7 @@
 # Revisión crítica de la persistencia nativa BIM y correcciones de contrato
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** revisión técnica documental de `main` y de las propuestas paramétricas (2026-12-23). No modifica D3 ni autoriza código.
 
 ## 1. Hechos verificados

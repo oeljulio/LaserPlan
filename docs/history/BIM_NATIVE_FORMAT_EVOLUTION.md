@@ -1,5 +1,7 @@
 # Evolución del formato nativo BIM — diseño de persistencia paramétrica
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** diseño técnico propuesto. Desarrolla D3 y el contrato de objetos paramétricos; no cambia el esquema v1 ni autoriza código, migraciones o cambios de dependencias. La versión objetivo y los detalles de serialización requieren aprobación antes de implementarse.
 
 ## 1. Situación verificada

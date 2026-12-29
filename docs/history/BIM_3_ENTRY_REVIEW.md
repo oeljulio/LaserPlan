@@ -1,5 +1,7 @@
 # Revisión de entrada a BIM-3
 
+> **Histórico (archivado el 2026-12-29).** No describe el estado actual; ver `docs/README.md`.
+
 **Estado:** BIM-3 NO INICIADA. Revisión arquitectónica/documental previa a implementación. Este documento consolida hallazgos; no aprueba por sí mismo decisiones pendientes ni autoriza cambios de código.
 
 ## 1. Alcance y límites
