@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -162,6 +163,31 @@ private fun DrawScope.drawMasonry(state: BimEditorUiState, pieces: List<BimPlanP
     }
 }
 
+/**
+ * Resalta los muros elegidos. En los muros por capas la junta de la esquina es la de sus capas,
+ * no el inglete del contorno: se toma su reparto y se limita al material realmente cortado.
+ */
+private fun DrawScope.drawWallSelection(
+    state: BimEditorUiState, view: BimPlanView, primary: Color, selectedWalls: Set<String>
+) {
+    if (selectedWalls.isEmpty()) return
+    val walls = view.cut.filter { it.kind == BimMeshKind.WALL || it.kind == BimMeshKind.RING_BEAM }
+    fun filled(pieces: List<BimPlanPiece>) = modelPath(state, pieces).apply { fillType = PathFillType.NonZero }
+    val (layered, plain) = selectedWalls.partition { it in view.wallShapes }
+    val color = primary.copy(alpha = 0.4f)
+    drawPath(filled((walls + view.marks).filter { it.id in plain }.distinct()), color)
+    if (layered.isEmpty()) return
+    val shape = Path().apply { fillType = PathFillType.EvenOdd }
+    layered.flatMap { view.wallShapes.getValue(it) }.forEach { rings ->
+        rings.forEach { shape.ringTo(state, it, size.width.toDouble(), size.height.toDouble()) }
+    }
+    // Cada trozo por separado: una unión de todos podría anular solapes.
+    (walls + view.marks).distinct().forEach { piece ->
+        val part = Path.combine(PathOperation.Intersect, shape, modelPath(state, listOf(piece)))
+        if (!part.isEmpty) drawPath(part, color)
+    }
+}
+
 /** Secciones, huecos y, a rayas, lo que queda por encima. */
 internal fun DrawScope.drawPlanCut(
     state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color, selectedWalls: Set<String>
@@ -183,9 +209,7 @@ internal fun DrawScope.drawPlanCut(
             }
         }
     }
-    (view.cut.filter { it.kind == BimMeshKind.WALL || it.kind == BimMeshKind.RING_BEAM } + view.marks)
-        .filter { it.id in selectedWalls }.distinct()
-        .let { drawPath(modelPath(state, it).apply { fillType = PathFillType.NonZero }, primary.copy(alpha = 0.4f)) }
+    drawWallSelection(state, view, primary, selectedWalls)
     view.marks.filter { it.id == state.selectedOpeningId?.value }.forEach { piece ->
         val path = modelPath(state, listOf(piece))
         drawPath(path, primary.copy(alpha = 0.2f))

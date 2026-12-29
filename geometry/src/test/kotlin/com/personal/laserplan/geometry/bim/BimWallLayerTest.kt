@@ -136,6 +136,10 @@ class BimWallLayerTest {
             val inner = outer - 200.0
             val expected = (8000.0 + 2 * outer) * (10000.0 + 2 * outer) - (8000.0 + 2 * inner) * (10000.0 + 2 * inner)
             assertEquals(expected, block, 5_000.0)
+            // La planta entrega el mismo reparto para resaltar y no avisa de fallo.
+            val view = BimPlanViewBuilder.of(document, level, 1200.0)
+            assertEquals(document.walls().map { it.id.value }.toSet(), view.wallShapes.keys)
+            assertEquals(false, view.layersFailed)
         }
     }
 

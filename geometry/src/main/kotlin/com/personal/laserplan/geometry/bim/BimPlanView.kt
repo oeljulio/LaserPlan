@@ -30,6 +30,10 @@ class BimPlanView(
     val marks: List<BimPlanPiece> = emptyList(),
     /** Milisegundos de cada fase al montar esta planta, para saber dónde se va el tiempo. */
     val millis: List<Pair<String, Long>> = emptyList(),
+    /** Contornos de las capas de cada muro, con la junta escalonada de las esquinas. */
+    val wallShapes: Map<String, List<List<List<BimPoint2>>>> = emptyMap(),
+    /** Las capas no se han podido repartir: la vista debe avisarlo. */
+    val layersFailed: Boolean = false,
     joinedWalls: () -> List<BimPlanPiece> = { emptyList() },
     joinedLayers: () -> List<BimPlanPiece> = { emptyList() }
 ) {
@@ -129,8 +133,11 @@ object BimPlanViewBuilder {
             BimPlanPiece(it.id.value, BimMeshKind.SLAB, listOf(BimBuildingGeometry.footprint(it)))
         }
         lap("huecos")
+        // Ya calculadas para la escena: aquí solo se reutilizan.
+        val geometry = BimLevelGeometry.of(document, levelId)
+        val wallShapes = geometry.layers.groupBy({ it.wallId.value }) { listOf(it.outerRing) + it.holes }
         return BimPlanView(
-            below.sortedBy { it.heightMm }, cut, above, foundation, voids, marks, millis,
+            below.sortedBy { it.heightMm }, cut, above, foundation, voids, marks, millis, wallShapes, geometry.layersFailed,
             joinedWalls = {
                 section(masonrySegments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane) }
             },

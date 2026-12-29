@@ -12,6 +12,8 @@ import com.personal.laserplan.geometry.jts.BimRoomGeometry
 internal class BimLevelGeometry(
     val profiles: List<BimWallOutline>,
     val layers: List<BimLayerBand>,
+    /** Verdadero si el reparto en capas falló y los muros salen macizos. */
+    val layersFailed: Boolean,
     private val joined: Lazy<List<BimPlanRegion>>
 ) {
     /** Muros de la planta ya unidos; los comparten la escena 3D y la planta en pantalla. */
@@ -55,10 +57,8 @@ internal class BimLevelGeometry(
             }
             val regions = lazy { BimPlanProjector.wallRegions(profiles) }
             // Si el reparto en capas falla, los muros se muestran macizos.
-            val layers = if (!layered) emptyList() else runCatching {
-                BimLayerGeometry.bands(document, regions.value)
-            }.getOrDefault(emptyList())
-            return BimLevelGeometry(outlines, layers, regions)
+            val bands = if (!layered) null else runCatching { BimLayerGeometry.bands(document, regions.value) }
+            return BimLevelGeometry(outlines, bands?.getOrNull().orEmpty(), bands?.isFailure == true, regions)
         }
     }
 }

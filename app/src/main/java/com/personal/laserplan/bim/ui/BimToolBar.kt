@@ -1,9 +1,11 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.personal.laserplan.bim.presentation.editAxes
 import com.personal.laserplan.bim.presentation.setOpeningType
 import com.personal.laserplan.bim.presentation.toggleLevelRingBeams
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,10 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.padding
@@ -164,21 +164,23 @@ internal fun BimToolBar(
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+        // Todas las categorías a la vista: cada una ocupa según lo largo de su nombre.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            @Composable
+            fun tab(label: String, chosen: Boolean, onClick: () -> Unit) = Surface(
+                modifier = Modifier.weight(label.length + 1f).heightIn(min = 48.dp)
+                    .semantics { selected = chosen },
+                onClick = onClick,
+                shape = MaterialTheme.shapes.small,
+                color = if (chosen) MaterialTheme.colorScheme.secondaryContainer
+                else MaterialTheme.colorScheme.surface
             ) {
-                BimToolCategory.values().forEach { item ->
-                    FilterChip(
-                        selected = category == item,
-                        onClick = { category = item },
-                        label = { Text(item.label, maxLines = 1) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
                 }
             }
-            aids(Modifier)
+            BimToolCategory.values().forEach { item -> tab(item.label, category == item) { category = item } }
+            tab("Ayudas", aidsOpen) { onAids(!aidsOpen) }
         }
     }
 }
