@@ -405,6 +405,37 @@ internal fun BimViewEditorScreen(
             listOfNotNull(first, second).forEach { drawCircle(blue, 10f, toScreen(it.point, at)) }
             candidates.forEach { drawCircle(Color(0x801570EF), 4f, toScreen(it.point, at)) }
         }
+        // La nota se escribe bajo el dibujo, que sigue a la vista.
+        val anchor = newTextAt
+        val current = editingText
+        if (anchor != null || current != null) {
+            var text by remember(anchor, current) { mutableStateOf(current?.text.orEmpty()) }
+            fun close() {
+                newTextAt = null
+                editingText = null
+            }
+            OutlinedTextField(
+                value = text, onValueChange = { text = it }, singleLine = true, label = { Text("Nota") },
+                modifier = Modifier.fillMaxWidth().testTag("view-note")
+            )
+            Row {
+                TextButton(
+                    onClick = {
+                        val value = text.trim()
+                        if (current != null) edit(current.id) {
+                            BimCommand.PutDrafting((it as BimDraftingText).copy(text = value))
+                        } else if (anchor != null) add(
+                            BimDraftingText(
+                                BimDraftingId.generate(), levelId, anchor, value, state.textSizeMm * view.scale
+                            )
+                        )
+                        close()
+                    },
+                    enabled = text.isNotBlank()
+                ) { Text("Guardar") }
+                TextButton(onClick = ::close) { Text("Cancelar") }
+            }
+        }
         val guide = hint ?: when {
             moving -> "Toca su nuevo sitio."
             mode == BimViewMode.TEXT -> "Toca dónde quieres la nota."
@@ -534,40 +565,4 @@ internal fun BimViewEditorScreen(
         },
         confirmButton = { TextButton(onClick = { visibility = false }) { Text("Cerrar") } }
     )
-    val anchor = newTextAt
-    val current = editingText
-    if (anchor != null || current != null) {
-        var text by remember(anchor, current) { mutableStateOf(current?.text.orEmpty()) }
-        fun close() {
-            newTextAt = null
-            editingText = null
-        }
-        AlertDialog(
-            onDismissRequest = ::close,
-            title = { Text("Nota") },
-            text = {
-                OutlinedTextField(
-                    value = text, onValueChange = { text = it }, singleLine = true,
-                    modifier = Modifier.testTag("view-note")
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val value = text.trim()
-                        if (current != null) edit(current.id) {
-                            BimCommand.PutDrafting((it as BimDraftingText).copy(text = value))
-                        } else if (anchor != null) add(
-                            BimDraftingText(
-                                BimDraftingId.generate(), levelId, anchor, value, state.textSizeMm * view.scale
-                            )
-                        )
-                        close()
-                    },
-                    enabled = text.isNotBlank()
-                ) { Text("Guardar") }
-            },
-            dismissButton = { TextButton(onClick = ::close) { Text("Cancelar") } }
-        )
-    }
 }
