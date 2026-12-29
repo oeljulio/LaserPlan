@@ -347,6 +347,8 @@ data class BimEditorUiState(
     val storageError: String? = null,
     /** Cotas y textos que son de una vista de lámina: la planta del modelo no los muestra. */
     val ownedDrafting: Set<String> = emptySet(),
+    /** Vista de impresión que se está editando sobre la planta; nulo en el modelo. */
+    val openView: BimOpenView? = null,
     val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
 ) {
     /** Tipo con el que se dibuja en este plano. */
@@ -412,7 +414,18 @@ class BimEditorViewModel(
         state = state.copy(ownedDrafting = next.ownedIds)
         sheetsError = runCatching { BimSheetStore.save(directory, next) }.exceptionOrNull()
             ?.let { "No se pudieron guardar las láminas: " + it.message }
+        syncOpenView()
     }
+
+    /** Deshacer y rehacer de la vista abierta; nulo en el modelo. */
+    internal var viewHistory: BimViewHistory? by mutableStateOf(null)
+        internal set
+    /** Mientras se apunta un paso de la vista, sus cambios no se apuntan por separado. */
+    internal var recordingStep = false
+    /** Lo que se veía en el modelo antes de abrir la vista. */
+    internal var beforeView: BimModelSnapshot? = null
+    /** Cambio a una vista compartida que espera a que se decida dónde aplicarlo. */
+    internal var pendingViewChange: ((BimDrawingView, (BimDraftingId) -> BimDraftingId) -> Unit)? = null
     internal val initialDocument = session.initialDocument
     internal val initialLevelId = initialDocument.levels().firstOrNull()?.id
         ?: BimLevelId("unavailable")
@@ -550,6 +563,11 @@ class BimEditorViewModel(
         gridSizeMm: Double = state.gridSizeMm
     ) {
         if (state.storageError != null || state.migrationRequired) return
+        if (tapOnViewBorder(point, hitToleranceMm)) return
+        if (outsideOpenView(point)) {
+            state = state.copy(message = "Fuera del recuadro de la vista. Toca su borde para agrandarlo.")
+            return
+        }
         if (state.activeTool == BimEditorTool.OPENING) {
             previewOpening(point, hitToleranceMm)
             placeOpening()
@@ -1272,6 +1290,7 @@ class BimEditorViewModel(
 
     internal fun runWallCommand(command: BimCommand, message: String) {
         if (state.storageError != null || state.migrationRequired) return
+        if (holdSharedViewChange(command, message)) return
         try {
             val result = session.dispatch(command, state.document.revision)
             commitDocument(result.document, selectedWallId = state.selectedWallId, message = message)
@@ -1318,7 +1337,7 @@ class BimEditorViewModel(
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.undo(state.document.revision) ?: return
-            commitDocument(result.document, state.selectedWallId, "Cambio deshecho.")
+            commitDocument(result.document, state.selectedWallId, "Cambio deshecho.", adopt = false)
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo deshacer.")
         }
@@ -1330,7 +1349,7 @@ class BimEditorViewModel(
         if (state.storageError != null || state.migrationRequired) return
         try {
             val result = session.redo(state.document.revision) ?: return
-            commitDocument(result.document, state.selectedWallId, "Cambio rehecho.")
+            commitDocument(result.document, state.selectedWallId, "Cambio rehecho.", adopt = false)
         } catch (error: Exception) {
             state = state.copy(message = error.message ?: "No se pudo rehacer.")
         }
@@ -1411,7 +1430,10 @@ class BimEditorViewModel(
 
     /** Muestra la planta [id]. */
     fun goToLevel(id: BimLevelId) {
-        state.document.level(id)?.takeIf { it.id != state.activeLevelId }?.let(::showLevel)
+        val level = state.document.level(id)?.takeIf { it.id != state.activeLevelId } ?: return
+        // Una vista es de su planta: al cambiar de planta se vuelve al modelo.
+        closeView()
+        showLevel(level)
     }
 
     internal fun stairNote(stair: BimStair): String {
@@ -1587,8 +1609,11 @@ class BimEditorViewModel(
     internal fun commitDocument(
         document: BimDocument,
         selectedWallId: BimWallId?,
-        message: String
+        message: String,
+        /** Falso al deshacer y rehacer: no son cambios nuevos de la vista abierta. */
+        adopt: Boolean = true
     ) {
+        val previous = state.document
         val notice = lostOutlineNotice(state.document, document)
         state = state.copy(
             document = document,
@@ -1616,6 +1641,8 @@ class BimEditorViewModel(
             projectionRevision = null,
             projectionError = null
         )
+        if (adopt) adoptIntoOpenView(previous, document)
+        syncOpenView()
         scheduleProjection()
         enqueueSave(document)
     }

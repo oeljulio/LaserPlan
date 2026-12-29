@@ -66,6 +66,8 @@ internal fun BimToolBar(
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
     var columnSchedule by rememberSaveable { mutableStateOf(false) }
     if (columnSchedule) BimColumnScheduleDialog(state, viewModel) { columnSchedule = false }
+    var views by rememberSaveable { mutableStateOf(false) }
+    if (views) BimViewsDialog(viewModel) { views = false }
     var schedules by rememberSaveable { mutableStateOf(false) }
     if (schedules) AlertDialog(
         onDismissRequest = { schedules = false },
@@ -134,8 +136,10 @@ internal fun BimToolBar(
         )
         BimToolCategory.PLANS -> listOf(
             tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT),
-            tool("Área", BimEditorTool.AREA), "Plano" to onPlan, "Láminas" to onSheets, "Cuadros" to { schedules = true }
-        )
+            tool("Área", BimEditorTool.AREA), "Vistas" to { views = true }, "Plano" to onPlan,
+            "Láminas" to onSheets, "Cuadros" to { schedules = true }
+        // Con una vista abierta no se cambian las áreas ni se abre el plano entero.
+        ).filter { state.openView == null || it.first != "Área" && it.first != "Plano" }
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (untouched) {

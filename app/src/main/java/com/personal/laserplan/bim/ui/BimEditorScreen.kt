@@ -1,5 +1,11 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.redoHere
+import com.personal.laserplan.bim.presentation.undoHere
+import com.personal.laserplan.bim.presentation.frameView
+import com.personal.laserplan.bim.presentation.openDrawingView
+import com.personal.laserplan.bim.presentation.openView
+import com.personal.laserplan.bim.presentation.closeView
 import com.personal.laserplan.bim.presentation.hiddenIds
 import kotlin.math.abs
 import com.personal.laserplan.bim.presentation.BimWallHandle
@@ -16,6 +22,7 @@ import com.personal.laserplan.bim.presentation.selectSeparator
 import com.personal.laserplan.bim.presentation.setTitleBlock
 import com.personal.laserplan.bim.presentation.toggleFreeContour
 import androidx.compose.ui.zIndex
+import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -131,21 +138,16 @@ fun BimEditorRoute(
     var planOpen by rememberSaveable { mutableStateOf(false) }
     var sheetsOpen by rememberSaveable { mutableStateOf(false) }
     var sheetId by rememberSaveable { mutableStateOf("") }
-    var openView by rememberSaveable { mutableStateOf(-1) }
-    if (sheetsOpen && openView >= 0) {
-        BimViewEditorScreen(
-            viewModel, sheetId, openView,
-            onClose = { openView = -1 },
-            onEditBuilding = { level ->
-                openView = -1
-                sheetsOpen = false
-                viewModel.goToLevel(level)
-            }
-        )
-    } else if (sheetsOpen) {
+    if (sheetsOpen) {
         BimSheetsScreen(
             viewModel, projectName, sheetId, { sheetId = it },
-            onOpen = { sheet, index -> sheetId = sheet; openView = index },
+            onOpen = { sheet, index ->
+                sheetId = sheet
+                viewModel.sheets.sheet(sheet)?.placements?.getOrNull(index)?.let {
+                    sheetsOpen = false
+                    viewModel.openView(it.viewId, sheet, index)
+                }
+            },
             onClose = { sheetsOpen = false }
         )
     } else if (planOpen) {
@@ -154,7 +156,11 @@ fun BimEditorRoute(
             viewModel::setTitleBlock
         ) { planOpen = false }
     } else {
-        BimEditorScreen(viewModel, projectBar, onSheets = { sheetsOpen = true }) { planOpen = true }
+        BimEditorScreen(
+            viewModel, projectBar,
+            onSheets = { viewModel.closeView(); sheetsOpen = true },
+            onSheet = { sheetId = it; sheetsOpen = true }
+        ) { planOpen = true }
     }
 }
 
@@ -167,6 +173,8 @@ fun BimEditorScreen(
     viewModel: BimEditorViewModel,
     projectBar: @Composable () -> Unit = {},
     onSheets: () -> Unit = {},
+    /** Vuelve a la lámina de la vista que se estaba editando. */
+    onSheet: (String) -> Unit = {},
     onPlan: () -> Unit = {}
 ) {
     val state = viewModel.state
@@ -202,6 +210,9 @@ fun BimEditorScreen(
     val errorColor = MaterialTheme.colorScheme.error
     val inkColor = MaterialTheme.colorScheme.onSurface
 
+    // Declarado antes que los demás: Atrás deja primero la herramienta y después la vista.
+    BackHandler(enabled = state.openView != null) { viewModel.closeView() }
+    LaunchedEffect(state.openView != null) { if (state.openView != null) { view3d = false; split = false } }
     BackHandler(enabled = state.activeTool != BimEditorTool.SELECT) {
         if (state.pendingConnection != null) viewModel.cancelConnection()
         else viewModel.setTool(BimEditorTool.SELECT)
@@ -218,6 +229,7 @@ fun BimEditorScreen(
     ) {
         var visibilityOpen by remember { mutableStateOf(false) }
         if (visibilityOpen) BimVisibilityDialog(state, viewModel) { visibilityOpen = false }
+        BimSharedViewDialog(viewModel)
         var menuOpen by remember { mutableStateOf(false) }
         var aidsOpen by remember { mutableStateOf(false) }
         var overlayHeight by remember { mutableStateOf(0) }
@@ -231,8 +243,12 @@ fun BimEditorScreen(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { projectBar() }
-            TextButton(
+            val openView = viewModel.openDrawingView()
+            Box(Modifier.weight(1f)) {
+                if (openView == null) projectBar()
+                else Text("Vista: ${openView.name}", style = MaterialTheme.typography.titleSmall)
+            }
+            if (openView == null) TextButton(
                 onClick = {
                     viewModel.setTool(BimEditorTool.SELECT)
                     viewModel.selectWall(null)
@@ -241,13 +257,13 @@ fun BimEditorScreen(
                 modifier = Modifier.testTag("toggle-3d")
             ) { Text(if (view3d) "2D" else "3D", style = MaterialTheme.typography.titleMedium) }
             TextButton(
-                onClick = viewModel::undo,
-                enabled = state.canUndo,
+                onClick = viewModel::undoHere,
+                enabled = viewModel.viewHistory?.canUndo ?: state.canUndo,
                 modifier = Modifier.semantics { contentDescription = "Deshacer" }
             ) { Text("↶", style = MaterialTheme.typography.titleLarge) }
             TextButton(
-                onClick = viewModel::redo,
-                enabled = state.canRedo,
+                onClick = viewModel::redoHere,
+                enabled = viewModel.viewHistory?.canRedo ?: state.canRedo,
                 modifier = Modifier.semantics { contentDescription = "Rehacer" }
             ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
             Box {
@@ -272,7 +288,7 @@ fun BimEditorScreen(
                         text = { Text("Ajustar a la pantalla") },
                         onClick = { menuOpen = false; if (view3d) camera3d = null else fit() }
                     )
-                    DropdownMenuItem(
+                    if (openView == null) DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
                         onClick = { menuOpen = false; split = !split; view3d = false }
                     )
@@ -353,6 +369,13 @@ fun BimEditorScreen(
             if (visible > 0.0 && y > visible + 1.0) viewModel.transformViewport(1.0, 0.0, visible - y, 0.0, 0.0)
         }
 
+        // Al abrir una vista la pantalla se encuadra en ella.
+        LaunchedEffect(state.openView?.viewId, state.openView?.framed, canvasSize) {
+            if (state.openView?.framed == false && canvasSize.width > 0 && canvasSize.height > 0) {
+                val margin = max(48.0, min(overlayHeight.toDouble(), canvasSize.height / 4.0))
+                viewModel.frameView(canvasSize.width.toDouble(), canvasSize.height.toDouble(), margin)
+            }
+        }
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
         var areaDraft by remember(state.activeTool) { mutableStateOf<BimAreaDraft?>(null) }
@@ -422,6 +445,7 @@ fun BimEditorScreen(
                     .clipToBounds()
                     .onSizeChanged { canvasSize = it }
                     .testTag("bim-plan-canvas")
+                    .bimViewHandles(viewModel, latestState)
                     .then(
                         if (state.activeTool == BimEditorTool.WALL) {
                             Modifier.bimAim(viewModel, latestState, snapTolerancePx) { aimFinger = it }
@@ -464,7 +488,8 @@ fun BimEditorScreen(
                                     detectTapGestures { offset ->
                                         // Tocar el globo de un eje abre la edición de ejes.
                                         val current = latestState.value
-                                        val bubble = axisBubbleAt(current, offset, size.width.toDouble(),
+                                        val bubble = if (current.openView != null) null else axisBubbleAt(
+                                            current, offset, size.width.toDouble(),
                                             size.height.toDouble(), 16.dp.toPx())
                                         if (bubble != null) viewModel.editAxes(bubble.id)
                                         else tapModel(viewModel, current, offset, snapTolerancePx)
@@ -576,7 +601,9 @@ fun BimEditorScreen(
                     val p = camera.modelToScreen(it, width, height)
                     drawCircle(primaryColor, 7f, Offset(p.xPx.toFloat(), p.yPx.toFloat()))
                 }
-                drawRooms(state, roomFaces, textMeasurer, inkColor, primaryColor, errorColor)
+                if (viewModel.openDrawingView()?.hiddenCategories?.contains(BimPrintCategory.ROOMS) != true) {
+                    drawRooms(state, roomFaces, textMeasurer, inkColor, primaryColor, errorColor)
+                }
 
                 val hidden = state.hiddenIds
                 val shownNodes = if (hidden.isEmpty()) null else state.document.walls()
@@ -670,6 +697,7 @@ fun BimEditorScreen(
             BimDimensionLayer(state, canvasSize)
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
+            BimViewFrame(viewModel, state, canvasSize, surfaceColor, primaryColor)
             state.wallDrag?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp),
@@ -684,6 +712,12 @@ fun BimEditorScreen(
             }
             if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
+            else if (state.openView != null) Row(
+                Modifier.align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically
+            ) {
+                BimViewBar(viewModel, onSheet)
+                BimHiddenEye(state, viewModel, { visibilityOpen = true })
+            }
             else Row(Modifier.align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically) {
                 // El hueco de la izquierda deja el selector centrado cuando aparece el ojo.
                 if (!state.visibility.isEmpty) Spacer(Modifier.width(48.dp))

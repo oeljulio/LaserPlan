@@ -45,6 +45,10 @@ fun BimEditorViewModel.hideSelection(alike: Boolean) {
     val next = if (types.isEmpty()) shown.copy(elements = shown.elements + ids)
     else shown.copy(types = shown.types + types)
     selectWall(null)
+    if (state.openView != null) {
+        changeView { it.copy(hiddenModel = next.categories, hiddenTypes = next.types, hiddenIds = next.elements) }
+        return
+    }
     state = state.copy(visibility = next, message = "Oculto. Recupéralo en «Mostrar todo».")
 }
 
@@ -53,10 +57,18 @@ fun BimEditorViewModel.toggleCategory(category: BimVisibilityCategory) {
     val shown = state.visibility
     val categories = if (category in shown.categories) shown.categories - category else shown.categories + category
     selectWall(null)
+    if (state.openView != null) {
+        changeView { it.copy(hiddenModel = categories) }
+        return
+    }
     state = state.copy(visibility = shown.copy(categories = categories))
 }
 
 /** Vuelve a mostrar todo lo oculto. */
 fun BimEditorViewModel.showAll() {
+    if (state.openView != null) {
+        changeView { it.showingAll() }
+        return
+    }
     state = state.copy(visibility = BimVisibility(), message = "Todo visible.")
 }

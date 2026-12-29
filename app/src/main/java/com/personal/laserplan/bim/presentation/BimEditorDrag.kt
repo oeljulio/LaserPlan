@@ -17,7 +17,7 @@ import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 /** Toma el hueco u objeto que hay en [point] para arrastrarlo; `false` si no hay ninguno. */
 fun BimEditorViewModel.grabAt(point: BimPoint2, toleranceMm: Double): Boolean {
     dragTarget = null
-    if (state.storageError != null || state.migrationRequired) return false
+    if (state.storageError != null || state.migrationRequired || outsideOpenView(point)) return false
     val draggingTools = setOf(
         BimEditorTool.SELECT, BimEditorTool.COLUMN, BimEditorTool.STAIR,
         BimEditorTool.HOLE, BimEditorTool.ROOF

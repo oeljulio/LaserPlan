@@ -57,6 +57,7 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.BimSheetKey
 import com.personal.laserplan.bim.presentation.BimViewHistory
+import com.personal.laserplan.bim.presentation.opensOnPlan
 import com.personal.laserplan.bim.presentation.addViewNotes
 import com.personal.laserplan.bim.presentation.setTitleBlock
 import com.personal.laserplan.geometry.bim.BimCarpentrySchedule
@@ -140,6 +141,13 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
     }
     return saved + (plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
         .filterNot { it.second.name in names }
+}
+
+/** Vistas nuevas que se pueden crear desde la lista: las que se editan sobre la planta. */
+internal fun newViews(state: BimEditorUiState, set: BimSheetSet): List<Pair<String, BimDrawingView>> {
+    // Sin las ya guardadas ni el filtro de nombres: aquí se crea siempre una nueva.
+    val none = BimSheetSet()
+    return addable(state, none).filter { it.second.kind.opensOnPlan }
 }
 
 /** Láminas del proyecto: varias vistas por hoja, cada una a su escala y colocada con el dedo. */
@@ -344,7 +352,7 @@ internal fun BimSheetsScreen(
             onMove = { index, x, y -> apply(set.moved(sheet.id, index, x, y)) },
             onOpen = { index ->
                 val kind = sheet.placements.getOrNull(index)?.let { set.view(it.viewId) }?.kind
-                if (kind != null && !kind.isTable) onOpen(sheet.id, index)
+                if (kind != null && kind.opensOnPlan) onOpen(sheet.id, index)
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
@@ -371,7 +379,7 @@ internal fun BimSheetsScreen(
                         view.name + if (count > 1) " · en $count sitios" else "",
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
                     )
-                    if (!view.kind.isTable) TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
+                    if (view.kind.opensOnPlan) TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
                     TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                     TextButton(onClick = {
                         selected = null

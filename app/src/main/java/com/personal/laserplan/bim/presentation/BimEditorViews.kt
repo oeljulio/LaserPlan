@@ -30,10 +30,20 @@ internal class BimViewHistory(private val viewModel: BimEditorViewModel) {
     fun record(change: () -> Unit) {
         val before = viewModel.sheets
         val revision = viewModel.state.document.revision
-        change()
-        val step = Step(before, viewModel.sheets, (viewModel.state.document.revision - revision).toInt())
-        if (step.commands == 0 && step.before == step.after) return
-        past = past + step
+        val outer = viewModel.recordingStep
+        viewModel.recordingStep = true
+        try {
+            change()
+        } finally {
+            viewModel.recordingStep = outer
+        }
+        push(before, viewModel.sheets, (viewModel.state.document.revision - revision).toInt())
+    }
+
+    /** Apunta un paso ya hecho, con [commands] cambios del documento. */
+    fun push(before: BimSheetSet, after: BimSheetSet, commands: Int) {
+        if (commands == 0 && before == after) return
+        past = past + Step(before, after, commands)
         future = emptyList()
     }
 
