@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.presentation
 
+import java.util.concurrent.ConcurrentHashMap
+import com.personal.laserplan.geometry.bim.BimViewContent
+import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.bim.project.BimSheetStore
 import com.personal.laserplan.geometry.bim.BimVisibility
 import kotlin.math.abs
 import com.personal.laserplan.geometry.bim.BimFreeContour
@@ -376,6 +381,29 @@ class BimEditorViewModel(
     @Volatile internal var closed = false
 
     internal val session = BimDocumentSession.open(directory)
+
+    private val loadedSheets = BimSheetStore.load(directory)
+
+    /** Vistas y láminas del proyecto. */
+    var sheets by mutableStateOf(loadedSheets.getOrDefault(BimSheetSet()))
+        private set
+
+    /** Fallo al leer o guardar las láminas; si no se pudieron leer, no se sobrescriben. */
+    var sheetsError by mutableStateOf(
+        if (loadedSheets.isFailure) "No se pueden leer las láminas guardadas; no se modificarán." else null
+    )
+        private set
+
+    /** Dibujos ya hechos de las vistas: solo se rehace lo que cambia. */
+    internal val sheetContents = ConcurrentHashMap<Triple<BimDrawingView, Long, Double>, BimViewContent>()
+
+    /** Cambia las vistas o láminas y las guarda. */
+    fun setSheets(next: BimSheetSet) {
+        if (loadedSheets.isFailure) return
+        sheets = next
+        sheetsError = runCatching { BimSheetStore.save(directory, next) }.exceptionOrNull()
+            ?.let { "No se pudieron guardar las láminas: " + it.message }
+    }
     internal val initialDocument = session.initialDocument
     internal val initialLevelId = initialDocument.levels().firstOrNull()?.id
         ?: BimLevelId("unavailable")

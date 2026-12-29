@@ -310,6 +310,22 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun aSheetTakesAViewAndItsScaleCanBeChanged() {
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
+        composeRule.onNodeWithText("Láminas").performScrollTo().performClick()
+        composeRule.onNodeWithText("+ Lámina").performClick()
+        composeRule.onNodeWithText("+ Vista").performClick()
+        composeRule.onNodeWithText("Planta: Nivel 0").performClick()
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.waitUntil(5_000) { editor().sheets.views.size == 1 }
+        composeRule.onNodeWithText("1:50").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals(50, editor().sheets.views.single().scale)
+            assertEquals(1, editor().sheets.sheets.single().placements.size)
+        }
+    }
+
+    @Test
     fun aTextIsWrittenOnThePlanAndTheTitleBlockIsFilled() {
         composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Texto").performClick()

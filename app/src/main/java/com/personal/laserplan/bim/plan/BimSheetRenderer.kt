@@ -114,16 +114,23 @@ internal object BimSheetRenderer {
     }
 
     /** PDF vectorial de una página, a escala exacta si se imprime al 100 %. */
-    fun writePdf(sheet: BimPlanSheet, output: OutputStream) {
+    fun writePdf(sheet: BimPlanSheet, output: OutputStream) = writePages(listOf(listOf(sheet)), output)
+
+    /** Un PDF con una página por lámina; cada una se pinta por capas, de la primera a la última. */
+    fun writePages(pages: List<List<BimPlanSheet>>, output: OutputStream) {
         val document = PdfDocument()
         try {
-            val page = document.startPage(
-                PdfDocument.PageInfo.Builder(
-                    (sheet.widthMm * POINTS_PER_MM).roundToInt(), (sheet.heightMm * POINTS_PER_MM).roundToInt(), 1
-                ).create()
-            )
-            draw(page.canvas, sheet, POINTS_PER_MM.toFloat(), 0f)
-            document.finishPage(page)
+            pages.forEachIndexed { index, layers ->
+                val size = layers.first()
+                val page = document.startPage(
+                    PdfDocument.PageInfo.Builder(
+                        (size.widthMm * POINTS_PER_MM).roundToInt(), (size.heightMm * POINTS_PER_MM).roundToInt(),
+                        index + 1
+                    ).create()
+                )
+                layers.forEach { draw(page.canvas, it, POINTS_PER_MM.toFloat(), 0f) }
+                document.finishPage(page)
+            }
             document.writeTo(output)
         } finally {
             document.close()

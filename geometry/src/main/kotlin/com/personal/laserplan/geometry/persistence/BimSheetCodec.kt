@@ -73,6 +73,9 @@ object BimSheetCodec {
                 }
             )
         }
+        require(sheets.all { sheet -> sheet.placements.all { p -> views.any { it.id == p.viewId } } }) {
+            "Una lámina usa una vista que no está."
+        }
         BimSheetSet(views, sheets)
     }.getOrElse { throw BimNativeFormatException("El archivo de láminas no se puede leer.", it) }
 }

@@ -156,7 +156,15 @@ object BimSheetComposer {
             when (item) {
                 is BimSheetPath -> item.rings.flatten()
                 is BimSheetArc -> listOf(item.center)
-                is BimSheetText -> listOf(item.anchor)
+                is BimSheetText -> {
+                    // Ancho aproximado, para no cortar los textos del borde.
+                    val wide = item.text.length * item.sizeMm * 0.55
+                    val from = if (item.centered) item.anchor.xMm - wide / 2 else item.anchor.xMm
+                    listOf(
+                        BimPoint2(from, item.anchor.yMm - item.sizeMm),
+                        BimPoint2(from + wide, item.anchor.yMm)
+                    )
+                }
                 is BimSheetHatch -> item.rings.flatten()
             }
         }

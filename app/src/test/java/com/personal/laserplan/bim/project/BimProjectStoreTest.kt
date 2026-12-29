@@ -54,4 +54,23 @@ class BimProjectStoreTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun laCopiaLlevaLasLaminas() {
+        val root = Files.createTempDirectory("projects")
+        try {
+            val store = BimProjectStore(root)
+            val sheets = com.personal.laserplan.geometry.bim.BimSheetSet().withNewSheet("a")
+            val directory = root.resolve("bim")
+            BimSheetStore.save(directory, sheets)
+            val copy = java.io.ByteArrayOutputStream()
+            val document = com.personal.laserplan.geometry.bim.BimDocument.empty()
+            store.export("Casa", document, java.util.Properties(), copy, directory)
+
+            val (project) = store.import(copy.toByteArray().inputStream())
+            assertEquals(sheets, BimSheetStore.load(project.directory).getOrThrow())
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
 }

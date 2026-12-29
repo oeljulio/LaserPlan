@@ -129,13 +129,16 @@ fun BimEditorRoute(
     projectBar: @Composable () -> Unit = {}
 ) {
     var planOpen by rememberSaveable { mutableStateOf(false) }
-    if (planOpen) {
+    var sheetsOpen by rememberSaveable { mutableStateOf(false) }
+    if (sheetsOpen) {
+        BimSheetsScreen(viewModel, projectName) { sheetsOpen = false }
+    } else if (planOpen) {
         BimPlanScreen(
             viewModel.state, projectName, viewModel::setPlanSettings, viewModel::setPrintViews,
             viewModel::setTitleBlock
         ) { planOpen = false }
     } else {
-        BimEditorScreen(viewModel, projectBar) { planOpen = true }
+        BimEditorScreen(viewModel, projectBar, onSheets = { sheetsOpen = true }) { planOpen = true }
     }
 }
 
@@ -147,6 +150,7 @@ fun BimEditorRoute(
 fun BimEditorScreen(
     viewModel: BimEditorViewModel,
     projectBar: @Composable () -> Unit = {},
+    onSheets: () -> Unit = {},
     onPlan: () -> Unit = {}
 ) {
     val state = viewModel.state
@@ -921,7 +925,7 @@ fun BimEditorScreen(
                         }
                     }
                     BimToolBar(
-                        state, viewModel, aidsOpen, { aidsOpen = it }, onPlan,
+                        state, viewModel, aidsOpen, { aidsOpen = it }, onPlan, onSheets,
                         onSchedule = { scheduleOpen = true },
                         onFit = { fit() }
                     )
