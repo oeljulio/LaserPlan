@@ -6,10 +6,11 @@ Actualizado: 2026-12-29. Solo el estado vigente; el historial está en
 
 ## Ramas
 
-| Rama | Contenido | Verificación |
-|---|---|---|
-| `main` (`5bdf9ab`) | Modelado, 3D, planta, plano PDF, ocultar elementos | Probado en móvil |
-| `bim/laminas` | Láminas, vistas de trabajo, cuadros, esta documentación | CI #563 `52628075184` correcta sobre `ad5ffed`, APK Debug con la firma habitual. **Sin probar en móvil y sin unir** |
+`main` (`4502501`) incluye `bim/laminas` desde el 2026-12-29, unida a petición del usuario.
+CI #564 `52631677134` correcta sobre ese commit, APK Debug (artefacto `18192212078`) con la
+firma habitual. Probado en móvil hasta `5bdf9ab`; **las láminas, sin probar**.
+
+El push a `main` ya lanza la CI: no lanzarla además a mano.
 
 ## Qué hace la app
 
@@ -20,7 +21,7 @@ Actualizado: 2026-12-29. Solo el estado vigente; el historial está en
 - Forjados, cubiertas planas e inclinadas, petos, barandillas, escaleras y huecos.
 - Planta cortada del 3D, vista 3D (Filament), ocultar por elemento o categoría.
 - Cotas, textos y áreas; plano de planta y PDF a escala.
-- En `bim/laminas`: láminas A4–A1 con cajetín, vistas de trabajo por recuadro, escala y detalle
+- Láminas A4–A1 con cajetín, vistas de trabajo por recuadro, escala y detalle
   por vista, cotas y notas propias, norte, escala gráfica y cuadros de carpintería y pilares.
 
 ## Límites conocidos de láminas
