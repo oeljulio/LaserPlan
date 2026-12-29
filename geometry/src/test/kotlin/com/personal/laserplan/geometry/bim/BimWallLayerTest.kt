@@ -2,6 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimLayerBand
 import com.personal.laserplan.geometry.jts.BimLayerGeometry
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,6 +58,22 @@ class BimWallLayerTest {
         val core = bands(document).filter { it.wallId == branch && it.materialId.value == "ladrillo-hueco" }
         // El eje del muro continuo está en 0 y su ladrillo llega hasta 35 mm.
         assertEquals(35.0, core.flatMap { it.outerRing }.minOf { it.yMm }, 0.01)
+    }
+
+    /** La pantalla pinta cada capa por piezas; deben cubrir lo mismo que la sección fundida. */
+    @Test
+    fun theUnjoinedLayerPiecesOfATeeCoverTheSameAsTheJoinedSection() {
+        val (host, _) = typed().wallTo(BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0))
+        val (document, _) = host.wallTo(BimPoint2(2000.0, 0.0), BimPoint2(2000.0, 2000.0))
+        val view = BimPlanViewBuilder.of(document, level, 1_200.0)
+        fun size(pieces: List<BimPlanPiece>) =
+            pieces.sumOf { piece -> piece.rings.sumOf { BimRoomGeometry.signedArea(it) } }
+        val cut = view.cut.filter { it.kind == BimMeshKind.WALL }
+        assertTrue(view.layers.isNotEmpty())
+        assertEquals(size(view.walls), size(cut), 100.0)
+        view.layers.groupBy { it.materialId }.forEach { (material, joined) ->
+            assertEquals(size(joined), size(cut.filter { it.materialId == material }), 100.0)
+        }
     }
 
     @Test

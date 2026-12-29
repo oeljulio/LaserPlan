@@ -5174,4 +5174,5 @@ ambos criterios.
 
 - La primera visita a cada planta la proyecta cortando la escena 3D; el modelo 3D no se recalcula.
 - «⋮ → Ver tiempos» muestra en planta el total y las fases del corte, y aparte los recintos y datos.
-- Solo mide; no cambia el cálculo. Pendiente de medir en el móvil antes de optimizar.
+- Medido en el móvil (Vivienda Tipo): Nivel 0 1736 ms, de ellos 1022 en fundir muros y capas; apertura 3122 ms, de ellos 2824 en el modelo 3D.
+- La pantalla ya no funde muros ni capas: pinta contornos y rellenos de cada pieza cortada. La fusión queda bajo demanda (pruebas y futura exportación). Pendiente de confirmar en el móvil tiempos y aspecto de las uniones.

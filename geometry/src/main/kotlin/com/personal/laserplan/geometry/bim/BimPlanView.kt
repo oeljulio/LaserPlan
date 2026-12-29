@@ -14,17 +14,13 @@ data class BimPlanPiece(
 )
 
 /** Planta derivada del volumen 3D: no se guarda. */
-data class BimPlanView(
+class BimPlanView(
     /** Lo que se ve bajo el plano de corte, de más bajo a más alto: se pinta en ese orden. */
     val below: List<BimPlanPiece>,
-    /** Sección conjunta de los muros, sin rayas en los encuentros. */
-    val walls: List<BimPlanPiece>,
-    /** Sección de cada elemento atravesado por el plano. */
+    /** Sección de cada elemento atravesado por el plano; los muros por capas llevan su material. */
     val cut: List<BimPlanPiece>,
     /** Lo que queda entero por encima y se indica a rayas. */
     val above: List<BimPlanPiece>,
-    /** Sección de las capas de los muros, por material. */
-    val layers: List<BimPlanPiece> = emptyList(),
     /** Zapatas y riostras bajo esta planta. */
     val foundation: List<BimPlanPiece> = emptyList(),
     /** Huecos de forjado: los mismos contornos con los que se perfora en 3D. */
@@ -32,8 +28,19 @@ data class BimPlanView(
     /** Solo para señalar lo elegido: muros que no llegan al corte y volúmenes de los huecos de muro. */
     val marks: List<BimPlanPiece> = emptyList(),
     /** Milisegundos de cada fase al montar esta planta, para saber dónde se va el tiempo. */
-    val millis: List<Pair<String, Long>> = emptyList()
-)
+    val millis: List<Pair<String, Long>> = emptyList(),
+    joinedWalls: () -> List<BimPlanPiece> = { emptyList() },
+    joinedLayers: () -> List<BimPlanPiece> = { emptyList() }
+) {
+    /**
+     * Sección conjunta de los muros, sin rayas en los encuentros. La pantalla no la usa porque
+     * pinta [cut]; solo se funde si alguien la pide.
+     */
+    val walls: List<BimPlanPiece> by lazy(joinedWalls)
+
+    /** Sección conjunta de las capas de los muros, por material; también bajo demanda. */
+    val layers: List<BimPlanPiece> by lazy(joinedLayers)
+}
 
 /** Corta y proyecta la escena 3D de una planta. */
 object BimPlanViewBuilder {
@@ -53,7 +60,7 @@ object BimPlanViewBuilder {
         }
         val built = scene ?: BimSceneBuilder.build(document)
         lap("modelo")
-        val level = document.level(levelId) ?: return BimPlanView(emptyList(), emptyList(), emptyList(), emptyList())
+        val level = document.level(levelId) ?: return BimPlanView(emptyList(), emptyList(), emptyList())
         val foundation = ArrayList<BimPlanPiece>()
         val marks = ArrayList<BimPlanPiece>()
         val layerSegments = LinkedHashMap<BimMaterialId, MutableList<Pair<BimPoint2, BimPoint2>>>()
@@ -107,14 +114,6 @@ object BimPlanViewBuilder {
             }
         }
         lap("muros bajos")
-        val walls = section(masonrySegments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane) }
-        lap("muros")
-        val layers = layerSegments.flatMap { (material, segments) ->
-            section(segments).map {
-                BimPlanPiece(null, BimMeshKind.WALL, it, plane, material)
-            }
-        }
-        lap("capas")
         built.openingVolumes.filter { owners[it.elementId] == levelId }.forEach { volume ->
             BimSectionGeometry.union(volume.triangles.chunked(3).map { t -> counter(t.map(::flat)) }).forEach {
                 marks += BimPlanPiece(volume.elementId, volume.kind, it)
@@ -124,7 +123,17 @@ object BimPlanViewBuilder {
             BimPlanPiece(it.id.value, BimMeshKind.SLAB, listOf(BimBuildingGeometry.footprint(it)))
         }
         lap("huecos")
-        return BimPlanView(below.sortedBy { it.heightMm }, walls, cut, above, layers, foundation, voids, marks, millis)
+        return BimPlanView(
+            below.sortedBy { it.heightMm }, cut, above, foundation, voids, marks, millis,
+            joinedWalls = {
+                section(masonrySegments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane) }
+            },
+            joinedLayers = {
+                layerSegments.flatMap { (material, segments) ->
+                    section(segments).map { BimPlanPiece(null, BimMeshKind.WALL, it, plane, material) }
+                }
+            }
+        )
     }
 
     /** Una pieza de la escena vista desde una planta; si no cambia, su resultado se reutiliza. */
@@ -177,7 +186,7 @@ object BimPlanViewBuilder {
         if (bottom < plane && top > plane) {
             segments = triangles.mapNotNull { slice(it, plane) }
             BimSectionGeometry.section(segments).forEach {
-                cut += BimPlanPiece(mesh.elementId, mesh.kind, it, plane)
+                cut += BimPlanPiece(mesh.elementId, mesh.kind, it, plane, mesh.materialId)
             }
         } else if (own && mesh.kind == BimMeshKind.WALL) {
             BimSectionGeometry.union(triangles.map { t -> counter(t.map(::flat)) }).forEach {

@@ -1,5 +1,6 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import kotlin.system.measureTimeMillis
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -25,6 +26,9 @@ class BimPlanPerformanceTest {
         return document
     }
 
+    private fun planArea(pieces: List<BimPlanPiece>) =
+        pieces.sumOf { piece -> piece.rings.sumOf { BimRoomGeometry.signedArea(it) } }
+
     @Test
     fun planIsBuiltReusingTheSceneAndTheWallJoints() {
         val document = house()
@@ -48,6 +52,8 @@ class BimPlanPerformanceTest {
         val afterEdit = measureTimeMillis { BimPlanViewBuilder.of(edited, level, 1_200.0) }
         println("PLANTA trasEditar=${afterEdit}ms")
         println("PLANTA muros=${document.walls().size} encuentros=${joints}ms escena=${cold}ms planta=${plan}ms otroCorte=${cut}ms otraRevision=${again}ms")
+        // La pantalla pinta las piezas sin fundir: cubren lo mismo que la sección conjunta, sin solaparse.
+        assertEquals(planArea(view.walls), planArea(view.cut.filter { it.kind == BimMeshKind.WALL }), 100.0)
         assertSame(BimSceneBuilder.build(moved), BimSceneBuilder.build(moved))
         assertEquals(view.walls.size, BimPlanViewBuilder.of(moved, level, 1_200.0).walls.size)
     }

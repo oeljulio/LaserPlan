@@ -132,19 +132,36 @@ internal fun DrawScope.drawPlanFoundation(state: BimEditorUiState, view: BimPlan
     }
 }
 
+private val MASONRY_CUT = setOf(BimMeshKind.WALL, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL)
+private val MASONRY_FILL = Color(0xFFB8C6D9)
+private val LAYER_LINE = Color(0xFF475467)
+
+/**
+ * Muros cortados sin fundir sus piezas: primero los contornos y encima los rellenos, que tapan
+ * las rayas de los encuentros. Cada material repite el orden para conservar la raya entre capas.
+ * El segundo trazo, del color del relleno, sella la junta entre piezas contiguas.
+ */
+private fun DrawScope.drawMasonry(state: BimEditorUiState, pieces: List<BimPlanPiece>) {
+    if (pieces.isEmpty()) return
+    val paths = pieces.map { it to modelPath(state, listOf(it)) }
+    fun fill(path: Path, color: Color) {
+        drawPath(path, color)
+        drawPath(path, color, style = Stroke(1f))
+    }
+    paths.forEach { (_, path) -> drawPath(path, INK, style = Stroke(5f)) }
+    paths.forEach { (_, path) -> fill(path, MASONRY_FILL) }
+    paths.filter { it.first.materialId != null }.groupBy { it.first.materialId }.forEach { (id, group) ->
+        val color = id?.let(state.document::material)?.let { materialColor(it.color) } ?: MASONRY_FILL
+        group.forEach { (_, path) -> drawPath(path, LAYER_LINE, style = Stroke(3f)) }
+        group.forEach { (_, path) -> fill(path, color) }
+    }
+}
+
 /** Secciones, huecos y, a rayas, lo que queda por encima. */
 internal fun DrawScope.drawPlanCut(
     state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color, selectedWalls: Set<String>
 ) {
-    // Cada muro es una región con sus huecos: se pintan juntos sin rayas entre ellos.
-    val walls = modelPath(state, view.walls)
-    drawPath(walls, Color(0xFFB8C6D9))
-    view.layers.forEach { piece ->
-        val path = modelPath(state, listOf(piece))
-        piece.materialId?.let(state.document::material)?.let { drawPath(path, materialColor(it.color)) }
-        drawPath(path, Color(0xFF475467), style = Stroke(width = 1f))
-    }
-    drawPath(walls, INK, style = Stroke(2f))
+    drawMasonry(state, view.cut.filter { it.kind in MASONRY_CUT })
     view.cut.forEach { piece ->
         val path = modelPath(state, listOf(piece))
         val selected = piece.id == state.selectedElementId?.value || piece.id == state.selectedOpeningId?.value
