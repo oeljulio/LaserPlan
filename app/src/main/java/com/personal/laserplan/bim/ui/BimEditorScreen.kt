@@ -73,6 +73,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.onSizeChanged
@@ -301,12 +302,12 @@ fun BimEditorScreen(
         }
 
         // Si la ficha tapa lo tocado, la planta se desplaza para que se siga viendo.
-        val clearance = with(LocalDensity.current) { 48.dp.toPx() }
+        val clearance = with(LocalDensity.current) { 80.dp.toPx() }
         val selectionKey = state.selectedWallId?.value ?: state.selectedOpeningId?.value
             ?: state.selectedElementId?.value
         LaunchedEffect(selectionKey, state.propertiesOpen, state.detailsId, view3d) {
-            // Espera a que la ficha tenga su altura.
-            delay(120)
+            // Espera a que la ficha se mida: dos fotogramas.
+            repeat(2) { withFrameNanos {} }
             val current = latestState.value
             if (view3d || current.activeTool != BimEditorTool.SELECT || current.wallDrag != null) return@LaunchedEffect
             val point = selectionPoint(current) ?: return@LaunchedEffect
@@ -719,7 +720,10 @@ fun BimEditorScreen(
                         BimSelectionCard(state, viewModel) {
                             when {
                                 state.selectedFoundation != null -> editingFoundation = true
-                                view3d -> details3d = true
+                                view3d -> {
+                                    details3d = true
+                                    viewModel.openSelectionDetails()
+                                }
                                 else -> viewModel.openSelectionDetails()
                             }
                         }
