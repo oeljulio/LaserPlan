@@ -17,9 +17,23 @@ Hecho:
 - Los dibujos solo se rehacen si cambia la vista o el modelo.
 - CI #554 `52612545499` SUCCESS sobre `56d17fa`, firma comprobada.
 
-Falta de la etapa 1: cotas y notas propias de cada vista (hoy son las de la planta), nivel de
-detalle bajo/medio/alto, visibilidad objeto por objeto desde la lámina y botón «Vistas» en
-planta y 3D. Sin deshacer en las láminas. La pantalla «Plano» anterior se mantiene.
+### Vista abierta desde la lámina (aprobado por el usuario, 2026-12-29)
+
+- Doble toque (o «Abrir») sobre una vista: pantalla con el mismo dibujo que el papel. «Plano»
+  y el modelado siguen con la proyección del modelo.
+- En ella: ocultar un elemento o los iguales, visibilidad por categorías, cotas y notas propias
+  (mover, cambiar, borrar), detalle bajo (muros macizos), medio (capas) y alto (capas y
+  trama), etiquetas, escala y deshacer.
+- El edificio no se mueve desde la vista: «Editar edificio» abre la planta del modelo.
+- Cotas y notas propias viven en el modelo y `laminas.json` (versión 2; lee la 1) anota de qué
+  vista son: la planta del modelo no las muestra. La app anterior sí las vería.
+- Las cotas y notas que ya existían son de la planta: salen en las vistas de planta completa,
+  no en las de recuadro. Una copia de vista recibe copias propias.
+- Quitar una vista de una lámina no la borra: se puede volver a añadir.
+- Cubiertas: solo visibilidad y escala, sin cotas ni notas.
+
+Pendiente: prueba en móvil; cambiar el valor o fijar una cota desde la vista; botón «Vistas» en
+planta y 3D; borrar vistas. La pantalla «Plano» anterior se mantiene.
 
 ## Apertura del 3D y planta sin rehacer (2026-12-29, rama `bim/apertura-3d`, unida a main a petición del usuario, que ve bien la app en el móvil)
 

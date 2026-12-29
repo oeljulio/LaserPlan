@@ -59,6 +59,19 @@ class BimSheetsTest {
     }
 
     @Test
+    fun aFileFromTheFirstVersionIsStillRead() {
+        val old = "{\"format\":\"laserplan-sheets\",\"version\":1,\"sheets\":[],\"views\":[" +
+            "{\"id\":\"v1\",\"name\":\"Planta baja\",\"kind\":\"ARCHITECTURE\",\"levelId\":\"level-0\"," +
+            "\"scale\":50,\"zone\":null,\"rotation\":0.0,\"hiddenCategories\":[],\"hiddenIds\":[\"m1\"]," +
+            "\"hatched\":false,\"tags\":true}]}"
+        val read = BimSheetCodec.decode(old).views.single()
+        assertEquals(BimViewDetail.LOW, read.detail)
+        assertEquals(setOf("m1"), read.hiddenIds)
+        assertTrue(read.levelNotes)
+        assertTrue(read.draftingIds.isEmpty())
+    }
+
+    @Test
     fun viewsAreDrawnToScaleAndComposedOnTheSheet() {
         var document = BimDocument.empty()
         val level = document.levels().single()
