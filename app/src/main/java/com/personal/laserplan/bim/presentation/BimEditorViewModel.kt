@@ -376,7 +376,9 @@ data class BimEditorUiState(
 /** De qué depende el dibujo de una vista: mientras no cambie se reutiliza. */
 internal data class BimSheetKey(
     val view: BimDrawingView, val revision: Long, val cutHeightMm: Double, val owned: Set<String>,
-    val textScales: Map<String, Int>
+    val textScales: Map<String, Int>,
+    /** Secciones que se marcan en la planta. */
+    val marks: List<BimDrawingView> = emptyList()
 )
 
 /**

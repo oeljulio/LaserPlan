@@ -64,6 +64,7 @@ import com.personal.laserplan.geometry.bim.BimCarpentrySchedule
 import com.personal.laserplan.geometry.bim.BimColumnSchedule
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.geometry.bim.BimElevationBuilder
 import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPaperBox
@@ -87,13 +88,17 @@ internal fun BimEditorViewModel.contentOf(
     document: BimDocument, cutHeightMm: Double, view: BimDrawingView, owned: Set<String>
 ): BimViewContent {
     val scales = sheets.textScales
-    val key = BimSheetKey(view.copy(id = "", name = ""), document.revision, cutHeightMm, owned, scales)
+    val marks = if (view.kind == BimViewKind.ARCHITECTURE) {
+        sheets.views.filter { it.kind == BimViewKind.SECTION }
+    } else emptyList()
+    // El nombre de una vista vertical no sale en su dibujo, pero el de una sección marca la planta.
+    val key = BimSheetKey(view.copy(id = "", name = ""), document.revision, cutHeightMm, owned, scales, marks)
     return sheetContents[key] ?: runCatching {
-        val projection = if (view.kind == BimViewKind.ROOF || view.kind.isTable) null else
+        val projection = if (view.kind == BimViewKind.ROOF || view.kind.isTable || view.kind.isVertical) null else
             (BimPlanProjector.project(document, BimLevelId(view.levelId)) as? BimProjectionOutcome.Success)
                 ?.projection
         BimSheetComposer.content(
-            document, view, projection, cutHeightMm, owned = owned, textScales = scales
+            document, view, projection, cutHeightMm, owned = owned, textScales = scales, sections = marks
         )
     }.getOrElse { BimViewContent(emptyList(), 60.0, 30.0, listOf("No se pudo dibujar «${view.name}»: ${it.message}")) }
         .also { content ->
@@ -139,9 +144,19 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
     val structure = levels.map {
         "Estructura: ${it.name}" to fresh("Estructura ${it.name}", BimViewKind.STRUCTURE, it.id.value)
     }
-    return saved + (plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
+    val elevations = levels.firstOrNull()?.let { level ->
+        BimElevationBuilder.SIDES.map { (side, degrees) ->
+            "Alzado $side" to fresh("Alzado $side", BimViewKind.ELEVATION, level.id.value)
+                .copy(rotationDegrees = degrees)
+        }
+    }.orEmpty()
+    return saved + (elevations + plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
         .filterNot { it.second.name in names }
 }
+
+/** Los cuatro alzados que se pueden crear desde la lista. */
+internal fun elevationViews(state: BimEditorUiState): List<Pair<String, BimDrawingView>> =
+    addable(state, BimSheetSet()).filter { it.second.kind == BimViewKind.ELEVATION }
 
 /** Vistas nuevas que se pueden crear desde la lista: las que se editan sobre la planta. */
 internal fun newViews(state: BimEditorUiState, set: BimSheetSet): List<Pair<String, BimDrawingView>> {
@@ -172,6 +187,8 @@ internal fun BimSheetsScreen(
     var pending by remember(sheet?.id) { mutableStateOf<Pair<Int, BimDrawingView>?>(null) }
     var confirmDelete by remember(sheet?.id) { mutableStateOf(false) }
     var editingBlock by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<String?>(null) }
+    viewing?.let { id -> BimVerticalViewDialog(viewModel, id) { viewing = null } }
     var adding by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -181,7 +198,7 @@ internal fun BimSheetsScreen(
 
     val used = sheet?.placements?.mapNotNull { set.view(it.viewId) }.orEmpty().distinct()
     var contents by remember { mutableStateOf(mapOf<String, BimViewContent>()) }
-    LaunchedEffect(used, document.revision, cut) {
+    LaunchedEffect(used, document.revision, cut, set.views) {
         used.forEach { view ->
             val content = withContext(Dispatchers.Default) { viewModel.contentOf(document, cut, view, set.ownedIds) }
             contents = contents + (view.id to content)
@@ -351,8 +368,9 @@ internal fun BimSheetsScreen(
             onSelect = { selected = it },
             onMove = { index, x, y -> apply(set.moved(sheet.id, index, x, y)) },
             onOpen = { index ->
-                val kind = sheet.placements.getOrNull(index)?.let { set.view(it.viewId) }?.kind
-                if (kind != null && kind.opensOnPlan) onOpen(sheet.id, index)
+                val opened = sheet.placements.getOrNull(index)?.let { set.view(it.viewId) }
+                if (opened?.kind?.isVertical == true) viewing = opened.id
+                else if (opened?.kind?.opensOnPlan == true) onOpen(sheet.id, index)
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
         )
@@ -380,6 +398,7 @@ internal fun BimSheetsScreen(
                         style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
                     )
                     if (view.kind.opensOnPlan) TextButton(onClick = { onOpen(sheet.id, index) }) { Text("Abrir") }
+                    if (view.kind.isVertical) TextButton(onClick = { viewing = view.id }) { Text("Ver") }
                     TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                     TextButton(onClick = {
                         selected = null

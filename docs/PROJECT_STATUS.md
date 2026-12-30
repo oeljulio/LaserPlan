@@ -36,6 +36,15 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 - CI #575 `52769401524` correcta sobre `c4e68f7`, APK Debug (artefacto `18248697355`) con la
   firma habitual. **Sin probar en el móvil.**
 
+## Secciones y alzados (rama `bim/secciones`, sobre `bim/niveles`, sin unir a `main`)
+
+- Vistas → Nueva vista → «Sección…» o los cuatro alzados. Salen del modelo 3D: corte relleno,
+  caras ordenadas de lejos a cerca, líneas de nivel y cadena de cotas entre pisos terminados.
+- Se colocan en láminas y PDF; las plantas marcan las líneas de sección.
+- Límites: solo se ven (no se acota a mano ni se edita desde ellas); carpinterías sin marcos en
+  alzado; sin terreno (los alzados ocultan lo que hay bajo la cota 0); sin tramas de material;
+  sin prueba de pantalla.
+
 ## Qué hace la app
 
 - Proyectos: crear, abrir, papelera, exportar e importar.

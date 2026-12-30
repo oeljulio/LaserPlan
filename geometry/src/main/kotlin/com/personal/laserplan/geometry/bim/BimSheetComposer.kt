@@ -48,6 +48,10 @@ object BimSheetComposer {
     private const val LINE_MM = 6.5
     private const val PEN_ROOF = 0.3
     private const val PEN_ARROW = 0.13
+    private const val PEN_SEEN = 0.18
+    private const val PEN_CUT_MARK = 0.5
+    private const val PEN_GROUND = 0.7
+    private const val CUT_FILL = -0x666667
     private const val WHITE = -0x1
 
     fun content(
@@ -56,8 +60,11 @@ object BimSheetComposer {
         /** Cotas y textos que son de alguna vista. */
         owned: Set<String> = emptySet(),
         /** Ver [BimSheetSet.textScales]. */
-        textScales: Map<String, Int> = emptyMap()
+        textScales: Map<String, Int> = emptyMap(),
+        /** Secciones que se marcan en las plantas. */
+        sections: List<BimDrawingView> = emptyList()
     ): BimViewContent {
+        if (view.kind.isVertical) return vertical(document, view, scene ?: BimSceneBuilder.build(document))
         if (document.level(BimLevelId(view.levelId)) == null) {
             return placeholder("La planta de esta vista ya no existe.")
         }
@@ -101,12 +108,17 @@ object BimSheetComposer {
             sheet.paperCenter.xMm + (p.xMm - sheet.modelCenter.xMm) / sheet.scale,
             sheet.paperCenter.yMm - (p.yMm - sheet.modelCenter.yMm) / sheet.scale
         )
-        val zone = view.zone ?: return framed(sheet.items, warnings) { x, y -> sheet.toView(BimPoint2(x, y)) }
+        val marks = if (view.kind != BimViewKind.ARCHITECTURE) emptyList() else
+            sections.mapNotNull { other -> other.section?.let { other.name to it } }.flatMap { (name, line) ->
+                sectionMark(name, line, view) { p -> paper(BimPrintView.turned(p, -view.rotationDegrees)) }
+            }
+        val zone = view.zone
+            ?: return framed(sheet.items + marks, warnings) { x, y -> sheet.toView(BimPoint2(x, y)) }
         val from = paper(BimPoint2(zone.minXmm, zone.maxYmm))
         val to = paper(BimPoint2(zone.maxXmm, zone.minYmm))
         // La vista ocupa su zona y lo que las cotas y textos propios sobresalgan de ella.
         val loose = sheet.items.filterIndexed { index, _ -> index in sheet.loose }
-        val items = sheet.items.filterIndexed { index, _ -> index !in sheet.loose }
+        val items = sheet.items.filterIndexed { index, _ -> index !in sheet.loose } + marks
         val out = bounds(loose)
         val left = minOf(from.xMm, out.minOfOrNull { it.xMm - PADDING_MM } ?: from.xMm)
         val top = minOf(from.yMm, out.minOfOrNull { it.yMm - PADDING_MM } ?: from.yMm)
@@ -237,6 +249,121 @@ object BimSheetComposer {
             others.flatMap { listOf(it.yMm, it.yMm + it.heightMm / 2, it.bottomMm) }
         )
         return BimPoint2(box.xMm + dx, box.yMm + dy)
+    }
+
+    /** La línea de una sección en planta, con sus flechas y su letra. */
+    private fun sectionMark(
+        name: String, line: BimSectionLine, view: BimDrawingView, paper: (BimPoint2) -> BimPoint2
+    ): List<BimSheetItem> {
+        val from = paper(line.from)
+        val to = paper(line.to)
+        val look = line.look()
+        val tip = paper(BimPoint2(line.from.xMm + look.xMm * view.scale, line.from.yMm + look.yMm * view.scale))
+        val dx = tip.xMm - from.xMm
+        val dy = tip.yMm - from.yMm
+        val letter = name.removePrefix("Sección ")
+        val items = arrayListOf<BimSheetItem>(
+            BimSheetPath(listOf(listOf(from, to)), false, penMm = PEN_ROOF, dashed = true)
+        )
+        // El vector (dx, dy) mide 1 mm de papel hacia donde se mira.
+        listOf(from, to).forEach { end ->
+            val head = BimPoint2(end.xMm + dx * 4.0, end.yMm + dy * 4.0)
+            items += BimSheetPath(listOf(listOf(end, head)), false, penMm = PEN_CUT_MARK)
+            items += BimSheetPath(
+                listOf(
+                    listOf(
+                        BimPoint2(head.xMm - dx * 1.6 - dy, head.yMm - dy * 1.6 + dx), head,
+                        BimPoint2(head.xMm - dx * 1.6 + dy, head.yMm - dy * 1.6 - dx)
+                    )
+                ), false, penMm = PEN_CUT_MARK
+            )
+            items += BimSheetText(BimPoint2(head.xMm + dx * 3.0, head.yMm + dy * 3.0 + 1.2), letter, 3.5, true)
+        }
+        return items
+    }
+
+    /** Sección o alzado, con las líneas de nivel y la cadena de cotas de altura. */
+    private fun vertical(document: BimDocument, view: BimDrawingView, scene: BimScene): BimViewContent {
+        val hidden = view.hidden(document)
+        val drawing = if (view.kind == BimViewKind.SECTION) {
+            BimElevationBuilder.section(scene, view.section!!, hidden)
+        } else BimElevationBuilder.elevation(scene, view.rotationDegrees, hidden)
+        if (drawing.seen.isEmpty() && drawing.cut.isEmpty()) return placeholder("No hay nada que dibujar.")
+        fun paper(p: BimPoint2) = BimPoint2(p.xMm / view.scale, -p.yMm / view.scale)
+        fun rings(piece: BimElevationPiece) = piece.rings.map { ring -> ring.map(::paper) }
+        val items = ArrayList<BimSheetItem>()
+        drawing.seen.forEach { items += BimSheetPath(rings(it), true, WHITE, PEN_SEEN) }
+        drawing.cut.forEach { piece ->
+            items += BimSheetPath(rings(piece), true, CUT_FILL, PEN_CUT_MARK)
+            slabLayers(document, piece).forEach { (a, b) ->
+                items += BimSheetPath(listOf(listOf(paper(a), paper(b))), false, penMm = PEN_ARROW)
+            }
+        }
+        val points = (drawing.seen + drawing.cut).flatMap { it.rings.first() }
+        val left = points.minOf { it.xMm } / view.scale
+        val right = points.maxOf { it.xMm } / view.scale
+        if (view.kind == BimViewKind.ELEVATION) {
+            items += BimSheetPath(
+                listOf(listOf(BimPoint2(left - 4.0, 0.0), BimPoint2(right + 4.0, 0.0))), false, penMm = PEN_GROUND
+            )
+        }
+        val levels = BimFloors.table(document).sortedBy { it.finishedMm }
+        var lastText = Double.POSITIVE_INFINITY
+        levels.forEach { row ->
+            val y = -row.finishedMm / view.scale
+            items += BimSheetPath(
+                listOf(listOf(BimPoint2(left - 8.0, y), BimPoint2(right + 6.0, y))), false,
+                penMm = PEN_ARROW, dashed = true
+            )
+            // Dos niveles muy juntos no escriben sus cotas uno encima de otro.
+            val textY = minOf(y - 0.8, lastText - 6.0)
+            lastText = textY
+            items += BimSheetText(
+                BimPoint2(right + 8.0, textY), "${BimFloors.label(row.finishedMm)} ${row.name}", 2.5, false
+            )
+            val structure = row.structureMm.filter { it != row.finishedMm }
+            if (structure.isNotEmpty()) {
+                items += BimSheetText(
+                    BimPoint2(right + 8.0, textY + 3.0),
+                    "estructura " + structure.joinToString(" / ", transform = BimFloors::label), 2.0, false
+                )
+            }
+        }
+        val x = left - 8.0
+        levels.map { it.finishedMm }.distinct().zipWithNext().forEach { (low, high) ->
+            val y0 = -low / view.scale
+            val y1 = -high / view.scale
+            items += BimSheetPath(listOf(listOf(BimPoint2(x, y0), BimPoint2(x, y1))), false, penMm = PEN_ARROW)
+            listOf(y0, y1).forEach { y ->
+                items += BimSheetPath(
+                    listOf(listOf(BimPoint2(x - 1.0, y + 1.0), BimPoint2(x + 1.0, y - 1.0))), false, penMm = PEN_ROOF
+                )
+            }
+            items += BimSheetText(
+                BimPoint2(x - 5.0, (y0 + y1) / 2 + 0.9), BimFloors.label(high - low).drop(1), 2.5, true
+            )
+        }
+        return framed(items, emptyList()) { fx, fy -> BimPoint2(fx * view.scale, -fy * view.scale) }
+    }
+
+    /** Separación entre las capas de un forjado cortado. */
+    private fun slabLayers(document: BimDocument, piece: BimElevationPiece): List<Pair<BimPoint2, BimPoint2>> {
+        val slab = document.slabs().firstOrNull { it.id.value == piece.elementId } ?: return emptyList()
+        val layers = slab.typeId?.let(document::slabType)?.layers.orEmpty()
+        var height = (document.level(slab.levelId)?.elevationMm ?: return emptyList()) + slab.topOffsetMm
+        return layers.dropLast(1).flatMap { layer ->
+            height -= layer.thicknessMm
+            val crossings = piece.rings.flatMap { ring ->
+                ring.indices.mapNotNull { i ->
+                    val a = ring[i]
+                    val b = ring[(i + 1) % ring.size]
+                    if ((a.yMm > height) == (b.yMm > height)) null
+                    else a.xMm + (b.xMm - a.xMm) * (height - a.yMm) / (b.yMm - a.yMm)
+                }
+            }.sorted()
+            crossings.chunked(2).filter { it.size == 2 }
+                .map { BimPoint2(it[0], height) to BimPoint2(it[1], height) }
+        }
     }
 
     private fun placeholder(warning: String) = BimViewContent(

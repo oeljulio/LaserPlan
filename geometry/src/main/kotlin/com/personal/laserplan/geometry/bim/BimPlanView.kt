@@ -284,7 +284,7 @@ object BimPlanViewBuilder {
     }
 
     /** Arista del corte de un triángulo, con el macizo a su izquierda. */
-    private fun slice(triangle: List<BimPoint3>, z: Double): Pair<BimPoint2, BimPoint2>? {
+    internal fun slice(triangle: List<BimPoint3>, z: Double): Pair<BimPoint2, BimPoint2>? {
         val points = ArrayList<BimPoint2>(2)
         for (i in 0 until 3) {
             val a = triangle[i]

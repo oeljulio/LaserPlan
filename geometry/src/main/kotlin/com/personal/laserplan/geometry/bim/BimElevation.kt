@@ -1,0 +1,196 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimDepthOrder
+import com.personal.laserplan.geometry.jts.BimSectionGeometry
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * Línea de una sección dibujada en planta. Mira a la izquierda del recorrido de [from] a
+ * [to], o a la derecha si [flipped], hasta [depthMm] de distancia.
+ */
+data class BimSectionLine(
+    val from: BimPoint2,
+    val to: BimPoint2,
+    val depthMm: Double = 8000.0,
+    val flipped: Boolean = false
+) {
+    val lengthMm: Double get() = from.distanceTo(to)
+
+    init {
+        require(lengthMm >= 1.0) { "La línea de sección es demasiado corta." }
+        require(depthMm >= 1.0 && depthMm.isFinite()) { "La profundidad debe ser positiva." }
+    }
+
+    /** Hacia dónde se mira, unitario. */
+    fun look(): BimPoint2 {
+        val x = (to.xMm - from.xMm) / lengthMm
+        val y = (to.yMm - from.yMm) / lengthMm
+        return if (flipped) BimPoint2(y, -x) else BimPoint2(-y, x)
+    }
+}
+
+/** Pieza de un alzado: [rings] en mm de dibujo, x hacia la derecha e y hacia arriba. */
+data class BimElevationPiece(
+    val elementId: String,
+    val kind: BimMeshKind,
+    val materialId: BimMaterialId?,
+    val rings: List<List<BimPoint2>>
+)
+
+/** Alzado o sección derivados del volumen 3D: no se guardan. */
+data class BimElevationDrawing(
+    /** Caras vistas, en orden de pintado: lo posterior tapa a lo anterior. */
+    val seen: List<BimElevationPiece>,
+    /** Lo atravesado por el plano de corte. */
+    val cut: List<BimElevationPiece>
+)
+
+/** Corta y proyecta la escena 3D sobre un plano vertical. */
+object BimElevationBuilder {
+    /** Lados desde los que se mira el edificio: giro de la mirada, 0 es hacia arriba de la planta. */
+    val SIDES: List<Pair<String, Double>> =
+        listOf("frontal" to 0.0, "derecho" to 90.0, "posterior" to 180.0, "izquierdo" to 270.0)
+
+    private val MASONRY = setOf(BimMeshKind.WALL, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL)
+
+    /** Un pelo más allá, para no cortar justo por una cara. */
+    private const val NUDGE_MM = 0.013
+
+    /** Sistema del dibujo: origen en planta y dirección de la mirada. */
+    private class Frame(val origin: BimPoint2, val look: BimPoint2) {
+        fun to(p: BimPoint3): BimPoint3 {
+            val x = p.xMm - origin.xMm
+            val y = p.yMm - origin.yMm
+            return BimPoint3(x * look.yMm - y * look.xMm, p.zMm, -(x * look.xMm + y * look.yMm) - NUDGE_MM)
+        }
+    }
+
+    fun section(scene: BimScene, line: BimSectionLine, hidden: Set<String> = emptySet()): BimElevationDrawing =
+        draw(
+            scene.meshes.filter { it.elementId !in hidden }, Frame(line.from, line.look()),
+            listOf(
+                { p: BimPoint3 -> p.xMm }, { p: BimPoint3 -> line.lengthMm - p.xMm },
+                { p: BimPoint3 -> -p.zMm }, { p: BimPoint3 -> p.zMm + line.depthMm }
+            ),
+            line.lengthMm
+        )
+
+    /**
+     * Alzado desde fuera, mirando según [facingDegrees]. Sin terreno en el modelo, se oculta
+     * la cimentación y lo que queda bajo la cota 0.
+     */
+    fun elevation(scene: BimScene, facingDegrees: Double, hidden: Set<String> = emptySet()): BimElevationDrawing {
+        val meshes = scene.meshes.filter { it.elementId !in hidden && BimFoundationIds.parse(it.elementId) == null }
+        if (meshes.all { it.triangles.isEmpty() }) return BimElevationDrawing(emptyList(), emptyList())
+        val a = Math.toRadians(facingDegrees)
+        val look = BimPoint2(-sin(a), cos(a))
+        val points = meshes.flatMap { it.triangles }
+        val front = points.minOf { it.xMm * look.xMm + it.yMm * look.yMm } - 1.0
+        val left = points.minOf { it.xMm * look.yMm - it.yMm * look.xMm }
+        // El origen queda delante del edificio y en su borde izquierdo.
+        val origin = BimPoint2(
+            look.xMm * front + look.yMm * left, look.yMm * front - look.xMm * left
+        )
+        return draw(meshes, Frame(origin, look), listOf({ p: BimPoint3 -> p.yMm }), null)
+    }
+
+    private class Face(
+        val elementId: String, val kind: BimMeshKind, val materialId: BimMaterialId?,
+        val nx: Double, val ny: Double, val nz: Double, val offset: Double
+    ) {
+        val rings = ArrayList<List<BimPoint2>>()
+    }
+
+    private fun draw(
+        meshes: List<BimMesh>, frame: Frame, limits: List<(BimPoint3) -> Double>, cutLengthMm: Double?
+    ): BimElevationDrawing {
+        val faces = LinkedHashMap<List<Any?>, Face>()
+        val cut = ArrayList<BimElevationPiece>()
+        meshes.forEach { mesh ->
+            val segments = ArrayList<Pair<BimPoint2, BimPoint2>>()
+            mesh.triangles.chunked(3).forEach triangle@{ source ->
+                val triangle = source.map(frame::to)
+                if (cutLengthMm != null) BimPlanViewBuilder.slice(triangle, 0.0)?.let { segments += it }
+                val (a, b, c) = triangle
+                val nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
+                val ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
+                val nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                val length = sqrt(nx * nx + ny * ny + nz * nz)
+                if (length <= 0.0 || nz / length < 0.001) return@triangle
+                var shown = triangle
+                limits.forEach { shown = clip(shown, it) }
+                val flat = shown.map { BimPoint2(it.xMm, it.yMm) }
+                if (flat.size < 3 || area(flat) < 0.5) return@triangle
+                val ux = nx / length
+                val uy = ny / length
+                val uz = nz / length
+                val offset = ux * a.xMm + uy * a.yMm + uz * a.zMm
+                // Los muros de un mismo plano se funden, para no rayar sus encuentros.
+                val owner = if (mesh.kind in MASONRY) null else mesh.elementId
+                val key = listOf(
+                    owner, if (owner == null) BimMeshKind.WALL else mesh.kind,
+                    Math.round(ux * 1000), Math.round(uy * 1000), Math.round(uz * 1000), Math.round(offset)
+                )
+                faces.getOrPut(key) {
+                    Face(mesh.elementId, mesh.kind, if (owner == null) null else mesh.materialId, ux, uy, uz, offset)
+                }.rings += flat
+            }
+            if (cutLengthMm != null && segments.isNotEmpty()) {
+                BimSectionGeometry.section(segments).forEach { rings ->
+                    val inside = rings.map { ring -> clipFlat(clipFlat(ring) { it.xMm }) { cutLengthMm - it.xMm } }
+                    if (inside.first().size >= 3 && area(inside.first()) >= 0.5) {
+                        cut += BimElevationPiece(
+                            mesh.elementId, mesh.kind, mesh.materialId,
+                            inside.filter { it.size >= 3 }
+                        )
+                    }
+                }
+            }
+        }
+        val pieces = ArrayList<BimElevationPiece>()
+        val depths = ArrayList<BimDepthOrder.Face>()
+        faces.values.forEach { face ->
+            BimSectionGeometry.union(face.rings).forEach { rings ->
+                pieces += BimElevationPiece(face.elementId, face.kind, face.materialId, rings)
+                depths += BimDepthOrder.Face(rings) { p ->
+                    (face.offset - face.nx * p.xMm - face.ny * p.yMm) / face.nz
+                }
+            }
+        }
+        return BimElevationDrawing(BimDepthOrder.backToFront(depths).map { pieces[it] }, cut)
+    }
+
+    private fun area(ring: List<BimPoint2>): Double = abs(
+        ring.indices.sumOf {
+            val a = ring[it]
+            val b = ring[(it + 1) % ring.size]
+            a.xMm * b.yMm - b.xMm * a.yMm
+        }
+    ) / 2.0
+
+    /** Parte del polígono donde [inside] no es negativo. */
+    private fun clip(polygon: List<BimPoint3>, inside: (BimPoint3) -> Double): List<BimPoint3> {
+        val result = ArrayList<BimPoint3>()
+        for (i in polygon.indices) {
+            val a = polygon[i]
+            val b = polygon[(i + 1) % polygon.size]
+            val da = inside(a)
+            val db = inside(b)
+            if (da >= 0.0) result += a
+            if ((da >= 0.0) != (db >= 0.0)) {
+                val t = da / (da - db)
+                result += BimPoint3(
+                    a.xMm + (b.xMm - a.xMm) * t, a.yMm + (b.yMm - a.yMm) * t, a.zMm + (b.zMm - a.zMm) * t
+                )
+            }
+        }
+        return result
+    }
+
+    private fun clipFlat(ring: List<BimPoint2>, inside: (BimPoint2) -> Double): List<BimPoint2> =
+        clip(ring.map { BimPoint3(it.xMm, it.yMm, 0.0) }) { inside(BimPoint2(it.xMm, it.yMm)) }
+            .map { BimPoint2(it.xMm, it.yMm) }
+}

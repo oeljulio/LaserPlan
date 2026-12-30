@@ -29,6 +29,8 @@ import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimPaperBox
 import com.personal.laserplan.geometry.bim.BimSheetComposer
+import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimViewKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +51,8 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
     var deleting by remember { mutableStateOf<BimDrawingView?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    var viewing by remember { mutableStateOf<String?>(null) }
+    var drawingSection by remember { mutableStateOf(false) }
 
     fun open(view: BimDrawingView) {
         onClose()
@@ -106,6 +110,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
                     if (chosen != view.id) return@forEach
                     Row {
                         if (view.kind.opensOnPlan) TextButton(onClick = { open(view) }) { Text("Abrir") }
+                        if (view.kind.isVertical) TextButton(onClick = { viewing = view.id }) { Text("Ver") }
                         TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                         TextButton(onClick = {
                             val current = viewModel.sheets
@@ -153,6 +158,21 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
                 Box {
                     TextButton(onClick = { creating = true }) { Text("Nueva vista") }
                     DropdownMenu(expanded = creating, onDismissRequest = { creating = false }) {
+                        DropdownMenuItem(text = { Text("Sección…") }, onClick = {
+                            creating = false
+                            drawingSection = true
+                        })
+                        elevationViews(state).forEach { (label, view) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                creating = false
+                                val current = viewModel.sheets
+                                val named = view.copy(
+                                    name = freeName(view.name, current.views.map { it.name }.toSet())
+                                )
+                                viewModel.updateSheets(current.copy(views = current.views + named))
+                                viewing = named.id
+                            })
+                        }
                         newViews(state, set).forEach { (label, view) ->
                             DropdownMenuItem(text = { Text(label) }, onClick = {
                                 creating = false
@@ -170,6 +190,23 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Cerrar") } }
     )
+
+    viewing?.let { id -> BimVerticalViewDialog(viewModel, id) { viewing = null } }
+    if (drawingSection) {
+        BimSectionLineDialog(state.document, state.activeLevelId, null, { drawingSection = false }) { line ->
+            drawingSection = false
+            val current = viewModel.sheets
+            val used = current.views.map { it.name }.toSet()
+            val name = ('A'..'Z').map { "Sección $it" }.firstOrNull { it !in used }
+                ?: freeName("Sección", used)
+            val view = BimDrawingView(
+                BimSheetSet.newId(), name, BimViewKind.SECTION, state.activeLevelId.value,
+                scale = 100, section = line
+            )
+            viewModel.updateSheets(current.copy(views = current.views + view))
+            viewing = view.id
+        }
+    }
 
     deleting?.let { view ->
         AlertDialog(

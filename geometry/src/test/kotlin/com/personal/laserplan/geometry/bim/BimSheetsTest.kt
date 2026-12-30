@@ -54,7 +54,7 @@ class BimSheetsTest {
         assertEquals(set, BimSheetCodec.decode(BimSheetCodec.encode(set)))
         assertThrows(BimNativeFormatException::class.java) { BimSheetCodec.decode("{}") }
         assertThrows(BimNativeFormatException::class.java) {
-            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":4", "\"version\":5"))
+            BimSheetCodec.decode(BimSheetCodec.encode(set).replace("\"version\":4", "\"version\":99"))
         }
     }
 

@@ -3,6 +3,8 @@ package com.personal.laserplan.geometry.persistence
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPlacement
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimSectionLine
 import com.personal.laserplan.geometry.bim.BimPrintCategory
 import com.personal.laserplan.geometry.bim.BimPrintZone
 import com.personal.laserplan.geometry.bim.BimSheet
@@ -20,11 +22,13 @@ object BimSheetCodec {
     private const val FORMAT = "laserplan-sheets"
     /** 2: cotas propias y detalle. 3: cuadros como vistas. 4: escala de cada texto. */
     private const val VERSION = 4L
+    /** Con secciones o alzados. */
+    private const val VERTICAL_VERSION = 5L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(
             "format" to FORMAT,
-            "version" to VERSION,
+            "version" to if (set.views.any { it.kind.isVertical }) VERTICAL_VERSION else VERSION,
             "textScales" to set.textScales.toSortedMap().mapValues { it.value.toLong() },
             "views" to set.views.map { view ->
                 linkedMapOf(
@@ -38,7 +42,12 @@ object BimSheetCodec {
                     "draftingIds" to view.draftingIds.sorted(), "levelNotes" to view.levelNotes,
                     "hiddenTypes" to view.hiddenTypes.sorted(),
                     "hiddenModel" to view.hiddenModel.map { it.name }.sorted()
-                )
+                ).apply {
+                    view.section?.let {
+                        put("section", listOf(it.from.xMm, it.from.yMm, it.to.xMm, it.to.yMm, it.depthMm))
+                        put("flipped", it.flipped)
+                    }
+                }
             },
             "sheets" to set.sheets.map { sheet ->
                 linkedMapOf(
@@ -56,7 +65,7 @@ object BimSheetCodec {
     fun decode(text: String): BimSheetSet = runCatching {
         val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
         val version = (root["version"] as Number).toLong()
-        require(root["format"] == FORMAT && version in 1L..VERSION) {
+        require(root["format"] == FORMAT && version in 1L..VERTICAL_VERSION) {
             "Versión de láminas no soportada."
         }
         fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }
@@ -71,7 +80,12 @@ object BimSheetCodec {
                 number(item["rotation"]),
                 strings("hiddenCategories").map(BimPrintCategory::valueOf).toSet(),
                 strings("hiddenIds"),
-                tags = item["tags"] as Boolean
+                tags = item["tags"] as Boolean,
+                section = (item["section"] as List<*>?)?.map(::number)?.let {
+                    BimSectionLine(
+                        BimPoint2(it[0], it[1]), BimPoint2(it[2], it[3]), it[4], item["flipped"] as Boolean
+                    )
+                }
             )
             // La primera versión solo sabía si había trama y no tenía cotas propias.
             if (version == 1L) view.copy(
