@@ -88,4 +88,77 @@ class BimElevationTest {
         val marked = BimSheetComposer.content(document, plan, projection, 1200.0, sections = listOf(section))
         assertTrue(marked.items.filterIsInstance<BimSheetText>().any { it.text == "A" })
     }
+
+    private fun group(kind: BimMeshKind) =
+        if (kind == BimMeshKind.RING_BEAM || kind == BimMeshKind.LINTEL) BimMeshKind.WALL else kind
+
+    private fun inside(rings: List<List<BimPoint2>>, p: BimPoint2): Boolean = rings.sumOf { ring ->
+        ring.indices.count { i ->
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            (a.yMm > p.yMm) != (b.yMm > p.yMm) &&
+                p.xMm < a.xMm + (b.xMm - a.xMm) * (p.yMm - a.yMm) / (b.yMm - a.yMm)
+        }
+    } % 2 == 1
+
+    /** En cada punto de una rejilla, lo pintado encima debe ser lo más cercano del modelo. */
+    @Test
+    fun aPitchedRoofHidesWhatIsBehindIt() {
+        for (form in listOf(BimRoofForm.GABLE, BimRoofForm.HIP, BimRoofForm.SHED)) {
+            val walls = house()
+            val level = walls.levels().single().id
+            val document = walls.run(
+                BimCommand.PutElement(
+                    BimRoof(
+                        BimBuildingId("c"), "Cubierta", level, BimPoint2(3000.0, 2000.0),
+                        form, 40.0, 90.0, 400.0, 2600.0, 200.0
+                    )
+                )
+            )
+            val scene = BimSceneBuilder.build(document)
+            for ((_, facing) in BimElevationBuilder.SIDES) {
+                val drawing = BimElevationBuilder.elevation(scene, facing)
+                val a = Math.toRadians(facing)
+                val lx = -kotlin.math.sin(a)
+                val ly = kotlin.math.cos(a)
+                val meshes = scene.meshes.filter { BimFoundationIds.parse(it.elementId) == null }
+                val left = meshes.flatMap { it.triangles }.minOf { it.xMm * ly - it.yMm * lx }
+                val triangles = meshes.flatMap { mesh ->
+                    mesh.triangles.chunked(3).map { t ->
+                        mesh.kind to t.map { p ->
+                            BimPoint3(p.xMm * ly - p.yMm * lx - left, p.zMm, p.xMm * lx + p.yMm * ly)
+                        }
+                    }
+                }
+                var checked = 0
+                val wrong = ArrayList<String>()
+                for (i in 0 until 60) for (j in 0 until 50) {
+                    val p = BimPoint2(37.3 + i * 113.7, 41.9 + j * 83.3)
+                    // Profundidad de cada tipo de elemento en ese punto, lejos de sus bordes.
+                    val depths = triangles.mapNotNull { (kind, t) ->
+                        val (p0, p1, p2) = t
+                        val total = (p1.xMm - p0.xMm) * (p2.yMm - p0.yMm) - (p1.yMm - p0.yMm) * (p2.xMm - p0.xMm)
+                        if (total <= 1.0) return@mapNotNull null
+                        fun weight(q: BimPoint3, r: BimPoint3) =
+                            ((q.xMm - p.xMm) * (r.yMm - p.yMm) - (q.yMm - p.yMm) * (r.xMm - p.xMm)) / total
+                        val w0 = weight(p1, p2)
+                        val w1 = weight(p2, p0)
+                        val w2 = weight(p0, p1)
+                        if (minOf(w0, w1, w2) < -1e-9) null
+                        else group(kind) to w0 * p0.zMm + w1 * p1.zMm + w2 * p2.zMm
+                    }
+                    val nearest = depths.minByOrNull { it.second } ?: continue
+                    // Dos elementos a la misma distancia no tienen un orden que comprobar.
+                    if (depths.any { it.first != nearest.first && it.second - nearest.second < 2.0 }) continue
+                    val painted = drawing.seen.lastOrNull { inside(it.rings, p) }
+                    checked++
+                    if (painted == null || group(painted.kind) != nearest.first) {
+                        wrong += "$p ${nearest.first} ${painted?.kind}"
+                    }
+                }
+                assertTrue("$form $facing: solo $checked puntos", checked > 500)
+                assertTrue("$form $facing: ${wrong.size} de $checked, ${wrong.take(5)}", wrong.isEmpty())
+            }
+        }
+    }
 }
