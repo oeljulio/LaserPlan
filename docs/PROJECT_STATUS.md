@@ -14,7 +14,7 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`3334767`), **sin unir a `main`**: CI #617 `52858187760` correcta, APK
+`bim/vivienda-prueba` (`96469e3`), **sin unir a `main`**: CI #620 `52864906901` correcta, APK
 Debug con la firma habitual. Pendiente de prueba en el móvil.
 
 ## Caso de referencia (rama `bim/vivienda-prueba`)
@@ -38,7 +38,11 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   pasa bajo una escalera se recortan solos contra su losa.
 - Nudos de vigas con cotas propias: llegan a la cara exterior del pilar, se funden entre sí y el
   pilar acaba contra su cara inferior (baja o sube hasta 6 cm sin cambiar el modelo). Límites:
-  solo estas vigas; las vigas sin cotas propias y los muros y dinteles siguen como antes.
+  solo estas vigas forman nudos.
+- Las riostras sobre su zapata acaban en el eje del pilar. Las vigas tienen desvío lateral
+  editable (formato 30) y en extremos sobre pilar llegan hasta su cara. Las vigas con cotas
+  propias recortan la cubierta inclinada y los muros que tienen debajo.
+- Sin reproducir: franja de pavimento vista en el canto de fachada (pendiente de captura).
 
 ## Cotas
 
