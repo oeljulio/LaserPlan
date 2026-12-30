@@ -47,7 +47,10 @@ import com.personal.laserplan.geometry.bim.BimVisibilityCategory
 internal fun BimHideButton(onHide: (alike: Boolean) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.testTag("card-hide")) { Text("Ocultar") }
+        IconButton(
+            onClick = { open = true },
+            modifier = Modifier.testTag("card-hide").semantics { contentDescription = "Ocultar" }
+        ) { CrossedEye() }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("Este elemento") }, onClick = { open = false; onHide(false) })
             DropdownMenuItem(text = { Text("Todos los de su tipo") }, onClick = { open = false; onHide(true) })

@@ -1,6 +1,17 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.personal.laserplan.bim.presentation.editAxes
@@ -98,7 +109,12 @@ internal fun BimToolBar(
     if (state.activeTool != BimEditorTool.SELECT) {
         if (state.activeTool == BimEditorTool.STAIR) BimStairChoiceBar(state, viewModel)
         BimOutlineBar(state, viewModel)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // La herramienta en uso, a la vista.
+            Text(
+                toolName(state), style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp).testTag("bim-active-tool")
+            )
             Button(
                 onClick = { viewModel.setTool(BimEditorTool.SELECT) },
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp)
@@ -156,36 +172,76 @@ internal fun BimToolBar(
                 }
             }
         }
-        // Una categoría cabe en una fila que se puede tocar con el dedo.
-        val perRow = if (tools.size > 4) 5 else 4
-        tools.chunked(perRow).forEach { row ->
+        // Una sola fila: si no caben, se desliza y la siguiente asoma.
+        if (tools.size <= 5) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { (label, action) ->
-                    Button(
-                        onClick = action, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
-                }
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                tools.forEach { (label, action) -> ToolButton(label, action, Modifier.weight(1f)) }
+                repeat(4 - tools.size) { Spacer(Modifier.weight(1f)) }
+            }
+        } else {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()).testTag("bim-tool-row"),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                tools.forEach { (label, action) -> ToolButton(label, action, Modifier.width(76.dp)) }
             }
         }
         // Todas las categorías a la vista: cada una ocupa según lo largo de su nombre.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             @Composable
             fun tab(label: String, chosen: Boolean, onClick: () -> Unit) = Surface(
-                modifier = Modifier.weight(label.length + 1f).heightIn(min = 48.dp)
+                modifier = Modifier.weight(label.length + 1f).heightIn(min = 40.dp)
                     .semantics { selected = chosen },
                 onClick = onClick,
-                shape = MaterialTheme.shapes.small,
-                color = if (chosen) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surface
+                color = MaterialTheme.colorScheme.surface
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Text(
+                        label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                        color = if (chosen) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                    Box(
+                        Modifier.padding(top = 4.dp).width(24.dp).height(3.dp).background(
+                            if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent
+                        )
+                    )
                 }
             }
             BimToolCategory.values().forEach { item -> tab(item.label, category == item) { category = item } }
+            // Las ayudas no son una categoría: van aparte.
+            VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 8.dp))
             tab("Ayudas", aidsOpen) { onAids(!aidsOpen) }
         }
     }
+}
+
+/** Botón de una herramienta sin usar: contorno. El relleno queda para lo que está activo. */
+@Composable
+private fun ToolButton(label: String, action: () -> Unit, modifier: Modifier) = OutlinedButton(
+    onClick = action, modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 2.dp)
+) { Text(label, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
+
+private fun toolName(state: BimEditorUiState): String = when (state.activeTool) {
+    BimEditorTool.WALL -> "Muro"
+    BimEditorTool.OPENING -> when (state.openingType) {
+        BimOpeningType.DOOR -> "Puerta"
+        BimOpeningType.WINDOW -> "Ventana"
+        BimOpeningType.PASSAGE -> "Paso"
+    }
+    BimEditorTool.ROOM -> "Recinto"
+    BimEditorTool.COLUMN -> "Pilar"
+    BimEditorTool.BEAM -> "Viga"
+    BimEditorTool.SLAB -> "Forjado"
+    BimEditorTool.ROOF -> "Cubierta"
+    BimEditorTool.STAIR -> "Escalera"
+    BimEditorTool.HOLE -> "Hueco"
+    BimEditorTool.DIMENSION -> "Cota"
+    BimEditorTool.TEXT -> "Texto"
+    BimEditorTool.AREA -> "Área"
+    else -> ""
 }

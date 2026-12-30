@@ -52,6 +52,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.draw.alpha
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -127,13 +130,17 @@ internal const val TRIMMED_WALL_WARNING =
     "El muro llega al forjado o la cubierta. Para una planta más alta, cambia la cota de la planta."
 private const val LAYERS_FAILED = "No se han podido dibujar las capas: los muros se ven macizos."
 
+/** Barra del proyecto: recibe el nombre de la planta activa y las opciones de planta de su menú. */
+typealias BimProjectBarSlot =
+    @Composable (levelName: String?, levels: @Composable (close: () -> Unit) -> Unit) -> Unit
+
 /** Entrada Compose del editor BIM-2 con herramientas de precisión BIM-2.1. */
 
 @Composable
 fun BimEditorRoute(
     viewModel: BimEditorViewModel,
     projectName: String = "",
-    projectBar: @Composable () -> Unit = {}
+    projectBar: BimProjectBarSlot = { _, _ -> }
 ) {
     var planOpen by rememberSaveable { mutableStateOf(false) }
     var sheetsOpen by rememberSaveable { mutableStateOf(false) }
@@ -171,7 +178,7 @@ fun BimEditorRoute(
 @Composable
 fun BimEditorScreen(
     viewModel: BimEditorViewModel,
-    projectBar: @Composable () -> Unit = {},
+    projectBar: BimProjectBarSlot = { _, _ -> },
     onSheets: () -> Unit = {},
     /** Vuelve a la lámina de la vista que se estaba editando. */
     onSheet: (String) -> Unit = {},
@@ -245,10 +252,12 @@ fun BimEditorScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             val openView = viewModel.openDrawingView()
             Box(Modifier.weight(1f)) {
-                if (openView == null) projectBar()
-                else Text("Vista: ${openView.name}", style = MaterialTheme.typography.titleSmall)
+                if (openView == null) projectBar(state.document.level(state.activeLevelId)?.name) { close ->
+                    BimLevelMenu(state, viewModel, close)
+                }
+                else Text("Vista: ${openView.name}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
-            if (openView == null) TextButton(
+            if (openView == null) IconButton(
                 onClick = {
                     viewModel.setTool(BimEditorTool.SELECT)
                     viewModel.selectWall(null)
@@ -256,54 +265,55 @@ fun BimEditorScreen(
                 },
                 modifier = Modifier.testTag("toggle-3d")
             ) { Text(if (view3d) "2D" else "3D", style = MaterialTheme.typography.titleMedium) }
-            TextButton(
+            IconButton(
                 onClick = viewModel::undoHere,
                 enabled = viewModel.viewHistory?.canUndo ?: state.canUndo,
                 modifier = Modifier.semantics { contentDescription = "Deshacer" }
             ) { Text("↶", style = MaterialTheme.typography.titleLarge) }
-            TextButton(
+            IconButton(
                 onClick = viewModel::redoHere,
                 enabled = viewModel.viewHistory?.canRedo ?: state.canRedo,
                 modifier = Modifier.semantics { contentDescription = "Rehacer" }
             ) { Text("↷", style = MaterialTheme.typography.titleLarge) }
             Box {
-                TextButton(
+                IconButton(
                     onClick = { menuOpen = true },
                     modifier = Modifier.semantics { contentDescription = "Más opciones" }
                 ) { Text("⋮", style = MaterialTheme.typography.titleLarge) }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
-                        text = { Text("Revisar obra") },
-                        onClick = { menuOpen = false; reviewing = true }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Plano de corte") },
-                        onClick = { menuOpen = false; cutDialog = true }
+                        text = { Text("Ajustar a la pantalla") },
+                        onClick = { menuOpen = false; if (view3d) camera3d = null else fit() }
                     )
                     DropdownMenuItem(
                         text = { Text("Visibilidad") },
                         onClick = { menuOpen = false; visibilityOpen = true }
                     )
                     DropdownMenuItem(
-                        text = { Text("Ajustar a la pantalla") },
-                        onClick = { menuOpen = false; if (view3d) camera3d = null else fit() }
+                        text = { Text("Plano de corte") },
+                        onClick = { menuOpen = false; cutDialog = true }
                     )
                     if (openView == null) DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
                         onClick = { menuOpen = false; split = !split; view3d = false }
                     )
+                    HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text(if (timings3d) "Ocultar tiempos" else "Ver tiempos") },
-                        onClick = { menuOpen = false; timings3d = !timings3d }
+                        text = { Text("Revisar obra") },
+                        onClick = { menuOpen = false; reviewing = true }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Guardar") },
+                        enabled = state.storageError == null && !state.migrationRequired,
+                        onClick = { menuOpen = false; viewModel.saveNow() }
                     )
                     Text(
                         state.saveStatus, style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                     DropdownMenuItem(
-                        text = { Text("Guardar") },
-                        enabled = state.storageError == null && !state.migrationRequired,
-                        onClick = { menuOpen = false; viewModel.saveNow() }
+                        text = { Text(if (timings3d) "Ocultar tiempos" else "Ver tiempos") },
+                        onClick = { menuOpen = false; timings3d = !timings3d }
                     )
                 }
             }
@@ -488,6 +498,8 @@ fun BimEditorScreen(
                                 .bimDrag(viewModel, latestState, snapTolerancePx)
                                 .pointerInput(state.document.revision, state.activeLevelId) {
                                     detectTapGestures { offset ->
+                                        // Tocar el plano cierra las ayudas.
+                                        aidsOpen = false
                                         // Tocar el globo de un eje abre la edición de ejes.
                                         val current = latestState.value
                                         val bubble = if (current.openView != null) null else axisBubbleAt(
@@ -709,7 +721,7 @@ fun BimEditorScreen(
             // Mira y lupa van por encima de cotas, textos y del velo de la vista.
             aimFinger?.let { finger ->
                 val measurer = rememberTextMeasurer()
-                val labelStyle = MaterialTheme.typography.labelMedium
+                val labelStyle = MaterialTheme.typography.labelLarge
                 Canvas(Modifier.matchParentSize().clipToBounds()) {
                     val shown = state.previewPoint ?: return@Canvas
                     val scene = loupeScene[0] ?: return@Canvas
@@ -730,15 +742,13 @@ fun BimEditorScreen(
                 BimViewBar(viewModel, onSheet)
                 BimHiddenEye(state, viewModel, { visibilityOpen = true })
             }
-            else Row(Modifier.align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically) {
-                // El hueco de la izquierda deja el selector centrado cuando aparece el ojo.
-                if (!state.visibility.isEmpty) Spacer(Modifier.width(48.dp))
-                BimLevelSwitcher(state, viewModel, Modifier.weight(1f, fill = false))
-                BimHiddenEye(state, viewModel, { visibilityOpen = true })
-            }
+            else BimHiddenEye(state, viewModel, { visibilityOpen = true }, Modifier.align(Alignment.TopStart).padding(6.dp))
             if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
                 Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 60.dp, start = 12.dp, end = 12.dp)
+                    modifier = Modifier.align(Alignment.TopCenter).padding(
+                        top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 8.dp,
+                        start = 12.dp, end = 12.dp
+                    )
                         .testTag("bim-tool-guide"),
                     color = MaterialTheme.colorScheme.secondaryContainer,
                     shape = MaterialTheme.shapes.small
@@ -749,7 +759,7 @@ fun BimEditorScreen(
             }
             state.cornerHint?.takeIf { state.pendingWallStart != null }?.let {
                 Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp),
+                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 96.dp),
                     tonalElevation = 4.dp, shape = MaterialTheme.shapes.small
                 ) {
                     Text(it, modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.labelLarge)
@@ -773,9 +783,13 @@ fun BimEditorScreen(
                     .zIndex(1f)
             )
             // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
+            // Se hace invisible sin salir de la composición: no pierde su estado ni mueve el plano.
+            val drawing = aimFinger != null || state.wallDrag != null || state.elementPreview != null
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .onSizeChanged { overlayHeight = it.height },
+                    .onSizeChanged { overlayHeight = it.height }
+                    .alpha(if (drawing) 0f else 1f)
+                    .testTag(if (drawing) "bim-bottom-bar-hidden" else "bim-bottom-bar"),
                 shape = MaterialTheme.shapes.medium,
                 tonalElevation = 1.dp
             ) {

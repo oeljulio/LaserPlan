@@ -16,6 +16,7 @@ import com.personal.laserplan.bim.presentation.setCotaWholeWall
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
+import com.personal.laserplan.bim.presentation.addLevel
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsNotSelected
@@ -71,7 +72,7 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("Nuevo proyecto").performClick()
         composeRule.onNodeWithTag("home-project-name").performTextInput("Local")
         composeRule.onNodeWithText("Crear").performClick()
-        composeRule.onNodeWithText("Local ▾").assertIsDisplayed()
+        composeRule.onNodeWithText("Local").assertIsDisplayed()
 
         composeRule.onNodeWithTag("go-home").performClick()
         composeRule.onNodeWithText("Continuar: Local").assertIsDisplayed()
@@ -301,7 +302,7 @@ class BimEditorScreenTest {
     @Test
     fun aPrintViewCanBeAddedFromThePlan() {
         composeRule.onNodeWithText("Planos").performScrollTo().performClick()
-        composeRule.onNodeWithText("Plano").performClick()
+        composeRule.onNodeWithText("Plano").performScrollTo().performClick()
         composeRule.onNodeWithText("+ Vista").performClick()
         composeRule.onNodeWithTag("print-view-name").assertTextContains("Vista 1")
         composeRule.onNodeWithText("Cotas").assertIsDisplayed()
@@ -461,7 +462,7 @@ class BimEditorScreenTest {
         }
         composeRule.onNodeWithText("Terminar").performClick()
         composeRule.onNodeWithText("Planos").performScrollTo().performClick()
-        composeRule.onNodeWithText("Plano").performClick()
+        composeRule.onNodeWithText("Plano").performScrollTo().performClick()
         composeRule.onNodeWithText("Cajetín").performClick()
         composeRule.onNodeWithTag("title-project").performTextInput("Casa")
         composeRule.runOnIdle {
@@ -506,6 +507,91 @@ class BimEditorScreenTest {
         }
         composeRule.onNodeWithTag("card-more").performClick()
         composeRule.onNodeWithText("▸ Encuentros").assertExists()
+    }
+
+    @Test
+    fun theLevelIsChangedFromTheProjectBlockOfTheTopBar() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.addLevel(copyWalls = false)
+            viewModel.goToLevel(viewModel.state.document.levels().minBy { it.elevationMm }.id)
+        }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("level-up").performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                viewModel.state.document.levels().maxBy { it.elevationMm }.id, viewModel.state.activeLevelId
+            )
+        }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("level-down").performClick()
+        composeRule.runOnIdle {
+            assertEquals(
+                viewModel.state.document.levels().minBy { it.elevationMm }.id, viewModel.state.activeLevelId
+            )
+        }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithText("Opciones del proyecto").performClick()
+        composeRule.onNodeWithTag("project-name-field").assertIsDisplayed()
+    }
+
+    @Test
+    fun restoringFromTheTrashDoesNotOpenTheProject() {
+        lateinit var projects: BimProjectsViewModel
+        composeRule.runOnIdle {
+            projects = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java]
+            projects.create("Borrable")
+            projects.deleteCurrent()
+        }
+        composeRule.onNodeWithTag("go-home").performClick()
+        composeRule.onNodeWithText("Restaurar").assertDoesNotExist()
+        composeRule.onNodeWithTag("home-trash").performScrollTo().performClick()
+        composeRule.onNodeWithText("Restaurar").performScrollTo().performClick()
+        composeRule.onNodeWithText("Borrable").assertExists()
+        composeRule.onNodeWithTag("home-trash").assertDoesNotExist()
+        composeRule.runOnIdle {
+            assertEquals("principal", projects.current.id)
+            assertEquals(listOf<String>(), projects.deleted().map { it.name })
+        }
+    }
+
+    @Test
+    fun theCompactCardDeletesAndCloses() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.onCanvasTap(BimPoint2(1000.0, 0.0))
+        }
+        // La ficha ocupa el sitio de las herramientas y lleva sus acciones arriba.
+        composeRule.onNodeWithText("Recinto").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Cerrar").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Recinto").assertIsDisplayed()
+        composeRule.runOnIdle { viewModel.onCanvasTap(BimPoint2(1000.0, 0.0)) }
+        composeRule.onNodeWithContentDescription("Borrar").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals(0, viewModel.state.document.walls().size) }
+    }
+
+    @Test
+    fun theBottomPanelStepsAsideWhileTheFingerDraws() {
+        composeRule.onNodeWithText("Muro").performClick()
+        composeRule.onNodeWithTag("bim-active-tool").assertTextContains("Muro")
+        val canvas = composeRule.onNodeWithTag("bim-plan-canvas")
+        canvas.performTouchInput { down(center) }
+        composeRule.onNodeWithTag("bim-bottom-bar-hidden").assertExists()
+        canvas.performTouchInput { up() }
+        composeRule.onNodeWithTag("bim-bottom-bar").assertExists()
+    }
+
+    @Test
+    fun theLastPlanToolIsReachedBySliding() {
+        composeRule.onNodeWithText("Planos").performScrollTo().performClick()
+        composeRule.onNodeWithText("Cuadros").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Superficies útiles").assertIsDisplayed()
     }
 
     @Test

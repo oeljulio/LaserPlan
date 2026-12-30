@@ -24,6 +24,7 @@ import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.ui.BimEditorRoute
 import com.personal.laserplan.bim.ui.BimHomeScreen
 import com.personal.laserplan.bim.ui.BimProjectBar
+import com.personal.laserplan.bim.ui.BimTheme
 
 /** Activity raíz: mantiene abierta una sesión documental BIM offline, la del proyecto actual. */
 class MainActivity : ComponentActivity() {
@@ -48,7 +49,7 @@ class MainActivity : ComponentActivity() {
         )[BimProjectsViewModel::class.java]
 
         setContent {
-            MaterialTheme {
+            BimTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -62,8 +63,8 @@ class MainActivity : ComponentActivity() {
                         BackHandler { home = true }
                         // key() descarta todo el estado de pantalla al cambiar de proyecto.
                         key(projects.current.id) {
-                            BimEditorRoute(projects.editor, projects.current.name) {
-                                BimProjectBar(projects, onHome = { home = true })
+                            BimEditorRoute(projects.editor, projects.current.name) { levelName, levels ->
+                                BimProjectBar(projects, { home = true }, levelName, levels)
                             }
                         }
                     }

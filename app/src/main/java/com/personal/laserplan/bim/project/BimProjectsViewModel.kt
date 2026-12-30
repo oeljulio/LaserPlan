@@ -85,6 +85,10 @@ class BimProjectsViewModel(
         return imported
     }
 
+    /** Cambia cada vez que entra o sale un proyecto de la papelera, para rehacer las listas. */
+    var listRevision by mutableStateOf(0)
+        private set
+
     /** Lleva a la papelera el proyecto abierto y abre el principal. */
     fun deleteCurrent() {
         val doomed = current
@@ -92,6 +96,7 @@ class BimProjectsViewModel(
         open(BimProjectStore.MAIN_ID)
         notice = runCatching {
             store.delete(doomed.id)
+            listRevision++
             "«" + doomed.name + "» está en la papelera."
         }.getOrElse { "No se pudo borrar: " + it.message }
     }
@@ -99,11 +104,11 @@ class BimProjectsViewModel(
     /** Proyectos en la papelera. */
     fun deleted(): List<BimProject> = store.deleted()
 
-    /** Recupera un proyecto de la papelera y lo abre. */
+    /** Recupera un proyecto de la papelera. No lo abre: queda entre los recientes. */
     fun restore(id: String) {
         notice = runCatching {
             store.restore(id)
-            open(id)
+            listRevision++
             "Proyecto recuperado."
         }.getOrElse { "No se pudo recuperar: " + it.message }
     }

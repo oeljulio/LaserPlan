@@ -1,6 +1,15 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -63,12 +72,26 @@ internal fun BimCompactCard(
         if (texts != initial) apply(texts)
     }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        // Todas las acciones en la cabecera: la ficha queda en dos filas.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                title, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(start = 8.dp)
             )
-            TextButton(onClick = onClose) { Text("Cerrar") }
+            TextButton(
+                onClick = onMore, modifier = Modifier.testTag("card-more"),
+                contentPadding = PaddingValues(horizontal = 8.dp)
+            ) { Text("Más") }
+            if (onTurn != null) IconButton(
+                onClick = onTurn, modifier = Modifier.semantics { contentDescription = "Girar 90°" }
+            ) { Text("⟳", style = MaterialTheme.typography.titleLarge) }
+            if (onHide != null) BimHideButton(onHide)
+            if (onDelete != null) IconButton(
+                onClick = onDelete, modifier = Modifier.semantics { contentDescription = "Borrar" }
+            ) { TrashIcon(MaterialTheme.colorScheme.error) }
+            IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Cerrar" }) {
+                Text("✕", style = MaterialTheme.typography.titleMedium)
+            }
         }
         if (fields.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -92,18 +115,29 @@ internal fun BimCompactCard(
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onMore, modifier = Modifier.testTag("card-more")) { Text("Más") }
-            if (onTurn != null) TextButton(onClick = onTurn) { Text("Girar 90°") }
-            // Con cambios sin aplicar, su sitio lo ocupa «Aplicar».
-            if (onHide != null && texts == initial) BimHideButton(onHide)
-            if (onDelete != null) TextButton(onClick = onDelete) {
-                Text("Borrar", color = MaterialTheme.colorScheme.error)
-            }
-            if (texts != initial) {
-                Button(onClick = { commit() }, modifier = Modifier.testTag("card-apply")) { Text("Aplicar") }
-            }
+        // Solo aparece si hay algo escrito sin aplicar.
+        if (texts != initial) {
+            Button(
+                onClick = { commit() }, modifier = Modifier.align(Alignment.End).testTag("card-apply")
+            ) { Text("Aplicar") }
         }
+    }
+}
+
+/** Papelera dibujada aquí para no añadir la librería de iconos ampliada. */
+@Composable
+private fun TrashIcon(color: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val line = 2.dp.toPx()
+        fun stroke(x1: Float, y1: Float, x2: Float, y2: Float) =
+            drawLine(color, Offset(size.width * x1, size.height * y1), Offset(size.width * x2, size.height * y2), line)
+        stroke(0.1f, 0.22f, 0.9f, 0.22f)
+        stroke(0.36f, 0.08f, 0.64f, 0.08f)
+        stroke(0.22f, 0.22f, 0.28f, 0.94f)
+        stroke(0.78f, 0.22f, 0.72f, 0.94f)
+        stroke(0.28f, 0.94f, 0.72f, 0.94f)
+        stroke(0.42f, 0.4f, 0.43f, 0.76f)
+        stroke(0.58f, 0.4f, 0.57f, 0.76f)
     }
 }
 

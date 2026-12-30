@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,8 +47,8 @@ private fun lastSaved(project: BimProject): Long? = try {
 }
 
 /**
- * Pantalla de inicio: continuar, proyecto nuevo, abrir un reciente, importar una copia,
- * recuperar de la papelera y el acceso al editor de objetos (aún en diseño).
+ * Pantalla de inicio: continuar, proyecto nuevo o importado, recientes, papelera plegada
+ * (restaurar no abre el proyecto) y el aviso del editor de objetos (aún en diseño).
  *
  * @param onEnter pasa al editor con el proyecto abierto.
  */
@@ -62,15 +63,21 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
         ) onEnter()
     }
     val current = projects.current.id
+    var trashOpen by rememberSaveable { mutableStateOf(false) }
     // Recientes primero, como en la pantalla de inicio de otros programas BIM.
-    val others = remember(current, projects.notice) {
+    val others = remember(current, projects.notice, projects.listRevision) {
         projects.list().filter { it.id != current }
             .map { it to lastSaved(it) }
             .sortedByDescending { it.second ?: 0L }
     }
-    val trashed = remember(current, projects.notice) { projects.deleted() }
+    val trashed = remember(current, projects.notice, projects.listRevision) {
+        projects.deleted().map { it to lastSaved(it) }.sortedByDescending { it.second ?: 0L }
+    }
     val dates = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    val touch = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+    // La fecha distingue los proyectos con el mismo nombre.
+    fun savedText(saved: Long?) = saved?.let { "Guardado " + dates.format(Date(it)) } ?: "Sin dibujo todavía"
+    val currentSaved = remember(current, projects.notice) { lastSaved(projects.current) }
+    val touch = Modifier.heightIn(min = 48.dp)
 
     Column(
         modifier = Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -78,12 +85,22 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
     ) {
         Text("LaserPlan", style = MaterialTheme.typography.headlineMedium)
 
-        Button(onClick = onEnter, modifier = touch.testTag("home-continue")) {
-            Text("Continuar: " + projects.current.name)
+        Card(
+            onClick = onEnter, modifier = Modifier.fillMaxWidth().testTag("home-continue"),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text("Continuar: " + projects.current.name, style = MaterialTheme.typography.titleMedium)
+                Text(savedText(currentSaved), style = MaterialTheme.typography.bodySmall)
+            }
         }
 
-        Text("Proyectos", style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = { creating = !creating }, modifier = touch) { Text("Nuevo proyecto") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { creating = !creating }, modifier = touch.weight(1f)) { Text("Nuevo proyecto") }
+            OutlinedButton(onClick = { import.launch(arrayOf("*/*")) }, modifier = touch.weight(1f)) {
+                Text("Importar copia")
+            }
+        }
         if (creating) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -101,18 +118,11 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
                 }) { Text("Crear") }
             }
         }
-        OutlinedButton(onClick = { import.launch(arrayOf("*/*")) }, modifier = touch) {
-            Text("Cargar desde archivo (.laserplan)")
-        }
-
-        Text("Objetos", style = MaterialTheme.typography.titleMedium)
-        OutlinedButton(onClick = {}, enabled = false, modifier = touch) { Text("Nuevo objeto paramétrico") }
-        Text("En diseño: todavía no está disponible.", style = MaterialTheme.typography.bodySmall)
 
         projects.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
         if (others.isNotEmpty()) {
-            Text("Abrir otro proyecto", style = MaterialTheme.typography.titleMedium)
+            Text("Recientes", style = MaterialTheme.typography.titleMedium)
             others.forEach { (project, saved) ->
                 Card(
                     onClick = {
@@ -121,27 +131,29 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(12.dp)) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         Text(project.name, style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            saved?.let { "Guardado " + dates.format(Date(it)) } ?: "Sin dibujo todavía",
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                        Text(savedText(saved), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
         if (trashed.isNotEmpty()) {
-            Text("Papelera (toca para recuperar)", style = MaterialTheme.typography.titleMedium)
-            trashed.forEach { project ->
-                TextButton(
-                    onClick = {
-                        projects.restore(project.id)
-                        onEnter()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(project.name) }
+            TextButton(onClick = { trashOpen = !trashOpen }, modifier = touch.testTag("home-trash")) {
+                Text((if (trashOpen) "▾ " else "▸ ") + "Papelera (" + trashed.size + ")")
+            }
+            if (trashOpen) trashed.forEach { (project, saved) ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(project.name, style = MaterialTheme.typography.titleSmall)
+                        Text(savedText(saved), style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { projects.restore(project.id) }, modifier = touch) { Text("Restaurar") }
+                }
             }
         }
+
+        Text("Nuevo objeto paramétrico", style = MaterialTheme.typography.titleSmall)
+        Text("En diseño: todavía no está disponible.", style = MaterialTheme.typography.bodySmall)
     }
 }

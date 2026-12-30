@@ -2,7 +2,14 @@ package com.personal.laserplan.bim.ui
 
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,10 +37,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import com.personal.laserplan.bim.project.BimProjectStore
 
-/** Vuelta al inicio, nombre del proyecto abierto y sus opciones: renombrar, exportar y borrar. */
+/**
+ * Vuelta al inicio y bloque del proyecto: nombre en una línea y, debajo, la planta.
+ * Tocar el bloque abre las plantas ([levels]) y las opciones del proyecto.
+ */
 @Composable
-fun BimProjectBar(projects: BimProjectsViewModel, onHome: () -> Unit) {
+fun BimProjectBar(
+    projects: BimProjectsViewModel,
+    onHome: () -> Unit,
+    levelName: String? = null,
+    levels: @Composable (close: () -> Unit) -> Unit = {}
+) {
     var shown by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var deleting by remember(projects.current.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val export = rememberLauncherForActivityResult(
@@ -43,19 +59,33 @@ fun BimProjectBar(projects: BimProjectsViewModel, onHome: () -> Unit) {
         shown = true
     }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
+        IconButton(
             onClick = onHome,
-            modifier = Modifier.testTag("go-home").semantics { contentDescription = "Inicio" },
-            contentPadding = PaddingValues(horizontal = 6.dp)
+            modifier = Modifier.testTag("go-home").semantics { contentDescription = "Inicio" }
         ) { Text("⌂", style = MaterialTheme.typography.titleLarge) }
-        // El nombre abre las opciones del proyecto abierto.
-        TextButton(onClick = { shown = true }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(
-                projects.current.name + " ▾",
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+        Box(Modifier.weight(1f)) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("level-current")
+                    .clickable { menu = true }.padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    projects.current.name, style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    (levelName ?: "Proyecto") + " ▾", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                levels { menu = false }
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Opciones del proyecto") },
+                    onClick = { menu = false; shown = true }
+                )
+            }
         }
     }
     if (!shown) return

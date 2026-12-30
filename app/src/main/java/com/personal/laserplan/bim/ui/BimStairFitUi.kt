@@ -8,21 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -31,38 +22,30 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimStoreys
 
-/** Planta en la que se trabaja, con flechas para subir y bajar y la lista de todas. */
+/** Plantas para el menú de la barra superior: la lista de todas y subir o bajar una. */
 @Composable
-internal fun BimLevelSwitcher(state: BimEditorUiState, viewModel: BimEditorViewModel, modifier: Modifier) {
+internal fun BimLevelMenu(state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit) {
     val levels = state.document.levels().sortedBy { it.elevationMm }
     val index = levels.indexOfFirst { it.id == state.activeLevelId }
-    val active = levels.getOrNull(index) ?: return
-    var open by remember { mutableStateOf(false) }
-    Surface(tonalElevation = 3.dp, shape = MaterialTheme.shapes.large, modifier = modifier.padding(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(
-                onClick = { viewModel.goToLevel(levels[index - 1].id) }, enabled = index > 0,
-                modifier = Modifier.testTag("level-down")
-            ) { Text("▼") }
-            androidx.compose.foundation.layout.Box {
-                TextButton(onClick = { open = true }, modifier = Modifier.testTag("level-current")) {
-                    Text(active.name, maxLines = 1)
-                }
-                DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    levels.asReversed().forEach { level ->
-                        DropdownMenuItem(
-                            text = { Text(level.name + " · cota " + level.elevationMm.toInt()) },
-                            onClick = { open = false; viewModel.goToLevel(level.id) }
-                        )
-                    }
-                }
-            }
-            TextButton(
-                onClick = { viewModel.goToLevel(levels[index + 1].id) }, enabled = index < levels.lastIndex,
-                modifier = Modifier.testTag("level-up")
-            ) { Text("▲") }
-        }
+    levels.asReversed().forEach { level ->
+        DropdownMenuItem(
+            text = {
+                Text(
+                    (if (level.id == state.activeLevelId) "● " else "○ ") +
+                        level.name + " · cota " + level.elevationMm.toInt()
+                )
+            },
+            onClick = { close(); viewModel.goToLevel(level.id) }
+        )
     }
+    if (index < levels.lastIndex && index >= 0) DropdownMenuItem(
+        text = { Text("▲ Subir una planta") }, modifier = Modifier.testTag("level-up"),
+        onClick = { close(); viewModel.goToLevel(levels[index + 1].id) }
+    )
+    if (index > 0) DropdownMenuItem(
+        text = { Text("▼ Bajar una planta") }, modifier = Modifier.testTag("level-down"),
+        onClick = { close(); viewModel.goToLevel(levels[index - 1].id) }
+    )
 }
 
 /** Cambios de un toque sobre la escalera recién encajada. */

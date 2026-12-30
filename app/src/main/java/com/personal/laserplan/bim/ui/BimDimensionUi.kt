@@ -74,7 +74,13 @@ internal fun DrawScope.drawDimensionLine(
     val text = (if (layout.broken) "? " else "") + (if (line.locked) "🔒 " else "") + Math.round(layout.valueMm)
     val measured = measurer.measure(text, style)
     val middle = (a + b) / 2f
-    drawText(measured, color, Offset(middle.x - measured.size.width / 2f, middle.y - measured.size.height - 2f))
+    val corner = Offset(middle.x - measured.size.width / 2f, middle.y - measured.size.height - 3f)
+    // Fondo claro: el número se lee encima de muros y tramas.
+    drawRect(
+        Color.White.copy(alpha = 0.85f), corner - Offset(3f, 0f),
+        androidx.compose.ui.geometry.Size(measured.size.width + 6f, measured.size.height.toFloat())
+    )
+    drawText(measured, color, corner)
 }
 
 /** Cotas permanentes de la planta. Las que han perdido su elemento van en rojo. */
@@ -87,7 +93,7 @@ internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
     val width = size.width.toDouble()
     val height = size.height.toDouble()
     val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelMedium
+    val style = MaterialTheme.typography.labelLarge
     val ink = Color(0xFF344054)
     val selected = MaterialTheme.colorScheme.primary
     val error = MaterialTheme.colorScheme.error
