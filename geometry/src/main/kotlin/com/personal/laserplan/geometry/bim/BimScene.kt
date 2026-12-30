@@ -678,8 +678,17 @@ object BimSceneBuilder {
             ringBeams += Band(outline, beamBottom, top)
         }
 
+        // Una viga que apoya en la cabeza del hueco (a 5 cm o menos) hace de dintel.
+        fun underBeam(hole: Hole) = listOf(hole.from + 1.0, (hole.from + hole.to) / 2.0, hole.to - 1.0).all { s ->
+            val point = at(s, 0.0)
+            (beams + levelled).any {
+                it.base >= hole.top - 1.0 && it.base <= hole.top + 50.0 &&
+                    BimRoomGeometry.shellAt(listOf(it.footprint), point) != null
+            }
+        }
+
         // Dintel de cada hueco en muro de bloque; si casi toca el cerramiento, se funde con él.
-        val lintels = if (wall.id !in masonry) emptyList() else holes.mapNotNull { hole ->
+        val lintels = if (wall.id !in masonry) emptyList() else holes.filterNot(::underBeam).mapNotNull { hole ->
             var head = hole.top + LINTEL_MM
             if (head >= beamBottom - 50.0) head = beamBottom
             if (head <= hole.top + 1.0) null

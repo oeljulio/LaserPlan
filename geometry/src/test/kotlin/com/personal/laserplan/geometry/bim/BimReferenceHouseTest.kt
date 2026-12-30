@@ -460,11 +460,6 @@ class BimReferenceHouseTest {
         assertEquals(document.walls().size, BimNativeCodec.decode(encoded).walls().size)
         assertTrue(scene.meshes.isNotEmpty())
         // La viga alta hace de dintel de la V-4: no queda dintel dentro de ella.
-        scene.meshes.filter { it.elementId == "cub-luz" && it.kind == BimMeshKind.LINTEL }
-            .flatMap { it.triangles.chunked(3) }
-            .map { t -> "x ${t.minOf { it.xMm }}..${t.maxOf { it.xMm }} y ${t.minOf { it.yMm }}..${t.maxOf { it.yMm }} " +
-                "z ${t.minOf { it.zMm }}..${t.maxOf { it.zMm }}" }
-            .distinct().forEach { println("CIFRA resto-dintel $it") }
         assertTrue(scene.meshes.none { it.elementId == "cub-luz" && it.kind == BimMeshKind.LINTEL })
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }

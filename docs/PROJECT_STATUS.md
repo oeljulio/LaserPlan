@@ -33,8 +33,8 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   faldón: solo lo atraviesa si asoma por encima (no hay opción por pilar para elegirlo). Pendiente: la planta «Cubierta» no muestra un faldón
   asignado a la planta inferior.
 - Dos recrecidos en línea no dibujan junta entre sí. Sin ventana de lamas (se modela como fija).
-  El dintel automático se recorta también con las vigas de cotas propias que están a nivel
-  (antes quedaba una tira dentro de la viga alta de la V-4). Las inclinadas siguen sin recortar.
+  Si una viga apoya en la cabeza de un hueco (5 cm o menos) no se crea dintel, y los dinteles se
+  recortan también con las vigas de cotas propias a nivel. Las inclinadas siguen sin contar.
 
 ## Cotas
 
