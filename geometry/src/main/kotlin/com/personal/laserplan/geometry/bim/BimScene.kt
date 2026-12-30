@@ -431,12 +431,8 @@ object BimSceneBuilder {
                             ?: continue
                         // Una escalera que llega a la azotea abre su hueco en la cubierta plana.
                         // Donde hay planta encima no hay cubierta: queda solo la terraza.
-                        // En las inclinadas el pilar que sigue hacia arriba las atraviesa enteras.
                         val flat = element.form == BimRoofForm.FLAT
-                        val through = if (flat) emptyList() else allColumns
-                            .filter { it.base < base - 1.0 && it.top >= base + vertical - 1.0 }
-                            .map { it.footprint }
-                        val cuts = covered + through + element.holes.map { it.ring } + if (element.form != BimRoofForm.FLAT) emptyList()
+                        val cuts = covered + element.holes.map { it.ring } + if (element.form != BimRoofForm.FLAT) emptyList()
                             else BimBuildingGeometry.roofCuts(document, base, base + vertical)
                         for (face in faces) {
                             if (flat) {
@@ -446,7 +442,14 @@ object BimSceneBuilder {
                                     base + range.second, allColumns, beams, resistant, triangles, edges
                                 )
                             } else {
-                                for (rings in BimRoomGeometry.minus(face.ring, cuts)) {
+                                // Como en obra: un pilar que acaba bajo la teja muere dentro del
+                                // faldón; solo lo atraviesa el que asoma por encima donde está.
+                                val through = allColumns.filter { column ->
+                                    column.base < base - 1.0 && column.footprint.any {
+                                        column.top >= base + face.heightAt(it) + vertical - 1.0
+                                    }
+                                }.map { it.footprint }
+                                for (rings in BimRoomGeometry.minus(face.ring, cuts + through)) {
                                     solid(
                                         rings, { base + face.heightAt(it) },
                                         { base + face.heightAt(it) + vertical }, triangles, edges

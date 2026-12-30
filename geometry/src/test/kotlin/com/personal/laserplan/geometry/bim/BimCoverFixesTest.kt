@@ -87,6 +87,38 @@ class BimCoverFixesTest {
         assertEquals(emptyList<List<BimPoint3>>(), seams)
     }
 
+    /** Si el faldón tiene aristas en el contorno de un pilar de [height] mm, es que tiene hueco. */
+    private fun roofIsPierced(height: Double): Boolean {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        document = run(document, BimCommand.PutMaterial(
+            BimSlabCatalog.material(BimMaterialId("hormigon-armado"))!!
+        ))
+        document = run(document, BimCommand.PutElement(BimColumn(
+            BimBuildingId("p"), "P", level.id, BimPoint2(500.0, 3000.0), false, 250.0, 250.0, 0.0, height,
+            BimMaterialId("hormigon-armado"), fixedHeight = true
+        )))
+        // Alero a 2500 y 25 % de subida: sobre el pilar la teja queda hacia 3560.
+        document = run(document, BimCommand.PutElement(BimRoof(
+            BimBuildingId("c"), "C", level.id, BimPoint2(0.0, 2000.0), BimRoofForm.SHED, 25.0, 90.0, 0.0,
+            2500.0, 300.0, outline = listOf(
+                BimPoint2(-100.0, 0.0), BimPoint2(1000.0, 0.0), BimPoint2(1000.0, 4000.0), BimPoint2(-100.0, 4000.0)
+            )
+        )))
+        return BimSceneBuilder.build(document).meshes.filter { it.elementId == "c" }
+            .flatMap { it.triangles }.any { kotlin.math.abs(it.xMm - 375.0) < 0.5 }
+    }
+
+    @Test
+    fun aColumnEndingBelowTheTilesDoesNotPierceThePitchedRoof() {
+        assertEquals(false, roofIsPierced(2900.0))
+    }
+
+    @Test
+    fun aColumnRisingAboveThePitchedRoofPiercesIt() {
+        assertEquals(true, roofIsPierced(4500.0))
+    }
+
     @Test
     fun aWallWithItsOwnHeightOrWellOverTheRoofIsLeftAlone() {
         assertEquals(2530.0, highestPoint(fixed = true, height = 2530.0), 1.0)
