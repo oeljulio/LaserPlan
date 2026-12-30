@@ -160,6 +160,26 @@ class BimSiteTest {
     }
 
     @Test
+    fun aRealCadastreParcelIsImportedSavedAndReopened() {
+        // Parcela real del Catastro; su superficie oficial (913 m²) es la comprobación independiente.
+        val text = javaClass.getResource("/catastro/7589316CS7478N.gml")!!.readText(Charsets.UTF_8)
+        val parcel = BimSiteImport.cadastreGml(text)
+        assertEquals("7589316CS7478N", parcel.reference)
+        assertEquals(32628, parcel.epsg)
+        // 44 coordenadas en el archivo; la última repite la primera.
+        assertEquals(43, parcel.ring.size)
+        val result = BimSiteImport.withCadastre(house(), parcel)
+        assertEquals(913.0, result.site.parcelAreaM2(), 1.0)
+        val located = house().run(BimCommand.PutSite(result.site))
+        val reopened = BimNativeCodec.decode(BimNativeCodec.encode(located))
+        assertEquals(result.site, reopened.site)
+        // Los vértices vuelven a sus coordenadas UTM.
+        val geo = reopened.site.georeference!!
+        assertEquals(377366.51, geo.eastingM + reopened.site.parcel.first().xMm / 1000.0, 0.001)
+        assertEquals(3149067.89, geo.northingM + reopened.site.parcel.first().yMm / 1000.0, 0.001)
+    }
+
+    @Test
     fun pointsAreReadWithDotsOrCommas() {
         val semicolon = BimSiteImport.pointList("x;y;z\n0;0;1,5\n10;0;2\n0;10;3", true)
         val comma = BimSiteImport.pointList("0,0,1.5\n10, 0, 2\n0,10,3", true)
