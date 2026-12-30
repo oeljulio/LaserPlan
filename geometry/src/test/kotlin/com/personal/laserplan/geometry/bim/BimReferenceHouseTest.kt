@@ -461,7 +461,9 @@ class BimReferenceHouseTest {
         assertTrue(scene.meshes.isNotEmpty())
         // PC-06: el tabique del trastero muere bajo la losa de la escalera, a unos 82 cm.
         val closing = scene.meshes.filter { it.elementId == "pb-trastero-frente" }.flatMap { it.triangles }
-            .filter { it.xMm in 6950.0..7700.0 }.maxOf { it.zMm }
+            .chunked(3).filter { t -> t.sumOf { it.xMm } / 3.0 in 6950.0..7700.0 }
+            .flatten().maxOf { it.zMm }
+        println("CIFRA tabique bajo escalera $closing")
         assertTrue("tabique bajo escalera: $closing", closing in 800.0..900.0)
         // PE-13: el último peldaño llega al borde del hueco, a 5,00 m.
         val stair = document.elements().filterIsInstance<BimStair>().single()
