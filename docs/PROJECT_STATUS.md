@@ -14,6 +14,21 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
+`bim/vivienda-prueba` (`6476d38`), **sin unir a `main`**: CI #604 `52833777158` correcta, APK
+Debug con la firma habitual. Pendiente de prueba en el móvil.
+
+## Caso de referencia (rama `bim/vivienda-prueba`)
+
+- Zapatas rectangulares, descentradas y combinadas, cota de cimentación, riostras a mano con
+  desvío lateral y vigas inclinadas (formato 28).
+- `BimReferenceHouseTest` modela la vivienda publicada en RIULL (915/36969). Zapatas 6,520 m³
+  (proyecto 6,52); riostras 5,09 (5,03); pilares desde zapata 4,25 (3,94).
+- Límites vistos al modelar: sin hormigón de limpieza, zapata corrida del muro perimetral,
+  forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón. Un forjado
+  sin tipo deja las vigas planas colgando por debajo. Una fachada que sobresale del apoyo de una
+  cubierta inclinada, aunque sea poco, no sube hasta ella. Las vigas inclinadas no recortan a
+  otros elementos.
+
 ## Cotas
 
 - Se enganchan a puntos (muros, huecos, pilares, escaleras, contornos, cruces de ejes) y a
