@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimAnchorKind
+import com.personal.laserplan.geometry.bim.BimDimensionAnchor
+import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimBuildingCommands
 import com.personal.laserplan.geometry.bim.BimBuildingElement
 import com.personal.laserplan.geometry.bim.BimColumn
@@ -24,7 +27,7 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     if (point == null || state.storageError != null || state.migrationRequired) {
         state = state.copy(
             previewPoint = null, snapCandidate = null, previewGhost = null, previewRing = null,
-            previewNote = null, openingPreview = null
+            previewNote = null, openingPreview = null, previewCota = null, previewReference = null
         )
         return
     }
@@ -32,6 +35,8 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     var ghost: BimBuildingElement? = null
     var ring: List<BimPoint2>? = null
     var note: String? = null
+    var cota: BimDimensionLine? = null
+    var reference: BimDimensionAnchor? = null
     try {
         when (tool) {
             BimEditorTool.OPENING -> {
@@ -103,10 +108,29 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                     state.document, state.activeLevelId, state.cotaReference, point,
                     maxOf(toleranceMm, 1.0), inRoom()
                 )
-                if (anchor != null) {
-                    at = anchor.point
-                    note = "Punto de cota"
-                } else note = if (state.cotaReference != null) "Acércate a una esquina o jamba" else "Punto libre"
+                val end = anchor ?: if (state.cotaReference == null) {
+                    BimDimensionAnchor(BimAnchorKind.FREE, null, 0, point)
+                } else null
+                if (anchor != null) at = anchor.point
+                if (anchor?.kind?.isLine == true) reference = anchor
+                val start = state.cotaStart
+                var skew = false
+                if (start != null && end != null && (start.kind.isLine || end.kind.isLine)) {
+                    val line = newDimension(start, end, state.cotaThrough)
+                    val layout = BimDimensions.layout(state.document, line)
+                    skew = layout.broken
+                    if (!skew) {
+                        cota = line
+                        at = if (end.kind.isLine) layout.to else end.point
+                    }
+                }
+                note = when {
+                    skew -> "Las líneas no son paralelas"
+                    cota != null -> "A escuadra"
+                    anchor == null -> if (state.cotaReference != null) "Acércate a una esquina o línea" else "Punto libre"
+                    anchor.kind.isLine -> "Línea"
+                    else -> "Punto de cota"
+                }
             }
             else -> Unit
         }
@@ -116,7 +140,10 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
         ring = null
         note = "Aquí no se puede"
     }
-    state = state.copy(previewPoint = at, previewGhost = ghost, previewRing = ring, previewNote = note)
+    state = state.copy(
+        previewPoint = at, previewGhost = ghost, previewRing = ring, previewNote = note,
+        previewCota = cota, previewReference = reference
+    )
 }
 
 private fun BimEditorViewModel.faces(): List<BimRoomFace> {

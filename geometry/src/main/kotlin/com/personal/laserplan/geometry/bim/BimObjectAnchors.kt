@@ -6,7 +6,7 @@ import kotlin.math.sin
 
 /**
  * Puntos de cota sujetos a pilares, escaleras, huecos, contornos de forjado y
- * cubierta y ejes de replanteo.
+ * cubierta y cruces de ejes de replanteo.
  *
  * El índice de un [BimAnchorKind.OBJECT] es: 0 el centro, 1 a 4 las esquinas y 5 a 8
  * los puntos medios del rectángulo que lo envuelve, en sus ejes. Un vértice de un
@@ -26,7 +26,6 @@ object BimObjectAnchors {
             }
             BimAnchorKind.SLAB -> document.slabs().firstOrNull { it.id.value == target }
                 ?.let { vertex(it.outline, anchor.index) }
-            BimAnchorKind.AXIS -> axis(document, target)?.let { project(it, anchor.point) }
             BimAnchorKind.AXIS_CROSS -> target.split('|').takeIf { it.size == 2 }?.let { (a, b) ->
                 val first = axis(document, a)
                 val second = axis(document, b)
@@ -87,13 +86,6 @@ object BimObjectAnchors {
         }
         return result
     }
-
-    /** Punto del eje de replanteo más cercano a [point], a no más de [reach]. */
-    fun onAxis(document: BimDocument, point: BimPoint2, reach: Double): BimDimensionAnchor? =
-        BimGridCommands.lines(document)
-            .filter { BimViewPick.distance(point, it.start, it.end) <= reach }
-            .minByOrNull { BimViewPick.distance(point, it.start, it.end) }
-            ?.let { BimDimensionAnchor(BimAnchorKind.AXIS, it.id.value, 0, project(it, point)) }
 
     /**
      * Cambia la medida entre dos puntos de un mismo pilar o hueco: su ancho o su
@@ -176,13 +168,6 @@ object BimObjectAnchors {
 
     private fun axis(document: BimDocument, id: String): BimGridLine? =
         BimGridCommands.lines(document).firstOrNull { it.id.value == id }
-
-    private fun project(line: BimGridLine, point: BimPoint2): BimPoint2 {
-        val dx = line.end.xMm - line.start.xMm
-        val dy = line.end.yMm - line.start.yMm
-        val t = ((point.xMm - line.start.xMm) * dx + (point.yMm - line.start.yMm) * dy) / (dx * dx + dy * dy)
-        return BimPoint2(line.start.xMm + dx * t, line.start.yMm + dy * t)
-    }
 
     /** Cruce de dos ejes; nulo si son paralelos. */
     private fun cross(a: BimGridLine, b: BimGridLine): BimPoint2? {

@@ -10,11 +10,16 @@ enum class BimAnchorKind {
     OBJECT,
     /** Vértice del contorno de un forjado. */
     SLAB,
-    /** Punto de un eje de replanteo y cruce de dos. */
-    AXIS, AXIS_CROSS;
+    /** Eje de replanteo (una línea) y cruce de dos (un punto). */
+    AXIS, AXIS_CROSS,
+    /** Cara o eje de un muro, borde de un elemento y borde de un forjado. */
+    WALL_LINE, EDGE, SLAB_EDGE;
 
     /** Los que necesitan [BimObjectAnchors] y el formato 25. */
-    val isObject: Boolean get() = this == OBJECT || this == SLAB || this == AXIS || this == AXIS_CROSS
+    val isObject: Boolean get() = this == OBJECT || this == SLAB || this == AXIS_CROSS || isLine
+
+    /** Referencias a una línea entera; ver [BimLineAnchors]. */
+    val isLine: Boolean get() = this == AXIS || this == WALL_LINE || this == EDGE || this == SLAB_EDGE
 }
 
 /**
@@ -93,14 +98,17 @@ object BimDimensions {
                 val out = anchor.side * wall.thicknessMm / 2.0
                 BimPoint2(a.xMm + ux * along - uy * out, a.yMm + uy * along + ux * out)
             }
-            BimAnchorKind.OBJECT, BimAnchorKind.SLAB, BimAnchorKind.AXIS, BimAnchorKind.AXIS_CROSS ->
+            BimAnchorKind.OBJECT, BimAnchorKind.SLAB, BimAnchorKind.AXIS_CROSS ->
                 BimObjectAnchors.resolve(document, anchor)
+            BimAnchorKind.AXIS, BimAnchorKind.WALL_LINE, BimAnchorKind.EDGE, BimAnchorKind.SLAB_EDGE ->
+                BimLineAnchors.lineOf(document, anchor)?.let { BimLineAnchors.foot(anchor.point, it) }
         }
     }
 
     /** Dirección unitaria en la que mide [line] entre [from] y [to]. */
     fun direction(line: BimDimensionLine, from: BimPoint2, to: BimPoint2): Pair<Double, Double> =
-        when (line.orientation) {
+        // A una línea se mide siempre a escuadra.
+        when (if (line.from.kind.isLine || line.to.kind.isLine) BimDimensionOrientation.ALIGNED else line.orientation) {
             BimDimensionOrientation.HORIZONTAL -> 1.0 to 0.0
             BimDimensionOrientation.VERTICAL -> 0.0 to 1.0
             BimDimensionOrientation.ALIGNED -> {
@@ -113,14 +121,21 @@ object BimDimensions {
     fun layout(document: BimDocument, line: BimDimensionLine): BimDimensionLayout {
         val a = resolve(document, line.from)
         val b = resolve(document, line.to)
-        val from = a ?: line.from.point
-        val to = b ?: line.to.point
+        var from = a ?: line.from.point
+        var to = b ?: line.to.point
+        var skew = false
+        val first0 = BimLineAnchors.lineOf(document, line.from)
+        val second = BimLineAnchors.lineOf(document, line.to)
+        if (second != null && a != null) {
+            to = BimLineAnchors.foot(from, second)
+            skew = first0 != null && !BimLineAnchors.parallel(first0, second)
+        } else if (first0 != null && b != null) from = BimLineAnchors.foot(to, first0)
         val (ux, uy) = direction(line, from, to)
         val along = (to.xMm - from.xMm) * ux + (to.yMm - from.yMm) * uy
         val first = BimPoint2(from.xMm - uy * line.offsetMm, from.yMm + ux * line.offsetMm)
         return BimDimensionLayout(
             from, to, first, BimPoint2(first.xMm + ux * along, first.yMm + uy * along), abs(along),
-            a == null || b == null
+            a == null || b == null || skew
         )
     }
 
@@ -184,7 +199,7 @@ object BimDimensions {
 
     /**
      * Punto al que se engancha una cota cerca de [point]: el más cercano de
-     * [candidates] y, de punto a punto o por eje, un eje de replanteo.
+     * [candidates] y, si no hay ninguno, la línea más cercana.
      */
     fun snap(
         document: BimDocument,
@@ -196,9 +211,7 @@ object BimDimensions {
     ): BimDimensionAnchor? = candidates(document, levelId, reference, inRoom)
         .filter { it.point.distanceTo(point) <= reach }
         .minByOrNull { it.point.distanceTo(point) }
-        ?: if (reference == null || reference == BimDimensionReference.AXIS) {
-            BimObjectAnchors.onAxis(document, point, reach)
-        } else null
+        ?: BimLineAnchors.nearest(document, levelId, reference, point, reach, inRoom)
 
     /** Lados de un muro que valen para [reference]: en un tabique, ambos son interiores. */
     fun facingSides(
@@ -304,8 +317,10 @@ object BimDimensions {
             BimAnchorKind.FREE, BimAnchorKind.AXIS, BimAnchorKind.AXIS_CROSS -> 0
             BimAnchorKind.NODE, BimAnchorKind.WALL_START, BimAnchorKind.WALL_END ->
                 if (wallsAcross(document, anchor, ux, uy).isEmpty()) 0 else 2
-            BimAnchorKind.JAMB_START, BimAnchorKind.JAMB_CENTER, BimAnchorKind.JAMB_END, BimAnchorKind.SLAB -> 3
-            BimAnchorKind.OBJECT ->
+            BimAnchorKind.JAMB_START, BimAnchorKind.JAMB_CENTER, BimAnchorKind.JAMB_END, BimAnchorKind.SLAB,
+            BimAnchorKind.SLAB_EDGE -> 3
+            BimAnchorKind.WALL_LINE -> 2
+            BimAnchorKind.OBJECT, BimAnchorKind.EDGE ->
                 if (document.element(BimBuildingId(anchor.target!!)) is BimColumn) 1 else 3
         }
 
@@ -333,7 +348,9 @@ object BimDimensions {
         if (now.broken) return false
         if (sameWall(line)) return true
         val (ux, uy) = direction(line, now.from, now.to)
-        return line.from.target != line.to.target &&
+        val twoEdges = line.from.kind == line.to.kind && (line.from.kind == BimAnchorKind.SLAB_EDGE ||
+            (line.from.kind == BimAnchorKind.EDGE && document.element(BimBuildingId(line.from.target!!)) is BimRoof))
+        return (line.from.target != line.to.target || twoEdges) &&
             mobility(document, line.from, ux, uy) > 0 && mobility(document, line.to, ux, uy) > 0
     }
 
@@ -385,10 +402,16 @@ object BimDimensions {
                 )
             )
         }
-        if (sameTarget && line.from.kind == BimAnchorKind.OBJECT && line.to.kind == BimAnchorKind.OBJECT) {
+        if (sameTarget && line.from.kind == BimAnchorKind.WALL_LINE && line.to.kind == BimAnchorKind.WALL_LINE) {
+            throw BimModelException("El grosor de un muro se cambia en su ficha.")
+        }
+        val box = setOf(BimAnchorKind.OBJECT, BimAnchorKind.EDGE)
+        if (sameTarget && line.from.kind in box && line.to.kind == line.from.kind) {
             val element = document.element(BimBuildingId(line.to.target!!))!!
             if (BimObjectAnchors.outline(element).isEmpty()) {
-                return BimObjectAnchors.resize(element, ux, uy, delta, line.from.index == 0 || line.to.index == 0)
+                val fromCentre = line.from.kind == BimAnchorKind.OBJECT &&
+                    (line.from.index == 0 || line.to.index == 0)
+                return BimObjectAnchors.resize(element, ux, uy, delta, fromCentre)
             }
         }
         val movesFrom = movesFrom(document, line, flip)
@@ -430,7 +453,9 @@ object BimDimensions {
                 }
                 throw failure ?: BimModelException("Esta cota no se puede cambiar: no hay un muro que mover.")
             }
-            BimAnchorKind.OBJECT -> {
+            BimAnchorKind.WALL_LINE ->
+                BimWallEditorCommands.move(document, BimWallId(moving.target!!), ux * shift, uy * shift)
+            BimAnchorKind.OBJECT, BimAnchorKind.EDGE -> {
                 val element = document.element(BimBuildingId(moving.target!!))!!
                 val ring = BimObjectAnchors.outline(element)
                 when {
@@ -440,7 +465,7 @@ object BimDimensions {
                     else -> BimCommand.PutElement(BimElementPlacement.moved(element, ux * shift, uy * shift))
                 }
             }
-            BimAnchorKind.SLAB -> {
+            BimAnchorKind.SLAB, BimAnchorKind.SLAB_EDGE -> {
                 val slab = document.slabs().first { it.id.value == moving.target }
                 BimCommand.PutSlab(
                     slab.copy(outline = BimObjectAnchors.movedEdge(slab.outline, moving.index, ux, uy, shift))

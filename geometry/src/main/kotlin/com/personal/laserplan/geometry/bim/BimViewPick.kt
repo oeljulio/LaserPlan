@@ -46,7 +46,8 @@ object BimViewPick {
             BimAnchorKind.WALL_START, BimAnchorKind.WALL_END -> target in hidden
             BimAnchorKind.JAMB_START, BimAnchorKind.JAMB_CENTER, BimAnchorKind.JAMB_END -> target in hidden ||
                 document.openings().any { it.id.value == target && it.hostWallId.value in hidden }
-            BimAnchorKind.OBJECT, BimAnchorKind.SLAB -> target in hidden
+            BimAnchorKind.OBJECT, BimAnchorKind.SLAB, BimAnchorKind.EDGE, BimAnchorKind.SLAB_EDGE -> target in hidden
+            BimAnchorKind.WALL_LINE -> target in hidden
             BimAnchorKind.AXIS, BimAnchorKind.AXIS_CROSS -> false
         }
     }

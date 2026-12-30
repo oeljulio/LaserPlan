@@ -28,6 +28,8 @@ import com.personal.laserplan.bim.presentation.dropWallHandle
 import com.personal.laserplan.bim.presentation.dragWallHandle
 import com.personal.laserplan.bim.presentation.selectedWallAxis
 import com.personal.laserplan.bim.presentation.BimWallHandle
+import com.personal.laserplan.geometry.bim.BimDimensions
+import com.personal.laserplan.geometry.bim.BimLineAnchors
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -166,6 +168,31 @@ internal fun DrawScope.drawToolPreview(state: BimEditorUiState, ink: Color) {
     }
     state.previewRing?.let { ring(it, 0.12f) }
     state.previewGhost?.let { ghost -> BimElementPlacement.rings(ghost).forEach { ring(it, 0.18f) } }
+    if (state.activeTool == BimEditorTool.DIMENSION) {
+        // Las líneas elegidas se resaltan y la cota a escuadra marca el ángulo recto.
+        listOfNotNull(state.cotaStart, state.previewReference).forEach { anchor ->
+            BimLineAnchors.lineOf(state.document, anchor)?.let { (a, b) ->
+                drawLine(ink.copy(alpha = 0.55f), screen(a), screen(b), 4.dp.toPx())
+            }
+        }
+        state.previewCota?.let { line ->
+            val layout = BimDimensions.layout(state.document, line)
+            val a = screen(layout.from)
+            val b = screen(layout.to)
+            drawLine(ink, a, b, 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
+            val length = (b - a).getDistance()
+            val side = 10.dp.toPx()
+            if (length > side) {
+                val atEnd = line.to.kind.isLine
+                val foot = if (atEnd) b else a
+                val back = (if (atEnd) a - b else b - a) / length * side
+                val across = Offset(-back.y, back.x)
+                drawLine(ink, foot + back, foot + back + across, 1.5.dp.toPx())
+                drawLine(ink, foot + across, foot + back + across, 1.5.dp.toPx())
+            }
+            return
+        }
+    }
     val start = state.beamStart ?: state.cotaStart?.point ?: state.separatorStart
     val end = state.previewPoint
     if (start != null && end != null) {
