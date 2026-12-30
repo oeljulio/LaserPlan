@@ -14,7 +14,7 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`6476d38`), **sin unir a `main`**: CI #604 `52833777158` correcta, APK
+`bim/vivienda-prueba` (`3334767`), **sin unir a `main`**: CI #617 `52858187760` correcta, APK
 Debug con la firma habitual. Pendiente de prueba en el móvil.
 
 ## Caso de referencia (rama `bim/vivienda-prueba`)
@@ -24,8 +24,7 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
 - `BimReferenceHouseTest` modela la vivienda publicada en RIULL (915/36969). Zapatas 6,520 m³
   (proyecto 6,52); riostras 5,09 (5,03); pilares desde zapata 4,25 (3,94).
 - Límites vistos al modelar: sin hormigón de limpieza, zapata corrida del muro perimetral,
-  forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón. Las vigas
-  inclinadas no recortan a otros elementos.
+  forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón.
 - Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
   existentes suben ese canto), y un muro de altura automática que asoma sobre el apoyo de un
   faldón, dentro de su espesor, sube hasta él; la junta entre ambos ya no se dibuja y los
@@ -35,6 +34,11 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
 - Dos recrecidos en línea no dibujan junta entre sí. Sin ventana de lamas (se modela como fija).
   Si una viga apoya en la cabeza de un hueco (5 cm o menos) no se crea dintel, y los dinteles se
   recortan también con las vigas de cotas propias a nivel. Las inclinadas siguen sin contar.
+- Meseta de arranque: primer peldaño macizo de fondo editable (formato 29). Los muros cuyo eje
+  pasa bajo una escalera se recortan solos contra su losa.
+- Nudos de vigas con cotas propias: llegan a la cara exterior del pilar, se funden entre sí y el
+  pilar acaba contra su cara inferior (baja o sube hasta 6 cm sin cambiar el modelo). Límites:
+  solo estas vigas; las vigas sin cotas propias y los muros y dinteles siguen como antes.
 
 ## Cotas
 
