@@ -17,8 +17,8 @@ import org.robolectric.annotation.ConscryptMode
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Cuadros de diálogo con campos de texto. Con gráficos `LEGACY` de Robolectric la
- * composición nunca queda en reposo, por eso estas pruebas usan `NATIVE`.
+ * Cuadros de diálogo con campos de texto. En el entorno de pruebas su composición nunca
+ * queda en reposo, así que estas pruebas paran el reloj y lo adelantan a mano.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h800dp-xhdpi")
@@ -33,17 +33,26 @@ class BimDialogsTest {
         composeRule.onNodeWithTag("home-continue").performClick()
     }
 
+    /** El reloj se adelanta a mano: con él suelto, el cuadro nunca queda en reposo. */
+    private fun stopTheClock() {
+        composeRule.mainClock.autoAdvance = false
+    }
+
     @Test
     fun theProjectOptionsOpenFromTheTopBar() {
         composeRule.onNodeWithTag("level-current").performClick()
+        stopTheClock()
         composeRule.onNodeWithText("Opciones del proyecto").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithTag("project-name-field").assertIsDisplayed()
     }
 
     @Test
     fun theCutPlaneDialogOpensFromTheMenu() {
         composeRule.onNodeWithContentDescription("Más opciones").performClick()
+        stopTheClock()
         composeRule.onNodeWithText("Plano de corte").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithTag("cut-height").assertIsDisplayed()
     }
 }
