@@ -1,0 +1,419 @@
+package com.personal.laserplan.geometry.bim
+
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
+import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import java.io.ByteArrayOutputStream
+import java.util.Base64
+import java.util.Locale
+import java.util.zip.GZIPOutputStream
+import kotlin.math.abs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Caso resuelto: vivienda entre medianeras de dos plantas en El Sauzal (proyecto
+ * de ejecución publicado por la Universidad de La Laguna, repositorio RIULL,
+ * 915/36969). Se modela con los mismos comandos que usa la aplicación y se
+ * comparan sus cifras con las de la memoria. Coordenadas en mm: X a lo ancho de
+ * la parcela (la medianera en X=8000), Y desde la calle hacia el fondo.
+ */
+class BimReferenceHouseTest {
+    private var document = BimDocument.empty()
+
+    private fun run(command: BimCommand) {
+        document = BimCommandProcessor.execute(document, command).document
+    }
+
+    private fun p(x: Number, y: Number) = BimPoint2(x.toDouble(), y.toDouble())
+
+    private fun rect(x0: Number, y0: Number, x1: Number, y1: Number) =
+        listOf(p(x0, y0), p(x1, y0), p(x1, y1), p(x0, y1))
+
+    private fun material(id: String): BimMaterialId {
+        val materialId = BimMaterialId(id)
+        if (document.material(materialId) == null) run(BimCommand.PutMaterial(BimSlabCatalog.material(materialId)!!))
+        return materialId
+    }
+
+    private fun wallType(id: String, name: String, function: BimWallFunction, vararg layers: Pair<String, Double>) =
+        BimWallTypeId(id).also { typeId ->
+            val built = layers.map { (material, thickness) ->
+                val role = when (material) {
+                    "lana-mineral" -> BimLayerFunction.INSULATION
+                    "bloque-hormigon" -> BimLayerFunction.STRUCTURE
+                    else -> BimLayerFunction.FINISH
+                }
+                BimWallLayer(material(material), thickness, role)
+            }
+            run(BimCommand.PutWallType(BimWallType(typeId, name, function, layers.sumOf { it.second }, built)))
+        }
+
+    private val nodes = HashMap<Pair<BimLevelId, BimPoint2>, BimNodeId>()
+
+    private fun node(level: BimLevelId, at: BimPoint2) = nodes.getOrPut(level to at) {
+        BimNodeId("n" + (nodes.size + 1)).also { run(BimCommand.PutNode(BimNode(it, level, at))) }
+    }
+
+    private fun wall(
+        id: String, level: BimLevelId, type: BimWallTypeId, a: BimPoint2, b: BimPoint2,
+        height: Double, fixed: Boolean = true
+    ) {
+        run(
+            BimCommand.PutWall(
+                BimWall(
+                    BimWallId(id), node(level, a), node(level, b), level, 0.0,
+                    document.wallType(type)!!.thicknessMm, height, typeId = type, fixedHeight = fixed
+                )
+            )
+        )
+    }
+
+    private fun style(
+        id: String, name: String, type: BimOpeningType, operation: BimOpeningOperation,
+        holeWidth: Double, holeHeight: Double, sill: Double, leaves: Int = 1, frame: Double = 30.0
+    ): BimOpeningStyleId {
+        val door = type == BimOpeningType.DOOR
+        val style = if (door) {
+            BimOpeningStyle(
+                BimOpeningStyleId(id), name, type, operation, 1, holeWidth - 2 * frame, holeHeight - frame, 0.0,
+                frame, null, 0.0, 40.0, 1.0, 1.0
+            )
+        } else {
+            BimOpeningStyle(
+                BimOpeningStyleId(id), name, type, operation, leaves, holeWidth, holeHeight, sill,
+                60.0, 70.0, 50.0, 60.0, 60.0, 24.0
+            )
+        }
+        run(BimCommand.PutOpeningStyle(style))
+        return style.id
+    }
+
+    /** Hueco que empieza a [from] mm del nodo inicial de [wall]. */
+    private fun opening(id: String, wall: String, style: BimOpeningStyleId, from: Double, sill: Double = 0.0) {
+        val kind = document.openingStyle(style)!!
+        run(
+            BimOpeningPlacement.put(
+                document,
+                BimOpening(
+                    BimOpeningId(id), BimWallId(wall), kind.category, from, kind.holeWidthMm,
+                    BimSillHeight.Defined(sill), kind.holeHeightMm, styleId = style
+                )
+            )
+        )
+    }
+
+    private fun column(id: String, name: String, level: BimLevelId, x: Int, y: Int, depth: Int, height: Double,
+                       fixed: Boolean = false) = run(
+        BimCommand.PutElement(
+            BimColumn(
+                BimBuildingId(id), name, level, p(x, y), false, 250.0, depth.toDouble(), 0.0, height,
+                material("hormigon-armado"), fixedHeight = fixed
+            )
+        )
+    )
+
+    private fun beam(id: String, level: BimLevelId, a: BimPoint2, b: BimPoint2, width: Int, depth: Int,
+                     startTop: Double? = null, endTop: Double? = null) = run(
+        BimCommand.PutElement(
+            BimBeam(
+                BimBuildingId(id), id, level, a, b, width.toDouble(), depth.toDouble(),
+                material("hormigon-armado"), startTop, endTop
+            )
+        )
+    )
+
+    private fun build() {
+        val ground = document.levels().single()
+        val pb = ground.id
+        val pa = BimLevelId("planta-alta")
+        val top = BimLevelId("cubierta")
+        run(BimCommand.PutLevel(ground.copy(name = "Planta baja", heightMm = 2980.0)))
+        run(BimCommand.PutLevel(BimLevel(pa, "Planta alta", 2980.0, 2870.0)))
+        run(BimCommand.PutLevel(BimLevel(top, "Cubierta", 5850.0, 1800.0)))
+        material("hormigon-armado")
+
+        val facade = wallType(
+            "fachada", "Fachada picón 25", BimWallFunction.FACADE,
+            "mortero" to 15.0, "bloque-hormigon" to 150.0, "lana-mineral" to 60.0, "placa-yeso" to 25.0
+        )
+        val partition = wallType(
+            "tabique", "Tabique PYL 10", BimWallFunction.PARTITION,
+            "placa-yeso" to 25.0, "lana-mineral" to 50.0, "placa-yeso" to 25.0
+        )
+        val bathPartition = wallType(
+            "tabique-banos", "Tabique PYL 12 entre baños", BimWallFunction.PARTITION,
+            "placa-yeso" to 25.0, "lana-mineral" to 70.0, "placa-yeso" to 25.0
+        )
+
+        // Muros de planta baja, partidos en cada encuentro.
+        val xa = 2625; val xr = 5675; val xt = 6860; val xc = 7855
+        val y0 = 125; val yf = 1375; val yl = 4560; val ye = 6150; val yb = 9875
+        fun low(id: String, type: BimWallTypeId, a: BimPoint2, b: BimPoint2) = wall(id, pb, type, a, b, 2600.0)
+        low("pb-calle", facade, p(xr, y0), p(xc, y0))
+        low("pb-acceso", facade, p(xr, y0), p(xr, yf))
+        low("pb-cocina", facade, p(xa, yf), p(xr, yf))
+        low("pb-oeste1", facade, p(xa, yf), p(xa, yl))
+        low("pb-oeste2", facade, p(xa, yl), p(xa, ye))
+        low("pb-oeste3", facade, p(xa, ye), p(xa, yb))
+        low("pb-fondo", facade, p(xa, yb), p(xc, yb))
+        low("pb-medianera1", facade, p(xc, y0), p(xc, 2350))
+        low("pb-medianera2", facade, p(xc, 2350), p(xc, ye))
+        low("pb-medianera3", facade, p(xc, ye), p(xc, yb))
+        low("pb-lav-cocina1", partition, p(xa, yl), p(4550, yl))
+        low("pb-lav-cocina2", partition, p(4550, yl), p(xr, yl))
+        low("pb-cocina-pasillo", partition, p(xr, yf), p(xr, yl))
+        low("pb-aseo-pasillo", partition, p(xr, yl), p(xr, ye))
+        low("pb-aseo-lav", partition, p(4550, yl), p(4550, ye))
+        low("pb-estar1", partition, p(xa, ye), p(4550, ye))
+        low("pb-estar2", partition, p(4550, ye), p(xr, ye))
+        low("pb-trastero-fondo", partition, p(xt, ye), p(xc, ye))
+        low("pb-trastero-frente", partition, p(xt, 2350), p(xc, 2350))
+        low("pb-trastero", partition, p(xt, 2350), p(xt, ye))
+
+        // Planta alta.
+        val xw = 2125; val xp = 3650; val xq = 3980; val xm = 5000
+        val y1 = 3040; val ym = 4950; val yd = 5940
+        fun high(id: String, type: BimWallTypeId, a: BimPoint2, b: BimPoint2, height: Double = 2500.0,
+                 fixed: Boolean = true) = wall(id, pa, type, a, b, height, fixed)
+        // Bajo la cubierta inclinada las fachadas suben hasta ella; tras ella, hasta el forjado.
+        high("pa-calle1", facade, p(xw, y0), p(xp, y0), fixed = false)
+        high("pa-calle2", facade, p(xp, y0), p(xt, y0), fixed = false)
+        high("pa-calle3", facade, p(xt, y0), p(xc, y0), fixed = false)
+        high("pa-este1", facade, p(xc, y0), p(xc, yd), fixed = false)
+        high("pa-este2", facade, p(xc, yd), p(xc, yb), height = 2570.0)
+        high("pa-oeste1", facade, p(xw, y0), p(xw, y1), fixed = false)
+        high("pa-oeste2", facade, p(xw, y1), p(xw, yd), fixed = false)
+        high("pa-oeste3", facade, p(xw, yd), p(xw, yb), height = 2570.0)
+        high("pa-fondo1", facade, p(xw, yb), p(xm, yb), height = 2570.0)
+        high("pa-fondo2", facade, p(xm, yb), p(xc, yb), height = 2570.0)
+        high("pa-dorms", partition, p(xm, yd), p(xm, yb))
+        high("pa-pasillo1", partition, p(xw, yd), p(xq, yd))
+        high("pa-pasillo2", partition, p(xq, yd), p(xm, yd))
+        high("pa-pasillo3", partition, p(xm, yd), p(xc, yd))
+        high("pa-principal1", partition, p(xp, ym), p(xq, ym))
+        high("pa-principal2", partition, p(xq, ym), p(xt, ym))
+        high("pa-escalera", partition, p(xt, y0), p(xt, ym))
+        high("pa-banos1", partition, p(xp, y0), p(xp, y1))
+        high("pa-banos2", partition, p(xp, y1), p(xp, ym))
+        high("pa-entre-banos", bathPartition, p(xw, y1), p(xp, y1))
+        high("pa-bano2", partition, p(xq, ym), p(xq, yd))
+        // Antepecho sobre la azotea, bajo el extremo alto de la cubierta inclinada.
+        wall("cub-luz", top, facade, p(xw, 6025), p(xc, 6025), 850.0)
+
+        // Carpintería según las mediciones del caso.
+        val d85 = style("p2", "P-2 0,85×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING, 850.0, 2100.0, 0.0)
+        val d75 = style("p3", "P-3 0,75×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING, 750.0, 2100.0, 0.0)
+        val entry = style("p1", "P-1 entrada 1,00×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING,
+            1000.0, 2100.0, 0.0, frame = 50.0)
+        val laundry = style("ps3", "PS-3 lamas 1,00×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING,
+            1000.0, 2100.0, 0.0)
+        fun window(id: String, name: String, operation: BimOpeningOperation, w: Double, h: Double, sill: Double,
+                   leaves: Int = 1) =
+            style(id, name, BimOpeningType.WINDOW, operation, w, h, sill, leaves)
+        val v1 = window("v1", "V-1 1,20×1,15", BimOpeningOperation.SLIDING, 1200.0, 1150.0, 1000.0, 2)
+        val v2 = window("v2", "V-2 1,20×2,05", BimOpeningOperation.SWING, 1200.0, 2050.0, 50.0, 2)
+        val v3 = window("v3", "V-3 1,00×2,05", BimOpeningOperation.SWING, 1000.0, 2050.0, 50.0)
+        val v4 = window("v4", "V-4 franja 4,70×0,60", BimOpeningOperation.FIXED, 4700.0, 600.0, 130.0)
+        val v5 = window("v5", "V-5 1,00×0,60", BimOpeningOperation.TILT_TURN, 1000.0, 600.0, 1500.0)
+        val v6 = window("v6", "V-6 0,50×0,60", BimOpeningOperation.TILT_TURN, 500.0, 600.0, 1500.0)
+        val pv1 = window("pv1", "PV-1 corredera 2,10×2,10", BimOpeningOperation.SLIDING, 2100.0, 2100.0, 0.0, 2)
+
+        opening("o-entrada", "pb-acceso", entry, 125.0)
+        opening("o-cocina", "pb-cocina", v1, 3800.0 - xa, 1000.0)
+        opening("o-lavadero", "pb-oeste2", laundry, 60.0)
+        opening("o-salon", "pb-fondo", pv1, 3950.0 - xa)
+        opening("o-aseo", "pb-aseo-pasillo", d75, 4620.0 - yl)
+        opening("o-v6", "pb-aseo-lav", v6, 5570.0 - yl, 1500.0)
+        opening("o-trastero", "pb-trastero", d75, 5150.0 - 2350)
+        run(BimCommand.PutOpening(BimOpening(BimOpeningId("o-paso-cocina"), BimWallId("pb-cocina-pasillo"),
+            BimOpeningType.PASSAGE, 1500.0 - yf, 850.0, BimSillHeight.Defined(0.0), 2100.0)))
+        run(BimCommand.PutOpening(BimOpening(BimOpeningId("o-paso-lavadero"), BimWallId("pb-lav-cocina1"),
+            BimOpeningType.PASSAGE, 3500.0 - xa, 950.0, BimSillHeight.Defined(0.0), 2100.0)))
+
+        opening("o-v2", "pa-calle2", v2, 4950.0 - xp, 50.0)
+        opening("o-v5a", "pa-oeste1", v5, 1300.0 - y0, 1500.0)
+        opening("o-v5b", "pa-oeste2", v5, 3800.0 - y1, 1500.0)
+        opening("o-v3a", "pa-fondo1", v3, 3950.0 - xw, 50.0)
+        opening("o-v3b", "pa-fondo2", v3, 5050.0 - xm, 50.0)
+        opening("o-d2", "pa-pasillo2", d85, 4090.0 - xq)
+        opening("o-d3", "pa-pasillo3", d85, 5060.0 - xm)
+        opening("o-dp", "pa-principal2", d85, 5920.0 - xq)
+        opening("o-bano1", "pa-banos1", d85, 260.0 - y0)
+        opening("o-bano2", "pa-bano2", d85, 5020.0 - ym)
+        opening("o-v4", "cub-luz", v4, 2600.0 - xw, 130.0)
+
+        // Pilares: P4 y P5 son de 25×30.
+        val places = listOf(
+            Triple(2625, 125, 250), Triple(6775, 125, 250), Triple(7855, 125, 250),
+            Triple(2625, 6050, 300), Triple(6775, 6050, 300), Triple(7855, 6025, 250),
+            Triple(2625, 9875, 250), Triple(6775, 9875, 250), Triple(7855, 9875, 250)
+        )
+        places.forEachIndexed { i, (x, y, depth) ->
+            val n = i + 1
+            column("pb$n", "P$n", pb, x, y, depth, 2600.0)
+            // De planta alta: P1-P3 hasta la cubierta inclinada; el resto hasta lo que tienen encima.
+            column("pa$n", "P$n alta", pa, x, y, depth, 2496.0, fixed = n <= 3)
+        }
+        (4..6).forEach {
+            val (x, y, depth) = places[it - 1]
+            column("cub$it", "P$it cubierta", top, x, y, depth, 850.0, fixed = true)
+        }
+
+        // Cimentación de la planta baja.
+        fun id(n: Int) = BimBuildingId("pb$n")
+        val pads = listOf(
+            BimPad("Z1", listOf(id(1)), 1400.0, 800.0, 500.0, -5.0, 275.0),
+            BimPad("Z2-3", listOf(id(2), id(3)), 2000.0, 1200.0, 500.0, 205.0, 475.0),
+            BimPad("Z4", listOf(id(4)), 1400.0, 1400.0, 500.0, -5.0, 0.0),
+            BimPad("Z5-6", listOf(id(5), id(6)), 2000.0, 1400.0, 500.0, 205.0, 0.0),
+            BimPad("Z7", listOf(id(7)), 1400.0, 1400.0, 500.0, -5.0, 5.0),
+            BimPad("Z8-9", listOf(id(8), id(9)), 2000.0, 1400.0, 500.0, 205.0, 5.0)
+        )
+        fun va(a: Int, b: Int) = BimTieBeam("VA $a-$b", id(a), id(b), 400.0, 400.0, 1300.0)
+        fun vc(a: Int, b: Int) = BimTieBeam("VC $a-$b", id(a), id(b), 400.0, 500.0, 1200.0)
+        val ties = listOf(va(1, 2), va(4, 5), va(7, 8), va(4, 7), va(5, 8), va(6, 9), vc(1, 4), vc(2, 5), vc(3, 6))
+        run(
+            BimCommand.PutLevel(
+                document.level(pb)!!.copy(
+                    foundation = BimFoundation(
+                        slabMm = 150.0, gravelMm = 0.0, footingTopMm = 1200.0, automaticBeams = false,
+                        pads = pads, ties = ties
+                    )
+                )
+            )
+        )
+
+        // Forjados.
+        run(BimCommand.PutSlab(BimSlab(
+            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 300.0, -80.0,
+            outline = rect(2000, 0, 7980, 10000)
+        )))
+        run(BimCommand.PutSlab(BimSlab(
+            BimSlabId("f2"), "Forjado 2 (25+5)", top, p(5000, 8000), 300.0, 0.0,
+            outline = rect(2000, 5900, 7980, 10000)
+        )))
+        run(BimCommand.PutElement(BimSlabHole(
+            BimBuildingId("hueco-escalera"), "Hueco de escalera", pa, p(7315, 2625), 830.0, 4750.0, 0.0
+        )))
+        run(BimCommand.PutElement(BimStair(
+            BimBuildingId("escalera"), "Escalera", pb, p(7315, 650), BimStairShape.STRAIGHT, 90.0, 830.0,
+            2980.0, 16, 280.0, cutsSlab = false, restrictedUse = true
+        )))
+
+        // Cubiertas: faldón hacia la calle (forjado 3) y azotea de grava sobre el forjado 2.
+        run(BimCommand.PutElement(BimRoof(
+            BimBuildingId("cubierta-inclinada"), "Cubierta de teja", pa, p(5000, 3000), BimRoofForm.SHED,
+            20.8, 90.0, 0.0, 5450.0 - 2980.0, 294.0, outline = rect(2000, 0, 7980, 6150)
+        )))
+        run(BimCommand.PutElement(BimRoof(
+            BimBuildingId("azotea"), "Azotea de grava", top, p(5000, 8000), BimRoofForm.FLAT, 0.0, 0.0,
+            0.0, 0.0, 250.0, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
+            maintenanceOnly = true
+        )))
+
+        // Vigas planas del forjado 1 (desde planta baja) y del forjado 2 (desde planta alta).
+        fun grid(prefix: String, level: BimLevelId, rows: List<Int>) {
+            listOf("A" to 2625, "B" to 6775).forEach { (name, x) ->
+                rows.zipWithNext().forEach { (a, b) -> beam("$prefix-$name-$a", level, p(x, a), p(x, b), 400, 300) }
+            }
+            rows.zipWithNext().forEach { (a, b) ->
+                // En la medianera la viga queda enrasada con el borde de la parcela.
+                val width = if (a == 125) 250 else 400
+                val x = 7980 - width / 2
+                beam("$prefix-C-$a", level, p(x, a), p(x, b), width, 300)
+            }
+            rows.forEach { y ->
+                beam("$prefix-fila$y-1", level, p(2625, y), p(6775, y), 300, 300)
+                beam("$prefix-fila$y-2", level, p(6775, y), p(7855, y), 250, 300)
+            }
+        }
+        grid("f1", pb, listOf(125, 6050, 9875))
+        grid("f2", pa, listOf(6050, 9875))
+
+        // Vigas del forjado 3, inclinadas de la calle hacia atrás (cara superior sobre la planta alta).
+        fun roofTop(y: Int) = 5750.0 + 0.208 * y - 2980.0
+        listOf("A" to 2625, "B" to 6775, "C" to 7855).forEach { (name, x) ->
+            beam("f3-$name", pa, p(x, 125), p(x, 6050), 400, 250, roofTop(125), roofTop(6050))
+        }
+        listOf(125, 6050).forEach { y ->
+            beam("f3-fila$y-1", pa, p(2625, y), p(6775, y), 250, 300, roofTop(y), roofTop(y))
+            beam("f3-fila$y-2", pa, p(6775, y), p(7855, y), 250, 300, roofTop(y), roofTop(y))
+        }
+
+        // Muro de patio y parcela.
+        val yard = wallType("muro-patio", "Muro de patio 20", BimWallFunction.LOADBEARING,
+            "mortero" to 15.0, "bloque-hormigon" to 170.0, "mortero" to 15.0)
+        fun fence(id: String, a: BimPoint2, b: BimPoint2) = run(
+            BimCommand.PutWall(BimWall(BimWallId(id), node(pb, a), node(pb, b), pb, -200.0, 200.0, 1800.0,
+                typeId = yard, fixedHeight = true))
+        )
+        fence("patio-oeste", p(100, 0), p(100, 12900))
+        fence("patio-fondo", p(100, 12900), p(7900, 12900))
+        fence("patio-este", p(7900, 12900), p(7900, 10150))
+        run(BimCommand.PutSite(BimSite(municipality = "El Sauzal", parcel = rect(0, 0, 8000, 13000))))
+
+        // Recintos: se colocan en la zona de muros que contiene cada punto.
+        listOf(
+            pb to listOf("Estar-comedor" to p(4000, 8000), "Cocina" to p(4200, 3000), "Lavadero" to p(3600, 5400),
+                "Aseo" to p(5100, 5500), "Trastero" to p(7300, 4000)),
+            pa to listOf("Dormitorio 2" to p(3200, 8000), "Dormitorio 3" to p(6400, 8000),
+                "Dormitorio principal" to p(5200, 2500), "Baño 1" to p(2900, 1500), "Baño 2" to p(2900, 4000),
+                "Pasillo" to p(6000, 5400))
+        ).forEach { (level, rooms) ->
+            val faces = BimRoomGeometry.faces(BimLevelGeometry.of(document, level).regions)
+            rooms.forEach { (name, at) ->
+                val face = faces.firstOrNull { BimRoomGeometry.shellAt(listOf(it.outerRing), at) != null }
+                if (face == null) println("CIFRA recinto $name: SIN ZONA CERRADA")
+                else {
+                    println(line("recinto $name (m2)", face.areaMm2 / 1e6))
+                    run(BimCommand.PutSpace(BimRooms.create(document, level, face, name)))
+                }
+            }
+        }
+    }
+
+    private fun line(name: String, value: Double) = "CIFRA " + name + ": " + String.format(Locale.ROOT, "%.3f", value)
+
+    private fun area(ring: List<BimPoint2>) = abs(BimRoomGeometry.signedArea(ring))
+
+    private fun volumeM3(solid: BimFoundationSolid) = solid.rings.mapIndexed { index, ring ->
+        if (index == 0) area(ring) else -area(ring)
+    }.sum() * (solid.topMm - solid.bottomMm) / 1e9
+
+    @Test
+    fun theReferenceHouseIsBuiltAndItsFiguresCompared() {
+        build()
+        val level = document.levels().minBy { it.elevationMm }
+        val solids = BimFoundationGeometry.solids(document, level)
+        val footings = solids.filter { it.part == BimFoundationPart.FOOTING }.sumOf(::volumeM3)
+        println(line("zapatas m3 (proyecto 6,52)", footings))
+        println(line("riostras m3 (proyecto 5,03)",
+            solids.filter { it.part == BimFoundationPart.BEAM }.sumOf(::volumeM3)))
+        println(line("solera m3", solids.filter { it.part == BimFoundationPart.SLAB }.sumOf(::volumeM3)))
+        val columns = BimStoreys.columns(document)
+        println(line("pilares m3 desde zapata (proyecto 3,94)",
+            columns.sumOf { area(it.footprint) * (it.top - it.base) } / 1e9))
+        columns.sortedBy { it.column.id.value }.forEach {
+            println(line("pilar ${it.column.id.value} base", it.base / 1000.0) + " remate " + it.top / 1000.0)
+        }
+        val scene = BimSceneBuilder.build(document)
+        scene.meshes.groupBy { it.elementId }.toSortedMap().forEach { (id, meshes) ->
+            val points = meshes.flatMap { it.triangles }
+            if (points.isNotEmpty()) println(
+                "CIFRA pieza $id " + meshes.map { it.kind }.distinct() + " z " +
+                    points.minOf { it.zMm }.toInt() + ".." + points.maxOf { it.zMm }.toInt()
+            )
+        }
+        BimDocumentValidator.validate(document).forEach { println("CIFRA aviso ${it.code} ${it.message}") }
+
+        assertEquals(6.52, footings, 0.005)
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(document.walls().size, BimNativeCodec.decode(encoded).walls().size)
+        assertTrue(scene.meshes.isNotEmpty())
+        val packed = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }
+        }
+        Base64.getEncoder().encodeToString(packed.toByteArray()).chunked(400).forEach { println("VIVIENDA $it") }
+    }
+}
