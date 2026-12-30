@@ -263,7 +263,7 @@ class BimReferenceHouseTest {
         )
         opening("o-arm1", "arm1-frente", wardrobe("fa1", "FA-1 armario 2,14×2,44", 2140.0), 3700.0 - xp)
         opening("o-arm2", "arm2-frente", wardrobe("fa2b", "FA-2 armario 1,73×2,44", 1730.0), 2250.0 - xw)
-        opening("o-arm3", "arm3-frente", wardrobe("fa2", "FA-2 armario 1,75×2,44", 1750.0), 5940.0 - xa3)
+        opening("o-arm3", "arm3-frente", wardrobe("fa2", "FA-2 armario 1,75×2,44", 1750.0), 5980.0 - xa3)
         opening("o-v4", "cub-luz", v4, 2600.0 - xw, 130.0)
 
         // Pilares: P4 y P5 son de 25×30.
