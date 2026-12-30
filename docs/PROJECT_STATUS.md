@@ -33,6 +33,8 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 - La altitud del 0,00 se guarda con el cajetín, en las preferencias del proyecto: **no viaja
   al exportar**.
 - Las cantidades y alturas de muro siguen contando desde el piso terminado.
+- CI #575 `52769401524` correcta sobre `c4e68f7`, APK Debug (artefacto `18248697355`) con la
+  firma habitual. **Sin probar en el móvil.**
 
 ## Qué hace la app
 
