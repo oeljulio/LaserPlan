@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.personal.laserplan.bim.presentation.deleteDimension
 import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaOrientation
@@ -38,12 +41,49 @@ import com.personal.laserplan.geometry.bim.BimDimensions
 import com.personal.laserplan.geometry.bim.BimPoint2
 import kotlin.math.hypot
 
+/** Cota que se está colocando: la que sigue al dedo o la que espera su línea. */
+internal fun BimEditorUiState.dimensionPreview(): BimDimensionLine? =
+    if (activeTool != BimEditorTool.DIMENSION) null
+    else previewCota.takeIf { previewPoint != null } ?: cotaPending
+
+/** Una cota con sus líneas de referencia, marcas y medida. */
+internal fun DrawScope.drawDimensionLine(
+    state: BimEditorUiState,
+    line: BimDimensionLine,
+    color: Color,
+    measurer: TextMeasurer,
+    style: TextStyle,
+    chosen: Boolean = false,
+    showValue: Boolean = true
+) {
+    fun screen(point: BimPoint2) =
+        state.viewport.modelToScreen(point, size.width.toDouble(), size.height.toDouble())
+            .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
+    val layout = BimDimensions.layout(state.document, line)
+    val a = screen(layout.lineFrom)
+    val b = screen(layout.lineTo)
+    val length = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1f)
+    val along = (b - a) / length
+    val tick = Offset(along.x - along.y, along.y + along.x) * 7f
+    drawLine(color, a, b, if (chosen) 3f else 1.5f)
+    drawLine(color, screen(layout.from), a, 1f)
+    drawLine(color, screen(layout.to), b, 1f)
+    drawLine(color, a - tick, a + tick, 2.5f)
+    drawLine(color, b - tick, b + tick, 2.5f)
+    if (!showValue) return
+    val text = (if (layout.broken) "? " else "") + (if (line.locked) "🔒 " else "") + Math.round(layout.valueMm)
+    val measured = measurer.measure(text, style)
+    val middle = (a + b) / 2f
+    drawText(measured, color, Offset(middle.x - measured.size.width / 2f, middle.y - measured.size.height - 2f))
+}
+
 /** Cotas permanentes de la planta. Las que han perdido su elemento van en rojo. */
 @Composable
 internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
     val lines = state.document.draftingItems().filterIsInstance<BimDimensionLine>()
         .filter { it.levelId == state.activeLevelId && it.id.value !in state.ownedDrafting }
-    if (size.width <= 0 || size.height <= 0 || (lines.isEmpty() && state.cotaStart == null)) return
+    val preview = state.dimensionPreview()
+    if (size.width <= 0 || size.height <= 0 || (lines.isEmpty() && state.cotaStart == null && preview == null)) return
     val width = size.width.toDouble()
     val height = size.height.toDouble()
     val measurer = rememberTextMeasurer()
@@ -55,31 +95,15 @@ internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
         fun screen(point: BimPoint2) = state.viewport.modelToScreen(point, width, height)
             .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
         lines.forEach { line ->
-            val layout = BimDimensions.layout(state.document, line)
+            val broken = BimDimensions.layout(state.document, line).broken
             val chosen = line.id == state.selectedDimensionId
-            val color = if (layout.broken) error else if (chosen) selected else ink
-            val a = screen(layout.lineFrom)
-            val b = screen(layout.lineTo)
-            val length = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1f)
-            val along = (b - a) / length
-            val tick = Offset(along.x - along.y, along.y + along.x) * 7f
-            drawLine(color, a, b, if (chosen) 3f else 1.5f)
-            drawLine(color, screen(layout.from), a, 1f)
-            drawLine(color, screen(layout.to), b, 1f)
-            drawLine(color, a - tick, a + tick, 2.5f)
-            drawLine(color, b - tick, b + tick, 2.5f)
             // La seleccionada muestra su valor en la etiqueta tocable.
-            if (!chosen || layout.broken) {
-                val text = (if (layout.broken) "? " else "") + (if (line.locked) "🔒 " else "") +
-                    Math.round(layout.valueMm)
-                val measured = measurer.measure(text, style)
-                val middle = (a + b) / 2f
-                drawText(
-                    measured, color,
-                    Offset(middle.x - measured.size.width / 2f, middle.y - measured.size.height - 2f)
-                )
-            }
+            drawDimensionLine(
+                state, line, if (broken) error else if (chosen) selected else ink,
+                measurer, style, chosen, !chosen || broken
+            )
         }
+        preview?.let { drawDimensionLine(state, it, selected, measurer, style) }
         state.cotaStart?.takeIf { state.activeTool == BimEditorTool.DIMENSION }?.let {
             drawCircle(selected, 10f, screen(it.point))
         }

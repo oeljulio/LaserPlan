@@ -1,6 +1,6 @@
 # LaserPlan — Estado del proyecto
 
-Actualizado: 2026-12-29. Solo el estado vigente; el historial está en
+Actualizado: 2026-12-30. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
@@ -12,6 +12,22 @@ firma habitual. Probado en móvil hasta `5bdf9ab` y en parte las láminas (CI #5
 **las vistas sobre la planta, sin probar**.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
+
+`bim/cotas-snap` (`ac44409`), **sin unir**: CI #571 `52733389074` correcta, APK Debug
+(artefacto `18233402226`) con la firma habitual. **Sin probar en móvil.** Contiene:
+
+- Las cotas se enganchan a pilares, escaleras, huecos, contornos de forjado y cubierta y ejes.
+- A una línea (cara o eje de muro, eje de replanteo, borde) miden a escuadra, como en Revit;
+  entre dos líneas paralelas, su separación.
+- Al apuntar se ve la cota completa, también en la lupa; la primera de cada cadena se coloca
+  con un tercer toque.
+- Al cambiar el número se mueve el extremo de menor rango (ejes nunca; luego pilares, muros y,
+  por último, puertas, ventanas, escaleras, huecos y contornos); la flecha elige el otro.
+- La lupa se dibuja por encima del velo de la vista.
+- Formato 25 solo si hay una cota del tipo nuevo; una APK anterior no abre ese archivo.
+
+Límites: no se enganchan vigas ni zapatas; una cubierta o forjado sin contorno propio se
+acota por sus muros; la anchura de una escalera se cambia en su ficha.
 
 ## Qué hace la app
 

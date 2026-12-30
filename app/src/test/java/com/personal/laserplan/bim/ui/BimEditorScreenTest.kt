@@ -287,7 +287,11 @@ class BimEditorScreenTest {
             viewModel.setCotaWholeWall(false)
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            // Falta colocar la línea: hasta el tercer toque no hay cota.
+            assertEquals(0, viewModel.state.document.draftingItems().size)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 800.0))
             val line = viewModel.state.document.draftingItems().single() as BimDimensionLine
+            assertEquals(800.0, line.offsetMm, 0.01)
             viewModel.setTool(BimEditorTool.SELECT)
             viewModel.selectDimension(line.id)
         }

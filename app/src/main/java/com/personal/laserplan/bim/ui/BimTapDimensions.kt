@@ -106,6 +106,15 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     var moveStart by remember(wall?.id) { mutableStateOf<Boolean?>(null) }
     val dimensions = ArrayList<BimTapDimension>()
     var arrow: Pair<Offset, String>? = null
+    var onArrow: () -> Unit = {}
+    var flip by remember(state.selectedDimensionId) { mutableStateOf(false) }
+
+    /** Flecha en el extremo que se mueve, apuntando hacia fuera de la medida. */
+    fun arrowAt(end: Offset, other: Offset): Pair<Offset, String> {
+        val dx = end.x - other.x
+        val dy = end.y - other.y
+        return end to if (abs(dx) >= abs(dy)) (if (dx > 0) "→" else "←") else (if (dy > 0) "↓" else "↑")
+    }
     var reference: Offset? = null
 
     val line = state.selectedDimensionId?.let { id ->
@@ -114,8 +123,15 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     if (line != null) {
         val layout = BimDimensions.layout(state.document, line)
         if (!layout.broken) {
-            dimensions += BimTapDimension("dimension-value", "Medida", screen(layout.lineFrom),
-                screen(layout.lineTo), layout.valueMm) { viewModel.setDimensionValue(it) }
+            val from = screen(layout.lineFrom)
+            val to = screen(layout.lineTo)
+            dimensions += BimTapDimension("dimension-value", "Medida", from, to, layout.valueMm) {
+                viewModel.setDimensionValue(it, flip)
+            }
+            BimDimensions.movesFrom(state.document, line, flip)?.let { movesFrom ->
+                arrow = if (movesFrom) arrowAt(from, to) else arrowAt(to, from)
+                if (BimDimensions.canFlip(state.document, line)) onArrow = { flip = !flip }
+            }
         }
     } else if (wall != null) {
         val interior = BimWallDimensions.interiorSide(state.document, wall.id) {
@@ -126,11 +142,8 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         val movesStart = moveStart ?: BimWallStretch.movesStartByDefault(state.document, wall.id)
         dimensions += BimTapDimension("dimension-length", "Longitud " + state.dimensionReference.shortLabel(),
             from, to, span.lengthMm) { viewModel.setWallFaceLength(it, span.lengthMm, movesStart) }
-        val end = if (movesStart) from else to
-        val other = if (movesStart) to else from
-        val dx = end.x - other.x
-        val dy = end.y - other.y
-        arrow = end to if (abs(dx) >= abs(dy)) (if (dx > 0) "→" else "←") else (if (dy > 0) "↓" else "↑")
+        arrow = if (movesStart) arrowAt(from, to) else arrowAt(to, from)
+        onArrow = { moveStart = !(moveStart ?: BimWallStretch.movesStartByDefault(state.document, wall.id)) }
         reference = (from + to) / 2f
     } else if (opening != null) {
         val host = state.document.wall(opening.hostWallId)
@@ -208,9 +221,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         }
     }
     arrow?.let { (point, symbol) ->
-        BimDimensionTag(symbol, point, "dimension-moving-end") {
-            moveStart = !(moveStart ?: BimWallStretch.movesStartByDefault(state.document, wall!!.id))
-        }
+        BimDimensionTag(symbol, point, "dimension-moving-end", onArrow)
     }
 
     dimensions.firstOrNull { it.tag == editing }?.let { dimension ->

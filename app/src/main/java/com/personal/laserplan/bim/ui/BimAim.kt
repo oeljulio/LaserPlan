@@ -50,6 +50,7 @@ import com.personal.laserplan.bim.presentation.BIM_SNAP_OPTIONS
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.geometry.bim.BimDimensions
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimSnapKind
 import com.personal.laserplan.geometry.bim.BimWallReference
@@ -232,7 +233,8 @@ internal fun BimAimReadout(state: BimEditorUiState, finger: Offset, canvasWidth:
             }
     } ?: "Libre"
     val from = state.pendingWallStart ?: state.beamStart ?: state.cotaStart?.point ?: state.separatorStart
-    val measure = from?.let { start ->
+    val perpendicular = state.previewCota?.let { BimDimensions.layout(state.document, it).valueMm }
+    val measure = perpendicular?.let { "${it.roundToInt()} mm" } ?: from?.let { start ->
         val dx = point.xMm - start.xMm
         val dy = point.yMm - start.yMm
         val angle = (Math.toDegrees(atan2(dy, dx)) + 360.0) % 360.0

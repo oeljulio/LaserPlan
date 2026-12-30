@@ -6,7 +6,7 @@ mismo cambio que añada una versión.
 ## Edificio: `laserplan-bim`
 
 JSON determinista con SHA-256. Se escribe la versión más baja que admite el contenido (mínimo
-2) y se leen de la 1 a la 24. Guardado atómico con copia de seguridad. No se acepta el formato
+2) y se leen de la 1 a la 25. Guardado atómico con copia de seguridad. No se acepta el formato
 anterior a BIM (`laserplan-plan`).
 
 | Versión | Se usa cuando hay |
@@ -35,6 +35,7 @@ anterior a BIM (`laserplan-plan`).
 | 22 | Zunchos |
 | 23 | Cimentación de planta y petos |
 | 24 | Tipos de zapata, datos estructurales, azotea y umbrales |
+| 25 | Cotas sujetas a pilares, escaleras, huecos, contornos o ejes (`index` en el punto) |
 
 ## Láminas: `laminas.json` (`laserplan-sheets`)
 
