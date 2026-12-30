@@ -6,28 +6,23 @@ Actualizado: 2026-12-30. Solo el estado vigente; el historial está en
 
 ## Ramas
 
-`main` (`776f307`) incluye `bim/vistas` desde el 2026-12-29, unida a petición del usuario.
-CI #568 `52639935825` correcta sobre ese commit, APK Debug (artefacto `18193963401`) con la
-firma habitual. Probado en móvil hasta `5bdf9ab` y en parte las láminas (CI #564);
-**las vistas sobre la planta, sin probar**.
+`main` (`03e4243`) incluye `bim/cotas-snap` desde el 2026-12-30, unida a petición del usuario.
+CI #572 `52761672184` correcta sobre ese commit, APK Debug (artefacto `18246125979`) con la
+firma habitual. El usuario probó las cotas en el móvil con la CI #571 y las da por buenas.
+**Las vistas sobre la planta, sin probar.**
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/cotas-snap` (`ac44409`), **sin unir**: CI #571 `52733389074` correcta, APK Debug
-(artefacto `18233402226`) con la firma habitual. **Sin probar en móvil.** Contiene:
+## Cotas
 
-- Las cotas se enganchan a pilares, escaleras, huecos, contornos de forjado y cubierta y ejes.
-- A una línea (cara o eje de muro, eje de replanteo, borde) miden a escuadra, como en Revit;
-  entre dos líneas paralelas, su separación.
-- Al apuntar se ve la cota completa, también en la lupa; la primera de cada cadena se coloca
-  con un tercer toque.
+- Se enganchan a puntos (muros, huecos, pilares, escaleras, contornos, cruces de ejes) y a
+  líneas (cara o eje de muro, eje de replanteo, borde). A una línea miden a escuadra; entre
+  dos paralelas, su separación.
+- Se ve la cota completa al apuntar; la primera de cada cadena se coloca con un tercer toque.
 - Al cambiar el número se mueve el extremo de menor rango (ejes nunca; luego pilares, muros y,
   por último, puertas, ventanas, escaleras, huecos y contornos); la flecha elige el otro.
-- La lupa se dibuja por encima del velo de la vista.
 - Formato 25 solo si hay una cota del tipo nuevo; una APK anterior no abre ese archivo.
-
-Límites: no se enganchan vigas ni zapatas; una cubierta o forjado sin contorno propio se
-acota por sus muros; la anchura de una escalera se cambia en su ficha.
+- Límites: no se enganchan vigas ni zapatas; la anchura de una escalera se cambia en su ficha.
 
 ## Qué hace la app
 
