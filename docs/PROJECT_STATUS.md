@@ -44,6 +44,9 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 - Límites: solo se ven (no se acota a mano ni se edita desde ellas); carpinterías sin marcos en
   alzado; sin terreno (los alzados ocultan lo que hay bajo la cota 0); sin tramas de material;
   sin prueba de pantalla.
+- CI #578 `52774902383` correcta sobre `80779fb`, APK Debug (artefacto `18250882778`) con la
+  firma habitual. Ocultación comprobada por puntos con cubiertas a una, dos y cuatro aguas sobre
+  una caja simple. **Sin probar en el móvil.**
 
 ## Qué hace la app
 
