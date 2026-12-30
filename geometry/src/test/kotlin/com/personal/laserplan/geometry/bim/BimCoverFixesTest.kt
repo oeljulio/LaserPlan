@@ -62,6 +62,32 @@ class BimCoverFixesTest {
     }
 
     @Test
+    fun theOldTopOfARaisedWallIsNotDrawnAsAnEdge() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        document = run(
+            document,
+            BimWallEditorCommands.create(
+                document, level.id, BimPoint2(0.0, 0.0), BimPoint2(0.0, 4000.0),
+                thicknessMm = 200.0, heightMm = 2500.0
+            ).command
+        )
+        document = run(document, BimCommand.PutWall(document.walls().single().copy(fixedHeight = false)))
+        document = run(document, BimCommand.PutElement(BimRoof(
+            BimBuildingId("c"), "C", level.id, BimPoint2(0.0, 2000.0), BimRoofForm.SHED, 25.0, 90.0, 0.0,
+            2600.0, 300.0, outline = listOf(
+                BimPoint2(-100.0, 0.0), BimPoint2(1000.0, 0.0), BimPoint2(1000.0, 4000.0), BimPoint2(-100.0, 4000.0)
+            )
+        )))
+        val old = level.elevationMm + 2500.0
+        val seams = BimSceneBuilder.build(document).edges.chunked(2).filter { (a, b) ->
+            kotlin.math.abs(a.zMm - old) < 0.5 && kotlin.math.abs(b.zMm - old) < 0.5 &&
+                kotlin.math.abs(a.yMm - b.yMm) > 1.0 && kotlin.math.abs(a.xMm - b.xMm) < 1.0
+        }
+        assertEquals(emptyList<List<BimPoint3>>(), seams)
+    }
+
+    @Test
     fun aWallWithItsOwnHeightOrWellOverTheRoofIsLeftAlone() {
         assertEquals(2530.0, highestPoint(fixed = true, height = 2530.0), 1.0)
         assertEquals(3000.0, highestPoint(fixed = false, height = 3000.0), 1.0)

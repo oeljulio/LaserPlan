@@ -75,6 +75,8 @@ object BimSceneBuilder {
         /** Aristas del conjunto de muros: no son de uno solo y se rehacen al ocultar alguno. */
         val outlines = ArrayList<IntRange>()
         val bands = ArrayList<Pair<Pair<Double, Double>, List<BimPlanRegion>>>()
+        /** Juntas entre un muro y su recrecido: no son aristas del edificio. */
+        val seams = ArrayList<Seam>()
 
         fun take(owner: String, edges: List<BimPoint3>, from: Int) {
             if (edges.size > from) ranges += owner to (from until edges.size)
@@ -159,11 +161,13 @@ object BimSceneBuilder {
         if (wallHidden) owners.outlines.forEach { range -> range.forEach { skip[it] = true } }
         val edges = ArrayList<BimPoint3>(scene.edges.size)
         scene.edges.forEachIndexed { index, point -> if (!skip[index]) edges += point }
+        val rebuilt = edges.size
         if (wallHidden) {
             owners.bands.forEach { (band, regions) ->
                 wallOutlineEdges(band, regions.filter { region -> region.contributingWallIds.none { it.value in hidden } }, edges)
             }
         }
+        owners.seams.hide(edges, rebuilt, null)
         val (minimum, maximum) = bounds(meshes)
         val volumes = scene.openingVolumes.filter { it.elementId !in hidden }
         return if (BimVisibility.TERRAIN_ID in hidden) BimScene(meshes, edges, minimum, maximum, volumes)
@@ -186,6 +190,55 @@ object BimSceneBuilder {
                     edges += BimPoint3(a.xMm, a.yMm, band.second)
                 }
             }
+        }
+    }
+
+    /** Lado [a]-[b] de un recrecido, a la cota [z] del remate original del muro. */
+    private class Seam(val a: BimPoint2, val b: BimPoint2, val z: Double)
+
+    /**
+     * Anula desde [from] las aristas horizontales que caen en una junta, dejando
+     * los tramos que sobresalen de ella. Una arista anulada queda con longitud 0 en
+     * su sitio, así no se desplazan los índices de [EdgeOwners].
+     */
+    private fun List<Seam>.hide(edges: MutableList<BimPoint3>, from: Int, owners: EdgeOwners?) {
+        if (isEmpty()) return
+        var index = from
+        val end = edges.size
+        while (index + 1 < end) {
+            val p = edges[index]
+            val q = edges[index + 1]
+            val dx = q.xMm - p.xMm
+            val dy = q.yMm - p.yMm
+            val length = kotlin.math.hypot(dx, dy)
+            if (length > 1.0 && abs(p.zMm - q.zMm) < 0.5) {
+                var left = listOf(0.0 to length)
+                for (seam in this) {
+                    if (abs(seam.z - p.zMm) > 0.5) continue
+                    fun off(s: BimPoint2) = abs((s.xMm - p.xMm) * dy - (s.yMm - p.yMm) * dx) / length
+                    if (off(seam.a) > 1.0 || off(seam.b) > 1.0) continue
+                    fun along(s: BimPoint2) = ((s.xMm - p.xMm) * dx + (s.yMm - p.yMm) * dy) / length
+                    val low = minOf(along(seam.a), along(seam.b)) - 1.0
+                    val high = maxOf(along(seam.a), along(seam.b)) + 1.0
+                    left = left.flatMap { (a, b) ->
+                        listOf(a to minOf(b, low), maxOf(a, high) to b).filter { it.second - it.first > 1.0 }
+                    }
+                }
+                if (left != listOf(0.0 to length)) {
+                    fun at(t: Double) = BimPoint3(p.xMm + dx * t / length, p.yMm + dy * t / length, p.zMm)
+                    edges[index] = p
+                    edges[index + 1] = p
+                    // Los restos van al final, con el mismo dueño para poder ocultarlos.
+                    val rest = edges.size
+                    left.forEach { (a, b) -> edges += at(a); edges += at(b) }
+                    if (owners != null && edges.size > rest) {
+                        owners.ranges.firstOrNull { index in it.second }
+                            ?.let { owners.ranges += it.first to (rest until edges.size) }
+                        if (owners.outlines.any { index in it }) owners.outlines += rest until edges.size
+                    }
+                }
+            }
+            index += 2
         }
     }
 
@@ -313,14 +366,22 @@ object BimSceneBuilder {
                     if (support < top - 1.0 && (fixed || top > support + roofDepth + 1.0)) continue
                     val raised = ArrayList<BimPoint3>()
                     val from = edges.size
+                    val joins = ArrayList<Seam>()
                     for (face in faces) {
                         val open = BimRoomGeometry.common(outline, face.ring)
                             .flatMap { BimRoomGeometry.minus(it, covered) }.map { it.first() }
                         for (piece in open) {
                             if (piece.all { support + face.heightAt(it) <= top + 1.0 }) continue
                             solid(listOf(piece), { top }, { maxOf(top, support + face.heightAt(it)) }, raised, edges)
+                            for (i in piece.indices) {
+                                val a = piece[i]
+                                val b = piece[(i + 1) % piece.size]
+                                val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
+                                if (support + face.heightAt(middle) > top + 1.0) joins += Seam(a, b, top)
+                            }
                         }
                     }
+                    owners.seams += joins
                     owners.take(wallId, edges, from)
                     if (raised.isNotEmpty()) meshes += BimMesh(wallId, BimMeshKind.WALL, raised)
                 }
@@ -443,6 +504,7 @@ object BimSceneBuilder {
             meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
         }
         clock.mark("pilares")
+        owners.seams.hide(edges, 0, owners)
         val (minimum, maximum) = bounds(meshes)
         clock.mark("otros")
         val surface = BimTerrainSurface.of(document.site.terrain)

@@ -63,7 +63,9 @@ class BimReferenceHouseTest {
             BimCommand.PutWall(
                 BimWall(
                     BimWallId(id), node(level, a), node(level, b), level, 0.0,
-                    document.wallType(type)!!.thicknessMm, height, typeId = type, fixedHeight = fixed
+                    document.wallType(type)!!.thicknessMm, height, typeId = type, fixedHeight = fixed,
+                    // Como al dibujar en la app: el muro apoya en el forjado, no en el solado.
+                    onStructure = true
                 )
             )
         )
@@ -362,7 +364,8 @@ class BimReferenceHouseTest {
         grid("f2", pa, listOf(6050, 9875))
 
         // Vigas del forjado 3, inclinadas de la calle hacia atrás (cara superior sobre la planta alta).
-        fun roofTop(y: Int) = 5750.0 + 0.208 * y - 2980.0
+        // 5 cm por debajo de la teja para que no asomen.
+        fun roofTop(y: Int) = 5700.0 + 0.208 * y - 2980.0
         listOf("A" to 2625, "B" to 6775, "C" to 7855).forEach { (name, x) ->
             beam("f3-$name", pa, p(x, 125), p(x, 6050), 400, 250, roofTop(125), roofTop(6050))
         }

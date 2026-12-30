@@ -28,7 +28,9 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   inclinadas no recortan a otros elementos.
 - Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
   existentes suben ese canto), y un muro de altura automática que asoma sobre el apoyo de un
-  faldón, dentro de su espesor, sube hasta él.
+  faldón, dentro de su espesor, sube hasta él; la junta entre ambos ya no se dibuja y los
+  rótulos de recintos no se pisan. Pendiente: la planta «Cubierta» no muestra un faldón
+  asignado a la planta inferior.
 
 ## Cotas
 
