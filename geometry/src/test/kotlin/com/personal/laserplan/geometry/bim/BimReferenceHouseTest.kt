@@ -92,6 +92,10 @@ class BimReferenceHouseTest {
     /** Hueco que empieza a [from] mm del nodo inicial de [wall]. */
     private fun opening(id: String, wall: String, style: BimOpeningStyleId, from: Double, sill: Double = 0.0) {
         val kind = document.openingStyle(style)!!
+        val range = BimOpeningPlacement.freeRange(document, BimWallId(wall))
+        check(from >= range.fromMm - 0.001 && from + kind.holeWidthMm <= range.toMm + 0.001) {
+            "Hueco $id en $wall: ${from}+${kind.holeWidthMm} fuera de ${range.fromMm}..${range.toMm}"
+        }
         run(
             BimOpeningPlacement.put(
                 document,
@@ -173,7 +177,7 @@ class BimReferenceHouseTest {
 
         // Planta alta.
         val xw = 2125; val xp = 3650; val xq = 4030; val xm = 4980
-        val xd = 5930; val xa3 = 5890; val yc = 6500; val yr = 4400
+        val xa3 = 5930; val xa1 = 5890; val yc = 6500; val yr = 4400
         val y1 = 3040; val ym = 4950; val yd = 5940
         fun high(id: String, type: BimWallTypeId, a: BimPoint2, b: BimPoint2, height: Double = 2500.0,
                  fixed: Boolean = true) = wall(id, pa, type, a, b, height, fixed)
@@ -196,8 +200,8 @@ class BimReferenceHouseTest {
         high("pa-pasillo3", partition, p(xm, yd), p(xa3, yd))
         high("pa-pasillo4", partition, p(xa3, yd), p(xc, yd))
         high("pa-principal1", partition, p(xp, ym), p(xq, ym))
-        high("pa-principal2", partition, p(xq, ym), p(xa3, ym))
-        high("pa-principal3", partition, p(xa3, ym), p(xt, ym))
+        high("pa-principal2", partition, p(xq, ym), p(xa1, ym))
+        high("pa-principal3", partition, p(xa1, ym), p(xt, ym))
         high("pa-escalera", partition, p(xt, y0), p(xt, ym))
         high("pa-banos1", partition, p(xp, y0), p(xp, y1))
         high("pa-banos2", partition, p(xp, y1), p(xp, yr))
@@ -209,8 +213,8 @@ class BimReferenceHouseTest {
         high("arm2-frente", partition, p(xw, yc), p(xq, yc))
         high("arm3-costado", partition, p(xa3, yd), p(xa3, yc))
         high("arm3-frente", partition, p(xa3, yc), p(xc, yc))
-        high("arm1-costado", partition, p(xa3, yr), p(xa3, ym))
-        high("arm1-frente", partition, p(xp, yr), p(xa3, yr))
+        high("arm1-costado", partition, p(xa1, yr), p(xa1, ym))
+        high("arm1-frente", partition, p(xp, yr), p(xa1, yr))
         // Antepecho sobre la azotea, bajo el extremo alto de la cubierta inclinada.
         wall("cub-luz", top, facade, p(xw, 6025), p(xc, 6025), 850.0)
 
@@ -251,7 +255,7 @@ class BimReferenceHouseTest {
         opening("o-v3b", "pa-fondo2", v3, 5050.0 - xm, 50.0)
         opening("o-d2", "pa-pasillo2", d85, 4080.0 - xq)
         opening("o-d3", "pa-pasillo3", d85, 5030.0 - xm)
-        opening("o-dp", "pa-principal3", d85, 5940.0 - xa3)
+        opening("o-dp", "pa-principal3", d85, 5940.0 - xa1)
         opening("o-bano1", "pa-banos1", d85, 260.0 - y0)
         opening("o-bano2", "pa-bano2", d85, 5020.0 - ym)
         fun wardrobe(id: String, name: String, width: Double) = style(
