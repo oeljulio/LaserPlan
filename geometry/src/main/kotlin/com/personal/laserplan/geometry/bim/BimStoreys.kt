@@ -15,7 +15,10 @@ object BimStoreys {
     data class ColumnSpan(val column: BimColumn, val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
     /** Forjado o cubierta que remata un pilar: cara inferior, cara resistente y acabado. */
-    private data class Cover(val bottom: Double, val structure: Double, val top: Double)
+    /** [untyped]: forjado sin tipo, que para una viga es resistente en todo su canto. */
+    private data class Cover(
+        val bottom: Double, val structure: Double, val top: Double, val untyped: Boolean = false
+    )
 
     /**
      * Cotas, desde la cara inferior, entre las que está la parte resistente. Sin
@@ -54,7 +57,9 @@ object BimStoreys {
             if (slab != null) {
                 val top = next.elevationMm + slab.topOffsetMm
                 val bottom = top - slab.thicknessMm
-                return Cover(bottom, bottom + structuralDepth(document, slab.typeId, slab.thicknessMm), top)
+                return Cover(
+                    bottom, bottom + structuralDepth(document, slab.typeId, slab.thicknessMm), top, slab.typeId == null
+                )
             }
         }
         val roof = document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }
@@ -84,7 +89,9 @@ object BimStoreys {
         val probe = BimColumn(
             BimBuildingId("probe"), "probe", level.id, at, false, 1.0, 1.0, 0.0, 1.0, BimMaterialId("probe")
         )
-        return coverOf(document, level, probe) { shells(document, it) }?.structure
+        // Los pilares siguen acabando bajo un forjado sin tipo; una viga se embebe en él.
+        val cover = coverOf(document, level, probe) { shells(document, it) } ?: return null
+        return if (cover.untyped) cover.top else cover.structure
     }
 
     fun next(document: BimDocument, level: BimLevel): BimLevel? =

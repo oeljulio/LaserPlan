@@ -1,0 +1,69 @@
+package com.personal.laserplan.geometry.bim
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Vigas bajo un forjado sin tipo y muros que asoman sobre el apoyo de un faldón. */
+class BimCoverFixesTest {
+    private fun run(document: BimDocument, command: BimCommand) =
+        BimCommandProcessor.execute(document, command).document
+
+    private val ring = listOf(
+        BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 4000.0), BimPoint2(0.0, 4000.0)
+    )
+
+    @Test
+    fun aFlatBeamStaysInsideASlabWithoutType() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        val upper = BimLevel(BimLevelId("alta"), "Alta", level.elevationMm + 3000.0)
+        document = run(document, BimCommand.PutLevel(upper))
+        document = run(document, BimCommand.PutSlab(BimSlab(
+            BimSlabId("f"), "F", upper.id, BimPoint2(2000.0, 2000.0), 300.0, outline = ring
+        )))
+        document = run(document, BimCommand.PutMaterial(
+            BimSlabCatalog.material(BimMaterialId("hormigon-armado"))!!
+        ))
+        val beam = BimBeam(
+            BimBuildingId("v"), "V", level.id, BimPoint2(0.0, 2000.0), BimPoint2(4000.0, 2000.0), 300.0, 300.0,
+            BimMaterialId("hormigon-armado")
+        )
+        document = run(document, BimCommand.PutElement(beam))
+        assertEquals(upper.elevationMm, BimBeams.top(document, beam), 1e-6)
+    }
+
+    private fun highestPoint(fixed: Boolean, height: Double): Double {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        document = run(
+            document,
+            BimWallEditorCommands.create(
+                document, level.id, BimPoint2(0.0, 0.0), BimPoint2(0.0, 4000.0),
+                thicknessMm = 200.0, heightMm = height
+            ).command
+        )
+        val wall = document.walls().single().copy(fixedHeight = fixed)
+        document = run(document, BimCommand.PutWall(wall))
+        // Faldón del 25 % que apoya a 2500 y sube a lo largo del muro.
+        document = run(document, BimCommand.PutElement(BimRoof(
+            BimBuildingId("c"), "C", level.id, BimPoint2(0.0, 2000.0), BimRoofForm.SHED, 25.0, 90.0, 0.0,
+            2500.0, 300.0, outline = listOf(
+                BimPoint2(-100.0, 0.0), BimPoint2(1000.0, 0.0), BimPoint2(1000.0, 4000.0), BimPoint2(-100.0, 4000.0)
+            )
+        )))
+        return BimSceneBuilder.build(document).meshes
+            .filter { it.elementId == wall.id.value }
+            .flatMap { it.triangles }.maxOf { it.zMm } - level.elevationMm
+    }
+
+    @Test
+    fun anAutomaticWallSlightlyOverTheSupportReachesTheRoof() {
+        assertEquals(3500.0, highestPoint(fixed = false, height = 2530.0), 1.0)
+    }
+
+    @Test
+    fun aWallWithItsOwnHeightOrWellOverTheRoofIsLeftAlone() {
+        assertEquals(2530.0, highestPoint(fixed = true, height = 2530.0), 1.0)
+        assertEquals(3000.0, highestPoint(fixed = false, height = 3000.0), 1.0)
+    }
+}

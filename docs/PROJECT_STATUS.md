@@ -24,10 +24,11 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
 - `BimReferenceHouseTest` modela la vivienda publicada en RIULL (915/36969). Zapatas 6,520 m³
   (proyecto 6,52); riostras 5,09 (5,03); pilares desde zapata 4,25 (3,94).
 - Límites vistos al modelar: sin hormigón de limpieza, zapata corrida del muro perimetral,
-  forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón. Un forjado
-  sin tipo deja las vigas planas colgando por debajo. Una fachada que sobresale del apoyo de una
-  cubierta inclinada, aunque sea poco, no sube hasta ella. Las vigas inclinadas no recortan a
-  otros elementos.
+  forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón. Las vigas
+  inclinadas no recortan a otros elementos.
+- Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
+  existentes suben ese canto), y un muro de altura automática que asoma sobre el apoyo de un
+  faldón, dentro de su espesor, sube hasta él.
 
 ## Cotas
 

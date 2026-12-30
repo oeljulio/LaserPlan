@@ -305,9 +305,12 @@ object BimSceneBuilder {
                 if (ring.isEmpty()) continue
                 val faces = runCatching { BimBuildingGeometry.faces(roof, ring) }.getOrNull() ?: continue
                 val support = level.elevationMm + roof.baseOffsetMm
+                val roofDepth = roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
                 for ((wallId, outline, top) in wallTops) {
-                    // Una cubierta apoyada por debajo del muro no lo recrece.
-                    if (support < top - 1.0) continue
+                    // Una cubierta apoyada por debajo del muro no lo recrece. Un muro de altura
+                    // automática que solo asoma dentro del espesor del faldón sí llega a ella.
+                    val fixed = document.wall(BimWallId(wallId))?.fixedHeight != false
+                    if (support < top - 1.0 && (fixed || top > support + roofDepth + 1.0)) continue
                     val raised = ArrayList<BimPoint3>()
                     val from = edges.size
                     for (face in faces) {

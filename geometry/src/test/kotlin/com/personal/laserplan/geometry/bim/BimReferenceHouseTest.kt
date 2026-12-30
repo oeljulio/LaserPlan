@@ -383,15 +383,23 @@ class BimReferenceHouseTest {
         fence("patio-este", p(7900, 12900), p(7900, 10150))
         run(BimCommand.PutSite(BimSite(municipality = "El Sauzal", parcel = rect(0, 0, 8000, 13000))))
 
+        // El estar y el pasillo no tienen pared entre ellos: una línea separa los recintos.
+        run(BimCommand.PutDrafting(BimRoomSeparator(
+            BimDraftingId("sep-estar"), pb, p(xr, ye), p(xt, ye)
+        )))
+
         // Recintos: se colocan en la zona de muros que contiene cada punto.
         listOf(
             pb to listOf("Estar-comedor" to p(4000, 8000), "Cocina" to p(4200, 3000), "Lavadero" to p(3600, 5400),
-                "Aseo" to p(5100, 5500), "Trastero" to p(7300, 4000)),
+                "Aseo" to p(5100, 5500), "Trastero" to p(7300, 4000), "Pasillo planta baja" to p(6300, 4000)),
             pa to listOf("Dormitorio 2" to p(3200, 8000), "Dormitorio 3" to p(6400, 8000),
                 "Dormitorio principal" to p(5200, 2500), "Baño 1" to p(2900, 1500), "Baño 2" to p(2900, 4000),
                 "Pasillo" to p(6000, 5400))
         ).forEach { (level, rooms) ->
-            val faces = BimRoomGeometry.faces(BimLevelGeometry.of(document, level).regions)
+            val faces = BimRoomGeometry.faces(
+                BimLevelGeometry.of(document, level).regions,
+                document.draftingItems().filterIsInstance<BimRoomSeparator>().filter { it.levelId == level }
+            )
             rooms.forEach { (name, at) ->
                 val face = faces.firstOrNull { BimRoomGeometry.shellAt(listOf(it.outerRing), at) != null }
                 if (face == null) println("CIFRA recinto $name: SIN ZONA CERRADA")
