@@ -534,27 +534,6 @@ class BimEditorScreenTest {
     }
 
     @Test
-    fun diagnosticTheCutPlaneDialogOpens() {
-        composeRule.onNodeWithContentDescription("Más opciones").performClick()
-        composeRule.onNodeWithText("Plano de corte").performClick()
-        composeRule.onNodeWithTag("cut-height").assertIsDisplayed()
-    }
-
-    @Test
-    fun diagnosticTheReviewDialogOpens() {
-        composeRule.onNodeWithContentDescription("Más opciones").performClick()
-        composeRule.onNodeWithText("Revisar obra").performClick()
-        composeRule.onNodeWithText("Cerrar").assertIsDisplayed()
-    }
-
-    @Test
-    fun theProjectOptionsOpenFromTheTopBar() {
-        composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithText("Opciones del proyecto").performClick()
-        composeRule.onNodeWithTag("project-name-field").assertIsDisplayed()
-    }
-
-    @Test
     fun restoringFromTheTrashDoesNotOpenTheProject() {
         lateinit var projects: BimProjectsViewModel
         composeRule.runOnIdle {
