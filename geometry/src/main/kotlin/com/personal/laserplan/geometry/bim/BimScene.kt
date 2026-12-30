@@ -196,6 +196,41 @@ object BimSceneBuilder {
     /** Lado [a]-[b] de un recrecido, a la cota [z] del remate original del muro. */
     private class Seam(val a: BimPoint2, val b: BimPoint2, val z: Double)
 
+    /** Vértice de un recrecido entre las cotas [low] y [high], con las direcciones de sus dos lados. */
+    private class Joint(val at: BimPoint2, val sides: List<BimPoint2>, val low: Double, val high: Double)
+
+    /**
+     * Anula las aristas verticales donde un recrecido continúa a otro en línea
+     * recta: es la misma cara del muro, no una esquina.
+     */
+    private fun List<Joint>.hideFlush(edges: MutableList<BimPoint3>) {
+        fun dot(a: BimPoint2, b: BimPoint2) = a.xMm * b.xMm + a.yMm * b.yMm
+        fun near(a: BimPoint2, x: Double, y: Double) = abs(a.xMm - x) < 1.0 && abs(a.yMm - y) < 1.0
+        fun continues(a: Joint, b: Joint) = (0..1).any { i ->
+            (0..1).any { j ->
+                dot(a.sides[i], b.sides[j]) < -0.999 && dot(a.sides[1 - i], b.sides[1 - j]) > 0.999
+            }
+        }
+        val flush = filterIndexed { i, a ->
+            withIndex().any { (j, b) ->
+                i != j && near(a.at, b.at.xMm, b.at.yMm) && abs(a.low - b.low) < 0.5 &&
+                    abs(a.high - b.high) < 0.5 && continues(a, b)
+            }
+        }
+        if (flush.isEmpty()) return
+        for (index in 0 until edges.size - 1 step 2) {
+            val p = edges[index]
+            val q = edges[index + 1]
+            if (abs(p.xMm - q.xMm) > 0.5 || abs(p.yMm - q.yMm) > 0.5) continue
+            val joined = flush.any {
+                near(it.at, p.xMm, p.yMm) && abs(minOf(p.zMm, q.zMm) - it.low) < 0.5 &&
+                    abs(maxOf(p.zMm, q.zMm) - it.high) < 0.5
+            }
+            // Longitud 0 en su sitio: no se desplazan los índices de [EdgeOwners].
+            if (joined) edges[index + 1] = p
+        }
+    }
+
     /**
      * Anula desde [from] las aristas horizontales que caen en una junta, dejando
      * los tramos que sobresalen de ella. Una arista anulada queda con longitud 0 en
@@ -353,6 +388,7 @@ object BimSceneBuilder {
             val shells = geometry.shells
             clock.mark("contornos")
             // Los muros suben hasta la cara inferior de su cubierta.
+            val joints = ArrayList<Joint>()
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
                 val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(shells, roof.location).orEmpty() }
                 if (ring.isEmpty()) continue
@@ -376,6 +412,13 @@ object BimSceneBuilder {
                             for (i in piece.indices) {
                                 val a = piece[i]
                                 val b = piece[(i + 1) % piece.size]
+                                val previous = piece[(i + piece.size - 1) % piece.size]
+                                val sides = listOf(previous, b).map { to ->
+                                    val length = kotlin.math.hypot(to.xMm - a.xMm, to.yMm - a.yMm)
+                                        .coerceAtLeast(1e-9)
+                                    BimPoint2((to.xMm - a.xMm) / length, (to.yMm - a.yMm) / length)
+                                }
+                                joints += Joint(a, sides, top, maxOf(top, support + face.heightAt(a)))
                                 val middle = BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0)
                                 if (support + face.heightAt(middle) > top + 1.0) joins += Seam(a, b, top)
                             }
@@ -386,6 +429,7 @@ object BimSceneBuilder {
                     if (raised.isNotEmpty()) meshes += BimMesh(wallId, BimMeshKind.WALL, raised)
                 }
             }
+            joints.hideFlush(edges)
             clock.mark("remates bajo cubierta")
             for (slab in document.slabs().filter { it.levelId == level.id }) {
                 // Sin muros que lo cierren se conserva en el modelo, pero no se dibuja.

@@ -233,7 +233,12 @@ class BimReferenceHouseTest {
         val v1 = window("v1", "V-1 1,20×1,15", BimOpeningOperation.SLIDING, 1200.0, 1150.0, 1000.0, 2)
         val v2 = window("v2", "V-2 1,20×2,05", BimOpeningOperation.SWING, 1200.0, 2050.0, 50.0, 2)
         val v3 = window("v3", "V-3 1,00×2,05", BimOpeningOperation.SWING, 1000.0, 2050.0, 50.0)
-        val v4 = window("v4", "V-4 franja 4,70×0,60", BimOpeningOperation.FIXED, 4700.0, 600.0, 130.0)
+        // V-4 (PA-03 y PC-05): tres huecos bajo la viga alta; el pilar P5 queda entre fijo y abatible.
+        // La app no tiene ventana de lamas: ese paño va como fijo.
+        val v4Lamas = window("v4-lamas", "V-4 lamas 1,10×0,60", BimOpeningOperation.FIXED, 1100.0, 600.0, 208.0)
+        val v4Fijo = window("v4-fijo", "V-4 fijo 2,50×0,60", BimOpeningOperation.FIXED, 2500.0, 600.0, 208.0)
+        val v4Abatible =
+            window("v4-abatible", "V-4 abatible 0,70×0,60", BimOpeningOperation.SWING, 700.0, 600.0, 208.0)
         val v5 = window("v5", "V-5 1,00×0,60", BimOpeningOperation.TILT_TURN, 1000.0, 600.0, 1500.0)
         val v6 = window("v6", "V-6 0,50×0,60", BimOpeningOperation.TILT_TURN, 500.0, 600.0, 1500.0)
         val pv1 = window("pv1", "PV-1 corredera 2,10×2,10", BimOpeningOperation.SLIDING, 2100.0, 2100.0, 0.0, 2)
@@ -266,7 +271,9 @@ class BimReferenceHouseTest {
         opening("o-arm1", "arm1-frente", wardrobe("fa1", "FA-1 armario 2,14×2,44", 2140.0), 3700.0 - xp)
         opening("o-arm2", "arm2-frente", wardrobe("fa2b", "FA-2 armario 1,73×2,44", 1730.0), 2250.0 - xw)
         opening("o-arm3", "arm3-frente", wardrobe("fa2", "FA-2 armario 1,75×2,44", 1750.0), 5980.0 - xa3)
-        opening("o-v4", "cub-luz", v4, 2600.0 - xw, 130.0)
+        opening("o-v4-lamas", "cub-luz", v4Lamas, 2900.0 - xw, 208.0)
+        opening("o-v4-fijo", "cub-luz", v4Fijo, 4100.0 - xw, 208.0)
+        opening("o-v4-abatible", "cub-luz", v4Abatible, 6900.0 - xw, 208.0)
 
         // Pilares: P4 y P5 son de 25×30.
         val places = listOf(

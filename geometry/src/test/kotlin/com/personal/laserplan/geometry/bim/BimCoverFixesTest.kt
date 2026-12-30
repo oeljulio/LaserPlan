@@ -87,6 +87,35 @@ class BimCoverFixesTest {
         assertEquals(emptyList<List<BimPoint3>>(), seams)
     }
 
+    @Test
+    fun twoRaisedWallsInLineShowNoJointBetweenThem() {
+        var document = BimDocument.empty()
+        val level = document.levels().single()
+        listOf(0.0 to 2000.0, 2000.0 to 4000.0).forEach { (from, to) ->
+            document = run(
+                document,
+                BimWallEditorCommands.create(
+                    document, level.id, BimPoint2(0.0, from), BimPoint2(0.0, to),
+                    thicknessMm = 200.0, heightMm = 2500.0
+                ).command
+            )
+        }
+        document.walls().forEach { document = run(document, BimCommand.PutWall(it.copy(fixedHeight = false))) }
+        document = run(document, BimCommand.PutElement(BimRoof(
+            BimBuildingId("c"), "C", level.id, BimPoint2(0.0, 2000.0), BimRoofForm.SHED, 25.0, 90.0, 0.0,
+            2600.0, 300.0, outline = listOf(
+                BimPoint2(-100.0, 0.0), BimPoint2(1000.0, 0.0), BimPoint2(1000.0, 4000.0), BimPoint2(-100.0, 4000.0)
+            )
+        )))
+        val old = level.elevationMm + 2500.0
+        val joint = BimSceneBuilder.build(document).edges.chunked(2).filter { (a, b) ->
+            kotlin.math.abs(a.yMm - 2000.0) < 0.5 && kotlin.math.abs(b.yMm - 2000.0) < 0.5 &&
+                kotlin.math.abs(a.xMm - b.xMm) < 0.5 && minOf(a.zMm, b.zMm) > old - 0.5 &&
+                kotlin.math.abs(a.zMm - b.zMm) > 1.0
+        }
+        assertEquals(emptyList<List<BimPoint3>>(), joint)
+    }
+
     /** Si el faldón tiene aristas en el contorno de un pilar de [height] mm, es que tiene hueco. */
     private fun roofIsPierced(height: Double): Boolean {
         var document = BimDocument.empty()
