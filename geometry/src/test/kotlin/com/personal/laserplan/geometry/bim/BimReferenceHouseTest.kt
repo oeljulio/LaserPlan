@@ -172,32 +172,45 @@ class BimReferenceHouseTest {
         low("pb-trastero", partition, p(xt, 2350), p(xt, ye))
 
         // Planta alta.
-        val xw = 2125; val xp = 3650; val xq = 3980; val xm = 5000
+        val xw = 2125; val xp = 3650; val xq = 4030; val xm = 4980
+        val xd = 5930; val xa3 = 5890; val yc = 6500; val yr = 4400
         val y1 = 3040; val ym = 4950; val yd = 5940
         fun high(id: String, type: BimWallTypeId, a: BimPoint2, b: BimPoint2, height: Double = 2500.0,
                  fixed: Boolean = true) = wall(id, pa, type, a, b, height, fixed)
         // Bajo la cubierta inclinada las fachadas suben hasta ella; tras ella, hasta el forjado.
-        high("pa-calle1", facade, p(xw, y0), p(xp, y0), fixed = false)
-        high("pa-calle2", facade, p(xp, y0), p(xt, y0), fixed = false)
-        high("pa-calle3", facade, p(xt, y0), p(xc, y0), fixed = false)
-        high("pa-este1", facade, p(xc, y0), p(xc, yd), fixed = false)
-        high("pa-este2", facade, p(xc, yd), p(xc, yb), height = 2570.0)
-        high("pa-oeste1", facade, p(xw, y0), p(xw, y1), fixed = false)
-        high("pa-oeste2", facade, p(xw, y1), p(xw, yd), fixed = false)
-        high("pa-oeste3", facade, p(xw, yd), p(xw, yb), height = 2570.0)
+        high("pa-calle1", facade, p(xw, y0), p(xp, y0), height = 2470.0, fixed = false)
+        high("pa-calle2", facade, p(xp, y0), p(xt, y0), height = 2470.0, fixed = false)
+        high("pa-calle3", facade, p(xt, y0), p(xc, y0), height = 2470.0, fixed = false)
+        high("pa-este1", facade, p(xc, y0), p(xc, yd), height = 2470.0, fixed = false)
+        high("pa-este2", facade, p(xc, yd), p(xc, yc), height = 2570.0)
+        high("pa-este3", facade, p(xc, yc), p(xc, yb), height = 2570.0)
+        high("pa-oeste1", facade, p(xw, y0), p(xw, y1), height = 2470.0, fixed = false)
+        high("pa-oeste2", facade, p(xw, y1), p(xw, yd), height = 2470.0, fixed = false)
+        high("pa-oeste3", facade, p(xw, yd), p(xw, yc), height = 2570.0)
+        high("pa-oeste4", facade, p(xw, yc), p(xw, yb), height = 2570.0)
         high("pa-fondo1", facade, p(xw, yb), p(xm, yb), height = 2570.0)
         high("pa-fondo2", facade, p(xm, yb), p(xc, yb), height = 2570.0)
         high("pa-dorms", partition, p(xm, yd), p(xm, yb))
         high("pa-pasillo1", partition, p(xw, yd), p(xq, yd))
         high("pa-pasillo2", partition, p(xq, yd), p(xm, yd))
-        high("pa-pasillo3", partition, p(xm, yd), p(xc, yd))
+        high("pa-pasillo3", partition, p(xm, yd), p(xa3, yd))
+        high("pa-pasillo4", partition, p(xa3, yd), p(xc, yd))
         high("pa-principal1", partition, p(xp, ym), p(xq, ym))
-        high("pa-principal2", partition, p(xq, ym), p(xt, ym))
+        high("pa-principal2", partition, p(xq, ym), p(xa3, ym))
+        high("pa-principal3", partition, p(xa3, ym), p(xt, ym))
         high("pa-escalera", partition, p(xt, y0), p(xt, ym))
         high("pa-banos1", partition, p(xp, y0), p(xp, y1))
-        high("pa-banos2", partition, p(xp, y1), p(xp, ym))
+        high("pa-banos2", partition, p(xp, y1), p(xp, yr))
+        high("pa-banos3", partition, p(xp, yr), p(xp, ym))
         high("pa-entre-banos", bathPartition, p(xw, y1), p(xp, y1))
         high("pa-bano2", partition, p(xq, ym), p(xq, yd))
+        // Armarios empotrados: frente de tabique y costado.
+        high("arm2-costado", partition, p(xq, yd), p(xq, yc))
+        high("arm2-frente", partition, p(xw, yc), p(xq, yc))
+        high("arm3-costado", partition, p(xa3, yd), p(xa3, yc))
+        high("arm3-frente", partition, p(xa3, yc), p(xc, yc))
+        high("arm1-costado", partition, p(xa3, yr), p(xa3, ym))
+        high("arm1-frente", partition, p(xp, yr), p(xa3, yr))
         // Antepecho sobre la azotea, bajo el extremo alto de la cubierta inclinada.
         wall("cub-luz", top, facade, p(xw, 6025), p(xc, 6025), 850.0)
 
@@ -236,11 +249,17 @@ class BimReferenceHouseTest {
         opening("o-v5b", "pa-oeste2", v5, 3800.0 - y1, 1500.0)
         opening("o-v3a", "pa-fondo1", v3, 3950.0 - xw, 50.0)
         opening("o-v3b", "pa-fondo2", v3, 5050.0 - xm, 50.0)
-        opening("o-d2", "pa-pasillo2", d85, 4090.0 - xq)
-        opening("o-d3", "pa-pasillo3", d85, 5060.0 - xm)
-        opening("o-dp", "pa-principal2", d85, 5920.0 - xq)
+        opening("o-d2", "pa-pasillo2", d85, 4080.0 - xq)
+        opening("o-d3", "pa-pasillo3", d85, 5030.0 - xm)
+        opening("o-dp", "pa-principal3", d85, 5940.0 - xa3)
         opening("o-bano1", "pa-banos1", d85, 260.0 - y0)
         opening("o-bano2", "pa-bano2", d85, 5020.0 - ym)
+        fun wardrobe(id: String, name: String, width: Double) = style(
+            id, name, BimOpeningType.DOOR, BimOpeningOperation.SLIDING, width, 2440.0, 0.0
+        )
+        opening("o-arm1", "arm1-frente", wardrobe("fa1", "FA-1 armario 2,14×2,44", 2140.0), 3700.0 - xp)
+        opening("o-arm2", "arm2-frente", wardrobe("fa2b", "FA-2 armario 1,73×2,44", 1730.0), 2250.0 - xw)
+        opening("o-arm3", "arm3-frente", wardrobe("fa2", "FA-2 armario 1,75×2,44", 1750.0), 5940.0 - xa3)
         opening("o-v4", "cub-luz", v4, 2600.0 - xw, 130.0)
 
         // Pilares: P4 y P5 son de 25×30.
@@ -270,8 +289,10 @@ class BimReferenceHouseTest {
             BimPad("Z7", listOf(id(7)), 1400.0, 1400.0, 500.0, -5.0, 5.0),
             BimPad("Z8-9", listOf(id(8), id(9)), 2000.0, 1400.0, 500.0, 205.0, 5.0)
         )
-        fun va(a: Int, b: Int) = BimTieBeam("VA $a-$b", id(a), id(b), 400.0, 400.0, 1300.0)
-        fun vc(a: Int, b: Int) = BimTieBeam("VC $a-$b", id(a), id(b), 400.0, 500.0, 1200.0)
+        // En la medianera (pilares 3, 6 y 9) se desvían para no invadir la parcela vecina.
+        fun flush(a: Int, b: Int) = if (a % 3 == 0 && b % 3 == 0) 75.0 else 0.0
+        fun va(a: Int, b: Int) = BimTieBeam("VA $a-$b", id(a), id(b), 400.0, 400.0, 1300.0, flush(a, b))
+        fun vc(a: Int, b: Int) = BimTieBeam("VC $a-$b", id(a), id(b), 400.0, 500.0, 1200.0, flush(a, b))
         val ties = listOf(va(1, 2), va(4, 5), va(7, 8), va(4, 7), va(5, 8), va(6, 9), vc(1, 4), vc(2, 5), vc(3, 6))
         run(
             BimCommand.PutLevel(
@@ -285,12 +306,17 @@ class BimReferenceHouseTest {
         )
 
         // Forjados.
+        val joist = BimSlabTypeId("forjado-25-5")
+        run(BimCommand.PutSlabType(BimSlabType(
+            joist, "Forjado unidireccional 25+5", BimSlabUse.INTERMEDIATE,
+            listOf(BimWallLayer(material("forjado-uni-hormigon"), 300.0, BimLayerFunction.STRUCTURE))
+        )))
         run(BimCommand.PutSlab(BimSlab(
-            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 300.0, -80.0,
+            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 300.0, -80.0, joist,
             outline = rect(2000, 0, 7980, 10000)
         )))
         run(BimCommand.PutSlab(BimSlab(
-            BimSlabId("f2"), "Forjado 2 (25+5)", top, p(5000, 8000), 300.0, 0.0,
+            BimSlabId("f2"), "Forjado 2 (25+5)", top, p(5000, 8000), 300.0, 0.0, joist,
             outline = rect(2000, 5900, 7980, 10000)
         )))
         run(BimCommand.PutElement(BimSlabHole(

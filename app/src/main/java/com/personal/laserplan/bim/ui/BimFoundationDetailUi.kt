@@ -50,16 +50,18 @@ internal data class BimTieText(
     val to: com.personal.laserplan.geometry.bim.BimBuildingId,
     val width: String,
     val depth: String,
-    val top: String
+    val top: String,
+    val offset: String = "0"
 ) {
     fun toTie(): BimTieBeam = BimTieBeam(
-        name, from, to, decimal(width), decimal(depth), top.takeIf { it.isNotBlank() }?.let(::decimal)
+        name, from, to, decimal(width), decimal(depth), top.takeIf { it.isNotBlank() }?.let(::decimal),
+        decimal(offset)
     )
 
     companion object {
         fun of(tie: BimTieBeam) = BimTieText(
             tie.name, tie.from, tie.to, millimeters(tie.widthMm), millimeters(tie.depthMm),
-            tie.topMm?.let(::millimeters) ?: ""
+            tie.topMm?.let(::millimeters) ?: "", millimeters(tie.offsetMm)
         )
     }
 }
@@ -134,6 +136,7 @@ internal fun BimTieEditor(columns: List<BimColumn>, ties: List<BimTieText>, onCh
         NumberText(tie.top, tie.name + ": cara superior bajo la planta mm (opcional)", "tie-top-$index") {
             put(tie.copy(top = it))
         }
+        NumberText(tie.offset, tie.name + ": desvío lateral mm", "tie-offset-$index") { put(tie.copy(offset = it)) }
         TextButton(onClick = { onChange(ties.filterIndexed { i, _ -> i != index }) }) { Text("Quitar " + tie.name) }
     }
     TextButton(

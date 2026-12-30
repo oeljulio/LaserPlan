@@ -110,6 +110,8 @@ data class BimPad(
  * Viga de cimentación entre los ejes de dos pilares.
  *
  * @property topMm cara superior en mm por debajo de la planta; nulo la iguala a la de las zapatas.
+ * @property offsetMm desvío lateral del eje respecto a la línea entre pilares, positivo hacia la
+ * izquierda yendo de [from] a [to]; sirve para enrasarla con la medianera.
  */
 data class BimTieBeam(
     val name: String,
@@ -117,9 +119,11 @@ data class BimTieBeam(
     val to: BimBuildingId,
     val widthMm: Double,
     val depthMm: Double,
-    val topMm: Double? = null
+    val topMm: Double? = null,
+    val offsetMm: Double = 0.0
 ) {
     init {
+        require(offsetMm.isFinite()) { "El desvío de la riostra no es válido." }
         require(name.isNotBlank()) { "La riostra necesita nombre." }
         require(from != to) { "La riostra " + name + " debe unir dos pilares distintos." }
         require(listOf(widthMm, depthMm).all { it.isFinite() && it >= 50.0 }) {
@@ -250,7 +254,10 @@ object BimFoundationGeometry {
         data.ties.forEach { tie ->
             val a = byId[tie.from]?.location ?: return@forEach
             val b = byId[tie.to]?.location ?: return@forEach
-            strip(a, b, tie.widthMm)?.let {
+            val length = a.distanceTo(b)
+            val dx = if (length < 1.0) 0.0 else -(b.yMm - a.yMm) / length * tie.offsetMm
+            val dy = if (length < 1.0) 0.0 else (b.xMm - a.xMm) / length * tie.offsetMm
+            strip(BimPoint2(a.xMm + dx, a.yMm + dy), BimPoint2(b.xMm + dx, b.yMm + dy), tie.widthMm)?.let {
                 add(BimFoundationPart.BEAM, it, tie.topMm?.let { d -> top - d } ?: footingTop, tie.depthMm, tie = tie.name)
             }
         }

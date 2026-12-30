@@ -249,7 +249,10 @@ object BimNativeCodec {
                                 linkedMapOf<String, Any?>(
                                     "name" to t.name, "from" to t.from.value, "to" to t.to.value,
                                     "widthMm" to t.widthMm, "depthMm" to t.depthMm
-                                ).apply { t.topMm?.let { top -> put("topMm", top) } }
+                                ).apply {
+                                    t.topMm?.let { top -> put("topMm", top) }
+                                    if (t.offsetMm != 0.0) put("offsetMm", t.offsetMm)
+                                }
                             })
                         })
                     }
@@ -1173,11 +1176,12 @@ object BimNativeCodec {
         val ties = if ("ties" !in item) emptyList() else array(item, "ties", path).mapIndexed { index, entry ->
             val at = path + ".ties[" + index + "]"
             val tie = objectValue(entry, at)
-            exactKeys(tie, setOf("name", "from", "to", "widthMm", "depthMm") + setOf("topMm").filter { it in tie }, at)
+            exactKeys(tie, setOf("name", "from", "to", "widthMm", "depthMm") + setOf("topMm", "offsetMm").filter { it in tie }, at)
             BimTieBeam(
                 string(tie, "name", at), BimBuildingId(string(tie, "from", at)), BimBuildingId(string(tie, "to", at)),
                 number(tie, "widthMm", at), number(tie, "depthMm", at),
-                if ("topMm" in tie) number(tie, "topMm", at) else null
+                if ("topMm" in tie) number(tie, "topMm", at) else null,
+                if ("offsetMm" in tie) number(tie, "offsetMm", at) else 0.0
             )
         }
         val types = if (typed.isEmpty()) emptyList() else array(item, "types", path).mapIndexed { index, entry ->
