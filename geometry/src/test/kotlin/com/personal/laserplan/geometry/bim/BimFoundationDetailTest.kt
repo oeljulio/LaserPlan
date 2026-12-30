@@ -100,7 +100,7 @@ class BimFoundationDetailTest {
             material, startTopMm = 2750.0, endTopMm = 4000.0
         )
         document = run(document, BimCommand.PutElement(beam))
-        val mesh = BimSceneBuilder.build(document).meshes.single { it.id == "v" }
+        val mesh = BimSceneBuilder.build(document).meshes.single { it.elementId == "v" }
         assertEquals(level.elevationMm + 4000.0, mesh.triangles.maxOf { it.zMm }, 1e-6)
         assertEquals(level.elevationMm + 2500.0, mesh.triangles.minOf { it.zMm }, 1e-6)
         val decoded = BimNativeCodec.decode(BimNativeCodec.encode(document))

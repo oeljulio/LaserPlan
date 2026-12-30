@@ -363,8 +363,8 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 if (element.inclined) {
                     Numbers(element, listOf(
                         Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
-                        Field("Cara superior al inicio mm", element.startTopMm!!),
-                        Field("Cara superior al final mm", element.endTopMm!!)
+                        Field("Cara superior al inicio mm", element.startTopMm ?: 0.0),
+                        Field("Cara superior al final mm", element.endTopMm ?: 0.0)
                     ), viewModel) {
                         element.copy(widthMm = it[0], depthMm = it[1], startTopMm = it[2], endTopMm = it[3])
                     }
