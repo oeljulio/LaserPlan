@@ -168,7 +168,9 @@ data class BimBeam(
     val depthMm: Double,
     val materialId: BimMaterialId,
     val startTopMm: Double? = null,
-    val endTopMm: Double? = null
+    val endTopMm: Double? = null,
+    /** Desvío del volumen respecto al eje, positivo a la izquierda al ir de [location] a [end]. */
+    val offsetMm: Double = 0.0
 ) : BimBuildingElement {
     /** Si tiene cotas propias en sus extremos. */
     val inclined: Boolean get() = startTopMm != null && endTopMm != null

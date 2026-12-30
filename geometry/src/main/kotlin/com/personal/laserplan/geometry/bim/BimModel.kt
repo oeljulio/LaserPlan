@@ -1163,6 +1163,7 @@ object BimDocumentValidator {
                 is BimBeam -> positive(element.widthMm, element.depthMm) &&
                     (element.startTopMm == null) == (element.endTopMm == null) &&
                     listOfNotNull(element.startTopMm, element.endTopMm).all { it.isFinite() } &&
+                    element.offsetMm in -2000.0..2000.0 &&
                     element.location.distanceTo(element.end) >= 100.0 && element.materialId in document.materialStore
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)

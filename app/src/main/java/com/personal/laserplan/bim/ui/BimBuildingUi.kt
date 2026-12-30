@@ -365,16 +365,21 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     Numbers(element, listOf(
                         Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
                         Field("Cara superior al inicio mm", element.startTopMm ?: 0.0),
-                        Field("Cara superior al final mm", element.endTopMm ?: 0.0)
+                        Field("Cara superior al final mm", element.endTopMm ?: 0.0),
+                        Field("Desvío lateral mm", element.offsetMm)
                     ), viewModel) {
-                        element.copy(widthMm = it[0], depthMm = it[1], startTopMm = it[2], endTopMm = it[3])
+                        element.copy(
+                            widthMm = it[0], depthMm = it[1], startTopMm = it[2], endTopMm = it[3], offsetMm = it[4]
+                        )
                     }
                     TextButton(onClick = { viewModel.updateElement(element.copy(startTopMm = null, endTopMm = null)) }) {
                         Text("Volver a horizontal")
                     }
                 } else {
-                    Numbers(element, listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm)),
-                        viewModel) { element.copy(widthMm = it[0], depthMm = it[1]) }
+                    Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
+                        Field("Desvío lateral mm", element.offsetMm)
+                    ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], offsetMm = it[2]) }
                     TextButton(onClick = {
                         // Parte de la altura que ya tiene, para no moverla al inclinarla.
                         val top = BimBeams.top(document, element) - (document.level(element.levelId)?.elevationMm ?: 0.0)

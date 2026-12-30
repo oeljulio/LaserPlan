@@ -34,8 +34,10 @@ object BimElementPlacement {
         val turn = Math.toRadians(angle(beam))
         val dx = -sin(turn) * beam.widthMm / 2.0
         val dy = cos(turn) * beam.widthMm / 2.0
-        val a = beam.location
-        val b = beam.end
+        val shiftX = -sin(turn) * beam.offsetMm
+        val shiftY = cos(turn) * beam.offsetMm
+        val a = BimPoint2(beam.location.xMm + shiftX, beam.location.yMm + shiftY)
+        val b = BimPoint2(beam.end.xMm + shiftX, beam.end.yMm + shiftY)
         return listOf(
             BimPoint2(a.xMm - dx, a.yMm - dy), BimPoint2(b.xMm - dx, b.yMm - dy),
             BimPoint2(b.xMm + dx, b.yMm + dy), BimPoint2(a.xMm + dx, a.yMm + dy)

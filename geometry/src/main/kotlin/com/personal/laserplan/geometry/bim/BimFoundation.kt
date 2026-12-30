@@ -257,7 +257,12 @@ object BimFoundationGeometry {
             val length = a.distanceTo(b)
             val dx = if (length < 1.0) 0.0 else -(b.yMm - a.yMm) / length * tie.offsetMm
             val dy = if (length < 1.0) 0.0 else (b.xMm - a.xMm) / length * tie.offsetMm
-            strip(BimPoint2(a.xMm + dx, a.yMm + dy), BimPoint2(b.xMm + dx, b.yMm + dy), tie.widthMm)?.let {
+            // Sobre su zapata la riostra acaba en el eje: lo que se alargase saldría por fuera.
+            val footings = result.filter { it.part == BimFoundationPart.FOOTING }.map { it.rings.first() }
+            fun held(p: BimPoint2) = footings.any { BimRoomGeometry.shellAt(listOf(it), p) != null }
+            val from = BimPoint2(a.xMm + dx, a.yMm + dy)
+            val to = BimPoint2(b.xMm + dx, b.yMm + dy)
+            strip(from, to, tie.widthMm, held(from), held(to))?.let {
                 add(BimFoundationPart.BEAM, it, tie.topMm?.let { d -> top - d } ?: footingTop, tie.depthMm, tie = tie.name)
             }
         }
@@ -322,7 +327,9 @@ object BimFoundationGeometry {
     }
 
     /** Banda de [width] sobre el eje, prolongada media anchura en los extremos. */
-    private fun strip(a: BimPoint2, b: BimPoint2, width: Double): List<BimPoint2>? {
+    private fun strip(
+        a: BimPoint2, b: BimPoint2, width: Double, startHeld: Boolean = false, endHeld: Boolean = false
+    ): List<BimPoint2>? {
         val length = a.distanceTo(b)
         if (length < 1.0) return null
         val ux = (b.xMm - a.xMm) / length
@@ -330,6 +337,8 @@ object BimFoundationGeometry {
         val half = width / 2.0
         fun at(station: Double, side: Double) =
             BimPoint2(a.xMm + ux * station - uy * side, a.yMm + uy * station + ux * side)
-        return listOf(at(-half, -half), at(length + half, -half), at(length + half, half), at(-half, half))
+        val first = if (startHeld) 0.0 else -half
+        val last = if (endHeld) length else length + half
+        return listOf(at(first, -half), at(last, -half), at(last, half), at(first, half))
     }
 }

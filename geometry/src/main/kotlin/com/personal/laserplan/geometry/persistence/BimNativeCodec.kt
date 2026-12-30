@@ -155,6 +155,9 @@ object BimNativeCodec {
     /** Meseta de arranque de las escaleras. */
     const val STAIR_LANDING_SCHEMA_VERSION = 29
 
+    /** Desvío lateral de las vigas. */
+    const val BEAM_OFFSET_SCHEMA_VERSION = 30
+
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
         val fixed = document.walls().filter { it.fixedHeight }.map { it.id.value } +
@@ -172,7 +175,8 @@ object BimNativeCodec {
         // El emplazamiento usa la versión más alta: se escriben todos los campos anteriores.
         // Como las anteriores, escribe todas las secciones de las versiones previas.
         val landed = document.elements().any { it is BimStair && it.startLandingMm > 0.0 }
-        val detailed = landed || document.levels().any { level ->
+        val shifted = document.elements().any { it is BimBeam && it.offsetMm != 0.0 }
+        val detailed = shifted || landed || document.levels().any { level ->
             level.foundation?.let {
                 it.footingTopMm != null || !it.automaticBeams || it.pads.isNotEmpty() || it.ties.isNotEmpty()
             } == true
@@ -496,7 +500,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -542,7 +546,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..STAIR_LANDING_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..BEAM_OFFSET_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -1153,6 +1157,7 @@ object BimNativeCodec {
             )).also {
                 element.startTopMm?.let { top -> map["startTopMm"] = top }
                 element.endTopMm?.let { top -> map["endTopMm"] = top }
+                if (element.offsetMm != 0.0) map["offsetMm"] = element.offsetMm
             }
         }
         return map
@@ -1251,7 +1256,7 @@ object BimNativeCodec {
                 .filter { it in item }.toSet()
             kind == "column" && "footing" in item -> setOf("footing")
             kind == "stair" -> setOf("holeOutline", "waistMm", "startLandingMm").filter { it in item }.toSet()
-            kind == "beam" -> setOf("startTopMm", "endTopMm").filter { it in item }.toSet()
+            kind == "beam" -> setOf("startTopMm", "endTopMm", "offsetMm").filter { it in item }.toSet()
             else -> emptySet()
         }
         exactKeys(item, own + opening + rules + outline + setOf("kind", "id", "name", "levelId", "xMm", "yMm"), path)
@@ -1299,7 +1304,8 @@ object BimNativeCodec {
                 id, name, level, at, BimPoint2(value("endXMm"), value("endYMm")), value("widthMm"),
                 value("depthMm"), BimMaterialId(string(item, "materialId", path)),
                 if ("startTopMm" in item) value("startTopMm") else null,
-                if ("endTopMm" in item) value("endTopMm") else null
+                if ("endTopMm" in item) value("endTopMm") else null,
+                offsetMm = if ("offsetMm" in outline) value("offsetMm") else 0.0
             )
             else -> BimSlabHole(
                 id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"),

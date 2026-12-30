@@ -69,7 +69,7 @@ object BimSceneBuilder {
     /** Volumen que un pilar cede al cerramiento que pasa sobre él. */
     private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
-    /** Cara inferior, en cota absoluta, de un tramo o meseta de escalera sobre su planta [ring]. */
+    /** Cara inferior, en cota absoluta, de una escalera o de una viga sobre su planta [ring]. */
     private class Soffit(val stair: BimBuildingId, val ring: List<BimPoint2>, val height: (BimPoint2) -> Double)
 
     /** Aristas que dibujó cada elemento y bandas de muros, para poder ocultar sin recalcular. */
@@ -353,6 +353,7 @@ object BimSceneBuilder {
             meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
         }
         clock.mark("vigas y preparación")
+        val nodeSoffits = nodes.pieces.map { Soffit(it.owner, it.rings.first(), it.bottom) }
         for (level in document.levels()) {
             val upper = BimStoreys.shellsAbove(document, level)
             // Solo la planta superior con forjado propio sustituye a la cubierta.
@@ -390,8 +391,12 @@ object BimSceneBuilder {
             clock.mark("uniones de muros")
             // Cada muro se calcula por separado y se recoge en orden: el resultado no depende del reparto.
             val wallShells = geometry.shells
+            // Los pilares de abajo llegan al piso terminado y los muros arrancan antes, en el forjado.
+            val stubs = allColumns.filter {
+                it !in columns && it.top > level.elevationMm - STUB_MM && it.top <= level.elevationMm + 1.0
+            }
             val built = profiles.parallelStream().map { profile ->
-                wallPart(document, profile, columns, beams, levelled, soffits, masonry, layers, upper, wallShells)
+                wallPart(document, profile, columns, beams, levelled, soffits, nodeSoffits, stubs, masonry, layers, upper, wallShells)
             }.collect(Collectors.toList())
             for ((index, part) in built.withIndex()) {
                 meshes += part.meshes
@@ -428,7 +433,23 @@ object BimSceneBuilder {
                             .flatMap { BimRoomGeometry.minus(it, covered) }.map { it.first() }
                         for (piece in open) {
                             if (piece.all { support + face.heightAt(it) <= top + 1.0 }) continue
-                            solid(listOf(piece), { top }, { maxOf(top, support + face.heightAt(it)) }, raised, edges)
+                            val beamsAbove = nodeSoffits.filter { soffit ->
+                                soffit.ring.minOf { soffit.height(it) } > top - 500.0 &&
+                                    BimRoomGeometry.common(piece, soffit.ring).isNotEmpty()
+                            }
+                            for (rings in BimRoomGeometry.minus(piece, beamsAbove.map { it.ring })) {
+                                solid(rings, { top }, { maxOf(top, support + face.heightAt(it)) }, raised, edges)
+                            }
+                            for (soffit in beamsAbove) {
+                                for (part in BimRoomGeometry.common(piece, soffit.ring)) {
+                                    if (part.all { soffit.height(it) <= top + 1.0 }) continue
+                                    solid(
+                                        listOf(part), { top },
+                                        { maxOf(top, minOf(soffit.height(it), support + face.heightAt(it))) },
+                                        raised, edges
+                                    )
+                                }
+                            }
                             for (i in piece.indices) {
                                 val a = piece[i]
                                 val b = piece[(i + 1) % piece.size]
@@ -513,11 +534,29 @@ object BimSceneBuilder {
                                         column.top >= base + face.heightAt(it) + vertical - 1.0
                                     }
                                 }.map { it.footprint }
+                                fun low(p: BimPoint2) = base + face.heightAt(p)
+                                fun high(p: BimPoint2) = low(p) + vertical
+                                // Las aristas salen del faldón entero, sin rayas sobre las vigas.
                                 for (rings in BimRoomGeometry.minus(face.ring, cuts + through)) {
-                                    solid(
-                                        rings, { base + face.heightAt(it) },
-                                        { base + face.heightAt(it) + vertical }, triangles, edges
-                                    )
+                                    solid(rings, ::low, ::high, ArrayList(), edges)
+                                }
+                                val inside = nodes.pieces.filter { piece ->
+                                    piece.rings.first().any { piece.top(it) > low(it) && piece.bottom(it) < high(it) }
+                                }
+                                val over = inside.map { it.rings.first() }
+                                for (rings in BimRoomGeometry.minus(face.ring, cuts + through + over)) {
+                                    solid(rings, ::low, ::high, triangles, ArrayList())
+                                }
+                                for (piece in inside) {
+                                    for (part in BimRoomGeometry.common(face.ring, piece.rings.first())) {
+                                        for (rings in BimRoomGeometry.minus(part, cuts + through)) {
+                                            if (rings.first().all { piece.top(it) >= high(it) - 1.0 }) continue
+                                            solid(
+                                                rings, { minOf(high(it), maxOf(low(it), piece.top(it))) }, ::high,
+                                                triangles, ArrayList()
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -607,7 +646,7 @@ object BimSceneBuilder {
     /** Volúmenes, aristas y remates de un muro; solo lee datos compartidos, así que admite hilos. */
     private fun wallPart(
         document: BimDocument, profile: BimWallOutline, columns: List<BimStoreys.ColumnSpan>,
-        beams: List<Band>, levelled: List<Band>, soffits: List<Soffit>,
+        beams: List<Band>, levelled: List<Band>, soffits: List<Soffit>, nodeSoffits: List<Soffit>, stubs: List<BimStoreys.ColumnSpan>,
         masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>,
         shells: List<List<BimPoint2>>
     ): WallPart {
@@ -633,13 +672,28 @@ object BimSceneBuilder {
         val crossed = soffits.filter { soffit ->
             (1..19).any { BimRoomGeometry.shellAt(listOf(soffit.ring), BimPoint2(start.xMm + (end.xMm - start.xMm) * it / 20.0, start.yMm + (end.yMm - start.yMm) * it / 20.0)) != null }
         }.map { it.stair }.toSet()
-        val under = soffits.filter { it.stair in crossed }
+        // Y las vigas con cotas propias que le pasan por encima: el muro llega a su cara inferior.
+        val beamsOver = nodeSoffits.filter { soffit ->
+            base < soffit.ring.minOf { soffit.height(it) } - 500.0 &&
+                BimRoomGeometry.common(outline, soffit.ring).any { abs(BimRoomGeometry.signedArea(it)) > 100.0 }
+        }
+        val under = soffits.filter { it.stair in crossed } + beamsOver
         val free = BimRoomGeometry.minus(outline, columns.map { it.footprint } + under.map { it.ring })
-        val occupied = columns.map { Band(it.footprint, it.base, it.top) } + beams
+        val occupied = (columns + stubs).map { Band(it.footprint, it.base, it.top) } + beams
         free.forEach { rings ->
             bands.getOrPut(base to top) { ArrayList() } +=
                 BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
-            wallTops += Triple(wall.id.value, rings.first(), top)
+        }
+        // El recrecido bajo cubierta cuenta con toda la planta: las vigas lo limitan allí.
+        BimRoomGeometry.minus(outline, columns.map { it.footprint })
+            .forEach { wallTops += Triple(wall.id.value, it.first(), top) }
+        // Aristas propias de la parte que queda bajo una viga.
+        for (soffit in beamsOver) {
+            for (part in BimRoomGeometry.common(outline, soffit.ring)) {
+                for (rings in BimRoomGeometry.minus(part, columns.map { it.footprint })) {
+                    solid(rings, { base }, { maxOf(base, minOf(top, soffit.height(it))) }, ArrayList(), edges)
+                }
+            }
         }
 
         fun at(station: Double, side: Double) =
@@ -753,7 +807,19 @@ object BimSceneBuilder {
                 open.forEach { addBody(triangles, layered, bandsHere, it, low, high, occupied) }
                 for (soffit in under) {
                     for (part in BimRoomGeometry.common(piece, soffit.ring)) {
-                        addUnder(triangles, edges, part, low, high, soffit.height, occupied)
+                        val lines = if (soffit in beamsOver) ArrayList() else edges
+                        if (bandsHere.isEmpty()) {
+                            addUnder(triangles, lines, part, low, high, soffit.height, occupied)
+                        } else {
+                            for (band in bandsHere) {
+                                val target = layered.getOrPut(band.materialId) { ArrayList() }
+                                for (shared in BimRoomGeometry.common(part, band.outerRing)) {
+                                    for (rings in BimRoomGeometry.minus(shared, band.holes)) {
+                                        addUnder(target, ArrayList(), rings.first(), low, high, soffit.height, occupied)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -812,6 +878,9 @@ object BimSceneBuilder {
             }
         }
     }
+
+    /** Cuánto por debajo del piso puede terminar un pilar que un muro de encima aún pisa. */
+    private const val STUB_MM = 150.0
 
     private fun addBody(
         plain: MutableList<BimPoint3>, layered: MutableMap<BimMaterialId, MutableList<BimPoint3>>,

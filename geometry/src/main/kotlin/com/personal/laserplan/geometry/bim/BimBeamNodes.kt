@@ -211,9 +211,10 @@ internal class BimBeamNodes private constructor(
                         (other.location.distanceTo(at) < 1.0 || other.end.distanceTo(at) < 1.0)
                 }.map { other ->
                     val l = other.location.distanceTo(other.end)
-                    // Cuánto ocupa la otra viga a lo largo de este eje.
-                    abs((other.end.xMm - other.location.xMm) / l * iy - (other.end.yMm - other.location.yMm) / l * ix) *
-                        other.widthMm / 2.0
+                    // Cuánto ocupa la otra viga, con su desvío, a lo largo de este eje.
+                    val across = (other.end.xMm - other.location.xMm) / l * iy -
+                        (other.end.yMm - other.location.yMm) / l * ix
+                    abs(across) * other.widthMm / 2.0 + across * other.offsetMm
                 }
                 return (faces + others + already).maxOrNull() ?: already
             }
@@ -222,7 +223,8 @@ internal class BimBeamNodes private constructor(
             val from = -extra(beam.location, -ux, -uy, joinedBy(beam.location, -ux, -uy))
             val to = length + extra(beam.end, ux, uy, joinedBy(beam.end, ux, uy))
             fun point(along: Double, side: Double) = BimPoint2(
-                beam.location.xMm + ux * along - uy * side, beam.location.yMm + uy * along + ux * side
+                beam.location.xMm + ux * along - uy * (side + beam.offsetMm),
+                beam.location.yMm + uy * along + ux * (side + beam.offsetMm)
             )
             return listOf(point(from, -half), point(to, -half), point(to, half), point(from, half))
         }

@@ -120,11 +120,12 @@ class BimReferenceHouseTest {
     )
 
     private fun beam(id: String, level: BimLevelId, a: BimPoint2, b: BimPoint2, width: Int, depth: Int,
-                     startTop: Double? = null, endTop: Double? = null) = run(
+                     startTop: Double? = null, endTop: Double? = null,
+                     offset: Int = 0) = run(
         BimCommand.PutElement(
             BimBeam(
                 BimBuildingId(id), id, level, a, b, width.toDouble(), depth.toDouble(),
-                material("hormigon-armado"), startTop, endTop
+                material("hormigon-armado"), startTop, endTop, offset.toDouble()
             )
         )
     )
@@ -303,7 +304,8 @@ class BimReferenceHouseTest {
             BimPad("Z8-9", listOf(id(8), id(9)), 2000.0, 1400.0, 500.0, 205.0, 5.0)
         )
         // En la medianera (pilares 3, 6 y 9) se desvían para no invadir la parcela vecina.
-        fun flush(a: Int, b: Int) = if (a % 3 == 0 && b % 3 == 0) 75.0 else 0.0
+        // La riostra de la calle va enrasada con la parcela (PE-01).
+        fun flush(a: Int, b: Int) = if (a == 1 && b == 2 || a % 3 == 0 && b % 3 == 0) 75.0 else 0.0
         fun va(a: Int, b: Int) = BimTieBeam("VA $a-$b", id(a), id(b), 400.0, 400.0, 1300.0, flush(a, b))
         fun vc(a: Int, b: Int) = BimTieBeam("VC $a-$b", id(a), id(b), 400.0, 500.0, 1200.0, flush(a, b))
         val ties = listOf(va(1, 2), va(4, 5), va(7, 8), va(4, 7), va(5, 8), va(6, 9), vc(1, 4), vc(2, 5), vc(3, 6))
@@ -353,17 +355,20 @@ class BimReferenceHouseTest {
 
         // Vigas planas del forjado 1 (desde planta baja) y del forjado 2 (desde planta alta).
         fun grid(prefix: String, level: BimLevelId, rows: List<Int>) {
-            listOf("A" to 2625, "B" to 6775).forEach { (name, x) ->
-                rows.zipWithNext().forEach { (a, b) -> beam("$prefix-$name-$a", level, p(x, a), p(x, b), 400, 300) }
+            // PE-04: las vigas de 40 van enrasadas con la cara exterior de sus pilares (A y C) y
+            // la B con la cara del hueco de escalera; las de 30 de fachada, igual.
+            listOf(Triple("A", 2625, -75), Triple("B", 6775, 75)).forEach { (name, x, offset) ->
+                rows.zipWithNext().forEach { (a, b) ->
+                    beam("$prefix-$name-$a", level, p(x, a), p(x, b), 400, 300, offset = offset)
+                }
             }
             rows.zipWithNext().forEach { (a, b) ->
-                // En la medianera la viga queda enrasada con el borde de la parcela.
                 val width = if (a == 125) 250 else 400
-                val x = 7980 - width / 2
-                beam("$prefix-C-$a", level, p(x, a), p(x, b), width, 300)
+                beam("$prefix-C-$a", level, p(7855, a), p(7855, b), width, 300, offset = if (a == 125) 0 else 75)
             }
             rows.forEach { y ->
-                beam("$prefix-fila$y-1", level, p(2625, y), p(6775, y), 300, 300)
+                val offset = if (y == 125) 25 else if (y == 9875) -25 else 0
+                beam("$prefix-fila$y-1", level, p(2625, y), p(6775, y), 300, 300, offset = offset)
                 beam("$prefix-fila$y-2", level, p(6775, y), p(7855, y), 250, 300)
             }
         }
@@ -373,8 +378,8 @@ class BimReferenceHouseTest {
         // Vigas del forjado 3, inclinadas de la calle hacia atrás (cara superior sobre la planta alta).
         // 5 cm por debajo de la teja para que no asomen.
         fun roofTop(y: Int) = 5700.0 + 0.208 * y - 2980.0
-        listOf("A" to 2625, "B" to 6775, "C" to 7855).forEach { (name, x) ->
-            beam("f3-$name", pa, p(x, 125), p(x, 6050), 400, 250, roofTop(125), roofTop(6050))
+        listOf(Triple("A", 2625, -75), Triple("B", 6775, 75), Triple("C", 7855, 75)).forEach { (name, x, offset) ->
+            beam("f3-$name", pa, p(x, 125), p(x, 6050), 400, 250, roofTop(125), roofTop(6050), offset)
         }
         listOf(125, 6050).forEach { y ->
             beam("f3-fila$y-1", pa, p(2625, y), p(6775, y), 250, 300, roofTop(y), roofTop(y))
@@ -470,6 +475,23 @@ class BimReferenceHouseTest {
         assertEquals(5000.0, BimBuildingGeometry.steps(stair).maxOf { step -> step.ring.maxOf { it.yMm } }, 1e-6)
         // La viga alta hace de dintel de la V-4: no queda dintel dentro de ella.
         assertTrue(scene.meshes.none { it.elementId == "cub-luz" && it.kind == BimMeshKind.LINTEL })
+        // Ninguna viga ni riostra sale de la parcela (x de 2,00 a 7,98; calle en y = 0).
+        val structure = scene.meshes.filter { it.kind == BimMeshKind.BEAM || "tie:" in it.elementId }
+            .flatMap { it.triangles }
+        assertTrue("x ${structure.minOf { it.xMm }}", structure.minOf { it.xMm } >= 1999.0)
+        assertTrue("x ${structure.maxOf { it.xMm }}", structure.maxOf { it.xMm } <= 7981.0)
+        assertTrue("y ${structure.minOf { it.yMm }}", structure.minOf { it.yMm } >= -1.0)
+        // La pared de la calle muere bajo su viga.
+        val front = scene.meshes.filter { it.elementId.startsWith("pa-calle") && it.kind == BimMeshKind.WALL }
+            .flatMap { it.triangles }.maxOf { it.zMm }
+        println("CIFRA pared de calle hasta $front")
+        // Diagnóstico: pavimento de planta alta que quede bajo la pared de la calle.
+        val finish = scene.meshes.filter { it.kind == BimMeshKind.SLAB }.flatMap { it.triangles }.chunked(3)
+            .filter { t ->
+                t.all { it.zMm in 2900.5..2980.5 } && t.sumOf { it.yMm } / 3.0 in 1.0..249.0 &&
+                    t.sumOf { it.xMm } / 3.0 in 2300.0..7600.0
+            }
+        println("CIFRA pavimento bajo pared de calle: ${finish.size} triangulos ${finish.take(3)}")
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }
         }
