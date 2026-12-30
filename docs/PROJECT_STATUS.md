@@ -32,6 +32,9 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   rótulos de recintos no se pisan. Un pilar que acaba bajo la teja ya no abre muesca en el
   faldón: solo lo atraviesa si asoma por encima (no hay opción por pilar para elegirlo). Pendiente: la planta «Cubierta» no muestra un faldón
   asignado a la planta inferior.
+- Dos recrecidos en línea no dibujan junta entre sí. Sin ventana de lamas (se modela como fija).
+  El dintel automático no se recorta con vigas asignadas a otra planta: en la V-4 queda una
+  tira de 4 cm dentro de la viga alta (pendiente de decidir).
 
 ## Cotas
 
