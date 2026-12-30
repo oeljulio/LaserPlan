@@ -52,7 +52,7 @@ internal class BimBeamNodes private constructor(
         for (piece in pieces) {
             val mine = triangles.getOrPut(piece.owner) { ArrayList() }
             val lines = edges.getOrPut(piece.owner) { ArrayList() }
-            BimScene.solid(piece.rings, piece.bottom, piece.top, mine, ArrayList())
+            BimSceneBuilder.solid(piece.rings, piece.bottom, piece.top, mine, ArrayList())
             for (ring in piece.rings) for (i in ring.indices) {
                 for ((a, b) in split(ring[i], ring[(i + 1) % ring.size])) {
                     val length = a.distanceTo(b)
