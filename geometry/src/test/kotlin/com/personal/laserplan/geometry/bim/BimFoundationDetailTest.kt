@@ -102,8 +102,8 @@ class BimFoundationDetailTest {
         document = run(document, BimCommand.PutElement(beam))
         val mesh = BimSceneBuilder.build(document).meshes.single { it.elementId == "v" }
         // Las cotas son las de los ejes de los pilares; la viga sigue su pendiente
-        // medio ancho más, hasta las caras con las que cierra cada esquina.
-        val past = 150.0 * (4000.0 - 2750.0) / 6000.0
+        // hasta la cara exterior de cada pilar (250 de lado).
+        val past = 125.0 * (4000.0 - 2750.0) / 6000.0
         assertEquals(level.elevationMm + 4000.0 + past, mesh.triangles.maxOf { it.zMm }, 1e-6)
         assertEquals(level.elevationMm + 2750.0 - past - 250.0, mesh.triangles.minOf { it.zMm }, 1e-6)
         val decoded = BimNativeCodec.decode(BimNativeCodec.encode(document))

@@ -674,7 +674,9 @@ object BimSceneBuilder {
         }.map { it.stair }.toSet()
         // Y las vigas con cotas propias que le pasan por encima: el muro llega a su cara inferior.
         val beamsOver = nodeSoffits.filter { soffit ->
-            base < soffit.ring.minOf { soffit.height(it) } - 500.0 &&
+            val lowest = soffit.ring.minOf { soffit.height(it) }
+            // Solo la que corta su cabeza: una viga de más arriba no le toca.
+            base < lowest - 500.0 && lowest < top - 1.0 &&
                 BimRoomGeometry.common(outline, soffit.ring).any { abs(BimRoomGeometry.signedArea(it)) > 100.0 }
         }
         val under = soffits.filter { it.stair in crossed } + beamsOver
