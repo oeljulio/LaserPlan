@@ -359,7 +359,7 @@ object BimSceneBuilder {
             val soffits = document.elements().filterIsInstance<BimStair>().filter { it.levelId == level.id }
                 .flatMap { stair ->
                     BimBuildingGeometry.solids(stair).map { solid ->
-                        Soffit(stair.id, solid.ring) { level.elevationMm + solid.bottom(it) }
+                        Soffit(stair.id, solid.ring) { level.elevationMm + solid.bottomAt(it) }
                     }
                 }
             clock.mark("contornos")
