@@ -47,6 +47,8 @@ class BimElevationTest {
             assertEquals(200.0, width, 1.0)
         }
         assertTrue(drawing.seen.isNotEmpty())
+        // Mirando hacia el otro lado se cortan los mismos muros.
+        assertEquals(2, BimElevationBuilder.section(BimSceneBuilder.build(house()), line.copy(flipped = true)).cut.size)
         // Con poca profundidad no se llega al muro del fondo.
         val shallow = BimElevationBuilder.section(
             BimSceneBuilder.build(house()), line.copy(depthMm = 500.0)

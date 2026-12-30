@@ -70,7 +70,9 @@ object BimElevationBuilder {
 
     fun section(scene: BimScene, line: BimSectionLine, hidden: Set<String> = emptySet()): BimElevationDrawing =
         draw(
-            scene.meshes.filter { it.elementId !in hidden }, Frame(line.from, line.look()),
+            scene.meshes.filter { it.elementId !in hidden },
+            // El origen es el extremo que queda a la izquierda de quien mira.
+            Frame(if (line.flipped) line.to else line.from, line.look()),
             listOf(
                 { p: BimPoint3 -> p.xMm }, { p: BimPoint3 -> line.lengthMm - p.xMm },
                 { p: BimPoint3 -> -p.zMm }, { p: BimPoint3 -> p.zMm + line.depthMm }
