@@ -6,12 +6,11 @@ Actualizado: 2026-12-30. Solo el estado vigente; el historial está en
 
 ## Ramas
 
-`main` (`ce921da`) incluye niveles, secciones y alzados, interfaz compacta y emplazamiento,
-unidos el 2026-12-30 a petición del usuario. CI #593 `52817273822` correcta sobre ese commit,
-APK Debug (artefacto `18267209440`) con la firma habitual. El usuario probó en el móvil los 11
-pasos de las correcciones (CI #592) y los da por buenos.
-
-`bim/recorte-3d`: recorte 3D, sin unir a `main`.
+`main` (`4ee999f`) incluye niveles, secciones y alzados, interfaz compacta, emplazamiento y
+recorte 3D, unidos el 2026-12-30 a petición del usuario. CI #595 `52820785841` correcta sobre
+ese commit (lanzada a mano: el commit de cabeza llevaba `[skip ci]`), APK Debug (artefacto
+`18268938377`) con la firma habitual. El usuario da por buenos en el móvil las correcciones
+de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
@@ -83,7 +82,7 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva.
   desmontes; una parcela hecha por lados no gira si el norte se cambia después; los alzados
   separan lo enterrado en la cota 0, no en la línea del terreno.
 
-## Recorte 3D (rama `bim/recorte-3d`, sin unir)
+## Recorte 3D
 
 - Botón «Recorte» en la vista 3D: caja sobre todo el edificio, lo seleccionado o una planta, con
   las seis caras arrastrables (pasos de 50 mm). Lo cortado se cierra con cara oscura; el corte se
@@ -91,7 +90,7 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva.
 - «Terreno solo en la parcela»: recorta el dibujo del terreno y las curvas; no borra puntos.
 - «Guardar como vista 3D»: cámara, caja, terreno y ocultos, en la lista de Vistas.
 - CI #594 `52817971679` correcta sobre `9cafe89`, APK Debug (artefacto `18268617229`) con la
-  firma habitual. **Sin probar en el móvil.**
+  firma habitual. Probado en el móvil por el usuario.
 - Límites: las vistas 3D no se colocan en láminas; el modelo 3D se sigue calculando entero; el
   ahorro de recursos no está medido.
 
