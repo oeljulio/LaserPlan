@@ -41,6 +41,8 @@ object BimNativeFileStore {
     const val BACKUP_FILE_NAME = "model.bim.bak"
     /** Copia permanente del último principal v2, creada al pasar a v3. */
     const val PRE_RUNS_FILE_NAME = "model.bim.v2"
+    /** Comienzo del nombre con el que se conserva un principal que no se pudo leer. */
+    const val UNREADABLE_PREFIX = "model.bim.ilegible-"
 
     /** Carga principal o backup válido; si todas las copias existentes fallan, rechaza sin mutarlas. */
     @Synchronized
@@ -130,6 +132,11 @@ object BimNativeFileStore {
                 throw BimNativeFileStoreException(
                     "No se puede guardar: la única copia existente está dañada."
                 )
+            }
+
+            // Un principal ilegible (dañado, o de una versión más nueva) se aparta antes de pisarlo.
+            if (mainExists && mainValid != true) {
+                writeAtomic(directory.resolve(UNREADABLE_PREFIX + UUID.randomUUID()), Files.readAllBytes(main))
             }
 
             if (mainValid == true) {

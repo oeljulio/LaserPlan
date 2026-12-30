@@ -71,6 +71,33 @@ class BimNativeFileStoreTest {
     }
 
     @Test
+    fun anUnreadableMainIsKeptAsideBeforeSavingOverIt() {
+        val directory = Files.createTempDirectory("laserplan-bim-unreadable")
+        try {
+            val first = BimDocument.empty("Válido")
+            BimNativeFileStore.save(directory, first)
+            val second = BimCommandProcessor.execute(
+                first, BimCommand.PutLevel(first.levels().single().copy(name = "Nuevo"))
+            ).document
+            BimNativeFileStore.save(directory, second)
+            val main = directory.resolve(BimNativeFileStore.MAIN_FILE_NAME)
+            Files.writeString(main, "de una versión más nueva")
+
+            val recovered = BimNativeFileStore.load(directory).document
+            BimNativeFileStore.save(directory, recovered)
+
+            val kept = Files.list(directory).use { files ->
+                files.filter { it.fileName.toString().startsWith(BimNativeFileStore.UNREADABLE_PREFIX) }.toList()
+            }
+            assertEquals(1, kept.size)
+            assertEquals("de una versión más nueva", Files.readString(kept.single()))
+            assertEquals(recovered.revision, BimNativeFileStore.load(directory).document.revision)
+        } finally {
+            deleteTree(directory)
+        }
+    }
+
+    @Test
     fun refusesToOverwriteWhenAllExistingCopiesAreInvalid() {
         val directory = Files.createTempDirectory("laserplan-bim-no-overwrite")
         try {
