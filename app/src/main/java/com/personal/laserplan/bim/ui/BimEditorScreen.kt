@@ -554,6 +554,7 @@ fun BimEditorScreen(
                     drawPlanBelow(state, it, surfaceColor, primaryColor)
                     drawPlanFoundation(state, it)
                 }
+                drawParcel(state, textMeasurer)
                 drawGrid(state, textMeasurer)
                 state.beamStart?.let {
                     val at = camera.modelToScreen(it, width, height)

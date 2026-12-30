@@ -6,7 +6,13 @@ import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
 
 /** Lo que el motor dibuja como una unidad: todo lo de un elemento, o las aristas. */
-data class BimScenePiece(val meshes: List<BimMesh>, val edges: List<BimPoint3>, val selected: Boolean)
+data class BimScenePiece(
+    val meshes: List<BimMesh>,
+    val edges: List<BimPoint3>,
+    val selected: Boolean,
+    /** Triángulos del terreno, de tres en tres. */
+    val terrain: List<BimPoint3> = emptyList()
+)
 
 /** Piezas que hay que quitar y piezas que hay que (volver a) cargar. */
 class BimPieceChanges(val removed: Set<String>, val loaded: Map<String, BimScenePiece>)
@@ -15,6 +21,7 @@ class BimPieceChanges(val removed: Set<String>, val loaded: Map<String, BimScene
 object BimScenePieces {
     /** Clave de las aristas; ningún elemento puede llamarse así. */
     const val EDGES = "#aristas"
+    const val TERRAIN = "#terreno"
 
     fun of(scene: BimScene, selected: Set<String>): Map<String, BimScenePiece> {
         // Un paso no tiene hoja: seleccionado se marca su volumen.
@@ -22,6 +29,9 @@ object BimScenePieces {
         val pieces = LinkedHashMap<String, BimScenePiece>()
         (scene.meshes + passages).groupBy { it.elementId }.forEach { (id, meshes) ->
             pieces[id] = BimScenePiece(meshes, emptyList(), id in selected)
+        }
+        if (scene.terrain.isNotEmpty()) {
+            pieces[TERRAIN] = BimScenePiece(emptyList(), emptyList(), false, scene.terrain)
         }
         if (scene.edges.isNotEmpty()) pieces[EDGES] = BimScenePiece(emptyList(), scene.edges, false)
         return pieces

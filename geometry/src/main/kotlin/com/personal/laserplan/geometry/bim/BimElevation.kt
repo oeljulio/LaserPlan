@@ -45,7 +45,9 @@ data class BimElevationDrawing(
     /** Caras vistas, en orden de pintado: lo posterior tapa a lo anterior. */
     val seen: List<BimElevationPiece>,
     /** Lo atravesado por el plano de corte. */
-    val cut: List<BimElevationPiece>
+    val cut: List<BimElevationPiece>,
+    /** Perfil del terreno, tramos en mm de dibujo; vacío sin terreno. */
+    val ground: List<Pair<BimPoint2, BimPoint2>> = emptyList()
 )
 
 /** Corta y proyecta la escena 3D sobre un plano vertical. */
@@ -58,6 +60,7 @@ object BimElevationBuilder {
 
     /** Un pelo más allá, para no cortar justo por una cara. */
     private const val NUDGE_MM = 0.013
+    private const val GROUND_REACH_MM = 2000.0
 
     /** Sistema del dibujo: origen en planta y dirección de la mirada. */
     private class Frame(val origin: BimPoint2, val look: BimPoint2) {
@@ -68,8 +71,8 @@ object BimElevationBuilder {
         }
     }
 
-    fun section(scene: BimScene, line: BimSectionLine, hidden: Set<String> = emptySet()): BimElevationDrawing =
-        draw(
+    fun section(scene: BimScene, line: BimSectionLine, hidden: Set<String> = emptySet()): BimElevationDrawing {
+        val drawing = draw(
             scene.meshes.filter { it.elementId !in hidden },
             // El origen es el extremo que queda a la izquierda de quien mira.
             Frame(if (line.flipped) line.to else line.from, line.look()),
@@ -79,6 +82,16 @@ object BimElevationBuilder {
             ),
             line.lengthMm
         )
+        // El origen del dibujo es el extremo que queda a la izquierda de quien mira.
+        val (from, to) = if (line.flipped) line.to to line.from else line.from to line.to
+        return drawing.copy(ground = ground(scene, hidden, from, to))
+    }
+
+    private fun ground(
+        scene: BimScene, hidden: Set<String>, from: BimPoint2, to: BimPoint2
+    ): List<Pair<BimPoint2, BimPoint2>> =
+        if (scene.terrain.isEmpty() || BimVisibility.TERRAIN_ID in hidden) emptyList()
+        else BimTerrainSurface.profile(scene.terrain, from, to)
 
     /**
      * Alzado desde fuera, mirando según [facingDegrees]. Sin terreno en el modelo, se oculta
@@ -96,7 +109,14 @@ object BimElevationBuilder {
         val origin = BimPoint2(
             look.xMm * front + look.yMm * left, look.yMm * front - look.xMm * left
         )
-        return draw(meshes, Frame(origin, look), listOf({ p: BimPoint3 -> p.yMm }), null)
+        val drawing = draw(meshes, Frame(origin, look), listOf({ p: BimPoint3 -> p.yMm }), null)
+        // Perfil a lo largo de la fachada más cercana, un poco más allá de sus extremos.
+        val width = points.maxOf { it.xMm * look.yMm - it.yMm * look.xMm } - left
+        fun along(s: Double) = BimPoint2(origin.xMm + look.yMm * s, origin.yMm - look.xMm * s)
+        val profile = ground(scene, hidden, along(-GROUND_REACH_MM), along(width + GROUND_REACH_MM))
+        return drawing.copy(ground = profile.map { (a, b) ->
+            BimPoint2(a.xMm - GROUND_REACH_MM, a.yMm) to BimPoint2(b.xMm - GROUND_REACH_MM, b.yMm)
+        })
     }
 
     private class Face(

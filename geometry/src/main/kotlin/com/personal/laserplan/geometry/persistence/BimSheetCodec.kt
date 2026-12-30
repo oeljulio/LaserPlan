@@ -24,11 +24,14 @@ object BimSheetCodec {
     private const val VERSION = 4L
     /** Con secciones o alzados. */
     private const val VERTICAL_VERSION = 5L
+    /** Vistas de emplazamiento. */
+    private const val SITE_VERSION = 6L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(
             "format" to FORMAT,
-            "version" to if (set.views.any { it.kind.isVertical }) VERTICAL_VERSION else VERSION,
+            "version" to if (set.views.any { it.kind == BimViewKind.SITE }) SITE_VERSION
+            else if (set.views.any { it.kind.isVertical }) VERTICAL_VERSION else VERSION,
             "textScales" to set.textScales.toSortedMap().mapValues { it.value.toLong() },
             "views" to set.views.map { view ->
                 linkedMapOf(
@@ -65,7 +68,7 @@ object BimSheetCodec {
     fun decode(text: String): BimSheetSet = runCatching {
         val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
         val version = (root["version"] as Number).toLong()
-        require(root["format"] == FORMAT && version in 1L..VERTICAL_VERSION) {
+        require(root["format"] == FORMAT && version in 1L..SITE_VERSION) {
             "Versión de láminas no soportada."
         }
         fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }

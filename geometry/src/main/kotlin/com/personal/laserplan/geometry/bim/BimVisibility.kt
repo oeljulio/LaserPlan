@@ -3,7 +3,7 @@ package com.personal.laserplan.geometry.bim
 /** Categorías que se pueden ocultar en las vistas. */
 enum class BimVisibilityCategory(val label: String) {
     WALLS("Muros"), OPENINGS("Puertas y ventanas"), COLUMNS("Pilares"), BEAMS("Vigas"),
-    SLABS("Forjados"), ROOFS("Cubiertas"), STAIRS("Escaleras"), FOUNDATIONS("Cimientos")
+    SLABS("Forjados"), ROOFS("Cubiertas"), STAIRS("Escaleras"), FOUNDATIONS("Cimientos"), TERRAIN("Terreno")
 }
 
 /**
@@ -28,6 +28,7 @@ data class BimVisibility(
         fun consider(id: String, category: BimVisibilityCategory) {
             if (category in categories || typeKey(document, id)?.let { it in types } == true) hidden += id
         }
+        if (BimVisibilityCategory.TERRAIN in categories) hidden += TERRAIN_ID
         document.walls().forEach { consider(it.id.value, BimVisibilityCategory.WALLS) }
         document.openings().forEach {
             consider(it.id.value, BimVisibilityCategory.OPENINGS)
@@ -57,6 +58,9 @@ data class BimVisibility(
     }
 
     companion object {
+        /** El terreno no es un elemento; este nombre lo oculta. */
+        const val TERRAIN_ID = "#terreno"
+
         /**
          * Qué elementos son «iguales» a [id]: mismo tipo en muros, forjados y cubiertas; mismo
          * tipo de carpintería o medidas en huecos; misma sección en pilares y vigas. Nulo si no existe.

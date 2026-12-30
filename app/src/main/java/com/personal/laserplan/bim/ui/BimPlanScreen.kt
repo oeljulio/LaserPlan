@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.effectiveTitleBlock
 import com.personal.laserplan.geometry.bim.BimPlanKind
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
@@ -111,7 +112,7 @@ internal fun BimPlanScreen(
     val built by produceState<Result<BimPlanSheet>?>(
         null,
         projection, settings, view, mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN, state.cutHeightMm, title,
-        state.titleBlock, kind
+        state.effectiveTitleBlock, kind
     ) {
         value = withContext(Dispatchers.Default) { projection?.let {
             runCatching {
@@ -120,7 +121,7 @@ internal fun BimPlanScreen(
                     if (view == null) title else "$title · ${view.name}",
                     // Mientras se elige la zona se ve la planta entera.
                     if (mode == BimPlanMode.ZONE || mode == BimPlanMode.ALIGN) view?.copy(zone = null) else view,
-                    state.titleBlock, kind
+                    state.effectiveTitleBlock, kind
                 )
             }
         } }
@@ -195,7 +196,9 @@ internal fun BimPlanScreen(
             FilterChip(selected = editingBlock, onClick = { editingBlock = !editingBlock }, label = { Text("Cajetín") })
         }
         if (editingBlock) {
-            BimTitleBlockEditor(state.titleBlock, onTitleBlock, Modifier.weight(1f)) { editingBlock = false }
+            BimTitleBlockEditor(
+                state.titleBlock, onTitleBlock, Modifier.weight(1f), state.document.site.northDegrees
+            ) { editingBlock = false }
             return@Column
         }
         Row(

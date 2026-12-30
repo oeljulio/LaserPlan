@@ -107,4 +107,19 @@ class BimGlbTest {
         val away = BimScene(emptyList(), emptyList(), BimPoint3(2e6, 0.0, 0.0), BimPoint3(2e6, 0.0, 0.0))
         assertEquals(BimGlb.centre(away), BimGlb.origin(first, away))
     }
+
+    @Test
+    fun theTerrainIsItsOwnPieceAndIsDrawn() {
+        val corner = BimPoint3(0.0, 5000.0, -100.0)
+        val ground = BimScene(
+            scene.meshes, scene.edges, low, high,
+            terrain = listOf(BimPoint3(0.0, 0.0, 0.0), BimPoint3(5000.0, 0.0, 200.0), corner)
+        )
+        val pieces = BimScenePieces.of(ground, emptySet())
+        val terrain = pieces.getValue(BimScenePieces.TERRAIN)
+        assertEquals(3, terrain.terrain.size)
+        assertTrue(BimGlb.write(terrain, BimGlb.centre(ground))!!.isNotEmpty())
+        // El edificio no cambia de pieza por tener terreno.
+        assertEquals(BimScenePieces.of(scene, emptySet()).getValue("w"), pieces.getValue("w"))
+    }
 }

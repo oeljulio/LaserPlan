@@ -6,6 +6,9 @@ import com.personal.laserplan.geometry.bim.BimStructureData
 import com.personal.laserplan.geometry.bim.BimFootingType
 import com.personal.laserplan.geometry.bim.BimRoomSeparator
 import com.personal.laserplan.geometry.bim.BimDocument
+import com.personal.laserplan.geometry.bim.BimGeoReference
+import com.personal.laserplan.geometry.bim.BimSite
+import com.personal.laserplan.geometry.bim.BimTerrainPoint
 import com.personal.laserplan.geometry.bim.BimDocumentId
 import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimLevelId
@@ -141,6 +144,8 @@ object BimNativeCodec {
     const val OBJECT_DIMENSIONS_SCHEMA_VERSION = 25
     /** Muros que arrancan de la estructura del forjado. */
     const val WALL_BASE_SCHEMA_VERSION = 26
+    /** Emplazamiento: ubicación, norte, parcela y terreno. */
+    const val LOCATION_SCHEMA_VERSION = 27
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -450,10 +455,12 @@ object BimNativeCodec {
                 }
             }
         }
+        val located = !document.site.isDefault
+        if (located) payload["site"] = encodeSite(document.site)
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -499,7 +506,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..WALL_BASE_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..LOCATION_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -517,6 +524,7 @@ object BimNativeCodec {
             val expectedPayloadKeys = setOf("documentId", "name", "revision", "levels", "nodes", "walls",
                 "openings", "spaces", "documentation", "drafting") +
                 (if (version >= 2L) setOf("parameterProvenance") else emptySet()) +
+                (if (version >= LOCATION_SCHEMA_VERSION) setOf("site") else emptySet()) +
                 (if (version >= TYPES_SCHEMA_VERSION) setOf("wallTypes") else emptySet()) +
                 (if (version >= STYLES_SCHEMA_VERSION) setOf("openingStyles") else emptySet()) +
                 (if (version >= SLABS_SCHEMA_VERSION) setOf("slabs") else emptySet()) +
@@ -917,7 +925,7 @@ object BimNativeCodec {
                 if (it is BimStair) it.copy(topLink = links[it.id.value])
                 else if (it !is BimColumn) it
                 else it.copy(fixedHeight = it.id.value in fixed, topLink = links[it.id.value])
-            })
+            }, if (version >= LOCATION_SCHEMA_VERSION) decodeSite(payload["site"], "payload.site") else BimSite())
         } catch (error: BimNativeFormatException) {
             throw error
         } catch (error: BimModelException) {
@@ -1004,6 +1012,45 @@ object BimNativeCodec {
         MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray(StandardCharsets.UTF_8))
             .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+
+    private fun encodeSite(site: BimSite) = linkedMapOf<String, Any?>(
+        "municipality" to site.municipality, "cadastralReference" to site.cadastralReference,
+        "latitude" to site.latitude, "longitude" to site.longitude,
+        "zeroAltitudeM" to site.zeroAltitudeM, "northDegrees" to site.northDegrees,
+        "georeference" to site.georeference?.let {
+            linkedMapOf<String, Any?>("epsg" to it.epsg, "eastingM" to it.eastingM, "northingM" to it.northingM)
+        },
+        // Coordenadas seguidas (x, y) y (x, y, z), para que el archivo no crezca de más.
+        "parcel" to site.parcel.flatMap { listOf(it.xMm, it.yMm) },
+        "terrain" to site.terrain.flatMap { listOf(it.xMm, it.yMm, it.zMm) }
+    )
+
+    private fun decodeSite(raw: Any?, path: String): BimSite {
+        val item = objectValue(raw, path)
+        exactKeys(item, setOf("municipality", "cadastralReference", "latitude", "longitude", "zeroAltitudeM",
+            "northDegrees", "georeference", "parcel", "terrain"), path)
+        fun numbers(key: String, size: Int): List<List<Double>> {
+            val values = array(item, key, path).mapIndexed { i, v -> numberValue(v, "$path.$key[$i]") }
+            if (values.size % size != 0) throw BimNativeFormatException("$path.$key está incompleto.")
+            return values.chunked(size)
+        }
+        val georeference = item["georeference"]?.let {
+            val geo = objectValue(it, "$path.georeference")
+            exactKeys(geo, setOf("epsg", "eastingM", "northingM"), "$path.georeference")
+            BimGeoReference(
+                integer(geo, "epsg", "$path.georeference").toInt(),
+                number(geo, "eastingM", "$path.georeference"), number(geo, "northingM", "$path.georeference")
+            )
+        }
+        return BimSite(
+            string(item, "municipality", path), string(item, "cadastralReference", path),
+            nullableNumber(item["latitude"], "$path.latitude"), nullableNumber(item["longitude"], "$path.longitude"),
+            nullableNumber(item["zeroAltitudeM"], "$path.zeroAltitudeM"),
+            nullableNumber(item["northDegrees"], "$path.northDegrees"), georeference,
+            numbers("parcel", 2).map { BimPoint2(it[0], it[1]) },
+            numbers("terrain", 3).map { BimTerrainPoint(it[0], it[1], it[2]) }
+        )
+    }
 
     private fun encodeElement(element: BimBuildingElement): LinkedHashMap<String, Any?> {
         val map = linkedMapOf<String, Any?>(

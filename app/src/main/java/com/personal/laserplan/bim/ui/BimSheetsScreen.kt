@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.personal.laserplan.bim.presentation.effectiveTitleBlock
 import com.personal.laserplan.bim.plan.BimSheetRenderer
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
@@ -94,7 +95,8 @@ internal fun BimEditorViewModel.contentOf(
     // El nombre de una vista vertical no sale en su dibujo, pero el de una sección marca la planta.
     val key = BimSheetKey(view.copy(id = "", name = ""), document.revision, cutHeightMm, owned, scales, marks)
     return sheetContents[key] ?: runCatching {
-        val projection = if (view.kind == BimViewKind.ROOF || view.kind.isTable || view.kind.isVertical) null else
+        val projection = if (view.kind == BimViewKind.ROOF || view.kind == BimViewKind.SITE || view.kind.isTable ||
+                view.kind.isVertical) null else
             (BimPlanProjector.project(document, BimLevelId(view.levelId)) as? BimProjectionOutcome.Success)
                 ?.projection
         BimSheetComposer.content(
@@ -150,7 +152,12 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
                 .copy(rotationDegrees = degrees)
         }
     }.orEmpty()
-    return saved + (elevations + plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
+    val emplacement = levels.firstOrNull()?.takeIf {
+        state.document.site.parcel.isNotEmpty() || state.document.site.terrain.isNotEmpty()
+    }?.let {
+        listOf("Emplazamiento" to fresh("Emplazamiento", BimViewKind.SITE, it.id.value).copy(scale = 200))
+    }
+    return saved + (emplacement.orEmpty() + elevations + plans + roof.orEmpty() + areas + foundation.orEmpty() + structure + carpentry + columns.orEmpty())
         .filterNot { it.second.name in names }
 }
 
@@ -207,8 +214,8 @@ internal fun BimSheetsScreen(
     val drawn = used.associate { view ->
         view.id to (contents[view.id] ?: BimViewContent(emptyList(), 60.0, 30.0, listOf("Dibujando «${view.name}»…")))
     }
-    val layers = remember(set, sheet, drawn, state.titleBlock, title) {
-        sheet?.let { BimSheetComposer.compose(set, it, drawn, state.titleBlock, title) }.orEmpty()
+    val layers = remember(set, sheet, drawn, state.effectiveTitleBlock, title) {
+        sheet?.let { BimSheetComposer.compose(set, it, drawn, state.effectiveTitleBlock, title) }.orEmpty()
     }
     val boxes = sheet?.placements?.mapNotNull { placement ->
         drawn[placement.viewId]?.let { BimPaperBox(placement.xMm, placement.yMm, it.widthMm, it.heightMm) }
@@ -227,7 +234,7 @@ internal fun BimSheetsScreen(
                         val needed = page.placements.mapNotNull { set.view(it.viewId) }.distinct()
                         BimSheetComposer.compose(
                             set, page, needed.associate { it.id to viewModel.contentOf(document, cut, it, set.ownedIds) },
-                            state.titleBlock, title
+                            state.effectiveTitleBlock, title
                         )
                     }
                     context.contentResolver.openOutputStream(uri, "wt")!!.use { BimSheetRenderer.writePages(pages, it) }
@@ -253,7 +260,7 @@ internal fun BimSheetsScreen(
                 val needed = set.sheets.flatMap { it.placements }.mapNotNull { set.view(it.viewId) }.distinct()
                 BimSheetComposer.problems(
                     set, needed.associate { it.id to viewModel.contentOf(document, cut, it, set.ownedIds) },
-                    state.titleBlock
+                    state.effectiveTitleBlock
                 )
             }
             busy = false
@@ -285,7 +292,7 @@ internal fun BimSheetsScreen(
             val content = withContext(Dispatchers.Default) { viewModel.contentOf(document, cut, view, set.ownedIds) }
             val spot = BimSheetComposer.freeSpot(
                 current, boxes, content.widthMm, content.heightMm,
-                BimSheetComposer.blockHeight(current, state.titleBlock, title)
+                BimSheetComposer.blockHeight(current, state.effectiveTitleBlock, title)
             )
             contents = contents + (view.id to content)
             apply(viewModel.sheets.placed(current.id, view, spot.xMm, spot.yMm))
@@ -360,7 +367,9 @@ internal fun BimSheetsScreen(
             }
         }
         if (editingBlock) {
-            BimTitleBlockEditor(state.titleBlock, viewModel::setTitleBlock, Modifier.weight(1f)) { editingBlock = false }
+            BimTitleBlockEditor(
+                state.titleBlock, viewModel::setTitleBlock, Modifier.weight(1f), state.document.site.northDegrees
+            ) { editingBlock = false }
             return@Column
         }
         SheetCanvas(

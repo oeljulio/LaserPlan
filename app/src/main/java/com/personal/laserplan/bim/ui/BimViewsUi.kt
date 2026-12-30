@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import com.personal.laserplan.bim.presentation.effectiveTitleBlock
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.addViewNotes
 import com.personal.laserplan.bim.presentation.openView
@@ -78,7 +79,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
             }
             val spot = BimSheetComposer.freeSpot(
                 sheet, boxes, drawn.widthMm, drawn.heightMm,
-                BimSheetComposer.blockHeight(sheet, state.titleBlock, "")
+                BimSheetComposer.blockHeight(sheet, state.effectiveTitleBlock, "")
             )
             viewModel.updateSheets(base.placed(sheet.id, view, spot.xMm, spot.yMm))
             note = "«${view.name}» puesta en ${sheet.name}."

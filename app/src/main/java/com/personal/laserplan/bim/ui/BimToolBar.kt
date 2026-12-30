@@ -93,6 +93,8 @@ internal fun BimToolBar(
     )
     var editingStructure by rememberSaveable { mutableStateOf(false) }
     if (editingStructure) BimStructureDialog(state, viewModel) { editingStructure = false }
+    var editingSite by rememberSaveable { mutableStateOf(false) }
+    if (editingSite) BimLocationDialog(state, viewModel) { editingSite = false }
     var editingLevel by rememberSaveable { mutableStateOf(false) }
     if (editingLevel) BimLevelDialog(state, viewModel) { editingLevel = false }
     @Composable
@@ -134,7 +136,8 @@ internal fun BimToolBar(
                 if (state.document.draftingItems().any { it is BimGridLine }) viewModel.editAxes()
                 else editingGrid = true
             },
-            "Niveles" to { editingLevel = true }
+            "Niveles" to { editingLevel = true },
+            "Parcela" to { editingSite = true }
         )
         BimToolCategory.STRUCTURE -> listOf(
             "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN),

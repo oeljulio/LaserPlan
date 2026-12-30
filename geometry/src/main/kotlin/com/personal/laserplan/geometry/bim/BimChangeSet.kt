@@ -206,6 +206,11 @@ internal object BimChangeSetBuilder {
         collect(before.draftingStore, after.draftingStore, BimElementType.DRAFTING, { it.value }) {
             mapOf("drafting.content" to it)
         }
+        if (before.site != after.site) {
+            out += BimElementChange(
+                BimElementRef(BimElementType.SITE, "site"), BimChangeType.MODIFIED, listOf("site.content")
+            )
+        }
         return Collections.unmodifiableList(out.sortedBy { it.element })
     }
 

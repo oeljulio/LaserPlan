@@ -25,6 +25,7 @@ object BimGlb {
         DOOR(0.66f, 0.49f, 0.33f, 1f),
         ROOF(0.73f, 0.42f, 0.30f, 1f),
         STRUCTURE(0.62f, 0.64f, 0.68f, 1f),
+        TERRAIN(0.56f, 0.66f, 0.42f, 1f),
         SELECTED(0.25f, 0.52f, 0.96f, 1f),
         EDGES(0.20f, 0.24f, 0.32f, 1f),
         WINDOW(0.45f, 0.70f, 0.90f, 0.45f)
@@ -79,7 +80,9 @@ object BimGlb {
         val dx = scene.maximum.xMm - scene.minimum.xMm
         val dy = scene.maximum.yMm - scene.minimum.yMm
         val dz = scene.maximum.zMm - scene.minimum.zMm
-        val back = if (camera.parallel) sqrt(dx * dx + dy * dy + dz * dz) / 1000.0 + 10.0 else 0.0
+        val back = if (camera.parallel) {
+            sqrt(dx * dx + dy * dy + dz * dz) / 1000.0 + terrainReach(scene, camera.target) + 10.0
+        } else 0.0
         val towards = direction(camera.basis().third)
         return BimRenderPose(
             DoubleArray(3) { eye[it] + towards[it] * back },
@@ -88,6 +91,14 @@ object BimGlb {
             back
         )
     }
+
+    /** Metros hasta el punto del terreno más alejado de [from], para que no lo recorte la cámara. */
+    fun terrainReach(scene: BimScene, from: BimPoint3): Double = (scene.terrain.maxOfOrNull {
+        val x = it.xMm - from.xMm
+        val y = it.yMm - from.yMm
+        val z = it.zMm - from.zMm
+        sqrt(x * x + y * y + z * z)
+    } ?: 0.0) / 1000.0
 
     /** Nulo si no hay nada que dibujar. */
     fun write(piece: BimScenePiece, origin: BimPoint3): ByteArray? {
@@ -120,6 +131,10 @@ object BimGlb {
                 val shade = shade(triangle[0], triangle[1], triangle[2])
                 triangle.forEach { add(buffers, it, shade) }
             }
+        }
+        piece.terrain.chunked(3).forEach { triangle ->
+            val shade = shade(triangle[0], triangle[1], triangle[2])
+            triangle.forEach { add(groups.getValue(Group.TERRAIN), it, shade) }
         }
         piece.edges.forEach { add(groups.getValue(Group.EDGES), it, 1f) }
         val drawn = groups.values.filter { it.count > 0 }

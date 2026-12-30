@@ -538,7 +538,9 @@ class BimDocument internal constructor(
     openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = emptyMap(),
     slabs: Map<BimSlabId, BimSlab> = emptyMap(),
     slabTypes: Map<BimSlabTypeId, BimSlabType> = emptyMap(),
-    elements: Map<BimBuildingId, BimBuildingElement> = emptyMap()
+    elements: Map<BimBuildingId, BimBuildingElement> = emptyMap(),
+    /** Emplazamiento: ubicación, norte, parcela y terreno. */
+    val site: BimSite = BimSite()
 ) {
     internal val elementStore: Map<BimBuildingId, BimBuildingElement> = immutableMap(elements)
     internal val slabTypeStore: Map<BimSlabTypeId, BimSlabType> = immutableMap(slabTypes)
@@ -574,7 +576,7 @@ class BimDocument internal constructor(
     fun withNewIdentity(newId: BimDocumentId = BimDocumentId.generate()): BimDocument = BimDocument(
         newId, name, revision, levelStore, nodeStore, wallStore, openingStore, spaceStore,
         documentationStore, draftingStore, parameterProvenanceStore, wallTypeStore, materialStore,
-        openingStyleStore, slabStore, slabTypeStore, elementStore
+        openingStyleStore, slabStore, slabTypeStore, elementStore, site
     )
 
     init {
@@ -676,6 +678,9 @@ class BimDocument internal constructor(
         )
     }
 
+    /** Copia con otro emplazamiento y la misma revisión, para calcular antes de guardar. */
+    fun withSite(value: BimSite): BimDocument = evolve(revision = revision, site = value)
+
     /** Construye un snapshot nuevo con revisión explícita; solo lo usa el motor de comandos. */
     internal fun evolve(
         revision: Long = nextRevision(),
@@ -692,10 +697,11 @@ class BimDocument internal constructor(
         openingStyles: Map<BimOpeningStyleId, BimOpeningStyle> = openingStyleStore,
         slabs: Map<BimSlabId, BimSlab> = slabStore,
         slabTypes: Map<BimSlabTypeId, BimSlabType> = slabTypeStore,
-        elements: Map<BimBuildingId, BimBuildingElement> = elementStore
+        elements: Map<BimBuildingId, BimBuildingElement> = elementStore,
+        site: BimSite = this.site
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles, slabs, slabTypes, elements
+        wallTypes, materials, openingStyles, slabs, slabTypes, elements, site
     )
 
     internal fun nextRevision(): Long {
@@ -729,7 +735,8 @@ class BimDocument internal constructor(
             openingStyles: List<BimOpeningStyle> = emptyList(),
             slabs: List<BimSlab> = emptyList(),
             slabTypes: List<BimSlabType> = emptyList(),
-            elements: List<BimBuildingElement> = emptyList()
+            elements: List<BimBuildingElement> = emptyList(),
+            site: BimSite = BimSite()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
             for (item in parameterProvenance) {
@@ -753,7 +760,8 @@ class BimDocument internal constructor(
                 uniqueMap(openingStyles, { it.id }, "tipo de hueco"),
                 uniqueMap(slabs, { it.id }, "forjado"),
                 uniqueMap(slabTypes, { it.id }, "tipo de forjado"),
-                uniqueMap(elements, { it.id }, "elemento")
+                uniqueMap(elements, { it.id }, "elemento"),
+                site
             )
         }
 
@@ -847,6 +855,7 @@ object BimDocumentValidator {
             }
         }
 
+        BimSiteRules.problems(document.site).forEach { error("SITE_INVALID", it, "site") }
         for (node in nodes.values.sortedBy { it.id.value }) {
             if (node.levelId !in levels) error("NODE_LEVEL_MISSING", "El nodo referencia un nivel inexistente.", node.id.value)
             val p = node.position

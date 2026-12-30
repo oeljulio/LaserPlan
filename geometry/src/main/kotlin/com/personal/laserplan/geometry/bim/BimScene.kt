@@ -35,7 +35,12 @@ data class BimScene(
      * Volumen completo de cada hueco. No se dibuja (salvo un paso seleccionado):
      * sirve para que tocar dentro del hueco lo elija.
      */
-    val openingVolumes: List<BimMesh> = emptyList()
+    val openingVolumes: List<BimMesh> = emptyList(),
+    /**
+     * Superficie del terreno, triángulos de tres en tres. Va aparte de [meshes]: no se
+     * corta en planta, no se selecciona y no cuenta para encuadrar el edificio.
+     */
+    val terrain: List<BimPoint3> = emptyList()
 ) {
     val isEmpty: Boolean get() = meshes.isEmpty()
 }
@@ -154,7 +159,8 @@ object BimSceneBuilder {
             }
         }
         val (minimum, maximum) = bounds(meshes)
-        return BimScene(meshes, edges, minimum, maximum, scene.openingVolumes.filter { it.elementId !in hidden })
+        val terrain = if (BimVisibility.TERRAIN_ID in hidden) emptyList() else scene.terrain
+        return BimScene(meshes, edges, minimum, maximum, scene.openingVolumes.filter { it.elementId !in hidden }, terrain)
     }
 
     /** Aristas del conjunto de muros de igual altura, sin líneas en las uniones. */
@@ -419,7 +425,7 @@ object BimSceneBuilder {
         clock.mark("pilares")
         val (minimum, maximum) = bounds(meshes)
         clock.mark("otros")
-        return BimScene(meshes, edges, minimum, maximum, volumes)
+        return BimScene(meshes, edges, minimum, maximum, volumes, BimTerrainSurface.of(document.site.terrain).triangles)
     }
 
     /** Lo que aporta un muro a la escena. */

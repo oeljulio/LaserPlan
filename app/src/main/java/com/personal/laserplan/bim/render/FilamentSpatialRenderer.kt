@@ -157,7 +157,8 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         val dz = scene.maximum.zMm - scene.minimum.zMm
         val size = sqrt(dx * dx + dy * dy + dz * dz) / 1000.0
         val distance = orbit.distanceMm / 1000.0
-        val far = distance * 4.0 + size * 4.0 + pose.back + 10.0
+        val far = distance * 4.0 + size * 4.0 + pose.back + 10.0 +
+            BimGlb.terrainReach(scene, orbit.target)
         if (orbit.parallel) {
             val half = distance * tan(Math.toRadians(orbit.fovDegrees) / 2.0)
             camera.setProjection(Camera.Projection.ORTHO, -half * aspect, half * aspect, -half, half, 0.05, far)

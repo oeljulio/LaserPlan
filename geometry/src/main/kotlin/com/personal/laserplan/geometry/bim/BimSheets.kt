@@ -5,7 +5,7 @@ import java.util.UUID
 /** Qué dibuja una vista colocable en una lámina. */
 enum class BimViewKind(val label: String) {
     ARCHITECTURE("Planta"), ROOF("Cubiertas"), FOUNDATION("Cimentación"), STRUCTURE("Estructura"),
-    CARPENTRY("Carpintería"), COLUMNS("Cuadro de pilares"), SECTION("Sección"), ELEVATION("Alzado");
+    CARPENTRY("Carpintería"), COLUMNS("Cuadro de pilares"), SECTION("Sección"), ELEVATION("Alzado"), SITE("Emplazamiento");
 
     /** Un cuadro no tiene escala, norte ni nada que abrir. */
     val isTable: Boolean get() = this == CARPENTRY || this == COLUMNS

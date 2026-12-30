@@ -52,6 +52,7 @@ object BimSheetComposer {
     private const val PEN_CUT_MARK = 0.5
     private const val PEN_GROUND = 0.7
     private const val CUT_FILL = -0x666667
+    private const val SITE_BUILDING = -0x222223
     private const val WHITE = -0x1
 
     fun content(
@@ -65,6 +66,7 @@ object BimSheetComposer {
         sections: List<BimDrawingView> = emptyList()
     ): BimViewContent {
         if (view.kind.isVertical) return vertical(document, view, scene ?: BimSceneBuilder.build(document))
+        if (view.kind == BimViewKind.SITE) return site(document, view, scene ?: BimSceneBuilder.build(document))
         if (document.level(BimLevelId(view.levelId)) == null) {
             return placeholder("La planta de esta vista ya no existe.")
         }
@@ -282,6 +284,81 @@ object BimSheetComposer {
         return items
     }
 
+    /** Emplazamiento: parcela con sus lados, huella del edificio y curvas de nivel. */
+    private fun site(document: BimDocument, view: BimDrawingView, scene: BimScene): BimViewContent {
+        val site = document.site
+        val hidden = view.hidden(document)
+        val terrain = if (BimVisibility.TERRAIN_ID in hidden) emptyList() else site.terrain
+        if (site.parcel.isEmpty() && terrain.isEmpty()) {
+            return placeholder("Define la parcela o el terreno en «Emplazamiento».")
+        }
+        fun paper(p: BimPoint2): BimPoint2 {
+            val turned = BimPrintView.turned(p, -view.rotationDegrees)
+            return BimPoint2(turned.xMm / view.scale, -turned.yMm / view.scale)
+        }
+        val items = ArrayList<BimSheetItem>()
+        if (terrain.isNotEmpty()) {
+            val range = terrain.maxOf { it.zMm } - terrain.minOf { it.zMm }
+            val interval = if (range > 30_000.0) 5_000.0 else if (range > 3_000.0) 1_000.0 else 500.0
+            val contours = BimTerrainSurface.of(terrain).contours(interval)
+            contours.forEach {
+                items += BimSheetPath(listOf(listOf(paper(it.from), paper(it.to))), false, penMm = PEN_ARROW)
+            }
+            // Una etiqueta por altura, en su tramo más largo.
+            contours.groupBy { it.zMm }.forEach { (z, segments) ->
+                val longest = segments.maxByOrNull { it.from.distanceTo(it.to) }!!
+                val a = paper(longest.from)
+                val b = paper(longest.to)
+                items += BimSheetText(
+                    BimPoint2((a.xMm + b.xMm) / 2.0, (a.yMm + b.yMm) / 2.0), BimFloors.label(z), 2.0, true
+                )
+            }
+        }
+        val footprint = scene.meshes.filter {
+            it.elementId !in hidden && BimFoundationIds.parse(it.elementId) == null
+        }.flatMap { mesh ->
+            mesh.triangles.chunked(3).mapNotNull { (a, b, c) ->
+                val twice = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                if (twice <= 1.0) null else listOf(a, b, c).map { BimPoint2(it.xMm, it.yMm) }
+            }
+        }
+        BimSectionGeometry.union(footprint).forEach { rings ->
+            items += BimSheetPath(rings.map { ring -> ring.map(::paper) }, true, SITE_BUILDING, PEN_ROOF)
+        }
+        if (site.parcel.isNotEmpty()) {
+            val ring = site.parcel.map(::paper)
+            items += BimSheetPath(listOf(ring + ring.first()), false, penMm = PEN_CUT_MARK)
+            val middle = BimPoint2(
+                (ring.minOf { it.xMm } + ring.maxOf { it.xMm }) / 2.0,
+                (ring.minOf { it.yMm } + ring.maxOf { it.yMm }) / 2.0
+            )
+            site.parcelSides().forEach { (from, to) ->
+                val a = paper(from)
+                val b = paper(to)
+                // Los lados demasiado cortos en el papel se quedan sin rótulo.
+                if (a.distanceTo(b) >= 8.0) {
+                    var x = (a.xMm + b.xMm) / 2.0
+                    var y = (a.yMm + b.yMm) / 2.0
+                    val away = hypot(x - middle.xMm, y - middle.yMm)
+                    if (away > 0.0) {
+                        x += (x - middle.xMm) / away * 3.0
+                        y += (y - middle.yMm) / away * 3.0
+                    }
+                    items += BimSheetText(BimPoint2(x, y), "%.2f".format(from.distanceTo(to) / 1000.0), 2.0, true)
+                }
+            }
+            items += BimSheetText(
+                BimPoint2(middle.xMm, ring.maxOf { it.yMm } + 9.0),
+                "Parcela ${"%.2f".format(site.parcelAreaM2())} m²" +
+                    if (site.cadastralReference.isBlank()) "" else " · ${site.cadastralReference}",
+                3.0, true
+            )
+        }
+        return framed(items, emptyList()) { fx, fy ->
+            BimPrintView.turned(BimPoint2(fx * view.scale, -fy * view.scale), view.rotationDegrees)
+        }
+    }
+
     /** Sección o alzado, con las líneas de nivel y la cadena de cotas de altura. */
     private fun vertical(document: BimDocument, view: BimDrawingView, scene: BimScene): BimViewContent {
         val hidden = view.hidden(document)
@@ -302,7 +379,11 @@ object BimSheetComposer {
         val points = (drawing.seen + drawing.cut).flatMap { it.rings.first() }
         val left = points.minOf { it.xMm } / view.scale
         val right = points.maxOf { it.xMm } / view.scale
-        if (view.kind == BimViewKind.ELEVATION) {
+        drawing.ground.forEach { (a, b) ->
+            items += BimSheetPath(listOf(listOf(paper(a), paper(b))), false, penMm = PEN_GROUND)
+        }
+        // Sin terreno, la línea de suelo de un alzado es la cota 0,00.
+        if (view.kind == BimViewKind.ELEVATION && drawing.ground.isEmpty()) {
             items += BimSheetPath(
                 listOf(listOf(BimPoint2(left - 4.0, 0.0), BimPoint2(right + 4.0, 0.0))), false, penMm = PEN_GROUND
             )

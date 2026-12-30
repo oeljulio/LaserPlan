@@ -26,6 +26,7 @@ import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.addLevel
 import com.personal.laserplan.bim.presentation.deleteLevel
+import com.personal.laserplan.bim.presentation.setSite
 import com.personal.laserplan.bim.presentation.setTitleBlock
 import com.personal.laserplan.bim.presentation.setWallBase
 import com.personal.laserplan.bim.presentation.updateLevel
@@ -56,9 +57,8 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
     val shown = meters(level.elevationMm)
     var name by remember(level.id) { mutableStateOf(level.name) }
     var elevation by remember(level.id) { mutableStateOf(shown) }
-    var altitude by remember {
-        mutableStateOf(state.titleBlock.zeroAltitudeM?.toString()?.replace('.', ',').orEmpty())
-    }
+    val savedAltitude = state.document.site.zeroAltitudeM ?: state.titleBlock.zeroAltitudeM
+    var altitude by remember { mutableStateOf(savedAltitude?.toString()?.replace('.', ',').orEmpty()) }
     var deleting by remember(level.id) { mutableStateOf(false) }
     // Sin tocar el texto se conserva la cota exacta, aunque se muestre redondeada.
     val value = if (elevation == shown) level.elevationMm else typed(elevation)?.let { it * 1000.0 }
@@ -97,10 +97,7 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                 }
                 OutlinedTextField(
                     altitude,
-                    {
-                        altitude = it
-                        viewModel.setTitleBlock(state.titleBlock.copy(zeroAltitudeM = typed(it)))
-                    },
+                    { altitude = it },
                     label = { Text("Altitud del 0,00 (m s.n.m.)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                 )
@@ -111,7 +108,18 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                 enabled = deleting || (value != null && name.isNotBlank()),
                 onClick = {
                     if (deleting) viewModel.deleteLevel()
-                    else viewModel.updateLevel(name, value!!, level.id)
+                    else {
+                        viewModel.updateLevel(name, value!!, level.id)
+                        val metres = typed(altitude)
+                        if (metres != savedAltitude && (metres == null || metres in -500.0..9000.0)) {
+                            val site = viewModel.state.document.site
+                            viewModel.setSite(site.copy(zeroAltitudeM = metres), "Niveles guardados.")
+                            // Borrada aquí, no debe volver a salir de la copia antigua del cajetín.
+                            if (metres == null) {
+                                viewModel.setTitleBlock(viewModel.state.titleBlock.copy(zeroAltitudeM = null))
+                            }
+                        }
+                    }
                     onClose()
                 }
             ) { Text(if (deleting) "Borrar" else "Guardar") }

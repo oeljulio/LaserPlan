@@ -108,6 +108,8 @@ internal fun BimTitleBlockEditor(
     block: BimTitleBlock,
     onChange: (BimTitleBlock) -> Unit,
     modifier: Modifier,
+    /** Norte del emplazamiento; si existe, manda y aquí no se edita. */
+    declaredNorth: Double? = null,
     onDone: () -> Unit
 ) {
     var north by remember { mutableStateOf(block.northDegrees?.let(::millimetres).orEmpty()) }
@@ -125,7 +127,9 @@ internal fun BimTitleBlockEditor(
         field("Autor", block.author, "title-author") { block.copy(author = it) }
         field("Número de plano", block.number, "title-number") { block.copy(number = it) }
         field("Fecha", block.date, "title-date") { block.copy(date = it) }
-        OutlinedTextField(
+        if (declaredNorth != null) {
+            Text("Norte: ${millimetres(declaredNorth)}° (se cambia en Replanteo · Parcela)")
+        } else OutlinedTextField(
             value = north,
             onValueChange = {
                 north = it
