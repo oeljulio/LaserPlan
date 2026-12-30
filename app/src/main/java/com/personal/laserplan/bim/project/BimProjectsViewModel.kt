@@ -42,14 +42,17 @@ class BimProjectsViewModel(
         val chosen = name.trim().ifEmpty {
             generateSequence(1) { it + 1 }.map { "Proyecto $it" }.first { it !in used }
         }
-        open(store.create(chosen).id)
+        runCatching { store.create(chosen) }
+            .onSuccess { open(it.id) }
+            .onFailure { notice = "No se pudo crear el proyecto: " + it.message }
     }
 
     /** Renombra el proyecto abierto. */
     fun rename(name: String) {
         if (name.isBlank()) return
-        store.rename(current.id, name)
-        current = current.copy(name = name.trim())
+        runCatching { store.rename(current.id, name) }
+            .onSuccess { current = current.copy(name = name.trim()) }
+            .onFailure { notice = "No se pudo renombrar: " + it.message }
     }
 
     /** Resultado de la última copia, importación o borrado. */
@@ -59,6 +62,8 @@ class BimProjectsViewModel(
     /** Guarda en [output] una copia del proyecto abierto. */
     fun export(output: OutputStream?) {
         notice = runCatching {
+            // El archivo se cierra también cuando la copia no llega a escribirse.
+            output.use {
             val document = editor.state.document
             check(editor.state.storageError == null) { "El proyecto no se pudo abrir; no se copia." }
             store.export(
@@ -67,6 +72,7 @@ class BimProjectsViewModel(
                 requireNotNull(output) { "No se pudo crear el archivo." },
                 current.directory
             )
+            }
             "Copia guardada."
         }.getOrElse { "No se pudo exportar: " + it.message }
     }

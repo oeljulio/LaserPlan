@@ -6,7 +6,7 @@ mismo cambio que añada una versión.
 ## Edificio: `laserplan-bim`
 
 JSON determinista con SHA-256. Se escribe la versión más baja que admite el contenido (mínimo
-2) y se leen de la 1 a la 26. Guardado atómico con copia de seguridad. No se acepta el formato
+2) y se leen de la 1 a la 27. Guardado atómico con copia de seguridad. No se acepta el formato
 anterior a BIM (`laserplan-plan`).
 
 | Versión | Se usa cuando hay |
@@ -37,10 +37,14 @@ anterior a BIM (`laserplan-plan`).
 | 24 | Tipos de zapata, datos estructurales, azotea y umbrales |
 | 25 | Cotas sujetas a pilares, escaleras, huecos, contornos o ejes (`index` en el punto) |
 | 26 | Muros que arrancan de la estructura del forjado (`onStructure`) |
+| 27 | Emplazamiento (`site`): municipio, referencia, latitud, longitud, altitud del 0,00, norte, coordenadas UTM del origen, parcela y puntos del terreno |
+
+Si el archivo principal no se puede leer (dañado o de una versión más nueva), se abre la copia
+anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ilegible-<id>`.
 
 ## Láminas: `laminas.json` (`laserplan-sheets`)
 
-Vistas y láminas, aparte del edificio. Lee de la 1 a la 5; una APK anterior no lee una versión
+Vistas y láminas, aparte del edificio. Lee de la 1 a la 6; una APK anterior no lee una versión
 mayor que la suya ni la sobrescribe. Un archivo ilegible se conserva.
 
 | Versión | Añade |
@@ -50,3 +54,4 @@ mayor que la suya ni la sobrescribe. Un archivo ilegible se conserva.
 | 3 | Vistas de cuadro (carpintería y pilares) |
 | 4 | Escala con la que se escribió cada texto (`textScales`) |
 | 5 | Secciones (línea de corte) y alzados; solo si hay alguno |
+| 6 | Vistas de emplazamiento; solo si hay alguna |

@@ -61,6 +61,23 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
   su escala, sus ocultos y sus cotas y notas.
 - Láminas A4–A1 con cajetín, norte, escala gráfica y cuadros de carpintería y pilares.
 
+## Interfaz compacta (rama `bim/interfaz-compacta`, sobre `bim/secciones`, sin unir)
+
+Barra superior con proyecto y planta juntos, herramientas en una fila, ficha reducida con
+iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva. Sin probar en móvil.
+
+## Emplazamiento (rama `bim/parcela`, sobre `bim/interfaz-compacta`, sin unir)
+
+- Replanteo · Parcela: datos de ubicación, norte, parcela (GML del Catastro, lados con acimut o
+  coordenadas) y terreno (CSV x, y, z).
+- La parcela se dibuja en planta; el terreno en 3D (se oculta en Visibilidad) y como perfil en
+  secciones y alzados; lámina «Emplazamiento» con parcela, huella, curvas y norte.
+- Límites: sin probar en móvil ni con un GML real del Catastro (solo con uno de ejemplo); se
+  ignora la convergencia de cuadrícula UTM; los huecos interiores de una parcela no se
+  importan; el terreno cubre la envolvente de los puntos, sin líneas de rotura ni
+  desmontes; una parcela hecha por lados no gira si el norte se cambia después; los alzados
+  siguen sin dibujar lo que queda bajo la cota 0.
+
 ## Límites conocidos de láminas
 
 - El ↶ ↷ de la lámina solo recuerda mientras no se sale de la pantalla.
