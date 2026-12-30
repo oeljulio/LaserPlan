@@ -482,16 +482,19 @@ class BimReferenceHouseTest {
         assertTrue("x ${structure.maxOf { it.xMm }}", structure.maxOf { it.xMm } <= 7981.0)
         assertTrue("y ${structure.minOf { it.yMm }}", structure.minOf { it.yMm } >= -1.0)
         // La pared de la calle muere bajo su viga.
+        // Fuera de la viga (voladizo, x < 2,50) sigue hasta la teja.
         val front = scene.meshes.filter { it.elementId.startsWith("pa-calle") && it.kind == BimMeshKind.WALL }
-            .flatMap { it.triangles }.maxOf { it.zMm }
+            .flatMap { it.triangles }.chunked(3).filter { t -> t.sumOf { it.xMm } / 3.0 in 2600.0..7900.0 }
+            .flatten().maxOf { it.zMm }
         println("CIFRA pared de calle hasta $front")
-        // Diagnóstico: pavimento de planta alta que quede bajo la pared de la calle.
+        assertTrue("pared de calle bajo viga: $front", front <= 5427.0)
+        // El pavimento de planta alta no sigue por debajo de la pared de la calle.
         val finish = scene.meshes.filter { it.kind == BimMeshKind.SLAB }.flatMap { it.triangles }.chunked(3)
             .filter { t ->
                 t.all { it.zMm in 2900.5..2980.5 } && t.sumOf { it.yMm } / 3.0 in 1.0..249.0 &&
                     t.sumOf { it.xMm } / 3.0 in 2300.0..7600.0
             }
-        println("CIFRA pavimento bajo pared de calle: ${finish.size} triangulos ${finish.take(3)}")
+        assertTrue("pavimento bajo pared: ${finish.size}", finish.isEmpty())
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }
         }
