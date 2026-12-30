@@ -103,6 +103,12 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
             }
             BimEditorTool.DIMENSION -> if (state.cotaWholeWall && state.cotaReference != null) {
                 note = if (wallAt(point, toleranceMm) == null) "Apunta a un muro" else "Acotar este muro"
+            } else if (state.cotaPending != null) {
+                val pending = state.cotaPending!!
+                cota = pending.copy(offsetMm = BimDimensions.offsetThrough(
+                    pending, pending.from.point, pending.to.point, point
+                ))
+                note = "Coloca la línea"
             } else {
                 val anchor = BimDimensions.snap(
                     state.document, state.activeLevelId, state.cotaReference, point,
@@ -115,18 +121,19 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                 if (anchor?.kind?.isLine == true) reference = anchor
                 val start = state.cotaStart
                 var skew = false
-                if (start != null && end != null && (start.kind.isLine || end.kind.isLine)) {
+                val perpendicular = start?.kind?.isLine == true || end?.kind?.isLine == true
+                if (start != null && end != null) {
                     val line = newDimension(start, end, state.cotaThrough)
                     val layout = BimDimensions.layout(state.document, line)
                     skew = layout.broken
-                    if (!skew) {
+                    if (!skew && layout.valueMm >= 1.0) {
                         cota = line
                         at = if (end.kind.isLine) layout.to else end.point
                     }
                 }
                 note = when {
                     skew -> "Las líneas no son paralelas"
-                    cota != null -> "A escuadra"
+                    cota != null && perpendicular -> "A escuadra"
                     anchor == null -> if (state.cotaReference != null) "Acércate a una esquina o línea" else "Punto libre"
                     anchor.kind.isLine -> "Línea"
                     else -> "Punto de cota"

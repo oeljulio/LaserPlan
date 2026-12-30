@@ -708,12 +708,19 @@ fun BimEditorScreen(
             if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
             // Mira y lupa van por encima de cotas, textos y del velo de la vista.
             aimFinger?.let { finger ->
+                val measurer = rememberTextMeasurer()
+                val labelStyle = MaterialTheme.typography.labelMedium
                 Canvas(Modifier.matchParentSize().clipToBounds()) {
                     val shown = state.previewPoint ?: return@Canvas
                     val scene = loupeScene[0] ?: return@Canvas
                     if (!BimViewportTransform.hasRenderableArea(size.width.toDouble(), size.height.toDouble())) return@Canvas
                     val target = state.viewport.modelToScreen(shown, size.width.toDouble(), size.height.toDouble())
-                    drawAimAndLoupe(finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor, scene)
+                    drawAimAndLoupe(finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor) {
+                        scene()
+                        state.dimensionPreview()?.let {
+                            drawDimensionLine(state, it, primaryColor, measurer, labelStyle)
+                        }
+                    }
                 }
             }
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)

@@ -300,6 +300,8 @@ data class BimEditorUiState(
     /** Primer punto de la siguiente cota y paso de la línea en una cadena. */
     val cotaStart: BimDimensionAnchor? = null,
     val cotaThrough: BimPoint2? = null,
+    /** Primera cota de una cadena, con sus dos extremos, a falta de colocar la línea. */
+    val cotaPending: BimDimensionLine? = null,
     val selectedDimensionId: BimDraftingId? = null,
     /** El próximo toque recoloca la cota seleccionada. */
     val movingDimension: Boolean = false,
@@ -513,6 +515,7 @@ class BimEditorViewModel(
             selectedFoundation = null,
             cotaStart = null,
             cotaThrough = null,
+            cotaPending = null,
             selectedDimensionId = null,
             movingDimension = false,
             selectedTextId = null,

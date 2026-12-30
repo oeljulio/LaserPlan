@@ -179,10 +179,10 @@ internal fun DrawScope.drawToolPreview(state: BimEditorUiState, ink: Color) {
             val layout = BimDimensions.layout(state.document, line)
             val a = screen(layout.from)
             val b = screen(layout.to)
-            drawLine(ink, a, b, 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))
             val length = (b - a).getDistance()
             val side = 10.dp.toPx()
-            if (length > side) {
+            val perpendicular = line.from.kind.isLine || line.to.kind.isLine
+            if (perpendicular && length > side) {
                 val atEnd = line.to.kind.isLine
                 val foot = if (atEnd) b else a
                 val back = (if (atEnd) a - b else b - a) / length * side

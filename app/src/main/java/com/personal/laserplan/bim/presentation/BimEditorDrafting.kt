@@ -162,7 +162,7 @@ fun BimEditorViewModel.deleteDimension() {
 }
 
 internal fun BimEditorViewModel.changeCota(next: BimEditorUiState) {
-    state = next.copy(cotaStart = null, cotaThrough = null)
+    state = next.copy(cotaStart = null, cotaThrough = null, cotaPending = null)
     savePreferences()
 }
 
@@ -251,6 +251,13 @@ internal fun BimEditorViewModel.placeWallDimensions(point: BimPoint2, toleranceM
 }
 
 internal fun BimEditorViewModel.placeSingleDimension(point: BimPoint2, toleranceMm: Double) {
+    state.cotaPending?.let { pending ->
+        // Tercer toque: por dónde pasa la línea; no se engancha a nada.
+        addDimension(pending.copy(offsetMm = BimDimensions.offsetThrough(
+            pending, pending.from.point, pending.to.point, point
+        )))
+        return
+    }
     val reach = maxOf(toleranceMm, 1.0)
     val found = BimDimensions.snap(state.document, state.activeLevelId, state.cotaReference, point, reach, inRoom())
         ?: if (state.cotaReference == null) BimDimensionAnchor(BimAnchorKind.FREE, null, 0, point) else null
@@ -276,10 +283,19 @@ internal fun BimEditorViewModel.placeSingleDimension(point: BimPoint2, tolerance
         state = state.copy(cotaStart = null, cotaThrough = null, message = "Cadena terminada.")
         return
     }
-    val through = layout.lineFrom
+    if (state.cotaThrough == null) {
+        state = state.copy(cotaPending = line, message = "Toca dónde va la línea de cota.")
+        return
+    }
+    addDimension(line)
+}
+
+/** Crea la cota y deja su segundo extremo como principio de la siguiente de la cadena. */
+private fun BimEditorViewModel.addDimension(line: BimDimensionLine) {
+    val through = BimDimensions.layout(state.document, line).lineFrom
     runWallCommand(BimCommand.PutDrafting(line), "Cota creada. Toca otro punto para seguir la cadena.")
     if (state.document.draftingItems().any { it.id == line.id }) {
-        state = state.copy(cotaStart = line.to, cotaThrough = through)
+        state = state.copy(cotaStart = line.to, cotaThrough = through, cotaPending = null)
     }
 }
 
