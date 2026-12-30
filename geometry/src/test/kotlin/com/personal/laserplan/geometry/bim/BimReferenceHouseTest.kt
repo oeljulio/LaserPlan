@@ -367,7 +367,7 @@ class BimReferenceHouseTest {
                 if (face == null) println("CIFRA recinto $name: SIN ZONA CERRADA")
                 else {
                     println(line("recinto $name (m2)", face.areaMm2 / 1e6))
-                    run(BimCommand.PutSpace(BimRooms.create(document, level, face, name)))
+                    run(BimCommand.PutSpace(BimRoomCommands.create(document, level, face, name)))
                 }
             }
         }
