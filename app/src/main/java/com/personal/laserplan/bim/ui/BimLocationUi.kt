@@ -122,6 +122,11 @@ internal fun BimLocationDialog(state: BimEditorUiState, viewModel: BimEditorView
             return
         }
         viewModel.setSite(result.site, result.message)
+        // Si no se ha podido guardar, se dice por qué en vez de darlo por hecho.
+        if (viewModel.state.document.site != result.site) {
+            notice = viewModel.state.message
+            return
+        }
         notice = result.message
         page = LocationPage.DATA
         written = ""

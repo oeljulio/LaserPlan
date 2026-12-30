@@ -161,7 +161,9 @@ object BimNativeCodec {
         val anchored = document.draftingItems().any {
             it is BimDimensionLine && (it.from.kind.isObject || it.to.kind.isObject)
         }
-        val based = document.walls().any { it.onStructure }
+        // El emplazamiento usa la versión más alta: se escriben todos los campos anteriores.
+        val located = !document.site.isDefault
+        val based = located || document.walls().any { it.onStructure }
         val site = based || anchored || document.levels().any { it.structure != null || it.foundation?.types?.isNotEmpty() == true } ||
             document.elements().any {
                 it is BimBeam || (it is BimColumn && it.footing != null) ||
@@ -455,7 +457,6 @@ object BimNativeCodec {
                 }
             }
         }
-        val located = !document.site.isDefault
         if (located) payload["site"] = encodeSite(document.site)
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(

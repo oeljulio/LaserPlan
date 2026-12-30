@@ -418,7 +418,10 @@ internal fun BimSheetsScreen(
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (!view.kind.isTable) BimPlanSettings.SCALES.forEach { scale ->
+                    // Una parcela necesita escalas más pequeñas que una planta.
+                    val scales = if (view.kind == BimViewKind.SITE) listOf(100, 200, 500, 1000)
+                    else BimPlanSettings.SCALES
+                    if (!view.kind.isTable) scales.forEach { scale ->
                         FilterChip(
                             selected = view.scale == scale,
                             onClick = { if (view.scale != scale) change(index, view.copy(scale = scale)) },

@@ -79,6 +79,12 @@ class BimSiteTest {
     }
 
     @Test
+    fun anEmptyProjectWithOnlyASiteCanBeReopened() {
+        val located = BimDocument.empty().run(BimCommand.PutSite(BimSite(municipality = "Arona")))
+        assertEquals("Arona", BimNativeCodec.decode(BimNativeCodec.encode(located)).site.municipality)
+    }
+
+    @Test
     fun undoAndRedoRestoreTheSite() {
         val history = BimHistory.of(house())
         val changed = history.execute(BimCommand.PutSite(BimSite(municipality = "Adeje", parcel = square))).history
