@@ -91,15 +91,17 @@ class BimCoverFixesTest {
     fun twoRaisedWallsInLineShowNoJointBetweenThem() {
         var document = BimDocument.empty()
         val level = document.levels().single()
-        listOf(0.0 to 2000.0, 2000.0 to 4000.0).forEach { (from, to) ->
-            document = run(
-                document,
-                BimWallEditorCommands.create(
-                    document, level.id, BimPoint2(0.0, from), BimPoint2(0.0, to),
-                    thicknessMm = 200.0, heightMm = 2500.0
-                ).command
-            )
-        }
+        document = run(
+            document,
+            BimWallEditorCommands.create(
+                document, level.id, BimPoint2(0.0, 0.0), BimPoint2(0.0, 4000.0),
+                thicknessMm = 200.0, heightMm = 2500.0
+            ).command
+        )
+        // Dos tramos en línea que comparten nodo, como al llegar un tabique a la fachada.
+        document = run(document, BimCommand.SplitWall(
+            document.walls().single().id, BimPoint2(0.0, 2000.0), BimNodeId("medio"), BimWallId("segundo")
+        ))
         document.walls().forEach { document = run(document, BimCommand.PutWall(it.copy(fixedHeight = false))) }
         document = run(document, BimCommand.PutElement(BimRoof(
             BimBuildingId("c"), "C", level.id, BimPoint2(0.0, 2000.0), BimRoofForm.SHED, 25.0, 90.0, 0.0,
