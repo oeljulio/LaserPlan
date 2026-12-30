@@ -44,7 +44,7 @@ anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ile
 
 ## Láminas: `laminas.json` (`laserplan-sheets`)
 
-Vistas y láminas, aparte del edificio. Lee de la 1 a la 6; una APK anterior no lee una versión
+Vistas y láminas, aparte del edificio. Lee de la 1 a la 7; una APK anterior no lee una versión
 mayor que la suya ni la sobrescribe. Un archivo ilegible se conserva.
 
 | Versión | Añade |
@@ -55,3 +55,4 @@ mayor que la suya ni la sobrescribe. Un archivo ilegible se conserva.
 | 4 | Escala con la que se escribió cada texto (`textScales`) |
 | 5 | Secciones (línea de corte) y alzados; solo si hay alguno |
 | 6 | Vistas de emplazamiento; solo si hay alguna |
+| 7 | Vistas 3D (cámara, caja de recorte, terreno solo en la parcela y ocultos); solo si hay alguna |

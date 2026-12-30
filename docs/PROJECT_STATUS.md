@@ -6,10 +6,12 @@ Actualizado: 2026-12-30. Solo el estado vigente; el historial está en
 
 ## Ramas
 
-`main` (`03e4243`) incluye `bim/cotas-snap` desde el 2026-12-30, unida a petición del usuario.
-CI #572 `52761672184` correcta sobre ese commit, APK Debug (artefacto `18246125979`) con la
-firma habitual. El usuario probó las cotas en el móvil con la CI #571 y las da por buenas.
-**Las vistas sobre la planta, sin probar.**
+`main` (`ce921da`) incluye niveles, secciones y alzados, interfaz compacta y emplazamiento,
+unidos el 2026-12-30 a petición del usuario. CI #593 `52817273822` correcta sobre ese commit,
+APK Debug (artefacto `18267209440`) con la firma habitual. El usuario probó en el móvil los 11
+pasos de las correcciones (CI #592) y los da por buenos.
+
+`bim/recorte-3d`: recorte 3D, sin unir a `main`.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
@@ -24,7 +26,7 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 - Formato 25 solo si hay una cota del tipo nuevo; una APK anterior no abre ese archivo.
 - Límites: no se enganchan vigas ni zapatas; la anchura de una escalera se cambia en su ficha.
 
-## Niveles (rama `bim/niveles`, sin unir a `main`)
+## Niveles
 
 - La cota de una planta es el piso terminado; la de estructura se deduce de las capas del
   forjado y no se guarda. Cuadro «Niveles» con azotea, alero y cumbrera calculados.
@@ -34,9 +36,9 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
   al exportar**.
 - Las cantidades y alturas de muro siguen contando desde el piso terminado.
 - CI #575 `52769401524` correcta sobre `c4e68f7`, APK Debug (artefacto `18248697355`) con la
-  firma habitual. **Sin probar en el móvil.**
+  firma habitual.
 
-## Secciones y alzados (rama `bim/secciones`, sobre `bim/niveles`, sin unir a `main`)
+## Secciones y alzados
 
 - Vistas → Nueva vista → «Sección…» o los cuatro alzados. Salen del modelo 3D: corte relleno,
   caras ordenadas de lejos a cerca, líneas de nivel y cadena de cotas entre pisos terminados.
@@ -46,7 +48,7 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
   sin prueba de pantalla.
 - CI #578 `52774902383` correcta sobre `80779fb`, APK Debug (artefacto `18250882778`) con la
   firma habitual. Ocultación comprobada por puntos con cubiertas a una, dos y cuatro aguas sobre
-  una caja simple. **Sin probar en el móvil.**
+  una caja simple.
 
 ## Qué hace la app
 
@@ -61,12 +63,12 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
   su escala, sus ocultos y sus cotas y notas.
 - Láminas A4–A1 con cajetín, norte, escala gráfica y cuadros de carpintería y pilares.
 
-## Interfaz compacta (rama `bim/interfaz-compacta`, sobre `bim/secciones`, sin unir)
+## Interfaz compacta
 
 Barra superior con proyecto y planta juntos, herramientas en una fila, ficha reducida con
-iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva. Sin probar en móvil.
+iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva.
 
-## Emplazamiento (rama `bim/parcela`, sobre `bim/interfaz-compacta`, sin unir)
+## Emplazamiento
 
 - Replanteo · Parcela: datos de ubicación, norte, parcela (GML del Catastro, lados con acimut o
   coordenadas) y terreno (CSV x, y, z).
@@ -75,11 +77,23 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva. Sin 
 - La parcela se dibuja en planta; el terreno en 3D (se oculta en Visibilidad) y como perfil en
   secciones y alzados; lámina «Emplazamiento» con parcela, huella, curvas y norte.
 - El GML se prueba con una parcela real (`7589316CS7478N`, 913 m² oficiales; CI #591).
-- Límites: sin probar en móvil ni con parcelas de varios contornos o con huecos reales; se
+- Límites: sin probar con parcelas de varios contornos o con huecos reales; se
   ignora la convergencia de cuadrícula UTM; los huecos interiores de una parcela no se
   importan; el terreno cubre la envolvente de los puntos, sin líneas de rotura ni
   desmontes; una parcela hecha por lados no gira si el norte se cambia después; los alzados
   separan lo enterrado en la cota 0, no en la línea del terreno.
+
+## Recorte 3D (rama `bim/recorte-3d`, sin unir)
+
+- Botón «Recorte» en la vista 3D: caja sobre todo el edificio, lo seleccionado o una planta, con
+  las seis caras arrastrables (pasos de 50 mm). Lo cortado se cierra con cara oscura; el corte se
+  calcula al soltar. No cambia el modelo.
+- «Terreno solo en la parcela»: recorta el dibujo del terreno y las curvas; no borra puntos.
+- «Guardar como vista 3D»: cámara, caja, terreno y ocultos, en la lista de Vistas.
+- CI #594 `52817971679` correcta sobre `9cafe89`, APK Debug (artefacto `18268617229`) con la
+  firma habitual. **Sin probar en el móvil.**
+- Límites: las vistas 3D no se colocan en láminas; el modelo 3D se sigue calculando entero; el
+  ahorro de recursos no está medido.
 
 ## Límites conocidos de láminas
 
