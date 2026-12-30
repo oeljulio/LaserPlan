@@ -13,12 +13,14 @@ firma habitual. Probado en móvil hasta `5bdf9ab` y en parte las láminas (CI #5
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/cotas-snap` (`d78fb50`), **sin unir**: CI #570 `52731244162` correcta, APK Debug
-(artefacto `18233152665`) con la firma habitual. **Sin probar en móvil.** Contiene:
+`bim/cotas-snap` (`ac44409`), **sin unir**: CI #571 `52733389074` correcta, APK Debug
+(artefacto `18233402226`) con la firma habitual. **Sin probar en móvil.** Contiene:
 
 - Las cotas se enganchan a pilares, escaleras, huecos, contornos de forjado y cubierta y ejes.
 - A una línea (cara o eje de muro, eje de replanteo, borde) miden a escuadra, como en Revit;
   entre dos líneas paralelas, su separación.
+- Al apuntar se ve la cota completa, también en la lupa; la primera de cada cadena se coloca
+  con un tercer toque.
 - Al cambiar el número se mueve el extremo de menor rango (ejes nunca; luego pilares, muros y,
   por último, puertas, ventanas, escaleras, huecos y contornos); la flecha elige el otro.
 - La lupa se dibuja por encima del velo de la vista.
