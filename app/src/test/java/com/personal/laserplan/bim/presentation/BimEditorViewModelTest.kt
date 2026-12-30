@@ -1,6 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimSite
+import com.personal.laserplan.geometry.bim.BimSiteImport
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
 import com.personal.laserplan.geometry.bim.BimNumericOrigin
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
@@ -319,4 +321,27 @@ class BimEditorViewModelTest {
     private fun legacyV1(): String =
         """{"format":"laserplan-bim","integrity":"4389e13758c6f6b68c50d1eb8e797232bba2d7a3837ab9a1e48abbae35bc185d","payload":{"documentId":"doc-v1","documentation":[],"drafting":[],"levels":[{"elevationMm":0.0,"heightMm":null,"id":"level-0","name":"Nivel 0"}],"name":"Documento v1","nodes":[],"openings":[],"revision":0,"spaces":[],"walls":[]},"schemaVersion":1}"""
 
+
+    @Test
+    fun aParcelIsKeptWithTheProjectAndCanBeUndone() {
+        val directory = Files.createTempDirectory("laserplan-bim-site")
+        val viewModel = BimEditorViewModel(directory)
+        val traverse = BimSiteImport.traverse("20 90\n10 0\n20 270\n10 180")
+        val result = BimSiteImport.withParcel(
+            viewModel.documentWithSite(BimSite(northDegrees = 30.0)), traverse.ring, traverse.message
+        )
+        // Calcular no guarda nada todavía.
+        assertTrue(viewModel.state.document.site.isDefault)
+        viewModel.setSite(result.site, result.message)
+        assertEquals(200.0, viewModel.state.document.site.parcelAreaM2(), 1e-6)
+        assertEquals(30.0, viewModel.state.effectiveTitleBlock.northDegrees!!, 0.0)
+        viewModel.shutdown()
+
+        val reopened = BimEditorViewModel(directory)
+        assertEquals(result.site, reopened.state.document.site)
+        reopened.setSite(result.site.copy(municipality = "Arona"), "Guardado.")
+        reopened.undo()
+        assertEquals(result.site, reopened.state.document.site)
+        reopened.shutdown()
+    }
 }
