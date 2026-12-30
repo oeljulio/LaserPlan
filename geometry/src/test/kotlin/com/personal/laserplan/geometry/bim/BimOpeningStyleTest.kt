@@ -23,7 +23,7 @@ class BimOpeningStyleTest {
             document, wall.wallId, BimPoint2(2000.0, 50.0), style.category,
             style.holeWidthMm, style.holeHeightMm, style.sillMm
         ).copy(styleId = style.id)
-        return document.run(BimOpeningPlacement.put(document, opening))
+        return document.run(BimOpeningPlacement.put(document, opening)).onFloor()
     }
 
     @Test

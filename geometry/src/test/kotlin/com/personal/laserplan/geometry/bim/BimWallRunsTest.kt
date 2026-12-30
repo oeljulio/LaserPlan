@@ -22,7 +22,7 @@ class BimWallRunsTest {
             BimWallConnection.detect(this, level, point, 1.0)?.let { BimWallEnd.Connected(it) }
                 ?: BimWallEnd.Free(point)
         val creation = BimWallConnection.create(this, level, end(from), end(to), 100.0, 2_800.0)
-        return run(creation.command) to creation.wallId
+        return run(creation.command).onFloor() to creation.wallId
     }
 
     /** Muro de 4000 con un muro perpendicular en su centro. */

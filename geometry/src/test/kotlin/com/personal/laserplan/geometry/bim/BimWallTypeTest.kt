@@ -16,7 +16,7 @@ class BimWallTypeTest {
         val creation = BimWallEditorCommands.create(
             BimDocument.empty(), level, BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0), thicknessMm = 150.0
         )
-        return BimDocument.empty().run(creation.command) to creation.wallId
+        return BimDocument.empty().run(creation.command).onFloor() to creation.wallId
     }
 
     @Test

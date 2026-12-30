@@ -22,7 +22,7 @@ class BimOpeningPlacementTest {
             document, level, BimPoint2(0.0, 0.0), BimPoint2(0.0, 3000.0),
             startNodeId = document.wall(host.wallId)!!.startNodeId, thicknessMm = 200.0
         )
-        return document.run(side.command) to host.wallId
+        return document.run(side.command).onFloor() to host.wallId
     }
 
     private fun door(document: BimDocument, wall: BimWallId, x: Double, y: Double = 50.0) =

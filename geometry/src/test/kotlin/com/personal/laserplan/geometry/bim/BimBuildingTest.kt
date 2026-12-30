@@ -293,7 +293,7 @@ class BimBuildingTest {
         val creation = BimWallEditorCommands.create(
             document, level, BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), thicknessMm = 200.0, heightMm = 2600.0
         )
-        document = BimCommandProcessor.execute(document, creation.command).document
+        document = BimCommandProcessor.execute(document, creation.command).document.onFloor()
         val wall = BimRingBeams.eligible(document, level).single()
         document = BimCommandProcessor.execute(
             document, BimCommand.PutWall(wall.copy(ringBeam = BimRingBeam()))

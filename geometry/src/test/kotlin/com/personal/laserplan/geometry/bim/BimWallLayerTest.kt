@@ -25,7 +25,7 @@ class BimWallLayerTest {
                 ?: BimWallEnd.Free(from),
             BimWallEnd.Free(to), type.thicknessMm, typeId = type.id
         )
-        return run(creation.command) to creation.wallId
+        return run(creation.command).onFloor() to creation.wallId
     }
 
     private fun typed() = BimDocument.empty().run(BimWallTypeCommands.create(BimDocument.empty(), type))
