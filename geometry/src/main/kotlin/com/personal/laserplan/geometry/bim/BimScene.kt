@@ -22,7 +22,9 @@ data class BimMesh(
     val kind: BimMeshKind,
     val triangles: List<BimPoint3>,
     /** Material de la capa; nulo si la pieza no se reparte en capas. */
-    val materialId: BimMaterialId? = null
+    val materialId: BimMaterialId? = null,
+    /** Cara por la que la caja de recorte ha cortado la pieza. */
+    val cut: Boolean = false
 )
 
 /** Escena 3D derivada del modelo: no se guarda. [edges] va de dos en dos. */

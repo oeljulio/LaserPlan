@@ -28,6 +28,7 @@ object BimGlb {
         TERRAIN(0.56f, 0.66f, 0.42f, 1f),
         PARCEL(0.82f, 0.74f, 0.50f, 1f),
         SITE_LINES(0.16f, 0.36f, 0.18f, 1f),
+        CUT(0.36f, 0.34f, 0.33f, 1f),
         SELECTED(0.25f, 0.52f, 0.96f, 1f),
         EDGES(0.20f, 0.24f, 0.32f, 1f),
         WINDOW(0.45f, 0.70f, 0.90f, 0.45f)
@@ -118,6 +119,7 @@ object BimGlb {
             val buffers = groups.getValue(
                 when {
                     piece.selected -> Group.SELECTED
+                    mesh.cut -> Group.CUT
                     mesh.kind == BimMeshKind.SLAB -> Group.SLAB
                     mesh.kind == BimMeshKind.ROOF || mesh.kind == BimMeshKind.UPSTAND -> Group.ROOF
                     mesh.kind == BimMeshKind.COLUMN || mesh.kind == BimMeshKind.STAIR ||
@@ -130,7 +132,8 @@ object BimGlb {
                 }
             )
             mesh.triangles.chunked(3).forEach { triangle ->
-                val shade = shade(triangle[0], triangle[1], triangle[2])
+                // La cara de corte va de un color uniforme, mire a donde mire.
+                val shade = if (mesh.cut) 1f else shade(triangle[0], triangle[1], triangle[2])
                 triangle.forEach { add(buffers, it, shade) }
             }
         }

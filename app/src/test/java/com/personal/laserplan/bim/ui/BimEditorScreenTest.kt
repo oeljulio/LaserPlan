@@ -9,6 +9,8 @@ import com.personal.laserplan.bim.presentation.dropViewHandle
 import com.personal.laserplan.bim.presentation.dragViewHandle
 import com.personal.laserplan.bim.presentation.saveText
 import com.personal.laserplan.bim.presentation.openView
+import com.personal.laserplan.bim.presentation.openSpatialView
+import com.personal.laserplan.bim.presentation.setCropBox
 import com.personal.laserplan.bim.presentation.changeView
 import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaReference
@@ -160,6 +162,42 @@ class BimEditorScreenTest {
         composeRule.onNodeWithText("Paralela").assertExists()
         composeRule.onNodeWithTag("toggle-3d").performClick()
         composeRule.onNodeWithTag("bim-plan-canvas").assertExists()
+    }
+
+    @Test
+    fun the3DViewCanBeCroppedSavedAndReopened() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+        }
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bim-3d-crop").performClick()
+        composeRule.onNodeWithTag("crop-all").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bim-3d-crop-box").assertExists()
+        composeRule.onNodeWithTag("bim-3d-crop").performClick()
+        composeRule.onNodeWithTag("crop-save").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val box = viewModel.state.crop3d.box
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        composeRule.runOnIdle {
+            val view = viewModel.sheets.views.single { it.kind == BimViewKind.SPATIAL }
+            assertEquals(box, view.spatial?.crop?.box)
+            // Guardar no cambia lo que se estaba viendo.
+            assertEquals(box, viewModel.state.crop3d.box)
+            viewModel.setCropBox(null)
+            viewModel.openSpatialView(view.id)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bim-3d-view").assertExists()
+        composeRule.runOnIdle { assertEquals(box, viewModel.state.crop3d.box) }
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        // Al salir de una vista abierta vuelve lo que había antes de abrirla.
+        composeRule.runOnIdle { assertEquals(null, viewModel.state.crop3d.box) }
     }
 
     @Test

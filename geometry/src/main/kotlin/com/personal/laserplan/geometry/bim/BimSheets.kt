@@ -5,7 +5,7 @@ import java.util.UUID
 /** Qué dibuja una vista colocable en una lámina. */
 enum class BimViewKind(val label: String) {
     ARCHITECTURE("Planta"), ROOF("Cubiertas"), FOUNDATION("Cimentación"), STRUCTURE("Estructura"),
-    CARPENTRY("Carpintería"), COLUMNS("Cuadro de pilares"), SECTION("Sección"), ELEVATION("Alzado"), SITE("Emplazamiento");
+    CARPENTRY("Carpintería"), COLUMNS("Cuadro de pilares"), SECTION("Sección"), ELEVATION("Alzado"), SITE("Emplazamiento"), SPATIAL("Vista 3D");
 
     /** Un cuadro no tiene escala, norte ni nada que abrir. */
     val isTable: Boolean get() = this == CARPENTRY || this == COLUMNS
@@ -41,11 +41,14 @@ data class BimDrawingView(
     val hiddenTypes: Set<String> = emptySet(),
     val hiddenModel: Set<BimVisibilityCategory> = emptySet(),
     /** Línea de corte; solo en las secciones. En los alzados manda [rotationDegrees]. */
-    val section: BimSectionLine? = null
+    val section: BimSectionLine? = null,
+    /** Cámara y recorte; solo en las vistas 3D, que no se colocan en láminas. */
+    val spatial: BimSpatialSetup? = null
 ) {
     init {
         require(scale > 0) { "La escala debe ser positiva." }
         require(kind != BimViewKind.SECTION || section != null) { "La sección necesita su línea." }
+        require(kind != BimViewKind.SPATIAL || spatial != null) { "La vista 3D necesita su cámara." }
     }
 
     /** Todo lo que esta vista no dibuja de [document]. */

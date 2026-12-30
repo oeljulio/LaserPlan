@@ -55,7 +55,8 @@ internal fun BimViewCubeControls(
     scene: BimScene,
     view: IntSize,
     onCamera: (BimOrbitCamera) -> Unit,
-    modifier: Modifier
+    modifier: Modifier,
+    extra: @Composable () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val latest by rememberUpdatedState(camera)
@@ -168,5 +169,6 @@ internal fun BimViewCubeControls(
             contentPadding = PaddingValues(horizontal = 4.dp),
             modifier = Modifier.width(108.dp)
         ) { Text(if (camera.parallel) "Paralela" else "Perspectiva", maxLines = 1) }
+        extra()
     }
 }

@@ -115,7 +115,8 @@ private fun addable(state: BimEditorUiState, set: BimSheetSet): List<Pair<String
     fun fresh(name: String, kind: BimViewKind, levelId: String) =
         BimDrawingView(BimSheetSet.newId(), name, kind, levelId)
     // Las vistas ya creadas se vuelven a colocar (y se comparten) en vez de repetirse.
-    val saved = set.views.map {
+    // Las vistas 3D no se colocan en láminas.
+    val saved = set.views.filter { it.kind != BimViewKind.SPATIAL }.map {
         (if (set.usage(it.id) > 0) "Compartir «${it.name}»" else "Añadir «${it.name}»") + " (1:${it.scale})" to it
     }
     val names = set.views.map { it.name }.toSet()

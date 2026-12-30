@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimViewportTransform
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.closeSpatialView
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.geometry.bim.BimWallRuns
 import com.personal.laserplan.geometry.bim.BimDraftingCircle
@@ -225,7 +226,18 @@ fun BimEditorScreen(
         else viewModel.setTool(BimEditorTool.SELECT)
     }
 
-    BackHandler(enabled = view3d && state.activeTool == BimEditorTool.SELECT) { view3d = false }
+    BackHandler(enabled = view3d && state.activeTool == BimEditorTool.SELECT) {
+        viewModel.closeSpatialView()
+        view3d = false
+    }
+    // Al abrir una vista 3D guardada se pasa al 3D con su cámara.
+    LaunchedEffect(state.open3d?.request) {
+        val open = state.open3d ?: return@LaunchedEffect
+        val setup = viewModel.sheets.view(open.viewId)?.spatial ?: return@LaunchedEffect
+        view3d = true
+        split = false
+        camera3d = setup.camera
+    }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
@@ -261,6 +273,7 @@ fun BimEditorScreen(
                 onClick = {
                     viewModel.setTool(BimEditorTool.SELECT)
                     viewModel.selectWall(null)
+                    if (view3d) viewModel.closeSpatialView()
                     view3d = !view3d
                 },
                 modifier = Modifier.testTag("toggle-3d")
@@ -295,7 +308,7 @@ fun BimEditorScreen(
                     )
                     if (openView == null) DropdownMenuItem(
                         text = { Text(if (split) "Ver solo la planta" else "Ver planta y 3D a la vez") },
-                        onClick = { menuOpen = false; split = !split; view3d = false }
+                        onClick = { menuOpen = false; viewModel.closeSpatialView(); split = !split; view3d = false }
                     )
                     HorizontalDivider()
                     DropdownMenuItem(

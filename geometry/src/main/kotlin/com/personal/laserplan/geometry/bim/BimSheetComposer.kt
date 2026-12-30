@@ -65,6 +65,7 @@ object BimSheetComposer {
         /** Secciones que se marcan en las plantas. */
         sections: List<BimDrawingView> = emptyList()
     ): BimViewContent {
+        if (view.kind == BimViewKind.SPATIAL) return placeholder("Las vistas 3D no se colocan en láminas.")
         if (view.kind.isVertical) return vertical(document, view, scene ?: BimSceneBuilder.build(document))
         if (view.kind == BimViewKind.SITE) return site(document, view, scene ?: BimSceneBuilder.build(document))
         if (document.level(BimLevelId(view.levelId)) == null) {

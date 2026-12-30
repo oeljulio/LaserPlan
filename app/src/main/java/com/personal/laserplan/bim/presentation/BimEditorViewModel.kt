@@ -5,6 +5,7 @@ import com.personal.laserplan.geometry.bim.BimViewContent
 import com.personal.laserplan.geometry.bim.BimSheetSet
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.bim.project.BimSheetStore
+import com.personal.laserplan.geometry.bim.BimCrop
 import com.personal.laserplan.geometry.bim.BimVisibility
 import kotlin.math.abs
 import com.personal.laserplan.geometry.bim.BimFreeContour
@@ -247,6 +248,12 @@ data class BimEditorUiState(
     /** En 3D las cubiertas pueden ocultarse para ver el interior. */
     /** Lo oculto en las vistas; no forma parte del documento. */
     val visibility: BimVisibility = BimVisibility(),
+    /** Recorte de la vista 3D; no forma parte del documento. */
+    val crop3d: BimCrop = BimCrop(),
+    /** Se ven las caras arrastrables de la caja de recorte. */
+    val cropHandles: Boolean = false,
+    /** Vista 3D guardada que está abierta. */
+    val open3d: BimOpen3D? = null,
     /** Tipo para los forjados nuevos; nulo es genérico. */
     val slabTypeId: BimSlabTypeId? = null,
     val editingSlabTypeId: BimSlabTypeId? = null,

@@ -1,6 +1,11 @@
 package com.personal.laserplan.geometry.persistence
 
+import com.personal.laserplan.geometry.bim.BimClipBox
+import com.personal.laserplan.geometry.bim.BimCrop
 import com.personal.laserplan.geometry.bim.BimDrawingView
+import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimSpatialSetup
 import com.personal.laserplan.geometry.bim.BimPaper
 import com.personal.laserplan.geometry.bim.BimPlacement
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -26,11 +31,14 @@ object BimSheetCodec {
     private const val VERTICAL_VERSION = 5L
     /** Vistas de emplazamiento. */
     private const val SITE_VERSION = 6L
+    /** Vistas 3D guardadas. */
+    private const val SPATIAL_VERSION = 7L
 
     fun encode(set: BimSheetSet): String = JsonWriter().write(
         linkedMapOf(
             "format" to FORMAT,
-            "version" to if (set.views.any { it.kind == BimViewKind.SITE }) SITE_VERSION
+            "version" to if (set.views.any { it.kind == BimViewKind.SPATIAL }) SPATIAL_VERSION
+            else if (set.views.any { it.kind == BimViewKind.SITE }) SITE_VERSION
             else if (set.views.any { it.kind.isVertical }) VERTICAL_VERSION else VERSION,
             "textScales" to set.textScales.toSortedMap().mapValues { it.value.toLong() },
             "views" to set.views.map { view ->
@@ -50,6 +58,24 @@ object BimSheetCodec {
                         put("section", listOf(it.from.xMm, it.from.yMm, it.to.xMm, it.to.yMm, it.depthMm))
                         put("flipped", it.flipped)
                     }
+                    view.spatial?.let {
+                        val c = it.camera
+                        put(
+                            "camera", listOf(
+                                c.target.xMm, c.target.yMm, c.target.zMm, c.yawDegrees, c.pitchDegrees,
+                                c.distanceMm, c.fovDegrees
+                            )
+                        )
+                        put("parallel", c.parallel)
+                        put("terrainInParcel", it.crop.terrainInParcel)
+                        it.crop.box?.let { box ->
+                            put(
+                                "clip", listOf(
+                                    box.min.xMm, box.min.yMm, box.min.zMm, box.max.xMm, box.max.yMm, box.max.zMm
+                                )
+                            )
+                        }
+                    }
                 }
             },
             "sheets" to set.sheets.map { sheet ->
@@ -68,7 +94,7 @@ object BimSheetCodec {
     fun decode(text: String): BimSheetSet = runCatching {
         val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
         val version = (root["version"] as Number).toLong()
-        require(root["format"] == FORMAT && version in 1L..SITE_VERSION) {
+        require(root["format"] == FORMAT && version in 1L..SPATIAL_VERSION) {
             "Versión de láminas no soportada."
         }
         fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }
@@ -87,6 +113,17 @@ object BimSheetCodec {
                 section = (item["section"] as List<*>?)?.map(::number)?.let {
                     BimSectionLine(
                         BimPoint2(it[0], it[1]), BimPoint2(it[2], it[3]), it[4], item["flipped"] as Boolean
+                    )
+                },
+                spatial = (item["camera"] as List<*>?)?.map(::number)?.let {
+                    val box = (item["clip"] as List<*>?)?.map(::number)?.let { b ->
+                        BimClipBox(BimPoint3(b[0], b[1], b[2]), BimPoint3(b[3], b[4], b[5]))
+                    }
+                    BimSpatialSetup(
+                        BimOrbitCamera(
+                            BimPoint3(it[0], it[1], it[2]), it[3], it[4], it[5], it[6], item["parallel"] as Boolean
+                        ),
+                        BimCrop(box, item["terrainInParcel"] as Boolean)
                     )
                 }
             )

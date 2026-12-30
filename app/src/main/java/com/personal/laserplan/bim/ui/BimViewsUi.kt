@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.testTag
 import com.personal.laserplan.bim.presentation.effectiveTitleBlock
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.addViewNotes
+import com.personal.laserplan.bim.presentation.openSpatialView
 import com.personal.laserplan.bim.presentation.openView
 import com.personal.laserplan.bim.presentation.opensOnPlan
 import com.personal.laserplan.geometry.bim.BimCommand
@@ -57,7 +58,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
 
     fun open(view: BimDrawingView) {
         onClose()
-        viewModel.openView(view.id)
+        if (view.kind == BimViewKind.SPATIAL) viewModel.openSpatialView(view.id) else viewModel.openView(view.id)
     }
 
     fun place(view: BimDrawingView, sheetId: String?) {
@@ -102,6 +103,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
                         Column(Modifier.fillMaxWidth()) {
                             Text(view.name, style = MaterialTheme.typography.titleSmall)
                             Text(
+                                if (view.kind == BimViewKind.SPATIAL) view.kind.label else
                                 (if (view.kind.isTable) view.kind.label else "${view.kind.label} · 1:${view.scale}") +
                                     " · " + (sheets.joinToString { it.name }.ifEmpty { "sin lámina" }),
                                 style = MaterialTheme.typography.labelSmall
@@ -110,7 +112,9 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
                     }
                     if (chosen != view.id) return@forEach
                     Row {
-                        if (view.kind.opensOnPlan) TextButton(onClick = { open(view) }) { Text("Abrir") }
+                        if (view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL) {
+                            TextButton(onClick = { open(view) }) { Text("Abrir") }
+                        }
                         if (view.kind.isVertical) TextButton(onClick = { viewing = view.id }) { Text("Ver") }
                         TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
                         TextButton(onClick = {
@@ -126,7 +130,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
                         }) { Text("Duplicar") }
                     }
                     Row {
-                        Box {
+                        if (view.kind != BimViewKind.SPATIAL) Box {
                             TextButton(onClick = { placing = true }) { Text("A lámina") }
                             DropdownMenu(expanded = placing, onDismissRequest = { placing = false }) {
                                 set.sheets.forEach { sheet ->

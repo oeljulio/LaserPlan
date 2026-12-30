@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,8 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.setCropBox
 import com.personal.laserplan.bim.render.BimRenderLoad
 import com.personal.laserplan.bim.render.SpatialRenderer
+import com.personal.laserplan.geometry.bim.BimClipBox
+import com.personal.laserplan.geometry.bim.BimClipFace
 import com.personal.laserplan.geometry.bim.BimOrbitCamera
 import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimScene
@@ -56,6 +60,9 @@ private const val TOUCH_TOLERANCE_DP = 18f
 
 /** Lo que se puede mover el dedo y seguir siendo un toque. */
 private const val TAP_SLOP_DP = 16f
+
+/** Distancia a la que el dedo coge la cara de la caja de recorte. */
+private const val CROP_HANDLE_REACH_DP = 28f
 
 /** Punto de giro: el centro de lo seleccionado o, sin selección, el del modelo. */
 private fun pivotFor(scene: BimScene, selected: Set<String>): BimPoint3 {
@@ -101,8 +108,12 @@ internal fun Bim3DView(
     }
     val current = immediate ?: deferred?.takeIf { it.first === state.document && it.second == hidden }?.third
     val broken = current == null && (small || failed === state.document)
-    val scene = current ?: if (broken) null else host.scene
+    val whole = current ?: if (broken) null else host.scene
     SideEffect { if (current != null) host.scene = current }
+    // Lo que se dibuja y se puede tocar: la escena ya recortada.
+    val scene = remember(whole, state.crop3d, state.document) {
+        whole?.let { state.crop3d.apply(state.document, it) }
+    }
     DisposableEffect(host) {
         host.shown()
         onDispose { host.hidden() }
@@ -142,6 +153,9 @@ internal fun Bim3DView(
     // Punto alrededor del que se está girando; se marca mientras dura el gesto.
     var pivot by remember { mutableStateOf<BimPoint3?>(null) }
 
+    // Caja mientras se arrastra una cara: el corte se calcula al soltar.
+    var cropDraft by remember { mutableStateOf<Pair<BimClipFace, BimClipBox>?>(null) }
+    var cropDialog by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().clipToBounds().onSizeChanged { size = it }) {
         if (renderer != null && scene != null) {
             key(renderer) {
@@ -168,6 +182,8 @@ internal fun Bim3DView(
                     // Sobre lo ya seleccionado el dedo lo arrastra; en cualquier otro sitio gira.
                     var move: Bim3DMove? = null
                     var probed = false
+                    var face: BimClipFace? = null
+                    var cropped: BimClipBox? = null
                     while (true) {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
@@ -196,6 +212,14 @@ internal fun Bim3DView(
                             if (!dragging && (change.position - down.position).getDistance() > TAP_SLOP_DP * density) {
                                 dragging = true
                                 val model = latestScene.value
+                                val box = latestState.value.crop3d.box
+                                if (!probed && box != null && latestState.value.cropHandles) {
+                                    face = cropFaceAt(
+                                        box, start, down.position, width.toDouble(), height.toDouble(),
+                                        CROP_HANDLE_REACH_DP * density
+                                    )
+                                    probed = face != null
+                                }
                                 if (!probed && model != null) {
                                     probed = true
                                     val hit = start.pickNear(
@@ -208,10 +232,20 @@ internal fun Bim3DView(
                                 turningAround = latestScene.value?.takeIf { !it.isEmpty }?.let {
                                     pivotFor(it, latestSelected.value)
                                 }
-                                if (move != null) turningAround = null
+                                if (move != null || face != null) turningAround = null
                                 pivot = turningAround
                             }
                             val around = turningAround
+                            val pulled = face
+                            val box = latestState.value.crop3d.box
+                            if (pulled != null && box != null) {
+                                val next = draggedCrop(
+                                    box, pulled, start, change.position - down.position,
+                                    width.toDouble(), height.toDouble()
+                                )
+                                cropped = next
+                                cropDraft = pulled to next
+                            }
                             move?.drag(
                                 viewModel, start, change.position - down.position,
                                 width.toDouble(), height.toDouble()
@@ -229,6 +263,8 @@ internal fun Bim3DView(
                         event.changes.forEach { it.consume() }
                     }
                     move?.drop(viewModel)
+                    cropped?.let(viewModel::setCropBox)
+                    cropDraft = null
                     pivot = null
                     val view = current
                     val model = latestScene.value
@@ -244,6 +280,13 @@ internal fun Bim3DView(
                 }
             }
         )
+        val cropBox = cropDraft?.second ?: state.crop3d.box.takeIf { state.cropHandles }
+        if (camera != null && cropBox != null) {
+            val cropInk = MaterialTheme.colorScheme.tertiary
+            Canvas(Modifier.fillMaxSize().testTag("bim-3d-crop-box")) {
+                drawCrop(cropBox, camera, cropInk, cropDraft?.first)
+            }
+        }
         if (camera != null) {
             val dragInk = MaterialTheme.colorScheme.primary
             Canvas(Modifier.fillMaxSize()) { draw3DMove(state, camera, dragInk) }
@@ -260,18 +303,29 @@ internal fun Bim3DView(
         val notice = when {
             broken -> "No se pudo generar la vista 3D de este modelo."
             scene == null -> "Preparando la vista 3D…"
-            scene.isEmpty -> if (hidden.isEmpty()) "No hay muros que mostrar." else "Todo está oculto."
+            scene.isEmpty -> when {
+                state.crop3d.box != null && whole?.isEmpty == false -> "No queda nada dentro del recorte."
+                hidden.isEmpty() -> "No hay muros que mostrar."
+                else -> "Todo está oculto."
+            }
             renderer == null -> "Este dispositivo no puede dibujar en 3D."
             else -> null
         }
-        if (camera != null && scene != null && !scene.isEmpty) {
-            BimViewCubeControls(camera, scene, size, onCamera, Modifier.align(Alignment.TopEnd).padding(6.dp))
+        if (camera != null && scene != null && whole != null && !whole.isEmpty) {
+            BimViewCubeControls(camera, scene, size, onCamera, Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                FilledTonalButton(onClick = { cropDialog = true }, modifier = Modifier.testTag("bim-3d-crop")) {
+                    Text(if (state.crop3d.box == null) "Recorte" else "Recorte ✓")
+                }
+            }
+            if (cropDialog) {
+                BimCropDialog(state, viewModel, whole, camera, selected) { cropDialog = false }
+            }
         }
         val timed = load
         if (showTimings && (timed != null || opening != null)) {
-            val computed = scene?.let(BimSceneBuilder::millisOf)
+            val computed = whole?.let(BimSceneBuilder::millisOf)
             // Las cuatro partes que más pesan, para saber dónde seguir.
-            val parts = scene?.let(BimSceneBuilder::partsOf).orEmpty().take(4)
+            val parts = whole?.let(BimSceneBuilder::partsOf).orEmpty().take(4)
                 .joinToString(" · ") { (part, millis) -> "$part $millis" }
             val summary = listOfNotNull(
                 opening?.let { "Apertura $it ms" },

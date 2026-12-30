@@ -16,6 +16,19 @@ internal object BimSiteScene {
     fun parcel(site: BimSite, terrain: List<BimPoint3>): List<BimPoint3> =
         BimSiteDrape.surface(site.parcel, terrain, if (terrain.isEmpty()) -PARCEL_LIFT_MM else PARCEL_LIFT_MM)
 
+    /**
+     * [scene] con el terreno y sus curvas solo dentro de la parcela. Sin parcela, o si el
+     * terreno está oculto, devuelve [scene]. No borra puntos del terreno.
+     */
+    fun insideParcel(site: BimSite, scene: BimScene): BimScene {
+        if (site.parcel.size < 3 || scene.terrain.isEmpty()) return scene
+        val surface = BimTerrainSurface.of(site.terrain)
+        return scene.copy(
+            terrain = BimSiteDrape.surface(site.parcel, scene.terrain, 0.0),
+            siteLines = lines(site, surface, site.parcel)
+        )
+    }
+
     /** Separación de las curvas en 3D: unas ocho en todo el desnivel. */
     fun interval(terrain: List<BimPoint3>): Double {
         val range = if (terrain.isEmpty()) 0.0 else terrain.maxOf { it.zMm } - terrain.minOf { it.zMm }
@@ -23,14 +36,16 @@ internal object BimSiteScene {
     }
 
     /** Contorno de la parcela y curvas de nivel, como cintas planas (triángulos). */
-    fun lines(site: BimSite, surface: BimTerrainSurface): List<BimPoint3> {
+    fun lines(site: BimSite, surface: BimTerrainSurface, within: List<BimPoint2> = emptyList()): List<BimPoint3> {
         val out = ArrayList<BimPoint3>()
         if (!surface.isEmpty) {
-            surface.contours(interval(surface.triangles)).forEach {
-                ribbon(
-                    BimPoint3(it.from.xMm, it.from.yMm, it.zMm + LINE_LIFT_MM),
-                    BimPoint3(it.to.xMm, it.to.yMm, it.zMm + LINE_LIFT_MM), CONTOUR_MM, out
-                )
+            surface.contours(interval(surface.triangles)).forEach { contour ->
+                pieces(contour.from, contour.to, within).forEach { (from, to) ->
+                    ribbon(
+                        BimPoint3(from.xMm, from.yMm, contour.zMm + LINE_LIFT_MM),
+                        BimPoint3(to.xMm, to.yMm, contour.zMm + LINE_LIFT_MM), CONTOUR_MM, out
+                    )
+                }
             }
         }
         if (site.parcel.size >= 3) {
@@ -47,6 +62,42 @@ internal object BimSiteScene {
             }
         }
         return out
+    }
+
+    /** Trozos del segmento que caen dentro de [ring]; entero si no hay contorno. */
+    private fun pieces(a: BimPoint2, b: BimPoint2, ring: List<BimPoint2>): List<Pair<BimPoint2, BimPoint2>> {
+        if (ring.size < 3) return listOf(a to b)
+        val dx = b.xMm - a.xMm
+        val dy = b.yMm - a.yMm
+        val cuts = arrayListOf(0.0, 1.0)
+        ring.indices.forEach { i ->
+            val c = ring[i]
+            val d = ring[(i + 1) % ring.size]
+            val ex = d.xMm - c.xMm
+            val ey = d.yMm - c.yMm
+            val det = dx * ey - dy * ex
+            if (det == 0.0) return@forEach
+            val t = ((c.xMm - a.xMm) * ey - (c.yMm - a.yMm) * ex) / det
+            val s = ((c.xMm - a.xMm) * dy - (c.yMm - a.yMm) * dx) / det
+            if (t > 0.0 && t < 1.0 && s >= 0.0 && s <= 1.0) cuts += t
+        }
+        cuts.sort()
+        fun at(t: Double) = BimPoint2(a.xMm + dx * t, a.yMm + dy * t)
+        return cuts.zipWithNext().filter { (from, to) -> to > from && within(at((from + to) / 2.0), ring) }
+            .map { (from, to) -> at(from) to at(to) }
+    }
+
+    /** Punto en polígono por cruces de un rayo horizontal. */
+    private fun within(p: BimPoint2, ring: List<BimPoint2>): Boolean {
+        var inside = false
+        ring.indices.forEach { i ->
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            if ((a.yMm > p.yMm) != (b.yMm > p.yMm) &&
+                p.xMm < a.xMm + (b.xMm - a.xMm) * (p.yMm - a.yMm) / (b.yMm - a.yMm)
+            ) inside = !inside
+        }
+        return inside
     }
 
     private fun ribbon(a: BimPoint3, b: BimPoint3, width: Double, out: MutableList<BimPoint3>) {
