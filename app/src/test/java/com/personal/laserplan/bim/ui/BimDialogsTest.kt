@@ -35,6 +35,8 @@ class BimDialogsTest {
 
     /** El reloj se adelanta a mano: con él suelto, el cuadro nunca queda en reposo. */
     private fun stopTheClock() {
+        // El menú ya abierto se termina de componer antes de parar el reloj.
+        composeRule.waitForIdle()
         composeRule.mainClock.autoAdvance = false
     }
 
