@@ -1,10 +1,15 @@
 package com.personal.laserplan.bim.ui
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import com.personal.laserplan.MainActivity
 import org.junit.Before
 import org.junit.Rule
@@ -57,5 +62,25 @@ class BimDialogsTest {
         composeRule.onNodeWithText("Plano de corte").performClick()
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithTag("cut-height").assertExists()
+    }
+
+    /** Sin maquetación no hay toques: se invoca la acción de cada botón. */
+    @Test
+    fun aParcelTypedBySidesReachesTheModel() {
+        composeRule.onNodeWithText("Replanteo").performClick()
+        composeRule.waitForIdle()
+        stopTheClock()
+        fun press(node: SemanticsNodeInteraction) {
+            node.performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.mainClock.advanceTimeBy(1_000)
+        }
+        composeRule.onNodeWithText("Parcela").performClick()
+        composeRule.mainClock.advanceTimeBy(1_000)
+        press(composeRule.onNodeWithText("Por lados"))
+        composeRule.onNodeWithTag("site-sides").performTextInput("20 90\n10 0\n20 270\n10 180")
+        composeRule.mainClock.advanceTimeBy(1_000)
+        press(composeRule.onNodeWithTag("site-save"))
+        composeRule.onNodeWithTag("site-area").assertTextContains("4 lados", substring = true)
+        composeRule.onNodeWithTag("site-area").assertTextContains("200", substring = true)
     }
 }
