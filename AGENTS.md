@@ -50,7 +50,7 @@ autoriza por sí mismo código, módulos o dependencias. Resumen:
 | D1 | Un único modelo BIM espacial 3D; vistas 2D y 3D editables sobre él; mm internos, topología compartida, geometría sin Android |
 | D2 | Congelar y absorber el editor anterior (cumplida: retirado) |
 | D3 | Formato BIM nativo propio, versionado, offline, con guardado atómico y copia; sin migrar el formato anterior a BIM |
-| D4 | Alféizar de huecos relativo a la base del muro; puertas y pasos a 0; sin ajustes silenciosos |
+| D4 | Alféizar de huecos relativo al piso terminado (base nominal del muro), aunque el muro arranque del forjado; puertas y pasos a 0; sin ajustes silenciosos |
 | D5 | Altura de recintos derivada de la planta o propia; diagnósticos no bloqueantes |
 | D6 | Primitivas gráficas 2D separadas de los elementos BIM |
 | D7 | Componentes paramétricos declarativos (`HOST_ATTACH`, `HOST_OPENING`), sin scripts; sin implementar |

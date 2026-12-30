@@ -54,7 +54,8 @@ object BimWallEditorCommands {
                 levelId = levelId,
                 baseOffsetMm = 0.0,
                 thicknessMm = thicknessMm,
-                heightMm = heightMm
+                heightMm = heightMm,
+                onStructure = true
             )
         )
         return BimWallCreationCommand(wallId, BimCommand.Batch(commands))

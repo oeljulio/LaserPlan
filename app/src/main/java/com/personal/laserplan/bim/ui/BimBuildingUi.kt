@@ -1,12 +1,9 @@
 package com.personal.laserplan.bim.ui
 
-import com.personal.laserplan.bim.presentation.addLevel
-import com.personal.laserplan.bim.presentation.deleteLevel
 import com.personal.laserplan.bim.presentation.deleteSelectedElement
 import com.personal.laserplan.bim.presentation.editSlabType
 import com.personal.laserplan.bim.presentation.selectElement
 import com.personal.laserplan.bim.presentation.turnSelectedElement
-import com.personal.laserplan.bim.presentation.updateLevel
 import com.personal.laserplan.geometry.bim.BimBeam
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +48,6 @@ import com.personal.laserplan.geometry.bim.BimTopLink
 import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimLevelCommands
-import androidx.compose.material3.AlertDialog
 
 /** Campo numérico con su valor de partida. */
 private class Field(val label: String, val start: Double)
@@ -372,66 +368,4 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
             ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], rotationDeg = it[2]) }
         }
     }
-}
-
-/** Nombre, cota y borrado de la planta activa. */
-@Composable
-internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewModel, onClose: () -> Unit) {
-    var editing by remember(state.activeLevelId) { mutableStateOf(state.activeLevelId) }
-    val level = state.document.level(editing) ?: return
-    var name by remember(level.id) { mutableStateOf(level.name) }
-    var elevation by remember(level.id) { mutableStateOf(level.elevationMm.toInt().toString()) }
-    var deleting by remember(level.id) { mutableStateOf(false) }
-    val value = elevation.trim().replace(',', '.').toDoubleOrNull()
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(if (deleting) "Borrar " + level.name else "Planta") },
-        text = {
-            Column {
-                if (deleting) {
-                    Text(
-                        "Se borran sus muros, huecos, recintos, forjados, elementos (" +
-                            BimLevelCommands.contentCount(state.document, level.id) + " en total) y anotaciones. " +
-                            "Puedes deshacerlo mientras no cierres la app."
-                    )
-                } else {
-                    if (state.document.levels().size > 1) {
-                        state.document.levels().sortedByDescending { it.elevationMm }.forEach { other ->
-                            TextButton(onClick = { editing = other.id }) {
-                                Text(
-                                    (if (other.id == editing) "● " else "○ ") + other.name + " · " +
-                                        millimeters(other.elevationMm) + " mm"
-                                )
-                            }
-                        }
-                    }
-                    OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true)
-                    OutlinedTextField(
-                        elevation, { elevation = it }, label = { Text("Cota (mm)") }, singleLine = true
-                    )
-                    Row {
-                        TextButton(onClick = { viewModel.addLevel(false); onClose() }) { Text("+ Arriba") }
-                        TextButton(onClick = { viewModel.addLevelBelow(); onClose() }) { Text("+ Abajo") }
-                        TextButton(onClick = { viewModel.addLevel(true); onClose() }) { Text("Duplicar") }
-                    }
-                    if (state.document.levels().size > 1 && level.id == state.activeLevelId) {
-                        TextButton(onClick = { deleting = true }) { Text("Borrar planta") }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = deleting || (value != null && name.isNotBlank()),
-                onClick = {
-                    if (deleting) viewModel.deleteLevel()
-                    else viewModel.updateLevel(name, if (elevation == level.elevationMm.toInt().toString()) {
-                        level.elevationMm
-                    } else value!!, level.id)
-                    onClose()
-                }
-            ) { Text(if (deleting) "Borrar" else "Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } }
-    )
 }

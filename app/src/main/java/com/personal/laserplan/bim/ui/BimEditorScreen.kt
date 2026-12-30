@@ -1310,6 +1310,7 @@ private fun WallPropertiesPanel(
                     Text("No hay tramos alineados que unir.", style = MaterialTheme.typography.bodySmall)
                 }
             }
+            BimSection("Arranque") { BimWallBaseChoice(state.document, wall, viewModel) }
             BimSection("Zuncho") { BimRingBeamButton(wall, viewModel) }
             BimSection("Mover o borrar") {
                 OutlinedTextField(

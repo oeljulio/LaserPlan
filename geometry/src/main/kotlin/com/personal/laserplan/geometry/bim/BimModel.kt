@@ -251,7 +251,13 @@ data class BimWall(
     /** Nivel al que se une el remate; tiene prioridad sobre [fixedHeight]. */
     val topLink: BimTopLink? = null,
     /** Cerramiento de hormigón armado que remata el muro por arriba, dentro de su altura. */
-    val ringBeam: BimRingBeam? = null
+    val ringBeam: BimRingBeam? = null,
+    /**
+     * Arranca de la estructura del forjado y no del piso terminado. La base nominal
+     * no cambia: puertas y antepechos se siguen midiendo desde ella (D4). Ver
+     * [BimFloors.wallDropMm].
+     */
+    val onStructure: Boolean = false
 )
 
 /**

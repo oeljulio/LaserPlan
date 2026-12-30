@@ -258,8 +258,9 @@ object BimSceneBuilder {
             val layers = geometry.layers
             clock.mark("uniones de muros")
             // Cada muro se calcula por separado y se recoge en orden: el resultado no depende del reparto.
+            val wallShells = geometry.shells
             val built = profiles.parallelStream().map { profile ->
-                wallPart(document, profile, columns, beams, masonry, layers, upper)
+                wallPart(document, profile, columns, beams, masonry, layers, upper, wallShells)
             }.collect(Collectors.toList())
             for ((index, part) in built.withIndex()) {
                 meshes += part.meshes
@@ -272,6 +273,7 @@ object BimSceneBuilder {
                 part.bands.forEach { (band, regions) -> bands.getOrPut(band) { ArrayList() } += regions }
             }
             clock.mark("muros")
+            val seats = built.flatMap { it.seats }
             val shells = geometry.shells
             clock.mark("contornos")
             // Los muros suben hasta la cara inferior de su cubierta.
@@ -309,7 +311,7 @@ object BimSceneBuilder {
                 val from = edges.size
                 layered(
                     ring, BimBuildingGeometry.slabCuts(document, level), bottom, top,
-                    bottom + range.first, bottom + range.second, allColumns, beams, resistant, triangles, edges
+                    bottom + range.first, bottom + range.second, allColumns, beams + seats, resistant, triangles, edges
                 )
                 owners.take(slab.id.value, edges, from)
                 meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
@@ -426,6 +428,8 @@ object BimSceneBuilder {
         val edges = ArrayList<BimPoint3>()
         val volumes = ArrayList<BimMesh>()
         val bands = LinkedHashMap<Pair<Double, Double>, MutableList<BimPlanRegion>>()
+        /** Sitio que el muro quita a los acabados del forjado al arrancar de su estructura. */
+        val seats = ArrayList<Band>()
         val wallTops = ArrayList<Triple<String, List<BimPoint2>, Double>>()
         val ringBeams = ArrayList<Band>()
     }
@@ -433,7 +437,8 @@ object BimSceneBuilder {
     /** Volúmenes, aristas y remates de un muro; solo lee datos compartidos, así que admite hilos. */
     private fun wallPart(
         document: BimDocument, profile: BimWallOutline, columns: List<BimStoreys.ColumnSpan>,
-        beams: List<Band>, masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>
+        beams: List<Band>, masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>,
+        shells: List<List<BimPoint2>>
     ): WallPart {
         val part = WallPart()
         val meshes = part.meshes
@@ -448,7 +453,9 @@ object BimSceneBuilder {
         val length = start.distanceTo(end)
         val ux = (end.xMm - start.xMm) / length
         val uy = (end.yMm - start.yMm) / length
-        val base = BimStoreys.wallBase(document, wall)
+        // Los huecos se miden desde la base nominal; el muro puede arrancar más abajo.
+        val nominal = BimStoreys.wallBase(document, wall)
+        val base = nominal - BimFloors.wallDropMm(document, wall, shells)
         val top = BimStoreys.wallTop(document, wall, upper)
         val outline = profile.ring
         val free = BimRoomGeometry.minus(outline, columns.map { it.footprint })
@@ -466,8 +473,10 @@ object BimSceneBuilder {
         val openings = document.openings().filter { it.hostWallId == wall.id }.sortedBy { it.id.value }
         val holes = openings.mapNotNull { opening ->
             val sill = (opening.sillHeightMm as? BimSillHeight.Defined)?.valueMm ?: 0.0
-            val bottom = maxOf(base, base + sill)
-            val head = minOf(top, base + sill + opening.heightMm)
+            val panelBottom = maxOf(base, nominal + sill)
+            // Una puerta abre el muro hasta la estructura: el pavimento pasa por ella.
+            val bottom = if (sill <= 0.0) base else panelBottom
+            val head = minOf(top, nominal + sill + opening.heightMm)
             if (head <= bottom) return@mapNotNull null
             val hole = Hole(opening.offsetFromStartMm, opening.offsetFromStartMm + opening.widthMm, bottom, head)
 
@@ -483,7 +492,7 @@ object BimSceneBuilder {
                     listOf(
                         at(hole.from, -whole), at(hole.to, -whole), at(hole.to, whole), at(hole.from, whole)
                     ),
-                    hole.bottom, hole.top
+                    panelBottom, hole.top
                 )
             )
 
@@ -495,7 +504,7 @@ object BimSceneBuilder {
                 )
                 meshes += BimMesh(
                     opening.id.value, if (door) BimMeshKind.DOOR else BimMeshKind.WINDOW,
-                    prism(panel, hole.bottom, hole.top)
+                    prism(panel, panelBottom, hole.top)
                 )
             }
             // Contorno del hueco en las dos caras y el derrame que las une.
@@ -548,6 +557,9 @@ object BimSceneBuilder {
                 .sortedBy { it.bottom }
             val above = lintels.filter { it.from <= limits[i] && it.to >= limits[i + 1] }
                 .sortedBy { it.bottom }
+            if (nominal - base > 0.01 && covering.none { it.bottom <= base + 0.01 }) {
+                part.seats += Band(piece, base, nominal)
+            }
             var floor = base
             fun body(low: Double, high: Double) {
                 var from = low

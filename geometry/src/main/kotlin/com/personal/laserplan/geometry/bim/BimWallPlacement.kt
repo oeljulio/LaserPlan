@@ -78,7 +78,8 @@ internal class BimWallDraft(var document: BimDocument) {
             val run = runId ?: id.value
             apply(
                 BimCommand.PutWall(
-                    BimWall(id, previous, nodeId, levelId, 0.0, thicknessMm, heightMm, runId = run, typeId = typeId)
+                    BimWall(id, previous, nodeId, levelId, 0.0, thicknessMm, heightMm, runId = run, typeId = typeId,
+                        onStructure = true)
                 )
             )
             if (first == null) first = id

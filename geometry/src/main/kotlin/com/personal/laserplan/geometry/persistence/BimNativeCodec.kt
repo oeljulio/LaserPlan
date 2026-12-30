@@ -139,6 +139,8 @@ object BimNativeCodec {
     const val SITE_SCHEMA_VERSION = 24
     /** Cotas sujetas a pilares, escaleras, huecos, contornos y ejes. */
     const val OBJECT_DIMENSIONS_SCHEMA_VERSION = 25
+    /** Muros que arrancan de la estructura del forjado. */
+    const val WALL_BASE_SCHEMA_VERSION = 26
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -154,7 +156,8 @@ object BimNativeCodec {
         val anchored = document.draftingItems().any {
             it is BimDimensionLine && (it.from.kind.isObject || it.to.kind.isObject)
         }
-        val site = anchored || document.levels().any { it.structure != null || it.foundation?.types?.isNotEmpty() == true } ||
+        val based = document.walls().any { it.onStructure }
+        val site = based || anchored || document.levels().any { it.structure != null || it.foundation?.types?.isNotEmpty() == true } ||
             document.elements().any {
                 it is BimBeam || (it is BimColumn && it.footing != null) ||
                     (it is BimRoof && (it.maintenanceOnly || it.railingMm > 0.0 || it.upstandMm != BimRoof.DEFAULT_UPSTAND_MM))
@@ -249,6 +252,7 @@ object BimNativeCodec {
                     if (runs) put("runId", it.runId)
                     if (typed) put("typeId", it.typeId?.value)
                     if (layered) put("flipped", it.flipped)
+                    if (it.onStructure) put("onStructure", true)
                     it.ringBeam?.let { beam ->
                         put("ringBeam", linkedMapOf<String, Any?>(
                             "heightMm" to beam.heightMm, "barCount" to beam.barCount.toDouble(),
@@ -449,7 +453,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -495,7 +499,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..OBJECT_DIMENSIONS_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..WALL_BASE_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -562,7 +566,8 @@ object BimNativeCodec {
                 exactKeys(item, setOf("id", "startNodeId", "endNodeId", "levelId",
                     "baseOffsetMm", "thicknessMm", "heightMm") + runKeys + typeKeys +
                     (if (version >= LAYERS_SCHEMA_VERSION) setOf("flipped") else emptySet()) +
-                    if ("ringBeam" in item) setOf("ringBeam") else emptySet(), path)
+                    (if ("ringBeam" in item) setOf("ringBeam") else emptySet()) +
+                    (if ("onStructure" in item) setOf("onStructure") else emptySet()), path)
                 BimWall(
                     BimWallId(string(item, "id", path)),
                     BimNodeId(string(item, "startNodeId", path)),
@@ -575,7 +580,8 @@ object BimNativeCodec {
                     nullableString(item["typeId"], path + ".typeId")?.let(::BimWallTypeId),
                     version >= LAYERS_SCHEMA_VERSION && (item["flipped"] as? Boolean
                         ?: throw BimNativeFormatException(path + ".flipped debe ser verdadero o falso.")),
-                    ringBeam = if ("ringBeam" in item) decodeRingBeam(item["ringBeam"], path + ".ringBeam") else null
+                    ringBeam = if ("ringBeam" in item) decodeRingBeam(item["ringBeam"], path + ".ringBeam") else null,
+                    onStructure = item["onStructure"] == true
                 )
             }
             val openings = array(payload, "openings", "payload").mapIndexed { index, raw ->

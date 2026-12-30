@@ -24,6 +24,16 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 - Formato 25 solo si hay una cota del tipo nuevo; una APK anterior no abre ese archivo.
 - Límites: no se enganchan vigas ni zapatas; la anchura de una escalera se cambia en su ficha.
 
+## Niveles (rama `bim/niveles`, sin unir a `main`)
+
+- La cota de una planta es el piso terminado; la de estructura se deduce de las capas del
+  forjado y no se guarda. Cuadro «Niveles» con azotea, alero y cumbrera calculados.
+- Los muros nuevos arrancan del forjado; los existentes no cambian. Se elige en la ficha del
+  muro (también para todos los de su tipo). Se guarda en cada muro (formato 26).
+- La altitud del 0,00 se guarda con el cajetín, en las preferencias del proyecto: **no viaja
+  al exportar**.
+- Las cantidades y alturas de muro siguen contando desde el piso terminado.
+
 ## Qué hace la app
 
 - Proyectos: crear, abrir, papelera, exportar e importar.

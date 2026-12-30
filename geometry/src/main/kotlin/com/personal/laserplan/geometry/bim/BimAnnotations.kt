@@ -58,20 +58,24 @@ data class BimTitleBlock(
     val number: String = "",
     val date: String = "",
     /** Grados en sentido horario desde la parte superior del dibujo; nulo no dibuja norte. */
-    val northDegrees: Double? = null
+    val northDegrees: Double? = null,
+    /** Altitud real del 0,00 del proyecto, en metros sobre el mar. */
+    val zeroAltitudeM: Double? = null
 ) {
     val hasText: Boolean get() = listOf(project, location, client, author, number, date).any { it.isNotBlank() }
 
-    fun encode(): String = listOf(project, location, client, author, number, date, northDegrees?.toString().orEmpty())
+    fun encode(): String = (listOf(project, location, client, author, number, date, northDegrees?.toString().orEmpty()) +
+        listOfNotNull(zeroAltitudeM?.toString()))
         .joinToString("|") { URLEncoder.encode(it, "UTF-8") }
 
     companion object {
         /** Un texto que no se entiende da un cajetín vacío. */
         fun decode(text: String?): BimTitleBlock {
-            val parts = text?.split('|')?.takeIf { it.size == 7 } ?: return BimTitleBlock()
+            val parts = text?.split('|')?.takeIf { it.size == 7 || it.size == 8 } ?: return BimTitleBlock()
             return runCatching {
                 val v = parts.map { URLDecoder.decode(it, "UTF-8") }
-                BimTitleBlock(v[0], v[1], v[2], v[3], v[4], v[5], v[6].toDoubleOrNull()?.takeIf { it.isFinite() })
+                fun number(text: String?) = text?.toDoubleOrNull()?.takeIf { it.isFinite() }
+                BimTitleBlock(v[0], v[1], v[2], v[3], v[4], v[5], number(v[6]), number(v.getOrNull(7)))
             }.getOrDefault(BimTitleBlock())
         }
     }

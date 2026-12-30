@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.wallBaseCommand
+import com.personal.laserplan.geometry.bim.BimWallId
 import kotlin.math.abs
 import com.personal.laserplan.geometry.bim.BimSiteIssue
 import com.personal.laserplan.geometry.bim.BimStructureData
@@ -169,4 +171,10 @@ fun BimEditorViewModel.deleteLevel() {
     setTool(BimEditorTool.SELECT)
     selectWall(null)
     runWallCommand(command, level.name + " borrada. Pulsa Deshacer para recuperarla.")
+}
+
+/** Cambia de dónde arrancan los muros de [ids]. */
+fun BimEditorViewModel.setWallBase(ids: Collection<BimWallId>, onStructure: Boolean) {
+    val command = state.document.wallBaseCommand(ids, onStructure) ?: return
+    runDimensionEdit(if (onStructure) "Arranca del forjado." else "Arranca del piso terminado.") { command }
 }

@@ -1,5 +1,12 @@
 package com.personal.laserplan.geometry.bim
 
+/** Cambia de dónde arrancan los muros de [ids]; nulo si ya estaban así. */
+fun BimDocument.wallBaseCommand(ids: Collection<BimWallId>, onStructure: Boolean): BimCommand? {
+    val changed = ids.mapNotNull { wall(it) }.filter { it.onStructure != onStructure }
+        .map { BimCommand.PutWall(it.copy(onStructure = onStructure)) }
+    return if (changed.isEmpty()) null else BimCommand.Batch(changed)
+}
+
 /** Edición de plantas: nombre, cota y borrado con todo su contenido. */
 object BimLevelCommands {
     /** Cambia nombre y cota; la cota no puede alcanzar ni saltar a las plantas vecinas. */

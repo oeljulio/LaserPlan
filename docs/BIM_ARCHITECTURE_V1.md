@@ -377,6 +377,12 @@ dependencias, configuración, pruebas ni workflows:
    continuidad. Sin cambios de código, pruebas, Gradle, dependencias,
    configuración, workflows ni APK; publicación documental con `[skip ci]`.
 
+> **Cambio de D4 aprobado el 2026-12-30:** los huecos se miden desde la base
+> nominal del muro (`level.elevationMm + baseOffsetMm`, el piso terminado) también
+> cuando el muro arranca de la estructura del forjado (`BimWall.onStructure`) y su
+> volumen baja por debajo de esa base. Puertas y pasos abren el muro hasta la
+> estructura.
+
 ## 0.4 Cambios de la revisión v1.8 respecto a v1.7
 
 Esta revisión registra la aprobación de **D4** (posición vertical de huecos
