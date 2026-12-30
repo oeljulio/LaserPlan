@@ -67,7 +67,7 @@ class BimFloorsTest {
             BimSillHeight.Defined(0.0), 2100.0
         )
         val document = plain.run(BimCommand.PutOpening(door))
-        val panel = BimSceneBuilder.build(document).meshes.filter { it.id == door.id.value }
+        val panel = BimSceneBuilder.build(document).meshes.filter { it.elementId == door.id.value }
             .flatMap { it.triangles }
         assertEquals(0.0, panel.minOf { it.zMm }, 1e-6)
         assertEquals(2100.0, panel.maxOf { it.zMm }, 1e-6)
