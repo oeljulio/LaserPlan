@@ -1120,6 +1120,13 @@ object BimDocumentValidator {
                 error("MATERIAL_MISSING", "El material está en uso o no existe.", id)
             }
         }
+        for (level in document.levelStore.values.sortedBy { it.id.value }) {
+            val foundation = level.foundation ?: continue
+            val referenced = foundation.pads.flatMap { it.columns } + foundation.ties.flatMap { listOf(it.from, it.to) }
+            if (referenced.any { (document.elementStore[it] as? BimColumn)?.levelId != level.id }) {
+                error("FOUNDATION_COLUMN_MISSING", "Una zapata o riostra usa un pilar que no está en la planta.", level.id.value)
+            }
+        }
         for (element in document.elementStore.values.sortedBy { it.id.value }) {
             val id = element.id.value
             fun positive(vararg values: Double) = values.all { it.isFinite() && it >= 1.0 }
@@ -1153,6 +1160,8 @@ object BimDocumentValidator {
                     element.riserCount in 3..100 && element.directionDeg.isFinite()
                 is BimSlabHole -> positive(element.widthMm, element.depthMm) && element.rotationDeg.isFinite()
                 is BimBeam -> positive(element.widthMm, element.depthMm) &&
+                    (element.startTopMm == null) == (element.endTopMm == null) &&
+                    listOfNotNull(element.startTopMm, element.endTopMm).all { it.isFinite() } &&
                     element.location.distanceTo(element.end) >= 100.0 && element.materialId in document.materialStore
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)

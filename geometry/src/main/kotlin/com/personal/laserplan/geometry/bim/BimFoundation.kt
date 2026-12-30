@@ -18,8 +18,32 @@ data class BimFoundation(
     val slabMm: Double = 150.0,
     val gravelMm: Double = 200.0,
     /** Zapatas distintas de la general, que es la Z1. */
-    val types: List<BimFootingType> = emptyList()
+    val types: List<BimFootingType> = emptyList(),
+    /**
+     * Cara superior de las zapatas, en mm por debajo de la cota de la planta.
+     * Nulo: cuelgan justo bajo la solera.
+     */
+    val footingTopMm: Double? = null,
+    /** Riostras deducidas bajo muros y entre pilares alineados; si no, solo las de [ties]. */
+    val automaticBeams: Boolean = true,
+    /** Zapatas colocadas a mano; sus pilares no reciben la zapata cuadrada automática. */
+    val pads: List<BimPad> = emptyList(),
+    /** Riostras y centradoras declaradas entre dos pilares. */
+    val ties: List<BimTieBeam> = emptyList()
 ) {
+    /** Zapata a mano que sostiene [column]; nulo si usa la automática. */
+    fun padOf(column: BimBuildingId): BimPad? = pads.firstOrNull { column in it.columns }
+
+    /**
+     * Cimentación sin referencias a [columns]. Una zapata cuyo primer pilar (el que
+     * fija su posición) desaparece se quita entera: no se mueve a otro sitio.
+     */
+    fun without(columns: Set<BimBuildingId>): BimFoundation = copy(
+        pads = pads.filter { it.columns.first() !in columns }
+            .map { it.copy(columns = it.columns.filter { id -> id !in columns }) },
+        ties = ties.filter { it.from !in columns && it.to !in columns }
+    )
+
     /** Zapata del tipo [name]; si no existe, la general. */
     fun footing(name: String?): BimFootingType =
         types.firstOrNull { it.name == name } ?: BimFootingType(GENERAL_FOOTING, footingSideMm, footingDepthMm)
@@ -31,6 +55,77 @@ data class BimFoundation(
         require(listOf(footingSideMm, footingDepthMm, beamWidthMm, beamHeightMm, slabMm)
             .all { it.isFinite() && it >= 50.0 }) { "Las medidas de la cimentación deben ser de 50 mm o más." }
         require(gravelMm.isFinite() && gravelMm >= 0.0) { "El encachado no puede ser negativo." }
+        require(footingTopMm == null || footingTopMm.isFinite() && footingTopMm >= slabMm) {
+            "La cara superior de las zapatas no puede quedar por encima de la cara inferior de la solera."
+        }
+        val supported = pads.flatMap { it.columns }
+        require(supported.size == supported.toSet().size) { "Un pilar no puede apoyar en dos zapatas." }
+        require(pads.map { it.name }.toSet().size == pads.size && ties.map { it.name }.toSet().size == ties.size) {
+            "Hay zapatas o riostras con el mismo nombre."
+        }
+    }
+}
+
+/**
+ * Zapata rectangular colocada a mano, aislada o combinada.
+ *
+ * @property columns pilares que apoyan; el primero fija la posición.
+ * @property widthMm medida en X antes de girar; [lengthMm] en Y.
+ * @property offsetXMm desplazamiento del centro respecto al primer pilar, en ejes del plano.
+ */
+data class BimPad(
+    val name: String,
+    val columns: List<BimBuildingId>,
+    val widthMm: Double,
+    val lengthMm: Double,
+    val depthMm: Double,
+    val offsetXMm: Double = 0.0,
+    val offsetYMm: Double = 0.0,
+    val rotationDeg: Double = 0.0
+) {
+    init {
+        require(name.isNotBlank()) { "La zapata necesita nombre." }
+        require(columns.isNotEmpty()) { "La zapata " + name + " necesita al menos un pilar." }
+        require(listOf(widthMm, lengthMm, depthMm).all { it.isFinite() && it >= 50.0 }) {
+            "Las medidas de la zapata deben ser de 50 mm o más."
+        }
+        require(listOf(offsetXMm, offsetYMm, rotationDeg).all { it.isFinite() }) { "Posición de zapata no válida." }
+    }
+
+    /** Contorno antihorario en planta, con el primer pilar en [anchor]. */
+    fun ring(anchor: BimPoint2): List<BimPoint2> {
+        val a = Math.toRadians(rotationDeg)
+        val x = widthMm / 2.0
+        val y = lengthMm / 2.0
+        return listOf(-x to -y, x to -y, x to y, -x to y).map { (u, v) ->
+            BimPoint2(
+                anchor.xMm + offsetXMm + u * cos(a) - v * sin(a),
+                anchor.yMm + offsetYMm + u * sin(a) + v * cos(a)
+            )
+        }
+    }
+}
+
+/**
+ * Viga de cimentación entre los ejes de dos pilares.
+ *
+ * @property topMm cara superior en mm por debajo de la planta; nulo la iguala a la de las zapatas.
+ */
+data class BimTieBeam(
+    val name: String,
+    val from: BimBuildingId,
+    val to: BimBuildingId,
+    val widthMm: Double,
+    val depthMm: Double,
+    val topMm: Double? = null
+) {
+    init {
+        require(name.isNotBlank()) { "La riostra necesita nombre." }
+        require(from != to) { "La riostra " + name + " debe unir dos pilares distintos." }
+        require(listOf(widthMm, depthMm).all { it.isFinite() && it >= 50.0 }) {
+            "Las medidas de la riostra deben ser de 50 mm o más."
+        }
+        require(topMm == null || topMm.isFinite() && topMm >= 0.0) { "La cota de la riostra no es válida." }
     }
 }
 
@@ -55,6 +150,9 @@ enum class BimFoundationPart(val label: String) {
 object BimFoundationIds {
     private const val PREFIX = "foundation|"
 
+    /** Marca la clave de una riostra declarada. */
+    const val TIE_KEY = "tie:"
+
     fun of(level: BimLevelId, part: BimFoundationPart, key: String): String = "$PREFIX${level.value}|$part|$key"
 
     /** Pilar de la zapata [id]; nulo si no es una zapata. */
@@ -76,6 +174,16 @@ object BimFoundationIds {
         val (levelId, part) = parse(id) ?: return null
         val data = document.level(levelId)?.foundation ?: return null
         fun mm(value: Double) = value.toString().removeSuffix(".0")
+        val key = id.substringAfterLast('|')
+        val pad = if (part == BimFoundationPart.FOOTING) column(id)?.let(data::padOf) else null
+        if (pad != null) {
+            return part.label + " · " + pad.name + " · " + mm(pad.widthMm) + " × " + mm(pad.lengthMm) +
+                " × " + mm(pad.depthMm)
+        }
+        if (part == BimFoundationPart.BEAM && key.startsWith(TIE_KEY)) {
+            val tie = data.ties.firstOrNull { it.name == key.removePrefix(TIE_KEY) } ?: return null
+            return part.label + " · " + tie.name + " · " + mm(tie.widthMm) + " × " + mm(tie.depthMm)
+        }
         return part.label + " · " + when (part) {
             BimFoundationPart.FOOTING -> {
                 val footing = data.footing((column(id)?.let(document::element) as? BimColumn)?.footing)
@@ -94,8 +202,10 @@ data class BimFoundationSolid(
     val rings: List<List<BimPoint2>>,
     val bottomMm: Double,
     val topMm: Double,
-    /** Pilar al que pertenece una zapata. */
-    val columnId: BimBuildingId? = null
+    /** Pilar al que pertenece una zapata; el primero si es combinada. */
+    val columnId: BimBuildingId? = null,
+    /** Nombre de la riostra declarada; nulo en las deducidas. */
+    val tie: String? = null
 )
 
 /** Zapatas bajo los pilares, riostras bajo muros y entre pilares, encachado y solera. */
@@ -112,25 +222,43 @@ object BimFoundationGeometry {
         }
         val top = level.elevationMm
         val under = top - data.slabMm
+        val footingTop = data.footingTopMm?.let { top - it } ?: under
         val result = ArrayList<BimFoundationSolid>()
         val taken = ArrayList<List<BimPoint2>>()
 
-        fun add(part: BimFoundationPart, ring: List<BimPoint2>, depth: Double, column: BimBuildingId? = null) {
+        fun add(
+            part: BimFoundationPart, ring: List<BimPoint2>, surface: Double, depth: Double,
+            column: BimBuildingId? = null, tie: String? = null
+        ) {
             BimRoomGeometry.minus(ring, taken).forEach { rings ->
-                result += BimFoundationSolid(part, rings, under - depth, under, column)
+                result += BimFoundationSolid(part, rings, surface - depth, surface, column, tie)
             }
             taken += ring
         }
-        columns.forEach { column ->
+        val byId = columns.associateBy { it.id }
+        data.pads.forEach { pad ->
+            val anchor = byId[pad.columns.first()] ?: return@forEach
+            add(BimFoundationPart.FOOTING, pad.ring(anchor.location), footingTop, pad.depthMm, anchor.id)
+        }
+        columns.filter { data.padOf(it.id) == null }.forEach { column ->
             val footing = data.footing(column.footing)
             add(
                 BimFoundationPart.FOOTING,
-                square(column.location, footing.sideMm, column.rotationDeg), footing.depthMm, column.id
+                square(column.location, footing.sideMm, column.rotationDeg), footingTop, footing.depthMm, column.id
             )
         }
-        val links = links(columns)
-        (walls.map { it.first to it.second } + links).forEach { (a, b) ->
-            strip(a, b, data.beamWidthMm)?.let { add(BimFoundationPart.BEAM, it, data.beamHeightMm) }
+        data.ties.forEach { tie ->
+            val a = byId[tie.from]?.location ?: return@forEach
+            val b = byId[tie.to]?.location ?: return@forEach
+            strip(a, b, tie.widthMm)?.let {
+                add(BimFoundationPart.BEAM, it, tie.topMm?.let { d -> top - d } ?: footingTop, tie.depthMm, tie = tie.name)
+            }
+        }
+        val links = if (data.automaticBeams) links(columns) else emptyList()
+        if (data.automaticBeams) {
+            (walls.map { it.first to it.second } + links).forEach { (a, b) ->
+                strip(a, b, data.beamWidthMm)?.let { add(BimFoundationPart.BEAM, it, footingTop, data.beamHeightMm) }
+            }
         }
 
         // La solera llega hasta la cara exterior de muros y pilares.
@@ -150,7 +278,9 @@ object BimFoundationGeometry {
                 }
             }
             if (data.gravelMm > 0.0) {
-                BimRoomGeometry.minus(shell, taken).forEach { rings ->
+                // Con las zapatas enterradas más abajo, el encachado pasa por encima de ellas.
+                val below = if (data.footingTopMm == null) taken else footprints
+                BimRoomGeometry.minus(shell, below).forEach { rings ->
                     result += BimFoundationSolid(BimFoundationPart.GRAVEL, rings, under - data.gravelMm, under)
                 }
             }

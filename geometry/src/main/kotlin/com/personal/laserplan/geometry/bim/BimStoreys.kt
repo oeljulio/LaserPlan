@@ -237,7 +237,7 @@ object BimStoreys {
             ColumnSpan(
                 column, BimBuildingGeometry.footprint(column),
                 // Sobre cimentación el pilar baja hasta la cara superior de la zapata.
-                level.elevationMm - (level.foundation?.slabMm ?: 0.0),
+                level.elevationMm - (level.foundation?.let { it.footingTopMm ?: it.slabMm } ?: 0.0),
                 cover?.structure ?: nominal
             )
         }

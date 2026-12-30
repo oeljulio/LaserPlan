@@ -226,9 +226,19 @@ object BimSceneBuilder {
         // Vigas: pasan continuas; forjados, muros y pilares les ceden su sitio.
         val beams = ArrayList<Band>()
         for (beam in document.elements().filterIsInstance<BimBeam>()) {
+            val footprint = BimBeams.footprint(document, beam)
+            if (beam.inclined) {
+                // Pieza inclinada: no recorta a muros, pilares ni forjados con una caja que sobraría.
+                val surface = BimBeams.surface(document, beam)
+                val triangles = ArrayList<BimPoint3>()
+                val from = edges.size
+                solid(listOf(footprint), { surface(it) - beam.depthMm }, { surface(it) }, triangles, edges)
+                owners.take(beam.id.value, edges, from)
+                meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
+                continue
+            }
             val top = BimBeams.top(document, beam)
             val bottom = top - beam.depthMm
-            val footprint = BimBeams.footprint(document, beam)
             // Donde dos vigas se cruzan, el nudo lo pone la primera.
             val crossed = beams.filter { it.base < top - 0.01 && it.top > bottom + 0.01 }.map { it.footprint }
             val triangles = ArrayList<BimPoint3>()
@@ -255,7 +265,7 @@ object BimSceneBuilder {
                 val from = edges.size
                 solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, edges)
                 val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
-                val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: index.toString())
+                val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: part.tie?.let { BimFoundationIds.TIE_KEY + it } ?: index.toString())
                 owners.take(id, edges, from)
                 meshes += BimMesh(id, kind, triangles)
             }

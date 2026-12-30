@@ -147,8 +147,11 @@ data class BimStair(
 }
 
 /**
- * Viga horizontal de [location] a [end], rematando bajo lo que cubre su planta.
- * Sin cálculo: sus medidas las escribe el usuario.
+ * Viga de [location] a [end]. Sin cálculo: sus medidas las escribe el usuario.
+ *
+ * Sin [startTopMm] y [endTopMm] es horizontal y remata bajo lo que cubre su
+ * planta. Con ambos, su cara superior va de uno a otro, en mm sobre la cota de
+ * la planta; esta viga inclinada no recorta a los elementos que toca.
  */
 data class BimBeam(
     override val id: BimBuildingId,
@@ -158,8 +161,13 @@ data class BimBeam(
     val end: BimPoint2,
     val widthMm: Double,
     val depthMm: Double,
-    val materialId: BimMaterialId
+    val materialId: BimMaterialId,
+    val startTopMm: Double? = null,
+    val endTopMm: Double? = null
 ) : BimBuildingElement {
+    /** Si tiene cotas propias en sus extremos. */
+    val inclined: Boolean get() = startTopMm != null && endTopMm != null
+
     companion object {
         const val DEFAULT_WIDTH_MM = 300.0
         const val DEFAULT_DEPTH_MM = 300.0

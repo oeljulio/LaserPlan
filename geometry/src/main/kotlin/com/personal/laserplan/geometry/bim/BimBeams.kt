@@ -27,6 +27,23 @@ object BimBeams {
         }
     }
 
+    /**
+     * Cota absoluta de la cara superior de una viga inclinada en cada punto de
+     * planta: interpola entre sus extremos según la distancia a lo largo del eje.
+     */
+    fun surface(document: BimDocument, beam: BimBeam): (BimPoint2) -> Double {
+        val base = document.level(beam.levelId)?.elevationMm ?: 0.0
+        val start = base + (beam.startTopMm ?: 0.0)
+        val end = base + (beam.endTopMm ?: 0.0)
+        val dx = beam.end.xMm - beam.location.xMm
+        val dy = beam.end.yMm - beam.location.yMm
+        val square = dx * dx + dy * dy
+        return { at ->
+            val t = ((at.xMm - beam.location.xMm) * dx + (at.yMm - beam.location.yMm) * dy) / square
+            start + (end - start) * t
+        }
+    }
+
     /** Cara superior: la de la capa resistente que la cubre o, sin nada encima, la planta siguiente. */
     fun top(document: BimDocument, beam: BimBeam): Double {
         val level = document.level(beam.levelId) ?: return 0.0

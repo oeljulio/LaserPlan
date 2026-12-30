@@ -5,6 +5,7 @@ import com.personal.laserplan.bim.presentation.editSlabType
 import com.personal.laserplan.bim.presentation.selectElement
 import com.personal.laserplan.bim.presentation.turnSelectedElement
 import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimBeams
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -359,8 +360,26 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         " mm. Canto igual al forjado: viga plana; mayor: de cuelgue. Sin cálculo.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Numbers(element, listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm)),
-                    viewModel) { element.copy(widthMm = it[0], depthMm = it[1]) }
+                if (element.inclined) {
+                    Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
+                        Field("Cara superior al inicio mm", element.startTopMm!!),
+                        Field("Cara superior al final mm", element.endTopMm!!)
+                    ), viewModel) {
+                        element.copy(widthMm = it[0], depthMm = it[1], startTopMm = it[2], endTopMm = it[3])
+                    }
+                    TextButton(onClick = { viewModel.updateElement(element.copy(startTopMm = null, endTopMm = null)) }) {
+                        Text("Volver a horizontal")
+                    }
+                } else {
+                    Numbers(element, listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm)),
+                        viewModel) { element.copy(widthMm = it[0], depthMm = it[1]) }
+                    TextButton(onClick = {
+                        // Parte de la altura que ya tiene, para no moverla al inclinarla.
+                        val top = BimBeams.top(document, element) - (document.level(element.levelId)?.elevationMm ?: 0.0)
+                        viewModel.updateElement(element.copy(startTopMm = top, endTopMm = top))
+                    }) { Text("Inclinar") }
+                }
             }
             is BimSlabHole -> Numbers(element, listOf(
                 Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
