@@ -439,6 +439,8 @@ fun BimEditorScreen(
                     Modifier.align(Alignment.TopStart).padding(top = 28.dp, start = 6.dp).zIndex(1f)
                 )
             }
+            // La escena que amplía la lupa; la publica el lienzo al pintarse.
+            val loupeScene = remember { arrayOfNulls<DrawScope.() -> Unit>(1) }
             Canvas(
                 modifier = Modifier.fillMaxSize()
                     // El plano nunca se pinta sobre los controles.
@@ -682,17 +684,10 @@ fun BimEditorScreen(
                     }
                 }
                 }
+                loupeScene[0] = scene
                 scene()
                 drawToolPreview(state, primaryColor)
                 drawWallHandles(state, primaryColor)
-                aimFinger?.let { finger ->
-                    val shown = state.previewPoint ?: return@let
-                    val camera = state.viewport
-                    val target = camera.modelToScreen(shown, size.width.toDouble(), size.height.toDouble())
-                    drawAimAndLoupe(
-                        finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor, scene
-                    )
-                }
             }
             BimDimensionLayer(state, canvasSize)
             BimTextLayer(state, canvasSize)
@@ -711,6 +706,16 @@ fun BimEditorScreen(
                 }
             }
             if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
+            // Mira y lupa van por encima de cotas, textos y del velo de la vista.
+            aimFinger?.let { finger ->
+                Canvas(Modifier.matchParentSize().clipToBounds()) {
+                    val shown = state.previewPoint ?: return@Canvas
+                    val scene = loupeScene[0] ?: return@Canvas
+                    if (!BimViewportTransform.hasRenderableArea(size.width.toDouble(), size.height.toDouble())) return@Canvas
+                    val target = state.viewport.modelToScreen(shown, size.width.toDouble(), size.height.toDouble())
+                    drawAimAndLoupe(finger, Offset(target.xPx.toFloat(), target.yPx.toFloat()), primaryColor, scene)
+                }
+            }
             if (aimFinger != null) BimAimReadout(state, aimFinger!!, canvasSize.width)
             else if (state.openView != null) Row(
                 Modifier.align(Alignment.TopCenter), verticalAlignment = Alignment.CenterVertically

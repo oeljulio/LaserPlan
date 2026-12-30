@@ -99,14 +99,14 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
             BimEditorTool.DIMENSION -> if (state.cotaWholeWall && state.cotaReference != null) {
                 note = if (wallAt(point, toleranceMm) == null) "Apunta a un muro" else "Acotar este muro"
             } else {
-                val anchor = BimDimensions
-                    .candidates(state.document, state.activeLevelId, state.cotaReference, inRoom())
-                    .filter { it.point.distanceTo(point) <= maxOf(toleranceMm, 1.0) }
-                    .minByOrNull { it.point.distanceTo(point) }
+                val anchor = BimDimensions.snap(
+                    state.document, state.activeLevelId, state.cotaReference, point,
+                    maxOf(toleranceMm, 1.0), inRoom()
+                )
                 if (anchor != null) {
                     at = anchor.point
                     note = "Punto de cota"
-                } else if (state.cotaReference != null) note = "Acércate a una esquina o jamba"
+                } else note = if (state.cotaReference != null) "Acércate a una esquina o jamba" else "Punto libre"
             }
             else -> Unit
         }

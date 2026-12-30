@@ -122,10 +122,10 @@ internal fun BimEditorViewModel.runDimensionEdit(message: String, command: () ->
     }
 }
 
-/** Cambia el modelo para que la cota seleccionada mida [valueMm]. */
-fun BimEditorViewModel.setDimensionValue(valueMm: Double) {
+/** Cambia el modelo para que la cota seleccionada mida [valueMm]; [flip] mueve el otro extremo. */
+fun BimEditorViewModel.setDimensionValue(valueMm: Double, flip: Boolean = false) {
     val line = selectedDimension() ?: return
-    runDimensionEdit("Medida cambiada.") { BimDimensions.change(state.document, line, valueMm) }
+    runDimensionEdit("Medida cambiada.") { BimDimensions.change(state.document, line, valueMm, flip) }
 }
 
 /** El candado impide cambios que alteren la medida. */
@@ -247,9 +247,7 @@ internal fun BimEditorViewModel.placeWallDimensions(point: BimPoint2, toleranceM
 
 internal fun BimEditorViewModel.placeSingleDimension(point: BimPoint2, toleranceMm: Double) {
     val reach = maxOf(toleranceMm, 1.0)
-    val found = BimDimensions.candidates(state.document, state.activeLevelId, state.cotaReference, inRoom())
-        .filter { it.point.distanceTo(point) <= reach }
-        .minByOrNull { it.point.distanceTo(point) }
+    val found = BimDimensions.snap(state.document, state.activeLevelId, state.cotaReference, point, reach, inRoom())
         ?: if (state.cotaReference == null) BimDimensionAnchor(BimAnchorKind.FREE, null, 0, point) else null
     if (found == null) {
         state = state.copy(message = "Acerca el toque a una esquina o a una jamba.")
