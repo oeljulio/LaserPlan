@@ -313,6 +313,8 @@ object BimSceneBuilder {
         val resistant = ArrayList<Band>()
         // Vigas: pasan continuas; forjados, muros y pilares les ceden su sitio.
         val beams = ArrayList<Band>()
+        // Vigas con cotas propias pero a nivel: solo recortan dinteles, con 1 mm de holgura.
+        val levelled = ArrayList<Band>()
         for (beam in document.elements().filterIsInstance<BimBeam>()) {
             val footprint = BimBeams.footprint(document, beam)
             if (beam.inclined) {
@@ -323,6 +325,10 @@ object BimSceneBuilder {
                 solid(listOf(footprint), { surface(it) - beam.depthMm }, { surface(it) }, triangles, edges)
                 owners.take(beam.id.value, edges, from)
                 meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
+                val top = surface(footprint.first())
+                if (footprint.all { abs(surface(it) - top) < 0.5 }) {
+                    levelled += Band(footprint, top - beam.depthMm - 1.0, top + 1.0)
+                }
                 continue
             }
             val top = BimBeams.top(document, beam)
@@ -371,7 +377,7 @@ object BimSceneBuilder {
             // Cada muro se calcula por separado y se recoge en orden: el resultado no depende del reparto.
             val wallShells = geometry.shells
             val built = profiles.parallelStream().map { profile ->
-                wallPart(document, profile, columns, beams, masonry, layers, upper, wallShells)
+                wallPart(document, profile, columns, beams, levelled, masonry, layers, upper, wallShells)
             }.collect(Collectors.toList())
             for ((index, part) in built.withIndex()) {
                 meshes += part.meshes
@@ -576,7 +582,7 @@ object BimSceneBuilder {
     /** Volúmenes, aristas y remates de un muro; solo lee datos compartidos, así que admite hilos. */
     private fun wallPart(
         document: BimDocument, profile: BimWallOutline, columns: List<BimStoreys.ColumnSpan>,
-        beams: List<Band>, masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>,
+        beams: List<Band>, levelled: List<Band>, masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>,
         shells: List<List<BimPoint2>>
     ): WallPart {
         val part = WallPart()
@@ -707,7 +713,7 @@ object BimSceneBuilder {
                     val end = minOf(high, lintelPart.top)
                     if (end <= start) continue
                     if (start > from) addBody(triangles, layered, bandsHere, piece, from, start, occupied)
-                    addWall(lintel, piece, start, end, occupied)
+                    addWall(lintel, piece, start, end, occupied + levelled)
                     from = end
                 }
                 if (high > from) addBody(triangles, layered, bandsHere, piece, from, high, occupied)
