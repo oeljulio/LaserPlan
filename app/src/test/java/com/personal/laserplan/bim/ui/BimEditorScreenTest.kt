@@ -531,6 +531,10 @@ class BimEditorScreenTest {
                 viewModel.state.document.levels().minBy { it.elevationMm }.id, viewModel.state.activeLevelId
             )
         }
+    }
+
+    @Test
+    fun theProjectOptionsOpenFromTheTopBar() {
         composeRule.onNodeWithTag("level-current").performClick()
         composeRule.onNodeWithText("Opciones del proyecto").performClick()
         composeRule.onNodeWithTag("project-name-field").assertIsDisplayed()
