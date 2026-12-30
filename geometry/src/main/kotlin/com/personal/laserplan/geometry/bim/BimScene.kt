@@ -318,16 +318,21 @@ object BimSceneBuilder {
         val beams = ArrayList<Band>()
         // Vigas con cotas propias pero a nivel: solo recortan dinteles, con 1 mm de holgura.
         val levelled = ArrayList<Band>()
+        val nodes = BimBeamNodes.of(document, allColumns)
+        val nodeTriangles = LinkedHashMap<BimBuildingId, MutableList<BimPoint3>>()
+        val nodeEdges = LinkedHashMap<BimBuildingId, MutableList<BimPoint3>>()
+        nodes.mesh(nodeTriangles, nodeEdges)
+        for ((id, triangles) in nodeTriangles) {
+            val from = edges.size
+            edges += nodeEdges[id].orEmpty()
+            owners.take(id.value, edges, from)
+            meshes += BimMesh(id.value, BimMeshKind.BEAM, triangles)
+        }
         for (beam in document.elements().filterIsInstance<BimBeam>()) {
-            val footprint = BimBeams.footprint(document, beam)
+            val footprint = nodes.footprint(beam.id) ?: BimBeams.footprint(document, beam)
             if (beam.inclined) {
-                // Pieza inclinada: no recorta a muros, pilares ni forjados con una caja que sobraría.
+                // Con cotas propias: su volumen y sus nudos salen de [BimBeamNodes].
                 val surface = BimBeams.surface(document, beam)
-                val triangles = ArrayList<BimPoint3>()
-                val from = edges.size
-                solid(listOf(footprint), { surface(it) - beam.depthMm }, { surface(it) }, triangles, edges)
-                owners.take(beam.id.value, edges, from)
-                meshes += BimMesh(beam.id.value, BimMeshKind.BEAM, triangles)
                 val top = surface(footprint.first())
                 if (footprint.all { abs(surface(it) - top) < 0.5 }) {
                     levelled += Band(footprint, top - beam.depthMm - 1.0, top + 1.0)
@@ -554,10 +559,21 @@ object BimSceneBuilder {
             val triangles = ArrayList<BimPoint3>()
             val from = edges.size
             val cutting = ringBeams + resistant + beams
-            val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < span.top } +
-                span.base + span.top).distinct().sorted()
+            val cap = nodes.cap(span)
+            val end = cap?.from ?: span.top
+            val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < end - 0.01 } +
+                span.base + end).distinct().sorted()
             for ((low, high) in levels.zipWithNext()) {
                 val cuts = cutting.filter { it.base <= low + 0.01 && it.top >= high - 0.01 }.map { it.footprint }
+                if (cap != null && high == end) {
+                    // La cabeza sube de una pieza hasta la viga, siguiendo su pendiente.
+                    for (head in cap.heads) {
+                        for (rings in BimRoomGeometry.minus(head.rings.first(), head.rings.drop(1) + cuts)) {
+                            solid(rings, { low }, { maxOf(low, head.top(it)) }, triangles, edges)
+                        }
+                    }
+                    continue
+                }
                 for (rings in BimRoomGeometry.minus(span.footprint, cuts)) {
                     solid(rings, { low }, { high }, triangles, edges)
                 }
