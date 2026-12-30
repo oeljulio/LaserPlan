@@ -194,7 +194,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
 
     viewing?.let { id -> BimVerticalViewDialog(viewModel, id) { viewing = null } }
     if (drawingSection) {
-        BimSectionLineDialog(state.document, state.activeLevelId, null, { drawingSection = false }) { line ->
+        BimSectionLineDialog(viewModel, null, { drawingSection = false }) { line ->
             drawingSection = false
             val current = viewModel.sheets
             val used = current.views.map { it.name }.toSet()

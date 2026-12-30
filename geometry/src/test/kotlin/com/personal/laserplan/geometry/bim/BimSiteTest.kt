@@ -266,4 +266,33 @@ class BimSiteTest {
         assertTrue(text.contains("\"version\":6"))
         assertEquals(set, BimSheetCodec.decode(text))
     }
+
+    @Test
+    fun theParcelAndTheReliefReachThe3dSceneAndCanBeHidden() {
+        val inner = listOf(
+            BimPoint2(-3000.0, -3000.0), BimPoint2(9000.0, -3000.0), BimPoint2(9000.0, 7000.0),
+            BimPoint2(-3000.0, 7000.0)
+        )
+        val scene = BimSceneBuilder.build(house().run(BimCommand.PutSite(BimSite(parcel = inner, terrain = slope))))
+        // La superficie dibujada tiene exactamente la planta de la parcela (12 × 10 m).
+        val area = scene.parcel.chunked(3).sumOf { (a, b, c) ->
+            ((b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)) / 2.0
+        }
+        assertEquals(120e6, area, 1.0)
+        // Y sigue la pendiente del terreno, 4 cm por encima.
+        scene.parcel.forEach { assertEquals(it.xMm / 10.0 + 40.0, it.zMm, 0.01) }
+        assertTrue(scene.siteLines.isNotEmpty())
+        val hidden = BimSceneBuilder.build(
+            house().run(BimCommand.PutSite(BimSite(parcel = inner, terrain = slope))), setOf(BimVisibility.TERRAIN_ID)
+        )
+        assertTrue(hidden.parcel.isEmpty() && hidden.siteLines.isEmpty() && hidden.terrain.isEmpty())
+    }
+
+    @Test
+    fun aParcelWithoutTerrainIsStillSeenIn3d() {
+        val scene = BimSceneBuilder.build(house().run(BimCommand.PutSite(BimSite(parcel = square))))
+        assertTrue(scene.terrain.isEmpty())
+        assertTrue(scene.parcel.isNotEmpty() && scene.parcel.all { it.zMm == -40.0 })
+        assertTrue(scene.siteLines.isNotEmpty())
+    }
 }

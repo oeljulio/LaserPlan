@@ -38,6 +38,21 @@ class BimElevationTest {
     }
 
     @Test
+    fun whatIsBelowZeroIsDrawnApartInAnElevation() {
+        val flat = house()
+        // Muros que bajan 1 m: de −1,00 a 2,60.
+        val deep = flat.run(
+            BimCommand.Batch(flat.walls().map { BimCommand.PutWall(it.copy(baseOffsetMm = -1000.0, heightMm = 3600.0)) })
+        )
+        val drawing = BimElevationBuilder.elevation(BimSceneBuilder.build(deep), 0.0)
+        assertEquals(0.0, ys(drawing.seen).minOf { it }, 1.0)
+        assertEquals(2600.0, ys(drawing.seen).maxOf { it }, 1.0)
+        assertEquals(-1000.0, ys(drawing.buried).minOf { it }, 1.0)
+        assertEquals(0.0, ys(drawing.buried).maxOf { it }, 1.0)
+        assertTrue(BimElevationBuilder.elevation(BimSceneBuilder.build(flat), 0.0).buried.isEmpty())
+    }
+
+    @Test
     fun aSectionCutsTheTwoWallsItCrossesAndSeesTheOneBehind() {
         val line = BimSectionLine(BimPoint2(3000.0, -1000.0), BimPoint2(3000.0, 5000.0))
         val drawing = BimElevationBuilder.section(BimSceneBuilder.build(house()), line)

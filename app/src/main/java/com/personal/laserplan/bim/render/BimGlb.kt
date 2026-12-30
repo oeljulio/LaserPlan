@@ -26,6 +26,8 @@ object BimGlb {
         ROOF(0.73f, 0.42f, 0.30f, 1f),
         STRUCTURE(0.62f, 0.64f, 0.68f, 1f),
         TERRAIN(0.56f, 0.66f, 0.42f, 1f),
+        PARCEL(0.82f, 0.74f, 0.50f, 1f),
+        SITE_LINES(0.16f, 0.36f, 0.18f, 1f),
         SELECTED(0.25f, 0.52f, 0.96f, 1f),
         EDGES(0.20f, 0.24f, 0.32f, 1f),
         WINDOW(0.45f, 0.70f, 0.90f, 0.45f)
@@ -93,7 +95,7 @@ object BimGlb {
     }
 
     /** Metros hasta el punto del terreno más alejado de [from], para que no lo recorte la cámara. */
-    fun terrainReach(scene: BimScene, from: BimPoint3): Double = (scene.terrain.maxOfOrNull {
+    fun terrainReach(scene: BimScene, from: BimPoint3): Double = ((scene.terrain + scene.siteLines).maxOfOrNull {
         val x = it.xMm - from.xMm
         val y = it.yMm - from.yMm
         val z = it.zMm - from.zMm
@@ -132,10 +134,18 @@ object BimGlb {
                 triangle.forEach { add(buffers, it, shade) }
             }
         }
-        piece.terrain.chunked(3).forEach { triangle ->
-            val shade = shade(triangle[0], triangle[1], triangle[2])
-            triangle.forEach { add(groups.getValue(Group.TERRAIN), it, shade) }
+        // Lo alto, más claro: el desnivel se aprecia aunque sea suave.
+        val low = piece.terrain.minOfOrNull { it.zMm } ?: 0.0
+        val range = (piece.terrain.maxOfOrNull { it.zMm } ?: 0.0) - low
+        fun relief(p: BimPoint3): Float =
+            if (range < 1.0) 1f else (0.75 + 0.4 * ((p.zMm - low) / range).coerceIn(0.0, 1.0)).toFloat()
+        listOf(piece.terrain to Group.TERRAIN, piece.parcel to Group.PARCEL).forEach { (points, group) ->
+            points.chunked(3).forEach { triangle ->
+                val shade = shade(triangle[0], triangle[1], triangle[2])
+                triangle.forEach { add(groups.getValue(group), it, shade * relief(it)) }
+            }
         }
+        piece.siteLines.forEach { add(groups.getValue(Group.SITE_LINES), it, 1f) }
         piece.edges.forEach { add(groups.getValue(Group.EDGES), it, 1f) }
         val drawn = groups.values.filter { it.count > 0 }
         return if (drawn.isEmpty()) null else pack(drawn)

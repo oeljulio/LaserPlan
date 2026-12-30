@@ -365,18 +365,19 @@ object BimSheetComposer {
         val drawing = if (view.kind == BimViewKind.SECTION) {
             BimElevationBuilder.section(scene, view.section!!, hidden)
         } else BimElevationBuilder.elevation(scene, view.rotationDegrees, hidden)
-        if (drawing.seen.isEmpty() && drawing.cut.isEmpty()) return placeholder("No hay nada que dibujar.")
+        if (drawing.seen.isEmpty() && drawing.cut.isEmpty() && drawing.buried.isEmpty()) return placeholder("No hay nada que dibujar.")
         fun paper(p: BimPoint2) = BimPoint2(p.xMm / view.scale, -p.yMm / view.scale)
         fun rings(piece: BimElevationPiece) = piece.rings.map { ring -> ring.map(::paper) }
         val items = ArrayList<BimSheetItem>()
         drawing.seen.forEach { items += BimSheetPath(rings(it), true, WHITE, PEN_SEEN) }
+        drawing.buried.forEach { items += BimSheetPath(rings(it), true, penMm = PEN_ARROW, dashed = true) }
         drawing.cut.forEach { piece ->
             items += BimSheetPath(rings(piece), true, CUT_FILL, PEN_CUT_MARK)
             slabLayers(document, piece).forEach { (a, b) ->
                 items += BimSheetPath(listOf(listOf(paper(a), paper(b))), false, penMm = PEN_ARROW)
             }
         }
-        val points = (drawing.seen + drawing.cut).flatMap { it.rings.first() }
+        val points = (drawing.seen + drawing.cut + drawing.buried).flatMap { it.rings.first() }
         val left = points.minOf { it.xMm } / view.scale
         val right = points.maxOf { it.xMm } / view.scale
         drawing.ground.forEach { (a, b) ->

@@ -28,7 +28,7 @@ data class BimVisibility(
         fun consider(id: String, category: BimVisibilityCategory) {
             if (category in categories || typeKey(document, id)?.let { it in types } == true) hidden += id
         }
-        if (BimVisibilityCategory.TERRAIN in categories && document.site.terrain.isNotEmpty()) hidden += TERRAIN_ID
+        if (BimVisibilityCategory.TERRAIN in categories && (document.site.terrain.isNotEmpty() || document.site.parcel.isNotEmpty())) hidden += TERRAIN_ID
         document.walls().forEach { consider(it.id.value, BimVisibilityCategory.WALLS) }
         document.openings().forEach {
             consider(it.id.value, BimVisibilityCategory.OPENINGS)

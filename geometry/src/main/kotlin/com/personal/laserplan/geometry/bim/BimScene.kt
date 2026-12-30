@@ -40,7 +40,11 @@ data class BimScene(
      * Superficie del terreno, triángulos de tres en tres. Va aparte de [meshes]: no se
      * corta en planta, no se selecciona y no cuenta para encuadrar el edificio.
      */
-    val terrain: List<BimPoint3> = emptyList()
+    val terrain: List<BimPoint3> = emptyList(),
+    /** Superficie de la parcela sobre el terreno. */
+    val parcel: List<BimPoint3> = emptyList(),
+    /** Contorno de la parcela y curvas de nivel, como cintas. */
+    val siteLines: List<BimPoint3> = emptyList()
 ) {
     val isEmpty: Boolean get() = meshes.isEmpty()
 }
@@ -159,8 +163,9 @@ object BimSceneBuilder {
             }
         }
         val (minimum, maximum) = bounds(meshes)
-        val terrain = if (BimVisibility.TERRAIN_ID in hidden) emptyList() else scene.terrain
-        return BimScene(meshes, edges, minimum, maximum, scene.openingVolumes.filter { it.elementId !in hidden }, terrain)
+        val volumes = scene.openingVolumes.filter { it.elementId !in hidden }
+        return if (BimVisibility.TERRAIN_ID in hidden) BimScene(meshes, edges, minimum, maximum, volumes)
+        else BimScene(meshes, edges, minimum, maximum, volumes, scene.terrain, scene.parcel, scene.siteLines)
     }
 
     /** Aristas del conjunto de muros de igual altura, sin líneas en las uniones. */
@@ -425,7 +430,11 @@ object BimSceneBuilder {
         clock.mark("pilares")
         val (minimum, maximum) = bounds(meshes)
         clock.mark("otros")
-        return BimScene(meshes, edges, minimum, maximum, volumes, BimTerrainSurface.of(document.site.terrain).triangles)
+        val surface = BimTerrainSurface.of(document.site.terrain)
+        return BimScene(
+            meshes, edges, minimum, maximum, volumes, surface.triangles,
+            BimSiteScene.parcel(document.site, surface.triangles), BimSiteScene.lines(document.site, surface)
+        )
     }
 
     /** Lo que aporta un muro a la escena. */

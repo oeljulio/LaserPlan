@@ -11,7 +11,9 @@ data class BimScenePiece(
     val edges: List<BimPoint3>,
     val selected: Boolean,
     /** Triángulos del terreno, de tres en tres. */
-    val terrain: List<BimPoint3> = emptyList()
+    val terrain: List<BimPoint3> = emptyList(),
+    val parcel: List<BimPoint3> = emptyList(),
+    val siteLines: List<BimPoint3> = emptyList()
 )
 
 /** Piezas que hay que quitar y piezas que hay que (volver a) cargar. */
@@ -30,8 +32,10 @@ object BimScenePieces {
         (scene.meshes + passages).groupBy { it.elementId }.forEach { (id, meshes) ->
             pieces[id] = BimScenePiece(meshes, emptyList(), id in selected)
         }
-        if (scene.terrain.isNotEmpty()) {
-            pieces[TERRAIN] = BimScenePiece(emptyList(), emptyList(), false, scene.terrain)
+        if (scene.terrain.isNotEmpty() || scene.parcel.isNotEmpty()) {
+            pieces[TERRAIN] = BimScenePiece(
+                emptyList(), emptyList(), false, scene.terrain, scene.parcel, scene.siteLines
+            )
         }
         if (scene.edges.isNotEmpty()) pieces[EDGES] = BimScenePiece(emptyList(), scene.edges, false)
         return pieces

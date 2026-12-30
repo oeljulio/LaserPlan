@@ -42,7 +42,7 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
   caras ordenadas de lejos a cerca, líneas de nivel y cadena de cotas entre pisos terminados.
 - Se colocan en láminas y PDF; las plantas marcan las líneas de sección.
 - Límites: solo se ven (no se acota a mano ni se edita desde ellas); carpinterías sin marcos en
-  alzado; sin terreno (los alzados ocultan lo que hay bajo la cota 0); sin tramas de material;
+  alzado; sin terreno (en los alzados lo que hay bajo la cota 0 va en discontinua); sin tramas de material;
   sin prueba de pantalla.
 - CI #578 `52774902383` correcta sobre `80779fb`, APK Debug (artefacto `18250882778`) con la
   firma habitual. Ocultación comprobada por puntos con cubiertas a una, dos y cuatro aguas sobre
@@ -70,6 +70,8 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva. Sin 
 
 - Replanteo · Parcela: datos de ubicación, norte, parcela (GML del Catastro, lados con acimut o
   coordenadas) y terreno (CSV x, y, z).
+- En 3D la parcela se pinta sobre el terreno, con contorno, curvas de nivel y relieve.
+- El cuadro de sección muestra la planta real y la planta del editor marca los cortes.
 - La parcela se dibuja en planta; el terreno en 3D (se oculta en Visibilidad) y como perfil en
   secciones y alzados; lámina «Emplazamiento» con parcela, huella, curvas y norte.
 - El GML se prueba con una parcela real (`7589316CS7478N`, 913 m² oficiales; CI #591).
@@ -77,7 +79,7 @@ iconos, panel inferior que se aparta al dibujar y pantalla de inicio nueva. Sin 
   ignora la convergencia de cuadrícula UTM; los huecos interiores de una parcela no se
   importan; el terreno cubre la envolvente de los puntos, sin líneas de rotura ni
   desmontes; una parcela hecha por lados no gira si el norte se cambia después; los alzados
-  siguen sin dibujar lo que queda bajo la cota 0.
+  separan lo enterrado en la cota 0, no en la línea del terreno.
 
 ## Límites conocidos de láminas
 

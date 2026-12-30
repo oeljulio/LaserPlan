@@ -556,6 +556,7 @@ fun BimEditorScreen(
                 }
                 drawParcel(state, textMeasurer)
                 drawGrid(state, textMeasurer)
+                drawSectionMarks(state, viewModel.sheets.views, textMeasurer)
                 state.beamStart?.let {
                     val at = camera.modelToScreen(it, width, height)
                     drawCircle(inkColor, 7.dp.toPx(), Offset(at.xPx.toFloat(), at.yPx.toFloat()), style = Stroke(3f))

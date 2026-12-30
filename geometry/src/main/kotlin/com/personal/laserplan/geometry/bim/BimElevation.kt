@@ -47,7 +47,9 @@ data class BimElevationDrawing(
     /** Lo atravesado por el plano de corte. */
     val cut: List<BimElevationPiece>,
     /** Perfil del terreno, tramos en mm de dibujo; vacío sin terreno. */
-    val ground: List<Pair<BimPoint2, BimPoint2>> = emptyList()
+    val ground: List<Pair<BimPoint2, BimPoint2>> = emptyList(),
+    /** En un alzado, lo que queda bajo la cota 0,00; se dibuja en discontinua. */
+    val buried: List<BimElevationPiece> = emptyList()
 )
 
 /** Corta y proyecta la escena 3D sobre un plano vertical. */
@@ -94,11 +96,14 @@ object BimElevationBuilder {
         else BimTerrainSurface.profile(scene.terrain, from, to)
 
     /**
-     * Alzado desde fuera, mirando según [facingDegrees]. Sin terreno en el modelo, se oculta
-     * la cimentación y lo que queda bajo la cota 0.
+     * Alzado desde fuera, mirando según [facingDegrees]. Lo que queda bajo la cota 0,00,
+     * cimentación incluida, va aparte en [BimElevationDrawing.buried].
      */
     fun elevation(scene: BimScene, facingDegrees: Double, hidden: Set<String> = emptySet()): BimElevationDrawing {
-        val meshes = scene.meshes.filter { it.elementId !in hidden && BimFoundationIds.parse(it.elementId) == null }
+        val shown = scene.meshes.filter { it.elementId !in hidden }
+        // El encuadre lo da el edificio; la cimentación sola, si no hay otra cosa.
+        val building = shown.filter { BimFoundationIds.parse(it.elementId) == null }
+        val meshes = if (building.all { it.triangles.isEmpty() }) shown else building
         if (meshes.all { it.triangles.isEmpty() }) return BimElevationDrawing(emptyList(), emptyList())
         val a = Math.toRadians(facingDegrees)
         val look = BimPoint2(-sin(a), cos(a))
@@ -110,11 +115,12 @@ object BimElevationBuilder {
             look.xMm * front + look.yMm * left, look.yMm * front - look.xMm * left
         )
         val drawing = draw(meshes, Frame(origin, look), listOf({ p: BimPoint3 -> p.yMm }), null)
+        val buried = draw(shown, Frame(origin, look), listOf({ p: BimPoint3 -> -p.yMm }), null).seen
         // Perfil a lo largo de la fachada más cercana, un poco más allá de sus extremos.
         val width = points.maxOf { it.xMm * look.yMm - it.yMm * look.xMm } - left
         fun along(s: Double) = BimPoint2(origin.xMm + look.yMm * s, origin.yMm - look.xMm * s)
         val profile = ground(scene, hidden, along(-GROUND_REACH_MM), along(width + GROUND_REACH_MM))
-        return drawing.copy(ground = profile.map { (a, b) ->
+        return drawing.copy(buried = buried, ground = profile.map { (a, b) ->
             BimPoint2(a.xMm - GROUND_REACH_MM, a.yMm) to BimPoint2(b.xMm - GROUND_REACH_MM, b.yMm)
         })
     }
