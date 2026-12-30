@@ -68,17 +68,25 @@ object BimBuildingGeometry {
             result += BimStairStep(ring, riser * r, from?.let(::at), to?.let(::at))
         }
         val treads = stair.riserCount - 1
-        if (stair.shape == BimStairShape.STRAIGHT) {
-            for (i in 0 until treads) {
-                add(i * t, (i + 1) * t, -w / 2, w / 2, i + 1, i * t to 0.0, (i + 1) * t to 0.0)
+        val extra = stair.landingExtraMm
+        /** Primer tramo: con meseta de arranque, el primer peldaño es macizo y más hondo. */
+        fun flight(count: Int) {
+            for (i in 0 until count) {
+                if (i == 0 && stair.startLandingMm > 0.0) {
+                    add(0.0, stair.startLandingMm, -w / 2, w / 2, 1)
+                } else {
+                    val low = i * t + extra
+                    add(low, low + t, -w / 2, w / 2, i + 1, low to 0.0, low + t to 0.0)
+                }
             }
+        }
+        if (stair.shape == BimStairShape.STRAIGHT) {
+            flight(treads)
             return result
         }
         val first = treads / 2
-        for (i in 0 until first) {
-            add(i * t, (i + 1) * t, -w / 2, w / 2, i + 1, i * t to 0.0, (i + 1) * t to 0.0)
-        }
-        val turn = first * t
+        flight(first)
+        val turn = first * t + extra
         val second = treads - first - 1
         if (stair.shape == BimStairShape.L) {
             add(turn, turn + w, -w / 2, w / 2, first + 1)
@@ -274,7 +282,7 @@ object BimBuildingGeometry {
     private fun well(stair: BimStair, undersideMm: Double): List<BimPoint2>? {
         if (stair.shape != BimStairShape.U) return null
         val box = openingBox(stair, undersideMm) ?: return null
-        val turn = (stair.riserCount - 1) / 2 * stair.treadMm
+        val turn = (stair.riserCount - 1) / 2 * stair.treadMm + stair.landingExtraMm
         if (box.v1 - box.v0 <= stair.widthMm + U_GAP_MM || turn - box.u0 < 1.0) return null
         val s = if (stair.turnsLeft) 1.0 else -1.0
         val near = stair.widthMm / 2.0

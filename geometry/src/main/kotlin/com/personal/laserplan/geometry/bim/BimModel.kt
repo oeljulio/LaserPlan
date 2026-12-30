@@ -1157,7 +1157,8 @@ object BimDocumentValidator {
                     element.overhangMm in 0.0..5000.0 && element.directionDeg.isFinite() &&
                     element.baseOffsetMm.isFinite()
                 is BimStair -> positive(element.widthMm, element.riseMm, element.treadMm) &&
-                    element.riserCount in 3..100 && element.directionDeg.isFinite()
+                    element.riserCount in 3..100 && element.directionDeg.isFinite() &&
+                    (element.startLandingMm == 0.0 || element.startLandingMm in element.treadMm..3000.0)
                 is BimSlabHole -> positive(element.widthMm, element.depthMm) && element.rotationDeg.isFinite()
                 is BimBeam -> positive(element.widthMm, element.depthMm) &&
                     (element.startTopMm == null) == (element.endTopMm == null) &&

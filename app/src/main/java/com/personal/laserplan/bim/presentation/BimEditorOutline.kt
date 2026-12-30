@@ -170,7 +170,7 @@ internal fun BimEditorViewModel.keepHole(element: BimBuildingElement): Pair<BimB
         element is BimStair && old is BimStair && element.holeOutline.isNotEmpty() &&
             (element.shape != old.shape || element.widthMm != old.widthMm ||
                 element.turnsLeft != old.turnsLeft || element.treadMm != old.treadMm ||
-                element.riserCount != old.riserCount) -> element.copy(holeOutline = emptyList()) to note
+                element.riserCount != old.riserCount || element.startLandingMm != old.startLandingMm) -> element.copy(holeOutline = emptyList()) to note
         element is BimSlabHole && old is BimSlabHole && element.outline.isNotEmpty() &&
             (element.widthMm != old.widthMm || element.depthMm != old.depthMm) ->
             element.copy(outline = emptyList()) to note

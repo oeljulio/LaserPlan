@@ -69,6 +69,9 @@ object BimSceneBuilder {
     /** Volumen que un pilar cede al cerramiento que pasa sobre él. */
     private data class Band(val footprint: List<BimPoint2>, val base: Double, val top: Double)
 
+    /** Cara inferior, en cota absoluta, de un tramo o meseta de escalera sobre su planta [ring]. */
+    private class Soffit(val stair: BimBuildingId, val ring: List<BimPoint2>, val height: (BimPoint2) -> Double)
+
     /** Aristas que dibujó cada elemento y bandas de muros, para poder ocultar sin recalcular. */
     private class EdgeOwners {
         val ranges = ArrayList<Pair<String, IntRange>>()
@@ -353,6 +356,12 @@ object BimSceneBuilder {
                 BimSlabCommands.slabIn(document, next.id, it) != null
             }
             val masonry = BimRingBeams.eligible(document, level.id).map { it.id }.toSet()
+            val soffits = document.elements().filterIsInstance<BimStair>().filter { it.levelId == level.id }
+                .flatMap { stair ->
+                    BimBuildingGeometry.solids(stair).map { solid ->
+                        Soffit(stair.id, solid.ring) { level.elevationMm + solid.bottom(it) }
+                    }
+                }
             clock.mark("contornos")
             for ((index, part) in BimFoundationGeometry.solids(document, level).withIndex()) {
                 val triangles = ArrayList<BimPoint3>()
@@ -377,7 +386,7 @@ object BimSceneBuilder {
             // Cada muro se calcula por separado y se recoge en orden: el resultado no depende del reparto.
             val wallShells = geometry.shells
             val built = profiles.parallelStream().map { profile ->
-                wallPart(document, profile, columns, beams, levelled, masonry, layers, upper, wallShells)
+                wallPart(document, profile, columns, beams, levelled, soffits, masonry, layers, upper, wallShells)
             }.collect(Collectors.toList())
             for ((index, part) in built.withIndex()) {
                 meshes += part.meshes
@@ -582,7 +591,8 @@ object BimSceneBuilder {
     /** Volúmenes, aristas y remates de un muro; solo lee datos compartidos, así que admite hilos. */
     private fun wallPart(
         document: BimDocument, profile: BimWallOutline, columns: List<BimStoreys.ColumnSpan>,
-        beams: List<Band>, levelled: List<Band>, masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>,
+        beams: List<Band>, levelled: List<Band>, soffits: List<Soffit>,
+        masonry: Set<BimWallId>, layers: List<BimLayerBand>, upper: List<List<BimPoint2>>,
         shells: List<List<BimPoint2>>
     ): WallPart {
         val part = WallPart()
@@ -603,7 +613,12 @@ object BimSceneBuilder {
         val base = nominal - BimFloors.wallDropMm(document, wall, shells)
         val top = BimStoreys.wallTop(document, wall, upper)
         val outline = profile.ring
-        val free = BimRoomGeometry.minus(outline, columns.map { it.footprint })
+        // Un muro cuyo eje pasa bajo una escalera muere contra su losa; el que solo la roza, no.
+        val crossed = soffits.filter { soffit ->
+            (1..19).any { BimRoomGeometry.shellAt(listOf(soffit.ring), BimPoint2(start.xMm + (end.xMm - start.xMm) * it / 20.0, start.yMm + (end.yMm - start.yMm) * it / 20.0)) != null }
+        }.map { it.stair }.toSet()
+        val under = soffits.filter { it.stair in crossed }
+        val free = BimRoomGeometry.minus(outline, columns.map { it.footprint } + under.map { it.ring })
         val occupied = columns.map { Band(it.footprint, it.base, it.top) } + beams
         free.forEach { rings ->
             bands.getOrPut(base to top) { ArrayList() } +=
@@ -715,17 +730,28 @@ object BimSceneBuilder {
                 part.seats += Band(piece, base, nominal)
             }
             var floor = base
+            // Fuera de la escalera el muro es el de siempre; debajo de ella llega hasta la losa.
+            val open = if (under.isEmpty()) listOf(piece)
+                else BimRoomGeometry.minus(piece, under.map { it.ring }).map { it.first() }
+            fun plainBody(low: Double, high: Double) {
+                open.forEach { addBody(triangles, layered, bandsHere, it, low, high, occupied) }
+                for (soffit in under) {
+                    for (part in BimRoomGeometry.common(piece, soffit.ring)) {
+                        addUnder(triangles, edges, part, low, high, soffit.height, occupied)
+                    }
+                }
+            }
             fun body(low: Double, high: Double) {
                 var from = low
                 for (lintelPart in above) {
                     val start = maxOf(from, lintelPart.bottom)
                     val end = minOf(high, lintelPart.top)
                     if (end <= start) continue
-                    if (start > from) addBody(triangles, layered, bandsHere, piece, from, start, occupied)
+                    if (start > from) plainBody(from, start)
                     addWall(lintel, piece, start, end, occupied + levelled)
                     from = end
                 }
-                if (high > from) addBody(triangles, layered, bandsHere, piece, from, high, occupied)
+                if (high > from) plainBody(from, high)
             }
             fun span(low: Double, high: Double) {
                 if (minOf(high, beamBottom) > low) body(low, minOf(high, beamBottom))
@@ -753,6 +779,24 @@ object BimSceneBuilder {
             first.minOf { it.yMm } <= second.maxOf { it.yMm } && second.minOf { it.yMm } <= first.maxOf { it.yMm }
 
     /** Cuerpo de un muro entre dos cotas: repartido en sus capas o, si no tiene, de una pieza. */
+    /** Tramo de muro bajo una escalera: entre [bottom] y lo que sea menor, [top] o la losa. */
+    private fun addUnder(
+        triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>, piece: List<BimPoint2>,
+        bottom: Double, top: Double, soffit: (BimPoint2) -> Double, occupied: List<Band>
+    ) {
+        val cuts = occupied.filter { it.base <= bottom + 0.01 && it.top >= top - 0.01 }.map { it.footprint }
+        val parts = listOf(
+            BimBuildingGeometry.clip(piece) { soffit(it) - top },
+            BimBuildingGeometry.clip(BimBuildingGeometry.clip(piece) { top - soffit(it) }) { soffit(it) - bottom }
+        )
+        for (part in parts) {
+            if (part.size < 3 || abs(BimRoomGeometry.signedArea(part)) < 100.0) continue
+            for (rings in BimRoomGeometry.minus(part, cuts)) {
+                solid(rings, { bottom }, { minOf(top, soffit(it)) }, triangles, edges)
+            }
+        }
+    }
+
     private fun addBody(
         plain: MutableList<BimPoint3>, layered: MutableMap<BimMaterialId, MutableList<BimPoint3>>,
         bands: List<BimLayerBand>, piece: List<BimPoint2>, bottom: Double, top: Double, occupied: List<Band>

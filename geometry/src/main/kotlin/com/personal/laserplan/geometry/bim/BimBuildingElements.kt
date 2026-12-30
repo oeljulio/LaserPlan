@@ -116,8 +116,13 @@ data class BimStair(
     /** Hueco dibujado a mano, en los ejes de la escalera (se mueve y gira con ella); vacío es automático. */
     val holeOutline: List<BimPoint2> = emptyList(),
     /** Espesor de la losa inclinada, perpendicular a ella. Predimensionado: no está calculado. */
-    val waistMm: Double = DEFAULT_WAIST_MM
+    val waistMm: Double = DEFAULT_WAIST_MM,
+    /** Fondo del primer peldaño cuando es una meseta de arranque; 0 es un peldaño como los demás. */
+    val startLandingMm: Double = 0.0
 ) : BimBuildingElement {
+    /** Lo que la meseta de arranque alarga la escalera respecto a un primer peldaño normal. */
+    val landingExtraMm: Double get() = if (startLandingMm > 0.0) startLandingMm - treadMm else 0.0
+
     init {
         require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
         require(waistMm.isFinite() && waistMm in 60.0..500.0) { "La losa de escalera debe medir de 60 a 500 mm." }

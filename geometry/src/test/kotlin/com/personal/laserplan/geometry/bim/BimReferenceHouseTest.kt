@@ -336,8 +336,8 @@ class BimReferenceHouseTest {
             BimBuildingId("hueco-escalera"), "Hueco de escalera", pa, p(7315, 2625), 830.0, 4750.0, 0.0
         )))
         run(BimCommand.PutElement(BimStair(
-            BimBuildingId("escalera"), "Escalera", pb, p(7315, 650), BimStairShape.STRAIGHT, 90.0, 830.0,
-            2980.0, 16, 280.0, cutsSlab = false, restrictedUse = true
+            BimBuildingId("escalera"), "Escalera", pb, p(7315, 250), BimStairShape.STRAIGHT, 90.0, 830.0,
+            2980.0, 16, 280.0, cutsSlab = false, restrictedUse = true, startLandingMm = 830.0
         )))
 
         // Cubiertas: faldón hacia la calle (forjado 3) y azotea de grava sobre el forjado 2.
@@ -459,6 +459,13 @@ class BimReferenceHouseTest {
         val encoded = BimNativeCodec.encode(document)
         assertEquals(document.walls().size, BimNativeCodec.decode(encoded).walls().size)
         assertTrue(scene.meshes.isNotEmpty())
+        // PC-06: el tabique del trastero muere bajo la losa de la escalera, a unos 82 cm.
+        val closing = scene.meshes.filter { it.elementId == "pb-trastero-frente" }.flatMap { it.triangles }
+            .filter { it.xMm in 6950.0..7700.0 }.maxOf { it.zMm }
+        assertTrue("tabique bajo escalera: $closing", closing in 800.0..900.0)
+        // PE-13: el último peldaño llega al borde del hueco, a 5,00 m.
+        val stair = document.elements().filterIsInstance<BimStair>().single()
+        assertEquals(5000.0, BimBuildingGeometry.steps(stair).maxOf { step -> step.ring.maxOf { it.yMm } }, 1e-6)
         // La viga alta hace de dintel de la V-4: no queda dintel dentro de ella.
         assertTrue(scene.meshes.none { it.elementId == "cub-luz" && it.kind == BimMeshKind.LINTEL })
         val packed = ByteArrayOutputStream().also { out ->

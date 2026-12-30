@@ -343,13 +343,14 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 Numbers(element, listOf(
                     Field("Ancho mm", element.widthMm), Field("Huella mm", element.treadMm),
                     Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
-                    Field("Giro °", element.directionDeg), Field("Espesor losa mm", element.waistMm)
+                    Field("Giro °", element.directionDeg), Field("Espesor losa mm", element.waistMm),
+                    Field("Meseta de arranque mm (0 sin ella)", element.startLandingMm)
                 ), viewModel) {
                     // Tocar los peldaños los deja a mano; escribir el desnivel lo suelta del nivel.
                     val byHand = it[1] != element.treadMm || it[2].toInt() != element.riserCount
                     element.copy(
                         widthMm = it[0], treadMm = it[1], riserCount = it[2].toInt(), riseMm = it[3],
-                        directionDeg = it[4], waistMm = it[5], autoSteps = element.autoSteps && !byHand,
+                        directionDeg = it[4], waistMm = it[5], startLandingMm = it[6], autoSteps = element.autoSteps && !byHand,
                         topLink = element.topLink.takeIf { _ -> it[3] == element.riseMm }
                     ).adapted()
                 }
