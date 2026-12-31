@@ -33,8 +33,13 @@ data class BimFoundation(
     /** Capa de regularización bajo zapatas y riostras; 0 sin ella (CTE DB SE-C pide 10 cm). */
     val blindingMm: Double = 0.0,
     /** Zapatas corridas bajo muros. */
-    val strips: List<BimStripFooting> = emptyList()
+    val strips: List<BimStripFooting> = emptyList(),
+    /** Forjado sanitario en lugar de la solera a nivel de planta; nulo sin él. */
+    val sanitary: BimSanitaryFloor? = null
 ) {
+    /** De la cota de la planta a la cara inferior de la solera. */
+    val underMm: Double get() = (sanitary?.depthMm ?: 0.0) + slabMm
+
     /** Zapata a mano que sostiene [column]; nulo si usa la automática. */
     fun padOf(column: BimBuildingId): BimPad? = pads.firstOrNull { column in it.columns }
 
@@ -63,7 +68,7 @@ data class BimFoundation(
         require(strips.map { it.name }.toSet().size == strips.size && strips.map { it.wallId }.toSet().size == strips.size) {
             "Hay zapatas corridas repetidas."
         }
-        require(footingTopMm == null || footingTopMm.isFinite() && footingTopMm >= slabMm) {
+        require(footingTopMm == null || footingTopMm.isFinite() && footingTopMm >= underMm) {
             "La cara superior de las zapatas no puede quedar por encima de la cara inferior de la solera."
         }
         val supported = pads.flatMap { it.columns }
@@ -197,7 +202,9 @@ data class BimFootingType(val name: String, val sideMm: Double, val depthMm: Dou
 
 /** Qué es cada volumen de la cimentación. */
 enum class BimFoundationPart(val label: String) {
-    FOOTING("Zapata"), BEAM("Riostra"), SLAB("Solera"), GRAVEL("Encachado"), BLINDING("Hormigón de limpieza")
+    FOOTING("Zapata"), BEAM("Riostra"), SLAB("Solera"), GRAVEL("Encachado"), BLINDING("Hormigón de limpieza"),
+    CHAMBER_WALL("Muro de la cámara"), PALOMERO("Tabique palomero"), STRAP("Correa"), BOARD("Rasillón"),
+    DECK("Losa sanitaria"), FINISH("Suelo sobre la losa"), VENT("Rejilla de ventilación")
 }
 
 /** Identidad de las mallas derivadas de la cimentación, para poder tocarlas. */
@@ -254,6 +261,13 @@ object BimFoundationIds {
             BimFoundationPart.SLAB -> "${mm(data.slabMm)} de espesor"
             BimFoundationPart.GRAVEL -> "${mm(data.gravelMm)} de grava"
             BimFoundationPart.BLINDING -> "${mm(data.blindingMm)} de espesor"
+            BimFoundationPart.CHAMBER_WALL -> "${mm(data.sanitary?.perimeterMm ?: 0.0)} de grueso"
+            BimFoundationPart.PALOMERO -> "${mm(data.sanitary?.wallMm ?: 0.0)} × ${mm(data.sanitary?.chamberMm ?: 0.0)}"
+            BimFoundationPart.STRAP -> "${mm(data.sanitary?.strapMm ?: 0.0)} de alto"
+            BimFoundationPart.BOARD -> "${mm(data.sanitary?.boardMm ?: 0.0)} de espesor"
+            BimFoundationPart.DECK -> "${mm(data.sanitary?.slabMm ?: 0.0)} de espesor"
+            BimFoundationPart.FINISH -> "${mm(data.sanitary?.finishMm ?: 0.0)} de espesor"
+            BimFoundationPart.VENT -> "cámara ventilada"
         }
     }
 }
@@ -291,7 +305,7 @@ object BimFoundationGeometry {
             Triple(a, b, wall.thicknessMm)
         }
         val top = level.elevationMm
-        val under = top - data.slabMm
+        val under = top - data.underMm
         val footingTop = data.footingTopMm?.let { top - it } ?: under
         val result = ArrayList<BimFoundationSolid>()
         val taken = ArrayList<List<BimPoint2>>()
@@ -356,15 +370,18 @@ object BimFoundationGeometry {
         }
 
         // La solera llega hasta la cara exterior de muros y pilares.
-        val outlines = columns.map { BimBuildingGeometry.footprint(it) } +
-            walls.mapNotNull { (a, b, thickness) -> strip(a, b, thickness) } +
-            links.mapNotNull { (a, b) -> strip(a, b, columns.minOf { it.widthMm }) }
-        if (outlines.isEmpty()) return blinded()
-        val shells = BimRoomGeometry.shells(
-            outlines.map { BimPlanRegion(it, emptyList(), emptyList(), 0.0) }
-        )
+        val shells = shells(document, level)
+        if (shells.isEmpty()) return blinded()
         val footprints = columns.map { BimBuildingGeometry.footprint(it) }
+        val sanitary = data.sanitary
+        val masonry = if (sanitary == null) emptyList()
+            else walls.mapNotNull { (a, b, thickness) -> strip(a, b, thickness) }
         for (shell in shells) {
+            if (sanitary != null) {
+                val covered = BimSlabCommands.slabIn(document, level.id, shell) != null
+                result += BimSanitaryGeometry.solids(data, sanitary, top, shell, footprints, masonry, covered)
+                continue
+            }
             // Un forjado dibujado en la planta manda sobre la solera derivada.
             if (BimSlabCommands.slabIn(document, level.id, shell) == null) {
                 BimRoomGeometry.minus(shell, footprints).forEach { rings ->
@@ -380,6 +397,27 @@ object BimFoundationGeometry {
             }
         }
         return blinded()
+    }
+
+    /** Contornos de la planta [level] que cierran muros y pilares, hasta su cara exterior. */
+    fun shells(document: BimDocument, level: BimLevel): List<List<BimPoint2>> {
+        val data = level.foundation ?: return emptyList()
+        val stripRings = data.strips.mapNotNull { it.ring(document) }
+        val onStrip = data.strips.map { it.wallId }.toSet()
+        val columns = document.elements().filterIsInstance<BimColumn>().filter { column ->
+            column.levelId == level.id &&
+                stripRings.none { BimRoomGeometry.shellAt(listOf(it), column.location) != null }
+        }
+        val walls = document.walls().filter { it.levelId == level.id && it.id !in onStrip }.mapNotNull { wall ->
+            val a = document.node(wall.startNodeId)?.position ?: return@mapNotNull null
+            val b = document.node(wall.endNodeId)?.position ?: return@mapNotNull null
+            strip(a, b, wall.thicknessMm)
+        }
+        val links = if (data.automaticBeams) links(columns) else emptyList()
+        val outlines = columns.map { BimBuildingGeometry.footprint(it) } + walls +
+            links.mapNotNull { (a, b) -> strip(a, b, columns.minOf { it.widthMm }) }
+        if (outlines.isEmpty()) return emptyList()
+        return BimRoomGeometry.shells(outlines.map { BimPlanRegion(it, emptyList(), emptyList(), 0.0) })
     }
 
     /** Cada pilar se ata con el vecino alineado más próximo en sus dos direcciones. */

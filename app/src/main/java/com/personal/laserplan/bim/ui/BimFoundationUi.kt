@@ -28,6 +28,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.personal.laserplan.bim.presentation.BimEditorUiState
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimFoundation
+import com.personal.laserplan.geometry.bim.BimSanitaryFloor
+import com.personal.laserplan.geometry.bim.BimSanitaryGeometry
+import com.personal.laserplan.geometry.bim.BimVent
 
 /** Medidas de la cimentación de la planta más baja y tipos de zapata. */
 @Composable
@@ -53,6 +56,8 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
     var automatic by remember(level.id) { mutableStateOf(start.automaticBeams) }
     var blinding by remember(level.id) { mutableStateOf(millimeters(start.blindingMm)) }
     var strips by remember(level.id) { mutableStateOf(start.strips) }
+    var suspended by remember(level.id) { mutableStateOf(start.sanitary != null) }
+    var chamber by remember(level.id) { mutableStateOf(BimSanitaryText.of(start.sanitary ?: BimSanitaryFloor())) }
     var pads by remember(level.id) { mutableStateOf(start.pads.map(BimPadText::of)) }
     var ties by remember(level.id) { mutableStateOf(start.ties.map(BimTieText::of)) }
     val columns = state.document.elements().filterIsInstance<BimColumn>()
@@ -69,7 +74,8 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
             pads = pads.map { it.toPad() },
             ties = ties.map { it.toTie() },
             blindingMm = number(blinding),
-            strips = strips
+            strips = strips,
+            sanitary = if (suspended) chamber.toFloor() else null
         )
     }
     @Composable
@@ -100,6 +106,21 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
                 )
                 labels.forEachIndexed { index, label ->
                     input(texts[index], label) { new -> texts = texts.toMutableList().also { it[index] = new } }
+                }
+                FilterChip(
+                    selected = suspended, onClick = { suspended = !suspended },
+                    label = { Text("Forjado sanitario (cámara ventilada)") }
+                )
+                if (suspended) {
+                    BimSanitaryEditor(chamber) { chamber = it }
+                    val saved = result.getOrNull()
+                    val notes = remember(saved, state.document) {
+                        saved?.let { data ->
+                            val preview = level.copy(foundation = data)
+                            runCatching { BimSanitaryGeometry.summary(state.document, preview) }.getOrNull()
+                        }.orEmpty()
+                    }
+                    notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 types.forEachIndexed { index, type ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,4 +180,62 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
         },
         dismissButton = { TextButton(onClick = onClose) { Text("Cancelar") } }
     )
+}
+
+/** Campos de texto del forjado sanitario mientras se editan. */
+internal data class BimSanitaryText(val values: List<String>, val angle: Double, val vents: List<BimVent>) {
+    /** Medidas escritas; falla si alguna no es un número válido. */
+    fun toFloor(): BimSanitaryFloor {
+        val v = values.map { it.trim().replace(',', '.').toDouble() }
+        return BimSanitaryFloor(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], angle, v[8], vents)
+    }
+
+    companion object {
+        val LABELS = listOf(
+            "Suelo sobre la losa mm", "Losa mm", "Rasillón mm", "Correa mm", "Altura de la cámara mm",
+            "Tabique palomero: grueso mm", "Separación entre tabiques mm", "Hueco entre bloques mm",
+            "Muro que cierra la cámara mm"
+        )
+
+        fun of(floor: BimSanitaryFloor) = BimSanitaryText(
+            listOf(
+                floor.finishMm, floor.slabMm, floor.boardMm, floor.strapMm, floor.chamberMm, floor.wallMm,
+                floor.spacingMm, floor.gapMm, floor.perimeterMm
+            ).map { millimeters(it) },
+            floor.angleDeg, floor.vents
+        )
+    }
+}
+
+@Composable
+private fun BimSanitaryEditor(data: BimSanitaryText, onChange: (BimSanitaryText) -> Unit) {
+    Text(
+        "La solera baja bajo la cámara. Las rejillas se ponen con el botón «Rejilla».",
+        style = MaterialTheme.typography.bodySmall
+    )
+    Row {
+        listOf("Tabiques en X" to 0.0, "Tabiques en Y" to 90.0).forEach { (label, angle) ->
+            FilterChip(
+                selected = data.angle == angle, onClick = { onChange(data.copy(angle = angle)) },
+                label = { Text(label) }
+            )
+        }
+    }
+    BimSanitaryText.LABELS.forEachIndexed { index, label ->
+        OutlinedTextField(
+            value = data.values[index],
+            onValueChange = { new -> onChange(data.copy(values = data.values.toMutableList().also { it[index] = new })) },
+            label = { Text(label) }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
+    }
+    data.vents.forEach { vent ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Rejilla " + vent.name + " · " + millimeters(vent.sizeMm) + " × " + millimeters(vent.sizeMm),
+                Modifier.weight(1f)
+            )
+            TextButton(onClick = { onChange(data.copy(vents = data.vents - vent)) }) { Text("Quitar") }
+        }
+    }
 }

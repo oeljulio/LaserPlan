@@ -388,9 +388,12 @@ object BimSceneBuilder {
             for ((index, part) in BimFoundationGeometry.solids(document, level).withIndex()) {
                 val triangles = ArrayList<BimPoint3>()
                 val from = edges.size
-                val joined = part.strip != null || part.part == BimFoundationPart.BLINDING
+                val joined = part.strip != null || part.part == BimFoundationPart.BLINDING ||
+                    part.part == BimFoundationPart.CHAMBER_WALL
                 solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, if (joined) ArrayList() else edges)
-                val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
+                val kind = if (part.part == BimFoundationPart.FOOTING || part.part == BimFoundationPart.BEAM ||
+                    part.part == BimFoundationPart.GRAVEL || part.part == BimFoundationPart.BLINDING
+                ) BimMeshKind.FOOTING else BimMeshKind.SLAB
                 val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: part.tie?.let { BimFoundationIds.TIE_KEY + it }
                     ?: part.strip?.let { BimFoundationIds.STRIP_KEY + it } ?: index.toString())
                 owners.take(id, edges, from)

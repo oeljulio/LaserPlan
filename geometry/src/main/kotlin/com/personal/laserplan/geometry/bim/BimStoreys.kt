@@ -88,7 +88,10 @@ object BimStoreys {
         val slab = document.slabs().filter { it.levelId == level.id && it.typeId != null }.firstOrNull { slab ->
             val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shellsOf(level.id), slab.location).orEmpty() }
             ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), at) != null
-        } ?: return null
+        } ?: return level.foundation?.sanitary
+            // El forjado sanitario no es un forjado dibujado: su losa queda bajo el suelo.
+            ?.takeIf { BimRoomGeometry.shellAt(shellsOf(level.id), at) != null }
+            ?.let { level.elevationMm - it.finishMm }
         val bottom = level.elevationMm + slab.topOffsetMm - slab.thicknessMm
         val top = bottom + structuralDepth(document, slab.typeId, slab.thicknessMm)
         // Un forjado lejos de su cota (un altillo) no mueve el arranque.
@@ -273,7 +276,7 @@ object BimStoreys {
                         val ring = strip.ring(document) ?: return@firstOrNull false
                         BimRoomGeometry.shellAt(listOf(ring), column.location) != null
                     }
-                    level.elevationMm - (strip?.topMm ?: data.footingTopMm ?: data.slabMm)
+                    level.elevationMm - (strip?.topMm ?: data.footingTopMm ?: data.underMm)
                 }
                     ?: floorStructure(document, level, column.location, floorOf) ?: level.elevationMm,
                 joint ?: cover?.structure ?: nominal

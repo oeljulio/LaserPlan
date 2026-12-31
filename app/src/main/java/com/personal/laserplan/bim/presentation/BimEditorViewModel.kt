@@ -138,7 +138,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, RAILING, GATE }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, RAILING, GATE, VENT }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -567,6 +567,7 @@ class BimEditorViewModel(
                 BimEditorTool.DOWNPIPE -> "Toca el sumidero o el punto por donde baja."
                 BimEditorTool.RAILING -> "Toca una escalera para su pasamanos, o el principio de la barandilla."
                 BimEditorTool.GATE -> "Toca el principio de la puerta."
+                BimEditorTool.VENT -> "Toca el muro exterior donde va la rejilla de la cámara."
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
@@ -678,6 +679,10 @@ class BimEditorViewModel(
         }
         if (state.activeTool == BimEditorTool.RAILING || state.activeTool == BimEditorTool.GATE) {
             placeMetalwork(point, hitToleranceMm)
+            return
+        }
+        if (state.activeTool == BimEditorTool.VENT) {
+            placeVent(point)
             return
         }
         if (state.freeContour &&
