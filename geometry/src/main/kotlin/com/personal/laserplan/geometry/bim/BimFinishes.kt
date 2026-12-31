@@ -241,10 +241,14 @@ object BimFinishGeometry {
                 for ((s0, s1) in cuts.zipWithNext()) {
                     if (s1 - s0 < 0.5) continue
                     fun face(s: Double) = BimPoint2(a.xMm + ux * s, a.yMm + uy * s)
-                    fun back(s: Double) = when {
+                    // Junto a un rincón, el trasdós no pasa de la junta a inglete con el paño vecino.
+                    fun station(p: BimPoint2) = (p.xMm - a.xMm) * ux + (p.yMm - a.yMm) * uy
+                    val low = station(inner[i])
+                    val high = maxOf(low, station(inner[(i + 1) % ring.size]))
+                    fun back(s: Double): BimPoint2 = when {
                         s < 0.5 -> inner[i]
                         s > length - 0.5 -> inner[(i + 1) % ring.size]
-                        else -> face(s).let {
+                        else -> face(s.coerceIn(low, high)).let {
                             BimPoint2(it.xMm - uy * tiling.thicknessMm, it.yMm + ux * tiling.thicknessMm)
                         }
                     }
@@ -272,8 +276,12 @@ object BimFinishGeometry {
     ) {
         val level = document.level(element.levelId) ?: return
         for (panel in tilePanels(document, element)) {
+            // Un paño más corto que su espesor puede quedar en triángulo.
+            val corners = listOf(panel.a, panel.b, panel.innerB, panel.innerA)
+            val ring = corners.filterIndexed { i, p -> p.distanceTo(corners[(i + 1) % corners.size]) > 0.5 }
+            if (ring.size < 3 || kotlin.math.abs(BimRoomGeometry.signedArea(ring)) < 100.0) continue
             BimSceneBuilder.solid(
-                listOf(listOf(panel.a, panel.b, panel.innerB, panel.innerA)),
+                listOf(ring),
                 { level.elevationMm + panel.bottomMm }, { level.elevationMm + panel.topMm }, triangles, edges
             )
         }
