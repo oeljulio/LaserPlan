@@ -16,6 +16,7 @@ import com.personal.laserplan.bim.presentation.deleteSelectedSeparator
 import com.personal.laserplan.bim.presentation.editAxes
 import com.personal.laserplan.bim.presentation.editWallType
 import com.personal.laserplan.bim.presentation.flipSelectedWall
+import com.personal.laserplan.bim.presentation.keepSelectionForViewChange
 import com.personal.laserplan.bim.presentation.selectElement
 import com.personal.laserplan.bim.presentation.selectOpening
 import com.personal.laserplan.bim.presentation.selectSeparator
@@ -271,8 +272,7 @@ fun BimEditorScreen(
             }
             if (openView == null) IconButton(
                 onClick = {
-                    viewModel.setTool(BimEditorTool.SELECT)
-                    viewModel.selectWall(null)
+                    viewModel.keepSelectionForViewChange()
                     if (view3d) viewModel.closeSpatialView()
                     view3d = !view3d
                 },
@@ -758,6 +758,12 @@ fun BimEditorScreen(
                 BimHiddenEye(state, viewModel, { visibilityOpen = true })
             }
             else BimHiddenEye(state, viewModel, { visibilityOpen = true }, Modifier.align(Alignment.TopStart).padding(6.dp))
+            BimPickChip(
+                state, viewModel,
+                Modifier.align(Alignment.TopEnd).zIndex(1f).padding(
+                    top = if (state.openView != null || !state.visibility.isEmpty) 60.dp else 6.dp, end = 6.dp
+                )
+            )
             if (aimFinger == null && state.axis == null && state.outline == null) toolGuide(state)?.let {
                 Surface(
                     modifier = Modifier.align(Alignment.TopCenter).padding(

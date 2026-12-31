@@ -65,31 +65,44 @@ internal fun BimEditorViewModel.foundationAt(point: BimPoint2): String? {
     }
 }
 
-internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double, roofs: Boolean): BimBuildingElement? {
+internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double, roofs: Boolean): BimBuildingElement? =
+    elementsAt(point, toleranceMm, roofs).firstOrNull()
+
+/** Todo lo que hay bajo el dedo en la planta activa, lo más prioritario primero. */
+internal fun BimEditorViewModel.elementsAt(
+    point: BimPoint2, toleranceMm: Double, roofs: Boolean
+): List<BimBuildingElement> {
     val level = state.activeLevelId
     fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
     val hidden = state.hiddenIds
     val elements = state.document.elements().filter { it.levelId == level && it.id.value !in hidden }
+    val found = ArrayList<BimBuildingElement>()
     // Las piezas de pluviales son pequeñas y van encima de la cubierta: se miran primero.
-    elements.filterIsInstance<BimDrainage>().firstOrNull { piece ->
+    found += elements.filterIsInstance<BimDrainage>().filter { piece ->
         BimElementPlacement.rings(piece).any { inside(it) } || piece.location.distanceTo(point) <= toleranceMm
-    }?.let { return it }
-    metalworkAt(point, toleranceMm)?.let { return it }
-    return BimStoreys.columnsOn(state.document, level).firstOrNull {
+    }
+    found += metalworkAllAt(point, toleranceMm)
+    found += BimStoreys.columnsOn(state.document, level).filter {
         it.column.id.value !in hidden && (it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint))
-    }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
+    }.map { it.column }
+    found += elements.filterIsInstance<BimStair>().filter { stair ->
         BimBuildingGeometry.steps(stair).any { inside(it.ring) }
-    } ?: elements.filterIsInstance<BimSlabHole>().firstOrNull { inside(BimBuildingGeometry.footprint(it)) }
-        // Sobre un muro manda el muro, salvo con la herramienta Viga.
-        ?: elements.filterIsInstance<BimBeam>().firstOrNull {
-            inside(BimBeams.footprint(state.document, it)) &&
-                (state.activeTool == BimEditorTool.BEAM || wallAt(point, 0.0) == null)
+    }
+    found += elements.filterIsInstance<BimSlabHole>().filter { inside(BimBuildingGeometry.footprint(it)) }
+    // Sobre un muro manda el muro, salvo con la herramienta Viga.
+    found += elements.filterIsInstance<BimBeam>().filter {
+        inside(BimBeams.footprint(state.document, it)) &&
+            (state.activeTool == BimEditorTool.BEAM || wallAt(point, 0.0) == null)
+    }
+    if (roofs) {
+        BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
+            found += elements.filterIsInstance<BimRoof>().filter {
+                inside(ring) && BimRoomGeometry.shellAt(listOf(ring), it.location) != null
+            }
         }
-        ?: if (!roofs) null else BimRoomGeometry.shellAt(slabShells(), point)?.let { ring ->
-            elements.filterIsInstance<BimRoof>().firstOrNull { inside(ring) && BimRoomGeometry.shellAt(listOf(ring), it.location) != null }
-        } ?: if (!roofs) null else elements.filterIsInstance<BimRoof>().firstOrNull {
-            it.outline.isNotEmpty() && inside(it.outline)
-        }
+        found += elements.filterIsInstance<BimRoof>().filter { it.outline.isNotEmpty() && inside(it.outline) }
+    }
+    return found.distinctBy { it.id }
 }
 
 /**
