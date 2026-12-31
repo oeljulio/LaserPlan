@@ -690,8 +690,8 @@ class BimReferenceHouseTest {
         val aseo = element("al-aseo") as BimTiling
         val room = BimFinishGeometry.room(document, aseo.levelId, aseo.location)!!
         val around = room.first.indices.sumOf { room.first[it].distanceTo(room.first[(it + 1) % room.first.size]) }
-        // El aseo solo tiene su puerta de 0,75 × 2,10.
-        assertEquals((around * 2300.0 - 750.0 * 2100.0) / 1e6, BimFinishGeometry.tilingAreaMm2(document, aseo) / 1e6, 0.05)
+        // El aseo tiene su puerta de 0,75 × 2,10 y la ventana V-6 de 0,50 × 0,60 al lavadero.
+        assertEquals((around * 2300.0 - 750.0 * 2100.0 - 500.0 * 600.0) / 1e6, BimFinishGeometry.tilingAreaMm2(document, aseo) / 1e6, 0.05)
 
         // La cazoleta apoya en la lámina, 140 mm bajo la grava, y su paragravillas asoma sobre ella.
         val drain = document.elements().filterIsInstance<BimDrainage>().first {
