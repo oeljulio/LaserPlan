@@ -704,8 +704,8 @@ object BimSceneBuilder {
             .forEach { wallTops += Triple(wall.id.value, it.first(), top) }
         // Aristas propias de la parte que queda bajo una viga.
         for (soffit in beamsOver) {
-            for (part in BimRoomGeometry.common(outline, soffit.ring)) {
-                for (rings in BimRoomGeometry.minus(part, columns.map { it.footprint })) {
+            for (below in BimRoomGeometry.common(outline, soffit.ring)) {
+                for (rings in BimRoomGeometry.minus(below, columns.map { it.footprint })) {
                     fun cap(p: BimPoint2) = maxOf(base, minOf(top, soffit.height(p)))
                     solid(rings, { base }, ::cap, ArrayList(), edges)
                     rings.forEach { part.joints(it, base, ::cap) }
