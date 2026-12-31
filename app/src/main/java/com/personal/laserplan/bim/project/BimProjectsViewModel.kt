@@ -14,6 +14,9 @@ class BimProjectsViewModel(
     private val store: BimProjectStore,
     private val preferences: BimDrawingPreferences? = null
 ) : ViewModel() {
+    /** Biblioteca de tipos, común a todos los proyectos. */
+    val library = BimLibrary(store.libraryDirectory)
+
     /** Proyecto abierto. */
     var current by mutableStateOf(store.current())
         private set

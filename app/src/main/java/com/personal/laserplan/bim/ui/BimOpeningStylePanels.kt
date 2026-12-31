@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimLibraryKind
+import com.personal.laserplan.bim.presentation.openingsSharingStyle
+import com.personal.laserplan.bim.presentation.saveOpeningStyleForSelection
 import com.personal.laserplan.bim.presentation.chooseOpeningStyle
 import com.personal.laserplan.bim.presentation.deleteOpeningStyle
 import com.personal.laserplan.bim.presentation.editOpeningStyle
@@ -52,6 +55,19 @@ internal fun BimOpeningStyleSelector(
     viewModel: BimEditorViewModel
 ) {
     var open by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val library = LocalBimLibrary.current
+    if (picking && library != null) {
+        BimLibraryPicker(
+            library, viewModel,
+            accepts = { source, item ->
+                item.kind == BimLibraryKind.OPENING &&
+                    source.openingStyle(BimOpeningStyleId(item.id))?.category == category
+            },
+            onAdded = { viewModel.chooseOpeningStyle(category, BimOpeningStyleId(it)) },
+            onDismiss = { picking = false }
+        )
+    }
     val name = current?.let { id ->
         document.openingStyle(id)?.name
             ?: BimOpeningCatalog.templates.firstOrNull { it.category == category }?.name
@@ -66,6 +82,11 @@ internal fun BimOpeningStyleSelector(
                 DropdownMenuItem(
                     text = { Text(style.name) },
                     onClick = { open = false; viewModel.chooseOpeningStyle(category, style.id) }
+                )
+            }
+            if (library != null) {
+                DropdownMenuItem(
+                    text = { Text("Desde la biblioteca…") }, onClick = { open = false; picking = true }
                 )
             }
             DropdownMenuItem(
@@ -104,6 +125,7 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
     var declared by remember(style) { mutableStateOf(text(style.declaredUValue)) }
     var acoustic by remember(style) { mutableStateOf(text(style.acousticRaDba)) }
     var fire by remember(style) { mutableStateOf(style.fireResistance ?: "") }
+    var scoped by remember(style) { mutableStateOf<BimOpeningStyle?>(null) }
     var louvred by remember(style) { mutableStateOf(style.louvred) }
     var shutterLeaves by remember(style) { mutableStateOf(style.shutter?.leaves ?: 0) }
     var shutterOpen by remember(style) { mutableStateOf(style.shutter?.open ?: true) }
@@ -244,25 +266,34 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
                 if (required.any { numbers[it] == null } || (values[4].isNotBlank() && numbers[4] == null)) {
                     viewModel.showMessage("Revisa las medidas del tipo.")
                 } else {
-                    viewModel.saveOpeningStyle(
-                        style.copy(
-                            name = name, operation = operation, leaves = leaves,
-                            widthMm = numbers[0]!!, heightMm = numbers[1]!!, sillMm = numbers[2]!!,
-                            frameWidthMm = numbers[3]!!, frameDepthMm = numbers[4], setbackMm = numbers[5]!!,
-                            leafThicknessMm = numbers[6]!!, sashWidthMm = numbers[7]!!,
-                            glassThicknessMm = numbers[8]!!,
-                            frameMaterial = frame, glazing = glazing,
-                            declaredUValue = optional(declared), acousticRaDba = optional(acoustic),
-                            fireResistance = fire.trim().ifEmpty { null },
-                            louvred = louvred,
-                            shutter = if (shutterLeaves == 0) null
-                                else BimShutter(shutterLeaves, shutterOpen, optional(shutterWidth))
-                        )
+                    val edited = style.copy(
+                        name = name, operation = operation, leaves = leaves,
+                        widthMm = numbers[0]!!, heightMm = numbers[1]!!, sillMm = numbers[2]!!,
+                        frameWidthMm = numbers[3]!!, frameDepthMm = numbers[4], setbackMm = numbers[5]!!,
+                        leafThicknessMm = numbers[6]!!, sashWidthMm = numbers[7]!!,
+                        glassThicknessMm = numbers[8]!!,
+                        frameMaterial = frame, glazing = glazing,
+                        declaredUValue = optional(declared), acousticRaDba = optional(acoustic),
+                        fireResistance = fire.trim().ifEmpty { null },
+                        louvred = louvred,
+                        shutter = if (shutterLeaves == 0) null
+                            else BimShutter(shutterLeaves, shutterOpen, optional(shutterWidth))
                     )
+                    if (edited != style && viewModel.openingsSharingStyle(style.id) > 0) scoped = edited
+                    else viewModel.saveOpeningStyle(edited)
                 }
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Guardar tipo") }
+        scoped?.let { edited ->
+            BimTypeScopeDialog(
+                viewModel.openingsSharingStyle(style.id), "huecos",
+                onAll = { scoped = null; viewModel.saveOpeningStyle(edited) },
+                onOne = { scoped = null; viewModel.saveOpeningStyleForSelection(edited) },
+                onDismiss = { scoped = null }
+            )
+        }
+        BimSaveToLibraryButton(viewModel.state.document, BimLibraryKind.OPENING, style.id.value)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
                 onClick = { viewModel.newOpeningStyle(style) }, modifier = Modifier.weight(1f)

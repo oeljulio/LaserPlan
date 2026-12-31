@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.createSlabTypeFromSelection
 import com.personal.laserplan.geometry.bim.BimCeiling
 import com.personal.laserplan.geometry.bim.BimTiling
 import com.personal.laserplan.geometry.bim.BimCeilingFinish
@@ -295,6 +296,11 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 BimSlabTypeSelector(document, element.typeId, viewModel, viewModel::assignRoofType, roof = true)
                 element.typeId?.let { id ->
                     TextButton(onClick = { viewModel.editSlabType(id) }) { Text("Editar capas del tipo") }
+                }
+                if (element.typeId == null) {
+                    TextButton(onClick = { viewModel.createSlabTypeFromSelection() }) {
+                        Text("Crear tipo: hormigón con este espesor")
+                    }
                 }
                 }
                 Numbers(element, listOf(

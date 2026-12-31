@@ -68,6 +68,15 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun theTypeLibraryOpensFromTheHomeScreen() {
+        composeRule.onNodeWithTag("go-home").performClick()
+        composeRule.onNodeWithTag("home-library").performScrollTo().performClick()
+        composeRule.onNodeWithText("Importar").assertExists()
+        composeRule.onNodeWithText("Cerrar").performClick()
+        composeRule.onNodeWithText("Importar").assertDoesNotExist()
+    }
+
+    @Test
     fun theHomeScreenCreatesAProjectAndComesBack() {
         composeRule.onNodeWithTag("go-home").performClick()
         composeRule.onNodeWithText("Nuevo objeto paramétrico").assertIsDisplayed()
