@@ -8,6 +8,9 @@ import com.personal.laserplan.geometry.jts.BimRoomGeometry
  * la planta superior cuando queda debajo de ella; si no, conserva su altura.
  */
 object BimStoreys {
+    /** Espesor máximo de acabado que se descuenta para hallar la cara resistente. */
+    private const val FINISH_REACH_MM = 600.0
+
     /**
      * Pilar con su base y remate absolutos. Las capas resistentes que cruza se
      * le descuentan al dibujarlo: ahí el forjado pasa continuo.
@@ -73,6 +76,23 @@ object BimStoreys {
         val depth = if (roof.form != BimRoofForm.FLAT) 0.0
             else structuralDepth(document, roof.typeId, roof.thicknessMm)
         return Cover(support, support + depth, support + roof.thicknessMm)
+    }
+
+    /**
+     * Cara superior resistente del forjado de [level] bajo [at]: allí acaba un pilar y
+     * arranca el siguiente, y el acabado los rodea. Nulo si no hay forjado con tipo.
+     */
+    private fun floorStructure(
+        document: BimDocument, level: BimLevel, at: BimPoint2, shellsOf: (BimLevelId) -> List<List<BimPoint2>>
+    ): Double? {
+        val slab = document.slabs().filter { it.levelId == level.id && it.typeId != null }.firstOrNull { slab ->
+            val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shellsOf(level.id), slab.location).orEmpty() }
+            ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), at) != null
+        } ?: return null
+        val bottom = level.elevationMm + slab.topOffsetMm - slab.thicknessMm
+        val top = bottom + structuralDepth(document, slab.typeId, slab.thicknessMm)
+        // Un forjado lejos de su cota (un altillo) no mueve el arranque.
+        return top.takeIf { it >= level.elevationMm - FINISH_REACH_MM && it <= level.elevationMm + 1.0 }
     }
 
     /** Si [level] tiene un pilar apoyado sobre [column]. */
@@ -241,11 +261,16 @@ object BimStoreys {
             // Nunca sobresale: acaba en la capa resistente de lo que lo cubre.
             val cover = coverOf(document, level, column) { id -> own.getOrPut(id) { shells(document, id) } }
                 ?.takeIf { automatic || (nominal >= it.bottom - 1.0 && nominal <= it.top + 50.0) }
+            val floorOf = { id: BimLevelId -> own.getOrPut(id) { shells(document, id) } }
+            // Con otro pilar encima, acaba donde ese arranca: en la estructura, no en el piso terminado.
+            val joint = next(document, level)?.takeIf { automatic && stacked(document, it, column) }
+                ?.let { floorStructure(document, it, column.location, floorOf) }
             ColumnSpan(
                 column, BimBuildingGeometry.footprint(column),
                 // Sobre cimentación el pilar baja hasta la cara superior de la zapata.
-                level.elevationMm - (level.foundation?.let { it.footingTopMm ?: it.slabMm } ?: 0.0),
-                cover?.structure ?: nominal
+                level.foundation?.let { level.elevationMm - (it.footingTopMm ?: it.slabMm) }
+                    ?: floorStructure(document, level, column.location, floorOf) ?: level.elevationMm,
+                joint ?: cover?.structure ?: nominal
             )
         }
     }

@@ -447,6 +447,11 @@ class BimReferenceHouseTest {
             solids.filter { it.part == BimFoundationPart.BEAM }.sumOf(::volumeM3)))
         println(line("solera m3", solids.filter { it.part == BimFoundationPart.SLAB }.sumOf(::volumeM3)))
         val columns = BimStoreys.columns(document)
+        // Como en obra: el pilar de abajo acaba en el forjado y el de arriba arranca ahí, sin hueco.
+        val lower = columns.single { it.column.name == "P9" }
+        val upper = columns.single { it.column.name == "P9 alta" }
+        assertEquals(2900.0, lower.top, 1.0)
+        assertEquals(lower.top, upper.base, 1.0)
         println(line("pilares m3 desde zapata (proyecto 3,94)",
             columns.sumOf { area(it.footprint) * (it.top - it.base) } / 1e9))
         columns.sortedBy { it.column.id.value }.forEach {

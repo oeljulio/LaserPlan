@@ -384,7 +384,11 @@ object BimSceneBuilder {
             val bands = HashMap<Pair<Double, Double>, MutableList<BimPlanRegion>>()
             val ceiling = BimStoreys.next(document, level)?.elevationMm ?: Double.MAX_VALUE
             // Pilares propios y los que atraviesan esta planta.
-            val columns = allColumns.filter { it.base < ceiling - 1.0 && it.top > level.elevationMm + 1.0 }
+            val columns = allColumns.filter {
+                it.base < ceiling - 1.0 && it.top > level.elevationMm + 1.0 &&
+                    // El de la planta de encima arranca bajo su cota, pero no es de esta.
+                    (document.level(it.column.levelId)?.elevationMm ?: 0.0) < ceiling - 1.0
+            }
             val wallTops = ArrayList<Triple<String, List<BimPoint2>, Double>>()
             // Capas de los muros con sus encuentros: las mismas en 3D, en planta y en el plano.
             val layers = geometry.layers

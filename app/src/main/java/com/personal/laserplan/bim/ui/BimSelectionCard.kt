@@ -43,7 +43,7 @@ internal fun BimSelectionCard(state: BimEditorUiState, viewModel: BimEditorViewM
         opening != null -> OpeningCard(state, opening, viewModel, onMore, close)
         wall != null -> WallCard(state, wall, viewModel, onMore, close)
         slab != null -> SlabCard(slab, viewModel, onMore, close)
-        element != null -> ElementCard(element, viewModel, onMore, close)
+        element != null -> ElementCard(state, element, viewModel, onMore, close)
         foundation != null -> BimCompactCard(
             foundation, BimFoundationIds.describe(state.document, foundation) ?: "Cimentación", emptyList(), {}, onMore, close,
             onHide = viewModel::hideSelection
@@ -190,11 +190,16 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
 
 @Composable
 private fun ElementCard(
-    element: BimBuildingElement, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit
+    state: BimEditorUiState, element: BimBuildingElement, viewModel: BimEditorViewModel, onMore: () -> Unit, onClose: () -> Unit
 ) {
     val measures = measures(element)
     val initial = measures.map { formatMillimeters(it.value) }
     val turnable = element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular
+    // La altura escrita no es la que se construye en un pilar automático o con zapata.
+    val built = remember(state.document, element.id) {
+        if (element !is BimColumn) null
+        else BimStoreys.columns(state.document).firstOrNull { it.column.id == element.id }?.let { it.top - it.base }
+    }
     BimCompactCard(
         onHide = viewModel::hideSelection,
         id = element.id.value, title = element.name + " (mm)",
@@ -210,6 +215,7 @@ private fun ElementCard(
         },
         onMore = onMore, onClose = onClose,
         onTurn = if (turnable) viewModel::turnSelectedElement else null,
-        onDelete = viewModel::deleteSelection
+        onDelete = viewModel::deleteSelection,
+        note = built?.let { "Altura en obra: " + formatMillimeters(it) + " mm" }
     )
 }
