@@ -600,11 +600,19 @@ object BimSceneBuilder {
                                 if (element.parapetMm > 0.0) {
                                     val covering = BimRoofBuildUp.coveringMm(document, element) ?: 0.0
                                     fun floor(p: BimPoint2) = high(p) - covering
-                                    val wall = ArrayList<BimPoint3>()
-                                    for (rings in BimRoomGeometry.minus(face.ring, inner + cuts + through)) {
-                                        solid(rings, ::floor, { floor(it) + element.parapetMm }, wall, edges)
+                                    val finish = element.parapetFinish
+                                    if (finish != null) {
+                                        meshes += BimParapetGeometry.meshes(
+                                            element, finish, ring, face.ring, cuts + through, ::floor,
+                                            element.parapetMm, edges
+                                        )
+                                    } else {
+                                        val wall = ArrayList<BimPoint3>()
+                                        for (rings in BimRoomGeometry.minus(face.ring, inner + cuts + through)) {
+                                            solid(rings, ::floor, { floor(it) + element.parapetMm }, wall, edges)
+                                        }
+                                        meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, wall)
                                     }
-                                    meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, wall)
                                 }
                                 // Las aristas salen del faldón entero, sin rayas sobre las vigas.
                                 for (area in areas) {
@@ -665,12 +673,22 @@ object BimSceneBuilder {
                             val parapet = ArrayList<BimPoint3>()
                             val roofTop = base + vertical
                             for (face in faces) {
+                                val finish = element.parapetFinish
+                                if (finish != null) {
+                                    meshes += BimParapetGeometry.meshes(
+                                        element, finish, face.ring, face.ring, upper, { roofTop },
+                                        element.parapetMm, edges
+                                    )
+                                    continue
+                                }
                                 val inner = BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
                                 for (rings in BimRoomGeometry.minus(face.ring, inner + upper)) {
                                     solid(rings, { roofTop }, { roofTop + element.parapetMm }, parapet, edges)
                                 }
                             }
-                            meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, parapet)
+                            if (parapet.isNotEmpty()) {
+                                meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, parapet)
+                            }
                         }
                         BimMeshKind.ROOF
                     }
@@ -680,7 +698,8 @@ object BimSceneBuilder {
                         BimDrainageGeometry.solids(
                             element, level.elevationMm,
                             BimDrainageGeometry.surface(document, level.id, element.location), triangles, edges,
-                            document.elements().filterIsInstance<BimDrainage>().filter { it.part == BimDrainPart.GUTTER }
+                            document.elements().filterIsInstance<BimDrainage>().filter { it.part == BimDrainPart.GUTTER },
+                            BimDrainageGeometry.floorTop(document, level.id, element.location)
                         )
                         BimMeshKind.DRAINAGE
                     }

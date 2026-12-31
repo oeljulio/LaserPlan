@@ -41,6 +41,14 @@ object BimDrainageGeometry {
         return null
     }
 
+    /** Cara superior del forjado de [levelId] que hay en [point], para un sumidero de patio. */
+    fun floorTop(document: BimDocument, levelId: BimLevelId, point: BimPoint2): Double? {
+        val level = document.level(levelId) ?: return null
+        return document.slabs().filter { it.levelId == levelId && it.outline.isNotEmpty() }
+            .filter { BimRoomGeometry.shellAt(listOf(it.outline), point) != null }
+            .maxOfOrNull { level.elevationMm + it.topOffsetMm }
+    }
+
     /** Contorno antihorario del canalón en planta. */
     fun gutterRing(gutter: BimDrainage): List<BimPoint2> {
         val length = gutter.location.distanceTo(gutter.end).coerceAtLeast(1e-9)
@@ -95,11 +103,13 @@ object BimDrainageGeometry {
     internal fun solids(
         element: BimDrainage, elevationMm: Double, surface: Surface?,
         triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>,
-        gutters: List<BimDrainage> = emptyList()
+        gutters: List<BimDrainage> = emptyList(),
+        /** Forjado bajo un sumidero que no está en una cubierta. */
+        floorMm: Double? = null
     ) {
         when (element.part) {
             BimDrainPart.DRAIN -> {
-                val top = surface?.let { seatAt(it, gutters, element.location) } ?: elevationMm
+                val top = surface?.let { seatAt(it, gutters, element.location) } ?: floorMm ?: elevationMm
                 val c = element.location
                 tube(BimPoint3(c.xMm, c.yMm, top), BimPoint3(c.xMm, c.yMm, top + GRATE_MM),
                     element.widthMm / 2.0, triangles, edges)

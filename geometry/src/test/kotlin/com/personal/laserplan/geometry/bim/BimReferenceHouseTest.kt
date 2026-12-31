@@ -436,8 +436,40 @@ class BimReferenceHouseTest {
             joist, "Forjado unidireccional 25+5", BimSlabUse.INTERMEDIATE,
             listOf(BimWallLayer(material("forjado-uni-hormigon"), 300.0, BimLayerFunction.STRUCTURE))
         )))
+        // Memoria 3.5.2, planta alta: lana mineral 25, mortero autonivelante y baldosa con su adhesivo.
+        val paved = BimSlabTypeId("forjado-25-5-pavimento")
+        run(BimCommand.PutSlabType(BimSlabType(
+            paved, "Forjado 25+5 con pavimento", BimSlabUse.INTERMEDIATE,
+            listOf(
+                BimWallLayer(material("gres"), 15.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("mortero"), 40.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("lana-mineral"), 25.0, BimLayerFunction.INSULATION),
+                BimWallLayer(material("forjado-uni-hormigon"), 300.0, BimLayerFunction.STRUCTURE)
+            )
+        )))
+        // Memoria 3.4.2 y PIS-01: solera del patio en L a -0,20, sobre 20 de grava.
+        val yard = BimSlabTypeId("solera-patio")
+        run(BimCommand.PutSlabType(BimSlabType(
+            yard, "Solera de patio con gres", BimSlabUse.GROUND,
+            listOf(
+                BimWallLayer(material("gres"), 10.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("mortero"), 30.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("hormigon-masa"), 150.0, BimLayerFunction.STRUCTURE),
+                BimWallLayer(material("grava"), 200.0, BimLayerFunction.FINISH)
+            )
+        )))
         run(BimCommand.PutSlab(BimSlab(
-            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 300.0, -80.0, joist,
+            BimSlabId("patio"), "Solera de patio", pb, p(1350, 5000), 390.0, -200.0, yard,
+            outline = listOf(
+                p(200, 200), p(2500, 200), p(2500, 10000), p(7800, 10000), p(7800, 12800), p(200, 12800)
+            )
+        )))
+        run(BimCommand.PutElement(BimDrainage(
+            BimBuildingId("sumidero-patio"), "Sumidero del patio", pb, p(4000, 11400), BimDrainPart.DRAIN,
+            80.0, 200.0
+        )))
+        run(BimCommand.PutSlab(BimSlab(
+            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 380.0, 0.0, paved,
             outline = rect(2000, 0, 7980, 10000)
         )))
         run(BimCommand.PutSlab(BimSlab(
@@ -469,7 +501,7 @@ class BimReferenceHouseTest {
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("cubierta-inclinada"), "Cubierta de teja", pa, p(5000, 3000), BimRoofForm.SHED,
             20.8, 90.0, 0.0, 5450.0 - 2980.0, 479.0, tiled, outline = rect(2000, 0, 7980, 6150),
-            parapetMm = 650.0
+            parapetMm = 650.0, parapetFinish = BimParapetFinish()
         )))
         // PC-12: grava 10 cm, aislamiento 4, dos láminas y formación de pendiente. El forjado 2 va aparte
         // y los geotextiles, sin grueso apreciable, no se modelan.
@@ -486,7 +518,7 @@ class BimReferenceHouseTest {
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("azotea"), "Azotea de grava", top, p(5000, 8000), BimRoofForm.FLAT, 0.0, 0.0,
             0.0, 0.0, 250.0, gravelled, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
-            maintenanceOnly = true
+            maintenanceOnly = true, parapetFinish = BimParapetFinish()
         )))
 
         // Vigas planas del forjado 1 (desde planta baja) y del forjado 2 (desde planta alta).
@@ -641,8 +673,8 @@ class BimReferenceHouseTest {
         val corner = scene.meshes.single { it.elementId == "cerca-p5" }.triangles.map { Math.round(it.zMm) }
         assertTrue("pilarete troceado: ${corner.distinct().sorted()}", corner.none { it in 1100L..1400L })
         // PC-04: el peto del alero corona en +6,40.
-        val eave = scene.meshes.single { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
-            .triangles.filter { it.yMm < 1.0 }.maxOf { it.zMm }
+        val eave = scene.meshes.filter { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
+            .flatMap { it.triangles }.filter { it.yMm < 1.0 }.maxOf { it.zMm }
         assertEquals(6400.0, eave, 10.0)
         // Las correas escalonadas del solar no trocean los pilares de la casa.
         val cuts = scene.meshes.single { it.elementId == "pb3" }.triangles.map { Math.round(it.zMm) }

@@ -2,6 +2,7 @@ package com.personal.laserplan.bim.ui
 
 import com.personal.laserplan.bim.presentation.divertDownpipe
 import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimParapetFinish
 import com.personal.laserplan.geometry.bim.BimGate
 import com.personal.laserplan.geometry.bim.BimGateInfill
 import com.personal.laserplan.geometry.bim.BimMetalwork
@@ -308,6 +309,33 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         railingMm = it.getOrNull(6)?.let { over -> if (over > 0.0) it[4].coerceAtLeast(0.0) + over else 0.0 }
                             ?: element.railingMm
                     )
+                }
+                val finish = element.parapetFinish
+                if (element.parapetMm > 0.0) {
+                    FilterChip(
+                        selected = finish != null,
+                        onClick = {
+                            viewModel.updateElement(
+                                element.copy(parapetFinish = if (finish == null) BimParapetFinish() else null)
+                            )
+                        },
+                        label = { Text("Albardilla, correa y enfoscado") }
+                    )
+                }
+                if (element.parapetMm > 0.0 && finish != null) {
+                    Numbers(element, listOf(
+                        Field("Albardilla ancho mm", finish.copingWidthMm),
+                        Field("Albardilla grueso mm", finish.copingMm),
+                        Field("Enfoscado mm", finish.renderMm),
+                        Field("Pilaretes cada mm (0: sin)", finish.postSpacingMm),
+                        Field("Correa mm", finish.bandMm)
+                    ), viewModel) {
+                        element.copy(parapetFinish = finish.copy(
+                            copingWidthMm = it[0].coerceIn(150.0, 600.0), copingMm = it[1].coerceIn(0.0, 100.0),
+                            renderMm = it[2].coerceIn(0.0, 40.0), postSpacingMm = it[3].coerceAtLeast(0.0),
+                            bandMm = it[4].coerceIn(0.0, 400.0)
+                        ))
+                    }
                 }
                 if (element.form == BimRoofForm.FLAT) {
                     Text(

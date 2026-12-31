@@ -30,6 +30,7 @@ import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningId
 import com.personal.laserplan.geometry.bim.BimOpeningOperation
 import com.personal.laserplan.geometry.bim.BimOpeningStyle
+import com.personal.laserplan.geometry.bim.BimParapetFinish
 import com.personal.laserplan.geometry.bim.BimShutter
 import com.personal.laserplan.geometry.bim.BimFrameMaterial
 import com.personal.laserplan.geometry.bim.BimGlazing
@@ -181,7 +182,7 @@ object BimNativeCodec {
     /** Forjado sanitario de la cimentación. */
     const val SANITARY_SCHEMA_VERSION = 34
 
-    /** Contraventanas y hojas de lamas en los tipos de hueco. */
+    /** Contraventanas, hojas de lamas y remates de peto. */
     const val LOUVRE_SCHEMA_VERSION = 35
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
@@ -208,7 +209,8 @@ object BimNativeCodec {
         }
         val metal = document.elements().any { it is BimRailing || it is BimGate }
         val suspended = document.levels().any { it.foundation?.sanitary != null }
-        val louvred = document.openingStyles().any { it.louvred || it.shutter != null }
+        val louvred = document.openingStyles().any { it.louvred || it.shutter != null } ||
+            document.elements().any { it is BimRoof && it.parapetFinish != null }
         val detailed = louvred || suspended || metal || stripped || drained || shifted || landed || document.levels().any { level ->
             level.foundation?.let {
                 it.footingTopMm != null || !it.automaticBeams || it.pads.isNotEmpty() || it.ties.isNotEmpty()
@@ -1186,6 +1188,12 @@ object BimNativeCodec {
                 if (element.upstandMm != BimRoof.DEFAULT_UPSTAND_MM) map["upstandMm"] = element.upstandMm
                 if (element.railingMm > 0.0) map["railingMm"] = element.railingMm
                 if (element.maintenanceOnly) map["maintenanceOnly"] = true
+                element.parapetFinish?.let {
+                    map["parapetFinish"] = linkedMapOf<String, Any?>(
+                        "copingWidthMm" to it.copingWidthMm, "copingMm" to it.copingMm, "renderMm" to it.renderMm,
+                        "postSpacingMm" to it.postSpacingMm, "postMm" to it.postMm, "bandMm" to it.bandMm
+                    )
+                }
             }
             is BimStair -> map.putAll(linkedMapOf<String, Any?>(
                 "shape" to element.shape.name, "directionDeg" to element.directionDeg,
@@ -1389,7 +1397,9 @@ object BimNativeCodec {
         val rules = if (kind == "stair" && "autoSteps" in item) setOf("autoSteps", "restrictedUse") else emptySet()
         val outline = when {
             kind == "hole" && "outline" in item -> setOf("outline")
-            kind == "roof" -> setOf("outline", "holes", "parapetMm", "upstandMm", "railingMm", "maintenanceOnly")
+            kind == "roof" -> setOf(
+                "outline", "holes", "parapetMm", "upstandMm", "railingMm", "maintenanceOnly", "parapetFinish"
+            )
                 .filter { it in item }.toSet()
             kind == "column" && "footing" in item -> setOf("footing")
             kind == "stair" -> setOf("holeOutline", "waistMm", "startLandingMm").filter { it in item }.toSet()
@@ -1419,7 +1429,18 @@ object BimNativeCodec {
                 if ("parapetMm" in outline) value("parapetMm") else 0.0,
                 if ("upstandMm" in outline) value("upstandMm") else BimRoof.DEFAULT_UPSTAND_MM,
                 if ("railingMm" in outline) value("railingMm") else 0.0,
-                "maintenanceOnly" in outline && flag("maintenanceOnly")
+                "maintenanceOnly" in outline && flag("maintenanceOnly"),
+                if ("parapetFinish" !in outline) null else {
+                    val where = path + ".parapetFinish"
+                    val finish = objectValue(item["parapetFinish"], where)
+                    exactKeys(finish, setOf("copingWidthMm", "copingMm", "renderMm", "postSpacingMm", "postMm",
+                        "bandMm"), where)
+                    BimParapetFinish(
+                        number(finish, "copingWidthMm", where), number(finish, "copingMm", where),
+                        number(finish, "renderMm", where), number(finish, "postSpacingMm", where),
+                        number(finish, "postMm", where), number(finish, "bandMm", where)
+                    )
+                }
             )
             "stair" -> BimStair(
                 id, name, level, at,

@@ -76,7 +76,9 @@ data class BimRoof(
     /** Altura de protección con barandilla desde el pavimento; 0 sin barandilla. */
     val railingMm: Double = 0.0,
     /** Solo se sube a mantenerla: el CTE DB SUA no le exige barrera. */
-    val maintenanceOnly: Boolean = false
+    val maintenanceOnly: Boolean = false,
+    /** Albardilla, correa, pilaretes y enfoscado del peto; nulo es un peto macizo sin ellos. */
+    val parapetFinish: BimParapetFinish? = null
 ) : BimBuildingElement {
     companion object {
         const val DEFAULT_UPSTAND_MM = 200.0
