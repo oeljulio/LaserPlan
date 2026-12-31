@@ -247,7 +247,8 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
         Text(element.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp))
         when (element) {
             is BimColumn -> {
-                BimSection("Tipo") { BimSectionTypeRow(document, element, viewModel) }
+                // El tipo queda a la vista: sus medidas ya no están en los campos de abajo.
+                BimSectionTypeRow(document, element, viewModel)
                 BimSection(if (element.typeId == null) "Forma, material y remate" else "Remate") {
                 // Con tipo, la forma, las medidas y el material se cambian en el tipo.
                 if (element.typeId == null) {
