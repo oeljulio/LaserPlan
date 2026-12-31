@@ -604,7 +604,8 @@ object BimSceneBuilder {
                                     if (finish != null) {
                                         meshes += BimParapetGeometry.meshes(
                                             element, finish, ring, face.ring, cuts + through, ::floor,
-                                            element.parapetMm, edges
+                                            element.parapetMm, edges,
+                                            covered + element.holes.map { it.ring } + through
                                         )
                                     } else {
                                         val wall = ArrayList<BimPoint3>()

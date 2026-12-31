@@ -688,6 +688,12 @@ class BimReferenceHouseTest {
         val eave = scene.meshes.filter { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
             .flatMap { it.triangles }.filter { it.yMm < 1.0 }.maxOf { it.zMm }
         assertEquals(6400.0, eave, 10.0)
+        // La albardilla del alero vuela entera sobre el canalón, que no llega hasta ella.
+        val coping = scene.meshes.filter {
+            it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET &&
+                it.materialId == BimMaterialId("gres")
+        }.flatMap { it.triangles }.filter { it.yMm < 300.0 }.maxOf { it.yMm }
+        assertEquals(195.0, coping, 1.0)
         // Las correas escalonadas del solar no trocean los pilares de la casa.
         val cuts = scene.meshes.single { it.elementId == "pb3" }.triangles.map { Math.round(it.zMm) }
         assertTrue("pilar troceado: ${cuts.distinct().sorted()}", cuts.none { it in 850L..1650L })

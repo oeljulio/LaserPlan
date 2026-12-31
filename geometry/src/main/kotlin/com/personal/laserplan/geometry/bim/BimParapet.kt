@@ -52,12 +52,13 @@ internal object BimParapetGeometry {
 
     /**
      * Mallas del peto sobre el contorno [ring], limitado a [area] y sin [cuts].
-     * [bottom] es su apoyo y [heightMm] la altura total sobre él.
+     * [bottom] es su apoyo y [heightMm] la altura total sobre él. La albardilla solo se corta
+     * con [copingCuts]: lo que no sube hasta ella, como un canalón, no la recorta.
      */
     fun meshes(
         roof: BimRoof, finish: BimParapetFinish, ring: List<BimPoint2>, area: List<BimPoint2>,
         cuts: List<List<BimPoint2>>, bottom: (BimPoint2) -> Double, heightMm: Double,
-        edges: MutableList<BimPoint3>
+        edges: MutableList<BimPoint3>, copingCuts: List<List<BimPoint2>> = cuts
     ): List<BimMesh> {
         val thickness = BimSceneBuilder.PARAPET_THICKNESS_MM
         val render = finish.renderMm.coerceIn(0.0, thickness / 3.0)
@@ -105,7 +106,7 @@ internal object BimParapetGeometry {
             val inner = BimRoomGeometry.inset(ring, thickness + over)
             val wide = if (over > 0.0) BimRoomGeometry.inset(area, -over) else listOf(area)
             val rings = outer.flatMap { o -> wide.flatMap { BimRoomGeometry.common(o, it) } }
-                .flatMap { BimRoomGeometry.minus(it, inner + cuts) }
+                .flatMap { BimRoomGeometry.minus(it, inner + copingCuts) }
             add(COPING, rings, top, { bottom(it) + heightMm }, edges)
         }
         return result
