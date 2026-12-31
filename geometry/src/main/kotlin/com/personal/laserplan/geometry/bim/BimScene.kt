@@ -712,7 +712,7 @@ object BimSceneBuilder {
                             element, level.elevationMm,
                             BimDrainageGeometry.surface(document, level.id, element.location), triangles, edges,
                             document.elements().filterIsInstance<BimDrainage>().filter { it.part == BimDrainPart.GUTTER },
-                            BimDrainageGeometry.floorTop(document, level.id, element.location)
+                            BimDrainageGeometry.floorTop(document, level.id, BimDrainageGeometry.middle(element))
                         )
                         BimMeshKind.DRAINAGE
                     }
@@ -1162,9 +1162,10 @@ object BimSceneBuilder {
     private fun channelRecesses(document: BimDocument, slab: BimSlab, ring: List<BimPoint2>): List<Band> =
         document.elements().filterIsInstance<BimDrainage>().filter {
             it.part == BimDrainPart.CHANNEL && it.levelId == slab.levelId &&
-                BimRoomGeometry.shellAt(listOf(ring), it.location) != null
+                BimRoomGeometry.shellAt(listOf(ring), BimDrainageGeometry.middle(it)) != null
         }.mapNotNull { channel ->
-            val top = BimDrainageGeometry.floorTop(document, slab.levelId, channel.location) ?: return@mapNotNull null
+            val at = BimDrainageGeometry.middle(channel)
+            val top = BimDrainageGeometry.floorTop(document, slab.levelId, at) ?: return@mapNotNull null
             Band(BimDrainageGeometry.gutterRing(channel), top - channel.depthMm, top + 1.0)
         }
 

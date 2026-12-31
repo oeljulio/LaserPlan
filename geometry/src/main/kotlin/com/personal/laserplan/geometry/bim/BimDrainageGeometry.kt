@@ -80,6 +80,11 @@ object BimDrainageGeometry {
         BimPoint2(c.xMm + radius * cos(a), c.yMm + radius * sin(a))
     }
 
+    /** Centro de una pieza; los extremos de una canaleta suelen caer en el borde de la solera. */
+    fun middle(piece: BimDrainage) = BimPoint2(
+        (piece.location.xMm + piece.end.xMm) / 2.0, (piece.location.yMm + piece.end.yMm) / 2.0
+    )
+
     /** Cara superior del forjado de [levelId] que hay en [point], para un sumidero de patio. */
     fun floorTop(document: BimDocument, levelId: BimLevelId, point: BimPoint2): Double? {
         val level = document.level(levelId) ?: return null
