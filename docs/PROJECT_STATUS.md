@@ -26,6 +26,17 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Mejora táctil, tanda A (en `bim/tactil-a`, sin unir)
+
+31-12-2026. CI #666 (`87f1a4e`) correcta, APK Debug (artefacto `18364013084`) con la firma habitual.
+Pendiente de prueba en el móvil. No cambia el formato de archivo.
+
+- Un toque junto a un muro (hasta 12 dp de su cara) lo selecciona, también dentro de una estancia.
+- Solo se arrastra lo seleccionado (y la escalera recién puesta por el asistente); lo demás desplaza el plano.
+- La selección se conserva al pasar de 2D a 3D y al revés.
+- Con varias cosas bajo el dedo aparece «Hay N aquí» para elegir.
+- Pendientes: tandas B, C y D.
+
 Entregas 3 y 4 unidas a `main` el 31-12-2026 (`90cb125`), CI `53048536675` correcta y firma habitual.
 
 ## Tipos de falso techo y alicatado (en `main`)
