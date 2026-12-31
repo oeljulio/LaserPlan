@@ -522,7 +522,7 @@ class BimReferenceHouseTest {
         )))
         // PIS-01: rebosadero Ø50 en el peto trasero, a 12,5 cm sobre la grava.
         val overflow = BimDrainageGeometry.overflowAt(rect(2000, 6150, 7980, 10000), p(5000, 9900))!!
-        document = run(document, BimCommand.PutElement(BimDrainage(
+        run(BimCommand.PutElement(BimDrainage(
             BimBuildingId("rebosadero"), "Rebosadero", top, overflow.first, BimDrainPart.OVERFLOW,
             BimDrainage.OVERFLOW_MM, depthMm = BimDrainage.OVERFLOW_HEIGHT_MM, end = overflow.second,
             slopePercent = 1.0
