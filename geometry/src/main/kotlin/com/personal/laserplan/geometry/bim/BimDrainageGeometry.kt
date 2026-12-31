@@ -14,7 +14,11 @@ object BimDrainageGeometry {
     private const val STUB_MM = 150.0
 
     /** Cara superior absoluta de la cubierta que hay en un punto. */
-    class Surface(val roof: BimRoof, val topAt: (BimPoint2) -> Double, val verticalMm: Double, val ring: List<BimPoint2>)
+    class Surface(
+        val roof: BimRoof, val topAt: (BimPoint2) -> Double, val verticalMm: Double, val ring: List<BimPoint2>,
+        /** Cubrición sobre el forjado; nulo si no se conoce. */
+        val coveringMm: Double? = null
+    )
 
     /** La cubierta bajo [point]: primero las de la planta [levelId]; nulo si no hay ninguna. */
     fun surface(
@@ -30,7 +34,9 @@ object BimDrainageGeometry {
             val face = faces.firstOrNull { BimRoomGeometry.shellAt(listOf(it.ring), point) != null } ?: continue
             val vertical = roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
             val base = level.elevationMm + roof.baseOffsetMm + vertical
-            return Surface(roof, { base + face.heightAt(it) }, vertical, ring)
+            return Surface(
+                roof, { base + face.heightAt(it) }, vertical, ring, BimRoofBuildUp.coveringMm(document, roof)
+            )
         }
         return null
     }
@@ -50,7 +56,8 @@ object BimDrainageGeometry {
 
     /**
      * Fondo absoluto del canalón en cada punto: horizontal de lado a lado, bajo el borde
-     * más bajo, y con la pendiente hacia el desagüe. Nunca atraviesa la cubierta.
+     * más bajo, y con la pendiente hacia el desagüe. Nunca atraviesa la cubierta, y con
+     * capas declaradas nunca entra en el forjado: donde este sube, el fondo lo sigue.
      */
     fun gutterBottom(gutter: BimDrainage, surface: Surface): (BimPoint2) -> Double {
         val a = gutter.location
@@ -64,8 +71,17 @@ object BimDrainageGeometry {
                 surface.topAt(BimPoint2(a.xMm + ux * station - uy * side, a.yMm + uy * station + ux * side))
             }
             val depth = gutter.depthMm - gutter.slopePercent / 100.0 * (length - station)
-            low - depth.coerceIn(2 * LINING_MM, maxOf(2 * LINING_MM, surface.verticalMm - 2 * LINING_MM))
+            val bottom = low - depth.coerceIn(2 * LINING_MM, maxOf(2 * LINING_MM, surface.verticalMm - 2 * LINING_MM))
+            surface.coveringMm?.let { maxOf(bottom, surface.topAt(p) - it) } ?: bottom
         }
+    }
+
+    /** Cota donde apoya una cazoleta: sobre la chapa del canalón si cae dentro, o sobre la cubierta. */
+    fun seatAt(surface: Surface, gutters: List<BimDrainage>, at: BimPoint2): Double {
+        val gutter = gutters.firstOrNull {
+            it.part == BimDrainPart.GUTTER && BimRoomGeometry.shellAt(listOf(gutterRing(it)), at) != null
+        } ?: return surface.topAt(at)
+        return gutterBottom(gutter, surface)(at) + LINING_MM
     }
 
     /** Malla de la pieza; [elevationMm] es la cota de su planta. */
@@ -76,13 +92,7 @@ object BimDrainageGeometry {
     ) {
         when (element.part) {
             BimDrainPart.DRAIN -> {
-                // Dentro de un canalón la cazoleta apoya en su fondo, no sobre la cubierta.
-                val gutter = gutters.firstOrNull {
-                    BimRoomGeometry.shellAt(listOf(gutterRing(it)), element.location) != null
-                }
-                val top = if (surface == null) elevationMm
-                    else gutter?.let { gutterBottom(it, surface)(element.location) + LINING_MM }
-                        ?: surface.topAt(element.location)
+                val top = surface?.let { seatAt(it, gutters, element.location) } ?: elevationMm
                 val c = element.location
                 tube(BimPoint3(c.xMm, c.yMm, top), BimPoint3(c.xMm, c.yMm, top + GRATE_MM),
                     element.widthMm / 2.0, triangles, edges)

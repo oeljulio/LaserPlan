@@ -79,7 +79,11 @@ object BimRoofPlan {
                         BimPoint2(middle.xMm, middle.yMm + 5.0 * unit), percent(roof.slopePercent)
                     )
                 }
-                val high = faces.flatMap { face -> face.ring.map { top + face.heightAt(it) } }
+                // Con peto, las cotas son las de su coronación.
+                val rise = if (roof.parapetMm > 0.0) {
+                    roof.parapetMm - (BimRoofBuildUp.coveringMm(document, roof) ?: 0.0)
+                } else 0.0
+                val high = faces.flatMap { face -> face.ring.map { top + face.heightAt(it) + rise } }
                 labels += Label(
                     BimPoint2(centre.xMm, centre.yMm - 6.0 * unit),
                     roof.name + " · " + height(high.minOf { it }) + " a " + height(high.maxOf { it })

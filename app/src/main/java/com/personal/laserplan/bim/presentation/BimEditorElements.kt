@@ -153,7 +153,8 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
                 .filter { it.location.distanceTo(point) <= maxOf(toleranceMm, 400.0) }
                 .minByOrNull { it.location.distanceTo(point) }
             val at = drain?.location ?: point
-            val top = roofAt(at)?.topAt?.invoke(at) ?: (level.elevationMm + (level.heightMm ?: 2600.0))
+            val top = roofAt(at)?.let { BimDrainageGeometry.seatAt(it, pieces, at) }
+                ?: (level.elevationMm + (level.heightMm ?: 2600.0))
             // Baja hasta la planta más baja que tenga muros.
             val ground = state.document.levels().filter { floor -> state.document.walls().any { it.levelId == floor.id } }
                 .minOfOrNull { it.elevationMm } ?: level.elevationMm

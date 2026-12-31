@@ -563,19 +563,40 @@ object BimSceneBuilder {
                                 }.map { it.footprint }
                                 fun low(p: BimPoint2) = base + face.heightAt(p)
                                 fun high(p: BimPoint2) = low(p) + vertical
+                                // El peto del faldón apoya en el forjado y la cubrición muere contra él.
+                                val inner = if (element.parapetMm > 0.0) {
+                                    BimRoomGeometry.inset(ring, PARAPET_THICKNESS_MM)
+                                } else emptyList()
+                                val areas = if (element.parapetMm > 0.0) {
+                                    inner.flatMap { BimRoomGeometry.common(face.ring, it) }
+                                } else listOf(face.ring)
+                                if (element.parapetMm > 0.0) {
+                                    val covering = BimRoofBuildUp.coveringMm(document, element) ?: 0.0
+                                    fun floor(p: BimPoint2) = high(p) - covering
+                                    val wall = ArrayList<BimPoint3>()
+                                    for (rings in BimRoomGeometry.minus(face.ring, inner + cuts + through)) {
+                                        solid(rings, ::low, ::floor, triangles, edges)
+                                        solid(rings, ::floor, { floor(it) + element.parapetMm }, wall, edges)
+                                    }
+                                    meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, wall)
+                                }
                                 // Las aristas salen del faldón entero, sin rayas sobre las vigas.
-                                for (rings in BimRoomGeometry.minus(face.ring, cuts + through)) {
-                                    solid(rings, ::low, ::high, ArrayList(), edges)
+                                for (area in areas) {
+                                    for (rings in BimRoomGeometry.minus(area, cuts + through)) {
+                                        solid(rings, ::low, ::high, ArrayList(), edges)
+                                    }
                                 }
                                 val inside = nodes.pieces.filter { piece ->
                                     piece.rings.first().any { piece.top(it) > low(it) && piece.bottom(it) < high(it) }
                                 }
                                 val over = inside.map { it.rings.first() }
-                                for (rings in BimRoomGeometry.minus(face.ring, cuts + through + over)) {
-                                    solid(rings, ::low, ::high, triangles, ArrayList())
+                                for (area in areas) {
+                                    for (rings in BimRoomGeometry.minus(area, cuts + through + over)) {
+                                        solid(rings, ::low, ::high, triangles, ArrayList())
+                                    }
                                 }
                                 for (piece in inside) {
-                                    for (part in BimRoomGeometry.common(face.ring, piece.rings.first())) {
+                                    for (part in areas.flatMap { BimRoomGeometry.common(it, piece.rings.first()) }) {
                                         for (rings in BimRoomGeometry.minus(part, cuts + through)) {
                                             if (rings.first().all { piece.top(it) >= high(it) - 1.0 }) continue
                                             solid(
@@ -632,7 +653,8 @@ object BimSceneBuilder {
         for (span in allColumns) {
             val triangles = ArrayList<BimPoint3>()
             val from = edges.size
-            val cutting = ringBeams + resistant + beams
+            // Solo lo que ocupa su sitio: lo demás lo trocearía con rayas sin cortarlo.
+            val cutting = (ringBeams + resistant + beams).filter { overlapsBox(it.footprint, span.footprint) }
             val cap = nodes.cap(span)
             val end = cap?.from ?: span.top
             val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < end - 0.01 } +
@@ -665,6 +687,13 @@ object BimSceneBuilder {
             BimSiteScene.parcel(document.site, surface.triangles), BimSiteScene.lines(document.site, surface)
         )
     }
+
+    /** Si las cajas en planta de dos contornos se pisan; tocarse no cuenta. */
+    private fun overlapsBox(first: List<BimPoint2>, second: List<BimPoint2>): Boolean =
+        first.minOf { it.xMm } < second.maxOf { it.xMm } - 0.01 &&
+            second.minOf { it.xMm } < first.maxOf { it.xMm } - 0.01 &&
+            first.minOf { it.yMm } < second.maxOf { it.yMm } - 0.01 &&
+            second.minOf { it.yMm } < first.maxOf { it.yMm } - 0.01
 
     /** Lo que aporta un muro a la escena. */
     private class WallPart {

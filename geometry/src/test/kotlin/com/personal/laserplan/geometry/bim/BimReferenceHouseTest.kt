@@ -182,12 +182,14 @@ class BimReferenceHouseTest {
         fun put(piece: BimDrainage) = run(BimCommand.PutElement(piece))
         put(BimDrainage(
             BimBuildingId("canalon"), "Canalón 1", pa, p(7830, 345), BimDrainPart.GUTTER, 80.0,
-            390.0, 100.0, p(2150, 345), 1.0
+            390.0, 190.0, p(2150, 345), 1.0
         ))
         fun drain(n: Int, level: BimLevelId, at: BimPoint2, turn: BimPoint2, ceiling: Double) {
             put(BimDrainage(BimBuildingId("sumidero$n"), "Sumidero $n", level, at, BimDrainPart.DRAIN, 80.0, 200.0))
             val elevation = document.level(level)!!.elevationMm
-            val start = BimDrainageGeometry.surface(document, level, at)!!.topAt(at) - 150.0 - elevation
+            val gutters = document.elements().filterIsInstance<BimDrainage>()
+            val surface = BimDrainageGeometry.surface(document, level, at)!!
+            val start = BimDrainageGeometry.seatAt(surface, gutters, at) - 150.0 - elevation
             put(BimDrainage(
                 BimBuildingId("bajante$n"), "Bajante $n", level, at, BimDrainPart.DOWNPIPE, 63.0,
                 route = listOf(BimPoint3(at.xMm, at.yMm, start), BimPoint3(at.xMm, at.yMm, -elevation))
@@ -412,9 +414,23 @@ class BimReferenceHouseTest {
         )))
 
         // Cubiertas: faldón hacia la calle (forjado 3) y azotea de grava sobre el forjado 2.
+        // PC-04: forjado de 30 de +5,45 a +5,75 y, encima, teja, rastreles, placa y panel (18,5 cm).
+        // El peto del alero corona en +6,40.
+        val tiled = BimSlabTypeId("cubierta-teja")
+        run(BimCommand.PutSlabType(BimSlabType(
+            tiled, "Cubierta de teja sobre forjado 25+5", BimSlabUse.ROOF,
+            listOf(
+                BimWallLayer(material("teja-ceramica"), 75.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("camara-aire"), 20.0, BimLayerFunction.CAVITY),
+                BimWallLayer(material("lamina-bituminosa"), 24.0, BimLayerFunction.WATERPROOFING),
+                BimWallLayer(material("xps"), 66.0, BimLayerFunction.INSULATION),
+                BimWallLayer(material("hormigon-armado"), 294.0, BimLayerFunction.STRUCTURE)
+            )
+        )))
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("cubierta-inclinada"), "Cubierta de teja", pa, p(5000, 3000), BimRoofForm.SHED,
-            20.8, 90.0, 0.0, 5450.0 - 2980.0, 294.0, outline = rect(2000, 0, 7980, 6150)
+            20.8, 90.0, 0.0, 5450.0 - 2980.0, 479.0, tiled, outline = rect(2000, 0, 7980, 6150),
+            parapetMm = 650.0
         )))
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("azotea"), "Azotea de grava", top, p(5000, 8000), BimRoofForm.FLAT, 0.0, 0.0,
@@ -537,6 +553,26 @@ class BimReferenceHouseTest {
         // El pilarete arranca de la zapata corrida y no tiene zapata propia.
         assertEquals(-630.0, columns.single { it.column.id.value == "cerca-p1" }.base, 1.0)
         assertEquals(2, scene.meshes.count { it.elementId.startsWith("bajante") })
+        // El canalón apoya en el forjado: ni entra en él ni, por tanto, en sus vigas.
+        val roof = BimDrainageGeometry.surface(document, BimLevelId("planta-alta"), p(5000, 345))!!
+        val gutter = document.element(BimBuildingId("canalon")) as BimDrainage
+        val bed = BimDrainageGeometry.gutterBottom(gutter, roof)
+        BimDrainageGeometry.gutterRing(gutter).forEach { corner ->
+            assertTrue("canalón en el forjado $corner", bed(corner) >= roof.topAt(corner) - roof.coveringMm!! - 0.5)
+        }
+        val beamTops = scene.meshes.filter { it.kind == BimMeshKind.BEAM && it.elementId.startsWith("f3-") }
+            .flatMap { it.triangles }.filter { it.xMm in 2150.0..7830.0 && it.yMm in 150.0..540.0 }
+        beamTops.forEach {
+            val at = BimPoint2(it.xMm, it.yMm)
+            assertTrue("viga dentro del canalón: ${it.zMm} > ${bed(at)}", it.zMm <= bed(at) + 0.5)
+        }
+        // PC-04: el peto del alero corona en +6,40.
+        val eave = scene.meshes.single { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
+            .triangles.filter { it.yMm < 1.0 }.maxOf { it.zMm }
+        assertEquals(6400.0, eave, 10.0)
+        // Las correas escalonadas del solar no trocean los pilares de la casa.
+        val cuts = scene.meshes.single { it.elementId == "pb3" }.triangles.map { Math.round(it.zMm) }
+        assertTrue("pilar troceado: ${cuts.distinct().sorted()}", cuts.none { it in 850L..1650L })
         val encoded = BimNativeCodec.encode(document)
         assertEquals(document.walls().size, BimNativeCodec.decode(encoded).walls().size)
         assertTrue(scene.meshes.isNotEmpty())

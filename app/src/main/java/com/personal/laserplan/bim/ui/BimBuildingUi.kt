@@ -292,7 +292,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     Field("Peto mm", element.parapetMm), Field("Remonte mm", element.upstandMm),
                     Field("Barandilla sobre peto mm", maxOf(0.0, element.railingMm - element.parapetMm))
                 )
-                else emptyList(), viewModel) {
+                else listOf(Field("Peto sobre forjado mm", element.parapetMm)), viewModel) {
                     element.copy(
                         slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
                         parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm,
