@@ -150,6 +150,7 @@ internal fun DrawScope.drawOpening(
                 BimCarpentryPart.SASH -> Color(0xFFB09C86)
                 BimCarpentryPart.LEAF -> Color(0xFFC9A77C)
                 BimCarpentryPart.GLASS -> Color(0xFF9CCDF0)
+                BimCarpentryPart.SHUTTER -> Color(0xFFD9D4CB)
             }
         )
         drawPath(path, ink, style = Stroke(1f))
@@ -381,13 +382,15 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
         BimOpeningWarnings.of(state.document, opening, state.climateZone).forEach {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
         }
-        if (opening.type == BimOpeningType.DOOR) {
+        // En una ventana la mano solo decide el lado de una contraventana de una hoja.
+        val door = opening.type == BimOpeningType.DOOR
+        if (door || style?.shutter?.leaves == 1) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = { viewModel.updateOpening(opening.copy(hingeAtEnd = !opening.hingeAtEnd)) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                ) { Text("Voltear mano") }
-                OutlinedButton(
+                ) { Text(if (door) "Voltear mano" else "Cambiar lado contraventana") }
+                if (door) OutlinedButton(
                     onClick = { viewModel.updateOpening(opening.copy(opensRight = !opening.opensRight)) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                 ) { Text("Voltear lado") }

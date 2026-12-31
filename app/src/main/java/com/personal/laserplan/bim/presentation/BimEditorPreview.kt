@@ -75,6 +75,22 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                     }
                 }
             }
+            BimEditorTool.TILING -> {
+                ring = BimRoomGeometry.faceAt(faces(), point)?.outerRing
+                note = if (ring == null) "Aquí no hay una zona cerrada" else "Esta estancia"
+            }
+            BimEditorTool.CEILING -> if (state.freeContour) {
+                val angle = BimFreeContour.angle(state.document, state.activeLevelId)
+                at = BimOutlines.snappedVertex(
+                    BimOutlines.references(state.document, state.activeLevelId),
+                    emptyList(), -1, point, toleranceMm, angle
+                ).first
+                ring = state.beamStart?.let { BimFreeContour.rectangle(it, at, angle) }
+                note = if (state.beamStart == null) "Primera esquina" else "Esquina opuesta"
+            } else {
+                ring = BimRoomGeometry.faceAt(faces(), point)?.outerRing
+                note = if (ring == null) "Aquí no hay una zona cerrada" else "Esta estancia"
+            }
             BimEditorTool.SLAB, BimEditorTool.ROOF -> if (state.freeContour) {
                 val angle = BimFreeContour.angle(state.document, state.activeLevelId)
                 at = BimOutlines.snappedVertex(

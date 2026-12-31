@@ -329,7 +329,11 @@ data class BimOpeningStyle(
     /** Aislamiento acústico RA declarado (dBA). */
     val acousticRaDba: Double? = null,
     /** Resistencia al fuego declarada, por ejemplo «EI2 30». */
-    val fireResistance: String? = null
+    val fireResistance: String? = null,
+    /** La hoja o el paño son de lamas fijas en lugar de tablero o vidrio. */
+    val louvred: Boolean = false,
+    /** Contraventana exterior; nula si no lleva. */
+    val shutter: BimShutter? = null
 ) {
     /** Ancho del hueco de obra. */
     val holeWidthMm: Double
@@ -1011,6 +1015,11 @@ object BimDocumentValidator {
             if (listOfNotNull(style.declaredUValue, style.acousticRaDba).any { !it.isFinite() || it <= 0.0 }) {
                 error("OPENING_STYLE_INVALID", "La U y el aislamiento declarados deben ser positivos.", style.id.value)
             }
+            val shutter = style.shutter ?: continue
+            val leaf = shutter.leafWidthMm
+            if (shutter.leaves !in 1..2 || (leaf != null && (!leaf.isFinite() || leaf < 100.0 || leaf > 5000.0))) {
+                error("OPENING_SHUTTER_INVALID", "La contraventana lleva 1 o 2 hojas de 100 a 5000 mm.", style.id.value)
+            }
         }
         for (opening in openings.values) {
             val styleId = opening.styleId ?: continue
@@ -1170,6 +1179,9 @@ object BimDocumentValidator {
                         BimDrainPart.DRAIN -> element.widthMm >= element.diameterMm
                         BimDrainPart.GUTTER -> element.location.distanceTo(element.end) >= 100.0 &&
                             element.widthMm >= 50.0 && element.depthMm >= 20.0
+                        BimDrainPart.CHANNEL -> element.location.distanceTo(element.end) >= 100.0 &&
+                            element.widthMm >= 50.0 && element.depthMm >= 40.0
+                        BimDrainPart.OVERFLOW -> element.location.distanceTo(element.end) >= 100.0
                         BimDrainPart.DOWNPIPE -> element.route.size in 2..20 &&
                             element.route.all { it.xMm.isFinite() && it.yMm.isFinite() && it.zMm.isFinite() }
                     }
@@ -1179,6 +1191,11 @@ object BimDocumentValidator {
                     element.wallGapMm in 0.0..200.0 && element.heightMm > element.bottomGapMm + 2 * element.railMm &&
                     if (element.stairId == null) element.location.distanceTo(element.end) >= 100.0
                     else (document.elementStore[element.stairId] as? BimStair)?.levelId == element.levelId
+                is BimCeiling -> (element.heightMm == null || element.heightMm in 1500.0..6000.0) &&
+                    element.boardMm in 6.0..40.0 && element.trapdoors.size <= 10 &&
+                    (element.outline.isEmpty() || element.outline.size >= 3) &&
+                    (element.outline + element.trapdoors).all { it.xMm.isFinite() && it.yMm.isFinite() }
+                is BimTiling -> element.heightMm in 300.0..4000.0 && element.thicknessMm in 3.0..40.0
                 is BimGate -> element.heightMm in 500.0..4000.0 && element.baseOffsetMm.isFinite() &&
                     element.bottomGapMm in 0.0..500.0 && element.leaves in 1..2 &&
                     element.widthMm <= 8000.0 &&

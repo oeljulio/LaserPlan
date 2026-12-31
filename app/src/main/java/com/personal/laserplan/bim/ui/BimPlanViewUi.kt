@@ -204,7 +204,7 @@ internal fun DrawScope.drawPlanCut(
         when (piece.kind) {
             BimMeshKind.WALL, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL -> Unit
             BimMeshKind.COLUMN -> drawPath(path, if (selected) primary else INK)
-            BimMeshKind.DOOR, BimMeshKind.WINDOW -> {
+            BimMeshKind.DOOR, BimMeshKind.WINDOW, BimMeshKind.SHUTTER -> {
                 drawPath(path, surface)
                 drawPath(path, if (selected) primary else INK, style = Stroke(2f))
             }

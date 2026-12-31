@@ -6,6 +6,10 @@ Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 
 ## Ramas
 
+`bim/forjado-sanitario` está unida a `main` (`a549917`), a petición del usuario; CI #639
+`52985722155` correcta sobre ese commit. `bim/acabados` (que incluye `bim/contraventanas`) se unió a `main`
+el 2026-12-31, a petición del usuario, tras probarla en el móvil.
+
 `main` (`8a50e34`) incluye desde el 2026-12-31, a petición del usuario, el trabajo de
 `bim/vivienda-prueba`: caso de referencia, pluviales, planta de cubiertas, cubierta por capas,
 hormigón de limpieza y cerramiento del solar. CI #632 `52968528767` correcta sobre ese commit,
@@ -19,17 +23,49 @@ usuario, que dio la prueba en el móvil por buena. CI #634 `52972739478` correct
 APK Debug (artefacto `18332423881`) con la firma habitual.
 
 `bim/forjado-sanitario` (desde `main`): forjado sanitario (formato 34). CI #638 `52984280840`
-correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Sin unir;
-pendiente de prueba en el móvil.
+correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
+(`a549917`).
 
-## Forjado sanitario (en `bim/forjado-sanitario`)
+## Vivienda de prueba: cinco añadidos (en `main`)
+
+En `main` desde el 2026-12-31. CI #648 verde en `97f9464`, APK Debug firmada. El usuario probó en el móvil la
+compilación #647 y la dio por buena salvo la albardilla recortada sobre el canalón, corregida en
+#648 y pendiente de ver.
+
+- Contraventanas de lamas y puertas o ventanas de lamas, como opción del tipo de hueco (formato 35).
+  No se comprueba el choque de las hojas abiertas.
+- Petos con albardilla, correa, pilaretes y enfoscado, como datos de la cubierta. Se activa en la
+  cubierta con peto. El grosor total sigue siendo de 15 cm.
+- Rebosadero de peto, pieza nueva en «Forjados y cubiertas». El tubo cruza el peto sin taladrarlo.
+- Con forjado sanitario, la losa de la escalera de esa planta baja 15 cm de grueso hasta la zapata
+  o la solera. Es automático.
+- Casa de prueba: solera del patio a -0,20 (43,8 m²; el plano dice 43,96), su sumidero, pavimento de
+  planta alta y fachadas de calle y este, que tenían las capas del revés. El imbornal lateral se añadió
+  después (ver acabados).
+
+## Acabados y drenaje (en `main`)
+
+Aprobado el 31-12-2026. Falsos techos (por estancia o contorno, horizontales o inclinados 7 cm
+bajo la cubierta, con trampillas y faldón de bloque), alicatados con huecos descontados,
+canaleta con rejilla y cazoleta empotrada en cubiertas planas con lámina declarada. Formato 36.
+CI #653 (`0713354`) en verde, 519 pruebas; probado por el usuario en el móvil el 2026-12-31.
+
+Límites: sin perfiles ni cuelgues del falso techo ni rastreles del friso; sin jambas alicatadas;
+el falso techo inclinado solo sigue cubiertas inclinadas; no se comprueban choques entre techo,
+ventanas y contraventanas; en 2D solo se marcan trampillas y alicatado (el techo se selecciona en
+3D o tocando la estancia con su herramienta).
+
+Alicatado de la vivienda a 2,30 m: 76,90 m² (cocina 21,91, lavadero 10,51, aseo 9,69, baños 16,38
+y 18,41). La medición del proyecto da 61,45 m² a 2,20 m y no incluye el segundo baño.
+
+## Forjado sanitario (en `main`, `a549917`)
 
 - Se activa en «Cimientos». De la cota de planta hacia abajo: suelo, losa, rasillón, correa, tabiques
   palomeros a matajunta y solera; muro perimetral hasta la cimentación. Los muros apoyan en la losa.
 - Rejillas con conducto acodado en el muro, con el botón «Rejilla»; se quitan en «Cimientos».
 - Comprueba los 10 cm²/m del CTE DB HS6 y avisa de la relación de HS1 V1. No comprueba la posición
   en paredes enfrentadas ni la separación entre aberturas. Sin cálculo estructural.
-- No resuelve el apoyo de la escalera en la cimentación ni el paso de instalaciones por la cámara.
+- No resuelve el paso de instalaciones por la cámara.
 - Vivienda de prueba: cámara 52 cm (memoria; los planos dicen 53), solera a -0,85, cuatro rejillas.
   El hueco de 15 cm entre bloques y las cotas de las rejillas son supuestos.
 

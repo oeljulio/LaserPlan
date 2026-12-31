@@ -32,6 +32,20 @@ object BimPlanShapes {
                 }
                 // La cubierta no se dibuja y las vigas van en el plano de estructura.
                 is BimRoof, is BimBeam -> null
+                // El techo queda sobre el corte: en planta solo se marcan sus trampillas.
+                is BimCeiling -> if (element.trapdoors.isEmpty()) null else BimPlanShape(
+                    element.id, element.trapdoors.map { c ->
+                        val h = BimCeiling.TRAPDOOR_MM / 2.0
+                        listOf(
+                            BimPoint2(c.xMm - h, c.yMm - h), BimPoint2(c.xMm + h, c.yMm - h),
+                            BimPoint2(c.xMm + h, c.yMm + h), BimPoint2(c.xMm - h, c.yMm + h)
+                        )
+                    }, emptyList(), false
+                )
+                is BimTiling -> BimPlanShape(
+                    element.id, BimFinishGeometry.tilePanels(document, element)
+                        .map { listOf(it.a, it.b, it.innerB, it.innerA) }.distinct(), emptyList(), false
+                )
                 is BimDrainage -> BimPlanShape(element.id, BimElementPlacement.rings(element), emptyList(), false)
                 is BimRailing -> {
                     val stair = element.stairId?.let { document.element(it) as? BimStair }

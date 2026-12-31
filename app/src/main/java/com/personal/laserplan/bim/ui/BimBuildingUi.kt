@@ -1,7 +1,12 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimCeiling
+import com.personal.laserplan.geometry.bim.BimTiling
+import com.personal.laserplan.geometry.bim.BimCeilingFinish
+import com.personal.laserplan.bim.presentation.addTrapdoor
 import com.personal.laserplan.bim.presentation.divertDownpipe
 import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimParapetFinish
 import com.personal.laserplan.geometry.bim.BimGate
 import com.personal.laserplan.geometry.bim.BimGateInfill
 import com.personal.laserplan.geometry.bim.BimMetalwork
@@ -309,6 +314,33 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                             ?: element.railingMm
                     )
                 }
+                val finish = element.parapetFinish
+                if (element.parapetMm > 0.0) {
+                    FilterChip(
+                        selected = finish != null,
+                        onClick = {
+                            viewModel.updateElement(
+                                element.copy(parapetFinish = if (finish == null) BimParapetFinish() else null)
+                            )
+                        },
+                        label = { Text("Albardilla, correa y enfoscado") }
+                    )
+                }
+                if (element.parapetMm > 0.0 && finish != null) {
+                    Numbers(element, listOf(
+                        Field("Albardilla ancho mm", finish.copingWidthMm),
+                        Field("Albardilla grueso mm", finish.copingMm),
+                        Field("Enfoscado mm", finish.renderMm),
+                        Field("Pilaretes cada mm (0: sin)", finish.postSpacingMm),
+                        Field("Correa mm", finish.bandMm)
+                    ), viewModel) {
+                        element.copy(parapetFinish = finish.copy(
+                            copingWidthMm = it[0].coerceIn(150.0, 600.0), copingMm = it[1].coerceIn(0.0, 100.0),
+                            renderMm = it[2].coerceIn(0.0, 40.0), postSpacingMm = it[3].coerceAtLeast(0.0),
+                            bandMm = it[4].coerceIn(0.0, 400.0)
+                        ))
+                    }
+                }
                 if (element.form == BimRoofForm.FLAT) {
                     Text(
                         "Protección total desde el pavimento: " +
@@ -365,12 +397,55 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     ).adapted()
                 }
             }
+            is BimCeiling -> {
+                Text(
+                    "Placa o friso bajo el forjado. Sin perfiles ni cuelgues dibujados.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Choice(element.finish.label, BimCeilingFinish.values().map { finish ->
+                    finish.label to { viewModel.updateElement(element.copy(finish = finish)) }
+                })
+                val height = element.heightMm
+                Choice(if (height == null) "Inclinado como la cubierta" else "Horizontal", listOf(
+                    "Horizontal" to { viewModel.updateElement(element.copy(heightMm = height ?: 2500.0)) },
+                    "Inclinado como la cubierta" to { viewModel.updateElement(element.copy(heightMm = null)) }
+                ))
+                if (height != null) {
+                    Numbers(element, listOf(
+                        Field("Altura libre mm", height), Field("Placa mm", element.boardMm)
+                    ), viewModel) { element.copy(heightMm = it[0], boardMm = it[1]) }
+                }
+                if (element.outline.isNotEmpty()) {
+                    TextButton(onClick = { viewModel.updateElement(element.copy(fascia = !element.fascia)) }) {
+                        Text(if (element.fascia) "Quitar faldón de bloque" else "Poner faldón de bloque")
+                    }
+                }
+                TextButton(onClick = { viewModel.addTrapdoor(element.id) }) { Text("Añadir trampilla") }
+                if (element.trapdoors.isNotEmpty()) {
+                    TextButton(onClick = {
+                        viewModel.updateElement(element.copy(trapdoors = element.trapdoors.dropLast(1)))
+                    }) { Text("Quitar la última trampilla (" + element.trapdoors.size + ")") }
+                }
+            }
+            is BimTiling -> {
+                Text(
+                    "Alicatado de las paredes de la estancia, sin las jambas de los huecos.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Numbers(element, listOf(
+                    Field("Altura mm", element.heightMm), Field("Espesor mm", element.thicknessMm)
+                ), viewModel) { element.copy(heightMm = it[0], thicknessMm = it[1]) }
+            }
             is BimDrainage -> {
                 Text(
                     "Pluviales, sin cálculo de caudal: las medidas son las que escribas.",
                     style = MaterialTheme.typography.bodySmall
                 )
                 when (element.part) {
+                    BimDrainPart.CHANNEL -> Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
+                        Field("Salida Ø mm", element.diameterMm)
+                    ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], diameterMm = it[2]) }
                     BimDrainPart.DRAIN -> Numbers(element, listOf(
                         Field("Salida Ø mm", element.diameterMm), Field("Rejilla Ø mm", element.widthMm)
                     ), viewModel) { element.copy(diameterMm = it[0], widthMm = it[1]) }
@@ -378,6 +453,10 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
                         Field("Pendiente %", element.slopePercent)
                     ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], slopePercent = it[2]) }
+                    BimDrainPart.OVERFLOW -> Numbers(element, listOf(
+                        Field("Diámetro mm", element.diameterMm), Field("Altura sobre cubierta mm", element.depthMm),
+                        Field("Pendiente %", element.slopePercent)
+                    ), viewModel) { element.copy(diameterMm = it[0], depthMm = it[1], slopePercent = it[2]) }
                     BimDrainPart.DOWNPIPE -> {
                         Numbers(element, listOf(Field("Diámetro mm", element.diameterMm)), viewModel) {
                             element.copy(diameterMm = it[0])

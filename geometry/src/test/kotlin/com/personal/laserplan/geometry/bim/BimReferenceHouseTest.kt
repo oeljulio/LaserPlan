@@ -65,7 +65,10 @@ class BimReferenceHouseTest {
                     BimWallId(id), node(level, a), node(level, b), level, 0.0,
                     document.wallType(type)!!.thicknessMm, height, typeId = type, fixedHeight = fixed,
                     // Como al dibujar en la app: el muro apoya en el forjado, no en el solado.
-                    onStructure = true
+                    onStructure = true,
+                    // Las capas y los huecos se ordenan desde la cara exterior: en estas va a la derecha.
+                    flipped = id == "pb-calle" || id == "pb-cocina" || id.startsWith("pb-medianera") ||
+                        id.startsWith("pa-calle") || id.startsWith("pa-este")
                 )
             )
         )
@@ -73,7 +76,8 @@ class BimReferenceHouseTest {
 
     private fun style(
         id: String, name: String, type: BimOpeningType, operation: BimOpeningOperation,
-        holeWidth: Double, holeHeight: Double, sill: Double, leaves: Int = 1, frame: Double = 30.0
+        holeWidth: Double, holeHeight: Double, sill: Double, leaves: Int = 1, frame: Double = 30.0,
+        shutter: BimShutter? = null, louvred: Boolean = false
     ): BimOpeningStyleId {
         val door = type == BimOpeningType.DOOR
         val style = if (door) {
@@ -87,7 +91,7 @@ class BimReferenceHouseTest {
                 60.0, 70.0, 50.0, 60.0, 60.0, 24.0
             )
         }
-        run(BimCommand.PutOpeningStyle(style))
+        run(BimCommand.PutOpeningStyle(style.copy(shutter = shutter, louvred = louvred)))
         return style.id
     }
 
@@ -189,7 +193,7 @@ class BimReferenceHouseTest {
             val elevation = document.level(level)!!.elevationMm
             val gutters = document.elements().filterIsInstance<BimDrainage>()
             val surface = BimDrainageGeometry.surface(document, level, at)!!
-            val start = BimDrainageGeometry.seatAt(surface, gutters, at) - 150.0 - elevation
+            val start = BimDrainageGeometry.outletAt(surface, gutters, at) - 150.0 - elevation
             put(BimDrainage(
                 BimBuildingId("bajante$n"), "Bajante $n", level, at, BimDrainPart.DOWNPIPE, 63.0,
                 route = listOf(BimPoint3(at.xMm, at.yMm, start), BimPoint3(at.xMm, at.yMm, -elevation))
@@ -316,22 +320,28 @@ class BimReferenceHouseTest {
         val entry = style("p1", "P-1 entrada 1,00×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING,
             1000.0, 2100.0, 0.0, frame = 50.0)
         val laundry = style("ps3", "PS-3 lamas 1,00×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING,
-            1000.0, 2100.0, 0.0)
+            1000.0, 2100.0, 0.0, louvred = true)
+        // Memoria 3.8 y PC-15: contraventanas abatibles de lamas fijas, dibujadas abiertas.
         fun window(id: String, name: String, operation: BimOpeningOperation, w: Double, h: Double, sill: Double,
-                   leaves: Int = 1) =
-            style(id, name, BimOpeningType.WINDOW, operation, w, h, sill, leaves)
-        val v1 = window("v1", "V-1 1,20×1,15", BimOpeningOperation.SLIDING, 1200.0, 1150.0, 1000.0, 2)
-        val v2 = window("v2", "V-2 1,20×2,05", BimOpeningOperation.SWING, 1200.0, 2050.0, 50.0, 2)
-        val v3 = window("v3", "V-3 1,00×2,05", BimOpeningOperation.SWING, 1000.0, 2050.0, 50.0)
+                   leaves: Int = 1, shutter: BimShutter? = null, louvred: Boolean = false) =
+            style(id, name, BimOpeningType.WINDOW, operation, w, h, sill, leaves,
+                shutter = shutter, louvred = louvred)
+        val v1 = window("v1", "V-1 1,20×1,15", BimOpeningOperation.SLIDING, 1200.0, 1150.0, 1000.0, 2,
+            BimShutter(1))
+        val v2 = window("v2", "V-2 1,20×2,05", BimOpeningOperation.SWING, 1200.0, 2050.0, 50.0, 2,
+            BimShutter(1))
+        val v3 = window("v3", "V-3 1,00×2,05", BimOpeningOperation.SWING, 1000.0, 2050.0, 50.0,
+            shutter = BimShutter(1, leafWidthMm = 1050.0))
         // V-4 (PA-03 y PC-05): tres huecos bajo la viga alta; el pilar P5 queda entre fijo y abatible.
-        // La app no tiene ventana de lamas: ese paño va como fijo.
-        val v4Lamas = window("v4-lamas", "V-4 lamas 1,10×0,60", BimOpeningOperation.FIXED, 1100.0, 600.0, 208.0)
+        val v4Lamas = window("v4-lamas", "V-4 lamas 1,10×0,60", BimOpeningOperation.FIXED, 1100.0, 600.0, 208.0,
+            louvred = true)
         val v4Fijo = window("v4-fijo", "V-4 fijo 2,50×0,60", BimOpeningOperation.FIXED, 2500.0, 600.0, 208.0)
         val v4Abatible =
             window("v4-abatible", "V-4 abatible 0,70×0,60", BimOpeningOperation.SWING, 700.0, 600.0, 208.0)
         val v5 = window("v5", "V-5 1,00×0,60", BimOpeningOperation.TILT_TURN, 1000.0, 600.0, 1500.0)
         val v6 = window("v6", "V-6 0,50×0,60", BimOpeningOperation.TILT_TURN, 500.0, 600.0, 1500.0)
-        val pv1 = window("pv1", "PV-1 corredera 2,10×2,10", BimOpeningOperation.SLIDING, 2100.0, 2100.0, 0.0, 2)
+        val pv1 = window("pv1", "PV-1 corredera 2,10×2,10", BimOpeningOperation.SLIDING, 2100.0, 2100.0, 0.0, 2,
+            BimShutter(2))
 
         opening("o-entrada", "pb-acceso", entry, 125.0)
         opening("o-cocina", "pb-cocina", v1, 3800.0 - xa, 1000.0)
@@ -350,6 +360,8 @@ class BimReferenceHouseTest {
         opening("o-v5b", "pa-oeste2", v5, 3800.0 - y1, 1500.0)
         opening("o-v3a", "pa-fondo1", v3, 3930.0 - xw, 50.0)
         opening("o-v3b", "pa-fondo2", v3, 5030.0 - xm, 50.0)
+        // Cada hoja del par de V-3 abate hacia fuera: la segunda lleva la bisagra al otro lado.
+        run(BimCommand.PutOpening(document.opening(BimOpeningId("o-v3b"))!!.copy(hingeAtEnd = true)))
         opening("o-d2", "pa-pasillo2", d85, 4080.0 - xq)
         opening("o-d3", "pa-pasillo3", d85, 5030.0 - xm)
         opening("o-dp", "pa-principal3", d85, 5940.0 - xa1)
@@ -424,8 +436,40 @@ class BimReferenceHouseTest {
             joist, "Forjado unidireccional 25+5", BimSlabUse.INTERMEDIATE,
             listOf(BimWallLayer(material("forjado-uni-hormigon"), 300.0, BimLayerFunction.STRUCTURE))
         )))
+        // Memoria 3.5.2, planta alta: lana mineral 25, mortero autonivelante y baldosa con su adhesivo.
+        val paved = BimSlabTypeId("forjado-25-5-pavimento")
+        run(BimCommand.PutSlabType(BimSlabType(
+            paved, "Forjado 25+5 con pavimento", BimSlabUse.INTERMEDIATE,
+            listOf(
+                BimWallLayer(material("gres"), 15.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("mortero"), 40.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("lana-mineral"), 25.0, BimLayerFunction.INSULATION),
+                BimWallLayer(material("forjado-uni-hormigon"), 300.0, BimLayerFunction.STRUCTURE)
+            )
+        )))
+        // Memoria 3.4.2 y PIS-01: solera del patio en L a -0,20, sobre 20 de grava.
+        val yard = BimSlabTypeId("solera-patio")
+        run(BimCommand.PutSlabType(BimSlabType(
+            yard, "Solera de patio con gres", BimSlabUse.GROUND,
+            listOf(
+                BimWallLayer(material("gres"), 10.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("mortero"), 30.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("hormigon-masa"), 150.0, BimLayerFunction.STRUCTURE),
+                BimWallLayer(material("grava"), 200.0, BimLayerFunction.FINISH)
+            )
+        )))
         run(BimCommand.PutSlab(BimSlab(
-            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 300.0, -80.0, joist,
+            BimSlabId("patio"), "Solera de patio", pb, p(1350, 5000), 390.0, -200.0, yard,
+            outline = listOf(
+                p(200, 200), p(2500, 200), p(2500, 10000), p(7800, 10000), p(7800, 12800), p(200, 12800)
+            )
+        )))
+        run(BimCommand.PutElement(BimDrainage(
+            BimBuildingId("sumidero-patio"), "Sumidero del patio", pb, p(4000, 11400), BimDrainPart.DRAIN,
+            75.0, 200.0
+        )))
+        run(BimCommand.PutSlab(BimSlab(
+            BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 380.0, 0.0, paved,
             outline = rect(2000, 0, 7980, 10000)
         )))
         run(BimCommand.PutSlab(BimSlab(
@@ -457,7 +501,7 @@ class BimReferenceHouseTest {
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("cubierta-inclinada"), "Cubierta de teja", pa, p(5000, 3000), BimRoofForm.SHED,
             20.8, 90.0, 0.0, 5450.0 - 2980.0, 479.0, tiled, outline = rect(2000, 0, 7980, 6150),
-            parapetMm = 650.0
+            parapetMm = 650.0, parapetFinish = BimParapetFinish()
         )))
         // PC-12: grava 10 cm, aislamiento 4, dos láminas y formación de pendiente. El forjado 2 va aparte
         // y los geotextiles, sin grueso apreciable, no se modelan.
@@ -474,7 +518,14 @@ class BimReferenceHouseTest {
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("azotea"), "Azotea de grava", top, p(5000, 8000), BimRoofForm.FLAT, 0.0, 0.0,
             0.0, 0.0, 250.0, gravelled, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
-            maintenanceOnly = true
+            maintenanceOnly = true, parapetFinish = BimParapetFinish()
+        )))
+        // PIS-01: rebosadero Ø50 en el peto trasero, a 12,5 cm sobre la grava.
+        val overflow = BimDrainageGeometry.overflowAt(rect(2000, 6150, 7980, 10000), p(5000, 9900))!!
+        run(BimCommand.PutElement(BimDrainage(
+            BimBuildingId("rebosadero"), "Rebosadero", top, overflow.first, BimDrainPart.OVERFLOW,
+            BimDrainage.OVERFLOW_MM, depthMm = BimDrainage.OVERFLOW_HEIGHT_MM, end = overflow.second,
+            slopePercent = 1.0
         )))
 
         // Vigas planas del forjado 1 (desde planta baja) y del forjado 2 (desde planta alta).
@@ -542,6 +593,47 @@ class BimReferenceHouseTest {
         }
         rainwater(pa, top)
         metalwork(pb)
+        finishes(pb, pa)
+    }
+
+    /** Falsos techos (memoria 3.5.3), alicatados (3.6.2) e imbornal del patio lateral (PIS-01). */
+    private fun finishes(pb: BimLevelId, pa: BimLevelId) {
+        fun put(element: BimBuildingElement) = run(BimCommand.PutElement(element))
+        fun ceiling(
+            id: String, level: BimLevelId, at: BimPoint2, height: Double?, wet: Boolean = false,
+            trapdoors: List<BimPoint2> = emptyList()
+        ) = put(BimCeiling(
+            BimBuildingId("ft-$id"), "Falso techo $id", level, at, height,
+            if (wet) BimCeilingFinish.MOISTURE else BimCeilingFinish.PLASTERBOARD, trapdoors = trapdoors
+        ))
+        ceiling("estar", pb, p(4000, 8000), 2500.0)
+        ceiling("pasillo-pb", pb, p(6300, 4000), 2500.0)
+        ceiling("aseo", pb, p(5100, 5500), 2500.0, wet = true)
+        ceiling("cocina", pb, p(4200, 3000), 2400.0, wet = true)
+        ceiling("lavadero", pb, p(3600, 5400), 2400.0, wet = true)
+        ceiling("principal", pa, p(5200, 2500), null)
+        ceiling("pasillo-pa", pa, p(6000, 5400), null)
+        ceiling("bano1", pa, p(2900, 1500), 2300.0, wet = true, trapdoors = listOf(p(2900, 2300)))
+        ceiling("bano2", pa, p(2900, 4000), 2300.0, wet = true, trapdoors = listOf(p(2900, 3600)))
+        ceiling("dormitorio2", pa, p(3200, 8000), 2500.0)
+        ceiling("dormitorio3", pa, p(6400, 8000), 2500.0)
+        // Bajo el forjado 1: friso a 50 cm del forjado, cerrado con bloque en sus lados libres.
+        put(BimCeiling(
+            BimBuildingId("ft-exterior"), "Techo exterior", pb, p(2250, 3000), 2100.0, BimCeilingFinish.WOOD,
+            outline = listOf(p(2000, 0), p(5550, 0), p(5550, 1250), p(2500, 1250), p(2500, 10000), p(2000, 10000)),
+            fascia = true
+        ))
+        listOf(
+            Triple("cocina", pb, p(4200, 3000)), Triple("lavadero", pb, p(3600, 5400)),
+            Triple("aseo", pb, p(5100, 5500)), Triple("bano1", pa, p(2900, 1500)),
+            Triple("bano2", pa, p(2900, 4000))
+        ).forEach { (name, level, at) ->
+            put(BimTiling(BimBuildingId("al-$name"), "Alicatado $name", level, at))
+        }
+        put(BimDrainage(
+            BimBuildingId("imbornal"), "Imbornal del patio lateral", pb, p(200, 5000), BimDrainPart.CHANNEL,
+            BimDrainage.CHANNEL_OUTLET_MM, BimDrainage.CHANNEL_WIDTH_MM, BimDrainage.CHANNEL_DEPTH_MM, p(2500, 5000)
+        ))
     }
 
     private fun line(name: String, value: Double) = "CIFRA " + name + ": " + String.format(Locale.ROOT, "%.3f", value)
@@ -551,6 +643,78 @@ class BimReferenceHouseTest {
     private fun volumeM3(solid: BimFoundationSolid) = solid.rings.mapIndexed { index, ring ->
         if (index == 0) area(ring) else -area(ring)
     }.sum() * (solid.topMm - solid.bottomMm) / 1e9
+
+    @Test
+    fun finishesFollowTheRoomsAndTheDrainsSitInTheirLayers() {
+        build()
+        fun element(id: String) = document.element(BimBuildingId(id))!!
+        val scene = BimSceneBuilder.build(document)
+        fun points(id: String, kind: BimMeshKind) =
+            scene.meshes.filter { it.elementId == id && it.kind == kind }.flatMap { it.triangles }
+
+        // Cada techo queda a su altura sobre su planta.
+        for ((id, height) in listOf("ft-estar" to 2500.0, "ft-cocina" to 2400.0, "ft-bano1" to 2980.0 + 2300.0,
+            "ft-exterior" to 2100.0)) {
+            assertEquals(id, height, points(id, BimMeshKind.CEILING).minOf { it.zMm }, 0.01)
+        }
+        // El inclinado sube con la cubierta, 7 cm bajo ella.
+        val sloped = points("ft-principal", BimMeshKind.CEILING)
+        assertTrue(sloped.maxOf { it.zMm } - sloped.minOf { it.zMm } > 300.0)
+        val roof = element("cubierta-inclinada") as BimRoof
+        val face = BimBuildingGeometry.faces(roof, roof.outline).single()
+        val eave = 2980.0 + roof.baseOffsetMm
+        val board = BimCeiling.BOARD_MM
+        sloped.forEach {
+            val under = eave + face.heightAt(BimPoint2(it.xMm, it.yMm)) - BimCeiling.DROP_MM
+            assertTrue(abs(it.zMm - under) < 0.01 || abs(it.zMm - under - board) < 0.01)
+        }
+        // La trampilla resta su hueco y vuelve a taparlo con su tapa.
+        val bath = element("ft-bano1") as BimCeiling
+        val closed = BimFinishGeometry.ceilingAreaMm2(document, bath.copy(trapdoors = emptyList()))
+        assertEquals(closed - 300.0 * 300.0, BimFinishGeometry.ceilingAreaMm2(document, bath), 1.0)
+        assertTrue(points("ft-exterior", BimMeshKind.PARAPET).isNotEmpty())
+        assertEquals(2600.0, points("ft-exterior", BimMeshKind.PARAPET).maxOf { it.zMm }, 0.01)
+
+        // Alicatado: los paños siguen las paredes y descuentan puertas y ventanas.
+        var total = 0.0
+        for (name in listOf("cocina", "lavadero", "aseo", "bano1", "bano2")) {
+            val tiling = element("al-$name") as BimTiling
+            val area = BimFinishGeometry.tilingAreaMm2(document, tiling) / 1e6
+            total += area
+            println(line("alicatado $name m2", area))
+            val panels = BimFinishGeometry.tilePanels(document, tiling)
+            assertTrue(name, panels.isNotEmpty() && panels.all { it.topMm <= 2300.0 + 0.01 && it.bottomMm >= 0.0 })
+            assertTrue(name, points("al-$name", BimMeshKind.TILING).isNotEmpty())
+        }
+        println(line("alicatado total m2 a 2,30 (proyecto 61,45 a 2,20)", total))
+        val aseo = element("al-aseo") as BimTiling
+        val room = BimFinishGeometry.room(document, aseo.levelId, aseo.location)!!
+        val around = room.first.indices.sumOf { room.first[it].distanceTo(room.first[(it + 1) % room.first.size]) }
+        // El aseo tiene su puerta de 0,75 × 2,10 y la ventana V-6 de 0,50 × 0,60 al lavadero.
+        assertEquals((around * 2300.0 - 750.0 * 2100.0 - 500.0 * 600.0) / 1e6, BimFinishGeometry.tilingAreaMm2(document, aseo) / 1e6, 0.05)
+
+        // La cazoleta apoya en la lámina, 140 mm bajo la grava, y su paragravillas asoma sobre ella.
+        val drain = document.elements().filterIsInstance<BimDrainage>().first {
+            it.part == BimDrainPart.DRAIN && it.levelId != BimLevelId("planta-alta") && it.id.value != "sumidero-patio"
+        }
+        val surface = BimDrainageGeometry.surface(document, drain.levelId, drain.location)!!
+        val top = surface.topAt(drain.location)
+        val seat = BimDrainageGeometry.recess(surface, emptyList(), drain.location)!!
+        assertEquals(top - 140.0, seat, 0.01)
+        val bowl = points(drain.id.value, BimMeshKind.DRAINAGE)
+        assertEquals(top + 70.0, bowl.maxOf { it.zMm }, 0.01)
+        assertEquals(seat - 210.0, bowl.minOf { it.zMm }, 0.01)
+
+        // El imbornal queda enrasado con la solera y la corta para alojarse.
+        val channel = points("imbornal", BimMeshKind.DRAINAGE)
+        assertEquals(-200.0, channel.maxOf { it.zMm }, 0.01)
+        assertTrue(points("patio", BimMeshKind.SLAB).any { abs(it.zMm + 300.0) < 0.01 })
+
+        // Todo se guarda y se vuelve a leer igual.
+        val text = BimNativeCodec.encode(document)
+        assertEquals(36, BimNativeCodec.schemaVersionOf(text))
+        assertEquals(document.elements().toSet(), BimNativeCodec.decode(text).elements().toSet())
+    }
 
     @Test
     fun theReferenceHouseIsBuiltAndItsFiguresCompared() {
@@ -569,6 +733,11 @@ class BimReferenceHouseTest {
         // Forjado sanitario: solera a -0,85, como en los planos.
         assertEquals(-850.0, solids.filter { it.part == BimFoundationPart.SLAB }.maxOf { it.topMm }, 1e-6)
         assertEquals(-95.0, solids.filter { it.part == BimFoundationPart.DECK }.maxOf { it.topMm }, 1e-6)
+        // PE-13: la losa de la escalera baja por la cámara hasta la losa sanitaria desde la cimentación.
+        val support = solids.filter { it.part == BimFoundationPart.STAIR_SUPPORT }
+        assertEquals(-195.0, support.maxOf { it.topMm }, 1e-6)
+        println("apoyo de escalera de " + support.minOf { it.bottomMm } + " a " + support.maxOf { it.topMm })
+        assertTrue(support.minOf { it.bottomMm } <= -850.0)
         BimSanitaryGeometry.summary(document, level).forEach { println("CIFRA sanitario $it") }
         val columns = BimStoreys.columns(document)
         // Como en obra: el pilar de abajo acaba en el forjado y el de arriba arranca ahí, sin hueco.
@@ -629,9 +798,15 @@ class BimReferenceHouseTest {
         val corner = scene.meshes.single { it.elementId == "cerca-p5" }.triangles.map { Math.round(it.zMm) }
         assertTrue("pilarete troceado: ${corner.distinct().sorted()}", corner.none { it in 1100L..1400L })
         // PC-04: el peto del alero corona en +6,40.
-        val eave = scene.meshes.single { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
-            .triangles.filter { it.yMm < 1.0 }.maxOf { it.zMm }
+        val eave = scene.meshes.filter { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
+            .flatMap { it.triangles }.filter { it.yMm < 1.0 }.maxOf { it.zMm }
         assertEquals(6400.0, eave, 10.0)
+        // La albardilla del alero vuela entera sobre el canalón, que no llega hasta ella.
+        val coping = scene.meshes.filter {
+            it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET &&
+                it.materialId == BimMaterialId("gres")
+        }.flatMap { it.triangles }.filter { it.yMm < 300.0 }.maxOf { it.yMm }
+        assertEquals(195.0, coping, 1.0)
         // Las correas escalonadas del solar no trocean los pilares de la casa.
         val cuts = scene.meshes.single { it.elementId == "pb3" }.triangles.map { Math.round(it.zMm) }
         assertTrue("pilar troceado: ${cuts.distinct().sorted()}", cuts.none { it in 850L..1650L })
@@ -687,6 +862,19 @@ class BimReferenceHouseTest {
         assertEquals(7690.0, handrail.filter { it.xMm < 7700.0 }.maxOf { it.xMm }, 0.5)
         assertEquals(7730.0, handrail.maxOf { it.xMm }, 1e-6)
         assertEquals(3980.0, handrail.maxOf { it.zMm }, 25.0)
+        // Las contraventanas quedan por fuera: delante de la fachada de calle y detrás de la del patio.
+        fun shutter(id: String) = scene.meshes.single { it.elementId == id && it.kind == BimMeshKind.SHUTTER }.triangles
+        fun axis(id: String) = document.node(
+            document.wall(document.opening(BimOpeningId(id))!!.hostWallId)!!.startNodeId
+        )!!.position.yMm
+        listOf("o-v2", "o-cocina").forEach { id ->
+            val y = shutter(id).maxOf { it.yMm }
+            assertTrue("contraventana $id hacia dentro: $y", y < axis(id))
+        }
+        listOf("o-v3a", "o-v3b", "o-salon").forEach { id ->
+            val y = shutter(id).minOf { it.yMm }
+            assertTrue("contraventana $id hacia dentro: $y", y > axis(id))
+        }
         overlaps(scene)
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }

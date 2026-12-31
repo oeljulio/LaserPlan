@@ -89,10 +89,13 @@ object BimSanitaryGeometry {
      * @param columns huellas de los pilares, que atraviesan todas las capas.
      * @param walls huellas de los muros de la planta, que interrumpen el suelo.
      * @param covered un forjado dibujado sustituye a la losa y al suelo.
+     * @param supports apoyos de escalera: atraviesan la cámara hasta la losa.
+     * @param founded partes de esos apoyos que además atraviesan solera y encachado.
      */
     fun solids(
         data: BimFoundation, floor: BimSanitaryFloor, elevationMm: Double, outline: List<BimPoint2>,
-        columns: List<List<BimPoint2>>, walls: List<List<BimPoint2>>, covered: Boolean
+        columns: List<List<BimPoint2>>, walls: List<List<BimPoint2>>, covered: Boolean,
+        supports: List<List<BimPoint2>> = emptyList(), founded: List<List<BimPoint2>> = emptyList()
     ): List<BimFoundationSolid> {
         val inner = interior(floor, outline)
         if (inner.isEmpty()) return emptyList()
@@ -108,11 +111,11 @@ object BimSanitaryGeometry {
         val soleraTop = wallTop - floor.chamberMm
         val soleraBottom = soleraTop - data.slabMm
         for (ring in inner) {
-            layer(BimFoundationPart.SLAB, ring, columns, soleraBottom, soleraTop)
+            layer(BimFoundationPart.SLAB, ring, columns + founded, soleraBottom, soleraTop)
             if (data.gravelMm > 0.0) {
-                layer(BimFoundationPart.GRAVEL, ring, columns, soleraBottom - data.gravelMm, soleraBottom)
+                layer(BimFoundationPart.GRAVEL, ring, columns + founded, soleraBottom - data.gravelMm, soleraBottom)
             }
-            layer(BimFoundationPart.BOARD, ring, columns, strapTop, boardTop)
+            layer(BimFoundationPart.BOARD, ring, columns + supports, strapTop, boardTop)
             if (!covered) {
                 layer(BimFoundationPart.DECK, ring, columns, boardTop, slabTop)
                 layer(BimFoundationPart.FINISH, ring, columns + walls, slabTop, elevationMm)
@@ -120,14 +123,14 @@ object BimSanitaryGeometry {
             for ((start, end) in partitions(floor, ring)) {
                 piece(floor, start, end, -floor.wallMm / 2.0, floor.wallMm / 2.0).let { whole ->
                     BimRoomGeometry.common(ring, whole).forEach {
-                        layer(BimFoundationPart.STRAP, it, columns, wallTop, strapTop)
+                        layer(BimFoundationPart.STRAP, it, columns + supports, wallTop, strapTop)
                     }
                 }
                 for (block in blocks(floor, start, end)) {
                     val footprint = piece(floor, block.first, block.second, -floor.wallMm / 2.0, floor.wallMm / 2.0)
                     BimRoomGeometry.common(ring, footprint).forEach {
                         val bottom = soleraTop + block.third * floor.chamberMm / 2.0
-                        layer(BimFoundationPart.PALOMERO, it, columns, bottom, bottom + floor.chamberMm / 2.0)
+                        layer(BimFoundationPart.PALOMERO, it, columns + supports, bottom, bottom + floor.chamberMm / 2.0)
                     }
                 }
             }

@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimCeiling
+import com.personal.laserplan.geometry.bim.BimTiling
+import com.personal.laserplan.geometry.bim.BimFinishGeometry
+import com.personal.laserplan.geometry.bim.BimDocument
+import java.util.Locale
 import com.personal.laserplan.bim.presentation.hideSelection
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -176,7 +181,22 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         Measure("Ancho", element.widthMm) { e, v -> (e as BimBeam).copy(widthMm = v) },
         Measure("Canto", element.depthMm) { e, v -> (e as BimBeam).copy(depthMm = v) }
     )
+    is BimCeiling -> listOfNotNull(
+        element.heightMm?.let { height ->
+            Measure("Altura libre", height) { e, v -> (e as BimCeiling).copy(heightMm = v) }
+        },
+        Measure("Placa", element.boardMm) { e, v -> (e as BimCeiling).copy(boardMm = v) }
+    )
+    is BimTiling -> listOf(
+        Measure("Altura", element.heightMm) { e, v -> (e as BimTiling).copy(heightMm = v) },
+        Measure("Espesor", element.thicknessMm) { e, v -> (e as BimTiling).copy(thicknessMm = v) }
+    )
     is BimDrainage -> when (element.part) {
+        BimDrainPart.CHANNEL -> listOf(
+            Measure("Ancho", element.widthMm) { e, v -> (e as BimDrainage).copy(widthMm = v) },
+            Measure("Fondo", element.depthMm) { e, v -> (e as BimDrainage).copy(depthMm = v) },
+            Measure("Salida Ø", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) }
+        )
         BimDrainPart.DRAIN -> listOf(
             Measure("Salida Ø", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
             Measure("Rejilla Ø", element.widthMm) { e, v -> (e as BimDrainage).copy(widthMm = v) }
@@ -185,6 +205,10 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
             Measure("Ancho", element.widthMm) { e, v -> (e as BimDrainage).copy(widthMm = v) },
             Measure("Fondo", element.depthMm) { e, v -> (e as BimDrainage).copy(depthMm = v) },
             Measure("Pendiente %", element.slopePercent) { e, v -> (e as BimDrainage).copy(slopePercent = v) }
+        )
+        BimDrainPart.OVERFLOW -> listOf(
+            Measure("Diámetro", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
+            Measure("Altura", element.depthMm) { e, v -> (e as BimDrainage).copy(depthMm = v) }
         )
         BimDrainPart.DOWNPIPE -> listOf(
             Measure("Diámetro", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
@@ -260,9 +284,21 @@ private fun ElementCard(
         onTurn = if (turnable) viewModel::turnSelectedElement else null,
         onDelete = viewModel::deleteSelection,
         note = built?.let { "Altura en obra: " + formatMillimeters(it) + " mm" }
+            ?: finishNote(state.document, element)
             ?: (element as? BimDrainage)?.takeIf { it.part != BimDrainPart.DRAIN }
                 ?.let { "Longitud: " + formatMillimeters(it.lengthMm) + " mm" }
             ?: (element as? BimRailing)?.let { BimMetalwork.notes(it).ifEmpty { null } }
             ?: (element as? BimGate)?.let { "Ancho: " + formatMillimeters(it.widthMm) + " mm" }
     )
+}
+
+/** Medición de un acabado: superficie vista. */
+private fun finishNote(document: BimDocument, element: BimBuildingElement): String? = when (element) {
+    is BimCeiling -> String.format(
+        Locale("es"), "Superficie: %.2f m²", BimFinishGeometry.ceilingAreaMm2(document, element) / 1e6
+    ) + (if (element.heightMm == null) " · inclinado" else "")
+    is BimTiling -> String.format(
+        Locale("es"), "Alicatado: %.2f m², huecos descontados", BimFinishGeometry.tilingAreaMm2(document, element) / 1e6
+    )
+    else -> null
 }

@@ -96,6 +96,12 @@ object BimRoofPlan {
                     labels += Label(centre(BimDrainageGeometry.gutterRing(piece)), "Canalón " +
                         piece.widthMm.toInt() + " · " + percent(piece.slopePercent))
                 }
+                if (piece.part == BimDrainPart.OVERFLOW) {
+                    labels += Label(
+                        BimPoint2(piece.location.xMm, piece.location.yMm - 4.0 * unit),
+                        "Rebosadero Ø" + piece.diameterMm.toInt()
+                    )
+                }
             }
         }
         for (pipe in pieces.filter { it.part == BimDrainPart.DOWNPIPE && pipe(document, it, level.elevationMm - BELOW_MM) != null }) {
@@ -136,6 +142,10 @@ object BimRoofPlan {
                 val at = BimPoint2(piece.location.xMm + ux * length * 0.75, piece.location.yMm + uy * length * 0.75)
                 arrow(lines, at, ux, uy, 8.0 * unit, unit)
             }
+            BimDrainPart.CHANNEL -> lines += Line(BimDrainageGeometry.gutterRing(piece), true)
+            BimDrainPart.OVERFLOW -> lines += Line(
+                BimDrainageGeometry.gutterRing(piece.copy(widthMm = piece.diameterMm)), true, filled = true
+            )
             BimDrainPart.DOWNPIPE -> Unit
         }
     }

@@ -204,7 +204,8 @@ data class BimFootingType(val name: String, val sideMm: Double, val depthMm: Dou
 enum class BimFoundationPart(val label: String) {
     FOOTING("Zapata"), BEAM("Riostra"), SLAB("Solera"), GRAVEL("Encachado"), BLINDING("Hormigón de limpieza"),
     CHAMBER_WALL("Muro de la cámara"), PALOMERO("Tabique palomero"), STRAP("Correa"), BOARD("Rasillón"),
-    DECK("Losa sanitaria"), FINISH("Suelo sobre la losa"), VENT("Rejilla de ventilación")
+    DECK("Losa sanitaria"), FINISH("Suelo sobre la losa"), VENT("Rejilla de ventilación"),
+    STAIR_SUPPORT("Apoyo de escalera")
 }
 
 /** Identidad de las mallas derivadas de la cimentación, para poder tocarlas. */
@@ -268,6 +269,7 @@ object BimFoundationIds {
             BimFoundationPart.DECK -> "${mm(data.sanitary?.slabMm ?: 0.0)} de espesor"
             BimFoundationPart.FINISH -> "${mm(data.sanitary?.finishMm ?: 0.0)} de espesor"
             BimFoundationPart.VENT -> "cámara ventilada"
+            BimFoundationPart.STAIR_SUPPORT -> "la losa baja hasta la cimentación"
         }
     }
 }
@@ -289,6 +291,20 @@ data class BimFoundationSolid(
 /** Zapatas bajo los pilares, riostras bajo muros y entre pilares, encachado y solera. */
 object BimFoundationGeometry {
     private const val ALIGN_MM = 150.0
+
+    /** Grueso del apoyo de una escalera: el de su losa. */
+    const val STAIR_SUPPORT_MM = 150.0
+
+    /** Planta del arranque de [stair], por donde su losa baja a la cimentación. */
+    private fun stairFoot(stair: BimStair): List<BimPoint2> {
+        val angle = Math.toRadians(stair.directionDeg)
+        val ux = cos(angle)
+        val uy = sin(angle)
+        val half = stair.widthMm / 2.0
+        fun at(u: Double, v: Double) =
+            BimPoint2(stair.location.xMm + ux * u - uy * v, stair.location.yMm + uy * u + ux * v)
+        return listOf(at(0.0, -half), at(STAIR_SUPPORT_MM, -half), at(STAIR_SUPPORT_MM, half), at(0.0, half))
+    }
 
     fun solids(document: BimDocument, level: BimLevel): List<BimFoundationSolid> {
         val data = level.foundation ?: return emptyList()
@@ -376,10 +392,47 @@ object BimFoundationGeometry {
         val sanitary = data.sanitary
         val masonry = if (sanitary == null) emptyList()
             else walls.mapNotNull { (a, b, thickness) -> strip(a, b, thickness) }
+        // Con cámara, la losa de una escalera de esta planta baja por ella hasta la cimentación.
+        val stairs = if (sanitary == null) emptyList()
+            else document.elements().filterIsInstance<BimStair>().filter { it.levelId == level.id }
+        val bases = result.filter { it.part == BimFoundationPart.FOOTING || it.part == BimFoundationPart.BEAM }
         for (shell in shells) {
             if (sanitary != null) {
                 val covered = BimSlabCommands.slabIn(document, level.id, shell) != null
-                result += BimSanitaryGeometry.solids(data, sanitary, top, shell, footprints, masonry, covered)
+                val deckBottom = top - sanitary.finishMm - sanitary.slabMm
+                val soleraTop = top - sanitary.depthMm
+                val supports = ArrayList<List<BimPoint2>>()
+                // Las partes que arrancan de una zapata o riostra atraviesan además solera y encachado.
+                val founded = ArrayList<List<BimPoint2>>()
+                for (stair in stairs) {
+                    val foot = stairFoot(stair)
+                    for (inside in BimSanitaryGeometry.interior(sanitary, shell)) {
+                        for (ring in BimRoomGeometry.common(inside, foot)) {
+                            var rest = listOf(listOf(ring))
+                            for (base in bases.filter { it.topMm <= soleraTop }) {
+                                for (over in BimRoomGeometry.common(ring, base.rings.first())) {
+                                    BimRoomGeometry.minus(over, founded + columns.map { BimBuildingGeometry.footprint(it) })
+                                        .forEach {
+                                            result += BimFoundationSolid(
+                                                BimFoundationPart.STAIR_SUPPORT, it, base.topMm, deckBottom
+                                            )
+                                        }
+                                    founded += over
+                                }
+                            }
+                            rest = rest.flatMap { BimRoomGeometry.minus(it.first(), founded) }
+                            rest.forEach {
+                                result += BimFoundationSolid(
+                                    BimFoundationPart.STAIR_SUPPORT, it, soleraTop, deckBottom
+                                )
+                            }
+                            supports += ring
+                        }
+                    }
+                }
+                result += BimSanitaryGeometry.solids(
+                    data, sanitary, top, shell, footprints, masonry, covered, supports, founded
+                )
                 continue
             }
             // Un forjado dibujado en la planta manda sobre la solera derivada.

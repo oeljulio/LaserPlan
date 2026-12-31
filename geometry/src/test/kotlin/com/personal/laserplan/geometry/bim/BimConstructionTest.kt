@@ -77,6 +77,37 @@ class BimConstructionTest {
     }
 
     @Test
+    fun aFinishedParapetHasCopingBandPostsAndRenderWithinItsHeight() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val ring = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val roof = BimRoof(
+            BimBuildingId("c"), "Cubierta 1", level, BimPoint2(2000.0, 3000.0), BimRoofForm.FLAT, 0.0, 0.0,
+            0.0, 2600.0, 300.0, outline = ring, parapetMm = 500.0, parapetFinish = BimParapetFinish()
+        )
+        document = run(document, BimCommand.PutElement(roof))
+        val pieces = BimSceneBuilder.build(document).meshes.filter { it.kind == BimMeshKind.PARAPET }
+        fun of(material: String) = pieces.filter { it.materialId == BimMaterialId(material) }
+            .flatMap { it.triangles }
+        // La albardilla de 240 vuela 45 mm sobre un peto de 150 y corona a la altura del peto.
+        assertEquals(-45.0, of("gres").minOf { it.xMm }, 1e-6)
+        assertEquals(3400.0, of("gres").maxOf { it.zMm }, 1e-6)
+        assertEquals(3375.0, of("mortero").maxOf { it.zMm }, 1e-6)
+        assertEquals(3275.0, of("bloque-hormigon").maxOf { it.zMm }, 1e-6)
+        assertEquals(15.0, of("bloque-hormigon").minOf { it.xMm }, 1e-6)
+        assertTrue(of("hormigon-armado").isNotEmpty())
+        // Nada de dentro dibuja líneas sobre el enfoscado: ni caras interiores ni la correa.
+        val lines = BimSceneBuilder.build(document).edges
+        assertTrue(lines.none { kotlin.math.abs(it.xMm - 15.0) < 1e-6 || kotlin.math.abs(it.xMm - 135.0) < 1e-6 })
+        assertTrue(lines.none { kotlin.math.abs(it.zMm - 3275.0) < 1e-6 })
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(35, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(roof, BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
     fun aFlatRoofCanHaveAParapet() {
         var document = BimDocument.empty()
         val level = document.levels().single().id
