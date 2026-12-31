@@ -114,6 +114,31 @@ data class BimWallType(
     val fireResistance: String? = null
 )
 
+/** Identificador de un tipo de sección de pilar o viga. */
+@JvmInline
+value class BimSectionTypeId(val value: String) {
+    init { require(value.isNotBlank()) { "El ID de tipo de sección no puede estar vacío." } }
+    companion object { fun generate() = BimSectionTypeId(UUID.randomUUID().toString()) }
+}
+
+/** Para qué elemento es un tipo de sección. */
+enum class BimSectionKind(val label: String) { COLUMN("Pilar"), BEAM("Viga") }
+
+/**
+ * Tipo de pilar o de viga: la sección y el material comunes a sus piezas, en mm.
+ * En un pilar, [widthMm] y [depthMm] son los lados; si es [circular], ambos son
+ * el diámetro. En una viga son el ancho y el canto, y [circular] es falso.
+ */
+data class BimSectionType(
+    val id: BimSectionTypeId,
+    val name: String,
+    val kind: BimSectionKind,
+    val widthMm: Double,
+    val depthMm: Double,
+    val materialId: BimMaterialId,
+    val circular: Boolean = false
+)
+
 /** Identificador semántico de un hueco anfitrionado. */
 @JvmInline
 value class BimOpeningId(val value: String) {
@@ -543,12 +568,14 @@ class BimDocument internal constructor(
     slabs: Map<BimSlabId, BimSlab> = emptyMap(),
     slabTypes: Map<BimSlabTypeId, BimSlabType> = emptyMap(),
     elements: Map<BimBuildingId, BimBuildingElement> = emptyMap(),
+    sectionTypes: Map<BimSectionTypeId, BimSectionType> = emptyMap(),
     /** Emplazamiento: ubicación, norte, parcela y terreno. */
     val site: BimSite = BimSite()
 ) {
     internal val elementStore: Map<BimBuildingId, BimBuildingElement> = immutableMap(elements)
     internal val slabTypeStore: Map<BimSlabTypeId, BimSlabType> = immutableMap(slabTypes)
     internal val slabStore: Map<BimSlabId, BimSlab> = immutableMap(slabs)
+    internal val sectionTypeStore: Map<BimSectionTypeId, BimSectionType> = immutableMap(sectionTypes)
     internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
     internal val openingStyleStore: Map<BimOpeningStyleId, BimOpeningStyle> = immutableMap(openingStyles)
     internal val wallTypeStore: Map<BimWallTypeId, BimWallType> = immutableMap(wallTypes)
@@ -580,7 +607,7 @@ class BimDocument internal constructor(
     fun withNewIdentity(newId: BimDocumentId = BimDocumentId.generate()): BimDocument = BimDocument(
         newId, name, revision, levelStore, nodeStore, wallStore, openingStore, spaceStore,
         documentationStore, draftingStore, parameterProvenanceStore, wallTypeStore, materialStore,
-        openingStyleStore, slabStore, slabTypeStore, elementStore, site
+        openingStyleStore, slabStore, slabTypeStore, elementStore, sectionTypeStore, site
     )
 
     init {
@@ -621,6 +648,10 @@ class BimDocument internal constructor(
     fun slabTypes(): List<BimSlabType> = immutableList(slabTypeStore.values.sortedBy { it.id.value })
     /** Busca un tipo de forjado. */
     fun slabType(id: BimSlabTypeId): BimSlabType? = slabTypeStore[id]
+    /** Devuelve los tipos de pilar y viga en orden estable por ID. */
+    fun sectionTypes(): List<BimSectionType> = immutableList(sectionTypeStore.values.sortedBy { it.id.value })
+    /** Tipo de sección con [id], si existe. */
+    fun sectionType(id: BimSectionTypeId): BimSectionType? = sectionTypeStore[id]
     /** Forjados en orden estable por ID. */
     fun slabs(): List<BimSlab> = immutableList(slabStore.values.sortedBy { it.id.value })
     /** Busca un forjado por su identidad. */
@@ -702,10 +733,11 @@ class BimDocument internal constructor(
         slabs: Map<BimSlabId, BimSlab> = slabStore,
         slabTypes: Map<BimSlabTypeId, BimSlabType> = slabTypeStore,
         elements: Map<BimBuildingId, BimBuildingElement> = elementStore,
+        sectionTypes: Map<BimSectionTypeId, BimSectionType> = sectionTypeStore,
         site: BimSite = this.site
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles, slabs, slabTypes, elements, site
+        wallTypes, materials, openingStyles, slabs, slabTypes, elements, sectionTypes, site
     )
 
     internal fun nextRevision(): Long {
@@ -740,6 +772,7 @@ class BimDocument internal constructor(
             slabs: List<BimSlab> = emptyList(),
             slabTypes: List<BimSlabType> = emptyList(),
             elements: List<BimBuildingElement> = emptyList(),
+            sectionTypes: List<BimSectionType> = emptyList(),
             site: BimSite = BimSite()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
@@ -765,6 +798,7 @@ class BimDocument internal constructor(
                 uniqueMap(slabs, { it.id }, "forjado"),
                 uniqueMap(slabTypes, { it.id }, "tipo de forjado"),
                 uniqueMap(elements, { it.id }, "elemento"),
+                uniqueMap(sectionTypes, { it.id }, "tipo de sección"),
                 site
             )
         }
@@ -1116,6 +1150,40 @@ object BimDocumentValidator {
             }
         }
 
+        for (type in document.sectionTypeStore.values.sortedBy { it.id.value }) {
+            val id = type.id.value
+            if (type.name.isBlank()) error("SECTION_TYPE_NAME_EMPTY", "El tipo necesita un nombre.", id)
+            if (document.sectionTypeStore.values.count {
+                    it.kind == type.kind && it.name.trim().equals(type.name.trim(), true)
+                } > 1
+            ) error("SECTION_TYPE_NAME_DUPLICATED", "Ya existe un tipo con ese nombre.", id)
+            if (!listOf(type.widthMm, type.depthMm).all { it.isFinite() && it >= 1.0 } ||
+                type.circular && (type.kind == BimSectionKind.BEAM || type.widthMm != type.depthMm)
+            ) error("SECTION_TYPE_INVALID", "La sección del tipo no es válida.", id)
+            if (type.materialId !in document.materialStore) {
+                error("MATERIAL_MISSING", "El material está en uso o no existe.", id)
+            }
+        }
+        for (element in document.elementStore.values.sortedBy { it.id.value }) {
+            val typeId = when (element) {
+                is BimColumn -> element.typeId
+                is BimBeam -> element.typeId
+                else -> null
+            } ?: continue
+            val type = document.sectionTypeStore[typeId]
+            val matches = when (element) {
+                is BimColumn -> type?.kind == BimSectionKind.COLUMN && element.circular == type.circular &&
+                    element.widthMm == type.widthMm && (type.circular || element.depthMm == type.depthMm) &&
+                    element.materialId == type.materialId
+                is BimBeam -> type?.kind == BimSectionKind.BEAM && element.widthMm == type.widthMm &&
+                    element.depthMm == type.depthMm && element.materialId == type.materialId
+                else -> true
+            }
+            if (type == null) error("SECTION_TYPE_MISSING", "El tipo está en uso o no existe.", element.id.value)
+            else if (!matches) {
+                error("SECTION_TYPE_MISMATCH", "La sección y el material los fija su tipo.", element.id.value)
+            }
+        }
         for (type in document.slabTypeStore.values.sortedBy { it.id.value }) {
             val id = type.id.value
             if (type.name.isBlank()) error("SLAB_TYPE_NAME_EMPTY", "El tipo de forjado necesita un nombre.", id)

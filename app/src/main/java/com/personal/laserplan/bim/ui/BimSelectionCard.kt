@@ -175,9 +175,11 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         val height = Measure("Altura", element.heightMm) { e, v ->
             (e as BimColumn).copy(heightMm = v, fixedHeight = true, topLink = null)
         }
-        if (element.circular) listOf(width, height) else listOf(width, depth, height)
+        // Con tipo, la sección se cambia en el tipo y aquí solo queda la altura.
+        if (element.typeId != null) listOf(height)
+        else if (element.circular) listOf(width, height) else listOf(width, depth, height)
     }
-    is BimBeam -> listOf(
+    is BimBeam -> if (element.typeId != null) emptyList() else listOf(
         Measure("Ancho", element.widthMm) { e, v -> (e as BimBeam).copy(widthMm = v) },
         Measure("Canto", element.depthMm) { e, v -> (e as BimBeam).copy(depthMm = v) }
     )
