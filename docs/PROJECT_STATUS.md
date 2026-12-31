@@ -6,18 +6,15 @@ Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 
 ## Ramas
 
-`main` (`4ee999f`) incluye niveles, secciones y alzados, interfaz compacta, emplazamiento y
-recorte 3D, unidos el 2026-12-30 a petición del usuario. CI #595 `52820785841` correcta sobre
-ese commit (lanzada a mano: el commit de cabeza llevaba `[skip ci]`), APK Debug (artefacto
-`18268938377`) con la firma habitual. El usuario da por buenos en el móvil las correcciones
-de la CI #592 y el recorte 3D.
+`main` (`8a50e34`) incluye desde el 2026-12-31, a petición del usuario, el trabajo de
+`bim/vivienda-prueba`: caso de referencia, pluviales, planta de cubiertas, cubierta por capas,
+hormigón de limpieza y cerramiento del solar. CI #632 `52968528767` correcta sobre ese commit,
+APK Debug (artefacto `18330678685`) con la firma habitual. El usuario vio las pantallas en el
+móvil («está bastante bien»).
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`ec7ef19`), **sin unir a `main`**: CI #631 `52960143607` correcta, APK
-Debug con la firma habitual. Pendiente de prueba en el móvil.
-
-## Caso de referencia (rama `bim/vivienda-prueba`)
+## Caso de referencia
 
 - Zapatas rectangulares, descentradas y combinadas, cota de cimentación, riostras a mano con
   desvío lateral y vigas inclinadas (formato 28).
