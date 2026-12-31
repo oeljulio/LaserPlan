@@ -22,7 +22,7 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
 - Zapatas rectangulares, descentradas y combinadas, cota de cimentación, riostras a mano con
   desvío lateral y vigas inclinadas (formato 28).
 - `BimReferenceHouseTest` modela la vivienda publicada en RIULL (915/36969). Zapatas 6,520 m³
-  (proyecto 6,52); riostras 5,09 (5,03); pilares desde zapata 4,25 (3,94).
+  (proyecto 6,52); riostras 5,09 (5,03); pilares desde zapata 4,23 (3,94).
 - Límites vistos al modelar: sin hormigón de limpieza, zapata corrida del muro perimetral,
   forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón.
 - Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
@@ -42,7 +42,11 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
 - Las riostras sobre su zapata acaban en el eje del pilar. Las vigas tienen desvío lateral
   editable (formato 30) y en extremos sobre pilar llegan hasta su cara. Las vigas con cotas
   propias recortan la cubierta inclinada y los muros que tienen debajo.
-- Sin reproducir: franja de pavimento vista en el canto de fachada (pendiente de captura).
+- CI #624 `52873822501` sobre `2966b89` correcta, APK Debug y firma comprobadas: lindero como línea
+  fina de 6 cm a inglete (era la «franja» de fachada); muros bajo viga o escalera descuentan los
+  pilares (eran las manchas, con prueba que lo vigila); aristas adelantadas hacia la cámara contra
+  las rayas discontinuas; P4-P6 altos de 25×25 en el eje 6025 (dato de la vivienda).
+- Pendiente de confirmar en el móvil: manchas, rayas y bloques.
 
 ## Cotas
 
