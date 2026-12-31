@@ -199,6 +199,26 @@ class BimReferenceHouseTest {
         drain(2, top, p(2360, 6420), p(2850, 6420), 2600.0)
     }
 
+    /**
+     * Cerrajería (PC-15, PA-04 y memoria 3.8.5): barandilla B-1 de 2,80 × 0,85 a 5 cm del suelo del
+     * acceso (-0,15), portón P-E de 2,30 × 1,40 a 15 cm del patio (-0,20) con hojas de 1,30 y 1,00, y
+     * pasamanos Ø40 a 1,00 m a la derecha de la escalera. El relleno ciego del portón es un supuesto.
+     */
+    private fun metalwork(pb: BimLevelId) {
+        run(BimCommand.PutElement(BimRailing(
+            BimBuildingId("barandilla-b1"), "Barandilla B-1", pb, p(2750, 50), BimRailingKind.BARS,
+            p(5550, 50), 900.0, -150.0, 50.0
+        )))
+        run(BimCommand.PutElement(BimGate(
+            BimBuildingId("porton-pe"), "Portón P-E", pb, p(200, 100), p(2500, 100), 1400.0, -200.0, 150.0,
+            firstLeafMm = 1300.0
+        )))
+        run(BimCommand.PutElement(BimRailing(
+            BimBuildingId("pasamanos"), "Pasamanos", pb, p(7315, 250), BimRailingKind.HANDRAIL,
+            heightMm = BimRailing.HANDRAIL_HEIGHT_MM, stairId = BimBuildingId("escalera")
+        )))
+    }
+
     private fun build() {
         val ground = document.levels().single()
         val pb = ground.id
@@ -502,6 +522,7 @@ class BimReferenceHouseTest {
             }
         }
         rainwater(pa, top)
+        metalwork(pb)
     }
 
     private fun line(name: String, value: Double) = "CIFRA " + name + ": " + String.format(Locale.ROOT, "%.3f", value)
@@ -625,6 +646,23 @@ class BimReferenceHouseTest {
                     t.sumOf { it.xMm } / 3.0 in 2300.0..7600.0
             }
         assertTrue("pavimento bajo pared: ${finish.size}", finish.isEmpty())
+        fun metal(id: String) = scene.meshes.single { it.elementId == id && it.kind == BimMeshKind.RAILING }
+            .triangles
+        // PC-15: B-1 de 2,80 m, corona a 0,90 del acceso y arranca a 0,05.
+        val guard = metal("barandilla-b1")
+        assertEquals(2800.0, guard.maxOf { it.xMm } - guard.minOf { it.xMm }, 1e-6)
+        assertEquals(750.0, guard.maxOf { it.zMm }, 1e-6)
+        assertEquals(-100.0, guard.minOf { it.zMm }, 1e-6)
+        // P-E: 2,30 m con 10 mm de juego en los extremos, de -0,05 a +1,35.
+        val gate = metal("porton-pe")
+        assertEquals(2290.0, gate.maxOf { it.xMm } - gate.minOf { it.xMm }, 1e-6)
+        assertEquals(-50.0, gate.minOf { it.zMm }, 1e-6)
+        assertEquals(1350.0, gate.maxOf { it.zMm }, 1e-6)
+        // El pasamanos sube con la escalera sin salir de ella y a 4 cm de su borde.
+        val handrail = metal("pasamanos")
+        assertEquals(7690.0, handrail.filter { it.xMm < 7700.0 }.maxOf { it.xMm }, 0.5)
+        assertEquals(7730.0, handrail.maxOf { it.xMm }, 1e-6)
+        assertEquals(3980.0, handrail.maxOf { it.zMm }, 25.0)
         overlaps(scene)
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }

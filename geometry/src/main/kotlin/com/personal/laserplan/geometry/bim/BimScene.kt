@@ -681,6 +681,17 @@ object BimSceneBuilder {
                         )
                         BimMeshKind.DRAINAGE
                     }
+                    is BimRailing -> {
+                        BimMetalwork.solids(
+                            element, element.stairId?.let { document.element(it) as? BimStair },
+                            level.elevationMm, triangles, edges
+                        )
+                        BimMeshKind.RAILING
+                    }
+                    is BimGate -> {
+                        BimMetalwork.solids(element, level.elevationMm, triangles, edges)
+                        BimMeshKind.RAILING
+                    }
                 }
                 meshes += BimMesh(element.id.value, kind, triangles)
                 owners.take(element.id.value, edges, edgesFrom)

@@ -2,6 +2,11 @@ package com.personal.laserplan.bim.ui
 
 import com.personal.laserplan.bim.presentation.divertDownpipe
 import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimGate
+import com.personal.laserplan.geometry.bim.BimGateInfill
+import com.personal.laserplan.geometry.bim.BimMetalwork
+import com.personal.laserplan.geometry.bim.BimRailing
+import com.personal.laserplan.geometry.bim.BimRailingKind
 import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.bim.presentation.deleteSelectedElement
 import com.personal.laserplan.bim.presentation.editSlabType
@@ -217,7 +222,9 @@ private fun Numbers(
                 viewModel.updateElement(build(values.filterNotNull()))
             }
         }) { Text("Guardar") }
-        if (element !is BimRoof && element !is BimBeam && !(element is BimColumn && element.circular)) {
+        if (element !is BimRoof && element !is BimBeam && !(element is BimColumn && element.circular) &&
+            !(element is BimRailing && element.stairId != null)
+        ) {
             TextButton(onClick = viewModel::turnSelectedElement) { Text("Girar 90°") }
         }
         TextButton(onClick = viewModel::deleteSelectedElement) {
@@ -409,6 +416,65 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         val top = BimBeams.top(document, element) - (document.level(element.levelId)?.elevationMm ?: 0.0)
                         viewModel.updateElement(element.copy(startTopMm = top, endTopMm = top))
                     }) { Text("Inclinar") }
+                }
+            }
+            is BimRailing -> {
+                Text(
+                    element.kind.label + ". Sin cálculo resistente. " + BimMetalwork.notes(element),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                if (element.stairId != null) {
+                    Choice(if (element.rightSide) "Lado derecho al subir" else "Lado izquierdo al subir", listOf(
+                        "Lado derecho al subir" to { viewModel.updateElement(element.copy(rightSide = true)) },
+                        "Lado izquierdo al subir" to { viewModel.updateElement(element.copy(rightSide = false)) }
+                    ))
+                    Choice(element.kind.label, BimRailingKind.values().map { kind ->
+                        kind.label to { viewModel.updateElement(element.copy(kind = kind)) }
+                    })
+                }
+                if (element.kind == BimRailingKind.BARS) {
+                    Numbers(element, listOf(
+                        Field("Altura mm", element.heightMm), Field("Hueco máximo mm", element.clearMm),
+                        Field("Barrote mm", element.barMm), Field("Barandal mm", element.railMm),
+                        Field("Hueco inferior mm", element.bottomGapMm),
+                        Field("Suelo sobre la planta mm", element.baseOffsetMm)
+                    ), viewModel) {
+                        element.copy(
+                            heightMm = it[0], clearMm = it[1], barMm = it[2], railMm = it[3], bottomGapMm = it[4],
+                            baseOffsetMm = it[5]
+                        )
+                    }
+                } else {
+                    Numbers(element, listOf(
+                        Field("Altura mm", element.heightMm), Field("Diámetro mm", element.railMm),
+                        Field("Separación de la pared mm", element.wallGapMm)
+                    ), viewModel) { element.copy(heightMm = it[0], railMm = it[1], wallGapMm = it[2]) }
+                }
+            }
+            is BimGate -> {
+                Text(
+                    "Puerta de cerrajería. Ancho " + millimeters(element.widthMm) + " mm.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Choice(if (element.leaves == 1) "Una hoja" else "Dos hojas", listOf(
+                    "Una hoja" to { viewModel.updateElement(element.copy(leaves = 1, firstLeafMm = null)) },
+                    "Dos hojas" to { viewModel.updateElement(element.copy(leaves = 2)) }
+                ))
+                Choice(element.infill.label, BimGateInfill.values().map { infill ->
+                    infill.label to { viewModel.updateElement(element.copy(infill = infill)) }
+                })
+                TextButton(onClick = { viewModel.updateElement(element.copy(opensLeft = !element.opensLeft)) }) {
+                    Text("Abrir hacia el otro lado")
+                }
+                Numbers(element, listOf(
+                    Field("Alto de hoja mm", element.heightMm), Field("Hueco inferior mm", element.bottomGapMm),
+                    Field("Suelo sobre la planta mm", element.baseOffsetMm)
+                ) + if (element.leaves == 2) listOf(Field("Primera hoja mm", element.leafWidths().first()))
+                else emptyList(), viewModel) {
+                    element.copy(
+                        heightMm = it[0], bottomGapMm = it[1], baseOffsetMm = it[2],
+                        firstLeafMm = it.getOrNull(3) ?: element.firstLeafMm
+                    )
                 }
             }
             is BimSlabHole -> Numbers(element, listOf(

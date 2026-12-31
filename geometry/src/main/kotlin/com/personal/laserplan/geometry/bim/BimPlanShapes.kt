@@ -33,6 +33,15 @@ object BimPlanShapes {
                 // La cubierta no se dibuja y las vigas van en el plano de estructura.
                 is BimRoof, is BimBeam -> null
                 is BimDrainage -> BimPlanShape(element.id, BimElementPlacement.rings(element), emptyList(), false)
+                is BimRailing -> {
+                    val stair = element.stairId?.let { document.element(it) as? BimStair }
+                    val strips = BimMetalwork.runs(element, stair).filter { it.length >= 1.0 }
+                        .map { it.box(0.0, it.length, 0.0, maxOf(element.railMm, element.barMm)) }
+                    BimPlanShape(element.id, strips, emptyList(), false)
+                }
+                is BimGate -> BimPlanShape(
+                    element.id, BimElementPlacement.rings(element), BimMetalwork.swings(element), false
+                )
             }
         }
     }

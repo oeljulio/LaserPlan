@@ -72,6 +72,7 @@ internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double,
     elements.filterIsInstance<BimDrainage>().firstOrNull { piece ->
         BimElementPlacement.rings(piece).any { inside(it) } || piece.location.distanceTo(point) <= toleranceMm
     }?.let { return it }
+    metalworkAt(point, toleranceMm)?.let { return it }
     return BimStoreys.columnsOn(state.document, level).firstOrNull {
         it.column.id.value !in hidden && (it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint))
     }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->

@@ -153,7 +153,8 @@ internal fun BimToolBar(
             tool("Forjado", BimEditorTool.SLAB), tool("Cubierta", BimEditorTool.ROOF),
             tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
             tool("Sumidero", BimEditorTool.DRAIN), tool("Canalón", BimEditorTool.GUTTER),
-            tool("Bajante", BimEditorTool.DOWNPIPE)
+            tool("Bajante", BimEditorTool.DOWNPIPE),
+            tool("Barandilla", BimEditorTool.RAILING), tool("Verja", BimEditorTool.GATE)
         )
         BimToolCategory.PLANS -> listOf(
             tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT),
@@ -245,6 +246,8 @@ private fun toolName(state: BimEditorUiState): String = when (state.activeTool) 
     BimEditorTool.GUTTER -> "Canalón"
     BimEditorTool.DOWNPIPE -> "Bajante"
     BimEditorTool.SLAB -> "Forjado"
+    BimEditorTool.RAILING -> "Barandilla"
+    BimEditorTool.GATE -> "Verja"
     BimEditorTool.ROOF -> "Cubierta"
     BimEditorTool.STAIR -> "Escalera"
     BimEditorTool.HOLE -> "Hueco"

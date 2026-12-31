@@ -101,6 +101,10 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                 at = column ?: nearestNode(point, toleranceMm)
                 note = if (column != null) "En el pilar" else if (at != point) "En la esquina" else null
             }
+            BimEditorTool.RAILING, BimEditorTool.GATE -> {
+                at = nearestNode(point, toleranceMm)
+                note = if (at != point) "En la esquina" else null
+            }
             BimEditorTool.DIMENSION -> if (state.cotaWholeWall && state.cotaReference != null) {
                 note = if (wallAt(point, toleranceMm) == null) "Apunta a un muro" else "Acotar este muro"
             } else if (state.cotaPending != null) {

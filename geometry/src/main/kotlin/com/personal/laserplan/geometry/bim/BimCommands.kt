@@ -417,8 +417,12 @@ object BimCommandProcessor {
                 is BimCommand.RemoveSpace -> spaces.remove(item.id)
                     ?: throw BimModelException("No existe el espacio " + item.id.value + ".")
                 is BimCommand.PutElement -> elements[item.value.id] = item.value
-                is BimCommand.RemoveElement -> elements.remove(item.id)
-                    ?: throw BimModelException("No existe el elemento " + item.id.value + ".")
+                is BimCommand.RemoveElement -> {
+                    elements.remove(item.id)
+                        ?: throw BimModelException("No existe el elemento " + item.id.value + ".")
+                    // Las barandillas alojadas en una escalera se van con ella.
+                    elements.values.removeAll { it is BimRailing && it.stairId == item.id }
+                }
                 is BimCommand.PutSite -> site = item.value.copy(
                     parcel = Collections.unmodifiableList(ArrayList(item.value.parcel)),
                     terrain = Collections.unmodifiableList(ArrayList(item.value.terrain))
