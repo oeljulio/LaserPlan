@@ -28,6 +28,9 @@ data class BimProject(val id: String, val name: String, val directory: Path)
 class BimProjectStore(private val root: Path) {
     private val projects: Path get() = root.resolve("bim-projects")
 
+    /** Carpeta de la biblioteca de tipos, común a todos los proyectos. */
+    val libraryDirectory: Path get() = root.resolve("bim-library")
+
     /** El principal primero y el resto ordenados por nombre. */
     fun list(): List<BimProject> {
         val others = if (Files.isDirectory(projects)) {

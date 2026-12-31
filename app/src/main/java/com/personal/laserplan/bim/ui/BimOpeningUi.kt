@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.createOpeningStyleFromSelection
 import com.personal.laserplan.bim.presentation.deleteSelectedOpening
 import com.personal.laserplan.bim.presentation.editOpeningStyle
 import com.personal.laserplan.bim.presentation.newOpeningStyle
@@ -316,6 +317,10 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
                 )
             }
             TextButton(onClick = { viewModel.editOpeningStyle(style.id) }) { Text("Editar tipo") }
+        } else if (opening.type != BimOpeningType.PASSAGE) {
+            TextButton(onClick = { viewModel.createOpeningStyleFromSelection() }) {
+                Text("Crear tipo con estas medidas")
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             // Con tipo, el ancho y el alto salen de él.

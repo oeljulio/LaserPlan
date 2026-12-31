@@ -1,5 +1,7 @@
 package com.personal.laserplan
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.personal.laserplan.bim.ui.LocalBimLibrary
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
@@ -63,8 +65,10 @@ class MainActivity : ComponentActivity() {
                         BackHandler { home = true }
                         // key() descarta todo el estado de pantalla al cambiar de proyecto.
                         key(projects.current.id) {
-                            BimEditorRoute(projects.editor, projects.current.name) { levelName, levels ->
-                                BimProjectBar(projects, { home = true }, levelName, levels)
+                            CompositionLocalProvider(LocalBimLibrary provides projects.library) {
+                                BimEditorRoute(projects.editor, projects.current.name) { levelName, levels ->
+                                    BimProjectBar(projects, { home = true }, levelName, levels)
+                                }
                             }
                         }
                     }

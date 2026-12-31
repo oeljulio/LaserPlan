@@ -64,6 +64,8 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
     }
     val current = projects.current.id
     var trashOpen by rememberSaveable { mutableStateOf(false) }
+    var libraryOpen by rememberSaveable { mutableStateOf(false) }
+    if (libraryOpen) BimLibraryManager(projects.library) { libraryOpen = false }
     // Recientes primero, como en la pantalla de inicio de otros programas BIM.
     val others = remember(current, projects.notice, projects.listRevision) {
         projects.list().filter { it.id != current }
@@ -117,6 +119,10 @@ fun BimHomeScreen(projects: BimProjectsViewModel, onEnter: () -> Unit) {
                     onEnter()
                 }) { Text("Crear") }
             }
+        }
+
+        OutlinedButton(onClick = { libraryOpen = true }, modifier = touch.fillMaxWidth().testTag("home-library")) {
+            Text("Biblioteca de tipos")
         }
 
         projects.notice?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

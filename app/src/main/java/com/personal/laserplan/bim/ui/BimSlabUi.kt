@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimLibraryKind
+import com.personal.laserplan.bim.presentation.slabTypeUses
+import com.personal.laserplan.bim.presentation.piecesSharingSlabType
+import com.personal.laserplan.bim.presentation.saveSlabTypeForSelection
+import com.personal.laserplan.bim.presentation.createSlabTypeFromSelection
 import com.personal.laserplan.bim.presentation.assignSlabType
 import com.personal.laserplan.bim.presentation.deleteSlabType
 import com.personal.laserplan.bim.presentation.duplicateSlabType
@@ -59,6 +64,18 @@ internal fun BimSlabTypeSelector(
     roof: Boolean = false
 ) {
     var open by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val library = LocalBimLibrary.current
+    if (picking && library != null) {
+        BimLibraryPicker(
+            library, viewModel,
+            accepts = { source, item ->
+                item.kind == BimLibraryKind.SLAB &&
+                    (source.slabType(BimSlabTypeId(item.id))?.use == BimSlabUse.ROOF) == roof
+            },
+            onAdded = { onChoose(BimSlabTypeId(it)) }, onDismiss = { picking = false }
+        )
+    }
     val type = selected?.let(document::slabType)
     Box(Modifier.fillMaxWidth()) {
         OutlinedButton(
@@ -77,6 +94,11 @@ internal fun BimSlabTypeSelector(
                 DropdownMenuItem(
                     text = { Text(item.name + " · " + millimeters(item.thicknessMm) + " mm") },
                     onClick = { open = false; onChoose(item.id) }
+                )
+            }
+            if (library != null) {
+                DropdownMenuItem(
+                    text = { Text("Desde la biblioteca…") }, onClick = { open = false; picking = true }
                 )
             }
             BimSlabCatalog.templates.filter { template ->
@@ -104,6 +126,7 @@ internal fun BimSlabTypeEditor(document: BimDocument, type: BimSlabType, viewMod
     var use by remember(type) { mutableStateOf(type.use) }
     var usesOpen by remember { mutableStateOf(false) }
     var materialId by remember(type.id) { mutableStateOf<BimMaterialId?>(null) }
+    var scoped by remember(type) { mutableStateOf<BimSlabType?>(null) }
     var layers by remember(type) {
         mutableStateOf(type.layers.map { LayerDraft(it.materialId, millimeters(it.thicknessMm), it.function) })
     }
@@ -118,7 +141,7 @@ internal fun BimSlabTypeEditor(document: BimDocument, type: BimSlabType, viewMod
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Tipo de forjado · en uso: " + document.slabs().count { it.typeId == type.id },
+                "Tipo de forjado · en uso: " + slabTypeUses(document, type.id),
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f)
             )
             TextButton(onClick = { viewModel.editSlabType(null) }) { Text("Cerrar") }
@@ -201,11 +224,22 @@ internal fun BimSlabTypeEditor(document: BimDocument, type: BimSlabType, viewMod
                     viewModel.showMessage("Revisa los espesores de las capas.")
                 } else {
                     focus.clearFocus(force = true)
-                    viewModel.saveSlabType(type.copy(name = name.trim(), use = use, layers = drafted))
+                    val edited = type.copy(name = name.trim(), use = use, layers = drafted)
+                    if (edited != type && viewModel.piecesSharingSlabType(type.id) > 0) scoped = edited
+                    else viewModel.saveSlabType(edited)
                 }
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Guardar tipo") }
+        scoped?.let { edited ->
+            BimTypeScopeDialog(
+                viewModel.piecesSharingSlabType(type.id), "forjados o cubiertas",
+                onAll = { scoped = null; viewModel.saveSlabType(edited) },
+                onOne = { scoped = null; viewModel.saveSlabTypeForSelection(edited) },
+                onDismiss = { scoped = null }
+            )
+        }
+        BimSaveToLibraryButton(document, BimLibraryKind.SLAB, type.id.value)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = { viewModel.duplicateSlabType(type.id) }, modifier = Modifier.weight(1f)) {
                 Text("Duplicar")
@@ -231,6 +265,11 @@ internal fun BimSlabProperties(document: BimDocument, slab: BimSlab, viewModel: 
         BimSlabTypeSelector(document, slab.typeId, viewModel, viewModel::assignSlabType)
         slab.typeId?.let { id ->
             TextButton(onClick = { viewModel.editSlabType(id) }) { Text("Editar capas del tipo") }
+        }
+        if (slab.typeId == null) {
+            TextButton(onClick = { viewModel.createSlabTypeFromSelection() }) {
+                Text("Crear tipo: hormigón con este espesor")
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(

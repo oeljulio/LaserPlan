@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimLibraryKind
+import com.personal.laserplan.bim.presentation.wallsSharingType
+import com.personal.laserplan.bim.presentation.saveWallTypeForSelection
 import com.personal.laserplan.bim.presentation.chooseWallType
 import com.personal.laserplan.bim.presentation.deleteWallType
 import com.personal.laserplan.bim.presentation.duplicateWallType
@@ -72,6 +75,14 @@ internal fun BimWallTypeSelector(
     viewModel: BimEditorViewModel
 ) {
     var open by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val library = LocalBimLibrary.current
+    if (picking && library != null) {
+        BimLibraryPicker(
+            library, viewModel, accepts = { _, item -> item.kind == BimLibraryKind.WALL },
+            onAdded = { viewModel.chooseWallType(BimWallTypeId(it)) }, onDismiss = { picking = false }
+        )
+    }
     val type = selected?.let(document::wallType)
     Box(Modifier.fillMaxWidth()) {
         OutlinedButton(
@@ -98,6 +109,11 @@ internal fun BimWallTypeSelector(
                 text = { Text("Nuevo tipo") },
                 onClick = { open = false; viewModel.newWallType() }
             )
+            if (library != null) {
+                DropdownMenuItem(
+                    text = { Text("Desde la biblioteca…") }, onClick = { open = false; picking = true }
+                )
+            }
             BimWallCatalog.templates.forEach { template ->
                 DropdownMenuItem(
                     text = { Text("Plantilla: " + template.name) },
@@ -201,6 +217,7 @@ internal fun BimWallTypeEditor(
     var thickness by remember(type.id, type.thicknessMm) { mutableStateOf(millimeters(type.thicknessMm)) }
     var function by remember(type.id, type.function) { mutableStateOf(type.function) }
     var functionsOpen by remember { mutableStateOf(false) }
+    var scoped by remember(type.id) { mutableStateOf<BimWallType?>(null) }
     var layers by remember(type.id, type.layers) {
         mutableStateOf(type.layers.map { LayerDraft(it.materialId, millimeters(it.thicknessMm), it.function) })
     }
@@ -332,16 +349,25 @@ internal fun BimWallTypeEditor(
                         viewModel.showMessage("Revisa los números del tipo.")
                     } else {
                         focusManager.clearFocus(force = true)
-                        viewModel.saveWallType(
-                            type.copy(
-                                name = name, function = function, thicknessMm = value, layers = drafted,
-                                acousticRaDba = ra, fireResistance = fire.trim().ifEmpty { null }
-                            )
+                        val edited = type.copy(
+                            name = name, function = function, thicknessMm = value, layers = drafted,
+                            acousticRaDba = ra, fireResistance = fire.trim().ifEmpty { null }
                         )
+                        if (edited != type && viewModel.wallsSharingType(type.id) > 0) scoped = edited
+                        else viewModel.saveWallType(edited)
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Guardar tipo") }
+            scoped?.let { edited ->
+                BimTypeScopeDialog(
+                    viewModel.wallsSharingType(type.id), "muros",
+                    onAll = { scoped = null; viewModel.saveWallType(edited) },
+                    onOne = { scoped = null; viewModel.saveWallTypeForSelection(edited) },
+                    onDismiss = { scoped = null }
+                )
+            }
+            BimSaveToLibraryButton(document, BimLibraryKind.WALL, type.id.value)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedButton(
                     onClick = { viewModel.duplicateWallType(type.id) },
