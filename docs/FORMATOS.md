@@ -6,7 +6,7 @@ mismo cambio que añada una versión.
 ## Edificio: `laserplan-bim`
 
 JSON determinista con SHA-256. Se escribe la versión más baja que admite el contenido (mínimo
-2) y se leen de la 1 a la 38. Guardado atómico con copia de seguridad. No se acepta el formato
+2) y se leen de la 1 a la 39. Guardado atómico con copia de seguridad. No se acepta el formato
 anterior a BIM (`laserplan-plan`).
 
 | Versión | Se usa cuando hay |
@@ -49,6 +49,7 @@ anterior a BIM (`laserplan-plan`).
 | 36 | Falsos techos (`ceiling`), alicatados (`tiling`) y canaleta (`CHANNEL`); solo si se usa alguno. En `main` |
 | 37 | Tipos de pilar y viga (`sectionTypes` y `typeId` en la pieza); solo si hay alguno. En `main` |
 | 38 | Tipos de escalera, barandilla y puerta de cerrajería (`partTypes` y `typeId` en la pieza); solo si hay alguno |
+| 39 | Tipos de falso techo y alicatado; solo si hay alguno |
 
 Si el archivo principal no se puede leer (dañado o de una versión más nueva), se abre la copia
 anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ilegible-<id>`.
