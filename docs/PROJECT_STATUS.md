@@ -14,10 +14,11 @@ móvil («está bastante bien»).
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/barandillas` (desde `main`): cerrajería. CI #633 `52970838300` correcta sobre `4ac0a24`, APK
-Debug (artefacto `18331223976`) con la firma habitual. Sin unir; pendiente de prueba en el móvil.
+`bim/barandillas` (cerrajería) está unida a `main` (`80bc8a6`) desde el 2026-12-31, a petición del
+usuario, que dio la prueba en el móvil por buena. CI #634 `52972739478` correcta sobre ese commit,
+APK Debug (artefacto `18332423881`) con la firma habitual.
 
-## Cerrajería (en `bim/barandillas`)
+## Cerrajería
 
 - Barandilla de barrotes libre o sobre escalera, pasamanos y puerta exterior de una o dos hojas
   (formato 33), categoría «Cerrajería». En la barra: «Forjados y cubiertas» → Barandilla y Verja.

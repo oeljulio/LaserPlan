@@ -43,7 +43,7 @@ anterior a BIM (`laserplan-plan`).
 | 30 | Desvío lateral de vigas (`offsetMm`) |
 | 31 | Pluviales (`drainage`): sumidero, canalón y bajante |
 | 32 | Hormigón de limpieza y zapatas corridas (`blindingMm`, `strips`) |
-| 33 | Cerrajería (`railing`, `gate`); solo si hay alguna. Rama `bim/barandillas`, sin unir a `main` |
+| 33 | Cerrajería (`railing`, `gate`); solo si hay alguna |
 
 Si el archivo principal no se puede leer (dañado o de una versión más nueva), se abre la copia
 anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ilegible-<id>`.
