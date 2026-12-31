@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
@@ -53,6 +55,17 @@ import com.personal.laserplan.geometry.jts.BimRoomFace
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import java.util.Locale
 
+/**
+ * Sitio de un rótulo de tamaño [size] centrado en [anchor] que no pise los ya
+ * [placed]: el propio [anchor] o, si está ocupado, algo más abajo o más arriba.
+ */
+internal fun labelRect(anchor: Offset, size: Size, placed: List<Rect>): Rect {
+    val start = Rect(anchor - Offset(size.width / 2f, size.height / 2f), size)
+    val step = size.height
+    return listOf(0f, 1f, -1f, 2f, -2f).map { start.translate(0f, it * step) }
+        .firstOrNull { candidate -> placed.none { it.overlaps(candidate) } } ?: start
+}
+
 private fun squareMeters(areaMm2: Double) = String.format(Locale.US, "%.2f m²", areaMm2 / 1e6)
 
 /** Nombre y superficie útil de cada recinto; el seleccionado se resalta. */
@@ -69,6 +82,7 @@ internal fun DrawScope.drawRooms(
     fun screen(point: BimPoint2) = state.viewport.modelToScreen(point, width, height)
         .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
     val labelled = HashSet<BimRoomFace>()
+    val placed = ArrayList<Rect>()
     state.document.spaces().filter { it.levelId == state.activeLevelId }.forEach { room ->
         val location = room.location ?: return@forEach
         val face = BimRoomGeometry.faceAt(faces, location)
@@ -97,7 +111,9 @@ internal fun DrawScope.drawRooms(
             TextStyle(color = if (face == null || shared) warning else ink, fontSize = 12.sp, textAlign = TextAlign.Center)
         )
         val anchor = screen(if (face == null || shared) location else face.interiorPoint)
-        val topLeft = anchor - Offset(layout.size.width / 2f, layout.size.height / 2f)
+        val rect = labelRect(anchor, Size(layout.size.width.toFloat(), layout.size.height.toFloat()), placed)
+        placed += rect
+        val topLeft = rect.topLeft
         // Fuera de pantalla no se puede pintar texto.
         if (topLeft.x >= 0f && topLeft.y >= 0f && topLeft.x + layout.size.width <= size.width &&
             topLeft.y + layout.size.height <= size.height

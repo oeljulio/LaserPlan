@@ -344,4 +344,28 @@ class BimEditorViewModelTest {
         assertEquals(result.site, reopened.state.document.site)
         reopened.shutdown()
     }
+
+    @Test
+    fun deletingAColumnDropsItsPadAndTiesInOneStep() {
+        val viewModel = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-pads"))
+        viewModel.setTool(BimEditorTool.COLUMN)
+        viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+        viewModel.onCanvasTap(BimPoint2(4000.0, 0.0))
+        val columns = viewModel.state.document.elements().map { it.id }
+        val foundation = com.personal.laserplan.geometry.bim.BimFoundation(
+            pads = listOf(com.personal.laserplan.geometry.bim.BimPad("ZM1", listOf(columns[0]), 1400.0, 800.0, 500.0)),
+            ties = listOf(com.personal.laserplan.geometry.bim.BimTieBeam("R1", columns[0], columns[1], 400.0, 400.0))
+        )
+        viewModel.setFoundation(foundation)
+        viewModel.selectElement(columns[0])
+        viewModel.deleteSelectedElement()
+
+        val after = viewModel.state.document.levels().single().foundation!!
+        assertTrue(after.pads.isEmpty())
+        assertTrue(after.ties.isEmpty())
+        assertEquals(1, viewModel.state.document.elements().size)
+        viewModel.undo()
+        assertEquals(foundation, viewModel.state.document.levels().single().foundation)
+        viewModel.shutdown()
+    }
 }

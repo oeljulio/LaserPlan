@@ -120,7 +120,9 @@ object BimColumnSchedule {
             stack.joinToString(", ") { it.name },
             stack.map(::section).distinct().joinToString(" / "),
             level(foot), level(stack.last()),
-            data?.footing(foot.footing)?.let { "${it.name} ${it.sideMm.toInt()}×${it.sideMm.toInt()}×${it.depthMm.toInt()}" }
+            data?.padOf(foot.id)?.let {
+                "${it.name} ${it.widthMm.toInt()}×${it.lengthMm.toInt()}×${it.depthMm.toInt()}"
+            } ?: data?.footing(foot.footing)?.let { "${it.name} ${it.sideMm.toInt()}×${it.sideMm.toInt()}×${it.depthMm.toInt()}" }
                 ?: "Sin zapata",
             foot
         )

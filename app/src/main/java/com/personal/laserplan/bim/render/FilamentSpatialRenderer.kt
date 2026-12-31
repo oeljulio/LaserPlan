@@ -59,6 +59,8 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
     private val assets = HashMap<String, FilamentAsset>()
     private var pieces = HashMap<String, BimScenePiece>()
     private var origin: BimPoint3? = null
+    /** Desplazamiento de las aristas hacia la cámara, para que no peleen con las caras. */
+    private var lift = floatArrayOf(0f, 0f, 0f)
     private var shown: Pair<BimScene, Set<String>>? = null
     private var looking: Pair<BimOrbitCamera, BimScene>? = null
     private var aspect = 1.0
@@ -126,6 +128,7 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
                         resources.loadResources(it)
                         it.releaseSourceData()
                         world.addEntities(it.entities)
+                        liftEdges(it)
                         assets[id] = it
                         pieces[id] = piece
                     }
@@ -171,6 +174,26 @@ class FilamentSpatialRenderer(context: Context) : SpatialRenderer {
         val (tx, ty, tz) = pose.target
         val (ux, uy, uz) = pose.up
         camera.lookAt(ex, ey, ez, tx, ty, tz, ux, uy, uz)
+        val vx = (ex - tx).toDouble()
+        val vy = (ey - ty).toDouble()
+        val vz = (ez - tz).toDouble()
+        val length = sqrt(vx * vx + vy * vy + vz * vz)
+        if (length > 0.0) {
+            val step = maxOf(0.002, distance * 0.001) / length
+            lift = floatArrayOf((vx * step).toFloat(), (vy * step).toFloat(), (vz * step).toFloat())
+            assets.values.forEach(::liftEdges)
+        }
+    }
+
+    private fun liftEdges(asset: com.google.android.filament.gltfio.FilamentAsset) {
+        val entity = asset.getFirstEntityByName(BimGlb.EDGES_NODE)
+        if (entity == 0) return
+        val transforms = engine.transformManager
+        val instance = transforms.getInstance(entity)
+        if (instance == 0) return
+        transforms.setTransform(instance, floatArrayOf(
+            1f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f, 0f, lift[0], lift[1], lift[2], 1f
+        ))
     }
 
     /** Varios fotogramas: el primero puede saltarse mientras el motor se prepara. */

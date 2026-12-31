@@ -1,10 +1,14 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.divertDownpipe
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.bim.presentation.deleteSelectedElement
 import com.personal.laserplan.bim.presentation.editSlabType
 import com.personal.laserplan.bim.presentation.selectElement
 import com.personal.laserplan.bim.presentation.turnSelectedElement
 import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimBeams
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -288,7 +292,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     Field("Peto mm", element.parapetMm), Field("Remonte mm", element.upstandMm),
                     Field("Barandilla sobre peto mm", maxOf(0.0, element.railingMm - element.parapetMm))
                 )
-                else emptyList(), viewModel) {
+                else listOf(Field("Peto sobre forjado mm", element.parapetMm)), viewModel) {
                     element.copy(
                         slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
                         parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm,
@@ -342,15 +346,37 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 Numbers(element, listOf(
                     Field("Ancho mm", element.widthMm), Field("Huella mm", element.treadMm),
                     Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
-                    Field("Giro °", element.directionDeg), Field("Espesor losa mm", element.waistMm)
+                    Field("Giro °", element.directionDeg), Field("Espesor losa mm", element.waistMm),
+                    Field("Meseta de arranque mm (0 sin ella)", element.startLandingMm)
                 ), viewModel) {
                     // Tocar los peldaños los deja a mano; escribir el desnivel lo suelta del nivel.
                     val byHand = it[1] != element.treadMm || it[2].toInt() != element.riserCount
                     element.copy(
                         widthMm = it[0], treadMm = it[1], riserCount = it[2].toInt(), riseMm = it[3],
-                        directionDeg = it[4], waistMm = it[5], autoSteps = element.autoSteps && !byHand,
+                        directionDeg = it[4], waistMm = it[5], startLandingMm = it[6], autoSteps = element.autoSteps && !byHand,
                         topLink = element.topLink.takeIf { _ -> it[3] == element.riseMm }
                     ).adapted()
+                }
+            }
+            is BimDrainage -> {
+                Text(
+                    "Pluviales, sin cálculo de caudal: las medidas son las que escribas.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                when (element.part) {
+                    BimDrainPart.DRAIN -> Numbers(element, listOf(
+                        Field("Salida Ø mm", element.diameterMm), Field("Rejilla Ø mm", element.widthMm)
+                    ), viewModel) { element.copy(diameterMm = it[0], widthMm = it[1]) }
+                    BimDrainPart.GUTTER -> Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
+                        Field("Pendiente %", element.slopePercent)
+                    ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], slopePercent = it[2]) }
+                    BimDrainPart.DOWNPIPE -> {
+                        Numbers(element, listOf(Field("Diámetro mm", element.diameterMm)), viewModel) {
+                            element.copy(diameterMm = it[0])
+                        }
+                        TextButton(onClick = { viewModel.divertDownpipe(element.id) }) { Text("Desviar en el falso techo") }
+                    }
                 }
             }
             is BimBeam -> {
@@ -359,8 +385,31 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         " mm. Canto igual al forjado: viga plana; mayor: de cuelgue. Sin cálculo.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Numbers(element, listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm)),
-                    viewModel) { element.copy(widthMm = it[0], depthMm = it[1]) }
+                if (element.inclined) {
+                    Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
+                        Field("Cara superior al inicio mm", element.startTopMm ?: 0.0),
+                        Field("Cara superior al final mm", element.endTopMm ?: 0.0),
+                        Field("Desvío lateral mm", element.offsetMm)
+                    ), viewModel) {
+                        element.copy(
+                            widthMm = it[0], depthMm = it[1], startTopMm = it[2], endTopMm = it[3], offsetMm = it[4]
+                        )
+                    }
+                    TextButton(onClick = { viewModel.updateElement(element.copy(startTopMm = null, endTopMm = null)) }) {
+                        Text("Volver a horizontal")
+                    }
+                } else {
+                    Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
+                        Field("Desvío lateral mm", element.offsetMm)
+                    ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], offsetMm = it[2]) }
+                    TextButton(onClick = {
+                        // Parte de la altura que ya tiene, para no moverla al inclinarla.
+                        val top = BimBeams.top(document, element) - (document.level(element.levelId)?.elevationMm ?: 0.0)
+                        viewModel.updateElement(element.copy(startTopMm = top, endTopMm = top))
+                    }) { Text("Inclinar") }
+                }
             }
             is BimSlabHole -> Numbers(element, listOf(
                 Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),

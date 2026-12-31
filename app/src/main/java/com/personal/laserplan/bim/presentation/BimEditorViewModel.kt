@@ -12,6 +12,7 @@ import com.personal.laserplan.geometry.bim.BimFreeContour
 import com.personal.laserplan.geometry.bim.BimBeams
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimBeam
+import com.personal.laserplan.geometry.bim.BimDrainage
 import com.personal.laserplan.geometry.bim.BimFoundationPart
 import com.personal.laserplan.geometry.bim.BimFoundationGeometry
 import com.personal.laserplan.geometry.bim.BimSiteIssue
@@ -135,7 +136,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -337,6 +338,8 @@ data class BimEditorUiState(
     val freeContour: Boolean = false,
     /** Primer punto de la viga o del contorno libre que se está trazando. */
     val beamStart: BimPoint2? = null,
+    /** Bajante que espera el punto al que se desvía. */
+    val divertPipe: BimBuildingId? = null,
     /** Conexión previsualizada que cambiaría muros existentes. */
     val pendingConnection: BimPendingConnection? = null,
     val previewCandidate: BimConnectionCandidate? = null,
@@ -516,7 +519,7 @@ class BimEditorViewModel(
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */
     fun setTool(tool: BimEditorTool) {
-        state = state.copy(beamStart = null)
+        state = state.copy(beamStart = null, divertPipe = null)
         state = state.copy(
             activeTool = tool,
             previewGhost = null, previewRing = null, previewNote = null, previewCota = null, previewReference = null,
@@ -557,6 +560,9 @@ class BimEditorViewModel(
                 BimEditorTool.STAIR -> "Toca donde arranca la escalera."
                 BimEditorTool.ROOF -> "Toca dentro del edificio para cubrirlo."
                 BimEditorTool.BEAM -> "Toca el pilar o punto donde empieza la viga."
+                BimEditorTool.DRAIN -> "Toca la cubierta donde va el sumidero."
+                BimEditorTool.GUTTER -> "Toca el principio del canalón."
+                BimEditorTool.DOWNPIPE -> "Toca el sumidero o el punto por donde baja."
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
@@ -660,6 +666,10 @@ class BimEditorViewModel(
         }
         if (state.activeTool == BimEditorTool.BEAM) {
             placeBeam(point, hitToleranceMm)
+            return
+        }
+        if (state.activeTool in setOf(BimEditorTool.DRAIN, BimEditorTool.GUTTER, BimEditorTool.DOWNPIPE)) {
+            placeDrainage(point, hitToleranceMm)
             return
         }
         if (state.freeContour &&
@@ -1500,7 +1510,7 @@ class BimEditorViewModel(
                     stairDirectionDeg = element.directionDeg
                 )
                 is BimSlabHole -> old.copy(holeWidthMm = element.widthMm, holeDepthMm = element.depthMm)
-                is BimBeam -> old
+                is BimBeam, is BimDrainage -> old
             }
         )
         savePreferences()

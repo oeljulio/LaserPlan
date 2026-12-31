@@ -116,8 +116,13 @@ data class BimStair(
     /** Hueco dibujado a mano, en los ejes de la escalera (se mueve y gira con ella); vacío es automático. */
     val holeOutline: List<BimPoint2> = emptyList(),
     /** Espesor de la losa inclinada, perpendicular a ella. Predimensionado: no está calculado. */
-    val waistMm: Double = DEFAULT_WAIST_MM
+    val waistMm: Double = DEFAULT_WAIST_MM,
+    /** Fondo del primer peldaño cuando es una meseta de arranque; 0 es un peldaño como los demás. */
+    val startLandingMm: Double = 0.0
 ) : BimBuildingElement {
+    /** Lo que la meseta de arranque alarga la escalera respecto a un primer peldaño normal. */
+    val landingExtraMm: Double get() = if (startLandingMm > 0.0) startLandingMm - treadMm else 0.0
+
     init {
         require(headroomMm.isFinite() && headroomMm >= 1800.0) { "La altura libre debe ser de 1800 mm o más." }
         require(waistMm.isFinite() && waistMm in 60.0..500.0) { "La losa de escalera debe medir de 60 a 500 mm." }
@@ -147,8 +152,11 @@ data class BimStair(
 }
 
 /**
- * Viga horizontal de [location] a [end], rematando bajo lo que cubre su planta.
- * Sin cálculo: sus medidas las escribe el usuario.
+ * Viga de [location] a [end]. Sin cálculo: sus medidas las escribe el usuario.
+ *
+ * Sin [startTopMm] y [endTopMm] es horizontal y remata bajo lo que cubre su
+ * planta. Con ambos, su cara superior va de uno a otro, en mm sobre la cota de
+ * la planta; esta viga inclinada no recorta a los elementos que toca.
  */
 data class BimBeam(
     override val id: BimBuildingId,
@@ -158,11 +166,83 @@ data class BimBeam(
     val end: BimPoint2,
     val widthMm: Double,
     val depthMm: Double,
-    val materialId: BimMaterialId
+    val materialId: BimMaterialId,
+    val startTopMm: Double? = null,
+    val endTopMm: Double? = null,
+    /** Desvío del volumen respecto al eje, positivo a la izquierda al ir de [location] a [end]. */
+    val offsetMm: Double = 0.0
 ) : BimBuildingElement {
+    /** Si tiene cotas propias en sus extremos. */
+    val inclined: Boolean get() = startTopMm != null && endTopMm != null
+
     companion object {
         const val DEFAULT_WIDTH_MM = 300.0
         const val DEFAULT_DEPTH_MM = 300.0
+    }
+}
+
+/** Pieza de la evacuación de aguas pluviales. */
+enum class BimDrainPart(val label: String) { DRAIN("Sumidero"), GUTTER("Canalón"), DOWNPIPE("Bajante") }
+
+/**
+ * Sumidero, canalón oculto o bajante. Sin cálculo: las medidas las declara el usuario.
+ *
+ * El sumidero y el canalón se apoyan en la cubierta que tengan debajo, así que no
+ * guardan cota. La bajante sigue [route].
+ *
+ * @property diameterMm salida del sumidero o diámetro del tubo.
+ * @property widthMm diámetro del paragravillas o ancho del canalón.
+ * @property depthMm fondo del canalón en su desagüe, bajo la cara superior de la cubierta.
+ * @property end final del canalón y lado del desagüe; en las demás piezas repite [location].
+ * @property slopePercent pendiente del canalón hacia [end].
+ * @property route vértices de la bajante de arriba abajo; la cota va en mm sobre la planta.
+ */
+data class BimDrainage(
+    override val id: BimBuildingId,
+    override val name: String,
+    override val levelId: BimLevelId,
+    override val location: BimPoint2,
+    val part: BimDrainPart,
+    val diameterMm: Double,
+    val widthMm: Double = 0.0,
+    val depthMm: Double = 0.0,
+    val end: BimPoint2 = location,
+    val slopePercent: Double = 0.0,
+    val route: List<BimPoint3> = emptyList()
+) : BimBuildingElement {
+    /** Metros que miden el canalón o la bajante; 0 en un sumidero. */
+    val lengthMm: Double get() = when (part) {
+        BimDrainPart.DRAIN -> 0.0
+        BimDrainPart.GUTTER -> location.distanceTo(end)
+        BimDrainPart.DOWNPIPE -> route.zipWithNext().sumOf { (a, b) ->
+            val dx = b.xMm - a.xMm
+            val dy = b.yMm - a.yMm
+            val dz = b.zMm - a.zMm
+            kotlin.math.sqrt(dx * dx + dy * dy + dz * dz)
+        }
+    }
+
+    /** La bajante con un tramo horizontal a la cota [atMm] que la lleva hasta [to]. */
+    fun diverted(to: BimPoint2, atMm: Double): BimDrainage {
+        require(part == BimDrainPart.DOWNPIPE && route.size >= 2) { "Solo una bajante puede desviarse." }
+        val top = route.first()
+        val bottom = route.last().zMm
+        require(atMm < top.zMm && atMm > bottom) { "El quiebro debe quedar entre el arranque y el final." }
+        return copy(
+            route = listOf(
+                top, BimPoint3(top.xMm, top.yMm, atMm), BimPoint3(to.xMm, to.yMm, atMm),
+                BimPoint3(to.xMm, to.yMm, bottom)
+            )
+        )
+    }
+
+    companion object {
+        const val DRAIN_OUTLET_MM = 80.0
+        const val DRAIN_GRATE_MM = 200.0
+        const val GUTTER_WIDTH_MM = 390.0
+        const val GUTTER_DEPTH_MM = 100.0
+        const val GUTTER_SLOPE_PERCENT = 1.0
+        const val PIPE_MM = 63.0
     }
 }
 

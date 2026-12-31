@@ -198,7 +198,9 @@ object BimPlanSheetBuilder {
                 drawing.path(listOf(it.outline), true, pen = PEN_PROJECTION)
             }
         }
-        BimPlanShapes.of(document, level).filter { it.id.value !in hidden && shows(BimPrintCategory.WALLS) }
+        val roofed = drawRoofs(drawing, document, level, settings.scale, cutHeightMm, hidden)
+        BimPlanShapes.of(document, level)
+            .filter { it.id.value !in hidden && it.id !in roofed && shows(BimPrintCategory.WALLS) }
             .forEach { shape ->
                 shape.outlines.forEach {
                     drawing.path(listOf(it), true, fill = if (shape.filled) SOLID else null, pen = PEN_CARPENTRY)
@@ -226,6 +228,33 @@ object BimPlanSheetBuilder {
         ).copy(rotationDegrees = rotation, loose = drawing.loose)
     }
 
+    /** Cubiertas vistas desde arriba y bajantes que cruzan la planta; devuelve lo ya dibujado. */
+    private fun drawRoofs(
+        drawing: Drawing, document: BimDocument, levelId: BimLevelId, scale: Int, cutHeightMm: Double,
+        hidden: Set<String>
+    ): Set<BimBuildingId> {
+        val level = document.level(levelId) ?: return emptySet()
+        val plan = BimRoofPlan.of(document, level, scale.toDouble())
+        val shown = plan.drawn.filter { it.value !in hidden }.toSet()
+        fun put(line: BimRoofPlan.Line) = drawing.path(
+            listOf(line.points), line.closed, fill = if (line.filled) SOLID else null,
+            pen = if (line.heavy) PEN_PROJECTION else PEN_FINE
+        )
+        if (shown.isNotEmpty()) {
+            plan.lines.forEach(::put)
+            plan.labels.forEach { drawing.add(BimSheetText(it.at, it.text, 2.2, true)) }
+        }
+        // En las plantas inferiores la bajante aparece cortada.
+        val pipes = document.elements().filterIsInstance<BimDrainage>().filter {
+            it.part == BimDrainPart.DOWNPIPE && it.id !in shown && it.id.value !in hidden
+        }
+        for (pipe in pipes) {
+            val at = BimRoofPlan.pipe(document, pipe, level.elevationMm + cutHeightMm) ?: continue
+            drawing.add(BimSheetArc(at, maxOf(pipe.diameterMm / 2.0, 1.0 * scale), 0.0, 360.0, PEN_CARPENTRY))
+        }
+        return shown + pipes.map { it.id }
+    }
+
     /** Planos de cimentación y de estructura, con sus cuadros. */
     private fun structural(
         drawing: Drawing, document: BimDocument, projection: BimPlanProjection, settings: BimPlanSettings,
@@ -249,7 +278,8 @@ object BimPlanSheetBuilder {
             solids.filter { it.part == BimFoundationPart.FOOTING }.forEach { solid ->
                 drawing.path(solid.rings, true, pen = PEN_CUT)
                 val column = solid.columnId?.let(document::element) as? BimColumn
-                val name = level.foundation!!.footing(column?.footing).name
+                val data = level.foundation!!
+                val name = solid.strip ?: column?.id?.let(data::padOf)?.name ?: data.footing(column?.footing).name
                 val ring = solid.rings.first()
                 label(BimPoint2(ring.minOf { it.xMm } + 3.0 * scale, ring.minOf { it.yMm } - 2.5 * scale), name)
             }

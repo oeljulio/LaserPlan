@@ -147,6 +147,15 @@ object BimBuildingCommands {
                     commands += BimCommand.PutElement(it.copy(id = BimBuildingId.generate(), levelId = level.id))
                 } else if (it is BimRoof) {
                     commands += BimCommand.PutElement(it.copy(levelId = level.id))
+                } else if (it is BimDrainage) {
+                    // Sigue a su cubierta; el pie de la bajante se queda donde estaba.
+                    val rise = level.elevationMm - document.level(copyWallsFrom)!!.elevationMm
+                    commands += BimCommand.PutElement(it.copy(
+                        levelId = level.id,
+                        route = it.route.mapIndexed { i, p ->
+                            if (i == it.route.lastIndex) BimPoint3(p.xMm, p.yMm, p.zMm - rise) else p
+                        }
+                    ))
                 }
             }
         }

@@ -1120,6 +1120,13 @@ object BimDocumentValidator {
                 error("MATERIAL_MISSING", "El material está en uso o no existe.", id)
             }
         }
+        for (level in document.levelStore.values.sortedBy { it.id.value }) {
+            val foundation = level.foundation ?: continue
+            val referenced = foundation.pads.flatMap { it.columns } + foundation.ties.flatMap { listOf(it.from, it.to) }
+            if (referenced.any { (document.elementStore[it] as? BimColumn)?.levelId != level.id }) {
+                error("FOUNDATION_COLUMN_MISSING", "Una zapata o riostra usa un pilar que no está en la planta.", level.id.value)
+            }
+        }
         for (element in document.elementStore.values.sortedBy { it.id.value }) {
             val id = element.id.value
             fun positive(vararg values: Double) = values.all { it.isFinite() && it >= 1.0 }
@@ -1150,10 +1157,22 @@ object BimDocumentValidator {
                     element.overhangMm in 0.0..5000.0 && element.directionDeg.isFinite() &&
                     element.baseOffsetMm.isFinite()
                 is BimStair -> positive(element.widthMm, element.riseMm, element.treadMm) &&
-                    element.riserCount in 3..100 && element.directionDeg.isFinite()
+                    element.riserCount in 3..100 && element.directionDeg.isFinite() &&
+                    (element.startLandingMm == 0.0 || element.startLandingMm in element.treadMm..3000.0)
                 is BimSlabHole -> positive(element.widthMm, element.depthMm) && element.rotationDeg.isFinite()
                 is BimBeam -> positive(element.widthMm, element.depthMm) &&
+                    (element.startTopMm == null) == (element.endTopMm == null) &&
+                    listOfNotNull(element.startTopMm, element.endTopMm).all { it.isFinite() } &&
+                    element.offsetMm in -2000.0..2000.0 &&
                     element.location.distanceTo(element.end) >= 100.0 && element.materialId in document.materialStore
+                is BimDrainage -> element.diameterMm in 20.0..500.0 && element.widthMm in 0.0..2000.0 &&
+                    element.depthMm in 0.0..1000.0 && element.slopePercent in 0.0..20.0 && when (element.part) {
+                        BimDrainPart.DRAIN -> element.widthMm >= element.diameterMm
+                        BimDrainPart.GUTTER -> element.location.distanceTo(element.end) >= 100.0 &&
+                            element.widthMm >= 50.0 && element.depthMm >= 20.0
+                        BimDrainPart.DOWNPIPE -> element.route.size in 2..20 &&
+                            element.route.all { it.xMm.isFinite() && it.yMm.isFinite() && it.zMm.isFinite() }
+                    }
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)
             if (element is BimRoof) element.typeId?.let { typeId ->

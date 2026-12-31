@@ -61,7 +61,8 @@ internal fun BimCompactCard(
     onTurn: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
     onHide: ((alike: Boolean) -> Unit)? = null,
-    warning: String? = null
+    warning: String? = null,
+    note: String? = null
 ) {
     val initial = fields.map { it.text }
     var texts by remember(id, initial) { mutableStateOf(initial) }
@@ -108,6 +109,12 @@ internal fun BimCompactCard(
                     )
                 }
             }
+        }
+        if (note != null) {
+            Text(
+                note, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 8.dp)
+            )
         }
         if (warning != null) {
             Text(

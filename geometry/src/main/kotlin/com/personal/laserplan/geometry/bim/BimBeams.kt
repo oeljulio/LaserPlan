@@ -4,26 +4,56 @@ import com.personal.laserplan.geometry.jts.BimRoomGeometry
 
 /** Forma y altura de las vigas. */
 object BimBeams {
-    /** Contorno antihorario; en un extremo sobre pilar o viga se alarga medio ancho para cerrar la esquina. */
+    /**
+     * Contorno antihorario. En un extremo sobre pilar llega hasta la cara exterior
+     * del pilar; sobre otra viga se alarga medio ancho para cerrar la esquina.
+     */
     fun footprint(document: BimDocument, beam: BimBeam): List<BimPoint2> {
         val length = beam.location.distanceTo(beam.end)
         val ux = (beam.end.xMm - beam.location.xMm) / length
         val uy = (beam.end.yMm - beam.location.yMm) / length
         val half = beam.widthMm / 2.0
-        fun extra(at: BimPoint2) = if (joined(document, beam, at)) half else 0.0
-        val from = -extra(beam.location)
-        val to = length + extra(beam.end)
+        fun extra(at: BimPoint2, direction: Double): Double {
+            val columns = document.elements().filterIsInstance<BimColumn>()
+                .filter { it.levelId == beam.levelId && it.location.distanceTo(at) < 1.0 }
+            if (columns.isNotEmpty()) {
+                return columns.maxOf { column ->
+                    BimBuildingGeometry.footprint(column)
+                        .maxOf { ((it.xMm - at.xMm) * ux + (it.yMm - at.yMm) * uy) * direction }
+                }
+            }
+            return if (joined(document, beam, at)) half else 0.0
+        }
+        val from = -extra(beam.location, -1.0)
+        val to = length + extra(beam.end, 1.0)
         fun point(along: Double, side: Double) = BimPoint2(
-            beam.location.xMm + ux * along - uy * side, beam.location.yMm + uy * along + ux * side
+            beam.location.xMm + ux * along - uy * (side + beam.offsetMm),
+            beam.location.yMm + uy * along + ux * (side + beam.offsetMm)
         )
         return listOf(point(from, -half), point(to, -half), point(to, half), point(from, half))
     }
 
     private fun joined(document: BimDocument, beam: BimBeam, at: BimPoint2) = document.elements().any {
         it.levelId == beam.levelId && it.id != beam.id && when (it) {
-            is BimColumn -> it.location.distanceTo(at) < 1.0
             is BimBeam -> it.location.distanceTo(at) < 1.0 || it.end.distanceTo(at) < 1.0
             else -> false
+        }
+    }
+
+    /**
+     * Cota absoluta de la cara superior de una viga inclinada en cada punto de
+     * planta: interpola entre sus extremos según la distancia a lo largo del eje.
+     */
+    fun surface(document: BimDocument, beam: BimBeam): (BimPoint2) -> Double {
+        val base = document.level(beam.levelId)?.elevationMm ?: 0.0
+        val start = base + (beam.startTopMm ?: 0.0)
+        val end = base + (beam.endTopMm ?: 0.0)
+        val dx = beam.end.xMm - beam.location.xMm
+        val dy = beam.end.yMm - beam.location.yMm
+        val square = dx * dx + dy * dy
+        return { at ->
+            val t = ((at.xMm - beam.location.xMm) * dx + (at.yMm - beam.location.yMm) * dy) / square
+            start + (end - start) * t
         }
     }
 

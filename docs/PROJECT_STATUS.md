@@ -1,6 +1,6 @@
 # LaserPlan — Estado del proyecto
 
-Actualizado: 2026-12-30. Solo el estado vigente; el historial está en
+Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
@@ -13,6 +13,54 @@ ese commit (lanzada a mano: el commit de cabeza llevaba `[skip ci]`), APK Debug 
 de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
+
+`bim/vivienda-prueba` (`ec7ef19`), **sin unir a `main`**: CI #631 `52960143607` correcta, APK
+Debug con la firma habitual. Pendiente de prueba en el móvil.
+
+## Caso de referencia (rama `bim/vivienda-prueba`)
+
+- Zapatas rectangulares, descentradas y combinadas, cota de cimentación, riostras a mano con
+  desvío lateral y vigas inclinadas (formato 28).
+- `BimReferenceHouseTest` modela la vivienda publicada en RIULL (915/36969). Zapatas 6,520 m³
+  (proyecto 6,52); riostras 5,01 (5,03); pilares desde zapata 4,23 (3,94).
+- Pluviales reales (formato 31), categoría «Instalaciones · Pluviales»: sumidero, canalón con
+  pendiente que abre la cubierta y bajante con quiebro; planta de cubiertas. Sin cálculo
+  hidráulico, rebosadero ni hueco en forjados al paso del tubo. Parrilla Ø200 y fondo de canalón
+  100 mm son valores de partida, el proyecto no los da.
+- Con tipo por capas, el canalón apoya en la cara resistente y no entra en vigas; el peto de
+  faldón arranca del forjado (vivienda: +6,40, sin albardilla). Los pilares ya no se trocean con
+  piezas que no los tocan.
+- El canto del forjado bajo el peto se dibuja como hormigón, el fondo del canalón es plano y la
+  zapata corrida y la limpieza se dibujan sin juntas.
+- Hormigón de limpieza y zapata corrida bajo muro (formato 32), editable desde el muro. Muro del
+  solar según PC-10 (13 + 8 + 3 m, pilaretes, correa): zapata corrida 5,75 m³ (proyecto 6,00),
+  limpieza 3,58 (2,46 + 1,20). Los 1,60 m de las medianeras son un supuesto.
+- Límites vistos al modelar: sin forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón.
+- Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
+  existentes suben ese canto), y un muro de altura automática que asoma sobre el apoyo de un
+  faldón, dentro de su espesor, sube hasta él; la junta entre ambos ya no se dibuja y los
+  rótulos de recintos no se pisan. Un pilar que acaba bajo la teja ya no abre muesca en el
+  faldón: solo lo atraviesa si asoma por encima (no hay opción por pilar para elegirlo). Pendiente: la planta «Cubierta» no muestra un faldón
+  asignado a la planta inferior.
+- Dos recrecidos en línea no dibujan junta entre sí. Sin ventana de lamas (se modela como fija).
+  Si una viga apoya en la cabeza de un hueco (5 cm o menos) no se crea dintel, y los dinteles se
+  recortan también con las vigas de cotas propias a nivel. Las inclinadas siguen sin contar.
+- Meseta de arranque: primer peldaño macizo de fondo editable (formato 29). Los muros cuyo eje
+  pasa bajo una escalera se recortan solos contra su losa.
+- Nudos de vigas con cotas propias: llegan a la cara exterior del pilar, se funden entre sí y el
+  pilar acaba contra su cara inferior (baja o sube hasta 6 cm sin cambiar el modelo). Límites:
+  solo estas vigas forman nudos.
+- Las riostras sobre su zapata acaban en el eje del pilar. Las vigas tienen desvío lateral
+  editable (formato 30) y en extremos sobre pilar llegan hasta su cara. Las vigas con cotas
+  propias recortan la cubierta inclinada y los muros que tienen debajo.
+- CI #624 `52873822501` sobre `2966b89` correcta, APK Debug y firma comprobadas: lindero como línea
+  fina de 6 cm a inglete (era la «franja» de fachada); muros bajo viga o escalera descuentan los
+  pilares (eran las manchas, con prueba que lo vigila); aristas adelantadas hacia la cámara contra
+  las rayas discontinuas; P4-P6 altos de 25×25 en el eje 6025 (dato de la vivienda).
+- CI #625 (`a602508`, aprobado): el pilar de abajo llega a la cara resistente del forjado (la viga
+  queda entera en el nudo) y el de arriba arranca ahí, sin subir hasta el piso terminado; la ficha
+  muestra la «Altura en obra».
+- Pendiente de confirmar en el móvil: manchas, rayas, bloques y encuentro pilar-viga.
 
 ## Cotas
 

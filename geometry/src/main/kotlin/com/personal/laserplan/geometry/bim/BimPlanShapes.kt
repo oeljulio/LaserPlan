@@ -32,6 +32,7 @@ object BimPlanShapes {
                 }
                 // La cubierta no se dibuja y las vigas van en el plano de estructura.
                 is BimRoof, is BimBeam -> null
+                is BimDrainage -> BimPlanShape(element.id, BimElementPlacement.rings(element), emptyList(), false)
             }
         }
     }

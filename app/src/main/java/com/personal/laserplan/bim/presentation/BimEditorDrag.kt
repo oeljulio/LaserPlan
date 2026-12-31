@@ -179,5 +179,15 @@ internal fun BimEditorViewModel.aligned(column: BimColumn, toleranceMm: Double):
 
 fun BimEditorViewModel.deleteSelectedElement() {
     val id = state.selectedElementId ?: return
-    runWallCommand(BimCommand.RemoveElement(id), "Borrado. Pulsa Deshacer para recuperarlo.")
+    // Las zapatas y riostras que usaban el pilar se ajustan en la misma acción.
+    val levels = state.document.levels().mapNotNull { level ->
+        val foundation = level.foundation ?: return@mapNotNull null
+        val pruned = foundation.without(setOf(id))
+        if (pruned == foundation) null else BimCommand.PutLevel(level.copy(foundation = pruned))
+    }
+    val remove = BimCommand.RemoveElement(id)
+    runWallCommand(
+        if (levels.isEmpty()) remove else BimCommand.Batch(levels + remove),
+        "Borrado. Pulsa Deshacer para recuperarlo."
+    )
 }
