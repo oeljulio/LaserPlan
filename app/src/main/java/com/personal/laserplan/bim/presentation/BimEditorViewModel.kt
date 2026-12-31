@@ -229,6 +229,10 @@ data class BimEditorUiState(
     /** El siguiente toque lleva allí el elemento seleccionado. */
     /** Objeto cuyas propiedades están abiertas en planta; el primer toque solo lo selecciona. */
     val detailsId: String? = null,
+    /** Lo que se solapaba en el último toque, para elegir cuál; vacío si solo había una cosa. */
+    val picks: List<BimPick> = emptyList(),
+    /** Elegido en esa lista: tocar otra vez el mismo sitio no vuelve a la prioridad normal. */
+    val pickedId: String? = null,
     /** Objeto que se está arrastrando o girando, aún sin guardar. */
     val elementPreview: BimBuildingElement? = null,
     /** Silueta de lo que se creará al soltar el dedo. */
@@ -642,40 +646,14 @@ class BimEditorViewModel(
                 selectDimension(dimension.id)
                 return
             }
-            if (state.selectedDimensionId != null) state = state.copy(selectedDimensionId = null)
-            val opening = openingAt(point, hitToleranceMm)
-            if (opening != null) {
-                if (opening.id == state.selectedOpeningId) state = state.copy(detailsId = opening.id.value)
-                else selectOpening(opening.id)
+            val picks = picksAt(point, hitToleranceMm)
+            val chosen = state.pickedId
+            if (chosen != null && chosen == selectedPickId() && picks.any { it.id == chosen }) {
+                openPicked()
                 return
             }
-            val element = elementAt(point, hitToleranceMm, false)
-            if (element != null) {
-                if (element.id == state.selectedElementId) state = state.copy(detailsId = element.id.value)
-                else selectElement(element.id)
-                return
-            }
-            if (state.selectedElementId != null) state = state.copy(selectedElementId = null)
-            // Dentro de un recinto manda el recinto, salvo que se toque el propio muro.
-            val line = separatorAt(point, hitToleranceMm)
-            if (line != null) {
-                selectSeparator(line.id)
-                return
-            }
-            val footing = if (wallAt(point, hitToleranceMm) == null) foundationAt(point) else null
-            if (footing != null) {
-                selectFoundation(footing)
-                return
-            }
-            if (state.selectedFoundation != null) state = state.copy(selectedFoundation = null)
-            val room = if (wallAt(point, 0.0) == null) roomAt(point) else null
-            // Fuera de recintos y muros se puede tocar el forjado.
-            val slab = if (room == null && wallAt(point, hitToleranceMm) == null) slabAt(point) else null
-            when {
-                room != null -> selectSpace(room.id)
-                slab != null -> selectSlab(slab.id)
-                else -> touchWallAt(point, hitToleranceMm)
-            }
+            tapSelect(point, hitToleranceMm)
+            state = state.copy(picks = if (picks.size > 1) picks else emptyList(), pickedId = null)
             return
         }
         if (state.activeTool == BimEditorTool.BEAM) {
@@ -1618,6 +1596,44 @@ class BimEditorViewModel(
     }
 
     internal val STRAIGHTEN_MM = 1.0
+
+    /** Selecciona lo que hay bajo el dedo, por orden de prioridad. */
+    private fun tapSelect(point: BimPoint2, hitToleranceMm: Double) {
+        if (state.selectedDimensionId != null) state = state.copy(selectedDimensionId = null)
+        val opening = openingAt(point, hitToleranceMm)
+        if (opening != null) {
+            if (opening.id == state.selectedOpeningId) state = state.copy(detailsId = opening.id.value)
+            else selectOpening(opening.id)
+            return
+        }
+        val element = elementAt(point, hitToleranceMm, false)
+        if (element != null) {
+            if (element.id == state.selectedElementId) state = state.copy(detailsId = element.id.value)
+            else selectElement(element.id)
+            return
+        }
+        if (state.selectedElementId != null) state = state.copy(selectedElementId = null)
+        // Dentro de un recinto manda el recinto, salvo que se toque el muro o justo a su lado.
+        val line = separatorAt(point, hitToleranceMm)
+        if (line != null) {
+            selectSeparator(line.id)
+            return
+        }
+        val footing = if (wallAt(point, hitToleranceMm) == null) foundationAt(point) else null
+        if (footing != null) {
+            selectFoundation(footing)
+            return
+        }
+        if (state.selectedFoundation != null) state = state.copy(selectedFoundation = null)
+        val room = if (wallAt(point, wallReach(hitToleranceMm)) == null) roomAt(point) else null
+        // Fuera de recintos y muros se puede tocar el forjado.
+        val slab = if (room == null && wallAt(point, hitToleranceMm) == null) slabAt(point) else null
+        when {
+            room != null -> selectSpace(room.id)
+            slab != null -> selectSlab(slab.id)
+            else -> touchWallAt(point, hitToleranceMm)
+        }
+    }
 
     /** Primer toque: ficha compacta. Segundo sobre el mismo muro: ficha completa, como en huecos y elementos. */
     private fun touchWallAt(point: BimPoint2, hitToleranceMm: Double) {

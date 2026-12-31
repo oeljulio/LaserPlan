@@ -14,7 +14,10 @@ import com.personal.laserplan.geometry.bim.BimOpeningPlacement
 // Arrastrar, girar y soltar objetos en planta.
 // Separado de BimEditorViewModel sin cambiar su comportamiento.
 
-/** Toma el hueco u objeto que hay en [point] para arrastrarlo; `false` si no hay ninguno. */
+/**
+ * Toma para arrastrarlo el hueco u objeto seleccionado, si está en [point]; `false` si no.
+ * Lo que no está seleccionado no se mueve: ese dedo desplaza el plano.
+ */
 fun BimEditorViewModel.grabAt(point: BimPoint2, toleranceMm: Double): Boolean {
     dragTarget = null
     if (state.storageError != null || state.migrationRequired || outsideOpenView(point)) return false
@@ -23,8 +26,11 @@ fun BimEditorViewModel.grabAt(point: BimPoint2, toleranceMm: Double): Boolean {
         BimEditorTool.HOLE, BimEditorTool.ROOF
     )
     if (state.activeTool !in draggingTools) return false
-    dragTarget = openingAt(point, toleranceMm)?.let { DragTarget.Opening(it) }
-        ?: elementAt(point, toleranceMm, false)?.let { DragTarget.Element(it) }
+    // La escalera recién puesta por el asistente también se puede recolocar.
+    val selected = state.selectedElementId ?: state.stairFit?.stairId
+    dragTarget = openingAt(point, toleranceMm)?.takeIf { it.id == state.selectedOpeningId }
+        ?.let { DragTarget.Opening(it) }
+        ?: elementsAt(point, toleranceMm, false).firstOrNull { it.id == selected }?.let { DragTarget.Element(it) }
     return dragTarget != null
 }
 
@@ -85,6 +91,8 @@ fun BimEditorViewModel.turnSelectedElement() {
 fun BimEditorViewModel.dropDrag() {
     val target = dragTarget ?: return
     dragTarget = null
+    // Al moverlo, la lista de lo solapado deja de valer.
+    state = state.copy(picks = emptyList(), pickedId = null)
     when (target) {
         is DragTarget.Element -> {
             val preview = state.elementPreview

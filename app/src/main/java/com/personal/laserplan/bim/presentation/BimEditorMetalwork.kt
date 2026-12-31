@@ -16,10 +16,14 @@ import com.personal.laserplan.geometry.bim.BimStair
 // Barandillas, pasamanos y puertas de cerrajería.
 
 /** La barandilla o puerta que hay en [point]. */
-internal fun BimEditorViewModel.metalworkAt(point: BimPoint2, toleranceMm: Double): BimBuildingElement? {
+internal fun BimEditorViewModel.metalworkAt(point: BimPoint2, toleranceMm: Double): BimBuildingElement? =
+    metalworkAllAt(point, toleranceMm).firstOrNull()
+
+/** Barandillas y puertas exteriores bajo el dedo. */
+internal fun BimEditorViewModel.metalworkAllAt(point: BimPoint2, toleranceMm: Double): List<BimBuildingElement> {
     val level = state.activeLevelId
     val hidden = state.hiddenIds
-    return state.document.elements().filter { it.levelId == level && it.id.value !in hidden }.firstOrNull { element ->
+    return state.document.elements().filter { it.levelId == level && it.id.value !in hidden }.filter { element ->
         val runs = when (element) {
             is BimRailing -> BimMetalwork.runs(element, element.stairId?.let { state.document.element(it) as? BimStair })
             is BimGate -> listOf(BimMetalwork.Run(element.location, element.end, 0.0, 0.0))

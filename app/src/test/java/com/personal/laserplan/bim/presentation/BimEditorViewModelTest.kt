@@ -61,6 +61,10 @@ class BimEditorViewModelTest {
 
         // El dedo cae en el medio de la escalera, sea cual sea su orientación.
         val middle = com.personal.laserplan.geometry.bim.BimElementPlacement.centre(placed)
+        // Sin seleccionarla no se arrastra: el dedo desplaza el plano.
+        viewModel.setTool(BimEditorTool.SELECT)
+        assertFalse(viewModel.grabAt(middle, 100.0))
+        viewModel.selectElement(placed.id)
         assertTrue(viewModel.grabAt(middle, 100.0))
         viewModel.dragBy(500.0, 700.0, BimPoint2(middle.xMm + 500.0, middle.yMm + 700.0), 100.0)
         // Mientras se arrastra no se guarda nada.
