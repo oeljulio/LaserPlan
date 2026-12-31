@@ -26,7 +26,9 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Tipos de falso techo y alicatado (en `bim/techos-alicatados`, sin unir)
+Entregas 3 y 4 unidas a `main` el 31-12-2026 (`90cb125`), CI `53048536675` correcta y firma habitual.
+
+## Tipos de falso techo y alicatado (en `main`)
 
 Entrega 4 y última de la fase de tipos (31-12-2026). Parte de `bim/escaleras-barandillas`. CI #664
 (`d98440f`) correcta, APK Debug (artefacto `18362833012`) con la firma habitual. Pendiente de
@@ -37,7 +39,7 @@ prueba en el móvil.
 - El techo exterior («Sin muros») no toma el último tipo de los interiores.
 - Formato 39, solo si el proyecto tiene estos tipos. Una APK anterior no lo abre.
 
-## Tipos de escalera, barandilla y puerta de cerrajería (en `bim/escaleras-barandillas`, sin unir)
+## Tipos de escalera, barandilla y puerta de cerrajería (en `main`)
 
 Entrega 3 de la fase de tipos (31-12-2026). CI #663 (`7a3d9ab`) correcta, APK Debug (artefacto
 `18363287619`) con la firma habitual. Pendiente de prueba en el móvil.
