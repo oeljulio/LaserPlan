@@ -98,6 +98,10 @@ class BimConstructionTest {
         assertEquals(3275.0, of("bloque-hormigon").maxOf { it.zMm }, 1e-6)
         assertEquals(15.0, of("bloque-hormigon").minOf { it.xMm }, 1e-6)
         assertTrue(of("hormigon-armado").isNotEmpty())
+        // Nada de dentro dibuja líneas sobre el enfoscado: ni caras interiores ni la correa.
+        val lines = BimSceneBuilder.build(document).edges
+        assertTrue(lines.none { kotlin.math.abs(it.xMm - 15.0) < 1e-6 || kotlin.math.abs(it.xMm - 135.0) < 1e-6 })
+        assertTrue(lines.none { kotlin.math.abs(it.zMm - 3275.0) < 1e-6 })
         val encoded = BimNativeCodec.encode(document)
         assertEquals(35, BimNativeCodec.schemaVersionOf(encoded))
         assertEquals(roof, BimNativeCodec.decode(encoded).elements().single())

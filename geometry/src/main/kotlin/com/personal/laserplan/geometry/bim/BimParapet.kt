@@ -76,15 +76,18 @@ internal object BimParapetGeometry {
         val result = ArrayList<BimMesh>()
         fun add(
             material: BimMaterialId, rings: List<List<List<BimPoint2>>>, low: (BimPoint2) -> Double,
-            high: (BimPoint2) -> Double
+            high: (BimPoint2) -> Double, lines: MutableList<BimPoint3> = ArrayList()
         ) {
             val triangles = ArrayList<BimPoint3>()
-            rings.forEach { BimSceneBuilder.solid(it, low, high, triangles, edges) }
+            rings.forEach { BimSceneBuilder.solid(it, low, high, triangles, lines) }
             if (triangles.isNotEmpty()) {
                 result += BimMesh(roof.id.value, BimMeshKind.PARAPET, triangles, material)
             }
         }
 
+        // Se ve un solo paño enfoscado: las aristas son las del peto entero, no las de
+        // los pilaretes y la correa que quedan dentro.
+        strip(0.0, thickness).forEach { BimSceneBuilder.solid(it, bottom, top, ArrayList(), edges) }
         if (render > 0.0) add(RENDER, strip(0.0, render) + strip(thickness - render, thickness), bottom, top)
         val core = strip(render, thickness - render)
         val posts = posts(ring, finish)
@@ -103,7 +106,7 @@ internal object BimParapetGeometry {
             val wide = if (over > 0.0) BimRoomGeometry.inset(area, -over) else listOf(area)
             val rings = outer.flatMap { o -> wide.flatMap { BimRoomGeometry.common(o, it) } }
                 .flatMap { BimRoomGeometry.minus(it, inner + cuts) }
-            add(COPING, rings, top) { bottom(it) + heightMm }
+            add(COPING, rings, top, { bottom(it) + heightMm }, edges)
         }
         return result
     }
