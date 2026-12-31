@@ -6,6 +6,9 @@ Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 
 ## Ramas
 
+`bim/forjado-sanitario` está unida a `main` (`a549917`), a petición del usuario; CI #639
+`52985722155` correcta sobre ese commit. `bim/contraventanas` parte de ahí y está sin unir.
+
 `main` (`8a50e34`) incluye desde el 2026-12-31, a petición del usuario, el trabajo de
 `bim/vivienda-prueba`: caso de referencia, pluviales, planta de cubiertas, cubierta por capas,
 hormigón de limpieza y cerramiento del solar. CI #632 `52968528767` correcta sobre ese commit,
@@ -22,14 +25,29 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Sin unir;
 pendiente de prueba en el móvil.
 
-## Forjado sanitario (en `bim/forjado-sanitario`)
+## Vivienda de prueba: cinco añadidos (en `bim/contraventanas`)
+
+Sin unir a `main`, sin probar en el móvil. CI #646 verde en `093d032`, APK Debug firmada.
+
+- Contraventanas de lamas y puertas o ventanas de lamas, como opción del tipo de hueco (formato 35).
+  No se comprueba el choque de las hojas abiertas.
+- Petos con albardilla, correa, pilaretes y enfoscado, como datos de la cubierta. Se activa en la
+  cubierta con peto. El grosor total sigue siendo de 15 cm.
+- Rebosadero de peto, pieza nueva en «Forjados y cubiertas». El tubo cruza el peto sin taladrarlo.
+- Con forjado sanitario, la losa de la escalera de esa planta baja 15 cm de grueso hasta la zapata
+  o la solera. Es automático.
+- Casa de prueba: solera del patio a -0,20 (43,8 m²; el plano dice 43,96), su sumidero, pavimento de
+  planta alta y fachadas de calle y este, que tenían las capas del revés. El imbornal lateral no está
+  modelado.
+
+## Forjado sanitario (en `main`, `a549917`)
 
 - Se activa en «Cimientos». De la cota de planta hacia abajo: suelo, losa, rasillón, correa, tabiques
   palomeros a matajunta y solera; muro perimetral hasta la cimentación. Los muros apoyan en la losa.
 - Rejillas con conducto acodado en el muro, con el botón «Rejilla»; se quitan en «Cimientos».
 - Comprueba los 10 cm²/m del CTE DB HS6 y avisa de la relación de HS1 V1. No comprueba la posición
   en paredes enfrentadas ni la separación entre aberturas. Sin cálculo estructural.
-- No resuelve el apoyo de la escalera en la cimentación ni el paso de instalaciones por la cámara.
+- No resuelve el paso de instalaciones por la cámara.
 - Vivienda de prueba: cámara 52 cm (memoria; los planos dicen 53), solera a -0,85, cuatro rejillas.
   El hueco de 15 cm entre bloques y las cotas de las rejillas son supuestos.
 
