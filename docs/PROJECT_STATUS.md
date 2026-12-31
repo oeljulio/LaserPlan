@@ -26,10 +26,11 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Tipos de pilar y viga (en `bim/pilares-vigas`, sin unir)
+## Tipos de pilar y viga (en `main`)
 
 Entrega 2 de la fase de tipos, aprobada el 31-12-2026. CI #661 (`ba60039`) correcta, APK Debug
-(artefacto `18358689326`) con la firma habitual. Falta la prueba en el móvil.
+(artefacto `18358689326`) con la firma habitual. El usuario dio la prueba por buena («está perfecto») y se unió a `main` el
+2026-12-31, a petición suya.
 
 - Tipo de pilar: forma, medidas y material. Tipo de viga: ancho, canto y material. La pieza conserva
   posición, giro, altura, extremos, cotas y desfase. El núcleo comprueba que coinciden.
