@@ -459,9 +459,21 @@ class BimReferenceHouseTest {
             20.8, 90.0, 0.0, 5450.0 - 2980.0, 479.0, tiled, outline = rect(2000, 0, 7980, 6150),
             parapetMm = 650.0
         )))
+        // PC-12: grava 10 cm, aislamiento 4, dos láminas y formación de pendiente. El forjado 2 va aparte
+        // y los geotextiles, sin grueso apreciable, no se modelan.
+        val gravelled = BimSlabTypeId("azotea-grava")
+        run(BimCommand.PutSlabType(BimSlabType(
+            gravelled, "Azotea invertida con grava", BimSlabUse.ROOF,
+            listOf(
+                BimWallLayer(material("grava"), 100.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("xps"), 40.0, BimLayerFunction.INSULATION),
+                BimWallLayer(material("lamina-bituminosa"), 8.0, BimLayerFunction.WATERPROOFING),
+                BimWallLayer(material("hormigon-pendientes"), 102.0, BimLayerFunction.FINISH)
+            )
+        )))
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("azotea"), "Azotea de grava", top, p(5000, 8000), BimRoofForm.FLAT, 0.0, 0.0,
-            0.0, 0.0, 250.0, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
+            0.0, 0.0, 250.0, gravelled, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
             maintenanceOnly = true
         )))
 
@@ -569,6 +581,7 @@ class BimReferenceHouseTest {
         columns.sortedBy { it.column.id.value }.forEach {
             println(line("pilar ${it.column.id.value} base", it.base / 1000.0) + " remate " + it.top / 1000.0)
         }
+        assertTrue(document.elements().filterIsInstance<BimRoof>().all { it.typeId != null })
         val scene = BimSceneBuilder.build(document)
         scene.meshes.groupBy { it.elementId }.toSortedMap().forEach { (id, meshes) ->
             val points = meshes.flatMap { it.triangles }
