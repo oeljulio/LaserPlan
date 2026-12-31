@@ -65,7 +65,10 @@ class BimReferenceHouseTest {
                     BimWallId(id), node(level, a), node(level, b), level, 0.0,
                     document.wallType(type)!!.thicknessMm, height, typeId = type, fixedHeight = fixed,
                     // Como al dibujar en la app: el muro apoya en el forjado, no en el solado.
-                    onStructure = true
+                    onStructure = true,
+                    // Las capas y los huecos se ordenan desde la cara exterior: en estas va a la derecha.
+                    flipped = id == "pb-calle" || id == "pb-cocina" || id.startsWith("pb-medianera") ||
+                        id.startsWith("pa-calle") || id.startsWith("pa-este")
                 )
             )
         )
