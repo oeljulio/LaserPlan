@@ -620,6 +620,11 @@ class BimReferenceHouseTest {
         // Forjado sanitario: solera a -0,85, como en los planos.
         assertEquals(-850.0, solids.filter { it.part == BimFoundationPart.SLAB }.maxOf { it.topMm }, 1e-6)
         assertEquals(-95.0, solids.filter { it.part == BimFoundationPart.DECK }.maxOf { it.topMm }, 1e-6)
+        // PE-13: la losa de la escalera baja por la cámara hasta la losa sanitaria desde la cimentación.
+        val support = solids.filter { it.part == BimFoundationPart.STAIR_SUPPORT }
+        assertEquals(-195.0, support.maxOf { it.topMm }, 1e-6)
+        println("apoyo de escalera de " + support.minOf { it.bottomMm } + " a " + support.maxOf { it.topMm })
+        assertTrue(support.minOf { it.bottomMm } <= -850.0)
         BimSanitaryGeometry.summary(document, level).forEach { println("CIFRA sanitario $it") }
         val columns = BimStoreys.columns(document)
         // Como en obra: el pilar de abajo acaba en el forjado y el de arriba arranca ahí, sin hueco.
