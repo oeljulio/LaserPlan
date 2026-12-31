@@ -883,17 +883,25 @@ object BimSceneBuilder {
         triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>, piece: List<BimPoint2>,
         bottom: Double, top: Double, soffit: (BimPoint2) -> Double, occupied: List<Band>
     ) {
-        val cuts = occupied.filter { it.base <= bottom + 0.01 && it.top >= top - 0.01 }.map { it.footprint }
-        val parts = listOf(
-            BimBuildingGeometry.clip(piece) { soffit(it) - top },
-            BimBuildingGeometry.clip(BimBuildingGeometry.clip(piece) { top - soffit(it) }) { soffit(it) - bottom }
-        )
-        for (part in parts) {
-            if (part.size < 3 || abs(BimRoomGeometry.signedArea(part)) < 100.0) continue
-            for (rings in BimRoomGeometry.minus(part, cuts)) {
-                solid(rings, { bottom }, { minOf(top, soffit(it)) }, triangles, edges)
+        fun add(low: Double, high: Double, triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>) {
+            // Cada pilar se descuenta en la altura que ocupa, aunque no cubra todo el tramo.
+            val cuts = occupied.filter { it.base <= low + 0.01 && it.top >= high - 0.01 }.map { it.footprint }
+            val parts = listOf(
+                BimBuildingGeometry.clip(piece) { soffit(it) - high },
+                BimBuildingGeometry.clip(BimBuildingGeometry.clip(piece) { high - soffit(it) }) { soffit(it) - low }
+            )
+            for (part in parts) {
+                if (part.size < 3 || abs(BimRoomGeometry.signedArea(part)) < 100.0) continue
+                for (rings in BimRoomGeometry.minus(part, cuts)) {
+                    solid(rings, { low }, { minOf(high, soffit(it)) }, triangles, edges)
+                }
             }
         }
+        // Las aristas salen del tramo entero; el volumen, por alturas.
+        add(bottom, top, ArrayList(), edges)
+        val levels = (occupied.flatMap { listOf(it.base, it.top) }.filter { it > bottom && it < top } + bottom + top)
+            .distinct().sorted()
+        for ((low, high) in levels.zipWithNext()) add(low, high, triangles, ArrayList())
     }
 
     /** Cuánto por debajo del piso puede terminar un pilar que un muro de encima aún pisa. */

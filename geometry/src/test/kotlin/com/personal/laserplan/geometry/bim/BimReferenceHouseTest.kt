@@ -504,7 +504,7 @@ class BimReferenceHouseTest {
         Base64.getEncoder().encodeToString(packed.toByteArray()).chunked(400).forEach { println("VIVIENDA $it") }
     }
 
-    /** Diagnóstico: caras de piezas distintas que ocupan el mismo plano. */
+    /** Ninguna cara de un muro puede quedar encima de la de un pilar. */
     private fun overlaps(scene: BimScene) {
         class Face(val id: String, val points: List<Pair<Double, Double>>, val z: Double)
         val planes = HashMap<String, MutableList<Face>>()
@@ -550,20 +550,20 @@ class BimReferenceHouseTest {
             }
             return area(result)
         }
+        // Solo las caras verticales de un muro y de un pilar que miran al mismo lado: es lo que se ve como mancha.
         val totals = HashMap<String, Double>()
         planes.forEach { (key, faces) ->
             for (i in faces.indices) for (j in i + 1 until faces.size) {
-                if (faces[i].id == faces[j].id) continue
+                val kinds = setOf(faces[i].id.substringAfterLast('/'), faces[j].id.substringAfterLast('/'))
+                if (kinds != setOf("WALL", "COLUMN") || key.substringBefore(" d=").substringAfterLast(',') != "0") continue
                 val shared = common(faces[i].points, faces[j].points)
                 if (shared > 100.0) {
-                    val name = listOf(faces[i].id, faces[j].id).sorted().joinToString(" ") + " " + key +
-                        " z=" + Math.round(minOf(faces[i].z, faces[j].z))
+                    val name = listOf(faces[i].id, faces[j].id).sorted().joinToString(" ") + " " + key
                     totals[name] = (totals[name] ?: 0.0) + shared
                 }
             }
         }
-        totals.entries.filter { it.value > 3000.0 }.sortedByDescending { it.value }.take(200)
-            .forEach { println("SOLAPE ${Math.round(it.value / 100.0)}cm2 ${it.key}") }
-        println("CIFRA solapes ${totals.size}")
+        val visible = totals.filterValues { it > 3000.0 }
+        assertTrue("Caras de muro y pilar superpuestas: $visible", visible.isEmpty())
     }
 }
