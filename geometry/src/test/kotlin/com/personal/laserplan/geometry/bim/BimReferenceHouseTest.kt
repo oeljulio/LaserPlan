@@ -516,7 +516,6 @@ class BimReferenceHouseTest {
                 val length = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
                 if (length < 1.0) return@forEach
                 nx /= length; ny /= length; nz /= length
-                if (nx < -0.001 || nx < 0.001 && (ny < -0.001 || ny < 0.001 && nz < 0.0)) { nx = -nx; ny = -ny; nz = -nz }
                 val d = nx * a.xMm + ny * a.yMm + nz * a.zMm
                 val flat = kotlin.math.abs(nz) > 0.9
                 val points = listOf(a, b, c).map {
@@ -563,7 +562,7 @@ class BimReferenceHouseTest {
                 }
             }
         }
-        totals.entries.filter { it.value > 3000.0 }.sortedByDescending { it.value }.take(150)
+        totals.entries.filter { it.value > 3000.0 }.sortedByDescending { it.value }.take(200)
             .forEach { println("SOLAPE ${Math.round(it.value / 100.0)}cm2 ${it.key}") }
         println("CIFRA solapes ${totals.size}")
     }
