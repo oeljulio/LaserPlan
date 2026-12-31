@@ -26,6 +26,19 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Tipos de escalera, barandilla y puerta de cerrajería (en `bim/escaleras-barandillas`, sin unir)
+
+Entrega 3 de la fase de tipos (31-12-2026). CI #663 (`7a3d9ab`) correcta, APK Debug (artefacto
+`18363287619`) con la firma habitual. Pendiente de prueba en el móvil.
+
+- Escalera: el tipo fija ancho, huella, losa, altura libre y uso; contrahuellas, desnivel, forma,
+  giro, meseta y hueco son de cada pieza. El asistente respeta el ancho del tipo.
+- Barandilla y pasamanos: clase, altura, barrotes, separación y barandal.
+- Puerta de cerrajería: alto, hojas y relleno; el ancho es el del trazado.
+- Crear, editar (todas o solo esta), duplicar, borrar sin usar, plantillas y biblioteca.
+- Cambiar el uso desde el asistente de escalera la deja sin tipo.
+- Formato 38, solo si el proyecto tiene estos tipos. Una APK anterior no lo abre.
+
 ## Tipos de pilar y viga (en `main`)
 
 Entrega 2 de la fase de tipos, aprobada el 31-12-2026. CI #661 (`ba60039`) correcta, APK Debug
