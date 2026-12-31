@@ -2,7 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 /** Clase de tipo que puede guardarse en la biblioteca. */
 enum class BimLibraryKind(val label: String) {
-    WALL("Muros"), SLAB("Forjados y cubiertas"), OPENING("Puertas y ventanas"), SECTION("Pilares y vigas"), PART("Escaleras y cerrajería")
+    WALL("Muros"), SLAB("Forjados y cubiertas"), OPENING("Puertas y ventanas"), SECTION("Pilares y vigas"), PART("Escaleras, cerrajería y acabados")
 }
 
 /** Referencia a un tipo de un documento: su clase, su ID y su nombre visible. */
@@ -26,7 +26,7 @@ data class BimLibraryTransfer(
 )
 
 /**
- * Copia tipos de muro, forjado, puerta, ventana, pilar, viga, escalera y cerrajería entre un proyecto y la
+ * Copia tipos de muro, forjado, puerta, ventana, pilar, viga, escalera, cerrajería, falso techo y alicatado entre un proyecto y la
  * biblioteca. La biblioteca es un [BimDocument] que solo contiene materiales y
  * tipos, así que comparte formato, validación y migraciones con los proyectos.
  *

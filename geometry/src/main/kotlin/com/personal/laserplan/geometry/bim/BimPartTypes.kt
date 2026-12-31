@@ -2,7 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 import java.util.UUID
 
-/** Identificador de un tipo de escalera, barandilla o puerta de cerrajería. */
+/** Identificador de un tipo de escalera, cerrajería o acabado. */
 @JvmInline
 value class BimPartTypeId(val value: String) {
     init { require(value.isNotBlank()) { "El ID de tipo no puede estar vacío." } }
@@ -11,7 +11,8 @@ value class BimPartTypeId(val value: String) {
 
 /** Para qué elemento es un tipo. */
 enum class BimPartKind(val label: String, val plural: String) {
-    STAIR("Escalera", "escaleras"), RAILING("Barandilla", "barandillas"), GATE("Puerta", "puertas")
+    STAIR("Escalera", "escaleras"), RAILING("Barandilla", "barandillas"), GATE("Puerta", "puertas"),
+    CEILING("Falso techo", "falsos techos"), TILING("Alicatado", "alicatados")
 }
 
 /**
@@ -65,12 +66,34 @@ data class BimGateType(
     override val kind: BimPartKind get() = BimPartKind.GATE
 }
 
+/** Tipo de falso techo. La altura y el contorno son de cada pieza. */
+data class BimCeilingType(
+    override val id: BimPartTypeId,
+    override val name: String,
+    val finish: BimCeilingFinish,
+    val boardMm: Double
+) : BimPartType {
+    override val kind: BimPartKind get() = BimPartKind.CEILING
+}
+
+/** Tipo de alicatado. La estancia y la altura son de cada pieza. */
+data class BimTilingType(
+    override val id: BimPartTypeId,
+    override val name: String,
+    /** Azulejo más adhesivo. */
+    val thicknessMm: Double
+) : BimPartType {
+    override val kind: BimPartKind get() = BimPartKind.TILING
+}
+
 /** Tipo que usa la pieza, si es de las que lo admiten. */
 val BimBuildingElement.partTypeId: BimPartTypeId?
     get() = when (this) {
         is BimStair -> typeId
         is BimRailing -> typeId
         is BimGate -> typeId
+        is BimCeiling -> typeId
+        is BimTiling -> typeId
         else -> null
     }
 
@@ -85,7 +108,12 @@ object BimPartTypeCatalog {
         BimRailingType(id, "Barandilla 110 cm", BimRailingKind.BARS, 1100.0, 30.0, 100.0, 40.0),
         BimRailingType(id, "Pasamanos Ø40", BimRailingKind.HANDRAIL, 1000.0, 30.0, 100.0, 40.0),
         BimGateType(id, "Puerta de chapa 140", 1400.0, 1, BimGateInfill.SHEET),
-        BimGateType(id, "Portón de dos hojas 180", 1800.0, 2, BimGateInfill.BARS)
+        BimGateType(id, "Portón de dos hojas 180", 1800.0, 2, BimGateInfill.BARS),
+        BimCeilingType(id, "Placa de yeso 12,5", BimCeilingFinish.PLASTERBOARD, 12.5),
+        BimCeilingType(id, "Placa hidrófuga 12,5", BimCeilingFinish.MOISTURE, 12.5),
+        BimCeilingType(id, "Friso de madera 12", BimCeilingFinish.WOOD, 12.0),
+        BimTilingType(id, "Azulejo 10 mm", 10.0),
+        BimTilingType(id, "Porcelánico 15 mm", 15.0)
     )
 }
 
@@ -112,6 +140,8 @@ object BimPartTypeCommands {
             is BimStairType -> type.copy(id = id, name = name)
             is BimRailingType -> type.copy(id = id, name = name)
             is BimGateType -> type.copy(id = id, name = name)
+            is BimCeilingType -> type.copy(id = id, name = name)
+            is BimTilingType -> type.copy(id = id, name = name)
         }
 
     /** Si las medidas de la pieza son las de [type]. */
@@ -124,6 +154,9 @@ object BimPartTypeCommands {
             element.clearMm == type.clearMm && element.railMm == type.railMm
         is BimGateType -> element is BimGate && element.heightMm == type.heightMm &&
             element.leaves == type.leaves && element.infill == type.infill
+        is BimCeilingType -> element is BimCeiling && element.finish == type.finish &&
+            element.boardMm == type.boardMm
+        is BimTilingType -> element is BimTiling && element.thicknessMm == type.thicknessMm
     }
 
     /**
@@ -149,6 +182,10 @@ object BimPartTypeCommands {
             typeId = type.id, heightMm = type.heightMm, leaves = type.leaves, infill = type.infill,
             firstLeafMm = element.firstLeafMm.takeIf { type.leaves == 2 }
         )
+        element is BimCeiling && type is BimCeilingType ->
+            element.copy(typeId = type.id, finish = type.finish, boardMm = type.boardMm)
+        element is BimTiling && type is BimTilingType ->
+            element.copy(typeId = type.id, thicknessMm = type.thicknessMm)
         else -> throw BimModelException("Ese tipo es para otra clase de pieza.")
     }
 
@@ -162,6 +199,8 @@ object BimPartTypeCommands {
             id, name, element.kind, element.heightMm, element.barMm, element.clearMm, element.railMm
         )
         is BimGate -> BimGateType(id, name, element.heightMm, element.leaves, element.infill)
+        is BimCeiling -> BimCeilingType(id, name, element.finish, element.boardMm)
+        is BimTiling -> BimTilingType(id, name, element.thicknessMm)
         else -> null
     }
 
@@ -192,6 +231,8 @@ object BimPartTypeCommands {
                     is BimStair -> element.copy(typeId = null)
                     is BimRailing -> element.copy(typeId = null)
                     is BimGate -> element.copy(typeId = null)
+                    is BimCeiling -> element.copy(typeId = null)
+                    is BimTiling -> element.copy(typeId = null)
                     else -> throw BimModelException("Esta pieza no tiene tipo.")
                 }
             )

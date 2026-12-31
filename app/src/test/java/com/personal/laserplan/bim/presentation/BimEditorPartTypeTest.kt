@@ -50,4 +50,30 @@ class BimEditorPartTypeTest {
         editor.assignPartType(null)
         assertNull((editor.state.document.element(first) as BimRailing).typeId)
     }
+
+    @Test
+    fun aNewTilingUsesTheLastType() {
+        val editor = editor()
+        for ((a, b) in listOf(
+            BimPoint2(0.0, 0.0) to BimPoint2(8000.0, 0.0), BimPoint2(8000.0, 0.0) to BimPoint2(8000.0, 4000.0),
+            BimPoint2(8000.0, 4000.0) to BimPoint2(0.0, 4000.0), BimPoint2(0.0, 4000.0) to BimPoint2(0.0, 0.0),
+            BimPoint2(4000.0, 0.0) to BimPoint2(4000.0, 4000.0)
+        )) {
+            editor.setTool(BimEditorTool.WALL)
+            editor.onCanvasTap(a)
+            editor.onCanvasTap(b)
+        }
+        editor.setTool(BimEditorTool.TILING)
+        editor.onCanvasTap(BimPoint2(2000.0, 2000.0))
+        val first = editor.state.document.elements().single().id
+        editor.setTool(BimEditorTool.SELECT)
+        editor.selectElement(first)
+        editor.createPartTypeFromSelection()
+        val shared = editor.state.document.partTypes().single().id
+
+        editor.setTool(BimEditorTool.TILING)
+        editor.onCanvasTap(BimPoint2(6000.0, 2000.0))
+        val tilings = editor.state.document.elements().filterIsInstance<com.personal.laserplan.geometry.bim.BimTiling>()
+        assertEquals(listOf(shared, shared), tilings.map { it.typeId })
+    }
 }

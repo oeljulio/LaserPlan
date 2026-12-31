@@ -187,11 +187,15 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         element.heightMm?.let { height ->
             Measure("Altura libre", height) { e, v -> (e as BimCeiling).copy(heightMm = v) }
         },
-        Measure("Placa", element.boardMm) { e, v -> (e as BimCeiling).copy(boardMm = v) }
+        if (element.typeId == null) Measure("Placa", element.boardMm) { e, v ->
+            (e as BimCeiling).copy(boardMm = v)
+        } else null
     )
-    is BimTiling -> listOf(
+    is BimTiling -> listOfNotNull(
         Measure("Altura", element.heightMm) { e, v -> (e as BimTiling).copy(heightMm = v) },
-        Measure("Espesor", element.thicknessMm) { e, v -> (e as BimTiling).copy(thicknessMm = v) }
+        if (element.typeId == null) Measure("Espesor", element.thicknessMm) { e, v ->
+            (e as BimTiling).copy(thicknessMm = v)
+        } else null
     )
     is BimDrainage -> when (element.part) {
         BimDrainPart.CHANNEL -> listOf(

@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimCeiling
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimGate
 import com.personal.laserplan.geometry.bim.BimPartType
@@ -8,13 +9,16 @@ import com.personal.laserplan.geometry.bim.BimPartTypeId
 import com.personal.laserplan.geometry.bim.BimRailing
 import com.personal.laserplan.geometry.bim.BimRailingKind
 import com.personal.laserplan.geometry.bim.BimStair
+import com.personal.laserplan.geometry.bim.BimTiling
 import java.util.Locale
 
-// Tipos de escalera, barandilla y puerta de cerrajería en el editor.
+// Tipos de escalera, cerrajería, falso techo y alicatado en el editor.
 
-/** Escalera, barandilla o puerta seleccionada; nulo si la selección es otra cosa. */
+/** Pieza seleccionada que admite estos tipos; nulo si la selección es otra cosa. */
 private fun BimEditorViewModel.selectedPart() = state.selectedElementId?.let(state.document::element)
-    ?.takeIf { it is BimStair || it is BimRailing || it is BimGate }
+    ?.takeIf {
+        it is BimStair || it is BimRailing || it is BimGate || it is BimCeiling || it is BimTiling
+    }
 
 /** Las piezas nuevas salen con el tipo de la que se acaba de cambiar. */
 private fun BimEditorViewModel.rememberPartType() {
@@ -27,6 +31,8 @@ private fun BimEditorViewModel.rememberPartType() {
             is BimRailing -> if (piece.kind == BimRailingKind.HANDRAIL) old.copy(handrailTypeId = piece.typeId?.value)
             else old.copy(railingTypeId = piece.typeId?.value)
             is BimGate -> old.copy(gateTypeId = piece.typeId?.value)
+            is BimCeiling -> if (piece.outline.isEmpty()) old.copy(ceilingTypeId = piece.typeId?.value) else return
+            is BimTiling -> old.copy(tilingTypeId = piece.typeId?.value)
             else -> return
         }
     )
@@ -90,6 +96,8 @@ fun BimEditorViewModel.createPartTypeFromSelection() {
         is BimRailing -> (if (piece.kind == BimRailingKind.HANDRAIL) "Pasamanos " else "Barandilla ") +
             number(piece.heightMm)
         is BimGate -> "Puerta " + number(piece.heightMm)
+        is BimCeiling -> piece.finish.label + " " + number(piece.boardMm)
+        is BimTiling -> "Alicatado " + number(piece.thicknessMm) + " mm"
         else -> return
     }
     val draft = BimPartTypeCommands.draftFrom(piece, BimPartTypeId.generate(), name) ?: return

@@ -1206,6 +1206,8 @@ object BimDocumentValidator {
                     type.headroomMm.isFinite() && type.headroomMm >= 1800.0
                 is BimRailingType -> positive(type.heightMm, type.barMm, type.clearMm, type.railMm)
                 is BimGateType -> positive(type.heightMm) && type.leaves in 1..2
+                is BimCeilingType -> type.boardMm in 6.0..40.0
+                is BimTilingType -> type.thicknessMm in 3.0..40.0
             }
             if (!valid) error("PART_TYPE_INVALID", "Las medidas del tipo no son válidas.", id)
         }

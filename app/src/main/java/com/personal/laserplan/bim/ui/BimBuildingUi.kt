@@ -433,11 +433,12 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimCeiling -> {
+                BimPartTypeRow(document, element, viewModel)
                 Text(
                     "Placa o friso bajo el forjado. Sin perfiles ni cuelgues dibujados.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Choice(element.finish.label, BimCeilingFinish.values().map { finish ->
+                if (element.typeId == null) Choice(element.finish.label, BimCeilingFinish.values().map { finish ->
                     finish.label to { viewModel.updateElement(element.copy(finish = finish)) }
                 })
                 val height = element.heightMm
@@ -446,7 +447,11 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     "Inclinado como la cubierta" to { viewModel.updateElement(element.copy(heightMm = null)) }
                 ))
                 if (height != null) {
-                    Numbers(element, listOf(
+                    // Con tipo, la placa se cambia en el tipo.
+                    if (element.typeId != null) Numbers(element, listOf(
+                        Field("Altura libre mm", height)
+                    ), viewModel) { element.copy(heightMm = it[0]) }
+                    else Numbers(element, listOf(
                         Field("Altura libre mm", height), Field("Placa mm", element.boardMm)
                     ), viewModel) { element.copy(heightMm = it[0], boardMm = it[1]) }
                 }
@@ -463,11 +468,15 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimTiling -> {
+                BimPartTypeRow(document, element, viewModel)
                 Text(
                     "Alicatado de las paredes de la estancia, sin las jambas de los huecos.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Numbers(element, listOf(
+                if (element.typeId != null) Numbers(element, listOf(
+                    Field("Altura mm", element.heightMm)
+                ), viewModel) { element.copy(heightMm = it[0]) }
+                else Numbers(element, listOf(
                     Field("Altura mm", element.heightMm), Field("Espesor mm", element.thicknessMm)
                 ), viewModel) { element.copy(heightMm = it[0], thicknessMm = it[1]) }
             }

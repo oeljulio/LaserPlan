@@ -21,6 +21,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.personal.laserplan.geometry.bim.BimCeiling
+import com.personal.laserplan.geometry.bim.BimCeilingFinish
+import com.personal.laserplan.geometry.bim.BimCeilingType
+import com.personal.laserplan.geometry.bim.BimTiling
+import com.personal.laserplan.geometry.bim.BimTilingType
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.assignPartType
 import com.personal.laserplan.bim.presentation.createPartTypeFromSelection
@@ -51,6 +56,8 @@ private fun summary(type: BimPartType) = type.name + " · " + when (type) {
     is BimRailingType -> type.railingKind.label.lowercase() + ", " + millimeters(type.heightMm) + " mm"
     is BimGateType -> millimeters(type.heightMm) + " mm, " +
         (if (type.leaves == 1) "una hoja, " else "dos hojas, ") + type.infill.label.lowercase()
+    is BimCeilingType -> type.finish.label.lowercase() + ", " + millimeters(type.boardMm) + " mm"
+    is BimTilingType -> millimeters(type.thicknessMm) + " mm"
 }
 
 @Composable
@@ -64,13 +71,15 @@ private fun PartMenu(label: String, tag: String, content: @Composable (() -> Uni
     }
 }
 
-/** Tipo de la escalera, barandilla o puerta [element]: elegirlo, crearlo, editarlo o traerlo. */
+/** Tipo de la pieza [element]: elegirlo, crearlo, editarlo o traerlo. */
 @Composable
 internal fun BimPartTypeRow(document: BimDocument, element: BimBuildingElement, viewModel: BimEditorViewModel) {
     val kind = when (element) {
         is BimStair -> BimPartKind.STAIR
         is BimRailing -> BimPartKind.RAILING
         is BimGate -> BimPartKind.GATE
+        is BimCeiling -> BimPartKind.CEILING
+        is BimTiling -> BimPartKind.TILING
         else -> return
     }
     val type = element.partTypeId?.let(document::partType)
@@ -138,12 +147,17 @@ private fun PartTypeEditor(document: BimDocument, type: BimPartType, viewModel: 
             "Barandal mm" to type.railMm
         ) else listOf("Altura mm" to type.heightMm, "Diámetro mm" to type.railMm)
         is BimGateType -> listOf("Alto de hoja mm" to type.heightMm)
+        is BimCeilingType -> listOf("Placa mm" to type.boardMm)
+        is BimTilingType -> listOf("Espesor mm" to type.thicknessMm)
     }
     var name by remember(type) { mutableStateOf(type.name) }
     var values by remember(type) { mutableStateOf(fields.map { millimeters(it.second) }) }
     var restricted by remember(type) { mutableStateOf((type as? BimStairType)?.restrictedUse ?: false) }
     var leaves by remember(type) { mutableStateOf((type as? BimGateType)?.leaves ?: 1) }
     var infill by remember(type) { mutableStateOf((type as? BimGateType)?.infill ?: BimGateInfill.SHEET) }
+    var finish by remember(type) {
+        mutableStateOf((type as? BimCeilingType)?.finish ?: BimCeilingFinish.PLASTERBOARD)
+    }
     var scoped by remember(type) { mutableStateOf<BimPartType?>(null) }
     val focus = LocalFocusManager.current
 
@@ -163,6 +177,8 @@ private fun PartTypeEditor(document: BimDocument, type: BimPartType, viewModel: 
                 name = name.trim(), heightMm = n[0], clearMm = n[1], barMm = n[2], railMm = n[3]
             ) else type.copy(name = name.trim(), heightMm = n[0], railMm = n[1])
             is BimGateType -> type.copy(name = name.trim(), heightMm = n[0], leaves = leaves, infill = infill)
+            is BimCeilingType -> type.copy(name = name.trim(), finish = finish, boardMm = n[0])
+            is BimTilingType -> type.copy(name = name.trim(), thicknessMm = n[0])
         }
     }
 
@@ -185,6 +201,13 @@ private fun PartTypeEditor(document: BimDocument, type: BimPartType, viewModel: 
                 DropdownMenuItem(
                     text = { Text("Uso restringido (vivienda)") }, onClick = { close(); restricted = true }
                 )
+            }
+        }
+        if (type is BimCeilingType) {
+            PartMenu(finish.label, "part-type-finish") { close ->
+                BimCeilingFinish.values().forEach { item ->
+                    DropdownMenuItem(text = { Text(item.label) }, onClick = { close(); finish = item })
+                }
             }
         }
         if (type is BimGateType) {

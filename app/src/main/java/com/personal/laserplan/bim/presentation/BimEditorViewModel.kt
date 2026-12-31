@@ -1116,7 +1116,8 @@ class BimEditorViewModel(
         d.roofForm.name, d.roofSlopePercent, d.roofDirectionDeg, d.roofOverhangMm, d.stairShape.name,
         d.stairWidthMm, d.stairTreadMm, d.stairDirectionDeg, d.holeWidthMm, d.holeDepthMm,
         d.columnTypeId.orEmpty(), d.beamTypeId.orEmpty(), d.stairTypeId.orEmpty(),
-        d.railingTypeId.orEmpty(), d.handrailTypeId.orEmpty(), d.gateTypeId.orEmpty()
+        d.railingTypeId.orEmpty(), d.handrailTypeId.orEmpty(), d.gateTypeId.orEmpty(),
+        d.ceilingTypeId.orEmpty(), d.tilingTypeId.orEmpty()
     ).joinToString(";")
 
     internal fun decodeBuilding(text: String?): BimBuildingDefaults = runCatching {
@@ -1128,7 +1129,8 @@ class BimEditorViewModel(
             p[13].toDouble(), p[14].toDouble(),
             columnTypeId = p.getOrNull(15)?.ifBlank { null }, beamTypeId = p.getOrNull(16)?.ifBlank { null },
             stairTypeId = p.getOrNull(17)?.ifBlank { null }, railingTypeId = p.getOrNull(18)?.ifBlank { null },
-            handrailTypeId = p.getOrNull(19)?.ifBlank { null }, gateTypeId = p.getOrNull(20)?.ifBlank { null }
+            handrailTypeId = p.getOrNull(19)?.ifBlank { null }, gateTypeId = p.getOrNull(20)?.ifBlank { null },
+            ceilingTypeId = p.getOrNull(21)?.ifBlank { null }, tilingTypeId = p.getOrNull(22)?.ifBlank { null }
         )
     }.getOrDefault(BimBuildingDefaults())
 
@@ -1547,7 +1549,10 @@ class BimEditorViewModel(
                     old.copy(handrailTypeId = element.typeId?.value)
                 } else old.copy(railingTypeId = element.typeId?.value)
                 is BimGate -> old.copy(gateTypeId = element.typeId?.value)
-                is BimDrainage, is BimCeiling, is BimTiling -> old
+                // Un techo exterior no cambia el tipo de los interiores.
+                is BimCeiling -> if (element.outline.isEmpty()) old.copy(ceilingTypeId = element.typeId?.value) else old
+                is BimTiling -> old.copy(tilingTypeId = element.typeId?.value)
+                is BimDrainage -> old
             }
         )
         savePreferences()

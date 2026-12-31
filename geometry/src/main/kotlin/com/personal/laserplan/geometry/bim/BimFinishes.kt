@@ -26,7 +26,9 @@ data class BimCeiling(
     /** Centros de las trampillas de registro, de [BimCeiling.TRAPDOOR_MM] de lado. */
     val trapdoors: List<BimPoint2> = emptyList(),
     /** Faldón de bloque en los lados libres del contorno, hasta el forjado de encima. */
-    val fascia: Boolean = false
+    val fascia: Boolean = false,
+    /** Tipo; si lo tiene, fija el acabado y el espesor de la placa. */
+    val typeId: BimPartTypeId? = null
 ) : BimBuildingElement {
     companion object {
         const val BOARD_MM = 12.5
@@ -44,7 +46,9 @@ data class BimTiling(
     override val location: BimPoint2,
     val heightMm: Double = HEIGHT_MM,
     /** Azulejo más adhesivo. */
-    val thicknessMm: Double = THICKNESS_MM
+    val thicknessMm: Double = THICKNESS_MM,
+    /** Tipo; si lo tiene, fija el espesor. */
+    val typeId: BimPartTypeId? = null
 ) : BimBuildingElement {
     companion object {
         const val HEIGHT_MM = 2300.0

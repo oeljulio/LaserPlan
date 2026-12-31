@@ -7,7 +7,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tipos de escalera, barandilla y puerta de cerrajería. */
+/** Tipos de escalera, cerrajería, falso techo y alicatado. */
 class BimPartTypeTest {
     private val level = BimLevel(BimLevelId("l1"), "Planta baja", 0.0, 3000.0)
     private val origin = BimPoint2(0.0, 0.0)
@@ -92,6 +92,29 @@ class BimPartTypeTest {
         val options = BimStairFit.options(made, cell)
         assertTrue(options.isNotEmpty())
         assertTrue(options.all { it.widthMm == 900.0 && it.treadMm == 280.0 })
+    }
+
+    @Test
+    fun finishTypesFixTheirMeasuresAndUseFormat39() {
+        val ceiling = BimCeiling(BimBuildingId("c1"), "Falso techo 1", level.id, origin, 2500.0)
+        val tiling = BimTiling(BimBuildingId("a1"), "Alicatado 1", level.id, origin, 2100.0)
+        var document = BimDocument.empty().run(BimCommand.PutLevel(level))
+        for ((element, index, id) in listOf(Triple(ceiling, 8, "tc"), Triple(tiling, 11, "ta"))) {
+            document = document.run(BimCommand.PutElement(element))
+            val type = template(index, id)
+            document = document.run(BimPartTypeCommands.assign(document, element.id, type.id, type))
+        }
+        val placed = document.element(ceiling.id) as BimCeiling
+        assertEquals(BimCeilingFinish.MOISTURE, placed.finish)
+        assertEquals(2500.0, placed.heightMm!!, 0.0)
+        assertEquals(15.0, (document.element(tiling.id) as BimTiling).thicknessMm, 0.0)
+        assertThrows(Exception::class.java) { document.run(BimCommand.PutElement(placed.copy(boardMm = 15.0))) }
+
+        val text = BimNativeCodec.encode(document)
+        assertEquals(39, BimNativeCodec.schemaVersionOf(text))
+        val read = BimNativeCodec.decode(text)
+        assertEquals(document.partTypes(), read.partTypes())
+        assertEquals(document.elements().toSet(), read.elements().toSet())
     }
 
     @Test

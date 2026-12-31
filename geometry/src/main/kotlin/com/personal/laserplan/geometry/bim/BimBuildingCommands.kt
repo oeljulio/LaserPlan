@@ -30,7 +30,11 @@ data class BimBuildingDefaults(
     /** Tipo de los pasamanos nuevos. */
     val handrailTypeId: String? = null,
     /** Tipo de las puertas de cerrajería nuevas. */
-    val gateTypeId: String? = null
+    val gateTypeId: String? = null,
+    /** Tipo de los falsos techos interiores nuevos. */
+    val ceilingTypeId: String? = null,
+    /** Tipo de los alicatados nuevos. */
+    val tilingTypeId: String? = null
 )
 
 /** Creación de elementos de planta y de plantas nuevas. */
