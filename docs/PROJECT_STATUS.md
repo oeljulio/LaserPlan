@@ -14,7 +14,7 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`4059df2`), **sin unir a `main`**: CI #630 `52956745699` correcta, APK
+`bim/vivienda-prueba` (`ec7ef19`), **sin unir a `main`**: CI #631 `52960143607` correcta, APK
 Debug con la firma habitual. Pendiente de prueba en el móvil.
 
 ## Caso de referencia (rama `bim/vivienda-prueba`)
@@ -30,6 +30,8 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
 - Con tipo por capas, el canalón apoya en la cara resistente y no entra en vigas; el peto de
   faldón arranca del forjado (vivienda: +6,40, sin albardilla). Los pilares ya no se trocean con
   piezas que no los tocan.
+- El canto del forjado bajo el peto se dibuja como hormigón, el fondo del canalón es plano y la
+  zapata corrida y la limpieza se dibujan sin juntas.
 - Hormigón de limpieza y zapata corrida bajo muro (formato 32), editable desde el muro. Muro del
   solar según PC-10 (13 + 8 + 3 m, pilaretes, correa): zapata corrida 5,75 m³ (proyecto 6,00),
   limpieza 3,58 (2,46 + 1,20). Los 1,60 m de las medianeras son un supuesto.
