@@ -406,6 +406,10 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
                         Field("Pendiente %", element.slopePercent)
                     ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], slopePercent = it[2]) }
+                    BimDrainPart.OVERFLOW -> Numbers(element, listOf(
+                        Field("Diámetro mm", element.diameterMm), Field("Altura sobre cubierta mm", element.depthMm),
+                        Field("Pendiente %", element.slopePercent)
+                    ), viewModel) { element.copy(diameterMm = it[0], depthMm = it[1], slopePercent = it[2]) }
                     BimDrainPart.DOWNPIPE -> {
                         Numbers(element, listOf(Field("Diámetro mm", element.diameterMm)), viewModel) {
                             element.copy(diameterMm = it[0])

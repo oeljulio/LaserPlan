@@ -520,6 +520,13 @@ class BimReferenceHouseTest {
             0.0, 0.0, 250.0, gravelled, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
             maintenanceOnly = true, parapetFinish = BimParapetFinish()
         )))
+        // PIS-01: rebosadero Ø50 en el peto trasero, a 12,5 cm sobre la grava.
+        val overflow = BimDrainageGeometry.overflowAt(rect(2000, 6150, 7980, 10000), p(5000, 9900))!!
+        document = run(document, BimCommand.PutElement(BimDrainage(
+            BimBuildingId("rebosadero"), "Rebosadero", top, overflow.first, BimDrainPart.OVERFLOW,
+            BimDrainage.OVERFLOW_MM, depthMm = BimDrainage.OVERFLOW_HEIGHT_MM, end = overflow.second,
+            slopePercent = 1.0
+        )))
 
         // Vigas planas del forjado 1 (desde planta baja) y del forjado 2 (desde planta alta).
         fun grid(prefix: String, level: BimLevelId, rows: List<Int>) {

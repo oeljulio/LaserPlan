@@ -184,17 +184,18 @@ data class BimBeam(
 }
 
 /** Pieza de la evacuación de aguas pluviales. */
-enum class BimDrainPart(val label: String) { DRAIN("Sumidero"), GUTTER("Canalón"), DOWNPIPE("Bajante") }
+enum class BimDrainPart(val label: String) { DRAIN("Sumidero"), GUTTER("Canalón"), DOWNPIPE("Bajante"), OVERFLOW("Rebosadero") }
 
 /**
- * Sumidero, canalón oculto o bajante. Sin cálculo: las medidas las declara el usuario.
+ * Sumidero, canalón oculto, bajante o rebosadero del peto. Sin cálculo: las medidas las declara el usuario.
  *
  * El sumidero y el canalón se apoyan en la cubierta que tengan debajo, así que no
  * guardan cota. La bajante sigue [route].
  *
  * @property diameterMm salida del sumidero o diámetro del tubo.
  * @property widthMm diámetro del paragravillas o ancho del canalón.
- * @property depthMm fondo del canalón en su desagüe, bajo la cara superior de la cubierta.
+ * @property depthMm fondo del canalón en su desagüe, bajo la cara superior de la cubierta;
+ * en el rebosadero, altura de su eje sobre ella.
  * @property end final del canalón y lado del desagüe; en las demás piezas repite [location].
  * @property slopePercent pendiente del canalón hacia [end].
  * @property route vértices de la bajante de arriba abajo; la cota va en mm sobre la planta.
@@ -215,7 +216,7 @@ data class BimDrainage(
     /** Metros que miden el canalón o la bajante; 0 en un sumidero. */
     val lengthMm: Double get() = when (part) {
         BimDrainPart.DRAIN -> 0.0
-        BimDrainPart.GUTTER -> location.distanceTo(end)
+        BimDrainPart.GUTTER, BimDrainPart.OVERFLOW -> location.distanceTo(end)
         BimDrainPart.DOWNPIPE -> route.zipWithNext().sumOf { (a, b) ->
             val dx = b.xMm - a.xMm
             val dy = b.yMm - a.yMm
@@ -239,6 +240,10 @@ data class BimDrainage(
     }
 
     companion object {
+        const val OVERFLOW_MM = 50.0
+        const val OVERFLOW_HEIGHT_MM = 125.0
+        /** Lo que vuela el rebosadero por fuera del peto. */
+        const val OVERFLOW_PROJECTION_MM = 20.0
         const val DRAIN_OUTLET_MM = 80.0
         const val DRAIN_GRATE_MM = 200.0
         const val GUTTER_WIDTH_MM = 390.0

@@ -182,7 +182,7 @@ object BimNativeCodec {
     /** Forjado sanitario de la cimentación. */
     const val SANITARY_SCHEMA_VERSION = 34
 
-    /** Contraventanas, hojas de lamas y remates de peto. */
+    /** Contraventanas, hojas de lamas y remates y rebosaderos de peto. */
     const val LOUVRE_SCHEMA_VERSION = 35
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
@@ -210,7 +210,9 @@ object BimNativeCodec {
         val metal = document.elements().any { it is BimRailing || it is BimGate }
         val suspended = document.levels().any { it.foundation?.sanitary != null }
         val louvred = document.openingStyles().any { it.louvred || it.shutter != null } ||
-            document.elements().any { it is BimRoof && it.parapetFinish != null }
+            document.elements().any {
+                it is BimRoof && it.parapetFinish != null || it is BimDrainage && it.part == BimDrainPart.OVERFLOW
+            }
         val detailed = louvred || suspended || metal || stripped || drained || shifted || landed || document.levels().any { level ->
             level.foundation?.let {
                 it.footingTopMm != null || !it.automaticBeams || it.pads.isNotEmpty() || it.ties.isNotEmpty()

@@ -186,6 +186,10 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
             Measure("Fondo", element.depthMm) { e, v -> (e as BimDrainage).copy(depthMm = v) },
             Measure("Pendiente %", element.slopePercent) { e, v -> (e as BimDrainage).copy(slopePercent = v) }
         )
+        BimDrainPart.OVERFLOW -> listOf(
+            Measure("Diámetro", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
+            Measure("Altura", element.depthMm) { e, v -> (e as BimDrainage).copy(depthMm = v) }
+        )
         BimDrainPart.DOWNPIPE -> listOf(
             Measure("Diámetro", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
             Measure("Arranque", element.route.first().zMm) { e, v ->

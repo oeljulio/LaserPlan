@@ -113,6 +113,7 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
     val part = when (tool) {
         BimEditorTool.DRAIN -> BimDrainPart.DRAIN
         BimEditorTool.GUTTER -> BimDrainPart.GUTTER
+        BimEditorTool.OVERFLOW -> BimDrainPart.OVERFLOW
         else -> BimDrainPart.DOWNPIPE
     }
     val existing = elementAt(point, toleranceMm, false) as? BimDrainage
@@ -147,6 +148,16 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
                 BimBuildingId.generate(), name(), state.activeLevelId, start, part, BimDrainage.DRAIN_OUTLET_MM,
                 BimDrainage.GUTTER_WIDTH_MM, BimDrainage.GUTTER_DEPTH_MM, point,
                 BimDrainage.GUTTER_SLOPE_PERCENT
+            )
+        }
+        BimDrainPart.OVERFLOW -> {
+            val surface = roofAt(point) ?: return showMessage("Aquí no hay cubierta.")
+            if (surface.roof.parapetMm <= 0.0) return showMessage("Esa cubierta no tiene peto.")
+            val (from, to) = BimDrainageGeometry.overflowAt(surface.ring, point)
+                ?: return showMessage("Toca junto al peto.")
+            BimDrainage(
+                BimBuildingId.generate(), name(), state.activeLevelId, from, part, BimDrainage.OVERFLOW_MM,
+                depthMm = BimDrainage.OVERFLOW_HEIGHT_MM, end = to, slopePercent = 1.0
             )
         }
         BimDrainPart.DOWNPIPE -> {

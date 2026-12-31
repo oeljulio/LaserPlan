@@ -48,6 +48,8 @@ object BimElementPlacement {
         return when (element.part) {
             BimDrainPart.DRAIN -> listOf(square(element.location.xMm, element.location.yMm, element.widthMm))
             BimDrainPart.GUTTER -> listOf(BimDrainageGeometry.gutterRing(element))
+            BimDrainPart.OVERFLOW ->
+                listOf(BimDrainageGeometry.gutterRing(element.copy(widthMm = element.diameterMm)))
             BimDrainPart.DOWNPIPE -> element.route.map { square(it.xMm, it.yMm, element.diameterMm) }.distinct()
         }
     }

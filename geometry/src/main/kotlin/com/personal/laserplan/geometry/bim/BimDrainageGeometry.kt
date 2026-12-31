@@ -49,6 +49,36 @@ object BimDrainageGeometry {
             .maxOfOrNull { level.elevationMm + it.topOffsetMm }
     }
 
+    /**
+     * Extremos de un rebosadero en el lado de [ring] más próximo a [point]: desde la cara
+     * interior del peto hasta lo que vuela por fuera.
+     */
+    fun overflowAt(ring: List<BimPoint2>, point: BimPoint2): Pair<BimPoint2, BimPoint2>? {
+        if (ring.size < 3) return null
+        // La normal hacia fuera depende del sentido del contorno.
+        val twice = ring.indices.sumOf {
+            val a = ring[it]
+            val b = ring[(it + 1) % ring.size]
+            a.xMm * b.yMm - b.xMm * a.yMm
+        }
+        val sign = if (twice > 0.0) 1.0 else -1.0
+        val sides = ring.indices.mapNotNull { i ->
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            val length = a.distanceTo(b)
+            if (length < 1.0) return@mapNotNull null
+            val ux = (b.xMm - a.xMm) / length
+            val uy = (b.yMm - a.yMm) / length
+            val t = ((point.xMm - a.xMm) * ux + (point.yMm - a.yMm) * uy).coerceIn(0.0, length)
+            Triple(BimPoint2(a.xMm + ux * t, a.yMm + uy * t), sign * uy, -sign * ux)
+        }
+        val (foot, nx, ny) = sides.minByOrNull { it.first.distanceTo(point) } ?: return null
+        val inside = BimSceneBuilder.PARAPET_THICKNESS_MM
+        val outside = BimDrainage.OVERFLOW_PROJECTION_MM
+        return BimPoint2(foot.xMm - nx * inside, foot.yMm - ny * inside) to
+            BimPoint2(foot.xMm + nx * outside, foot.yMm + ny * outside)
+    }
+
     /** Contorno antihorario del canalón en planta. */
     fun gutterRing(gutter: BimDrainage): List<BimPoint2> {
         val length = gutter.location.distanceTo(gutter.end).coerceAtLeast(1e-9)
@@ -133,6 +163,17 @@ object BimDrainageGeometry {
                         listOf(wall), { bottom(it) + LINING_MM }, { surface.topAt(it) }, triangles, edges
                     )
                 }
+            }
+            BimDrainPart.OVERFLOW -> {
+                if (surface == null) return
+                // Atraviesa el peto con la pendiente hacia fuera; la fábrica no se taladra en el modelo.
+                val z = surface.topAt(element.location) + element.depthMm
+                val fall = element.slopePercent / 100.0 * element.lengthMm
+                tube(
+                    BimPoint3(element.location.xMm, element.location.yMm, z),
+                    BimPoint3(element.end.xMm, element.end.yMm, z - fall),
+                    element.diameterMm / 2.0, triangles, edges
+                )
             }
             BimDrainPart.DOWNPIPE -> element.route.zipWithNext().forEach { (from, to) ->
                 tube(

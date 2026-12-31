@@ -18,6 +18,7 @@ internal fun toolGuide(state: BimEditorUiState): String? = when (state.activeToo
     BimEditorTool.BEAM -> if (state.beamStart == null) "1 · Inicio de la viga" else "2 · Final de la viga"
     BimEditorTool.DRAIN -> "Apunta a la cubierta y suelta"
     BimEditorTool.GUTTER -> if (state.beamStart == null) "1 · Principio del canalón" else "2 · Desagüe del canalón"
+    BimEditorTool.OVERFLOW -> "Apunta junto al peto y suelta"
     BimEditorTool.DOWNPIPE -> if (state.divertPipe != null) "Punto de bajada tras el quiebro" else "Toca el sumidero"
     BimEditorTool.RAILING -> if (state.beamStart == null) "Toca una escalera o el principio" else "2 · Final"
     BimEditorTool.VENT -> "Apunta al muro exterior y suelta"

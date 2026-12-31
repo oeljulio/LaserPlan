@@ -1179,6 +1179,7 @@ object BimDocumentValidator {
                         BimDrainPart.DRAIN -> element.widthMm >= element.diameterMm
                         BimDrainPart.GUTTER -> element.location.distanceTo(element.end) >= 100.0 &&
                             element.widthMm >= 50.0 && element.depthMm >= 20.0
+                        BimDrainPart.OVERFLOW -> element.location.distanceTo(element.end) >= 100.0
                         BimDrainPart.DOWNPIPE -> element.route.size in 2..20 &&
                             element.route.all { it.xMm.isFinite() && it.yMm.isFinite() && it.zMm.isFinite() }
                     }

@@ -138,7 +138,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, RAILING, GATE, VENT }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -565,6 +565,7 @@ class BimEditorViewModel(
                 BimEditorTool.DRAIN -> "Toca la cubierta donde va el sumidero."
                 BimEditorTool.GUTTER -> "Toca el principio del canalón."
                 BimEditorTool.DOWNPIPE -> "Toca el sumidero o el punto por donde baja."
+                BimEditorTool.OVERFLOW -> "Toca el peto por donde rebosa."
                 BimEditorTool.RAILING -> "Toca una escalera para su pasamanos, o el principio de la barandilla."
                 BimEditorTool.GATE -> "Toca el principio de la puerta."
                 BimEditorTool.VENT -> "Toca el muro exterior donde va la rejilla de la cámara."
@@ -673,7 +674,8 @@ class BimEditorViewModel(
             placeBeam(point, hitToleranceMm)
             return
         }
-        if (state.activeTool in setOf(BimEditorTool.DRAIN, BimEditorTool.GUTTER, BimEditorTool.DOWNPIPE)) {
+        if (state.activeTool in setOf(BimEditorTool.DRAIN, BimEditorTool.GUTTER, BimEditorTool.DOWNPIPE,
+                BimEditorTool.OVERFLOW)) {
             placeDrainage(point, hitToleranceMm)
             return
         }
