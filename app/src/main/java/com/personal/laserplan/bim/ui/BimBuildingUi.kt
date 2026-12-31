@@ -114,7 +114,7 @@ private fun StairLevels(document: BimDocument, stair: BimStair, viewModel: BimEd
         "Peldaños según norma" to { viewModel.updateElement(stair.copy(autoSteps = true).adapted()) },
         "Peldaños a mano" to { viewModel.updateElement(stair.copy(autoSteps = false)) }
     ))
-    Choice(if (stair.restrictedUse) "Uso restringido (vivienda)" else "Uso general", listOf(
+    if (stair.typeId == null) Choice(if (stair.restrictedUse) "Uso restringido (vivienda)" else "Uso general", listOf(
         "Uso general" to { viewModel.updateElement(stair.copy(restrictedUse = false).adapted()) },
         "Uso restringido (vivienda)" to { viewModel.updateElement(stair.copy(restrictedUse = true).adapted()) }
     ))
@@ -158,7 +158,7 @@ private fun StairOpening(document: BimDocument, stair: BimStair, viewModel: BimE
         Numbers(stair, listOf(Field("Largo hueco mm", length!!), Field("Ancho hueco mm", width!!)), viewModel) {
             stair.copy(holeLengthMm = it[0], holeWidthMm = it[1])
         }
-    } else {
+    } else if (stair.typeId == null) {
         Numbers(stair, listOf(Field("Altura libre mm", stair.headroomMm)), viewModel) {
             stair.copy(headroomMm = it[0])
         }
@@ -383,6 +383,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimStair -> {
+                BimPartTypeRow(document, element, viewModel)
                 BimSection("Forma y niveles") {
                 Choice(element.shape.label, BimStairShape.values().map { shape ->
                     shape.label to { viewModel.updateElement(element.copy(shape = shape)) }
@@ -405,7 +406,18 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     "Losa inclinada: predimensionado, sin cálculo estructural.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Numbers(element, listOf(
+                // Con tipo, ancho, huella y losa se cambian en el tipo.
+                if (element.typeId != null) Numbers(element, listOf(
+                    Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
+                    Field("Giro °", element.directionDeg),
+                    Field("Meseta de arranque mm (0 sin ella)", element.startLandingMm)
+                ), viewModel) {
+                    element.copy(
+                        riserCount = it[0].toInt(), riseMm = it[1], directionDeg = it[2], startLandingMm = it[3],
+                        autoSteps = element.autoSteps && it[0].toInt() == element.riserCount,
+                        topLink = element.topLink.takeIf { _ -> it[1] == element.riseMm }
+                    ).adapted()
+                } else Numbers(element, listOf(
                     Field("Ancho mm", element.widthMm), Field("Huella mm", element.treadMm),
                     Field("Contrahuellas", element.riserCount.toDouble()), Field("Desnivel mm", element.riseMm),
                     Field("Giro °", element.directionDeg), Field("Espesor losa mm", element.waistMm),
@@ -524,6 +536,7 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimRailing -> {
+                BimPartTypeRow(document, element, viewModel)
                 Text(
                     element.kind.label + ". Sin cálculo resistente. " + BimMetalwork.notes(element),
                     style = MaterialTheme.typography.bodySmall
@@ -533,11 +546,19 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         "Lado derecho al subir" to { viewModel.updateElement(element.copy(rightSide = true)) },
                         "Lado izquierdo al subir" to { viewModel.updateElement(element.copy(rightSide = false)) }
                     ))
-                    Choice(element.kind.label, BimRailingKind.values().map { kind ->
+                    if (element.typeId == null) Choice(element.kind.label, BimRailingKind.values().map { kind ->
                         kind.label to { viewModel.updateElement(element.copy(kind = kind)) }
                     })
                 }
-                if (element.kind == BimRailingKind.BARS) {
+                if (element.typeId != null) {
+                    if (element.kind == BimRailingKind.BARS) Numbers(element, listOf(
+                        Field("Hueco inferior mm", element.bottomGapMm),
+                        Field("Suelo sobre la planta mm", element.baseOffsetMm)
+                    ), viewModel) { element.copy(bottomGapMm = it[0], baseOffsetMm = it[1]) }
+                    else Numbers(element, listOf(
+                        Field("Separación de la pared mm", element.wallGapMm)
+                    ), viewModel) { element.copy(wallGapMm = it[0]) }
+                } else if (element.kind == BimRailingKind.BARS) {
                     Numbers(element, listOf(
                         Field("Altura mm", element.heightMm), Field("Hueco máximo mm", element.clearMm),
                         Field("Barrote mm", element.barMm), Field("Barandal mm", element.railMm),
@@ -557,21 +578,31 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                 }
             }
             is BimGate -> {
+                BimPartTypeRow(document, element, viewModel)
                 Text(
                     "Puerta de cerrajería. Ancho " + millimeters(element.widthMm) + " mm.",
                     style = MaterialTheme.typography.bodySmall
                 )
-                Choice(if (element.leaves == 1) "Una hoja" else "Dos hojas", listOf(
+                if (element.typeId == null) Choice(if (element.leaves == 1) "Una hoja" else "Dos hojas", listOf(
                     "Una hoja" to { viewModel.updateElement(element.copy(leaves = 1, firstLeafMm = null)) },
                     "Dos hojas" to { viewModel.updateElement(element.copy(leaves = 2)) }
                 ))
-                Choice(element.infill.label, BimGateInfill.values().map { infill ->
+                if (element.typeId == null) Choice(element.infill.label, BimGateInfill.values().map { infill ->
                     infill.label to { viewModel.updateElement(element.copy(infill = infill)) }
                 })
                 TextButton(onClick = { viewModel.updateElement(element.copy(opensLeft = !element.opensLeft)) }) {
                     Text("Abrir hacia el otro lado")
                 }
-                Numbers(element, listOf(
+                if (element.typeId != null) Numbers(element, listOf(
+                    Field("Hueco inferior mm", element.bottomGapMm),
+                    Field("Suelo sobre la planta mm", element.baseOffsetMm)
+                ) + if (element.leaves == 2) listOf(Field("Primera hoja mm", element.leafWidths().first()))
+                else emptyList(), viewModel) {
+                    element.copy(
+                        bottomGapMm = it[0], baseOffsetMm = it[1],
+                        firstLeafMm = it.getOrNull(2) ?: element.firstLeafMm
+                    )
+                } else Numbers(element, listOf(
                     Field("Alto de hoja mm", element.heightMm), Field("Hueco inferior mm", element.bottomGapMm),
                     Field("Suelo sobre la planta mm", element.baseOffsetMm)
                 ) + if (element.leaves == 2) listOf(Field("Primera hoja mm", element.leafWidths().first()))

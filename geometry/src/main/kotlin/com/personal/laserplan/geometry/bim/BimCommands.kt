@@ -77,6 +77,10 @@ sealed interface BimCommand {
     data class RemoveElement(val id: BimBuildingId) : BimCommand
     /** Crea o sustituye un tipo de forjado. */
     data class PutSlabType(val value: BimSlabType) : BimCommand
+    /** Crea o sustituye un tipo de escalera, barandilla o puerta de cerrajería. */
+    data class PutPartType(val value: BimPartType) : BimCommand
+    /** Borra un tipo que no use ninguna pieza. */
+    data class RemovePartType(val id: BimPartTypeId) : BimCommand
     /** Crea o sustituye un tipo de pilar o viga. */
     data class PutSectionType(val value: BimSectionType) : BimCommand
     /** Borra un tipo de sección que no use ninguna pieza. */
@@ -271,6 +275,10 @@ object BimCommandProcessor {
                     if (created) BimCommand.RemoveSectionType(it)
                     else BimCommand.PutSectionType(before.sectionType(it)!!)
                 }
+                BimElementType.PART_TYPE -> BimPartTypeId(id).let {
+                    if (created) BimCommand.RemovePartType(it)
+                    else BimCommand.PutPartType(before.partType(it)!!)
+                }
                 BimElementType.SLAB_TYPE -> BimSlabTypeId(id).let {
                     if (created) BimCommand.RemoveSlabType(it) else BimCommand.PutSlabType(before.slabType(it)!!)
                 }
@@ -347,6 +355,7 @@ object BimCommandProcessor {
         val spaces = LinkedHashMap(source.spaceStore)
         val slabs = LinkedHashMap(source.slabStore)
         val slabTypes = LinkedHashMap(source.slabTypeStore)
+        val partTypes = LinkedHashMap(source.partTypeStore)
         val sectionTypes = LinkedHashMap(source.sectionTypeStore)
         val elements = LinkedHashMap(source.elementStore)
         val documentation = LinkedHashMap(source.documentationStore)
@@ -368,6 +377,7 @@ object BimCommandProcessor {
             materials = materials,
             slabs = slabs,
             slabTypes = slabTypes,
+            partTypes = partTypes,
             sectionTypes = sectionTypes,
             elements = elements,
             site = site
@@ -439,6 +449,9 @@ object BimCommandProcessor {
                 )
                 is BimCommand.PutSectionType -> sectionTypes[item.value.id] = item.value
                 is BimCommand.RemoveSectionType -> sectionTypes.remove(item.id)
+                    ?: throw BimModelException("No existe el tipo " + item.id.value + ".")
+                is BimCommand.PutPartType -> partTypes[item.value.id] = item.value
+                is BimCommand.RemovePartType -> partTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo " + item.id.value + ".")
                 is BimCommand.PutSlabType -> slabTypes[item.value.id] = item.value
                 is BimCommand.RemoveSlabType -> slabTypes.remove(item.id)

@@ -38,7 +38,8 @@ enum class BimElementType(val code: String) {
     OPENING_STYLE("opening-style"), WALL_TYPE("wall-type"),
     MATERIAL("material"),
     SITE("site"),
-    SECTION_TYPE("section-type")
+    SECTION_TYPE("section-type"),
+    PART_TYPE("part-type")
 }
 
 /**

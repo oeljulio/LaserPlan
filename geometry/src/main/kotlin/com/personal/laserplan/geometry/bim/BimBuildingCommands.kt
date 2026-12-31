@@ -22,7 +22,15 @@ data class BimBuildingDefaults(
     /** Tipo de los pilares nuevos; nulo usa las medidas de arriba. */
     val columnTypeId: String? = null,
     /** Tipo de las vigas nuevas; nulo repite la sección de la última. */
-    val beamTypeId: String? = null
+    val beamTypeId: String? = null,
+    /** Tipo de las escaleras nuevas. */
+    val stairTypeId: String? = null,
+    /** Tipo de las barandillas nuevas. */
+    val railingTypeId: String? = null,
+    /** Tipo de los pasamanos nuevos. */
+    val handrailTypeId: String? = null,
+    /** Tipo de las puertas de cerrajería nuevas. */
+    val gateTypeId: String? = null
 )
 
 /** Creación de elementos de planta y de plantas nuevas. */
@@ -70,12 +78,14 @@ object BimBuildingCommands {
         val rise = rise(document, levelId)
         // Llega a la planta de encima, si la hay, y la sigue.
         val above = document.level(levelId)?.let { BimStoreys.next(document, it) }
-        return BimStair(
+        val stair = BimStair(
             BimBuildingId.generate(), freeName(document, "Escalera"), levelId, at, defaults.stairShape,
             defaults.stairDirectionDeg, defaults.stairWidthMm, rise,
             ceil(rise / 185.0).toInt().coerceAtLeast(3), defaults.stairTreadMm,
             topLink = above?.let { BimTopLink(it.id) }, autoSteps = true
         ).adapted()
+        val type = BimPartTypeCommands.find(document, defaults.stairTypeId, BimPartKind.STAIR)
+        return type?.let { BimPartTypeCommands.applied(stair, it) as BimStair } ?: stair
     }
 
     fun hole(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimSlabHole =

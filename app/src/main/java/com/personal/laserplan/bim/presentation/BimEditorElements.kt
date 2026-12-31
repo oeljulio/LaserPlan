@@ -358,7 +358,8 @@ fun BimEditorViewModel.setStairUse(restricted: Boolean) {
     )
     val cell = BimStairFit.cell(state.document, stair.levelId, centre) ?: return
     val options = BimStairFit.options(
-        stair.copy(id = choice.stairId, restrictedUse = restricted).adapted(), cell
+        // El uso lo fija el tipo: cambiarlo aquí deja la escalera sin tipo.
+        stair.copy(id = choice.stairId, restrictedUse = restricted, typeId = null).adapted(), cell
     )
     if (options.isEmpty()) {
         state = state.copy(message = "Con ese uso no cabe en el recuadro.")
@@ -375,8 +376,13 @@ fun BimEditorViewModel.repeatStairAbove() {
     val above = state.document.level(stair.levelId)?.let { BimStoreys.next(state.document, it) } ?: return
     val copy = BimBuildingCommands.stair(state.document, above.id, stair.location, state.building).copy(
         shape = stair.shape, directionDeg = stair.directionDeg, widthMm = stair.widthMm,
-        turnsLeft = stair.turnsLeft, restrictedUse = stair.restrictedUse
-    ).adapted()
+        turnsLeft = stair.turnsLeft, restrictedUse = stair.restrictedUse, typeId = stair.typeId
+    ).let { base ->
+        // Con tipo se copian también las medidas que fija.
+        if (stair.typeId == null) base else base.copy(
+            treadMm = stair.treadMm, waistMm = stair.waistMm, headroomMm = stair.headroomMm
+        )
+    }.adapted()
     runWallCommand(
         BimBuildingCommands.put(state.document, copy), "Repetida en " + above.name + "." + stairNote(copy)
     )

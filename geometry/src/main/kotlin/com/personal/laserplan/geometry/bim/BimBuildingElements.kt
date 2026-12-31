@@ -122,7 +122,9 @@ data class BimStair(
     /** Espesor de la losa inclinada, perpendicular a ella. Predimensionado: no está calculado. */
     val waistMm: Double = DEFAULT_WAIST_MM,
     /** Fondo del primer peldaño cuando es una meseta de arranque; 0 es un peldaño como los demás. */
-    val startLandingMm: Double = 0.0
+    val startLandingMm: Double = 0.0,
+    /** Tipo; si lo tiene, fija ancho, huella, losa, altura libre y uso. */
+    val typeId: BimPartTypeId? = null
 ) : BimBuildingElement {
     /** Lo que la meseta de arranque alarga la escalera respecto a un primer peldaño normal. */
     val landingExtraMm: Double get() = if (startLandingMm > 0.0) startLandingMm - treadMm else 0.0
@@ -146,10 +148,12 @@ data class BimStair(
     /**
      * Con [autoSteps], las menos contrahuellas que admite la norma (185 mm en uso general,
      * 200 en restringido) y una huella que acerque 2C+H a 630 mm sin bajar del mínimo.
+     * Con [typeId] la huella la fija su tipo y solo se calculan las contrahuellas.
      */
     fun adapted(): BimStair {
         if (!autoSteps) return this
         val count = ceil(riseMm / (if (restrictedUse) 200.0 else 185.0) - 1e-9).toInt().coerceIn(3, 100)
+        if (typeId != null) return copy(riserCount = count)
         val tread = ((630.0 - 2.0 * riseMm / count) / 10.0).roundToInt() * 10.0
         return copy(riserCount = count, treadMm = maxOf(tread, if (restrictedUse) 220.0 else 280.0))
     }

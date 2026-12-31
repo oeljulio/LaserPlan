@@ -2,7 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 /** Clase de tipo que puede guardarse en la biblioteca. */
 enum class BimLibraryKind(val label: String) {
-    WALL("Muros"), SLAB("Forjados y cubiertas"), OPENING("Puertas y ventanas"), SECTION("Pilares y vigas")
+    WALL("Muros"), SLAB("Forjados y cubiertas"), OPENING("Puertas y ventanas"), SECTION("Pilares y vigas"), PART("Escaleras y cerrajería")
 }
 
 /** Referencia a un tipo de un documento: su clase, su ID y su nombre visible. */
@@ -26,7 +26,7 @@ data class BimLibraryTransfer(
 )
 
 /**
- * Copia tipos de muro, forjado, puerta, ventana, pilar y viga entre un proyecto y la
+ * Copia tipos de muro, forjado, puerta, ventana, pilar, viga, escalera y cerrajería entre un proyecto y la
  * biblioteca. La biblioteca es un [BimDocument] que solo contiene materiales y
  * tipos, así que comparte formato, validación y migraciones con los proyectos.
  *
@@ -43,7 +43,8 @@ object BimTypeLibrary {
         (document.wallTypes().map { BimLibraryItem(BimLibraryKind.WALL, it.id.value, it.name) } +
             document.slabTypes().map { BimLibraryItem(BimLibraryKind.SLAB, it.id.value, it.name) } +
             document.openingStyles().map { BimLibraryItem(BimLibraryKind.OPENING, it.id.value, it.name) } +
-            document.sectionTypes().map { BimLibraryItem(BimLibraryKind.SECTION, it.id.value, it.name) })
+            document.sectionTypes().map { BimLibraryItem(BimLibraryKind.SECTION, it.id.value, it.name) } +
+            document.partTypes().map { BimLibraryItem(BimLibraryKind.PART, it.id.value, it.name) })
             .sortedWith(compareBy({ it.kind }, { it.name.lowercase() }, { it.id }))
 
     /**
@@ -66,6 +67,7 @@ object BimTypeLibrary {
         BimLibraryKind.SLAB -> slab(source, target, item, resolution)
         BimLibraryKind.OPENING -> opening(source, target, item, resolution)
         BimLibraryKind.SECTION -> section(source, target, item, resolution)
+        BimLibraryKind.PART -> part(source, target, item, resolution)
     }
 
     /** Quita [item] de la biblioteca junto con los materiales que ya no use ningún tipo. */
@@ -75,6 +77,7 @@ object BimTypeLibrary {
             BimLibraryKind.SLAB -> BimCommand.RemoveSlabType(BimSlabTypeId(item.id))
             BimLibraryKind.OPENING -> BimCommand.RemoveOpeningStyle(BimOpeningStyleId(item.id))
             BimLibraryKind.SECTION -> BimCommand.RemoveSectionType(BimSectionTypeId(item.id))
+            BimLibraryKind.PART -> BimCommand.RemovePartType(BimPartTypeId(item.id))
         }
         val used = library.wallTypes().filter { it.id.value != item.id }.flatMap { it.layers } +
             library.slabTypes().filter { it.id.value != item.id }.flatMap { it.layers }
@@ -309,6 +312,42 @@ object BimTypeLibrary {
             same -> Unit
             resolution == BimLibraryResolution.REPLACE ->
                 commands += withoutMaterials(BimSectionTypeCommands.update(target, mapped.copy(id = existing.id)))
+        }
+        return result(commands, conflicts, targetId.value)
+    }
+
+    private fun part(
+        source: BimDocument, target: BimDocument, item: BimLibraryItem, resolution: BimLibraryResolution?
+    ): BimLibraryTransfer {
+        val incoming = source.partType(BimPartTypeId(item.id))
+            ?: throw BimModelException("El tipo ya no existe.")
+        // Un tipo nunca sustituye al de otra clase, aunque se llamen igual.
+        val own = target.partType(incoming.id)?.takeIf { it.kind == incoming.kind }
+        val twin = own?.takeIf { it == incoming } ?: target.partTypes().firstOrNull {
+            variant(it.name, incoming.name) && BimPartTypeCommands.renamed(incoming, it.id, it.name) == it
+        }
+        val existing = twin ?: own ?: target.partTypes().firstOrNull {
+            it.kind == incoming.kind && it.name.trim().equals(incoming.name.trim(), true)
+        }
+        val same = twin != null
+        val conflicts = listOfNotNull(
+            "El tipo «${existing?.name}» ya existe y es distinto.".takeIf { existing != null && !same }
+        )
+        if (conflicts.isNotEmpty() && resolution == null) {
+            return BimLibraryTransfer(null, conflicts, existing?.id?.value ?: incoming.id.value)
+        }
+        var targetId = existing?.id ?: incoming.id
+        val commands = ArrayList<BimCommand>()
+        when {
+            existing == null || !same && resolution == BimLibraryResolution.KEEP_BOTH -> {
+                targetId = if (target.partType(incoming.id) == null) incoming.id else BimPartTypeId.generate()
+                val name = BimPartTypeCommands.freeName(target, incoming.kind, incoming.name)
+                commands += BimCommand.PutPartType(BimPartTypeCommands.renamed(incoming, targetId, name))
+            }
+            same -> Unit
+            resolution == BimLibraryResolution.REPLACE -> commands += withoutMaterials(
+                BimPartTypeCommands.update(target, BimPartTypeCommands.renamed(incoming, existing.id))
+            )
         }
         return result(commands, conflicts, targetId.value)
     }
