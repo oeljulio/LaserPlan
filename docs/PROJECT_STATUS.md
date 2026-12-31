@@ -14,7 +14,7 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`dbee594`), **sin unir a `main`**: CI #629 `52883133364` correcta, APK
+`bim/vivienda-prueba` (`4059df2`), **sin unir a `main`**: CI #630 `52956745699` correcta, APK
 Debug con la firma habitual. Pendiente de prueba en el móvil.
 
 ## Caso de referencia (rama `bim/vivienda-prueba`)
@@ -27,6 +27,9 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   pendiente que abre la cubierta y bajante con quiebro; planta de cubiertas. Sin cálculo
   hidráulico, rebosadero ni hueco en forjados al paso del tubo. Parrilla Ø200 y fondo de canalón
   100 mm son valores de partida, el proyecto no los da.
+- Con tipo por capas, el canalón apoya en la cara resistente y no entra en vigas; el peto de
+  faldón arranca del forjado (vivienda: +6,40, sin albardilla). Los pilares ya no se trocean con
+  piezas que no los tocan.
 - Hormigón de limpieza y zapata corrida bajo muro (formato 32), editable desde el muro. Muro del
   solar según PC-10 (13 + 8 + 3 m, pilaretes, correa): zapata corrida 5,75 m³ (proyecto 6,00),
   limpieza 3,58 (2,46 + 1,20). Los 1,60 m de las medianeras son un supuesto.
