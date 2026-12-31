@@ -164,7 +164,7 @@ object BimSanitaryGeometry {
     /** Interior de la cámara: [outline] menos el muro perimetral, sin los restos menores de 1 m². */
     fun interior(floor: BimSanitaryFloor, outline: List<BimPoint2>): List<List<BimPoint2>> =
         BimRoomGeometry.inset(outline, floor.perimeterMm)
-            .filter { abs(BimRoomGeometry.signedArea(it)) / 2.0 >= 1_000_000.0 }
+            .filter { abs(BimRoomGeometry.signedArea(it)) >= 1_000_000.0 }
             .map { if (BimRoomGeometry.signedArea(it) < 0.0) it.reversed() else it }
 
     /** Ejes de los tabiques palomeros dentro de [ring]: pegados a los dos bordes y repartidos por igual. */
@@ -252,17 +252,17 @@ object BimSanitaryGeometry {
         if (outlines.isEmpty()) return listOf("No hay muros que cierren la cámara.")
         val solids = BimFoundationGeometry.solids(document, level)
         fun area(solid: BimFoundationSolid) =
-            solid.rings.sumOf { BimRoomGeometry.signedArea(it) / 2.0 } / 1_000_000.0
+            solid.rings.sumOf { BimRoomGeometry.signedArea(it) } / 1_000_000.0
         fun volume(part: BimFoundationPart) =
             solids.filter { it.part == part }.sumOf { area(it) * (it.topMm - it.bottomMm) / 1000.0 }
         fun number(value: Double) = (Math.round(value * 100.0) / 100.0).toString().replace('.', ',')
         val inner = outlines.flatMap { interior(floor, it) }
-        val surface = inner.sumOf { BimRoomGeometry.signedArea(it) / 2.0 } / 1_000_000.0
+        val surface = inner.sumOf { BimRoomGeometry.signedArea(it) } / 1_000_000.0
         val partitions = inner.flatMap { ring ->
             partitions(floor, ring).flatMap { (a, b) ->
                 BimRoomGeometry.common(ring, piece(floor, a, b, -floor.wallMm / 2.0, floor.wallMm / 2.0))
             }
-        }.sumOf { abs(BimRoomGeometry.signedArea(it)) / 2.0 } / floor.wallMm / 1000.0
+        }.sumOf { abs(BimRoomGeometry.signedArea(it)) } / floor.wallMm / 1000.0
         val perimeter = outlines.sumOf { ring ->
             ring.indices.sumOf { ring[it].distanceTo(ring[(it + 1) % ring.size]) }
         } / 1000.0

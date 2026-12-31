@@ -82,12 +82,14 @@ class BimSanitaryFloorTest {
         fun volume(document: BimDocument) = solids(document)
             .filter { it.part == BimFoundationPart.CHAMBER_WALL }
             .sumOf { solid ->
-                solid.rings.sumOf { BimRoomGeometry.signedArea(it) / 2.0 } * (solid.topMm - solid.bottomMm) / 1e9
+                solid.rings.sumOf { BimRoomGeometry.signedArea(it) } * (solid.topMm - solid.bottomMm) / 1e9
             }
         assertTrue(volume(vented) < volume(plain))
         assertTrue(solids(vented).any { it.part == BimFoundationPart.VENT })
         val notes = BimSanitaryGeometry.summary(vented, vented.levels().single())
         assertTrue(notes.toString(), notes.any { it.startsWith("Ventilación: 225 cm²") })
+        // Contorno exterior de 6,20 × 10,20 menos 15 cm de muro por cada lado.
+        assertTrue(notes.toString(), notes.any { it.startsWith("Cámara: 58,41 m²") })
         assertTrue(notes.toString(), notes.any { it.startsWith("Aviso: faltan rejillas") })
     }
 
