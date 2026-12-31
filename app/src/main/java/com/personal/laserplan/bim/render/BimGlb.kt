@@ -103,6 +103,9 @@ object BimGlb {
         sqrt(x * x + y * y + z * z)
     } ?: 0.0) / 1000.0
 
+    /** Nombre del nodo de las aristas. */
+    const val EDGES_NODE = "aristas"
+
     /** Nulo si no hay nada que dibujar. */
     fun write(piece: BimScenePiece, origin: BimPoint3): ByteArray? {
         val groups = Group.values().associateWith { Buffers(it) }
@@ -217,9 +220,23 @@ object BimGlb {
                 """"extensions":{"KHR_materials_unlit":{}}}"""
         }
 
+        // Las aristas van en su propio nodo para poder adelantarlas hacia la cámara.
+        val lines = groups.indexOfFirst { it.group == Group.EDGES }
+        val faces = primitives.filterIndexed { i, _ -> i != lines }
+        val meshes = ArrayList<String>()
+        val nodes = ArrayList<String>()
+        if (faces.isNotEmpty()) {
+            nodes += """{"mesh":${meshes.size}}"""
+            meshes += """{"primitives":[${faces.joinToString(",")}]}"""
+        }
+        if (lines >= 0) {
+            nodes += """{"mesh":${meshes.size},"name":"$EDGES_NODE"}"""
+            meshes += """{"primitives":[${primitives[lines]}]}"""
+        }
+
         val json = """{"asset":{"version":"2.0"},"extensionsUsed":["KHR_materials_unlit"],"scene":0,""" +
-            """"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],""" +
-            """"meshes":[{"primitives":[${primitives.joinToString(",")}]}],""" +
+            """"scenes":[{"nodes":[${nodes.indices.joinToString(",")}]}],"nodes":[${nodes.joinToString(",")}],""" +
+            """"meshes":[${meshes.joinToString(",")}],""" +
             """"materials":[${materials.joinToString(",")}],""" +
             """"accessors":[${accessors.joinToString(",")}],""" +
             """"bufferViews":[${views.joinToString(",")}],""" +

@@ -413,7 +413,7 @@ object BimSceneBuilder {
             val shells = geometry.shells
             clock.mark("contornos")
             // Los muros suben hasta la cara inferior de su cubierta.
-            val joints = ArrayList<Joint>()
+            val joints = ArrayList<Joint>(built.flatMap { it.joints })
             for (roof in document.elements().filterIsInstance<BimRoof>().filter { it.levelId == level.id }) {
                 val ring = roof.outline.ifEmpty { BimRoomGeometry.shellAt(shells, roof.location).orEmpty() }
                 if (ring.isEmpty()) continue
@@ -641,6 +641,19 @@ object BimSceneBuilder {
         val seats = ArrayList<Band>()
         val wallTops = ArrayList<Triple<String, List<BimPoint2>, Double>>()
         val ringBeams = ArrayList<Band>()
+        val joints = ArrayList<Joint>()
+
+        /** Vértices de [ring] para quitar la raya donde otro muro lo continúa en línea. */
+        fun joints(ring: List<BimPoint2>, low: Double, high: (BimPoint2) -> Double) {
+            for (i in ring.indices) {
+                val a = ring[i]
+                val sides = listOf(ring[(i + ring.size - 1) % ring.size], ring[(i + 1) % ring.size]).map { to ->
+                    val length = a.distanceTo(to).coerceAtLeast(1e-9)
+                    BimPoint2((to.xMm - a.xMm) / length, (to.yMm - a.yMm) / length)
+                }
+                this.joints += Joint(a, sides, low, high(a))
+            }
+        }
     }
 
     /** Volúmenes, aristas y remates de un muro; solo lee datos compartidos, así que admite hilos. */
@@ -693,7 +706,9 @@ object BimSceneBuilder {
         for (soffit in beamsOver) {
             for (part in BimRoomGeometry.common(outline, soffit.ring)) {
                 for (rings in BimRoomGeometry.minus(part, columns.map { it.footprint })) {
-                    solid(rings, { base }, { maxOf(base, minOf(top, soffit.height(it))) }, ArrayList(), edges)
+                    fun cap(p: BimPoint2) = maxOf(base, minOf(top, soffit.height(p)))
+                    solid(rings, { base }, ::cap, ArrayList(), edges)
+                    rings.forEach { part.joints(it, base, ::cap) }
                 }
             }
         }

@@ -290,7 +290,8 @@ class BimReferenceHouseTest {
         }
         (4..6).forEach {
             val (x, y, depth) = places[it - 1]
-            column("cub$it", "P$it cubierta", top, x, y, depth, 850.0, fixed = true)
+            // PE-01 y PE-06: del forjado 2 al 3 todos son de 25×25 y P4 a P6 van en el eje 6025.
+            column("cub$it", "P$it cubierta", top, x, 6025, 250, 850.0, fixed = true)
         }
 
         // Cimentación de la planta baja.
@@ -379,11 +380,12 @@ class BimReferenceHouseTest {
         // 5 cm por debajo de la teja para que no asomen.
         fun roofTop(y: Int) = 5700.0 + 0.208 * y - 2980.0
         listOf(Triple("A", 2625, -75), Triple("B", 6775, 75), Triple("C", 7855, 75)).forEach { (name, x, offset) ->
-            beam("f3-$name", pa, p(x, 125), p(x, 6050), 400, 250, roofTop(125), roofTop(6050), offset)
+            beam("f3-$name", pa, p(x, 125), p(x, 6025), 400, 250, roofTop(125), roofTop(6025), offset)
         }
-        listOf(125, 6050).forEach { y ->
-            beam("f3-fila$y-1", pa, p(2625, y), p(6775, y), 250, 300, roofTop(y), roofTop(y))
-            beam("f3-fila$y-2", pa, p(6775, y), p(7855, y), 250, 300, roofTop(y), roofTop(y))
+        // El zuncho alto conserva su cota (la V-4 queda justo debajo) y va en el eje de sus pilares.
+        listOf(125 to 125, 6025 to 6050).forEach { (y, level) ->
+            beam("f3-fila$y-1", pa, p(2625, y), p(6775, y), 250, 300, roofTop(level), roofTop(level))
+            beam("f3-fila$y-2", pa, p(6775, y), p(7855, y), 250, 300, roofTop(level), roofTop(level))
         }
 
         // Muro de patio y parcela.
@@ -495,9 +497,74 @@ class BimReferenceHouseTest {
                     t.sumOf { it.xMm } / 3.0 in 2300.0..7600.0
             }
         assertTrue("pavimento bajo pared: ${finish.size}", finish.isEmpty())
+        overlaps(scene)
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }
         }
         Base64.getEncoder().encodeToString(packed.toByteArray()).chunked(400).forEach { println("VIVIENDA $it") }
+    }
+
+    /** Diagnóstico: caras de piezas distintas que ocupan el mismo plano. */
+    private fun overlaps(scene: BimScene) {
+        class Face(val id: String, val points: List<Pair<Double, Double>>, val z: Double)
+        val planes = HashMap<String, MutableList<Face>>()
+        scene.meshes.forEach { mesh ->
+            mesh.triangles.chunked(3).forEach { (a, b, c) ->
+                var nx = (b.yMm - a.yMm) * (c.zMm - a.zMm) - (b.zMm - a.zMm) * (c.yMm - a.yMm)
+                var ny = (b.zMm - a.zMm) * (c.xMm - a.xMm) - (b.xMm - a.xMm) * (c.zMm - a.zMm)
+                var nz = (b.xMm - a.xMm) * (c.yMm - a.yMm) - (b.yMm - a.yMm) * (c.xMm - a.xMm)
+                val length = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+                if (length < 1.0) return@forEach
+                nx /= length; ny /= length; nz /= length
+                if (nx < -0.001 || nx < 0.001 && (ny < -0.001 || ny < 0.001 && nz < 0.0)) { nx = -nx; ny = -ny; nz = -nz }
+                val d = nx * a.xMm + ny * a.yMm + nz * a.zMm
+                val flat = kotlin.math.abs(nz) > 0.9
+                val points = listOf(a, b, c).map {
+                    if (flat) it.xMm to it.yMm else (-ny * it.xMm + nx * it.yMm) to it.zMm
+                }
+                val key = "n=${Math.round(nx * 100)},${Math.round(ny * 100)},${Math.round(nz * 100)} d=${Math.round(d)}"
+                planes.getOrPut(key) { ArrayList() } += Face(mesh.elementId + "/" + mesh.kind, points, a.zMm)
+            }
+        }
+        fun area(p: List<Pair<Double, Double>>) = p.indices.sumOf {
+            val a = p[it]; val b = p[(it + 1) % p.size]; a.first * b.second - b.first * a.second
+        } / 2.0
+        fun common(a: List<Pair<Double, Double>>, b: List<Pair<Double, Double>>): Double {
+            var result = if (area(a) < 0) a.reversed() else a
+            val clip = if (area(b) < 0) b.reversed() else b
+            for (i in clip.indices) {
+                val p = clip[i]; val q = clip[(i + 1) % clip.size]
+                fun side(v: Pair<Double, Double>) =
+                    (q.first - p.first) * (v.second - p.second) - (q.second - p.second) * (v.first - p.first)
+                val next = ArrayList<Pair<Double, Double>>()
+                for (j in result.indices) {
+                    val u = result[j]; val v = result[(j + 1) % result.size]
+                    val su = side(u); val sv = side(v)
+                    if (su >= 0) next += u
+                    if (su > 0 && sv < 0 || su < 0 && sv > 0) {
+                        val t = su / (su - sv)
+                        next += (u.first + (v.first - u.first) * t) to (u.second + (v.second - u.second) * t)
+                    }
+                }
+                result = next
+                if (result.size < 3) return 0.0
+            }
+            return area(result)
+        }
+        val totals = HashMap<String, Double>()
+        planes.forEach { (key, faces) ->
+            for (i in faces.indices) for (j in i + 1 until faces.size) {
+                if (faces[i].id == faces[j].id) continue
+                val shared = common(faces[i].points, faces[j].points)
+                if (shared > 100.0) {
+                    val name = listOf(faces[i].id, faces[j].id).sorted().joinToString(" ") + " " + key +
+                        " z=" + Math.round(minOf(faces[i].z, faces[j].z))
+                    totals[name] = (totals[name] ?: 0.0) + shared
+                }
+            }
+        }
+        totals.entries.filter { it.value > 3000.0 }.sortedByDescending { it.value }.take(150)
+            .forEach { println("SOLAPE ${Math.round(it.value / 100.0)}cm2 ${it.key}") }
+        println("CIFRA solapes ${totals.size}")
     }
 }

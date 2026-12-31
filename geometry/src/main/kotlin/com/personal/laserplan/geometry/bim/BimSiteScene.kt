@@ -8,7 +8,7 @@ import kotlin.math.hypot
 internal object BimSiteScene {
     private const val PARCEL_LIFT_MM = 40.0
     private const val LINE_LIFT_MM = 80.0
-    private const val OUTLINE_MM = 300.0
+    private const val OUTLINE_MM = 60.0
     private const val CONTOUR_MM = 100.0
     private const val STEP_MM = 1000.0
     private val INTERVALS = listOf(100.0, 250.0, 500.0, 1000.0, 2000.0, 5000.0, 10_000.0, 25_000.0)
@@ -35,6 +35,40 @@ internal object BimSiteScene {
         return INTERVALS.firstOrNull { it >= range / 8.0 } ?: INTERVALS.last()
     }
 
+    /** Lindero: línea fina cerrada, con las esquinas a inglete y siguiendo el terreno. */
+    private fun outline(parcel: List<BimPoint2>, surface: BimTerrainSurface, out: MutableList<BimPoint3>) {
+        fun normal(a: BimPoint2, b: BimPoint2): BimPoint2 {
+            val length = a.distanceTo(b).coerceAtLeast(1e-9)
+            return BimPoint2(-(b.yMm - a.yMm) / length, (b.xMm - a.xMm) / length)
+        }
+        val corners = parcel.indices.map { i ->
+            val before = normal(parcel[(i + parcel.size - 1) % parcel.size], parcel[i])
+            val after = normal(parcel[i], parcel[(i + 1) % parcel.size])
+            // En esquinas muy agudas el inglete se acota para no disparar una púa.
+            val scale = OUTLINE_MM / 2.0 / maxOf(0.25, 1.0 + before.xMm * after.xMm + before.yMm * after.yMm)
+            BimPoint2((before.xMm + after.xMm) * scale, (before.yMm + after.yMm) * scale)
+        }
+        for (i in parcel.indices) {
+            val next = (i + 1) % parcel.size
+            val a = parcel[i]
+            val b = parcel[next]
+            val steps = ceil(a.distanceTo(b) / STEP_MM).toInt().coerceAtLeast(1)
+            fun at(step: Int, side: Double): BimPoint3 {
+                val t = step.toDouble() / steps
+                val x = a.xMm + (b.xMm - a.xMm) * t
+                val y = a.yMm + (b.yMm - a.yMm) * t
+                val dx = corners[i].xMm + (corners[next].xMm - corners[i].xMm) * t
+                val dy = corners[i].yMm + (corners[next].yMm - corners[i].yMm) * t
+                val z = (surface.heightAt(BimPoint2(x, y)) ?: 0.0) + LINE_LIFT_MM
+                return BimPoint3(x + dx * side, y + dy * side, z)
+            }
+            for (step in 0 until steps) {
+                out += listOf(at(step, 1.0), at(step, -1.0), at(step + 1, -1.0))
+                out += listOf(at(step, 1.0), at(step + 1, -1.0), at(step + 1, 1.0))
+            }
+        }
+    }
+
     /** Contorno de la parcela y curvas de nivel, como cintas planas (triángulos). */
     fun lines(site: BimSite, surface: BimTerrainSurface, within: List<BimPoint2> = emptyList()): List<BimPoint3> {
         val out = ArrayList<BimPoint3>()
@@ -48,19 +82,7 @@ internal object BimSiteScene {
                 }
             }
         }
-        if (site.parcel.size >= 3) {
-            site.parcelSides().forEach { (from, to) ->
-                // El contorno sigue el terreno a tramos cortos.
-                val steps = ceil(from.distanceTo(to) / STEP_MM).toInt().coerceAtLeast(1)
-                val points = (0..steps).map { i ->
-                    val t = i.toDouble() / steps
-                    val x = from.xMm + (to.xMm - from.xMm) * t
-                    val y = from.yMm + (to.yMm - from.yMm) * t
-                    BimPoint3(x, y, (surface.heightAt(BimPoint2(x, y)) ?: 0.0) + LINE_LIFT_MM)
-                }
-                points.zipWithNext().forEach { (a, b) -> ribbon(a, b, OUTLINE_MM, out) }
-            }
-        }
+        if (site.parcel.size >= 3) outline(site.parcel, surface, out)
         return out
     }
 
