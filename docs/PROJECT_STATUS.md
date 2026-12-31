@@ -18,8 +18,8 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 usuario, que dio la prueba en el móvil por buena. CI #634 `52972739478` correcta sobre ese commit,
 APK Debug (artefacto `18332423881`) con la firma habitual.
 
-`bim/forjado-sanitario` (desde `main`): forjado sanitario (formato 34). CI #637 `52975672082`
-correcta sobre `ffae262`, APK Debug (artefacto `18333582988`) con la firma habitual. Sin unir;
+`bim/forjado-sanitario` (desde `main`): forjado sanitario (formato 34). CI #638 `52984280840`
+correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Sin unir;
 pendiente de prueba en el móvil.
 
 ## Forjado sanitario (en `bim/forjado-sanitario`)
