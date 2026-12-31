@@ -70,7 +70,7 @@ internal object BimParapetGeometry {
             val outer = if (from == 0.0) listOf(ring) else BimRoomGeometry.inset(ring, from)
             val inner = BimRoomGeometry.inset(ring, to)
             return outer.flatMap { BimRoomGeometry.common(it, area) }
-                .flatMap { BimRoomGeometry.minus(it.first(), inner + cuts) }
+                .flatMap { BimRoomGeometry.minus(it, inner + cuts) }
         }
 
         val result = ArrayList<BimMesh>()
@@ -91,7 +91,7 @@ internal object BimParapetGeometry {
         add(BLOCK, core.flatMap { BimRoomGeometry.minus(it.first(), it.drop(1) + posts) }, bottom, bandBottom)
         add(
             CONCRETE,
-            core.flatMap { region -> posts.flatMap { BimRoomGeometry.common(region.first(), it) } },
+            core.flatMap { region -> posts.flatMap { BimRoomGeometry.common(region.first(), it) } }.map { listOf(it) },
             bottom, bandBottom
         )
         if (band > 0.0) add(CONCRETE, core, bandBottom, top)
@@ -102,7 +102,7 @@ internal object BimParapetGeometry {
             val inner = BimRoomGeometry.inset(ring, thickness + over)
             val wide = if (over > 0.0) BimRoomGeometry.inset(area, -over) else listOf(area)
             val rings = outer.flatMap { o -> wide.flatMap { BimRoomGeometry.common(o, it) } }
-                .flatMap { BimRoomGeometry.minus(it.first(), inner + cuts) }
+                .flatMap { BimRoomGeometry.minus(it, inner + cuts) }
             add(COPING, rings, top) { bottom(it) + heightMm }
         }
         return result
