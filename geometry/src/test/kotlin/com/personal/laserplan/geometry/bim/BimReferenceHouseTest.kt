@@ -130,6 +130,73 @@ class BimReferenceHouseTest {
         )
     )
 
+    /**
+     * Cerramiento del solar (PC-10): 13 + 8 + 3 m de bloque de 20 con pilaretes cada 3 m, correa de 10
+     * y zapata corrida de 50×50 enrasada con el lindero. El lado del vial baja escalonado; la altura de
+     * 1,60 m en las medianeras es un supuesto, el proyecto no la acota.
+     */
+    private fun boundary(pb: BimLevelId): List<BimStripFooting> {
+        val block = wallType("cerca", "Bloque 20 de cerramiento", BimWallFunction.FACADE, "bloque-hormigon" to 200.0)
+        fun segment(id: String, a: BimPoint2, b: BimPoint2, top: Double, offset: Double): BimStripFooting {
+            run(
+                BimCommand.PutWall(
+                    BimWall(
+                        BimWallId(id), node(pb, a), node(pb, b), pb, -630.0, 200.0, 630.0 + top,
+                        typeId = block, fixedHeight = true, ringBeam = BimRingBeam(heightMm = 100.0)
+                    )
+                )
+            )
+            return BimStripFooting("ZC " + id, BimWallId(id), 500.0, 500.0, 630.0, offset)
+        }
+        fun post(id: String, x: Int, y: Int, top: Double) = run(
+            BimCommand.PutElement(
+                BimColumn(
+                    BimBuildingId(id), id, pb, p(x, y), false, 200.0, 200.0, 0.0, top,
+                    material("hormigon-armado"), fixedHeight = true
+                )
+            )
+        )
+        val strips = listOf(
+            segment("cerca-vial1", p(100, 100), p(100, 3300), 1000.0, -150.0),
+            segment("cerca-vial2", p(100, 3300), p(100, 6500), 1070.0, -150.0),
+            segment("cerca-vial3", p(100, 6500), p(100, 9700), 1150.0, -150.0),
+            segment("cerca-vial4", p(100, 9700), p(100, 12900), 1230.0, -150.0),
+            segment("cerca-norte1", p(100, 12900), p(2700, 12900), 1600.0, -150.0),
+            segment("cerca-norte2", p(2700, 12900), p(5300, 12900), 1600.0, -150.0),
+            segment("cerca-norte3", p(5300, 12900), p(7880, 12900), 1600.0, -150.0),
+            segment("cerca-este", p(7880, 10120), p(7880, 12900), 1600.0, 150.0)
+        )
+        listOf(
+            Triple(100, 100, 1000.0), Triple(100, 3300, 1070.0), Triple(100, 6500, 1150.0),
+            Triple(100, 9700, 1230.0), Triple(100, 12900, 1600.0), Triple(2700, 12900, 1600.0),
+            Triple(5300, 12900, 1600.0), Triple(7880, 12900, 1600.0), Triple(7880, 10120, 1600.0)
+        ).forEachIndexed { i, (x, y, top) -> post("cerca-p${i + 1}", x, y, top) }
+        return strips
+    }
+
+    /**
+     * Pluviales (PC-03 y memoria): cazoleta Ø80 en cada cubierta, canalón oculto al 1 % en la inclinada
+     * y bajantes Ø63 que se desvían por el falso techo. Parrilla y fondo del canalón son supuestos.
+     */
+    private fun rainwater(pa: BimLevelId, top: BimLevelId) {
+        fun put(piece: BimDrainage) = run(BimCommand.PutElement(piece))
+        put(BimDrainage(
+            BimBuildingId("canalon"), "Canalón 1", pa, p(7830, 345), BimDrainPart.GUTTER, 80.0,
+            390.0, 100.0, p(2150, 345), 1.0
+        ))
+        fun drain(n: Int, level: BimLevelId, at: BimPoint2, turn: BimPoint2, ceiling: Double) {
+            put(BimDrainage(BimBuildingId("sumidero$n"), "Sumidero $n", level, at, BimDrainPart.DRAIN, 80.0, 200.0))
+            val elevation = document.level(level)!!.elevationMm
+            val start = BimDrainageGeometry.surface(document, level, at)!!.topAt(at) - 150.0 - elevation
+            put(BimDrainage(
+                BimBuildingId("bajante$n"), "Bajante $n", level, at, BimDrainPart.DOWNPIPE, 63.0,
+                route = listOf(BimPoint3(at.xMm, at.yMm, start), BimPoint3(at.xMm, at.yMm, -elevation))
+            ).diverted(turn, ceiling - elevation))
+        }
+        drain(1, pa, p(2360, 345), p(2850, 4750), 5350.0)
+        drain(2, top, p(2360, 6420), p(2850, 6420), 2600.0)
+    }
+
     private fun build() {
         val ground = document.levels().single()
         val pb = ground.id
@@ -310,12 +377,13 @@ class BimReferenceHouseTest {
         fun va(a: Int, b: Int) = BimTieBeam("VA $a-$b", id(a), id(b), 400.0, 400.0, 1300.0, flush(a, b))
         fun vc(a: Int, b: Int) = BimTieBeam("VC $a-$b", id(a), id(b), 400.0, 500.0, 1200.0, flush(a, b))
         val ties = listOf(va(1, 2), va(4, 5), va(7, 8), va(4, 7), va(5, 8), va(6, 9), vc(1, 4), vc(2, 5), vc(3, 6))
+        val strips = boundary(pb)
         run(
             BimCommand.PutLevel(
                 document.level(pb)!!.copy(
                     foundation = BimFoundation(
                         slabMm = 150.0, gravelMm = 0.0, footingTopMm = 1200.0, automaticBeams = false,
-                        pads = pads, ties = ties
+                        pads = pads, ties = ties, blindingMm = 100.0, strips = strips
                     )
                 )
             )
@@ -426,6 +494,7 @@ class BimReferenceHouseTest {
                 }
             }
         }
+        rainwater(pa, top)
     }
 
     private fun line(name: String, value: Double) = "CIFRA " + name + ": " + String.format(Locale.ROOT, "%.3f", value)
@@ -441,7 +510,11 @@ class BimReferenceHouseTest {
         build()
         val level = document.levels().minBy { it.elevationMm }
         val solids = BimFoundationGeometry.solids(document, level)
-        val footings = solids.filter { it.part == BimFoundationPart.FOOTING }.sumOf(::volumeM3)
+        val footings = solids.filter { it.part == BimFoundationPart.FOOTING && it.strip == null }.sumOf(::volumeM3)
+        val corridas = solids.filter { it.strip != null }.sumOf(::volumeM3)
+        val limpieza = solids.filter { it.part == BimFoundationPart.BLINDING }.sumOf(::volumeM3)
+        println(line("zapata corrida m3 (proyecto 6,00)", corridas))
+        println(line("limpieza m3 (proyecto 2,46 + 1,20)", limpieza))
         println(line("zapatas m3 (proyecto 6,52)", footings))
         println(line("riostras m3 (proyecto 5,03)",
             solids.filter { it.part == BimFoundationPart.BEAM }.sumOf(::volumeM3)))
@@ -453,7 +526,7 @@ class BimReferenceHouseTest {
         assertEquals(2900.0, lower.top, 1.0)
         assertEquals(lower.top, upper.base, 1.0)
         println(line("pilares m3 desde zapata (proyecto 3,94)",
-            columns.sumOf { area(it.footprint) * (it.top - it.base) } / 1e9))
+            columns.filterNot { it.column.id.value.startsWith("cerca") }.sumOf { area(it.footprint) * (it.top - it.base) } / 1e9))
         columns.sortedBy { it.column.id.value }.forEach {
             println(line("pilar ${it.column.id.value} base", it.base / 1000.0) + " remate " + it.top / 1000.0)
         }
@@ -468,6 +541,11 @@ class BimReferenceHouseTest {
         BimDocumentValidator.validate(document).forEach { println("CIFRA aviso ${it.code} ${it.message}") }
 
         assertEquals(6.52, footings, 0.005)
+        assertTrue("zapata corrida $corridas", corridas in 5.4..6.1)
+        assertTrue("limpieza $limpieza", limpieza in 3.3..3.9)
+        // El pilarete arranca de la zapata corrida y no tiene zapata propia.
+        assertEquals(-630.0, columns.single { it.column.id.value == "cerca-p1" }.base, 1.0)
+        assertEquals(2, scene.meshes.count { it.elementId.startsWith("bajante") })
         val encoded = BimNativeCodec.encode(document)
         assertEquals(document.walls().size, BimNativeCodec.decode(encoded).walls().size)
         assertTrue(scene.meshes.isNotEmpty())
@@ -483,7 +561,8 @@ class BimReferenceHouseTest {
         // La viga alta hace de dintel de la V-4: no queda dintel dentro de ella.
         assertTrue(scene.meshes.none { it.elementId == "cub-luz" && it.kind == BimMeshKind.LINTEL })
         // Ninguna viga ni riostra sale de la parcela (x de 2,00 a 7,98; calle en y = 0).
-        val structure = scene.meshes.filter { it.kind == BimMeshKind.BEAM || "tie:" in it.elementId }
+        val structure = scene.meshes.filterNot { it.elementId.startsWith("cerca") }
+            .filter { it.kind == BimMeshKind.BEAM || "tie:" in it.elementId }
             .flatMap { it.triangles }
         assertTrue("x ${structure.minOf { it.xMm }}", structure.minOf { it.xMm } >= 1999.0)
         assertTrue("x ${structure.maxOf { it.xMm }}", structure.maxOf { it.xMm } <= 7981.0)

@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimCommand
+import com.personal.laserplan.geometry.bim.BimWallId
+import com.personal.laserplan.geometry.bim.BimStripFooting
 import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimDrainageGeometry
@@ -342,4 +345,23 @@ fun BimEditorViewModel.repeatStairAbove() {
     runWallCommand(
         BimBuildingCommands.put(state.document, copy), "Repetida en " + above.name + "." + stairNote(copy)
     )
+}
+
+/** Pone, cambia o quita la zapata corrida de un muro de la planta más baja y baja su arranque. */
+internal fun BimEditorViewModel.setStripFooting(wallId: BimWallId, strip: BimStripFooting?) {
+    val wall = state.document.wall(wallId) ?: return
+    val level = state.document.levels().minByOrNull { it.elevationMm } ?: return
+    if (wall.levelId != level.id) return showMessage("La zapata corrida va en la planta más baja.")
+    val foundation = level.foundation ?: return showMessage("Primero crea la cimentación en «Cimientos».")
+    // El remate se queda donde estaba.
+    val base = if (strip == null) 0.0 else -strip.topMm
+    val height = wall.heightMm + wall.baseOffsetMm - base
+    val others = foundation.strips.filter { it.wallId != wallId }
+    runCatching {
+        BimCommand.Batch(listOf(
+            BimCommand.PutWall(wall.copy(baseOffsetMm = base, heightMm = height, fixedHeight = true, topLink = null)),
+            BimCommand.PutLevel(level.copy(foundation = foundation.copy(strips = others + listOfNotNull(strip))))
+        ))
+    }.onSuccess { runWallCommand(it, if (strip == null) "Zapata corrida quitada." else "Zapata corrida guardada.") }
+        .onFailure { showMessage(it.message ?: "No se pudo guardar la zapata corrida.") }
 }

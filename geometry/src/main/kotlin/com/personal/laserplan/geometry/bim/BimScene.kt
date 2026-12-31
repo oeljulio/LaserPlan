@@ -374,7 +374,8 @@ object BimSceneBuilder {
                 val from = edges.size
                 solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, edges)
                 val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
-                val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: part.tie?.let { BimFoundationIds.TIE_KEY + it } ?: index.toString())
+                val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: part.tie?.let { BimFoundationIds.TIE_KEY + it }
+                    ?: part.strip?.let { BimFoundationIds.STRIP_KEY + it } ?: index.toString())
                 owners.take(id, edges, from)
                 meshes += BimMesh(id, kind, triangles)
             }
@@ -609,7 +610,8 @@ object BimSceneBuilder {
                     is BimDrainage -> {
                         BimDrainageGeometry.solids(
                             element, level.elevationMm,
-                            BimDrainageGeometry.surface(document, level.id, element.location), triangles, edges
+                            BimDrainageGeometry.surface(document, level.id, element.location), triangles, edges,
+                            document.elements().filterIsInstance<BimDrainage>().filter { it.part == BimDrainPart.GUTTER }
                         )
                         BimMeshKind.DRAINAGE
                     }

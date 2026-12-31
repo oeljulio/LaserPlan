@@ -279,7 +279,7 @@ object BimPlanSheetBuilder {
                 drawing.path(solid.rings, true, pen = PEN_CUT)
                 val column = solid.columnId?.let(document::element) as? BimColumn
                 val data = level.foundation!!
-                val name = column?.id?.let(data::padOf)?.name ?: data.footing(column?.footing).name
+                val name = solid.strip ?: column?.id?.let(data::padOf)?.name ?: data.footing(column?.footing).name
                 val ring = solid.rings.first()
                 label(BimPoint2(ring.minOf { it.xMm } + 3.0 * scale, ring.minOf { it.yMm } - 2.5 * scale), name)
             }

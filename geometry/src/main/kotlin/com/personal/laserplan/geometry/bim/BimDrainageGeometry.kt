@@ -71,11 +71,18 @@ object BimDrainageGeometry {
     /** Malla de la pieza; [elevationMm] es la cota de su planta. */
     internal fun solids(
         element: BimDrainage, elevationMm: Double, surface: Surface?,
-        triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>
+        triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>,
+        gutters: List<BimDrainage> = emptyList()
     ) {
         when (element.part) {
             BimDrainPart.DRAIN -> {
-                val top = surface?.topAt?.invoke(element.location) ?: elevationMm
+                // Dentro de un canalón la cazoleta apoya en su fondo, no sobre la cubierta.
+                val gutter = gutters.firstOrNull {
+                    BimRoomGeometry.shellAt(listOf(gutterRing(it)), element.location) != null
+                }
+                val top = if (surface == null) elevationMm
+                    else gutter?.let { gutterBottom(it, surface)(element.location) + LINING_MM }
+                        ?: surface.topAt(element.location)
                 val c = element.location
                 tube(BimPoint3(c.xMm, c.yMm, top), BimPoint3(c.xMm, c.yMm, top + GRATE_MM),
                     element.widthMm / 2.0, triangles, edges)

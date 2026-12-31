@@ -51,6 +51,8 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
     }
     var footingTop by remember(level.id) { mutableStateOf(start.footingTopMm?.let(::millimeters) ?: "") }
     var automatic by remember(level.id) { mutableStateOf(start.automaticBeams) }
+    var blinding by remember(level.id) { mutableStateOf(millimeters(start.blindingMm)) }
+    var strips by remember(level.id) { mutableStateOf(start.strips) }
     var pads by remember(level.id) { mutableStateOf(start.pads.map(BimPadText::of)) }
     var ties by remember(level.id) { mutableStateOf(start.ties.map(BimTieText::of)) }
     val columns = state.document.elements().filterIsInstance<BimColumn>()
@@ -65,7 +67,9 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
             footingTopMm = footingTop.takeIf { it.isNotBlank() }?.let(::number),
             automaticBeams = automatic,
             pads = pads.map { it.toPad() },
-            ties = ties.map { it.toTie() }
+            ties = ties.map { it.toTie() },
+            blindingMm = number(blinding),
+            strips = strips
         )
     }
     @Composable
@@ -122,6 +126,16 @@ internal fun BimFoundationDialog(state: BimEditorUiState, viewModel: BimEditorVi
                     selected = automatic, onClick = { automatic = !automatic },
                     label = { Text("Riostras automáticas") }
                 )
+                input(blinding, "Hormigón de limpieza mm (0 sin él; el CTE pide 100)") { blinding = it }
+                strips.forEach { strip ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Zapata corrida " + strip.name + " · " + millimeters(strip.widthMm) + " × " +
+                                millimeters(strip.depthMm), Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { strips = strips - strip }) { Text("Quitar") }
+                    }
+                }
                 BimPadEditor(columns, pads) { pads = it }
                 BimTieEditor(columns, ties) { ties = it }
                 result.exceptionOrNull()?.takeIf { it !is NumberFormatException }?.message?.let {

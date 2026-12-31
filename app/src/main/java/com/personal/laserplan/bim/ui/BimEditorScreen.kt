@@ -1341,6 +1341,13 @@ private fun WallPropertiesPanel(
             }
             BimSection("Arranque") { BimWallBaseChoice(state.document, wall, viewModel) }
             BimSection("Zuncho") { BimRingBeamButton(wall, viewModel) }
+            BimSection("Zapata corrida") {
+                BimStripFootingButton(
+                    wall, state.document.levels().firstNotNullOfOrNull { level ->
+                        level.foundation?.strips?.firstOrNull { it.wallId == wall.id }
+                    }, viewModel
+                )
+            }
             BimSection("Mover o borrar") {
                 OutlinedTextField(
                     value = moveText,

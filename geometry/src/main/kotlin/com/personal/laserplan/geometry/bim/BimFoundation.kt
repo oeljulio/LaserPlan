@@ -29,7 +29,11 @@ data class BimFoundation(
     /** Zapatas colocadas a mano; sus pilares no reciben la zapata cuadrada automática. */
     val pads: List<BimPad> = emptyList(),
     /** Riostras y centradoras declaradas entre dos pilares. */
-    val ties: List<BimTieBeam> = emptyList()
+    val ties: List<BimTieBeam> = emptyList(),
+    /** Capa de regularización bajo zapatas y riostras; 0 sin ella (CTE DB SE-C pide 10 cm). */
+    val blindingMm: Double = 0.0,
+    /** Zapatas corridas bajo muros. */
+    val strips: List<BimStripFooting> = emptyList()
 ) {
     /** Zapata a mano que sostiene [column]; nulo si usa la automática. */
     fun padOf(column: BimBuildingId): BimPad? = pads.firstOrNull { column in it.columns }
@@ -55,6 +59,10 @@ data class BimFoundation(
         require(listOf(footingSideMm, footingDepthMm, beamWidthMm, beamHeightMm, slabMm)
             .all { it.isFinite() && it >= 50.0 }) { "Las medidas de la cimentación deben ser de 50 mm o más." }
         require(gravelMm.isFinite() && gravelMm >= 0.0) { "El encachado no puede ser negativo." }
+        require(blindingMm.isFinite() && blindingMm >= 0.0) { "El hormigón de limpieza no puede ser negativo." }
+        require(strips.map { it.name }.toSet().size == strips.size && strips.map { it.wallId }.toSet().size == strips.size) {
+            "Hay zapatas corridas repetidas."
+        }
         require(footingTopMm == null || footingTopMm.isFinite() && footingTopMm >= slabMm) {
             "La cara superior de las zapatas no puede quedar por encima de la cara inferior de la solera."
         }
@@ -107,6 +115,48 @@ data class BimPad(
 }
 
 /**
+ * Zapata corrida bajo un muro: lo sigue si se mueve y llega hasta su cara exterior en
+ * los extremos.
+ *
+ * @property topMm cara superior en mm por debajo de la planta; el muro arranca ahí si su base coincide.
+ * @property offsetMm desvío respecto al eje del muro, positivo a la izquierda yendo de su inicio a su
+ * final; sirve para no invadir la parcela vecina.
+ */
+data class BimStripFooting(
+    val name: String,
+    val wallId: BimWallId,
+    val widthMm: Double,
+    val depthMm: Double,
+    val topMm: Double,
+    val offsetMm: Double = 0.0
+) {
+    init {
+        require(name.isNotBlank()) { "La zapata corrida necesita nombre." }
+        require(listOf(widthMm, depthMm).all { it.isFinite() && it >= 50.0 }) {
+            "Las medidas de la zapata corrida deben ser de 50 mm o más."
+        }
+        require(topMm.isFinite() && topMm >= 0.0 && offsetMm.isFinite()) { "Posición de zapata corrida no válida." }
+    }
+
+    /** Contorno antihorario en planta; nulo si su muro ya no existe. */
+    fun ring(document: BimDocument): List<BimPoint2>? {
+        val wall = document.wall(wallId) ?: return null
+        val a = document.node(wall.startNodeId)?.position ?: return null
+        val b = document.node(wall.endNodeId)?.position ?: return null
+        val length = a.distanceTo(b)
+        if (length < 1.0) return null
+        val ux = (b.xMm - a.xMm) / length
+        val uy = (b.yMm - a.yMm) / length
+        val reach = wall.thicknessMm / 2.0
+        fun at(station: Double, side: Double) =
+            BimPoint2(a.xMm + ux * station - uy * side, a.yMm + uy * station + ux * side)
+        val low = offsetMm - widthMm / 2.0
+        val high = offsetMm + widthMm / 2.0
+        return listOf(at(-reach, low), at(length + reach, low), at(length + reach, high), at(-reach, high))
+    }
+}
+
+/**
  * Viga de cimentación entre los ejes de dos pilares.
  *
  * @property topMm cara superior en mm por debajo de la planta; nulo la iguala a la de las zapatas.
@@ -147,7 +197,7 @@ data class BimFootingType(val name: String, val sideMm: Double, val depthMm: Dou
 
 /** Qué es cada volumen de la cimentación. */
 enum class BimFoundationPart(val label: String) {
-    FOOTING("Zapata"), BEAM("Riostra"), SLAB("Solera"), GRAVEL("Encachado")
+    FOOTING("Zapata"), BEAM("Riostra"), SLAB("Solera"), GRAVEL("Encachado"), BLINDING("Hormigón de limpieza")
 }
 
 /** Identidad de las mallas derivadas de la cimentación, para poder tocarlas. */
@@ -157,11 +207,14 @@ object BimFoundationIds {
     /** Marca la clave de una riostra declarada. */
     const val TIE_KEY = "tie:"
 
+    /** Marca la clave de una zapata corrida. */
+    const val STRIP_KEY = "strip:"
+
     fun of(level: BimLevelId, part: BimFoundationPart, key: String): String = "$PREFIX${level.value}|$part|$key"
 
     /** Pilar de la zapata [id]; nulo si no es una zapata. */
     fun column(id: String): BimBuildingId? =
-        if (parse(id)?.second != BimFoundationPart.FOOTING) null
+        if (parse(id)?.second != BimFoundationPart.FOOTING || id.substringAfterLast('|').startsWith(STRIP_KEY)) null
         else BimBuildingId(id.substringAfterLast('|'))
 
     /** Planta y pieza de [id]; nulo si no es de una cimentación. */
@@ -180,6 +233,10 @@ object BimFoundationIds {
         fun mm(value: Double) = value.toString().removeSuffix(".0")
         val key = id.substringAfterLast('|')
         val pad = if (part == BimFoundationPart.FOOTING) column(id)?.let(data::padOf) else null
+        if (part == BimFoundationPart.FOOTING && key.startsWith(STRIP_KEY)) {
+            val strip = data.strips.firstOrNull { it.name == key.removePrefix(STRIP_KEY) } ?: return null
+            return "Zapata corrida · " + strip.name + " · " + mm(strip.widthMm) + " × " + mm(strip.depthMm)
+        }
         if (pad != null) {
             return part.label + " · " + pad.name + " · " + mm(pad.widthMm) + " × " + mm(pad.lengthMm) +
                 " × " + mm(pad.depthMm)
@@ -196,6 +253,7 @@ object BimFoundationIds {
             BimFoundationPart.BEAM -> "${mm(data.beamWidthMm)} × ${mm(data.beamHeightMm)}"
             BimFoundationPart.SLAB -> "${mm(data.slabMm)} de espesor"
             BimFoundationPart.GRAVEL -> "${mm(data.gravelMm)} de grava"
+            BimFoundationPart.BLINDING -> "${mm(data.blindingMm)} de espesor"
         }
     }
 }
@@ -209,7 +267,9 @@ data class BimFoundationSolid(
     /** Pilar al que pertenece una zapata; el primero si es combinada. */
     val columnId: BimBuildingId? = null,
     /** Nombre de la riostra declarada; nulo en las deducidas. */
-    val tie: String? = null
+    val tie: String? = null,
+    /** Nombre de la zapata corrida; nulo en las demás piezas. */
+    val strip: String? = null
 )
 
 /** Zapatas bajo los pilares, riostras bajo muros y entre pilares, encachado y solera. */
@@ -218,8 +278,14 @@ object BimFoundationGeometry {
 
     fun solids(document: BimDocument, level: BimLevel): List<BimFoundationSolid> {
         val data = level.foundation ?: return emptyList()
-        val columns = document.elements().filterIsInstance<BimColumn>().filter { it.levelId == level.id }
-        val walls = document.walls().filter { it.levelId == level.id }.mapNotNull { wall ->
+        val stripRings = data.strips.mapNotNull { strip -> strip.ring(document)?.let { strip to it } }
+        val onStrip = data.strips.map { it.wallId }.toSet()
+        // Los pilaretes de un muro con zapata corrida apoyan en ella: ni zapata propia ni solera.
+        val columns = document.elements().filterIsInstance<BimColumn>().filter { column ->
+            column.levelId == level.id &&
+                stripRings.none { BimRoomGeometry.shellAt(listOf(it.second), column.location) != null }
+        }
+        val walls = document.walls().filter { it.levelId == level.id && it.id !in onStrip }.mapNotNull { wall ->
             val a = document.node(wall.startNodeId)?.position ?: return@mapNotNull null
             val b = document.node(wall.endNodeId)?.position ?: return@mapNotNull null
             Triple(a, b, wall.thicknessMm)
@@ -239,6 +305,22 @@ object BimFoundationGeometry {
             }
             taken += ring
         }
+        // Van a su propia cota: no se descuentan contra las zapatas del edificio.
+        val stripped = ArrayList<List<BimPoint2>>()
+        for ((strip, ring) in stripRings) {
+            BimRoomGeometry.minus(ring, stripped).forEach { rings ->
+                result += BimFoundationSolid(
+                    BimFoundationPart.FOOTING, rings, top - strip.topMm - strip.depthMm, top - strip.topMm,
+                    strip = strip.name
+                )
+            }
+            stripped += ring
+        }
+        fun blinded(): List<BimFoundationSolid> = if (data.blindingMm <= 0.0) result else result + result
+            .filter { it.part == BimFoundationPart.FOOTING || it.part == BimFoundationPart.BEAM }
+            .map {
+                BimFoundationSolid(BimFoundationPart.BLINDING, it.rings, it.bottomMm - data.blindingMm, it.bottomMm)
+            }
         val byId = columns.associateBy { it.id }
         data.pads.forEach { pad ->
             val anchor = byId[pad.columns.first()] ?: return@forEach
@@ -277,7 +359,7 @@ object BimFoundationGeometry {
         val outlines = columns.map { BimBuildingGeometry.footprint(it) } +
             walls.mapNotNull { (a, b, thickness) -> strip(a, b, thickness) } +
             links.mapNotNull { (a, b) -> strip(a, b, columns.minOf { it.widthMm }) }
-        if (outlines.isEmpty()) return result
+        if (outlines.isEmpty()) return blinded()
         val shells = BimRoomGeometry.shells(
             outlines.map { BimPlanRegion(it, emptyList(), emptyList(), 0.0) }
         )
@@ -297,7 +379,7 @@ object BimFoundationGeometry {
                 }
             }
         }
-        return result
+        return blinded()
     }
 
     /** Cada pilar se ata con el vecino alineado más próximo en sus dos direcciones. */
