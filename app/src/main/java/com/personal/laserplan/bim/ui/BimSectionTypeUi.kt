@@ -149,9 +149,8 @@ private fun SectionTypeEditor(document: BimDocument, type: BimSectionType, viewM
 
     @Composable
     fun number(value: String, label: String, tag: String, modifier: Modifier, change: (String) -> Unit) {
-        OutlinedTextField(
-            value = value, onValueChange = change, label = { Text(label) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text), modifier = modifier.testTag(tag)
+        BimNumberField(
+            value = value, onValueChange = change, label = { Text(label) }, steps = bimMillimetreSteps(label), modifier = modifier.testTag(tag)
         )
     }
 

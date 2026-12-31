@@ -241,14 +241,13 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         ) {
             Column(Modifier.padding(12.dp)) {
                 Text(dimension.title, style = MaterialTheme.typography.titleSmall)
-                OutlinedTextField(
+                BimNumberField(
                     value = text,
                     onValueChange = { text = it },
                     label = { Text("mm (ahora " + millimetres(dimension.valueMm) + ")") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { apply() }),
-                    modifier = Modifier.focusRequester(focus).testTag("dimension-field")
+                    modifier = Modifier.focusRequester(focus).testTag("dimension-field"),
+                    onDone = { apply() },
+                    openAtOnce = true
                 )
                 Row {
                     TextButton(onClick = { editing = null }) { Text("Cerrar") }

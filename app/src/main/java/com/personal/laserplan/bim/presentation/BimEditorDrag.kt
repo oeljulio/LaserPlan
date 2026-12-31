@@ -100,7 +100,10 @@ fun BimEditorViewModel.dropDrag() {
             if (preview == null) return
             if (state.activeTool != BimEditorTool.SELECT) setTool(BimEditorTool.SELECT)
             selectElement(preview.id)
-            if (preview != target.element) commitElement(target.element, preview)
+            if (preview != target.element) {
+                commitElement(target.element, preview)
+                rememberMove(target)
+            }
         }
         is DragTarget.Opening -> {
             val preview = state.openingPreview
@@ -108,7 +111,10 @@ fun BimEditorViewModel.dropDrag() {
             if (preview == null) return
             if (state.activeTool != BimEditorTool.SELECT) setTool(BimEditorTool.SELECT)
             selectOpening(preview.id)
-            if (preview != target.opening) updateOpening(preview)
+            if (preview != target.opening) {
+                updateOpening(preview)
+                rememberMove(target)
+            }
         }
     }
 }

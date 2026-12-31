@@ -272,15 +272,13 @@ internal fun BimSlabProperties(document: BimDocument, slab: BimSlab, viewModel: 
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedTextField(
+            BimNumberField(
                 value = thickness, onValueChange = { thickness = it }, label = { Text("Espesor mm") },
                 readOnly = slab.typeId != null,
-                singleLine = true, keyboardOptions = numbers,
                 modifier = Modifier.weight(1f).testTag("slab-thickness-field")
             )
-            OutlinedTextField(
-                value = top, onValueChange = { top = it }, label = { Text("Cota superior mm") },
-                singleLine = true, keyboardOptions = numbers, modifier = Modifier.weight(1f)
+            BimNumberField(
+                value = top, onValueChange = { top = it }, label = { Text("Cota superior mm") }, modifier = Modifier.weight(1f)
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

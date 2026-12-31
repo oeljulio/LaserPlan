@@ -77,8 +77,8 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                 }
                 BimLevelTable(state.document, editing) { editing = it.id }
                 OutlinedTextField(name, { name = it }, label = { Text("Nombre") }, singleLine = true)
-                OutlinedTextField(
-                    elevation, { elevation = it }, label = { Text("Piso terminado (m)") }, singleLine = true,
+                BimNumberField(
+                    elevation, { elevation = it }, label = { Text("Piso terminado (m)") }, steps = false,
                     modifier = Modifier.testTag("level-elevation")
                 )
                 if (value != null && value != level.elevationMm) {
@@ -95,11 +95,10 @@ internal fun BimLevelDialog(state: BimEditorUiState, viewModel: BimEditorViewMod
                 if (state.document.levels().size > 1 && level.id == state.activeLevelId) {
                     TextButton(onClick = { deleting = true }) { Text("Borrar planta") }
                 }
-                OutlinedTextField(
+                BimNumberField(
                     altitude,
                     { altitude = it },
-                    label = { Text("Altitud del 0,00 (m s.n.m.)") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                    label = { Text("Altitud del 0,00 (m s.n.m.)") }, steps = false
                 )
             }
         },

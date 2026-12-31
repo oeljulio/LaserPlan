@@ -69,9 +69,8 @@ internal data class BimTieText(
 internal fun decimal(text: String): Double = text.trim().replace(',', '.').toDouble()
 
 @Composable
-private fun NumberText(value: String, label: String, tag: String, onChange: (String) -> Unit) = OutlinedTextField(
-    value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true,
-    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.testTag(tag)
+private fun NumberText(value: String, label: String, tag: String, onChange: (String) -> Unit) = BimNumberField(
+    value = value, onValueChange = onChange, label = { Text(label) }, steps = bimMillimetreSteps(label), modifier = Modifier.testTag(tag)
 )
 
 @Composable

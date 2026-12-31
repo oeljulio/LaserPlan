@@ -1,0 +1,65 @@
+package com.personal.laserplan.bim.presentation
+
+import com.personal.laserplan.geometry.bim.BimElementPlacement
+import com.personal.laserplan.geometry.bim.BimPoint2
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
+
+/** Distancia exacta tras mover y toque con dos dedos. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@ConscryptMode(ConscryptMode.Mode.OFF)
+class BimEditorTouchTest {
+    private fun editor() = BimEditorViewModel(Files.createTempDirectory("laserplan-bim-touch"))
+
+    @Test
+    fun theDistanceOfTheLastDragCanBeTyped() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.STAIR)
+        editor.onCanvasTap(BimPoint2(1000.0, 1000.0))
+        val placed = editor.state.document.elements().single()
+        editor.setTool(BimEditorTool.SELECT)
+        editor.selectElement(placed.id)
+        val middle = BimElementPlacement.centre(placed)
+        editor.grabAt(middle, 100.0)
+        editor.dragBy(600.0, 800.0, BimPoint2(middle.xMm + 600.0, middle.yMm + 800.0), 1.0)
+        editor.dropDrag()
+        assertEquals(1000.0, editor.editableMove()!!.distanceMm, 1e-6)
+
+        editor.setMoveDistance(500.0)
+        val moved = editor.state.document.elements().single()
+        assertEquals(placed.location.xMm + 300.0, moved.location.xMm, 1e-6)
+        assertEquals(placed.location.yMm + 400.0, moved.location.yMm, 1e-6)
+        assertNotNull(editor.editableMove())
+
+        // Cualquier otro cambio retira la medida.
+        editor.undo()
+        assertNull(editor.editableMove())
+    }
+
+    @Test
+    fun twoFingersCancelWhatIsStartedOrUndoAndCanBeSwitchedOff() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.COLUMN)
+        editor.onCanvasTap(BimPoint2(0.0, 0.0))
+        editor.setTool(BimEditorTool.GATE)
+        editor.onCanvasTap(BimPoint2(3000.0, 0.0))
+        editor.twoFingerTap()
+        assertNull(editor.state.beamStart)
+        assertEquals(1, editor.state.document.elements().size)
+
+        editor.toggleTwoFingerUndo()
+        editor.twoFingerTap()
+        assertEquals(1, editor.state.document.elements().size)
+        editor.toggleTwoFingerUndo()
+        editor.twoFingerTap()
+        assertEquals(0, editor.state.document.elements().size)
+    }
+}

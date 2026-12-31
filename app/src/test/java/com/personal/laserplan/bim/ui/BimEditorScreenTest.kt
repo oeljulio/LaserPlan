@@ -359,8 +359,9 @@ class BimEditorScreenTest {
             viewModel.selectWall(viewModel.state.document.walls().single().id)
         }
         composeRule.onNodeWithTag("dimension-length").performClick()
-        composeRule.onNodeWithTag("dimension-field").performTextInput("2500")
-        composeRule.onNodeWithText("Aplicar").performClick()
+        // El teclado de la app sale solo: la primera cifra sustituye la medida actual.
+        listOf("2", "5", "0", "0").forEach { composeRule.onNodeWithTag("keypad-$it").performClick() }
+        composeRule.onNodeWithTag("keypad-accept").performClick()
         composeRule.runOnIdle {
             val wall = viewModel.state.document.walls().single()
             assertEquals(2500.0, viewModel.state.document.wallLengthMm(wall.id), 0.01)

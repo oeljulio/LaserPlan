@@ -322,24 +322,20 @@ internal fun BimWallOptions(state: BimEditorUiState, viewModel: BimEditorViewMod
             label = { Text("Encadenar") }
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (state.drawingType == null) OutlinedTextField(
+            if (state.drawingType == null) BimNumberField(
                 value = thickness,
                 onValueChange = { text ->
                     thickness = text
                     text.replace(',', '.').toDoubleOrNull()?.let(viewModel::setWallThickness)
                 },
                 label = { Text("Grosor mm") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f)
             )
             if (state.pendingWallStart != null) {
-                OutlinedTextField(
+                BimNumberField(
                     value = state.distanceInputMm,
                     onValueChange = viewModel::setDistanceInput,
                     label = { Text("Longitud fija mm") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f)
                 )
             }

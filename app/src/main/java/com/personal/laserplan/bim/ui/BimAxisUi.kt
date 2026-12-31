@@ -172,10 +172,9 @@ internal fun BimAxisBar(state: BimEditorUiState, viewModel: BimEditorViewModel, 
             onDismissRequest = { asking = false },
             title = { Text("Mover el eje " + selected.label) },
             text = {
-                OutlinedTextField(
-                    text, { text = it }, label = { Text("mm (negativo: al otro lado)") }, singleLine = true,
-                    supportingText = { Text("Positivo: a la derecha en los números, arriba en las letras.") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                BimNumberField(
+                    text, { text = it }, label = { Text("mm (negativo: al otro lado)") },
+                    supportingText = { Text("Positivo: a la derecha en los números, arriba en las letras.") }
                 )
             },
             confirmButton = {

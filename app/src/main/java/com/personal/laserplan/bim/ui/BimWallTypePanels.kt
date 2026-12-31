@@ -175,12 +175,10 @@ internal fun LayerRow(
             TextButton(onClick = onRemove) { Text("✕") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
+            BimNumberField(
                 value = draft.thickness,
                 onValueChange = { onChange(draft.copy(thickness = it)) },
                 label = { Text("mm") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.weight(1f).testTag("layer-thickness-$index")
             )
             Box(Modifier.weight(1f)) {
@@ -260,14 +258,12 @@ internal fun BimWallTypeEditor(
                         }
                     }
                 }
-                OutlinedTextField(
+                BimNumberField(
                     value = if (layers.isEmpty()) thickness
                         else parsed()?.let { millimeters(layersThicknessMm(it)) } ?: "—",
                     onValueChange = { thickness = it },
                     readOnly = layers.isNotEmpty(),
                     label = { Text(if (layers.isEmpty()) "Grosor mm" else "Total mm") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.weight(1f).testTag("wall-type-thickness")
                 )
             }
@@ -312,10 +308,8 @@ internal fun BimWallTypeEditor(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OutlinedTextField(
-                    value = acoustic, onValueChange = { acoustic = it }, label = { Text("RA dBA") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                BimNumberField(
+                    value = acoustic, onValueChange = { acoustic = it }, label = { Text("RA dBA") }, steps = false,
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(

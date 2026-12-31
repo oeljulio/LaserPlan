@@ -188,10 +188,11 @@ private fun PartTypeEditor(document: BimDocument, type: BimPartType, viewModel: 
             modifier = Modifier.fillMaxWidth().testTag("part-type-name")
         )
         fields.forEachIndexed { index, field ->
-            OutlinedTextField(
+            BimNumberField(
                 value = values[index],
                 onValueChange = { text -> values = values.toMutableList().also { it[index] = text } },
-                label = { Text(field.first) }, singleLine = true,
+                label = { Text(field.first) },
+                steps = bimMillimetreSteps(field.first),
                 modifier = Modifier.fillMaxWidth().testTag("part-type-field-$index")
             )
         }

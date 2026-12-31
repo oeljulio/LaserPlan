@@ -260,12 +260,10 @@ private fun Measure(
     onValue: (Double) -> Unit
 ) {
     var text by remember(type, label) { mutableStateOf(number(value)) }
-    OutlinedTextField(
+    BimNumberField(
         value = text,
         onValueChange = { text = it; it.millimeters()?.let(onValue) },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        label = { Text(label) }, steps = bimMillimetreSteps(label),
         modifier = modifier.testTag(tag)
     )
 }
@@ -284,12 +282,10 @@ internal fun BimOpeningProperties(state: BimEditorUiState, opening: BimOpening, 
     var texts by remember(opening, distances) { mutableStateOf(initial) }
 
     @Composable
-    fun field(index: Int, label: String, modifier: Modifier) = OutlinedTextField(
+    fun field(index: Int, label: String, modifier: Modifier) = BimNumberField(
         value = texts[index],
         onValueChange = { value -> texts = texts.toMutableList().also { it[index] = value } },
-        label = { Text(label) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        label = { Text(label) }, steps = bimMillimetreSteps(label),
         modifier = modifier.testTag("opening-field-$index")
     )
 
