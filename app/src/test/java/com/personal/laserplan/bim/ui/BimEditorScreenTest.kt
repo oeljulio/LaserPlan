@@ -38,6 +38,7 @@ import com.personal.laserplan.MainActivity
 import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.selectElement
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimDraftingText
