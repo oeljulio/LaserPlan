@@ -569,6 +569,7 @@ class BimDocument internal constructor(
     slabTypes: Map<BimSlabTypeId, BimSlabType> = emptyMap(),
     elements: Map<BimBuildingId, BimBuildingElement> = emptyMap(),
     sectionTypes: Map<BimSectionTypeId, BimSectionType> = emptyMap(),
+    partTypes: Map<BimPartTypeId, BimPartType> = emptyMap(),
     /** Emplazamiento: ubicación, norte, parcela y terreno. */
     val site: BimSite = BimSite()
 ) {
@@ -576,6 +577,7 @@ class BimDocument internal constructor(
     internal val slabTypeStore: Map<BimSlabTypeId, BimSlabType> = immutableMap(slabTypes)
     internal val slabStore: Map<BimSlabId, BimSlab> = immutableMap(slabs)
     internal val sectionTypeStore: Map<BimSectionTypeId, BimSectionType> = immutableMap(sectionTypes)
+    internal val partTypeStore: Map<BimPartTypeId, BimPartType> = immutableMap(partTypes)
     internal val materialStore: Map<BimMaterialId, BimMaterial> = immutableMap(materials)
     internal val openingStyleStore: Map<BimOpeningStyleId, BimOpeningStyle> = immutableMap(openingStyles)
     internal val wallTypeStore: Map<BimWallTypeId, BimWallType> = immutableMap(wallTypes)
@@ -607,7 +609,7 @@ class BimDocument internal constructor(
     fun withNewIdentity(newId: BimDocumentId = BimDocumentId.generate()): BimDocument = BimDocument(
         newId, name, revision, levelStore, nodeStore, wallStore, openingStore, spaceStore,
         documentationStore, draftingStore, parameterProvenanceStore, wallTypeStore, materialStore,
-        openingStyleStore, slabStore, slabTypeStore, elementStore, sectionTypeStore, site
+        openingStyleStore, slabStore, slabTypeStore, elementStore, sectionTypeStore, partTypeStore, site
     )
 
     init {
@@ -652,6 +654,10 @@ class BimDocument internal constructor(
     fun sectionTypes(): List<BimSectionType> = immutableList(sectionTypeStore.values.sortedBy { it.id.value })
     /** Tipo de sección con [id], si existe. */
     fun sectionType(id: BimSectionTypeId): BimSectionType? = sectionTypeStore[id]
+    /** Devuelve los tipos de escalera, barandilla y puerta en orden estable por ID. */
+    fun partTypes(): List<BimPartType> = immutableList(partTypeStore.values.sortedBy { it.id.value })
+    /** Tipo con [id], si existe. */
+    fun partType(id: BimPartTypeId): BimPartType? = partTypeStore[id]
     /** Forjados en orden estable por ID. */
     fun slabs(): List<BimSlab> = immutableList(slabStore.values.sortedBy { it.id.value })
     /** Busca un forjado por su identidad. */
@@ -734,10 +740,11 @@ class BimDocument internal constructor(
         slabTypes: Map<BimSlabTypeId, BimSlabType> = slabTypeStore,
         elements: Map<BimBuildingId, BimBuildingElement> = elementStore,
         sectionTypes: Map<BimSectionTypeId, BimSectionType> = sectionTypeStore,
+        partTypes: Map<BimPartTypeId, BimPartType> = partTypeStore,
         site: BimSite = this.site
     ): BimDocument = BimDocument(
         id, name, revision, levels, nodes, walls, openings, spaces, documentation, drafting, parameterProvenance,
-        wallTypes, materials, openingStyles, slabs, slabTypes, elements, sectionTypes, site
+        wallTypes, materials, openingStyles, slabs, slabTypes, elements, sectionTypes, partTypes, site
     )
 
     internal fun nextRevision(): Long {
@@ -773,6 +780,7 @@ class BimDocument internal constructor(
             slabTypes: List<BimSlabType> = emptyList(),
             elements: List<BimBuildingElement> = emptyList(),
             sectionTypes: List<BimSectionType> = emptyList(),
+            partTypes: List<BimPartType> = emptyList(),
             site: BimSite = BimSite()
         ): BimDocument {
             val provenance = LinkedHashMap<Pair<String, String>, BimParameterProvenance>()
@@ -799,6 +807,7 @@ class BimDocument internal constructor(
                 uniqueMap(slabTypes, { it.id }, "tipo de forjado"),
                 uniqueMap(elements, { it.id }, "elemento"),
                 uniqueMap(sectionTypes, { it.id }, "tipo de sección"),
+                uniqueMap(partTypes, { it.id }, "tipo de elemento"),
                 site
             )
         }
@@ -1182,6 +1191,32 @@ object BimDocumentValidator {
             if (type == null) error("SECTION_TYPE_MISSING", "El tipo está en uso o no existe.", element.id.value)
             else if (!matches) {
                 error("SECTION_TYPE_MISMATCH", "La sección y el material los fija su tipo.", element.id.value)
+            }
+        }
+        for (type in document.partTypeStore.values.sortedBy { it.id.value }) {
+            val id = type.id.value
+            if (type.name.isBlank()) error("PART_TYPE_NAME_EMPTY", "El tipo necesita un nombre.", id)
+            if (document.partTypeStore.values.count {
+                    it.kind == type.kind && it.name.trim().equals(type.name.trim(), true)
+                } > 1
+            ) error("PART_TYPE_NAME_DUPLICATED", "Ya existe un tipo con ese nombre.", id)
+            fun positive(vararg values: Double) = values.all { it.isFinite() && it > 0.0 }
+            val valid = when (type) {
+                is BimStairType -> positive(type.widthMm, type.treadMm) && type.waistMm in 60.0..500.0 &&
+                    type.headroomMm.isFinite() && type.headroomMm >= 1800.0
+                is BimRailingType -> positive(type.heightMm, type.barMm, type.clearMm, type.railMm)
+                is BimGateType -> positive(type.heightMm) && type.leaves in 1..2
+                is BimCeilingType -> type.boardMm in 6.0..40.0
+                is BimTilingType -> type.thicknessMm in 3.0..40.0
+            }
+            if (!valid) error("PART_TYPE_INVALID", "Las medidas del tipo no son válidas.", id)
+        }
+        for (element in document.elementStore.values.sortedBy { it.id.value }) {
+            val typeId = element.partTypeId ?: continue
+            val type = document.partTypeStore[typeId]
+            if (type == null) error("PART_TYPE_MISSING", "El tipo está en uso o no existe.", element.id.value)
+            else if (!BimPartTypeCommands.matches(element, type)) {
+                error("PART_TYPE_MISMATCH", "Esas medidas las fija su tipo.", element.id.value)
             }
         }
         for (type in document.slabTypeStore.values.sortedBy { it.id.value }) {

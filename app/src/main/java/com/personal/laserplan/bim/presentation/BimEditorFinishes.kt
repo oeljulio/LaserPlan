@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimPartKind
+import com.personal.laserplan.geometry.bim.BimPartTypeCommands
 import com.personal.laserplan.geometry.bim.BimBuildingCommands
 import com.personal.laserplan.geometry.bim.BimBuildingElement
 import com.personal.laserplan.geometry.bim.BimBuildingId
@@ -62,19 +64,31 @@ internal fun BimEditorViewModel.placeFinish(point: BimPoint2, toleranceMm: Doubl
         }
         if (ceiling) {
             val sloped = BimFinishGeometry.underSlope(state.document, level, point)
-            val element = BimCeiling(
-                BimBuildingId.generate(), finishName("Falso techo"), level, point,
-                if (sloped) null else CEILING_HEIGHT_MM
+            val element = typedFinish(
+                BimCeiling(
+                    BimBuildingId.generate(), finishName("Falso techo"), level, point,
+                    if (sloped) null else CEILING_HEIGHT_MM
+                ),
+                state.building.ceilingTypeId, BimPartKind.CEILING
             )
             putFinish(element, "«" + element.name + "» creado" + if (sloped) ", inclinado como la cubierta." else ".")
         } else {
-            val element = BimTiling(BimBuildingId.generate(), finishName("Alicatado"), level, point)
+            val element = typedFinish(
+                BimTiling(BimBuildingId.generate(), finishName("Alicatado"), level, point),
+                state.building.tilingTypeId, BimPartKind.TILING
+            )
             putFinish(element, "«" + element.name + "» creado.")
         }
     } catch (error: Exception) {
         showMessage(error.message ?: "No se pudo crear el acabado.")
     }
 }
+
+/** El acabado nuevo sale con el último tipo usado de su clase, si sigue existiendo. */
+private fun BimEditorViewModel.typedFinish(
+    element: BimBuildingElement, typeId: String?, kind: BimPartKind
+): BimBuildingElement = BimPartTypeCommands.find(state.document, typeId, kind)
+    ?.let { BimPartTypeCommands.applied(element, it) } ?: element
 
 /** Techo exterior por dos esquinas opuestas, de friso y con faldón en sus lados libres. */
 private fun BimEditorViewModel.placeSoffit(point: BimPoint2, toleranceMm: Double) {

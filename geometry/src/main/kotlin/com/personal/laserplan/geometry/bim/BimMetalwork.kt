@@ -40,7 +40,9 @@ data class BimRailing(
     val railMm: Double = RAIL_MM,
     val stairId: BimBuildingId? = null,
     val rightSide: Boolean = true,
-    val wallGapMm: Double = WALL_GAP_MM
+    val wallGapMm: Double = WALL_GAP_MM,
+    /** Tipo; si lo tiene, fija clase, altura, barrotes, separación y barandal. */
+    val typeId: BimPartTypeId? = null
 ) : BimBuildingElement {
     companion object {
         const val GUARD_HEIGHT_MM = 900.0
@@ -73,7 +75,9 @@ data class BimGate(
     val leaves: Int = 2,
     val firstLeafMm: Double? = null,
     val infill: BimGateInfill = BimGateInfill.SHEET,
-    val opensLeft: Boolean = true
+    val opensLeft: Boolean = true,
+    /** Tipo; si lo tiene, fija alto, hojas y relleno. */
+    val typeId: BimPartTypeId? = null
 ) : BimBuildingElement {
     val widthMm: Double get() = location.distanceTo(end)
 

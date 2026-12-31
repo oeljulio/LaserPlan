@@ -99,7 +99,9 @@ object BimStairFit {
             (0 until 4).forEach { quarter ->
                 val turns = if (shape == BimStairShape.STRAIGHT) listOf(true) else listOf(true, false)
                 turns.forEach { left ->
-                    val fitted = WIDTHS.firstNotNullOfOrNull { width -> place(base, cell, shape, quarter, left, width) }
+                    // Con tipo, el ancho es el suyo.
+                    val widths = if (base.typeId != null) listOf(base.widthMm) else WIDTHS
+                    val fitted = widths.firstNotNullOfOrNull { width -> place(base, cell, shape, quarter, left, width) }
                     if (fitted != null) scored += fitted
                 }
             }
@@ -112,7 +114,7 @@ object BimStairFit {
     /** Ancho y fondo de la escalera más compacta, para explicar por qué no cabe. */
     fun smallest(base: BimStair): Pair<Double, Double> = BimStairShape.values().map { shape ->
         val points = BimBuildingGeometry.steps(
-            base.copy(shape = shape, widthMm = 800.0, directionDeg = 0.0, location = BimPoint2(0.0, 0.0))
+            base.copy(shape = shape, widthMm = if (base.typeId != null) base.widthMm else 800.0, directionDeg = 0.0, location = BimPoint2(0.0, 0.0))
         ).flatMap { it.ring }
         (points.maxOf { it.xMm } - points.minOf { it.xMm }) to (points.maxOf { it.yMm } - points.minOf { it.yMm })
     }.minByOrNull { it.first * it.second }!!

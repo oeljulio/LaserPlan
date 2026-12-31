@@ -90,6 +90,29 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun aGateCardCreatesAndEditsItsType() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.GATE)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectElement(viewModel.state.document.elements().single().id)
+        }
+        composeRule.onNodeWithTag("card-more").performClick()
+        composeRule.onNodeWithText("Crear tipo con estas medidas").performScrollTo().performClick()
+        composeRule.onNodeWithTag("part-type-edit").performScrollTo().performClick()
+        composeRule.onNodeWithTag("part-type-field-0").performScrollTo().performTextClearance()
+        composeRule.onNodeWithTag("part-type-field-0").performTextInput("1600")
+        composeRule.onNodeWithTag("part-type-save").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            val gate = viewModel.state.document.elements().single() as com.personal.laserplan.geometry.bim.BimGate
+            assertEquals(1600.0, gate.heightMm, 0.0)
+        }
+    }
+
+    @Test
     fun theTypeLibraryOpensFromTheHomeScreen() {
         composeRule.onNodeWithTag("go-home").performClick()
         composeRule.onNodeWithTag("home-library").performScrollTo().performClick()

@@ -26,6 +26,30 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Tipos de falso techo y alicatado (en `bim/techos-alicatados`, sin unir)
+
+Entrega 4 y última de la fase de tipos (31-12-2026). Parte de `bim/escaleras-barandillas`. CI #664
+(`d98440f`) correcta, APK Debug (artefacto `18362833012`) con la firma habitual. Pendiente de
+prueba en el móvil.
+
+- Falso techo: el tipo fija acabado y placa; altura, contorno, trampillas y faldón son de cada pieza.
+- Alicatado: el tipo fija el espesor; estancia y altura son de cada pieza.
+- El techo exterior («Sin muros») no toma el último tipo de los interiores.
+- Formato 39, solo si el proyecto tiene estos tipos. Una APK anterior no lo abre.
+
+## Tipos de escalera, barandilla y puerta de cerrajería (en `bim/escaleras-barandillas`, sin unir)
+
+Entrega 3 de la fase de tipos (31-12-2026). CI #663 (`7a3d9ab`) correcta, APK Debug (artefacto
+`18363287619`) con la firma habitual. Pendiente de prueba en el móvil.
+
+- Escalera: el tipo fija ancho, huella, losa, altura libre y uso; contrahuellas, desnivel, forma,
+  giro, meseta y hueco son de cada pieza. El asistente respeta el ancho del tipo.
+- Barandilla y pasamanos: clase, altura, barrotes, separación y barandal.
+- Puerta de cerrajería: alto, hojas y relleno; el ancho es el del trazado.
+- Crear, editar (todas o solo esta), duplicar, borrar sin usar, plantillas y biblioteca.
+- Cambiar el uso desde el asistente de escalera la deja sin tipo.
+- Formato 38, solo si el proyecto tiene estos tipos. Una APK anterior no lo abre.
+
 ## Tipos de pilar y viga (en `main`)
 
 Entrega 2 de la fase de tipos, aprobada el 31-12-2026. CI #661 (`ba60039`) correcta, APK Debug

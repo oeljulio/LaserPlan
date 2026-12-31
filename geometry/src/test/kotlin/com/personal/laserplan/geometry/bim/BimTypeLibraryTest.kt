@@ -133,9 +133,13 @@ class BimTypeLibraryTest {
         val section = BimSectionTypeCatalog.templates.first().copy(id = BimSectionTypeId("c1"))
         source = source.run(BimSectionTypeCommands.create(source, section))
 
+        val part = BimPartTypeCatalog.templates.first()
+        source = source.run(BimCommand.PutPartType(part))
+
         var library = BimDocument.empty()
         for (kind in BimLibraryKind.values()) library = library.receive(source, kind)
-        assertEquals(4, BimTypeLibrary.items(library).size)
+        assertEquals(5, BimTypeLibrary.items(library).size)
+        assertEquals(part, library.partType(part.id))
         assertEquals(section, library.sectionType(section.id))
         assertEquals(door, library.openingStyle(door.id))
         assertEquals(slabType, library.slabType(slabType.id))

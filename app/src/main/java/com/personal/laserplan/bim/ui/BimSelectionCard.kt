@@ -187,11 +187,15 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         element.heightMm?.let { height ->
             Measure("Altura libre", height) { e, v -> (e as BimCeiling).copy(heightMm = v) }
         },
-        Measure("Placa", element.boardMm) { e, v -> (e as BimCeiling).copy(boardMm = v) }
+        if (element.typeId == null) Measure("Placa", element.boardMm) { e, v ->
+            (e as BimCeiling).copy(boardMm = v)
+        } else null
     )
-    is BimTiling -> listOf(
+    is BimTiling -> listOfNotNull(
         Measure("Altura", element.heightMm) { e, v -> (e as BimTiling).copy(heightMm = v) },
-        Measure("Espesor", element.thicknessMm) { e, v -> (e as BimTiling).copy(thicknessMm = v) }
+        if (element.typeId == null) Measure("Espesor", element.thicknessMm) { e, v ->
+            (e as BimTiling).copy(thicknessMm = v)
+        } else null
     )
     is BimDrainage -> when (element.part) {
         BimDrainPart.CHANNEL -> listOf(
@@ -225,16 +229,20 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         )
     }
     is BimRailing -> listOfNotNull(
-        Measure("Altura", element.heightMm) { e, v -> (e as BimRailing).copy(heightMm = v) },
-        if (element.kind == BimRailingKind.BARS) Measure("Hueco máx.", element.clearMm) { e, v ->
+        if (element.typeId == null) Measure("Altura", element.heightMm) { e, v ->
+            (e as BimRailing).copy(heightMm = v)
+        } else null,
+        if (element.typeId == null && element.kind == BimRailingKind.BARS) Measure("Hueco máx.", element.clearMm) { e, v ->
             (e as BimRailing).copy(clearMm = v)
         } else null,
         if (element.stairId == null) Measure("Sobre planta", element.baseOffsetMm) { e, v ->
             (e as BimRailing).copy(baseOffsetMm = v)
         } else null
     )
-    is BimGate -> listOf(
-        Measure("Alto hoja", element.heightMm) { e, v -> (e as BimGate).copy(heightMm = v) },
+    is BimGate -> listOfNotNull(
+        if (element.typeId == null) Measure("Alto hoja", element.heightMm) { e, v ->
+            (e as BimGate).copy(heightMm = v)
+        } else null,
         Measure("Hueco abajo", element.bottomGapMm) { e, v -> (e as BimGate).copy(bottomGapMm = v) },
         Measure("Sobre planta", element.baseOffsetMm) { e, v -> (e as BimGate).copy(baseOffsetMm = v) }
     )
@@ -242,9 +250,13 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         Measure("Ancho", element.widthMm) { e, v -> (e as BimSlabHole).copy(widthMm = v) },
         Measure("Fondo", element.depthMm) { e, v -> (e as BimSlabHole).copy(depthMm = v) }
     )
-    is BimStair -> listOf(
-        Measure("Ancho", element.widthMm) { e, v -> (e as BimStair).copy(widthMm = v).adapted() },
-        Measure("Huella", element.treadMm) { e, v -> (e as BimStair).copy(treadMm = v, autoSteps = false).adapted() },
+    is BimStair -> listOfNotNull(
+        if (element.typeId == null) Measure("Ancho", element.widthMm) { e, v ->
+            (e as BimStair).copy(widthMm = v).adapted()
+        } else null,
+        if (element.typeId == null) Measure("Huella", element.treadMm) { e, v ->
+            (e as BimStair).copy(treadMm = v, autoSteps = false).adapted()
+        } else null,
         Measure("Desnivel", element.riseMm) { e, v -> (e as BimStair).copy(riseMm = v, topLink = null).adapted() }
     )
     is BimRoof -> if (element.form == BimRoofForm.FLAT) listOf(

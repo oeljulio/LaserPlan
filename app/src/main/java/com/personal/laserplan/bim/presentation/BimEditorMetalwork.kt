@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimPartKind
+import com.personal.laserplan.geometry.bim.BimPartTypeCommands
+import com.personal.laserplan.geometry.bim.BimRailingType
 import com.personal.laserplan.geometry.bim.BimBuildingCommands
 import com.personal.laserplan.geometry.bim.BimBuildingElement
 import com.personal.laserplan.geometry.bim.BimBuildingId
@@ -42,6 +45,12 @@ internal fun BimEditorViewModel.placeMetalwork(point: BimPoint2, toleranceMm: Do
         val used = elements.map { it.name }.toSet()
         return generateSequence(1) { it + 1 }.map { "$label $it" }.first { it !in used }
     }
+    fun typed(element: BimBuildingElement, typeId: String?, kind: BimPartKind): BimBuildingElement {
+        val type = BimPartTypeCommands.find(state.document, typeId, kind) ?: return element
+        // Un tipo de otra clase de barandilla no cambia la que se está dibujando.
+        if (type is BimRailingType && element is BimRailing && type.railingKind != element.kind) return element
+        return BimPartTypeCommands.applied(element, type)
+    }
     fun create(element: BimBuildingElement) =
         runWallCommand(BimBuildingCommands.put(state.document, element), "«" + element.name + "» creado.")
     if (start == null) {
@@ -59,11 +68,12 @@ internal fun BimEditorViewModel.placeMetalwork(point: BimPoint2, toleranceMm: Do
             } ?: return
             val left = flight.at(flight.station(point), 1.0).distanceTo(point) <
                 flight.at(flight.station(point), -1.0).distanceTo(point)
-            create(BimRailing(
+            val handrail = BimRailing(
                 BimBuildingId.generate(), name(BimRailingKind.HANDRAIL.label), stair.levelId, stair.location,
                 BimRailingKind.HANDRAIL, heightMm = BimRailing.HANDRAIL_HEIGHT_MM, stairId = stair.id,
                 rightSide = !left
-            ))
+            )
+            create(typed(handrail, state.building.handrailTypeId, BimPartKind.RAILING))
             return
         }
         state = state.copy(
@@ -75,12 +85,15 @@ internal fun BimEditorViewModel.placeMetalwork(point: BimPoint2, toleranceMm: Do
     val end = nearestNode(point, toleranceMm)
     state = state.copy(beamStart = null)
     if (start.distanceTo(end) < 100.0) return showMessage("Cancelado.")
-    create(
+    val drawn =
         if (gate) BimGate(
             BimBuildingId.generate(), name("Puerta exterior"), state.activeLevelId, start, end,
             leaves = if (start.distanceTo(end) >= 1500.0) 2 else 1
         ) else BimRailing(
             BimBuildingId.generate(), name("Barandilla"), state.activeLevelId, start, BimRailingKind.BARS, end
         )
+    create(
+        if (gate) typed(drawn, state.building.gateTypeId, BimPartKind.GATE)
+        else typed(drawn, state.building.railingTypeId, BimPartKind.RAILING)
     )
 }
