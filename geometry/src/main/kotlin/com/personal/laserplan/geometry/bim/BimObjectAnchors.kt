@@ -100,6 +100,9 @@ object BimObjectAnchors {
         if (!isWidth && abs(across - 1.0) >= 1.0e-4) {
             throw BimModelException("La cota no sigue un lado del objeto: cambia sus medidas en la ficha.")
         }
+        if (element is BimColumn && element.typeId != null) {
+            throw BimModelException("La sección la fija su tipo: cámbiala en el tipo, en la ficha.")
+        }
         val resized = when {
             element is BimColumn && element.circular -> element.copy(widthMm = element.widthMm + grow)
             element is BimColumn ->

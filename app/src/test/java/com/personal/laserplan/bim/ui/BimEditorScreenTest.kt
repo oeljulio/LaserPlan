@@ -38,6 +38,7 @@ import com.personal.laserplan.MainActivity
 import com.personal.laserplan.bim.project.BimProjectsViewModel
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.selectElement
 import com.personal.laserplan.geometry.bim.BimPoint2
 import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimDraftingText
@@ -65,6 +66,27 @@ class BimEditorScreenTest {
     @Before
     fun enterEditor() {
         composeRule.onNodeWithTag("home-continue").performClick()
+    }
+
+    @Test
+    fun aColumnCardCreatesAndEditsItsType() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.COLUMN)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.selectElement(viewModel.state.document.elements().single().id)
+        }
+        composeRule.onNodeWithTag("card-more").performClick()
+        composeRule.onNodeWithText("Crear tipo con estas medidas").performScrollTo().performClick()
+        composeRule.onNodeWithTag("section-type-edit").performScrollTo().performClick()
+        composeRule.onNodeWithTag("section-type-width").performScrollTo().performTextClearance()
+        composeRule.onNodeWithTag("section-type-width").performTextInput("350")
+        composeRule.onNodeWithTag("section-type-save").performScrollTo().performClick()
+        composeRule.runOnIdle {
+            assertEquals(350.0, viewModel.state.document.sectionTypes().single().widthMm, 0.0)
+        }
     }
 
     @Test

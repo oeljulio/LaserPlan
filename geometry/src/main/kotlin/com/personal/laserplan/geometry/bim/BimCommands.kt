@@ -77,6 +77,10 @@ sealed interface BimCommand {
     data class RemoveElement(val id: BimBuildingId) : BimCommand
     /** Crea o sustituye un tipo de forjado. */
     data class PutSlabType(val value: BimSlabType) : BimCommand
+    /** Crea o sustituye un tipo de pilar o viga. */
+    data class PutSectionType(val value: BimSectionType) : BimCommand
+    /** Borra un tipo de sección que no use ninguna pieza. */
+    data class RemoveSectionType(val id: BimSectionTypeId) : BimCommand
     /** Sustituye el emplazamiento completo. */
     data class PutSite(val value: BimSite) : BimCommand
     /** Elimina un tipo de forjado sin uso. */
@@ -263,6 +267,10 @@ object BimCommandProcessor {
                 BimElementType.BUILDING -> BimBuildingId(id).let {
                     if (created) BimCommand.RemoveElement(it) else BimCommand.PutElement(before.element(it)!!)
                 }
+                BimElementType.SECTION_TYPE -> BimSectionTypeId(id).let {
+                    if (created) BimCommand.RemoveSectionType(it)
+                    else BimCommand.PutSectionType(before.sectionType(it)!!)
+                }
                 BimElementType.SLAB_TYPE -> BimSlabTypeId(id).let {
                     if (created) BimCommand.RemoveSlabType(it) else BimCommand.PutSlabType(before.slabType(it)!!)
                 }
@@ -339,6 +347,7 @@ object BimCommandProcessor {
         val spaces = LinkedHashMap(source.spaceStore)
         val slabs = LinkedHashMap(source.slabStore)
         val slabTypes = LinkedHashMap(source.slabTypeStore)
+        val sectionTypes = LinkedHashMap(source.sectionTypeStore)
         val elements = LinkedHashMap(source.elementStore)
         val documentation = LinkedHashMap(source.documentationStore)
         val drafting = LinkedHashMap(source.draftingStore)
@@ -359,6 +368,7 @@ object BimCommandProcessor {
             materials = materials,
             slabs = slabs,
             slabTypes = slabTypes,
+            sectionTypes = sectionTypes,
             elements = elements,
             site = site
         )
@@ -427,6 +437,9 @@ object BimCommandProcessor {
                     parcel = Collections.unmodifiableList(ArrayList(item.value.parcel)),
                     terrain = Collections.unmodifiableList(ArrayList(item.value.terrain))
                 )
+                is BimCommand.PutSectionType -> sectionTypes[item.value.id] = item.value
+                is BimCommand.RemoveSectionType -> sectionTypes.remove(item.id)
+                    ?: throw BimModelException("No existe el tipo " + item.id.value + ".")
                 is BimCommand.PutSlabType -> slabTypes[item.value.id] = item.value
                 is BimCommand.RemoveSlabType -> slabTypes.remove(item.id)
                     ?: throw BimModelException("No existe el tipo de forjado " + item.id.value + ".")

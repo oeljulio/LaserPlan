@@ -18,7 +18,11 @@ data class BimBuildingDefaults(
     val stairTreadMm: Double = 280.0,
     val stairDirectionDeg: Double = 90.0,
     val holeWidthMm: Double = 1000.0,
-    val holeDepthMm: Double = 1000.0
+    val holeDepthMm: Double = 1000.0,
+    /** Tipo de los pilares nuevos; nulo usa las medidas de arriba. */
+    val columnTypeId: String? = null,
+    /** Tipo de las vigas nuevas; nulo repite la sección de la última. */
+    val beamTypeId: String? = null
 )
 
 /** Creación de elementos de planta y de plantas nuevas. */
@@ -43,12 +47,15 @@ object BimBuildingCommands {
             ?: (wallHeight(document, levelId) + FLOOR_MM)
     }
 
-    fun column(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimColumn =
-        BimColumn(
+    fun column(document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults): BimColumn {
+        val column = BimColumn(
             BimBuildingId.generate(), freeName(document, "Pilar"), levelId, at, defaults.columnCircular,
             defaults.columnWidthMm, defaults.columnDepthMm, defaults.columnRotationDeg,
             wallHeight(document, levelId), BimMaterialId(defaults.columnMaterial)
         )
+        val type = BimSectionTypeCommands.find(document, defaults.columnTypeId, BimSectionKind.COLUMN)
+        return type?.let { BimSectionTypeCommands.applied(column, it) } ?: column
+    }
 
     fun roof(
         document: BimDocument, levelId: BimLevelId, at: BimPoint2, defaults: BimBuildingDefaults,

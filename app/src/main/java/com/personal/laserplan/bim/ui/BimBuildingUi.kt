@@ -247,16 +247,22 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
         Text(element.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(4.dp))
         when (element) {
             is BimColumn -> {
-                BimSection("Forma, material y remate") {
-                Choice(if (element.circular) "Circular" else "Rectangular", listOf(
-                    "Rectangular" to { viewModel.updateElement(element.copy(circular = false)) },
-                    "Circular" to { viewModel.updateElement(element.copy(circular = true)) }
-                ))
-                val materials = listOf("hormigon-armado", "acero").map(::BimMaterialId)
-                fun name(id: BimMaterialId) = (document.material(id) ?: BimSlabCatalog.material(id))?.name ?: id.value
-                Choice(name(element.materialId), materials.map { id ->
-                    name(id) to { viewModel.updateElement(element.copy(materialId = id)) }
-                })
+                // El tipo queda a la vista: sus medidas ya no están en los campos de abajo.
+                BimSectionTypeRow(document, element, viewModel)
+                BimSection(if (element.typeId == null) "Forma, material y remate" else "Remate") {
+                // Con tipo, la forma, las medidas y el material se cambian en el tipo.
+                if (element.typeId == null) {
+                    Choice(if (element.circular) "Circular" else "Rectangular", listOf(
+                        "Rectangular" to { viewModel.updateElement(element.copy(circular = false)) },
+                        "Circular" to { viewModel.updateElement(element.copy(circular = true)) }
+                    ))
+                    val materials = listOf("hormigon-armado", "acero").map(::BimMaterialId)
+                    fun name(id: BimMaterialId) =
+                        (document.material(id) ?: BimSlabCatalog.material(id))?.name ?: id.value
+                    Choice(name(element.materialId), materials.map { id ->
+                        name(id) to { viewModel.updateElement(element.copy(materialId = id)) }
+                    })
+                }
                 if (document.levels().size > 1) {
                     BimTopChoice(document, element.levelId, element.topLink, element.fixedHeight) { link, fixed ->
                         runCatching { BimLevelCommands.linked(document, element.copy(fixedHeight = fixed), link) }
@@ -265,7 +271,18 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     }
                 }
                 }
-                if (element.circular) {
+                if (element.typeId != null) {
+                    Numbers(element, listOfNotNull(
+                        Field("Altura mm", element.heightMm),
+                        Field("Giro °", element.rotationDeg).takeIf { !element.circular }
+                    ), viewModel) {
+                        element.copy(
+                            heightMm = it[0], rotationDeg = it.getOrElse(1) { element.rotationDeg },
+                            fixedHeight = element.fixedHeight || it[0] != element.heightMm,
+                            topLink = element.topLink.takeIf { _ -> it[0] == element.heightMm }
+                        )
+                    }
+                } else if (element.circular) {
                     Numbers(element, listOf(
                         Field("Diámetro mm", element.widthMm), Field("Altura mm", element.heightMm)
                     ), viewModel) {
@@ -477,25 +494,28 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         " mm. Canto igual al forjado: viga plana; mayor: de cuelgue. Sin cálculo.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                BimSectionTypeRow(document, element, viewModel)
+                // Con tipo, el ancho y el canto se cambian en el tipo.
+                val section = if (element.typeId != null) emptyList()
+                    else listOf(Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm))
+                fun sized(values: List<Double>) =
+                    if (section.isEmpty()) element else element.copy(widthMm = values[0], depthMm = values[1])
+                val first = section.size
                 if (element.inclined) {
-                    Numbers(element, listOf(
-                        Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
+                    Numbers(element, section + listOf(
                         Field("Cara superior al inicio mm", element.startTopMm ?: 0.0),
                         Field("Cara superior al final mm", element.endTopMm ?: 0.0),
                         Field("Desvío lateral mm", element.offsetMm)
                     ), viewModel) {
-                        element.copy(
-                            widthMm = it[0], depthMm = it[1], startTopMm = it[2], endTopMm = it[3], offsetMm = it[4]
-                        )
+                        sized(it).copy(startTopMm = it[first], endTopMm = it[first + 1], offsetMm = it[first + 2])
                     }
                     TextButton(onClick = { viewModel.updateElement(element.copy(startTopMm = null, endTopMm = null)) }) {
                         Text("Volver a horizontal")
                     }
                 } else {
-                    Numbers(element, listOf(
-                        Field("Ancho mm", element.widthMm), Field("Canto mm", element.depthMm),
-                        Field("Desvío lateral mm", element.offsetMm)
-                    ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], offsetMm = it[2]) }
+                    Numbers(element, section + Field("Desvío lateral mm", element.offsetMm), viewModel) {
+                        sized(it).copy(offsetMm = it[first])
+                    }
                     TextButton(onClick = {
                         // Parte de la altura que ya tiene, para no moverla al inclinarla.
                         val top = BimBeams.top(document, element) - (document.level(element.levelId)?.elevationMm ?: 0.0)

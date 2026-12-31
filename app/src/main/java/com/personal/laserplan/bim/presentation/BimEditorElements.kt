@@ -9,6 +9,8 @@ import com.personal.laserplan.geometry.bim.BimDrainageGeometry
 import com.personal.laserplan.geometry.bim.BimDrainage
 import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.geometry.bim.BimBeams
+import com.personal.laserplan.geometry.bim.BimSectionKind
+import com.personal.laserplan.geometry.bim.BimSectionTypeCommands
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimFoundationPart
@@ -230,11 +232,15 @@ internal fun BimEditorViewModel.placeBeam(point: BimPoint2, toleranceMm: Double)
     val beams = state.document.elements().filterIsInstance<BimBeam>()
     val last = beams.lastOrNull()
     val used = beams.map { it.name }.toSet()
-    val beam = BimBeam(
+    val draft = BimBeam(
         BimBuildingId.generate(), generateSequence(1) { it + 1 }.map { "Viga $it" }.first { it !in used },
         state.activeLevelId, start, end, last?.widthMm ?: BimBeam.DEFAULT_WIDTH_MM,
         last?.depthMm ?: BimBeam.DEFAULT_DEPTH_MM, BimMaterialId("hormigon-armado")
     )
+    // Sale con el último tipo elegido o, si no, con el de la última viga.
+    val type = BimSectionTypeCommands.find(state.document, state.building.beamTypeId, BimSectionKind.BEAM)
+        ?: last?.typeId?.let(state.document::sectionType)
+    val beam = type?.let { BimSectionTypeCommands.applied(draft, it) } ?: draft
     runWallCommand(BimBuildingCommands.put(state.document, beam), "«" + beam.name + "» creada.")
     if (state.document.element(beam.id) != null) state = state.copy(beamStart = end)
 }

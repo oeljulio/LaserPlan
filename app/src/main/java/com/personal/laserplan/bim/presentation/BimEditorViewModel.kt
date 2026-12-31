@@ -1113,7 +1113,8 @@ class BimEditorViewModel(
     internal fun encodeBuilding(d: BimBuildingDefaults) = listOf(
         d.columnCircular, d.columnWidthMm, d.columnDepthMm, d.columnRotationDeg, d.columnMaterial,
         d.roofForm.name, d.roofSlopePercent, d.roofDirectionDeg, d.roofOverhangMm, d.stairShape.name,
-        d.stairWidthMm, d.stairTreadMm, d.stairDirectionDeg, d.holeWidthMm, d.holeDepthMm
+        d.stairWidthMm, d.stairTreadMm, d.stairDirectionDeg, d.holeWidthMm, d.holeDepthMm,
+        d.columnTypeId.orEmpty(), d.beamTypeId.orEmpty()
     ).joinToString(";")
 
     internal fun decodeBuilding(text: String?): BimBuildingDefaults = runCatching {
@@ -1122,7 +1123,8 @@ class BimEditorViewModel(
             p[0].toBoolean(), p[1].toDouble(), p[2].toDouble(), p[3].toDouble(), p[4],
             BimRoofForm.valueOf(p[5]), p[6].toDouble(), p[7].toDouble(), p[8].toDouble(),
             BimStairShape.valueOf(p[9]), p[10].toDouble(), p[11].toDouble(), p[12].toDouble(),
-            p[13].toDouble(), p[14].toDouble()
+            p[13].toDouble(), p[14].toDouble(),
+            columnTypeId = p.getOrNull(15)?.ifBlank { null }, beamTypeId = p.getOrNull(16)?.ifBlank { null }
         )
     }.getOrDefault(BimBuildingDefaults())
 
@@ -1525,7 +1527,7 @@ class BimEditorViewModel(
                 is BimColumn -> old.copy(
                     columnCircular = element.circular, columnWidthMm = element.widthMm,
                     columnDepthMm = element.depthMm, columnRotationDeg = element.rotationDeg,
-                    columnMaterial = element.materialId.value
+                    columnMaterial = element.materialId.value, columnTypeId = element.typeId?.value
                 )
                 is BimRoof -> old.copy(
                     roofForm = element.form, roofSlopePercent = element.slopePercent,
@@ -1536,7 +1538,8 @@ class BimEditorViewModel(
                     stairDirectionDeg = element.directionDeg
                 )
                 is BimSlabHole -> old.copy(holeWidthMm = element.widthMm, holeDepthMm = element.depthMm)
-                is BimBeam, is BimDrainage, is BimRailing, is BimGate, is BimCeiling, is BimTiling -> old
+                is BimBeam -> old.copy(beamTypeId = element.typeId?.value)
+                is BimDrainage, is BimRailing, is BimGate, is BimCeiling, is BimTiling -> old
             }
         )
         savePreferences()

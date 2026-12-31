@@ -44,7 +44,9 @@ data class BimColumn(
     /** Nivel al que se une la cabeza del pilar; tiene prioridad sobre [fixedHeight]. */
     val topLink: BimTopLink? = null,
     /** Tipo de zapata bajo este pilar; nulo usa la general (Z1). */
-    val footing: String? = null
+    val footing: String? = null,
+    /** Tipo de sección; si lo tiene, fija forma, medidas y material. */
+    val typeId: BimSectionTypeId? = null
 ) : BimBuildingElement
 
 /**
@@ -172,7 +174,9 @@ data class BimBeam(
     val startTopMm: Double? = null,
     val endTopMm: Double? = null,
     /** Desvío del volumen respecto al eje, positivo a la izquierda al ir de [location] a [end]. */
-    val offsetMm: Double = 0.0
+    val offsetMm: Double = 0.0,
+    /** Tipo de sección; si lo tiene, fija ancho, canto y material. */
+    val typeId: BimSectionTypeId? = null
 ) : BimBuildingElement {
     /** Si tiene cotas propias en sus extremos. */
     val inclined: Boolean get() = startTopMm != null && endTopMm != null

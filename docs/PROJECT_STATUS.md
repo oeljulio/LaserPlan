@@ -26,11 +26,26 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Tipos de pilar y viga (en `bim/pilares-vigas`, sin unir)
+
+Entrega 2 de la fase de tipos, aprobada el 31-12-2026. CI #661 (`ba60039`) correcta, APK Debug
+(artefacto `18358689326`) con la firma habitual. Falta la prueba en el móvil.
+
+- Tipo de pilar: forma, medidas y material. Tipo de viga: ancho, canto y material. La pieza conserva
+  posición, giro, altura, extremos, cotas y desfase. El núcleo comprueba que coinciden.
+- En la ficha: elegir, plantillas, «Crear tipo con estas medidas», editar (cambiar todas o crear otro
+  para esta), duplicar, borrar sin usar y biblioteca. Las piezas nuevas salen con el último tipo usado.
+- Formato 37, solo si el proyecto tiene tipos de sección. Una APK anterior no lo abre.
+- La biblioteca con tipos de pilar o viga tampoco la abre una APK anterior.
+
+Límites: las asas de cota de un pilar con tipo siguen visibles y al usarlas se avisa de que la
+medida la fija el tipo; traer un tipo de la biblioteca a una pieza son dos pasos de «Deshacer».
+
 ## Biblioteca de tipos (en `main`)
 
 Aprobado el 31-12-2026 (entrega 1 de la fase de tipos). CI #656 (`0171b80`) correcta, APK Debug
 (artefacto `18357883024`) con la firma habitual. El usuario la probó en el móvil («todo funciona
-bien») y se unió a `main` el 2026-12-31, a petición suya.
+bien») y se unió a `main` el 2026-12-31, a petición suya. En `main` (`e08742f`) la CI #657 fue correcta, con la misma firma.
 
 - Biblioteca común de tipos de muro, forjado o cubierta, puerta y ventana, con sus materiales. El
   proyecto guarda su copia. Se exporta e importa como `.laserlib` (mismo formato que un proyecto).
