@@ -14,6 +14,19 @@ móvil («está bastante bien»).
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
+`bim/barandillas` (desde `main`): cerrajería. CI #633 `52970838300` correcta sobre `4ac0a24`, APK
+Debug (artefacto `18331223976`) con la firma habitual. Sin unir; pendiente de prueba en el móvil.
+
+## Cerrajería (en `bim/barandillas`)
+
+- Barandilla de barrotes libre o sobre escalera, pasamanos y puerta exterior de una o dos hojas
+  (formato 33), categoría «Cerrajería». En la barra: «Forjados y cubiertas» → Barandilla y Verja.
+- Avisos del CTE DB SUA 1 sin bloquear. Sin cálculo resistente, herrajes, anclajes ni recorte contra
+  muros o pilares. En escaleras en L o U hay un tramo por tiro, sin continuidad en la meseta.
+- Las láminas dibujan el barrido de las hojas; la planta cortada del 3D muestra la puerta cerrada.
+- Vivienda de prueba (PC-15, PA-04): barandilla B-1 2,80 × 0,85 m, portón P-E 2,30 × 1,40 m con
+  hojas 1,30 + 1,00 m y pasamanos a 1,00 m. Relleno ciego y sentido de apertura son supuestos.
+
 ## Caso de referencia
 
 - Zapatas rectangulares, descentradas y combinadas, cota de cimentación, riostras a mano con
@@ -32,7 +45,7 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 - Hormigón de limpieza y zapata corrida bajo muro (formato 32), editable desde el muro. Muro del
   solar según PC-10 (13 + 8 + 3 m, pilaretes, correa): zapata corrida 5,75 m³ (proyecto 6,00),
   limpieza 3,58 (2,46 + 1,20). Los 1,60 m de las medianeras son un supuesto.
-- Límites vistos al modelar: sin forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón.
+- Límites vistos al modelar: sin forjado sanitario sobre cámara, persianas, ni albardillas.
 - Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
   existentes suben ese canto), y un muro de altura automática que asoma sobre el apoyo de un
   faldón, dentro de su espesor, sube hasta él; la junta entre ambos ya no se dibuja y los

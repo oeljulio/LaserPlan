@@ -38,7 +38,12 @@ anterior a BIM (`laserplan-plan`).
 | 25 | Cotas sujetas a pilares, escaleras, huecos, contornos o ejes (`index` en el punto) |
 | 26 | Muros que arrancan de la estructura del forjado (`onStructure`) |
 | 27 | Emplazamiento (`site`): municipio, referencia, latitud, longitud, altitud del 0,00, norte, coordenadas UTM del origen, parcela y puntos del terreno |
-| 28 | Cimentación detallada (`footingTopMm`, `automaticBeams`, `pads`, `ties`) y vigas inclinadas (`startTopMm`, `endTopMm`). Solo se escribe si se usa alguno; rama `bim/vivienda-prueba`, sin unir a `main` |
+| 28 | Cimentación detallada (`footingTopMm`, `automaticBeams`, `pads`, `ties`) y vigas inclinadas (`startTopMm`, `endTopMm`). Solo se escribe si se usa alguno |
+| 29 | Meseta de arranque en escaleras (`startLandingMm`) |
+| 30 | Desvío lateral de vigas (`offsetMm`) |
+| 31 | Pluviales (`drainage`): sumidero, canalón y bajante |
+| 32 | Hormigón de limpieza y zapatas corridas (`blindingMm`, `strips`) |
+| 33 | Cerrajería (`railing`, `gate`); solo si hay alguna. Rama `bim/barandillas`, sin unir a `main` |
 
 Si el archivo principal no se puede leer (dañado o de una versión más nueva), se abre la copia
 anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ilegible-<id>`.
