@@ -135,7 +135,7 @@ object BimDrainageGeometry {
     }
 
     /** Cilindro cerrado de [from] a [to], con las caras hacia fuera. */
-    private fun tube(
+    internal fun tube(
         from: BimPoint3, to: BimPoint3, radius: Double,
         triangles: MutableList<BimPoint3>, edges: MutableList<BimPoint3>
     ) {

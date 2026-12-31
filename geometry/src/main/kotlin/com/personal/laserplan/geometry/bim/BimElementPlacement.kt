@@ -29,6 +29,15 @@ object BimElementPlacement {
         // Sin documento: el rectángulo sin alargar los extremos.
         is BimBeam -> listOf(beamRing(element))
         is BimDrainage -> drainRings(element)
+        // Las alojadas en escalera necesitan el documento: ver [BimMetalwork.runs].
+        is BimRailing -> if (element.stairId != null) emptyList()
+        else listOf(strip(element.location, element.end, maxOf(element.railMm, element.barMm)))
+        is BimGate -> listOf(strip(element.location, element.end, 40.0))
+    }
+
+    private fun strip(from: BimPoint2, to: BimPoint2, widthMm: Double): List<BimPoint2> {
+        val run = BimMetalwork.Run(from, to, 0.0, 0.0)
+        return if (run.length < 1.0) emptyList() else run.box(0.0, run.length, 0.0, widthMm)
     }
 
     private fun drainRings(element: BimDrainage): List<List<BimPoint2>> {
@@ -69,6 +78,12 @@ object BimElementPlacement {
         is BimDrainage -> Math.toDegrees(
             atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
         )
+        is BimRailing -> Math.toDegrees(
+            atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
+        )
+        is BimGate -> Math.toDegrees(
+            atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
+        )
     }
 
     /** Centro del rectángulo que envuelve el objeto, orientado como él. */
@@ -98,12 +113,17 @@ object BimElementPlacement {
                 location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm),
                 route = element.route.map { BimPoint3(it.xMm + dxMm, it.yMm + dyMm, it.zMm) }
             )
+            // La alojada sigue a su escalera.
+            is BimRailing -> if (element.stairId != null) element else element.copy(
+                location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm)
+            )
+            is BimGate -> element.copy(location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm))
         }
     }
 
     /** Gira el objeto sobre su centro hasta [degrees]. */
     fun turned(element: BimBuildingElement, degrees: Double): BimBuildingElement {
-        if (element is BimRoof || element is BimDrainage) return element
+        if (element is BimRoof || element is BimDrainage || element is BimRailing && element.stairId != null) return element
         val pivot = centre(element)
         val turn = Math.toRadians(degrees - angle(element))
         val dx = element.location.xMm - pivot.xMm
@@ -118,6 +138,8 @@ object BimElementPlacement {
             is BimStair -> element.copy(location = at, directionDeg = value)
             is BimSlabHole -> element.copy(location = at, rotationDeg = value)
             is BimRoof, is BimDrainage -> element
+            is BimRailing -> element.copy(location = at, end = spun(element.end, pivot, turn))
+            is BimGate -> element.copy(location = at, end = spun(element.end, pivot, turn))
             is BimBeam -> {
                 val ex = element.end.xMm - pivot.xMm
                 val ey = element.end.yMm - pivot.yMm
@@ -126,6 +148,12 @@ object BimElementPlacement {
                 ))
             }
         }
+    }
+
+    private fun spun(p: BimPoint2, pivot: BimPoint2, turn: Double): BimPoint2 {
+        val x = p.xMm - pivot.xMm
+        val y = p.yMm - pivot.yMm
+        return BimPoint2(pivot.xMm + x * cos(turn) - y * sin(turn), pivot.yMm + x * sin(turn) + y * cos(turn))
     }
 
     /**
@@ -154,7 +182,9 @@ object BimElementPlacement {
         toleranceMm: Double,
         ignored: Set<BimBuildingId> = emptySet()
     ): BimElementSnap {
-        if (element is BimRoof || element is BimDrainage) return BimElementSnap(element)
+        if (element is BimRoof || element is BimDrainage || element is BimRailing && element.stairId != null) {
+            return BimElementSnap(element)
+        }
         val guides = ArrayList<Pair<BimPoint2, BimPoint2>>()
         val used = ArrayList<Pair<Double, Double>>()
         var current: BimBuildingElement = element

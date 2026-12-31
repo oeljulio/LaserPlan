@@ -9,6 +9,10 @@ import com.personal.laserplan.bim.presentation.deleteSelection
 import com.personal.laserplan.bim.presentation.turnSelectedElement
 import com.personal.laserplan.bim.presentation.updateOpening
 import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimGate
+import com.personal.laserplan.geometry.bim.BimMetalwork
+import com.personal.laserplan.geometry.bim.BimRailing
+import com.personal.laserplan.geometry.bim.BimRailingKind
 import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimBuildingElement
@@ -194,6 +198,20 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
             }
         )
     }
+    is BimRailing -> listOfNotNull(
+        Measure("Altura", element.heightMm) { e, v -> (e as BimRailing).copy(heightMm = v) },
+        if (element.kind == BimRailingKind.BARS) Measure("Hueco máx.", element.clearMm) { e, v ->
+            (e as BimRailing).copy(clearMm = v)
+        } else null,
+        if (element.stairId == null) Measure("Sobre planta", element.baseOffsetMm) { e, v ->
+            (e as BimRailing).copy(baseOffsetMm = v)
+        } else null
+    )
+    is BimGate -> listOf(
+        Measure("Alto hoja", element.heightMm) { e, v -> (e as BimGate).copy(heightMm = v) },
+        Measure("Hueco abajo", element.bottomGapMm) { e, v -> (e as BimGate).copy(bottomGapMm = v) },
+        Measure("Sobre planta", element.baseOffsetMm) { e, v -> (e as BimGate).copy(baseOffsetMm = v) }
+    )
     is BimSlabHole -> listOf(
         Measure("Ancho", element.widthMm) { e, v -> (e as BimSlabHole).copy(widthMm = v) },
         Measure("Fondo", element.depthMm) { e, v -> (e as BimSlabHole).copy(depthMm = v) }
@@ -218,7 +236,8 @@ private fun ElementCard(
 ) {
     val measures = measures(element)
     val initial = measures.map { formatMillimeters(it.value) }
-    val turnable = element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular
+    val turnable = element is BimStair || element is BimSlabHole || element is BimColumn && !element.circular ||
+        element is BimGate || element is BimRailing && element.stairId == null
     // La altura escrita no es la que se construye en un pilar automático o con zapata.
     val built = remember(state.document, element.id) {
         if (element !is BimColumn) null
@@ -243,5 +262,7 @@ private fun ElementCard(
         note = built?.let { "Altura en obra: " + formatMillimeters(it) + " mm" }
             ?: (element as? BimDrainage)?.takeIf { it.part != BimDrainPart.DRAIN }
                 ?.let { "Longitud: " + formatMillimeters(it.lengthMm) + " mm" }
+            ?: (element as? BimRailing)?.let { BimMetalwork.notes(it).ifEmpty { null } }
+            ?: (element as? BimGate)?.let { "Ancho: " + formatMillimeters(it.widthMm) + " mm" }
     )
 }

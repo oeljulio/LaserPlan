@@ -1173,6 +1173,16 @@ object BimDocumentValidator {
                         BimDrainPart.DOWNPIPE -> element.route.size in 2..20 &&
                             element.route.all { it.xMm.isFinite() && it.yMm.isFinite() && it.zMm.isFinite() }
                     }
+                is BimRailing -> element.heightMm in 300.0..2000.0 && element.baseOffsetMm.isFinite() &&
+                    element.bottomGapMm in 0.0..500.0 && element.barMm in 8.0..120.0 &&
+                    element.clearMm in 20.0..2000.0 && element.railMm in 20.0..120.0 &&
+                    element.wallGapMm in 0.0..200.0 && element.heightMm > element.bottomGapMm + 2 * element.railMm &&
+                    if (element.stairId == null) element.location.distanceTo(element.end) >= 100.0
+                    else (document.elementStore[element.stairId] as? BimStair)?.levelId == element.levelId
+                is BimGate -> element.heightMm in 500.0..4000.0 && element.baseOffsetMm.isFinite() &&
+                    element.bottomGapMm in 0.0..500.0 && element.leaves in 1..2 &&
+                    element.widthMm <= 8000.0 &&
+                    element.leafWidths().all { it >= BimGate.MIN_LEAF_MM }
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)
             if (element is BimRoof) element.typeId?.let { typeId ->
