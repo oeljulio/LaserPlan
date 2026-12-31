@@ -184,7 +184,7 @@ data class BimBeam(
 }
 
 /** Pieza de la evacuación de aguas pluviales. */
-enum class BimDrainPart(val label: String) { DRAIN("Sumidero"), GUTTER("Canalón"), DOWNPIPE("Bajante"), OVERFLOW("Rebosadero") }
+enum class BimDrainPart(val label: String) { DRAIN("Sumidero"), GUTTER("Canalón"), CHANNEL("Canaleta"), DOWNPIPE("Bajante"), OVERFLOW("Rebosadero") }
 
 /**
  * Sumidero, canalón oculto, bajante o rebosadero del peto. Sin cálculo: las medidas las declara el usuario.
@@ -216,7 +216,7 @@ data class BimDrainage(
     /** Metros que miden el canalón o la bajante; 0 en un sumidero. */
     val lengthMm: Double get() = when (part) {
         BimDrainPart.DRAIN -> 0.0
-        BimDrainPart.GUTTER, BimDrainPart.OVERFLOW -> location.distanceTo(end)
+        BimDrainPart.GUTTER, BimDrainPart.CHANNEL, BimDrainPart.OVERFLOW -> location.distanceTo(end)
         BimDrainPart.DOWNPIPE -> route.zipWithNext().sumOf { (a, b) ->
             val dx = b.xMm - a.xMm
             val dy = b.yMm - a.yMm
@@ -246,6 +246,9 @@ data class BimDrainage(
         const val OVERFLOW_PROJECTION_MM = 20.0
         const val DRAIN_OUTLET_MM = 80.0
         const val DRAIN_GRATE_MM = 200.0
+        const val CHANNEL_WIDTH_MM = 130.0
+        const val CHANNEL_DEPTH_MM = 100.0
+        const val CHANNEL_OUTLET_MM = 75.0
         const val GUTTER_WIDTH_MM = 390.0
         const val GUTTER_DEPTH_MM = 100.0
         const val GUTTER_SLOPE_PERCENT = 1.0

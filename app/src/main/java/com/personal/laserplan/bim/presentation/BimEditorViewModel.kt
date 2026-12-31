@@ -3,6 +3,8 @@ package com.personal.laserplan.bim.presentation
 import java.util.concurrent.ConcurrentHashMap
 import com.personal.laserplan.geometry.bim.BimViewContent
 import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimCeiling
+import com.personal.laserplan.geometry.bim.BimTiling
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.bim.project.BimSheetStore
 import com.personal.laserplan.geometry.bim.BimCrop
@@ -138,7 +140,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT, CEILING, TILING, CHANNEL }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -342,6 +344,8 @@ data class BimEditorUiState(
     val beamStart: BimPoint2? = null,
     /** Bajante que espera el punto al que se desvía. */
     val divertPipe: BimBuildingId? = null,
+    /** Falso techo que espera el punto de una trampilla. */
+    val trapdoorCeiling: BimBuildingId? = null,
     /** Conexión previsualizada que cambiaría muros existentes. */
     val pendingConnection: BimPendingConnection? = null,
     val previewCandidate: BimConnectionCandidate? = null,
@@ -521,7 +525,7 @@ class BimEditorViewModel(
 
     /** Cambia la herramienta y descarta cualquier previsualización anterior. */
     fun setTool(tool: BimEditorTool) {
-        state = state.copy(beamStart = null, divertPipe = null)
+        state = state.copy(beamStart = null, divertPipe = null, trapdoorCeiling = null)
         state = state.copy(
             activeTool = tool,
             previewGhost = null, previewRing = null, previewNote = null, previewCota = null, previewReference = null,
@@ -569,6 +573,9 @@ class BimEditorViewModel(
                 BimEditorTool.RAILING -> "Toca una escalera para su pasamanos, o el principio de la barandilla."
                 BimEditorTool.GATE -> "Toca el principio de la puerta."
                 BimEditorTool.VENT -> "Toca el muro exterior donde va la rejilla de la cámara."
+                BimEditorTool.CEILING -> "Toca la estancia que lleva falso techo."
+                BimEditorTool.TILING -> "Toca la estancia que va alicatada."
+                BimEditorTool.CHANNEL -> "Toca el principio de la canaleta."
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
@@ -675,12 +682,16 @@ class BimEditorViewModel(
             return
         }
         if (state.activeTool in setOf(BimEditorTool.DRAIN, BimEditorTool.GUTTER, BimEditorTool.DOWNPIPE,
-                BimEditorTool.OVERFLOW)) {
+                BimEditorTool.OVERFLOW, BimEditorTool.CHANNEL)) {
             placeDrainage(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.RAILING || state.activeTool == BimEditorTool.GATE) {
             placeMetalwork(point, hitToleranceMm)
+            return
+        }
+        if (state.activeTool == BimEditorTool.CEILING || state.activeTool == BimEditorTool.TILING) {
+            placeFinish(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.VENT) {
@@ -1525,7 +1536,7 @@ class BimEditorViewModel(
                     stairDirectionDeg = element.directionDeg
                 )
                 is BimSlabHole -> old.copy(holeWidthMm = element.widthMm, holeDepthMm = element.depthMm)
-                is BimBeam, is BimDrainage, is BimRailing, is BimGate -> old
+                is BimBeam, is BimDrainage, is BimRailing, is BimGate, is BimCeiling, is BimTiling -> old
             }
         )
         savePreferences()

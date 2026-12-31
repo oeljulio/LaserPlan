@@ -937,7 +937,9 @@ fun BimEditorScreen(
                         BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
                     }
                     if (state.activeTool == BimEditorTool.ROOM) BimRoomOptions(state, viewModel)
-                    if (state.activeTool == BimEditorTool.SLAB || state.activeTool == BimEditorTool.ROOF) {
+                    if (state.activeTool == BimEditorTool.SLAB || state.activeTool == BimEditorTool.ROOF ||
+                        state.activeTool == BimEditorTool.CEILING
+                    ) {
                         FilterChip(
                             selected = state.freeContour, onClick = viewModel::toggleFreeContour,
                             label = { Text("Sin muros (2 esquinas)") }

@@ -22,6 +22,14 @@ internal fun toolGuide(state: BimEditorUiState): String? = when (state.activeToo
     BimEditorTool.DOWNPIPE -> if (state.divertPipe != null) "Punto de bajada tras el quiebro" else "Toca el sumidero"
     BimEditorTool.RAILING -> if (state.beamStart == null) "Toca una escalera o el principio" else "2 · Final"
     BimEditorTool.VENT -> "Apunta al muro exterior y suelta"
+    BimEditorTool.CHANNEL -> if (state.beamStart == null) "1 · Principio de la canaleta" else "2 · Salida de la canaleta"
+    BimEditorTool.TILING -> "Suelta dentro de la estancia"
+    BimEditorTool.CEILING -> when {
+        state.trapdoorCeiling != null -> "Centro de la trampilla"
+        !state.freeContour -> "Suelta dentro de la estancia"
+        state.beamStart == null -> "1 · Primera esquina"
+        else -> "2 · Esquina opuesta"
+    }
     BimEditorTool.GATE -> if (state.beamStart == null) "1 · Principio de la puerta" else "2 · Final de la puerta"
     BimEditorTool.SLAB, BimEditorTool.ROOF -> when {
         !state.freeContour -> "Suelta dentro de los muros"

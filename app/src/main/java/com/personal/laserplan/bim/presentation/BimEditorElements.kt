@@ -114,6 +114,7 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
         BimEditorTool.DRAIN -> BimDrainPart.DRAIN
         BimEditorTool.GUTTER -> BimDrainPart.GUTTER
         BimEditorTool.OVERFLOW -> BimDrainPart.OVERFLOW
+        BimEditorTool.CHANNEL -> BimDrainPart.CHANNEL
         else -> BimDrainPart.DOWNPIPE
     }
     val existing = elementAt(point, toleranceMm, false) as? BimDrainage
@@ -150,6 +151,21 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
                 BimDrainage.GUTTER_SLOPE_PERCENT
             )
         }
+        BimDrainPart.CHANNEL -> {
+            fun floor(at: BimPoint2) = BimDrainageGeometry.floorTop(state.document, state.activeLevelId, at)
+            val start = state.beamStart
+            if (start == null) {
+                if (floor(point) == null) return showMessage("Aquí no hay forjado ni solera dibujada.")
+                state = state.copy(beamStart = point, message = "Toca el final de la canaleta, donde desagua.")
+                return
+            }
+            state = state.copy(beamStart = null)
+            if (start.distanceTo(point) < 100.0) return showMessage("Canaleta cancelada.")
+            BimDrainage(
+                BimBuildingId.generate(), name(), state.activeLevelId, start, part, BimDrainage.CHANNEL_OUTLET_MM,
+                BimDrainage.CHANNEL_WIDTH_MM, BimDrainage.CHANNEL_DEPTH_MM, point
+            )
+        }
         BimDrainPart.OVERFLOW -> {
             val surface = roofAt(point) ?: return showMessage("Aquí no hay cubierta.")
             if (surface.roof.parapetMm <= 0.0) return showMessage("Esa cubierta no tiene peto.")
@@ -165,7 +181,7 @@ internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Dou
                 .filter { it.location.distanceTo(point) <= maxOf(toleranceMm, 400.0) }
                 .minByOrNull { it.location.distanceTo(point) }
             val at = drain?.location ?: point
-            val top = roofAt(at)?.let { BimDrainageGeometry.seatAt(it, pieces, at) }
+            val top = roofAt(at)?.let { BimDrainageGeometry.outletAt(it, pieces, at) }
                 ?: (level.elevationMm + (level.heightMm ?: 2600.0))
             // Baja hasta la planta más baja que tenga muros.
             val ground = state.document.levels().filter { floor -> state.document.walls().any { it.levelId == floor.id } }

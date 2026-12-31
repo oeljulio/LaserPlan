@@ -71,7 +71,7 @@ object BimObjectAnchors {
                     is BimRoof -> if (element.levelId == levelId) {
                         vertices(BimAnchorKind.OBJECT, element.id.value, element.outline)
                     }
-                    is BimColumn, is BimBeam, is BimDrainage, is BimRailing, is BimGate -> Unit
+                    is BimColumn, is BimBeam, is BimDrainage, is BimRailing, is BimGate, is BimCeiling, is BimTiling -> Unit
                 }
             }
             document.slabs().filter { it.levelId == levelId }.forEach {
@@ -138,7 +138,8 @@ object BimObjectAnchors {
     fun outline(element: BimBuildingElement): List<BimPoint2> = when (element) {
         is BimSlabHole -> if (element.outline.isEmpty()) emptyList() else BimBuildingGeometry.footprint(element)
         is BimRoof -> element.outline
-        is BimColumn, is BimStair, is BimBeam, is BimDrainage, is BimRailing, is BimGate -> emptyList()
+        is BimColumn, is BimStair, is BimBeam, is BimDrainage, is BimRailing, is BimGate,
+        is BimCeiling, is BimTiling -> emptyList()
     }
 
     private fun vertex(ring: List<BimPoint2>, index: Int): BimPoint2? =

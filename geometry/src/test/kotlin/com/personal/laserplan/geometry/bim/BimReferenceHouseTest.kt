@@ -193,7 +193,7 @@ class BimReferenceHouseTest {
             val elevation = document.level(level)!!.elevationMm
             val gutters = document.elements().filterIsInstance<BimDrainage>()
             val surface = BimDrainageGeometry.surface(document, level, at)!!
-            val start = BimDrainageGeometry.seatAt(surface, gutters, at) - 150.0 - elevation
+            val start = BimDrainageGeometry.outletAt(surface, gutters, at) - 150.0 - elevation
             put(BimDrainage(
                 BimBuildingId("bajante$n"), "Bajante $n", level, at, BimDrainPart.DOWNPIPE, 63.0,
                 route = listOf(BimPoint3(at.xMm, at.yMm, start), BimPoint3(at.xMm, at.yMm, -elevation))
@@ -466,7 +466,7 @@ class BimReferenceHouseTest {
         )))
         run(BimCommand.PutElement(BimDrainage(
             BimBuildingId("sumidero-patio"), "Sumidero del patio", pb, p(4000, 11400), BimDrainPart.DRAIN,
-            80.0, 200.0
+            75.0, 200.0
         )))
         run(BimCommand.PutSlab(BimSlab(
             BimSlabId("f1"), "Forjado 1 (25+5)", pa, p(5000, 5000), 380.0, 0.0, paved,
@@ -593,6 +593,47 @@ class BimReferenceHouseTest {
         }
         rainwater(pa, top)
         metalwork(pb)
+        finishes(pb, pa)
+    }
+
+    /** Falsos techos (memoria 3.5.3), alicatados (3.6.2) e imbornal del patio lateral (PIS-01). */
+    private fun finishes(pb: BimLevelId, pa: BimLevelId) {
+        fun put(element: BimBuildingElement) = run(BimCommand.PutElement(element))
+        fun ceiling(
+            id: String, level: BimLevelId, at: BimPoint2, height: Double?, wet: Boolean = false,
+            trapdoors: List<BimPoint2> = emptyList()
+        ) = put(BimCeiling(
+            BimBuildingId("ft-$id"), "Falso techo $id", level, at, height,
+            if (wet) BimCeilingFinish.MOISTURE else BimCeilingFinish.PLASTERBOARD, trapdoors = trapdoors
+        ))
+        ceiling("estar", pb, p(4000, 8000), 2500.0)
+        ceiling("pasillo-pb", pb, p(6300, 4000), 2500.0)
+        ceiling("aseo", pb, p(5100, 5500), 2500.0, wet = true)
+        ceiling("cocina", pb, p(4200, 3000), 2400.0, wet = true)
+        ceiling("lavadero", pb, p(3600, 5400), 2400.0, wet = true)
+        ceiling("principal", pa, p(5200, 2500), null)
+        ceiling("pasillo-pa", pa, p(6000, 5400), null)
+        ceiling("bano1", pa, p(2900, 1500), 2300.0, wet = true, trapdoors = listOf(p(2900, 2300)))
+        ceiling("bano2", pa, p(2900, 4000), 2300.0, wet = true, trapdoors = listOf(p(2900, 3600)))
+        ceiling("dormitorio2", pa, p(3200, 8000), 2500.0)
+        ceiling("dormitorio3", pa, p(6400, 8000), 2500.0)
+        // Bajo el forjado 1: friso a 50 cm del forjado, cerrado con bloque en sus lados libres.
+        put(BimCeiling(
+            BimBuildingId("ft-exterior"), "Techo exterior", pb, p(2250, 3000), 2100.0, BimCeilingFinish.WOOD,
+            outline = listOf(p(2000, 0), p(5550, 0), p(5550, 1250), p(2500, 1250), p(2500, 10000), p(2000, 10000)),
+            fascia = true
+        ))
+        listOf(
+            Triple("cocina", pb, p(4200, 3000)), Triple("lavadero", pb, p(3600, 5400)),
+            Triple("aseo", pb, p(5100, 5500)), Triple("bano1", pa, p(2900, 1500)),
+            Triple("bano2", pa, p(2900, 4000))
+        ).forEach { (name, level, at) ->
+            put(BimTiling(BimBuildingId("al-$name"), "Alicatado $name", level, at))
+        }
+        put(BimDrainage(
+            BimBuildingId("imbornal"), "Imbornal del patio lateral", pb, p(200, 5000), BimDrainPart.CHANNEL,
+            BimDrainage.CHANNEL_OUTLET_MM, BimDrainage.CHANNEL_WIDTH_MM, BimDrainage.CHANNEL_DEPTH_MM, p(2500, 5000)
+        ))
     }
 
     private fun line(name: String, value: Double) = "CIFRA " + name + ": " + String.format(Locale.ROOT, "%.3f", value)
@@ -602,6 +643,78 @@ class BimReferenceHouseTest {
     private fun volumeM3(solid: BimFoundationSolid) = solid.rings.mapIndexed { index, ring ->
         if (index == 0) area(ring) else -area(ring)
     }.sum() * (solid.topMm - solid.bottomMm) / 1e9
+
+    @Test
+    fun finishesFollowTheRoomsAndTheDrainsSitInTheirLayers() {
+        build()
+        fun element(id: String) = document.element(BimBuildingId(id))!!
+        val scene = BimSceneBuilder.build(document)
+        fun points(id: String, kind: BimMeshKind) =
+            scene.meshes.filter { it.elementId == id && it.kind == kind }.flatMap { it.triangles }
+
+        // Cada techo queda a su altura sobre su planta.
+        for ((id, height) in listOf("ft-estar" to 2500.0, "ft-cocina" to 2400.0, "ft-bano1" to 2980.0 + 2300.0,
+            "ft-exterior" to 2100.0)) {
+            assertEquals(id, height, points(id, BimMeshKind.CEILING).minOf { it.zMm }, 0.01)
+        }
+        // El inclinado sube con la cubierta, 7 cm bajo ella.
+        val sloped = points("ft-principal", BimMeshKind.CEILING)
+        assertTrue(sloped.maxOf { it.zMm } - sloped.minOf { it.zMm } > 300.0)
+        val roof = element("cubierta-inclinada") as BimRoof
+        val face = BimBuildingGeometry.faces(roof, roof.outline).single()
+        val eave = 2980.0 + roof.baseOffsetMm
+        val board = BimCeiling.BOARD_MM
+        sloped.forEach {
+            val under = eave + face.heightAt(BimPoint2(it.xMm, it.yMm)) - BimCeiling.DROP_MM
+            assertTrue(abs(it.zMm - under) < 0.01 || abs(it.zMm - under - board) < 0.01)
+        }
+        // La trampilla resta su hueco y vuelve a taparlo con su tapa.
+        val bath = element("ft-bano1") as BimCeiling
+        val closed = BimFinishGeometry.ceilingAreaMm2(document, bath.copy(trapdoors = emptyList()))
+        assertEquals(closed - 300.0 * 300.0, BimFinishGeometry.ceilingAreaMm2(document, bath), 1.0)
+        assertTrue(points("ft-exterior", BimMeshKind.PARAPET).isNotEmpty())
+        assertEquals(2600.0, points("ft-exterior", BimMeshKind.PARAPET).maxOf { it.zMm }, 0.01)
+
+        // Alicatado: los paños siguen las paredes y descuentan puertas y ventanas.
+        var total = 0.0
+        for (name in listOf("cocina", "lavadero", "aseo", "bano1", "bano2")) {
+            val tiling = element("al-$name") as BimTiling
+            val area = BimFinishGeometry.tilingAreaMm2(document, tiling) / 1e6
+            total += area
+            println(line("alicatado $name m2", area))
+            val panels = BimFinishGeometry.tilePanels(document, tiling)
+            assertTrue(name, panels.isNotEmpty() && panels.all { it.topMm <= 2300.0 + 0.01 && it.bottomMm >= 0.0 })
+            assertTrue(name, points("al-$name", BimMeshKind.TILING).isNotEmpty())
+        }
+        println(line("alicatado total m2 a 2,30 (proyecto 61,45 a 2,20)", total))
+        val aseo = element("al-aseo") as BimTiling
+        val room = BimFinishGeometry.room(document, aseo.levelId, aseo.location)!!
+        val around = room.first.indices.sumOf { room.first[it].distanceTo(room.first[(it + 1) % room.first.size]) }
+        // El aseo solo tiene su puerta de 0,75 × 2,10.
+        assertEquals((around * 2300.0 - 750.0 * 2100.0) / 1e6, BimFinishGeometry.tilingAreaMm2(document, aseo) / 1e6, 0.05)
+
+        // La cazoleta apoya en la lámina, 140 mm bajo la grava, y su paragravillas asoma sobre ella.
+        val drain = document.elements().filterIsInstance<BimDrainage>().first {
+            it.part == BimDrainPart.DRAIN && it.levelId != BimLevelId("planta-alta") && it.id.value != "sumidero-patio"
+        }
+        val surface = BimDrainageGeometry.surface(document, drain.levelId, drain.location)!!
+        val top = surface.topAt(drain.location)
+        val seat = BimDrainageGeometry.recess(surface, emptyList(), drain.location)!!
+        assertEquals(top - 140.0, seat, 0.01)
+        val bowl = points(drain.id.value, BimMeshKind.DRAINAGE)
+        assertEquals(top + 70.0, bowl.maxOf { it.zMm }, 0.01)
+        assertEquals(seat - 210.0, bowl.minOf { it.zMm }, 0.01)
+
+        // El imbornal queda enrasado con la solera y la corta para alojarse.
+        val channel = points("imbornal", BimMeshKind.DRAINAGE)
+        assertEquals(-200.0, channel.maxOf { it.zMm }, 0.01)
+        assertTrue(points("patio", BimMeshKind.SLAB).any { abs(it.zMm + 300.0) < 0.01 })
+
+        // Todo se guarda y se vuelve a leer igual.
+        val text = BimNativeCodec.encode(document)
+        assertEquals(36, BimNativeCodec.schemaVersionOf(text))
+        assertEquals(document.elements().toSet(), BimNativeCodec.decode(text).elements().toSet())
+    }
 
     @Test
     fun theReferenceHouseIsBuiltAndItsFiguresCompared() {

@@ -1179,6 +1179,8 @@ object BimDocumentValidator {
                         BimDrainPart.DRAIN -> element.widthMm >= element.diameterMm
                         BimDrainPart.GUTTER -> element.location.distanceTo(element.end) >= 100.0 &&
                             element.widthMm >= 50.0 && element.depthMm >= 20.0
+                        BimDrainPart.CHANNEL -> element.location.distanceTo(element.end) >= 100.0 &&
+                            element.widthMm >= 50.0 && element.depthMm >= 40.0
                         BimDrainPart.OVERFLOW -> element.location.distanceTo(element.end) >= 100.0
                         BimDrainPart.DOWNPIPE -> element.route.size in 2..20 &&
                             element.route.all { it.xMm.isFinite() && it.yMm.isFinite() && it.zMm.isFinite() }
@@ -1189,6 +1191,11 @@ object BimDocumentValidator {
                     element.wallGapMm in 0.0..200.0 && element.heightMm > element.bottomGapMm + 2 * element.railMm &&
                     if (element.stairId == null) element.location.distanceTo(element.end) >= 100.0
                     else (document.elementStore[element.stairId] as? BimStair)?.levelId == element.levelId
+                is BimCeiling -> (element.heightMm == null || element.heightMm in 1500.0..6000.0) &&
+                    element.boardMm in 6.0..40.0 && element.trapdoors.size <= 10 &&
+                    (element.outline.isEmpty() || element.outline.size >= 3) &&
+                    (element.outline + element.trapdoors).all { it.xMm.isFinite() && it.yMm.isFinite() }
+                is BimTiling -> element.heightMm in 300.0..4000.0 && element.thicknessMm in 3.0..40.0
                 is BimGate -> element.heightMm in 500.0..4000.0 && element.baseOffsetMm.isFinite() &&
                     element.bottomGapMm in 0.0..500.0 && element.leaves in 1..2 &&
                     element.widthMm <= 8000.0 &&

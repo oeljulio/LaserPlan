@@ -11,7 +11,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE, SHUTTER }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE, SHUTTER, CEILING, TILING }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -515,7 +515,8 @@ object BimSceneBuilder {
                 val from = edges.size
                 layered(
                     ring, BimBuildingGeometry.slabCuts(document, level), bottom, top,
-                    bottom + range.first, bottom + range.second, allColumns, beams + seats, resistant, triangles, edges
+                    bottom + range.first, bottom + range.second, allColumns,
+                    beams + seats + channelRecesses(document, slab, ring), resistant, triangles, edges
                 )
                 owners.take(slab.id.value, edges, from)
                 meshes += BimMesh(slab.id.value, BimMeshKind.SLAB, triangles)
@@ -578,7 +579,8 @@ object BimSceneBuilder {
                                 val range = BimStoreys.resistantRange(document, element.typeId, vertical)
                                 layered(
                                     face.ring, cuts, base, base + vertical, base + range.first,
-                                    base + range.second, allColumns, beams, resistant, triangles, edges
+                                    base + range.second, allColumns, beams + drainRecesses(document, level.id, element),
+                                    resistant, triangles, edges
                                 )
                             } else {
                                 // Como en obra: un pilar que acaba bajo la teja muere dentro del
@@ -692,6 +694,16 @@ object BimSceneBuilder {
                             }
                         }
                         BimMeshKind.ROOF
+                    }
+                    is BimCeiling -> {
+                        val fascia = ArrayList<BimPoint3>()
+                        BimFinishGeometry.ceiling(document, element, triangles, fascia, edges)
+                        if (fascia.isNotEmpty()) meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, fascia)
+                        BimMeshKind.CEILING
+                    }
+                    is BimTiling -> {
+                        BimFinishGeometry.tiling(document, element, triangles, edges)
+                        BimMeshKind.TILING
                     }
                     // Las vigas ya están dibujadas.
                     is BimSlabHole, is BimBeam -> continue
@@ -1146,6 +1158,38 @@ object BimSceneBuilder {
      * Forjado o cubierta plana por franjas: la resistente solo pierde sus huecos;
      * las demás rodean además a los pilares que las ocupan.
      */
+    /** Sitio que las canaletas quitan al forjado que las aloja. */
+    private fun channelRecesses(document: BimDocument, slab: BimSlab, ring: List<BimPoint2>): List<Band> =
+        document.elements().filterIsInstance<BimDrainage>().filter {
+            it.part == BimDrainPart.CHANNEL && it.levelId == slab.levelId &&
+                BimRoomGeometry.shellAt(listOf(ring), it.location) != null
+        }.mapNotNull { channel ->
+            val top = BimDrainageGeometry.floorTop(document, slab.levelId, channel.location) ?: return@mapNotNull null
+            Band(BimDrainageGeometry.gutterRing(channel), top - channel.depthMm, top + 1.0)
+        }
+
+    /** Sitio que las cazoletas empotradas quitan a las capas de su cubierta plana. */
+    private fun drainRecesses(document: BimDocument, levelId: BimLevelId, roof: BimRoof): List<Band> {
+        val gutters = document.elements().filterIsInstance<BimDrainage>().filter { it.part == BimDrainPart.GUTTER }
+        return document.elements().filterIsInstance<BimDrainage>().filter { it.part == BimDrainPart.DRAIN }
+            .flatMap { drain ->
+                val surface = BimDrainageGeometry.surface(document, drain.levelId, drain.location)
+                val seat = surface?.takeIf { it.roof.id == roof.id }
+                    ?.let { BimDrainageGeometry.recess(it, gutters, drain.location) } ?: return@flatMap emptyList()
+                val top = surface.topAt(drain.location)
+                listOf(
+                    Band(
+                        BimDrainageGeometry.circle(drain.location, drain.widthMm / 2.0),
+                        seat - BimDrainageGeometry.BOWL_MM, seat
+                    ),
+                    Band(
+                        BimDrainageGeometry.circle(drain.location, drain.diameterMm + BimDrainageGeometry.CAGE_GAP_MM),
+                        seat, top + 1.0
+                    )
+                )
+            }
+    }
+
     private fun layered(
         ring: List<BimPoint2>, cuts: List<List<BimPoint2>>, bottom: Double, top: Double,
         low: Double, high: Double, columns: List<BimStoreys.ColumnSpan>, beams: List<Band>, resistant: MutableList<Band>,

@@ -142,6 +142,7 @@ object BimRoofPlan {
                 val at = BimPoint2(piece.location.xMm + ux * length * 0.75, piece.location.yMm + uy * length * 0.75)
                 arrow(lines, at, ux, uy, 8.0 * unit, unit)
             }
+            BimDrainPart.CHANNEL -> lines += Line(BimDrainageGeometry.gutterRing(piece), true)
             BimDrainPart.OVERFLOW -> lines += Line(
                 BimDrainageGeometry.gutterRing(piece.copy(widthMm = piece.diameterMm)), true, filled = true
             )

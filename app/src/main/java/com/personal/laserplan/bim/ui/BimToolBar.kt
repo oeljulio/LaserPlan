@@ -148,13 +148,15 @@ internal fun BimToolBar(
         BimToolCategory.ARCHITECTURE -> listOf(
             tool("Muro", BimEditorTool.WALL), opening("Puerta", BimOpeningType.DOOR),
             opening("Ventana", BimOpeningType.WINDOW), opening("Paso", BimOpeningType.PASSAGE),
-            tool("Recinto", BimEditorTool.ROOM)
+            tool("Recinto", BimEditorTool.ROOM),
+            tool("Falso techo", BimEditorTool.CEILING), tool("Alicatado", BimEditorTool.TILING)
         )
         BimToolCategory.SLABS -> listOf(
             tool("Forjado", BimEditorTool.SLAB), tool("Cubierta", BimEditorTool.ROOF),
             tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
             tool("Sumidero", BimEditorTool.DRAIN), tool("Canalón", BimEditorTool.GUTTER),
             tool("Bajante", BimEditorTool.DOWNPIPE), tool("Rebosadero", BimEditorTool.OVERFLOW),
+            tool("Canaleta", BimEditorTool.CHANNEL),
             tool("Barandilla", BimEditorTool.RAILING), tool("Verja", BimEditorTool.GATE)
         )
         BimToolCategory.PLANS -> listOf(
@@ -247,6 +249,9 @@ private fun toolName(state: BimEditorUiState): String = when (state.activeTool) 
     BimEditorTool.GUTTER -> "Canalón"
     BimEditorTool.DOWNPIPE -> "Bajante"
     BimEditorTool.OVERFLOW -> "Rebosadero"
+    BimEditorTool.CEILING -> "Falso techo"
+    BimEditorTool.TILING -> "Alicatado"
+    BimEditorTool.CHANNEL -> "Canaleta"
     BimEditorTool.SLAB -> "Forjado"
     BimEditorTool.RAILING -> "Barandilla"
     BimEditorTool.GATE -> "Verja"
