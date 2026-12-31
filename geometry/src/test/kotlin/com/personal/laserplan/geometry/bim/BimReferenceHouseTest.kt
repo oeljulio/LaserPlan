@@ -73,7 +73,8 @@ class BimReferenceHouseTest {
 
     private fun style(
         id: String, name: String, type: BimOpeningType, operation: BimOpeningOperation,
-        holeWidth: Double, holeHeight: Double, sill: Double, leaves: Int = 1, frame: Double = 30.0
+        holeWidth: Double, holeHeight: Double, sill: Double, leaves: Int = 1, frame: Double = 30.0,
+        shutter: BimShutter? = null, louvred: Boolean = false
     ): BimOpeningStyleId {
         val door = type == BimOpeningType.DOOR
         val style = if (door) {
@@ -87,7 +88,7 @@ class BimReferenceHouseTest {
                 60.0, 70.0, 50.0, 60.0, 60.0, 24.0
             )
         }
-        run(BimCommand.PutOpeningStyle(style))
+        run(BimCommand.PutOpeningStyle(style.copy(shutter = shutter, louvred = louvred)))
         return style.id
     }
 
@@ -316,22 +317,28 @@ class BimReferenceHouseTest {
         val entry = style("p1", "P-1 entrada 1,00×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING,
             1000.0, 2100.0, 0.0, frame = 50.0)
         val laundry = style("ps3", "PS-3 lamas 1,00×2,10", BimOpeningType.DOOR, BimOpeningOperation.SWING,
-            1000.0, 2100.0, 0.0)
+            1000.0, 2100.0, 0.0, louvred = true)
+        // Memoria 3.8 y PC-15: contraventanas abatibles de lamas fijas, dibujadas abiertas.
         fun window(id: String, name: String, operation: BimOpeningOperation, w: Double, h: Double, sill: Double,
-                   leaves: Int = 1) =
-            style(id, name, BimOpeningType.WINDOW, operation, w, h, sill, leaves)
-        val v1 = window("v1", "V-1 1,20×1,15", BimOpeningOperation.SLIDING, 1200.0, 1150.0, 1000.0, 2)
-        val v2 = window("v2", "V-2 1,20×2,05", BimOpeningOperation.SWING, 1200.0, 2050.0, 50.0, 2)
-        val v3 = window("v3", "V-3 1,00×2,05", BimOpeningOperation.SWING, 1000.0, 2050.0, 50.0)
+                   leaves: Int = 1, shutter: BimShutter? = null, louvred: Boolean = false) =
+            style(id, name, BimOpeningType.WINDOW, operation, w, h, sill, leaves,
+                shutter = shutter, louvred = louvred)
+        val v1 = window("v1", "V-1 1,20×1,15", BimOpeningOperation.SLIDING, 1200.0, 1150.0, 1000.0, 2,
+            BimShutter(1))
+        val v2 = window("v2", "V-2 1,20×2,05", BimOpeningOperation.SWING, 1200.0, 2050.0, 50.0, 2,
+            BimShutter(1))
+        val v3 = window("v3", "V-3 1,00×2,05", BimOpeningOperation.SWING, 1000.0, 2050.0, 50.0,
+            shutter = BimShutter(1, leafWidthMm = 1050.0))
         // V-4 (PA-03 y PC-05): tres huecos bajo la viga alta; el pilar P5 queda entre fijo y abatible.
-        // La app no tiene ventana de lamas: ese paño va como fijo.
-        val v4Lamas = window("v4-lamas", "V-4 lamas 1,10×0,60", BimOpeningOperation.FIXED, 1100.0, 600.0, 208.0)
+        val v4Lamas = window("v4-lamas", "V-4 lamas 1,10×0,60", BimOpeningOperation.FIXED, 1100.0, 600.0, 208.0,
+            louvred = true)
         val v4Fijo = window("v4-fijo", "V-4 fijo 2,50×0,60", BimOpeningOperation.FIXED, 2500.0, 600.0, 208.0)
         val v4Abatible =
             window("v4-abatible", "V-4 abatible 0,70×0,60", BimOpeningOperation.SWING, 700.0, 600.0, 208.0)
         val v5 = window("v5", "V-5 1,00×0,60", BimOpeningOperation.TILT_TURN, 1000.0, 600.0, 1500.0)
         val v6 = window("v6", "V-6 0,50×0,60", BimOpeningOperation.TILT_TURN, 500.0, 600.0, 1500.0)
-        val pv1 = window("pv1", "PV-1 corredera 2,10×2,10", BimOpeningOperation.SLIDING, 2100.0, 2100.0, 0.0, 2)
+        val pv1 = window("pv1", "PV-1 corredera 2,10×2,10", BimOpeningOperation.SLIDING, 2100.0, 2100.0, 0.0, 2,
+            BimShutter(2))
 
         opening("o-entrada", "pb-acceso", entry, 125.0)
         opening("o-cocina", "pb-cocina", v1, 3800.0 - xa, 1000.0)
@@ -350,6 +357,8 @@ class BimReferenceHouseTest {
         opening("o-v5b", "pa-oeste2", v5, 3800.0 - y1, 1500.0)
         opening("o-v3a", "pa-fondo1", v3, 3930.0 - xw, 50.0)
         opening("o-v3b", "pa-fondo2", v3, 5030.0 - xm, 50.0)
+        // Cada hoja del par de V-3 abate hacia fuera: la segunda lleva la bisagra al otro lado.
+        run(BimCommand.PutOpening(document.opening(BimOpeningId("o-v3b"))!!.copy(hingeAtEnd = true)))
         opening("o-d2", "pa-pasillo2", d85, 4080.0 - xq)
         opening("o-d3", "pa-pasillo3", d85, 5030.0 - xm)
         opening("o-dp", "pa-principal3", d85, 5940.0 - xa1)
@@ -687,6 +696,19 @@ class BimReferenceHouseTest {
         assertEquals(7690.0, handrail.filter { it.xMm < 7700.0 }.maxOf { it.xMm }, 0.5)
         assertEquals(7730.0, handrail.maxOf { it.xMm }, 1e-6)
         assertEquals(3980.0, handrail.maxOf { it.zMm }, 25.0)
+        // Las contraventanas quedan por fuera: delante de la fachada de calle y detrás de la del patio.
+        fun shutter(id: String) = scene.meshes.single { it.elementId == id && it.kind == BimMeshKind.SHUTTER }.triangles
+        fun axis(id: String) = document.node(
+            document.wall(document.opening(BimOpeningId(id))!!.hostWallId)!!.startNodeId
+        )!!.position.yMm
+        listOf("o-v2", "o-cocina").forEach { id ->
+            val y = shutter(id).maxOf { it.yMm }
+            assertTrue("contraventana $id hacia dentro: $y", y < axis(id))
+        }
+        listOf("o-v3a", "o-v3b", "o-salon").forEach { id ->
+            val y = shutter(id).minOf { it.yMm }
+            assertTrue("contraventana $id hacia dentro: $y", y > axis(id))
+        }
         overlaps(scene)
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray(Charsets.UTF_8)) }

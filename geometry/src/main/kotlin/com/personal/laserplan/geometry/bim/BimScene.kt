@@ -11,7 +11,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE, SHUTTER }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -869,7 +869,23 @@ object BimSceneBuilder {
                 )
             )
 
-            if (opening.type != BimOpeningType.PASSAGE) {
+            val style = opening.styleId?.let(document::openingStyle)
+            if (style != null) {
+                val height = hole.top - panelBottom
+                val boxes = BimShutterGeometry.infill(opening, style, wall, height) +
+                    BimShutterGeometry.shutter(opening, style, wall, height)
+                if (boxes.isNotEmpty()) {
+                    meshes += BimMesh(opening.id.value, BimMeshKind.SHUTTER, boxes.flatMap { box ->
+                        val from = hole.from + box.fromMm
+                        val to = hole.from + box.toMm
+                        prism(
+                            listOf(at(from, box.nearMm), at(to, box.nearMm), at(to, box.farMm), at(from, box.farMm)),
+                            panelBottom + box.bottomMm, panelBottom + box.topMm
+                        )
+                    })
+                }
+            }
+            if (opening.type != BimOpeningType.PASSAGE && style?.louvred != true) {
                 val door = opening.type == BimOpeningType.DOOR
                 val half = (if (door) DOOR_PANEL_MM else GLASS_MM) / 2.0
                 val panel = listOf(

@@ -1,7 +1,7 @@
 package com.personal.laserplan.geometry.bim
 
 /** Parte de una carpintería cortada por el plano de planta. */
-enum class BimCarpentryPart { FRAME, SASH, LEAF, GLASS }
+enum class BimCarpentryPart { FRAME, SASH, LEAF, GLASS, SHUTTER }
 
 /**
  * Rectángulo cortado: de [fromMm] a [toMm] a lo largo del muro, desde el inicio
@@ -29,7 +29,16 @@ object BimOpeningCarpentry {
         return exterior * outer to exterior * (outer - depth)
     }
 
+    /** Corte en planta: cerco, hojas y, por fuera, la contraventana. */
     fun pieces(opening: BimOpening, style: BimOpeningStyle, wall: BimWall): List<BimCarpentryPiece> {
+        val shutter = style.shutter ?: return joinery(opening, style, wall)
+        val (near, far) = BimShutterGeometry.across(wall)
+        return joinery(opening, style, wall) + BimShutterGeometry.leafSpans(opening, shutter).map { (from, to) ->
+            BimCarpentryPiece(BimCarpentryPart.SHUTTER, from, to, near, far)
+        }
+    }
+
+    private fun joinery(opening: BimOpening, style: BimOpeningStyle, wall: BimWall): List<BimCarpentryPiece> {
         val (outer, inner) = frameSides(style, wall)
         val width = opening.widthMm
         val frame = style.frameWidthMm
@@ -70,6 +79,12 @@ object BimOpeningCarpentry {
                     else -> piece(BimCarpentryPart.LEAF, from, from + leaf, openSide, openSide + inward * thickness)
                 }
             }
+            return result
+        }
+
+        if (style.louvred) {
+            val half = BimShutterGeometry.THICKNESS_MM / 2.0
+            piece(BimCarpentryPart.SHUTTER, frame, width - frame, middle - half, middle + half)
             return result
         }
 

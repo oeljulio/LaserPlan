@@ -40,6 +40,7 @@ import com.personal.laserplan.geometry.bim.BimOpeningOperation
 import com.personal.laserplan.geometry.bim.BimOpeningStyle
 import com.personal.laserplan.geometry.bim.BimOpeningStyleId
 import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimShutter
 import java.util.Locale
 
 /** Lista de tipos del plano, plantillas y «Sin carpintería». */
@@ -103,6 +104,10 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
     var declared by remember(style) { mutableStateOf(text(style.declaredUValue)) }
     var acoustic by remember(style) { mutableStateOf(text(style.acousticRaDba)) }
     var fire by remember(style) { mutableStateOf(style.fireResistance ?: "") }
+    var louvred by remember(style) { mutableStateOf(style.louvred) }
+    var shutterLeaves by remember(style) { mutableStateOf(style.shutter?.leaves ?: 0) }
+    var shutterOpen by remember(style) { mutableStateOf(style.shutter?.open ?: true) }
+    var shutterWidth by remember(style) { mutableStateOf(text(style.shutter?.leafWidthMm)) }
 
     @Composable
     fun field(index: Int, label: String, modifier: Modifier) = OutlinedTextField(
@@ -177,6 +182,35 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
                 glazing = it?.let { index -> BimGlazing.values()[index] }
             }
         }
+        FilterChip(
+            selected = louvred, onClick = { louvred = !louvred },
+            label = { Text(if (door) "Hoja de lamas" else "Paño de lamas") },
+            modifier = Modifier.testTag("style-louvred")
+        )
+        Text("Contraventana", style = MaterialTheme.typography.titleSmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0 to "Sin", 1 to "1 hoja", 2 to "2 hojas").forEach { (count, label) ->
+                FilterChip(
+                    selected = shutterLeaves == count, onClick = { shutterLeaves = count },
+                    label = { Text(label) }, modifier = Modifier.testTag("style-shutter-$count")
+                )
+            }
+        }
+        if (shutterLeaves > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(selected = shutterOpen, onClick = { shutterOpen = true }, label = { Text("Abierta") })
+                FilterChip(selected = !shutterOpen, onClick = { shutterOpen = false }, label = { Text("Cerrada") })
+            }
+            OutlinedTextField(
+                value = shutterWidth, onValueChange = { shutterWidth = it },
+                label = { Text("Ancho de cada hoja (vacío: el del hueco)") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (shutterLeaves == 1) {
+                Text("El lado lo cambia la bisagra de cada hueco.", style = MaterialTheme.typography.labelSmall)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(
                 value = declared, onValueChange = { declared = it }, label = { Text("U fabricante") },
@@ -219,7 +253,10 @@ internal fun BimOpeningStyleEditor(style: BimOpeningStyle, viewModel: BimEditorV
                             glassThicknessMm = numbers[8]!!,
                             frameMaterial = frame, glazing = glazing,
                             declaredUValue = optional(declared), acousticRaDba = optional(acoustic),
-                            fireResistance = fire.trim().ifEmpty { null }
+                            fireResistance = fire.trim().ifEmpty { null },
+                            louvred = louvred,
+                            shutter = if (shutterLeaves == 0) null
+                                else BimShutter(shutterLeaves, shutterOpen, optional(shutterWidth))
                         )
                     )
                 }

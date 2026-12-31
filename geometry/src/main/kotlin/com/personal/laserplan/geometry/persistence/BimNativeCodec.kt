@@ -30,6 +30,7 @@ import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningId
 import com.personal.laserplan.geometry.bim.BimOpeningOperation
 import com.personal.laserplan.geometry.bim.BimOpeningStyle
+import com.personal.laserplan.geometry.bim.BimShutter
 import com.personal.laserplan.geometry.bim.BimFrameMaterial
 import com.personal.laserplan.geometry.bim.BimGlazing
 import com.personal.laserplan.geometry.bim.BimOpeningStyleId
@@ -180,6 +181,9 @@ object BimNativeCodec {
     /** Forjado sanitario de la cimentación. */
     const val SANITARY_SCHEMA_VERSION = 34
 
+    /** Contraventanas y hojas de lamas en los tipos de hueco. */
+    const val LOUVRE_SCHEMA_VERSION = 35
+
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
         val fixed = document.walls().filter { it.fixedHeight }.map { it.id.value } +
@@ -204,7 +208,8 @@ object BimNativeCodec {
         }
         val metal = document.elements().any { it is BimRailing || it is BimGate }
         val suspended = document.levels().any { it.foundation?.sanitary != null }
-        val detailed = suspended || metal || stripped || drained || shifted || landed || document.levels().any { level ->
+        val louvred = document.openingStyles().any { it.louvred || it.shutter != null }
+        val detailed = louvred || suspended || metal || stripped || drained || shifted || landed || document.levels().any { level ->
             level.foundation?.let {
                 it.footingTopMm != null || !it.automaticBeams || it.pads.isNotEmpty() || it.ties.isNotEmpty()
             } == true
@@ -501,6 +506,12 @@ object BimNativeCodec {
                     put("acousticRaDba", it.acousticRaDba)
                     put("fireResistance", it.fireResistance)
                 }
+                if (louvred) {
+                    put("louvred", it.louvred)
+                    put("shutterLeaves", it.shutter?.leaves)
+                    put("shutterOpen", it.shutter?.open)
+                    put("shutterLeafWidthMm", it.shutter?.leafWidthMm)
+                }
             }
         }
         if (typed) payload["wallTypes"] = document.wallTypes().map {
@@ -536,7 +547,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (suspended) SANITARY_SCHEMA_VERSION else if (metal) METALWORK_SCHEMA_VERSION else if (stripped) STRIP_FOOTING_SCHEMA_VERSION else if (drained) DRAINAGE_SCHEMA_VERSION else if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (louvred) LOUVRE_SCHEMA_VERSION else if (suspended) SANITARY_SCHEMA_VERSION else if (metal) METALWORK_SCHEMA_VERSION else if (stripped) STRIP_FOOTING_SCHEMA_VERSION else if (drained) DRAINAGE_SCHEMA_VERSION else if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -582,7 +593,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..SANITARY_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..LOUVRE_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -857,8 +868,11 @@ object BimNativeCodec {
                     exactKeys(item, setOf("id", "name", "category", "operation", "leaves", "widthMm",
                         "heightMm", "sillMm", "frameWidthMm", "frameDepthMm", "setbackMm",
                         "leafThicknessMm", "sashWidthMm", "glassThicknessMm") +
-                        if (performance) setOf("frameMaterial", "glazing", "declaredUValue", "acousticRaDba",
-                            "fireResistance") else emptySet(), path)
+                        (if (performance) setOf("frameMaterial", "glazing", "declaredUValue", "acousticRaDba",
+                            "fireResistance") else emptySet<String>()) +
+                        (if (version >= LOUVRE_SCHEMA_VERSION) setOf("louvred", "shutterLeaves", "shutterOpen",
+                            "shutterLeafWidthMm") else emptySet<String>()), path)
+                    val louvres = version >= LOUVRE_SCHEMA_VERSION
                     BimOpeningStyle(
                         BimOpeningStyleId(string(item, "id", path)), string(item, "name", path),
                         enumValue(string(item, "category", path), BimOpeningType.values(), path + ".category"),
@@ -875,7 +889,15 @@ object BimNativeCodec {
                             ?.let { enumValue(it, BimGlazing.values(), path + ".glazing") },
                         nullableNumber(item["declaredUValue"], path + ".declaredUValue"),
                         nullableNumber(item["acousticRaDba"], path + ".acousticRaDba"),
-                        nullableString(item["fireResistance"], path + ".fireResistance")
+                        nullableString(item["fireResistance"], path + ".fireResistance"),
+                        louvres && (item["louvred"] as? Boolean
+                            ?: throw BimNativeFormatException("Se esperaba verdadero o falso en " + path + ".louvred")),
+                        if (!louvres || item["shutterLeaves"] == null) null else BimShutter(
+                            integer(item, "shutterLeaves", path).toInt(),
+                            item["shutterOpen"] as? Boolean
+                                ?: throw BimNativeFormatException("Se esperaba verdadero o falso en " + path + ".shutterOpen"),
+                            nullableNumber(item["shutterLeafWidthMm"], path + ".shutterLeafWidthMm")
+                        )
                     )
                 }
             } else emptyList()

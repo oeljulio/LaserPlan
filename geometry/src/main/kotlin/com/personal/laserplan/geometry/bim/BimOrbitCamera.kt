@@ -158,7 +158,8 @@ data class BimOrbitCamera(
             }
         }
         scene.openingVolumes.forEach { test(it, true) }
-        scene.meshes.forEach { test(it, it.kind == BimMeshKind.DOOR || it.kind == BimMeshKind.WINDOW) }
+        scene.meshes.forEach { test(it, it.kind == BimMeshKind.DOOR || it.kind == BimMeshKind.WINDOW ||
+            it.kind == BimMeshKind.SHUTTER) }
         return best?.let { BimPickHit(it, opening, nearest, (origin + direction * nearest).point()) }
     }
 

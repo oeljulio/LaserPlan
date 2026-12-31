@@ -329,7 +329,11 @@ data class BimOpeningStyle(
     /** Aislamiento acústico RA declarado (dBA). */
     val acousticRaDba: Double? = null,
     /** Resistencia al fuego declarada, por ejemplo «EI2 30». */
-    val fireResistance: String? = null
+    val fireResistance: String? = null,
+    /** La hoja o el paño son de lamas fijas en lugar de tablero o vidrio. */
+    val louvred: Boolean = false,
+    /** Contraventana exterior; nula si no lleva. */
+    val shutter: BimShutter? = null
 ) {
     /** Ancho del hueco de obra. */
     val holeWidthMm: Double
@@ -1010,6 +1014,11 @@ object BimDocumentValidator {
         for (style in document.openingStyleStore.values.sortedBy { it.id.value }) {
             if (listOfNotNull(style.declaredUValue, style.acousticRaDba).any { !it.isFinite() || it <= 0.0 }) {
                 error("OPENING_STYLE_INVALID", "La U y el aislamiento declarados deben ser positivos.", style.id.value)
+            }
+            val shutter = style.shutter ?: continue
+            val leaf = shutter.leafWidthMm
+            if (shutter.leaves !in 1..2 || (leaf != null && (!leaf.isFinite() || leaf < 100.0 || leaf > 5000.0))) {
+                error("OPENING_SHUTTER_INVALID", "La contraventana lleva 1 o 2 hojas de 100 a 5000 mm.", style.id.value)
             }
         }
         for (opening in openings.values) {
