@@ -174,6 +174,10 @@ object BimTypeLibrary {
             return BimLibraryTransfer(null, conflicts, existing?.id?.value ?: incoming.id.value)
         }
         var targetId = existing?.id ?: incoming.id
+        // Si se conserva el tipo que ya había, tampoco entra ningún material suyo.
+        if (existing != null && !same && resolution == BimLibraryResolution.KEEP_EXISTING) {
+            return result(emptyList(), conflicts, existing.id.value)
+        }
         val commands = ArrayList<BimCommand>(used.commands)
         when {
             existing == null -> commands += BimCommand.PutWallType(mapped)
@@ -209,6 +213,10 @@ object BimTypeLibrary {
             return BimLibraryTransfer(null, conflicts, existing?.id?.value ?: incoming.id.value)
         }
         var targetId = existing?.id ?: incoming.id
+        // Si se conserva el tipo que ya había, tampoco entra ningún material suyo.
+        if (existing != null && !same && resolution == BimLibraryResolution.KEEP_EXISTING) {
+            return result(emptyList(), conflicts, existing.id.value)
+        }
         val commands = ArrayList<BimCommand>(used.commands)
         when {
             existing == null -> commands += BimCommand.PutSlabType(mapped)

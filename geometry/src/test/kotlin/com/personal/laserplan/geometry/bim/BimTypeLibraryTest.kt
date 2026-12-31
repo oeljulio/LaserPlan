@@ -65,6 +65,7 @@ class BimTypeLibraryTest {
 
         val kept = target.receive(library, BimLibraryKind.WALL, BimLibraryResolution.KEEP_EXISTING)
         assertEquals(thinner, kept.wallType(thinner.id))
+        assertEquals(target.materials(), kept.materials())
 
         val replaced = target.receive(library, BimLibraryKind.WALL, BimLibraryResolution.REPLACE)
         assertEquals(wallType, replaced.wallType(thinner.id))

@@ -41,6 +41,9 @@ class BimLibrary(private val directory: Path) {
     /** Motivo por el que la biblioteca no se puede usar; nulo si está bien. */
     val error: String? = loaded.exceptionOrNull()?.let { "No se puede leer la biblioteca: " + it.message }
 
+    /** Aviso si se ha recuperado la última copia íntegra en lugar del archivo principal. */
+    val warning: String? = loaded.getOrNull()?.warning
+
     /** Contenido actual: solo materiales y tipos. */
     var document by mutableStateOf(loaded.getOrNull()?.document ?: BimDocument.empty("Biblioteca"))
         private set
@@ -52,6 +55,8 @@ class BimLibrary(private val directory: Path) {
         when {
             command == null && transfer.conflicts.isNotEmpty() && resolution == null ->
                 BimLibraryOutcome.Conflict(transfer.conflicts)
+            command == null && transfer.conflicts.isNotEmpty() ->
+                BimLibraryOutcome.Done("Se conserva lo que había en la biblioteca.")
             command == null -> BimLibraryOutcome.Done("«" + item.name + "» ya estaba en la biblioteca.")
             else -> {
                 store(run(document, command))

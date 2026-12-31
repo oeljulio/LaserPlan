@@ -67,7 +67,7 @@ fun BimEditorViewModel.addFromLibrary(
  * no, cero. Un muro de varios tramos cuenta como uno.
  */
 fun BimEditorViewModel.wallsSharingType(typeId: BimWallTypeId): Int {
-    state.selectedWallId?.let(state.document::wall)?.takeIf { it.typeId == typeId } ?: return 0
+    if (state.selectedWallId?.let(state.document::wall)?.typeId != typeId) return 0
     return state.document.walls().filter { it.typeId == typeId }.map { it.runId }.distinct().size
         .takeIf { it > 1 } ?: 0
 }
@@ -86,7 +86,7 @@ fun BimEditorViewModel.saveWallTypeForSelection(type: BimWallType) {
 
 /** Huecos que usan [styleId] cuando el seleccionado es uno de ellos y hay más; si no, cero. */
 fun BimEditorViewModel.openingsSharingStyle(styleId: BimOpeningStyleId): Int {
-    state.selectedOpeningId?.let(state.document::opening)?.takeIf { it.styleId == styleId } ?: return 0
+    if (state.selectedOpeningId?.let(state.document::opening)?.styleId != styleId) return 0
     return state.document.openings().count { it.styleId == styleId }.takeIf { it > 1 } ?: 0
 }
 

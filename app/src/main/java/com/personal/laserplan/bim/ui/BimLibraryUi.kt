@@ -207,6 +207,7 @@ internal fun BimLibraryManager(library: BimLibrary, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 library.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                library.warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 if (items.isEmpty()) {
                     Text("Vacía. Guarda tipos desde su editor con «Guardar en biblioteca».")
