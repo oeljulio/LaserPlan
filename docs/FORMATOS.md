@@ -44,6 +44,7 @@ anterior a BIM (`laserplan-plan`).
 | 31 | Pluviales (`drainage`): sumidero, canalón y bajante |
 | 32 | Hormigón de limpieza y zapatas corridas (`blindingMm`, `strips`) |
 | 33 | Cerrajería (`railing`, `gate`); solo si hay alguna |
+| 34 | Forjado sanitario (`sanitary` en `foundation`, con sus rejillas). Rama `bim/forjado-sanitario`, sin unir a `main` |
 
 Si el archivo principal no se puede leer (dañado o de una versión más nueva), se abre la copia
 anterior y, antes de guardar encima, el ilegible se conserva como `model.bim.ilegible-<id>`.
