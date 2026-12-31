@@ -1,6 +1,6 @@
 # LaserPlan — Estado del proyecto
 
-Actualizado: 2026-12-30. Solo el estado vigente; el historial está en
+Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
@@ -14,7 +14,7 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`a602508`), **sin unir a `main`**: CI #625 `52876397165` correcta, APK
+`bim/vivienda-prueba` (`dbee594`), **sin unir a `main`**: CI #629 `52883133364` correcta, APK
 Debug con la firma habitual. Pendiente de prueba en el móvil.
 
 ## Caso de referencia (rama `bim/vivienda-prueba`)
@@ -23,8 +23,14 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   desvío lateral y vigas inclinadas (formato 28).
 - `BimReferenceHouseTest` modela la vivienda publicada en RIULL (915/36969). Zapatas 6,520 m³
   (proyecto 6,52); riostras 5,01 (5,03); pilares desde zapata 4,23 (3,94).
-- Límites vistos al modelar: sin hormigón de limpieza, zapata corrida del muro perimetral,
-  forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón.
+- Pluviales reales (formato 31), categoría «Instalaciones · Pluviales»: sumidero, canalón con
+  pendiente que abre la cubierta y bajante con quiebro; planta de cubiertas. Sin cálculo
+  hidráulico, rebosadero ni hueco en forjados al paso del tubo. Parrilla Ø200 y fondo de canalón
+  100 mm son valores de partida, el proyecto no los da.
+- Hormigón de limpieza y zapata corrida bajo muro (formato 32), editable desde el muro. Muro del
+  solar según PC-10 (13 + 8 + 3 m, pilaretes, correa): zapata corrida 5,75 m³ (proyecto 6,00),
+  limpieza 3,58 (2,46 + 1,20). Los 1,60 m de las medianeras son un supuesto.
+- Límites vistos al modelar: sin forjado sanitario sobre cámara, persianas, petos de la cubierta inclinada ni portón.
 - Corregido: las vigas planas bajo un forjado sin tipo quedan dentro de su canto (en proyectos
   existentes suben ese canto), y un muro de altura automática que asoma sobre el apoyo de un
   faldón, dentro de su espesor, sube hasta él; la junta entre ambos ya no se dibuja y los
