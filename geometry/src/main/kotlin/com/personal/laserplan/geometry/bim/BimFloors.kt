@@ -35,7 +35,11 @@ object BimFloors {
         val slab = document.slabs().filter { it.levelId == wall.levelId }.firstOrNull { slab ->
             val ring = slab.outline.ifEmpty { BimRoomGeometry.shellAt(shells, slab.location).orEmpty() }
             ring.isNotEmpty() && BimRoomGeometry.shellAt(listOf(ring), middle) != null
-        } ?: return 0.0
+        } ?: return level.foundation?.sanitary
+            ?.takeIf { sanitary ->
+                BimRoomGeometry.shellAt(shells, middle) != null &&
+                    level.foundation.strips.none { it.wallId == wall.id } && sanitary.finishMm <= MAX_DROP_MM
+            }?.finishMm ?: 0.0
         val drop = finishMm(document, slab) - slab.topOffsetMm
         return if (drop > 0.0 && drop <= MAX_DROP_MM) drop else 0.0
     }

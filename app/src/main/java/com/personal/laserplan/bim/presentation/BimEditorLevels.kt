@@ -11,6 +11,10 @@ import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimGridCommands
 import com.personal.laserplan.geometry.bim.BimGridSpec
 import com.personal.laserplan.geometry.bim.BimFoundation
+import com.personal.laserplan.geometry.bim.BimPoint2
+import com.personal.laserplan.geometry.bim.BimVent
+import com.personal.laserplan.geometry.bim.BimSanitaryGeometry
+import com.personal.laserplan.geometry.bim.BimFoundationGeometry
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingCommands
 import com.personal.laserplan.geometry.bim.BimCommand
@@ -86,6 +90,26 @@ fun BimEditorViewModel.setFoundation(foundation: BimFoundation?, column: BimColu
         if (foundation == null) "Cimentación quitada." else "Cimentación guardada en «" + level.name + "»."
     )
 }
+
+/** Añade una rejilla de la cámara ventilada en el muro exterior más cercano al toque. */
+internal fun BimEditorViewModel.placeVent(point: BimPoint2) {
+    val level = state.document.levels().minByOrNull { it.elevationMm } ?: return
+    val foundation = level.foundation
+    val floor = foundation?.sanitary
+        ?: return showMessage("Primero activa el forjado sanitario en «Cimientos».")
+    val name = generateSequence(1) { it + 1 }.map { "V$it" }.first { wanted -> floor.vents.none { it.name == wanted } }
+    val vent = BimVent(name, point)
+    val spot = BimFoundationGeometry.shells(state.document, level)
+        .mapNotNull { BimSanitaryGeometry.spot(it, vent) }.minByOrNull { it.distanceMm }
+    if (spot == null || spot.distanceMm > VENT_REACH_MM) return showMessage("Toca junto a un muro exterior.")
+    val updated = foundation.copy(sanitary = floor.copy(vents = floor.vents + vent.copy(location = spot.at)))
+    runWallCommand(
+        BimCommand.PutLevel(level.copy(foundation = updated)),
+        "Rejilla " + name + " puesta. Se quita en «Cimientos»."
+    )
+}
+
+private const val VENT_REACH_MM = 700.0
 
 /** Guarda los datos de cálculo en la planta activa o en todas. */
 fun BimEditorViewModel.setStructure(data: BimStructureData, everyLevel: Boolean) {

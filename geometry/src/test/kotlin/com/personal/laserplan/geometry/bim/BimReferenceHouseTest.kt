@@ -404,7 +404,14 @@ class BimReferenceHouseTest {
             BimCommand.PutLevel(
                 document.level(pb)!!.copy(
                     foundation = BimFoundation(
-                        slabMm = 150.0, gravelMm = 0.0, footingTopMm = 1200.0, automaticBeams = false,
+                        slabMm = 150.0, gravelMm = 200.0, footingTopMm = 1200.0, automaticBeams = false,
+                        // Memoria 3.3.1 y PIV-03: forjado sanitario con cuatro rejillas, dos al fondo y dos al oeste.
+                        sanitary = BimSanitaryFloor(
+                            vents = listOf(
+                                BimVent("V1", p(3000, 10000)), BimVent("V2", p(7300, 10000)),
+                                BimVent("V3", p(2500, 7000)), BimVent("V4", p(2500, 2260))
+                            )
+                        ),
                         pads = pads, ties = ties, blindingMm = 100.0, strips = strips
                     )
                 )
@@ -452,9 +459,21 @@ class BimReferenceHouseTest {
             20.8, 90.0, 0.0, 5450.0 - 2980.0, 479.0, tiled, outline = rect(2000, 0, 7980, 6150),
             parapetMm = 650.0
         )))
+        // PC-12: grava 10 cm, aislamiento 4, dos láminas y formación de pendiente. El forjado 2 va aparte
+        // y los geotextiles, sin grueso apreciable, no se modelan.
+        val gravelled = BimSlabTypeId("azotea-grava")
+        run(BimCommand.PutSlabType(BimSlabType(
+            gravelled, "Azotea invertida con grava", BimSlabUse.ROOF,
+            listOf(
+                BimWallLayer(material("grava"), 100.0, BimLayerFunction.FINISH),
+                BimWallLayer(material("xps"), 40.0, BimLayerFunction.INSULATION),
+                BimWallLayer(material("lamina-bituminosa"), 8.0, BimLayerFunction.WATERPROOFING),
+                BimWallLayer(material("hormigon-pendientes"), 102.0, BimLayerFunction.FINISH)
+            )
+        )))
         run(BimCommand.PutElement(BimRoof(
             BimBuildingId("azotea"), "Azotea de grava", top, p(5000, 8000), BimRoofForm.FLAT, 0.0, 0.0,
-            0.0, 0.0, 250.0, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
+            0.0, 0.0, 250.0, gravelled, outline = rect(2000, 6150, 7980, 10000), parapetMm = 300.0,
             maintenanceOnly = true
         )))
 
@@ -547,6 +566,10 @@ class BimReferenceHouseTest {
         println(line("riostras m3 (proyecto 5,03)",
             solids.filter { it.part == BimFoundationPart.BEAM }.sumOf(::volumeM3)))
         println(line("solera m3", solids.filter { it.part == BimFoundationPart.SLAB }.sumOf(::volumeM3)))
+        // Forjado sanitario: solera a -0,85, como en los planos.
+        assertEquals(-850.0, solids.filter { it.part == BimFoundationPart.SLAB }.maxOf { it.topMm }, 1e-6)
+        assertEquals(-95.0, solids.filter { it.part == BimFoundationPart.DECK }.maxOf { it.topMm }, 1e-6)
+        BimSanitaryGeometry.summary(document, level).forEach { println("CIFRA sanitario $it") }
         val columns = BimStoreys.columns(document)
         // Como en obra: el pilar de abajo acaba en el forjado y el de arriba arranca ahí, sin hueco.
         val lower = columns.single { it.column.name == "P9" }
@@ -558,6 +581,7 @@ class BimReferenceHouseTest {
         columns.sortedBy { it.column.id.value }.forEach {
             println(line("pilar ${it.column.id.value} base", it.base / 1000.0) + " remate " + it.top / 1000.0)
         }
+        assertTrue(document.elements().filterIsInstance<BimRoof>().all { it.typeId != null })
         val scene = BimSceneBuilder.build(document)
         scene.meshes.groupBy { it.elementId }.toSortedMap().forEach { (id, meshes) ->
             val points = meshes.flatMap { it.triangles }

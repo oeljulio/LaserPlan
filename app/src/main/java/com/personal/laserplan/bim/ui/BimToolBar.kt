@@ -140,7 +140,8 @@ internal fun BimToolBar(
             "Parcela" to { editingSite = true }
         )
         BimToolCategory.STRUCTURE -> listOf(
-            "Cimientos" to { editingFoundation = true }, tool("Pilar", BimEditorTool.COLUMN),
+            "Cimientos" to { editingFoundation = true }, tool("Rejilla", BimEditorTool.VENT),
+            tool("Pilar", BimEditorTool.COLUMN),
             tool("Viga", BimEditorTool.BEAM), "Zuncho" to { viewModel.toggleLevelRingBeams() },
             "Cálculo" to { editingStructure = true }
         )
@@ -248,6 +249,7 @@ private fun toolName(state: BimEditorUiState): String = when (state.activeTool) 
     BimEditorTool.SLAB -> "Forjado"
     BimEditorTool.RAILING -> "Barandilla"
     BimEditorTool.GATE -> "Verja"
+    BimEditorTool.VENT -> "Rejilla"
     BimEditorTool.ROOF -> "Cubierta"
     BimEditorTool.STAIR -> "Escalera"
     BimEditorTool.HOLE -> "Hueco"

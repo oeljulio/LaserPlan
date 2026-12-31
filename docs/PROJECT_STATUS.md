@@ -18,6 +18,21 @@ El push a `main` ya lanza la CI: no lanzarla además a mano.
 usuario, que dio la prueba en el móvil por buena. CI #634 `52972739478` correcta sobre ese commit,
 APK Debug (artefacto `18332423881`) con la firma habitual.
 
+`bim/forjado-sanitario` (desde `main`): forjado sanitario (formato 34). CI #638 `52984280840`
+correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Sin unir;
+pendiente de prueba en el móvil.
+
+## Forjado sanitario (en `bim/forjado-sanitario`)
+
+- Se activa en «Cimientos». De la cota de planta hacia abajo: suelo, losa, rasillón, correa, tabiques
+  palomeros a matajunta y solera; muro perimetral hasta la cimentación. Los muros apoyan en la losa.
+- Rejillas con conducto acodado en el muro, con el botón «Rejilla»; se quitan en «Cimientos».
+- Comprueba los 10 cm²/m del CTE DB HS6 y avisa de la relación de HS1 V1. No comprueba la posición
+  en paredes enfrentadas ni la separación entre aberturas. Sin cálculo estructural.
+- No resuelve el apoyo de la escalera en la cimentación ni el paso de instalaciones por la cámara.
+- Vivienda de prueba: cámara 52 cm (memoria; los planos dicen 53), solera a -0,85, cuatro rejillas.
+  El hueco de 15 cm entre bloques y las cotas de las rejillas son supuestos.
+
 ## Cerrajería
 
 - Barandilla de barrotes libre o sobre escalera, pasamanos y puerta exterior de una o dos hojas
