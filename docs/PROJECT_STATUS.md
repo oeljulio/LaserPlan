@@ -26,10 +26,11 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Biblioteca de tipos (rama `bim/biblioteca`, sin unir)
+## Biblioteca de tipos (en `main`)
 
 Aprobado el 31-12-2026 (entrega 1 de la fase de tipos). CI #656 (`0171b80`) correcta, APK Debug
-(artefacto `18357883024`) con la firma habitual. **Pendiente de probar en el móvil.**
+(artefacto `18357883024`) con la firma habitual. El usuario la probó en el móvil («todo funciona
+bien») y se unió a `main` el 2026-12-31, a petición suya.
 
 - Biblioteca común de tipos de muro, forjado o cubierta, puerta y ventana, con sus materiales. El
   proyecto guarda su copia. Se exporta e importa como `.laserlib` (mismo formato que un proyecto).
