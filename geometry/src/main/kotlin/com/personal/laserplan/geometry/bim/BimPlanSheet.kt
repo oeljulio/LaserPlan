@@ -277,15 +277,15 @@ object BimPlanSheetBuilder {
                 .forEach { drawing.path(it.rings, true, pen = PEN_CARPENTRY) }
             // Cámara ventilada: muro que la cierra, tabiques palomeros y rejillas.
             solids.filter { it.part == BimFoundationPart.PALOMERO }
-                .forEach { drawing.path(it.rings.first(), true, pen = PEN_FINE) }
+                .forEach { drawing.path(it.rings, true, pen = PEN_FINE) }
             solids.filter { it.part == BimFoundationPart.CHAMBER_WALL }.distinctBy { it.rings }
-                .forEach { solid -> solid.rings.forEach { drawing.path(it, true, pen = PEN_FINE) } }
+                .forEach { drawing.path(it.rings, true, pen = PEN_FINE) }
             level.foundation?.sanitary?.let { floor ->
                 val shells = BimFoundationGeometry.shells(document, level)
                 floor.vents.forEach { vent ->
                     val spot = shells.mapNotNull { BimSanitaryGeometry.spot(it, vent) }
                         .minByOrNull { it.distanceMm } ?: return@forEach
-                    drawing.path(spot.ring(vent.sizeMm, 0.0, floor.perimeterMm), true, pen = PEN_CUT)
+                    drawing.path(listOf(spot.ring(vent.sizeMm, 0.0, floor.perimeterMm)), true, pen = PEN_CUT)
                     label(spot.ring(vent.sizeMm, -3.0 * scale, -3.0 * scale).first(), vent.name)
                 }
             }
