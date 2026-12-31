@@ -566,6 +566,23 @@ class BimReferenceHouseTest {
             val at = BimPoint2(it.xMm, it.yMm)
             assertTrue("viga dentro del canalón: ${it.zMm} > ${bed(at)}", it.zMm <= bed(at) + 0.5)
         }
+        // Nada de la cubierta asoma por encima del fondo del canalón.
+        val gutterArea = BimDrainageGeometry.gutterRing(gutter)
+        scene.meshes.filter { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.ROOF }
+            .flatMap { it.triangles }.chunked(3).forEach { t ->
+                val at = BimPoint2(t.sumOf { it.xMm } / 3.0, t.sumOf { it.yMm } / 3.0)
+                if (BimRoomGeometry.shellAt(listOf(gutterArea), at) != null) {
+                    val z = t.sumOf { it.zMm } / 3.0
+                    assertTrue("cubierta dentro del canalón en $at: $z > ${bed(at)}", z <= bed(at) + 0.5)
+                }
+            }
+        // El canto del forjado bajo el peto es hormigón, no teja.
+        assertTrue(scene.meshes.any {
+            it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.SLAB && it.triangles.isNotEmpty()
+        })
+        // En la esquina del solar el pilarete sube entero: el zuncho más bajo muere contra él.
+        val corner = scene.meshes.single { it.elementId == "cerca-p5" }.triangles.map { Math.round(it.zMm) }
+        assertTrue("pilarete troceado: ${corner.distinct().sorted()}", corner.none { it in 1100L..1400L })
         // PC-04: el peto del alero corona en +6,40.
         val eave = scene.meshes.single { it.elementId == "cubierta-inclinada" && it.kind == BimMeshKind.PARAPET }
             .triangles.filter { it.yMm < 1.0 }.maxOf { it.zMm }

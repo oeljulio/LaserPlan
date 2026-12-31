@@ -70,9 +70,16 @@ object BimDrainageGeometry {
             val low = listOf(-half, half).minOf { side ->
                 surface.topAt(BimPoint2(a.xMm + ux * station - uy * side, a.yMm + uy * station + ux * side))
             }
-            val depth = gutter.depthMm - gutter.slopePercent / 100.0 * (length - station)
-            val bottom = low - depth.coerceIn(2 * LINING_MM, maxOf(2 * LINING_MM, surface.verticalMm - 2 * LINING_MM))
-            surface.coveringMm?.let { maxOf(bottom, surface.topAt(p) - it) } ?: bottom
+            val fall = gutter.slopePercent / 100.0 * (length - station)
+            val covering = surface.coveringMm
+            if (covering == null) {
+                val depth = gutter.depthMm - fall
+                low - depth.coerceIn(2 * LINING_MM, maxOf(2 * LINING_MM, surface.verticalMm - 2 * LINING_MM))
+            } else {
+                // Sobre el forjado, siguiéndolo de lado a lado: un solo plano que nunca entra en él.
+                val raise = maxOf(0.0, covering - gutter.depthMm)
+                surface.topAt(p) - maxOf(2 * LINING_MM, covering - raise - fall)
+            }
         }
     }
 

@@ -80,6 +80,9 @@ object BimSceneBuilder {
         val bands = ArrayList<Pair<Pair<Double, Double>, List<BimPlanRegion>>>()
         /** Juntas entre un muro y su recrecido: no son aristas del edificio. */
         val seams = ArrayList<Seam>()
+        /** Piezas que se hormigonan juntas y las aristas de su conjunto. */
+        val cast = ArrayList<Cast>()
+        var castEdges = IntRange.EMPTY
 
         fun take(owner: String, edges: List<BimPoint3>, from: Int) {
             if (edges.size > from) ranges += owner to (from until edges.size)
@@ -162,6 +165,8 @@ object BimSceneBuilder {
         val skip = BooleanArray(scene.edges.size)
         owners.ranges.forEach { (owner, range) -> if (owner in hidden) range.forEach { skip[it] = true } }
         if (wallHidden) owners.outlines.forEach { range -> range.forEach { skip[it] = true } }
+        val castHidden = owners.cast.any { it.id in hidden }
+        if (castHidden) owners.castEdges.forEach { skip[it] = true }
         val edges = ArrayList<BimPoint3>(scene.edges.size)
         scene.edges.forEachIndexed { index, point -> if (!skip[index]) edges += point }
         val rebuilt = edges.size
@@ -171,10 +176,21 @@ object BimSceneBuilder {
             }
         }
         owners.seams.hide(edges, rebuilt, null)
+        if (castHidden) castOutlines(owners.cast.filter { it.id !in hidden }, edges)
         val (minimum, maximum) = bounds(meshes)
         val volumes = scene.openingVolumes.filter { it.elementId !in hidden }
         return if (BimVisibility.TERRAIN_ID in hidden) BimScene(meshes, edges, minimum, maximum, volumes)
         else BimScene(meshes, edges, minimum, maximum, volumes, scene.terrain, scene.parcel, scene.siteLines)
+    }
+
+    /** Pieza de cimentación entre dos cotas que se dibuja fundida con sus vecinas. */
+    private class Cast(val id: String, val band: Pair<Double, Double>, val region: BimPlanRegion)
+
+    /** Añade las aristas de [pieces] unidas por cotas y devuelve el tramo que ocupan. */
+    private fun castOutlines(pieces: List<Cast>, edges: MutableList<BimPoint3>): IntRange {
+        val from = edges.size
+        pieces.groupBy { it.band }.forEach { (band, same) -> wallOutlineEdges(band, same.map { it.region }, edges) }
+        return from until edges.size
     }
 
     /** Aristas del conjunto de muros de igual altura, sin líneas en las uniones. */
@@ -372,12 +388,20 @@ object BimSceneBuilder {
             for ((index, part) in BimFoundationGeometry.solids(document, level).withIndex()) {
                 val triangles = ArrayList<BimPoint3>()
                 val from = edges.size
-                solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, edges)
+                val joined = part.strip != null || part.part == BimFoundationPart.BLINDING
+                solid(part.rings, { part.bottomMm }, { part.topMm }, triangles, if (joined) ArrayList() else edges)
                 val kind = if (part.part == BimFoundationPart.SLAB) BimMeshKind.SLAB else BimMeshKind.FOOTING
                 val id = BimFoundationIds.of(level.id, part.part, part.columnId?.value ?: part.tie?.let { BimFoundationIds.TIE_KEY + it }
                     ?: part.strip?.let { BimFoundationIds.STRIP_KEY + it } ?: index.toString())
                 owners.take(id, edges, from)
                 meshes += BimMesh(id, kind, triangles)
+                // Se hormigonan de una vez: sus aristas salen del conjunto, sin juntas.
+                if (joined) {
+                    owners.cast += Cast(
+                        id, part.bottomMm to part.topMm,
+                        BimPlanRegion(part.rings.first(), part.rings.drop(1), emptyList(), 0.0)
+                    )
+                }
             }
             clock.mark("cimientos")
             val geometry = BimLevelGeometry.of(document, level.id)
@@ -575,7 +599,6 @@ object BimSceneBuilder {
                                     fun floor(p: BimPoint2) = high(p) - covering
                                     val wall = ArrayList<BimPoint3>()
                                     for (rings in BimRoomGeometry.minus(face.ring, inner + cuts + through)) {
-                                        solid(rings, ::low, ::floor, triangles, edges)
                                         solid(rings, ::floor, { floor(it) + element.parapetMm }, wall, edges)
                                     }
                                     meshes += BimMesh(element.id.value, BimMeshKind.PARAPET, wall)
@@ -590,6 +613,28 @@ object BimSceneBuilder {
                                     piece.rings.first().any { piece.top(it) > low(it) && piece.bottom(it) < high(it) }
                                 }
                                 val over = inside.map { it.rings.first() }
+                                if (element.parapetMm > 0.0) {
+                                    // Canto del forjado bajo el peto: es hormigón y no pisa las vigas.
+                                    val covering = BimRoofBuildUp.coveringMm(document, element)
+                                    fun floor(p: BimPoint2) = high(p) - (covering ?: 0.0)
+                                    val rim = ArrayList<BimPoint3>()
+                                    for (rings in BimRoomGeometry.minus(face.ring, inner + cuts + through + over)) {
+                                        solid(rings, ::low, ::floor, rim, edges)
+                                    }
+                                    for (piece in inside) {
+                                        for (part in BimRoomGeometry.common(face.ring, piece.rings.first())) {
+                                            for (rings in BimRoomGeometry.minus(part, inner + cuts + through)) {
+                                                if (rings.first().all { piece.top(it) >= floor(it) - 1.0 }) continue
+                                                solid(
+                                                    rings, { minOf(floor(it), maxOf(low(it), piece.top(it))) },
+                                                    ::floor, rim, ArrayList()
+                                                )
+                                            }
+                                        }
+                                    }
+                                    val rimKind = if (covering == null) BimMeshKind.ROOF else BimMeshKind.SLAB
+                                    meshes += BimMesh(element.id.value, rimKind, rim)
+                                }
                                 for (area in areas) {
                                     for (rings in BimRoomGeometry.minus(area, cuts + through + over)) {
                                         solid(rings, ::low, ::high, triangles, ArrayList())
@@ -654,7 +699,9 @@ object BimSceneBuilder {
             val triangles = ArrayList<BimPoint3>()
             val from = edges.size
             // Solo lo que ocupa su sitio: lo demás lo trocearía con rayas sin cortarlo.
-            val cutting = (ringBeams + resistant + beams).filter { overlapsBox(it.footprint, span.footprint) }
+            // El zuncho que queda por debajo de la cabeza del pilar muere contra él.
+            val cutting = (ringBeams.filter { span.top <= it.top + 1.0 } + resistant + beams)
+                .filter { overlapsBox(it.footprint, span.footprint) }
             val cap = nodes.cap(span)
             val end = cap?.from ?: span.top
             val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < end - 0.01 } +
@@ -678,6 +725,7 @@ object BimSceneBuilder {
             meshes += BimMesh(span.column.id.value, BimMeshKind.COLUMN, triangles)
         }
         clock.mark("pilares")
+        owners.castEdges = castOutlines(owners.cast, edges)
         owners.seams.hide(edges, 0, owners)
         val (minimum, maximum) = bounds(meshes)
         clock.mark("otros")
@@ -839,8 +887,11 @@ object BimSceneBuilder {
         val beamBottom = wall.ringBeam?.let { maxOf(base, top - it.heightMm) } ?: top
         val beam = ArrayList<BimPoint3>()
         if (beamBottom < top) {
-            bands.getOrPut(beamBottom to top) { ArrayList() } +=
-                BimPlanRegion(outline, emptyList(), listOf(wall.id), 0.0)
+            val taller = columns.filter { it.top > top + 1.0 }.map { it.footprint }
+            for (rings in BimRoomGeometry.minus(outline, taller)) {
+                bands.getOrPut(beamBottom to top) { ArrayList() } +=
+                    BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
+            }
             ringBeams += Band(outline, beamBottom, top)
         }
 
@@ -919,7 +970,8 @@ object BimSceneBuilder {
             fun span(low: Double, high: Double) {
                 if (minOf(high, beamBottom) > low) body(low, minOf(high, beamBottom))
                 if (high > maxOf(low, beamBottom)) {
-                    addWall(beam, piece, maxOf(low, beamBottom), high, beams)
+                    val taller = columns.filter { it.top > top + 1.0 }.map { Band(it.footprint, it.base, it.top) }
+                    addWall(beam, piece, maxOf(low, beamBottom), high, beams + taller)
                 }
             }
             for (hole in covering) {
