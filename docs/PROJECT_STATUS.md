@@ -42,6 +42,21 @@ compilación #647 y la dio por buena salvo la albardilla recortada sobre el cana
   planta alta y fachadas de calle y este, que tenían las capas del revés. El imbornal lateral no está
   modelado.
 
+## Acabados y drenaje (en `bim/acabados`, sobre `bim/contraventanas`)
+
+Aprobado el 31-12-2026. Falsos techos (por estancia o contorno, horizontales o inclinados 7 cm
+bajo la cubierta, con trampillas y faldón de bloque), alicatados con huecos descontados,
+canaleta con rejilla y cazoleta empotrada en cubiertas planas con lámina declarada. Formato 36.
+CI #653 (`0713354`) en verde, 519 pruebas; falta la prueba en el móvil. Sin unir a `main`.
+
+Límites: sin perfiles ni cuelgues del falso techo ni rastreles del friso; sin jambas alicatadas;
+el falso techo inclinado solo sigue cubiertas inclinadas; no se comprueban choques entre techo,
+ventanas y contraventanas; en 2D solo se marcan trampillas y alicatado (el techo se selecciona en
+3D o tocando la estancia con su herramienta).
+
+Alicatado de la vivienda a 2,30 m: 76,90 m² (cocina 21,91, lavadero 10,51, aseo 9,69, baños 16,38
+y 18,41). La medición del proyecto da 61,45 m² a 2,20 m y no incluye el segundo baño.
+
 ## Forjado sanitario (en `main`, `a549917`)
 
 - Se activa en «Cimientos». De la cota de planta hacia abajo: suelo, losa, rasillón, correa, tabiques
