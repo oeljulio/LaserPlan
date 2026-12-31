@@ -76,6 +76,7 @@ object BimElementPlacement {
         is BimStair -> element.directionDeg
         is BimSlabHole -> element.rotationDeg
         is BimRoof -> element.directionDeg
+        is BimCeiling, is BimTiling -> 0.0
         is BimBeam -> Math.toDegrees(
             atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
         )

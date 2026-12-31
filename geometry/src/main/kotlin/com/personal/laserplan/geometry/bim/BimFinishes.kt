@@ -203,7 +203,7 @@ object BimFinishGeometry {
         val walls = document.walls().filter { it.levelId == tiling.levelId }
         val rings = listOf(counterClockwise(room.first)) + room.second.map { counterClockwise(it).reversed() }
         val panels = ArrayList<BimTilePanel>()
-        for (ring in rings.map { BimOutlines.clean(listOf(it)).firstOrNull() ?: it }) {
+        for (ring in rings.map { ring -> BimOutlines.clean(ring).ifEmpty { ring } }) {
             val inner = mitred(ring, tiling.thicknessMm)
             for (i in ring.indices) {
                 val a = ring[i]
