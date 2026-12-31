@@ -163,13 +163,13 @@ class BimReferenceHouseTest {
             segment("cerca-vial4", p(100, 9700), p(100, 12900), 1230.0, -150.0),
             segment("cerca-norte1", p(100, 12900), p(2700, 12900), 1600.0, -150.0),
             segment("cerca-norte2", p(2700, 12900), p(5300, 12900), 1600.0, -150.0),
-            segment("cerca-norte3", p(5300, 12900), p(7880, 12900), 1600.0, -150.0),
-            segment("cerca-este", p(7880, 10120), p(7880, 12900), 1600.0, 150.0)
+            segment("cerca-norte3", p(5300, 12900), p(7900, 12900), 1600.0, -150.0),
+            segment("cerca-este", p(7900, 10120), p(7900, 12900), 1600.0, 150.0)
         )
         listOf(
             Triple(100, 100, 1000.0), Triple(100, 3300, 1070.0), Triple(100, 6500, 1150.0),
             Triple(100, 9700, 1230.0), Triple(100, 12900, 1600.0), Triple(2700, 12900, 1600.0),
-            Triple(5300, 12900, 1600.0), Triple(7880, 12900, 1600.0), Triple(7880, 10120, 1600.0)
+            Triple(5300, 12900, 1600.0), Triple(7900, 12900, 1600.0), Triple(7900, 10120, 1600.0)
         ).forEachIndexed { i, (x, y, top) -> post("cerca-p${i + 1}", x, y, top) }
         return strips
     }
@@ -456,16 +456,7 @@ class BimReferenceHouseTest {
             beam("f3-fila$y-2", pa, p(6775, y), p(7855, y), 250, 300, roofTop(level), roofTop(level))
         }
 
-        // Muro de patio y parcela.
-        val yard = wallType("muro-patio", "Muro de patio 20", BimWallFunction.LOADBEARING,
-            "mortero" to 15.0, "bloque-hormigon" to 170.0, "mortero" to 15.0)
-        fun fence(id: String, a: BimPoint2, b: BimPoint2) = run(
-            BimCommand.PutWall(BimWall(BimWallId(id), node(pb, a), node(pb, b), pb, -200.0, 200.0, 1800.0,
-                typeId = yard, fixedHeight = true))
-        )
-        fence("patio-oeste", p(100, 0), p(100, 12900))
-        fence("patio-fondo", p(100, 12900), p(7900, 12900))
-        fence("patio-este", p(7900, 12900), p(7900, 10150))
+        // Parcela; su cerramiento va con la cimentación.
         run(BimCommand.PutSite(BimSite(municipality = "El Sauzal", parcel = rect(0, 0, 8000, 13000))))
 
         // El estar y el pasillo no tienen pared entre ellos: una línea separa los recintos.

@@ -1,7 +1,6 @@
 package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
-import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,11 +62,21 @@ class BimDrainageTest {
     }
 
     @Test
-    fun elSumideroApoyaEnLaCubierta() {
-        val document = document()
-        val top = BimDrainageGeometry.surface(document, levelId, p(250, 4700))!!.topAt(p(250, 4700))
-        val mesh = BimSceneBuilder.build(document).meshes.single { it.elementId == "sumidero" }
-        assertTrue(abs(mesh.triangles.maxOf { it.zMm } - (top + 40.0)) < 1e-6)
+    fun elSumideroApoyaEnLaCubiertaOEnElFondoDelCanalon() {
+        var document = document()
+        val at = p(250, 4700)
+        val surface = BimDrainageGeometry.surface(document, levelId, at)!!
+        val gutter = document.element(BimBuildingId("canalon")) as BimDrainage
+        fun top(id: String) = BimSceneBuilder.build(document).meshes.single { it.elementId == id }
+            .triangles.maxOf { it.zMm }
+        // Dentro del canalón apoya sobre su chapa, no sobre la cubierta.
+        val floor = BimDrainageGeometry.gutterBottom(gutter, surface)(at) + 10.0
+        assertEquals(floor + 40.0, top("sumidero"), 1e-6)
+        val outside = p(2000, 2500)
+        document = BimCommandProcessor.execute(document, BimCommand.PutElement(BimDrainage(
+            BimBuildingId("suelto"), "Sumidero 2", levelId, outside, BimDrainPart.DRAIN, 80.0, 200.0
+        ))).document
+        assertEquals(surface.topAt(outside) + 40.0, top("suelto"), 1e-6)
     }
 
     @Test
