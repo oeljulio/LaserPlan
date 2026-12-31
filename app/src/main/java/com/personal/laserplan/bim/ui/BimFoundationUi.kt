@@ -216,7 +216,7 @@ private fun BimSanitaryEditor(data: BimSanitaryText, onChange: (BimSanitaryText)
         listOf("Tabiques en X" to 0.0, "Tabiques en Y" to 90.0).forEach { (label, angle) ->
             FilterChip(
                 selected = data.angle == angle, onClick = { onChange(data.copy(angle = angle)) },
-                label = { Text(label) }, steps = bimMillimetreSteps(label)
+                label = { Text(label) }
             )
         }
     }
