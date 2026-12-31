@@ -14,7 +14,7 @@ de la CI #592 y el recorte 3D.
 
 El push a `main` ya lanza la CI: no lanzarla además a mano.
 
-`bim/vivienda-prueba` (`2966b89`), **sin unir a `main`**: CI #624 `52873822501` correcta, APK
+`bim/vivienda-prueba` (`a602508`), **sin unir a `main`**: CI #625 `52876397165` correcta, APK
 Debug con la firma habitual. Pendiente de prueba en el móvil.
 
 ## Caso de referencia (rama `bim/vivienda-prueba`)
@@ -46,7 +46,10 @@ Debug con la firma habitual. Pendiente de prueba en el móvil.
   fina de 6 cm a inglete (era la «franja» de fachada); muros bajo viga o escalera descuentan los
   pilares (eran las manchas, con prueba que lo vigila); aristas adelantadas hacia la cámara contra
   las rayas discontinuas; P4-P6 altos de 25×25 en el eje 6025 (dato de la vivienda).
-- Pendiente de confirmar en el móvil: manchas, rayas y bloques.
+- CI #625 (`a602508`, aprobado): el pilar de abajo llega a la cara resistente del forjado (la viga
+  queda entera en el nudo) y el de arriba arranca ahí, sin subir hasta el piso terminado; la ficha
+  muestra la «Altura en obra».
+- Pendiente de confirmar en el móvil: manchas, rayas, bloques y encuentro pilar-viga.
 
 ## Cotas
 
