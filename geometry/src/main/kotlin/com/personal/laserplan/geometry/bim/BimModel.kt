@@ -1165,6 +1165,14 @@ object BimDocumentValidator {
                     listOfNotNull(element.startTopMm, element.endTopMm).all { it.isFinite() } &&
                     element.offsetMm in -2000.0..2000.0 &&
                     element.location.distanceTo(element.end) >= 100.0 && element.materialId in document.materialStore
+                is BimDrainage -> element.diameterMm in 20.0..500.0 && element.widthMm in 0.0..2000.0 &&
+                    element.depthMm in 0.0..1000.0 && element.slopePercent in 0.0..20.0 && when (element.part) {
+                        BimDrainPart.DRAIN -> element.widthMm >= element.diameterMm
+                        BimDrainPart.GUTTER -> element.location.distanceTo(element.end) >= 100.0 &&
+                            element.widthMm >= 50.0 && element.depthMm >= 20.0
+                        BimDrainPart.DOWNPIPE -> element.route.size in 2..20 &&
+                            element.route.all { it.xMm.isFinite() && it.yMm.isFinite() && it.zMm.isFinite() }
+                    }
             }
             if (!valid) error("ELEMENT_INVALID", "Revisa las medidas y el material del elemento.", id)
             if (element is BimRoof) element.typeId?.let { typeId ->

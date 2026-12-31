@@ -129,6 +129,7 @@ object BimGlb {
                         mesh.kind == BimMeshKind.RING_BEAM || mesh.kind == BimMeshKind.LINTEL ||
                         mesh.kind == BimMeshKind.FOOTING || mesh.kind == BimMeshKind.RAILING ||
                         mesh.kind == BimMeshKind.BEAM -> Group.STRUCTURE
+                    mesh.kind == BimMeshKind.DRAINAGE -> Group.DOOR
                     mesh.kind == BimMeshKind.DOOR -> Group.DOOR
                     mesh.kind == BimMeshKind.WINDOW -> Group.WINDOW
                     else -> Group.WALL

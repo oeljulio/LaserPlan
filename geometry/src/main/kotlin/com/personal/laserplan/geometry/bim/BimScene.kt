@@ -11,7 +11,7 @@ import kotlin.math.abs
 data class BimPoint3(val xMm: Double, val yMm: Double, val zMm: Double)
 
 /** Qué representa una malla. */
-enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM }
+enum class BimMeshKind { WALL, DOOR, WINDOW, PASSAGE, SLAB, COLUMN, ROOF, STAIR, RING_BEAM, LINTEL, PARAPET, FOOTING, UPSTAND, RAILING, BEAM, DRAINAGE }
 
 /**
  * Malla de un muro, o de la hoja o el vidrio de un hueco. [triangles] va de tres
@@ -521,8 +521,30 @@ object BimSceneBuilder {
                         // Una escalera que llega a la azotea abre su hueco en la cubierta plana.
                         // Donde hay planta encima no hay cubierta: queda solo la terraza.
                         val flat = element.form == BimRoofForm.FLAT
-                        val cuts = covered + element.holes.map { it.ring } + if (element.form != BimRoofForm.FLAT) emptyList()
+                        // Los canalones ocultos se abren en la cubierta: debajo queda solo su fondo.
+                        val gutters = document.elements().filterIsInstance<BimDrainage>().filter {
+                            it.part == BimDrainPart.GUTTER &&
+                                BimDrainageGeometry.surface(document, level.id, it.location)?.roof?.id == element.id
+                        }
+                        val cuts = covered + element.holes.map { it.ring } +
+                            gutters.map { BimDrainageGeometry.gutterRing(it) } +
+                            if (element.form != BimRoofForm.FLAT) emptyList()
                             else BimBuildingGeometry.roofCuts(document, base, base + vertical)
+                        for (gutter in gutters) {
+                            val surface = BimDrainageGeometry.surface(document, level.id, gutter.location) ?: continue
+                            val bottom = BimDrainageGeometry.gutterBottom(gutter, surface)
+                            val open = covered + element.holes.map { it.ring }
+                            for (face in faces) {
+                                for (part in BimRoomGeometry.common(face.ring, BimDrainageGeometry.gutterRing(gutter))) {
+                                    for (rings in BimRoomGeometry.minus(part, open)) {
+                                        solid(
+                                            rings, { base + face.heightAt(it) },
+                                            { maxOf(base + face.heightAt(it), bottom(it)) }, triangles, edges
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         for (face in faces) {
                             if (flat) {
                                 val range = BimStoreys.resistantRange(document, element.typeId, vertical)
@@ -584,6 +606,13 @@ object BimSceneBuilder {
                     }
                     // Las vigas ya están dibujadas.
                     is BimSlabHole, is BimBeam -> continue
+                    is BimDrainage -> {
+                        BimDrainageGeometry.solids(
+                            element, level.elevationMm,
+                            BimDrainageGeometry.surface(document, level.id, element.location), triangles, edges
+                        )
+                        BimMeshKind.DRAINAGE
+                    }
                 }
                 meshes += BimMesh(element.id.value, kind, triangles)
                 owners.take(element.id.value, edges, edgesFrom)

@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimElementPlacement
+import com.personal.laserplan.geometry.bim.BimDrainageGeometry
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.geometry.bim.BimBeams
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimBeam
@@ -60,6 +65,10 @@ internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double,
     fun inside(ring: List<BimPoint2>) = BimRoomGeometry.shellAt(listOf(ring), point) != null
     val hidden = state.hiddenIds
     val elements = state.document.elements().filter { it.levelId == level && it.id.value !in hidden }
+    // Las piezas de pluviales son pequeñas y van encima de la cubierta: se miran primero.
+    elements.filterIsInstance<BimDrainage>().firstOrNull { piece ->
+        BimElementPlacement.rings(piece).any { inside(it) } || piece.location.distanceTo(point) <= toleranceMm
+    }?.let { return it }
     return BimStoreys.columnsOn(state.document, level).firstOrNull {
         it.column.id.value !in hidden && (it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint))
     }?.column ?: elements.filterIsInstance<BimStair>().firstOrNull { stair ->
@@ -75,6 +84,93 @@ internal fun BimEditorViewModel.elementAt(point: BimPoint2, toleranceMm: Double,
         } ?: if (!roofs) null else elements.filterIsInstance<BimRoof>().firstOrNull {
             it.outline.isNotEmpty() && inside(it.outline)
         }
+}
+
+/**
+ * Sumidero: un toque. Canalón: principio y desagüe. Bajante: un toque, mejor sobre su
+ * sumidero; con [BimEditorUiState.divertPipe], el punto al que se desvía.
+ */
+internal fun BimEditorViewModel.placeDrainage(point: BimPoint2, toleranceMm: Double) {
+    val tool = state.activeTool
+    val level = state.document.level(state.activeLevelId) ?: return
+    val pieces = state.document.elements().filterIsInstance<BimDrainage>()
+    val diverting = state.divertPipe?.let { state.document.element(it) as? BimDrainage }
+    if (diverting != null) {
+        state = state.copy(divertPipe = null)
+        // El quiebro va por el falso techo, medio metro bajo el arranque.
+        val height = diverting.route.first().zMm - 500.0
+        runCatching { diverting.diverted(point, height) }
+            .onSuccess(::updateElement)
+            .onFailure { showMessage(it.message ?: "No se pudo desviar la bajante.") }
+        setTool(BimEditorTool.SELECT)
+        selectElement(diverting.id)
+        return
+    }
+    val part = when (tool) {
+        BimEditorTool.DRAIN -> BimDrainPart.DRAIN
+        BimEditorTool.GUTTER -> BimDrainPart.GUTTER
+        else -> BimDrainPart.DOWNPIPE
+    }
+    val existing = elementAt(point, toleranceMm, false) as? BimDrainage
+    if (state.beamStart == null && existing != null && existing.part == part) {
+        setTool(BimEditorTool.SELECT)
+        selectElement(existing.id)
+        return
+    }
+    fun name(): String {
+        val used = pieces.map { it.name }.toSet()
+        return generateSequence(1) { it + 1 }.map { part.label + " " + it }.first { it !in used }
+    }
+    fun roofAt(at: BimPoint2) = BimDrainageGeometry.surface(state.document, state.activeLevelId, at)
+    val piece = when (part) {
+        BimDrainPart.DRAIN -> {
+            if (roofAt(point) == null) return showMessage("Aquí no hay cubierta.")
+            BimDrainage(
+                BimBuildingId.generate(), name(), state.activeLevelId, point, part,
+                BimDrainage.DRAIN_OUTLET_MM, BimDrainage.DRAIN_GRATE_MM
+            )
+        }
+        BimDrainPart.GUTTER -> {
+            val start = state.beamStart
+            if (start == null) {
+                if (roofAt(point) == null) return showMessage("Aquí no hay cubierta.")
+                state = state.copy(beamStart = point, message = "Toca el final del canalón, donde desagua.")
+                return
+            }
+            state = state.copy(beamStart = null)
+            if (start.distanceTo(point) < 100.0) return showMessage("Canalón cancelado.")
+            BimDrainage(
+                BimBuildingId.generate(), name(), state.activeLevelId, start, part, BimDrainage.DRAIN_OUTLET_MM,
+                BimDrainage.GUTTER_WIDTH_MM, BimDrainage.GUTTER_DEPTH_MM, point,
+                BimDrainage.GUTTER_SLOPE_PERCENT
+            )
+        }
+        BimDrainPart.DOWNPIPE -> {
+            val drain = pieces.filter { it.part == BimDrainPart.DRAIN }
+                .filter { it.location.distanceTo(point) <= maxOf(toleranceMm, 400.0) }
+                .minByOrNull { it.location.distanceTo(point) }
+            val at = drain?.location ?: point
+            val top = roofAt(at)?.topAt?.invoke(at) ?: (level.elevationMm + level.heightMm)
+            // Baja hasta la planta más baja que tenga muros.
+            val ground = state.document.levels().filter { floor -> state.document.walls().any { it.levelId == floor.id } }
+                .minOfOrNull { it.elevationMm } ?: level.elevationMm
+            if (top - ground < 500.0) return showMessage("No hay altura para una bajante aquí.")
+            BimDrainage(
+                BimBuildingId.generate(), name(), state.activeLevelId, at, part, BimDrainage.PIPE_MM,
+                route = listOf(
+                    BimPoint3(at.xMm, at.yMm, top - 150.0 - level.elevationMm),
+                    BimPoint3(at.xMm, at.yMm, ground - level.elevationMm)
+                )
+            )
+        }
+    }
+    runWallCommand(BimBuildingCommands.put(state.document, piece), "«" + piece.name + "» creado.")
+}
+
+/** Deja la herramienta Bajante esperando el punto del quiebro. */
+internal fun BimEditorViewModel.divertDownpipe(id: BimBuildingId) {
+    setTool(BimEditorTool.DOWNPIPE)
+    state = state.copy(divertPipe = id, message = "Toca por dónde debe bajar después del quiebro.")
 }
 
 /** Dos toques: inicio y final. Se engancha a pilares y esquinas y encadena la siguiente. */

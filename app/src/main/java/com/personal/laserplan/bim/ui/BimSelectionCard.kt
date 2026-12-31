@@ -8,6 +8,8 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.bim.presentation.deleteSelection
 import com.personal.laserplan.bim.presentation.turnSelectedElement
 import com.personal.laserplan.bim.presentation.updateOpening
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.geometry.bim.BimBeam
 import com.personal.laserplan.geometry.bim.BimBuildingElement
 import com.personal.laserplan.geometry.bim.BimColumn
@@ -170,6 +172,28 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         Measure("Ancho", element.widthMm) { e, v -> (e as BimBeam).copy(widthMm = v) },
         Measure("Canto", element.depthMm) { e, v -> (e as BimBeam).copy(depthMm = v) }
     )
+    is BimDrainage -> when (element.part) {
+        BimDrainPart.DRAIN -> listOf(
+            Measure("Salida Ø", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
+            Measure("Rejilla Ø", element.widthMm) { e, v -> (e as BimDrainage).copy(widthMm = v) }
+        )
+        BimDrainPart.GUTTER -> listOf(
+            Measure("Ancho", element.widthMm) { e, v -> (e as BimDrainage).copy(widthMm = v) },
+            Measure("Fondo", element.depthMm) { e, v -> (e as BimDrainage).copy(depthMm = v) },
+            Measure("Pendiente %", element.slopePercent) { e, v -> (e as BimDrainage).copy(slopePercent = v) }
+        )
+        BimDrainPart.DOWNPIPE -> listOf(
+            Measure("Diámetro", element.diameterMm) { e, v -> (e as BimDrainage).copy(diameterMm = v) },
+            Measure("Arranque", element.route.first().zMm) { e, v ->
+                val pipe = e as BimDrainage
+                pipe.copy(route = listOf(pipe.route.first().copy(zMm = v)) + pipe.route.drop(1))
+            },
+            Measure("Final", element.route.last().zMm) { e, v ->
+                val pipe = e as BimDrainage
+                pipe.copy(route = pipe.route.dropLast(1) + pipe.route.last().copy(zMm = v))
+            }
+        )
+    }
     is BimSlabHole -> listOf(
         Measure("Ancho", element.widthMm) { e, v -> (e as BimSlabHole).copy(widthMm = v) },
         Measure("Fondo", element.depthMm) { e, v -> (e as BimSlabHole).copy(depthMm = v) }
@@ -217,5 +241,7 @@ private fun ElementCard(
         onTurn = if (turnable) viewModel::turnSelectedElement else null,
         onDelete = viewModel::deleteSelection,
         note = built?.let { "Altura en obra: " + formatMillimeters(it) + " mm" }
+            ?: (element as? BimDrainage)?.takeIf { it.part != BimDrainPart.DRAIN }
+                ?.let { "Longitud: " + formatMillimeters(it.lengthMm) + " mm" }
     )
 }

@@ -107,7 +107,7 @@ object BimLineAnchors {
                 // La escalera se ve en la planta de la que sale y en la que llega.
                 is BimStair -> it.levelId == levelId || it.topLink?.levelId == levelId
                 is BimSlabHole, is BimRoof -> it.levelId == levelId
-                is BimColumn, is BimBeam -> false
+                is BimColumn, is BimBeam, is BimDrainage -> false
             }
         }
         (columns + others).forEach { addEdges(BimAnchorKind.EDGE, it.id.value, edges(it).size) }
@@ -123,7 +123,7 @@ object BimLineAnchors {
         is BimColumn -> if (element.circular) emptyList()
         else BimElementPlacement.rings(element).flatMap(::ringEdges)
         is BimStair, is BimSlabHole -> BimElementPlacement.rings(element).flatMap(::ringEdges)
-        is BimBeam -> emptyList()
+        is BimBeam, is BimDrainage -> emptyList()
     }
 
     private fun ringEdges(ring: List<BimPoint2>): List<Pair<BimPoint2, BimPoint2>> =

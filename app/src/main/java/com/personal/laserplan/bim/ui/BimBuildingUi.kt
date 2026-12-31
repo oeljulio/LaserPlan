@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.divertDownpipe
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimDrainPart
 import com.personal.laserplan.bim.presentation.deleteSelectedElement
 import com.personal.laserplan.bim.presentation.editSlabType
 import com.personal.laserplan.bim.presentation.selectElement
@@ -353,6 +356,27 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                         directionDeg = it[4], waistMm = it[5], startLandingMm = it[6], autoSteps = element.autoSteps && !byHand,
                         topLink = element.topLink.takeIf { _ -> it[3] == element.riseMm }
                     ).adapted()
+                }
+            }
+            is BimDrainage -> {
+                Text(
+                    "Pluviales, sin cálculo de caudal: las medidas son las que escribas.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                when (element.part) {
+                    BimDrainPart.DRAIN -> Numbers(element, listOf(
+                        Field("Salida Ø mm", element.diameterMm), Field("Rejilla Ø mm", element.widthMm)
+                    ), viewModel) { element.copy(diameterMm = it[0], widthMm = it[1]) }
+                    BimDrainPart.GUTTER -> Numbers(element, listOf(
+                        Field("Ancho mm", element.widthMm), Field("Fondo mm", element.depthMm),
+                        Field("Pendiente %", element.slopePercent)
+                    ), viewModel) { element.copy(widthMm = it[0], depthMm = it[1], slopePercent = it[2]) }
+                    BimDrainPart.DOWNPIPE -> {
+                        Numbers(element, listOf(Field("Diámetro mm", element.diameterMm)), viewModel) {
+                            element.copy(diameterMm = it[0])
+                        }
+                        TextButton(onClick = { viewModel.divertDownpipe(element.id) }) { Text("Desviar en el falso techo") }
+                    }
                 }
             }
             is BimBeam -> {

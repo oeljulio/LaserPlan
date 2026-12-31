@@ -28,6 +28,19 @@ object BimElementPlacement {
         is BimRoof -> emptyList()
         // Sin documento: el rectángulo sin alargar los extremos.
         is BimBeam -> listOf(beamRing(element))
+        is BimDrainage -> drainRings(element)
+    }
+
+    private fun drainRings(element: BimDrainage): List<List<BimPoint2>> {
+        fun square(x: Double, y: Double, side: Double): List<BimPoint2> {
+            val h = side / 2.0
+            return listOf(BimPoint2(x - h, y - h), BimPoint2(x + h, y - h), BimPoint2(x + h, y + h), BimPoint2(x - h, y + h))
+        }
+        return when (element.part) {
+            BimDrainPart.DRAIN -> listOf(square(element.location.xMm, element.location.yMm, element.widthMm))
+            BimDrainPart.GUTTER -> listOf(BimDrainageGeometry.gutterRing(element))
+            BimDrainPart.DOWNPIPE -> element.route.map { square(it.xMm, it.yMm, element.diameterMm) }.distinct()
+        }
     }
 
     private fun beamRing(beam: BimBeam): List<BimPoint2> {
@@ -51,6 +64,9 @@ object BimElementPlacement {
         is BimSlabHole -> element.rotationDeg
         is BimRoof -> element.directionDeg
         is BimBeam -> Math.toDegrees(
+            atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
+        )
+        is BimDrainage -> Math.toDegrees(
             atan2(element.end.yMm - element.location.yMm, element.end.xMm - element.location.xMm)
         )
     }
@@ -78,12 +94,16 @@ object BimElementPlacement {
             is BimBeam -> element.copy(
                 location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm)
             )
+            is BimDrainage -> element.copy(
+                location = to, end = BimPoint2(element.end.xMm + dxMm, element.end.yMm + dyMm),
+                route = element.route.map { BimPoint3(it.xMm + dxMm, it.yMm + dyMm, it.zMm) }
+            )
         }
     }
 
     /** Gira el objeto sobre su centro hasta [degrees]. */
     fun turned(element: BimBuildingElement, degrees: Double): BimBuildingElement {
-        if (element is BimRoof) return element
+        if (element is BimRoof || element is BimDrainage) return element
         val pivot = centre(element)
         val turn = Math.toRadians(degrees - angle(element))
         val dx = element.location.xMm - pivot.xMm
@@ -97,7 +117,7 @@ object BimElementPlacement {
             is BimColumn -> element.copy(location = at, rotationDeg = value)
             is BimStair -> element.copy(location = at, directionDeg = value)
             is BimSlabHole -> element.copy(location = at, rotationDeg = value)
-            is BimRoof -> element
+            is BimRoof, is BimDrainage -> element
             is BimBeam -> {
                 val ex = element.end.xMm - pivot.xMm
                 val ey = element.end.yMm - pivot.yMm
@@ -134,7 +154,7 @@ object BimElementPlacement {
         toleranceMm: Double,
         ignored: Set<BimBuildingId> = emptySet()
     ): BimElementSnap {
-        if (element is BimRoof) return BimElementSnap(element)
+        if (element is BimRoof || element is BimDrainage) return BimElementSnap(element)
         val guides = ArrayList<Pair<BimPoint2, BimPoint2>>()
         val used = ArrayList<Pair<Double, Double>>()
         var current: BimBuildingElement = element

@@ -3,7 +3,8 @@ package com.personal.laserplan.geometry.bim
 /** Categorías que se pueden ocultar en las vistas. */
 enum class BimVisibilityCategory(val label: String) {
     WALLS("Muros"), OPENINGS("Puertas y ventanas"), COLUMNS("Pilares"), BEAMS("Vigas"),
-    SLABS("Forjados"), ROOFS("Cubiertas"), STAIRS("Escaleras"), FOUNDATIONS("Cimientos"), TERRAIN("Terreno")
+    SLABS("Forjados"), ROOFS("Cubiertas"), STAIRS("Escaleras"), FOUNDATIONS("Cimientos"), TERRAIN("Terreno"),
+    DRAINAGE("Instalaciones · Pluviales")
 }
 
 /**
@@ -43,6 +44,7 @@ data class BimVisibility(
                 is BimStair -> BimVisibilityCategory.STAIRS
                 // El hueco de forjado se dibuja sobre el forjado.
                 is BimSlabHole -> BimVisibilityCategory.SLABS
+                is BimDrainage -> BimVisibilityCategory.DRAINAGE
             }
             consider(element.id.value, category)
         }
@@ -83,6 +85,7 @@ data class BimVisibility(
                 is BimRoof -> "roof|${element.form}|${element.typeId?.value ?: element.thicknessMm.toString()}"
                 is BimStair -> "stair"
                 is BimSlabHole -> "hole"
+                is BimDrainage -> "drainage|${element.part}|${element.diameterMm}"
             }
         }
     }

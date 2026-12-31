@@ -49,6 +49,9 @@ import com.personal.laserplan.geometry.bim.BimPad
 import com.personal.laserplan.geometry.bim.BimTieBeam
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimColumn
+import com.personal.laserplan.geometry.bim.BimDrainPart
+import com.personal.laserplan.geometry.bim.BimDrainage
+import com.personal.laserplan.geometry.bim.BimPoint3
 import com.personal.laserplan.geometry.bim.BimBuildingId
 import com.personal.laserplan.geometry.bim.BimBuildingElement
 import com.personal.laserplan.geometry.bim.BimSlabType
@@ -158,6 +161,9 @@ object BimNativeCodec {
     /** Desvío lateral de las vigas. */
     const val BEAM_OFFSET_SCHEMA_VERSION = 30
 
+    /** Sumideros, canalones y bajantes. */
+    const val DRAINAGE_SCHEMA_VERSION = 31
+
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
         val fixed = document.walls().filter { it.fixedHeight }.map { it.id.value } +
@@ -176,7 +182,8 @@ object BimNativeCodec {
         // Como las anteriores, escribe todas las secciones de las versiones previas.
         val landed = document.elements().any { it is BimStair && it.startLandingMm > 0.0 }
         val shifted = document.elements().any { it is BimBeam && it.offsetMm != 0.0 }
-        val detailed = shifted || landed || document.levels().any { level ->
+        val drained = document.elements().any { it is BimDrainage }
+        val detailed = drained || shifted || landed || document.levels().any { level ->
             level.foundation?.let {
                 it.footingTopMm != null || !it.automaticBeams || it.pads.isNotEmpty() || it.ties.isNotEmpty()
             } == true
@@ -500,7 +507,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (drained) DRAINAGE_SCHEMA_VERSION else if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -546,7 +553,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..BEAM_OFFSET_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..DRAINAGE_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -1100,6 +1107,7 @@ object BimNativeCodec {
                 is BimStair -> "stair"
                 is BimSlabHole -> "hole"
                 is BimBeam -> "beam"
+                is BimDrainage -> "drainage"
             },
             "id" to element.id.value, "name" to element.name, "levelId" to element.levelId.value,
             "xMm" to element.location.xMm, "yMm" to element.location.yMm
@@ -1159,6 +1167,12 @@ object BimNativeCodec {
                 element.endTopMm?.let { top -> map["endTopMm"] = top }
                 if (element.offsetMm != 0.0) map["offsetMm"] = element.offsetMm
             }
+            is BimDrainage -> map.putAll(linkedMapOf<String, Any?>(
+                "part" to element.part.name, "diameterMm" to element.diameterMm, "widthMm" to element.widthMm,
+                "depthMm" to element.depthMm, "endXMm" to element.end.xMm, "endYMm" to element.end.yMm,
+                "slopePercent" to element.slopePercent,
+                "route" to element.route.map { listOf(it.xMm, it.yMm, it.zMm) }
+            ))
         }
         return map
     }
@@ -1246,6 +1260,9 @@ object BimNativeCodec {
             )
             "hole" -> setOf("widthMm", "depthMm", "rotationDeg")
             "beam" -> setOf("endXMm", "endYMm", "widthMm", "depthMm", "materialId")
+            "drainage" -> setOf(
+                "part", "diameterMm", "widthMm", "depthMm", "endXMm", "endYMm", "slopePercent", "route"
+            )
             else -> throw BimModelException("Elemento desconocido en " + path + ".")
         }
         val opening = if (kind == "stair" && "headroomMm" in item) STAIR_OPENING_KEYS else emptySet()
@@ -1307,10 +1324,25 @@ object BimNativeCodec {
                 if ("endTopMm" in item) value("endTopMm") else null,
                 offsetMm = if ("offsetMm" in outline) value("offsetMm") else 0.0
             )
+            "drainage" -> BimDrainage(
+                id, name, level, at, enumValue(string(item, "part", path), BimDrainPart.values(), path + ".part"),
+                value("diameterMm"), value("widthMm"), value("depthMm"),
+                BimPoint2(value("endXMm"), value("endYMm")), value("slopePercent"),
+                decodeRoute(item["route"], path + ".route")
+            )
             else -> BimSlabHole(
                 id, name, level, at, value("widthMm"), value("depthMm"), value("rotationDeg"),
                 if (outline.isEmpty()) emptyList() else decodeRing(item["outline"], path + ".outline")
             )
+        }
+    }
+
+    private fun decodeRoute(raw: Any?, path: String): List<BimPoint3> {
+        val list = raw as? List<*> ?: throw BimNativeFormatException(path + " debe ser una lista.")
+        return list.map { entry ->
+            val point = entry as? List<*>
+            if (point == null || point.size != 3) throw BimNativeFormatException(path + " debe tener ternas.")
+            BimPoint3(numberValue(point[0], path), numberValue(point[1], path), numberValue(point[2], path))
         }
     }
 

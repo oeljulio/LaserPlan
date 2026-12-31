@@ -151,7 +151,9 @@ internal fun BimToolBar(
         )
         BimToolCategory.SLABS -> listOf(
             tool("Forjado", BimEditorTool.SLAB), tool("Cubierta", BimEditorTool.ROOF),
-            tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE)
+            tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
+            tool("Sumidero", BimEditorTool.DRAIN), tool("Canalón", BimEditorTool.GUTTER),
+            tool("Bajante", BimEditorTool.DOWNPIPE)
         )
         BimToolCategory.PLANS -> listOf(
             tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT),
@@ -239,6 +241,9 @@ private fun toolName(state: BimEditorUiState): String = when (state.activeTool) 
     BimEditorTool.ROOM -> "Recinto"
     BimEditorTool.COLUMN -> "Pilar"
     BimEditorTool.BEAM -> "Viga"
+    BimEditorTool.DRAIN -> "Sumidero"
+    BimEditorTool.GUTTER -> "Canalón"
+    BimEditorTool.DOWNPIPE -> "Bajante"
     BimEditorTool.SLAB -> "Forjado"
     BimEditorTool.ROOF -> "Cubierta"
     BimEditorTool.STAIR -> "Escalera"
