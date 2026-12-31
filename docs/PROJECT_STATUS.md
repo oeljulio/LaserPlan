@@ -27,7 +27,9 @@ pendiente de prueba en el móvil.
 
 ## Vivienda de prueba: cinco añadidos (en `bim/contraventanas`)
 
-Sin unir a `main`, sin probar en el móvil. CI #646 verde en `093d032`, APK Debug firmada.
+Sin unir a `main`. CI #648 verde en `97f9464`, APK Debug firmada. El usuario probó en el móvil la
+compilación #647 y la dio por buena salvo la albardilla recortada sobre el canalón, corregida en
+#648 y pendiente de ver.
 
 - Contraventanas de lamas y puertas o ventanas de lamas, como opción del tipo de hueco (formato 35).
   No se comprueba el choque de las hojas abiertas.
