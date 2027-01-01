@@ -780,10 +780,7 @@ object BimPlanSheetBuilder {
     ) {
         val anchor = BimTags.anchor(document, tag.target, tag.targetId) ?: return
         val at = BimTags.position(document, tag) ?: return
-        val faces = if (tag.target != BimTagTarget.ROOM) emptyList() else BimRoomGeometry.faces(
-            projection.wallRegions, projection.drafting.filterIsInstance<BimRoomSeparator>()
-        )
-        val lines = BimTags.lines(document, tag, faces)
+        val text = BimTags.text(document, tag)
         if (tag.leader && anchor.distanceTo(at) > TAG_RADIUS_MM * scale) {
             val cut = 1.0 - TAG_RADIUS_MM * scale / anchor.distanceTo(at)
             drawing.line(
@@ -794,7 +791,7 @@ object BimPlanSheetBuilder {
             drawing.add(BimSheetArc(anchor, 0.5 * scale, 0.0, 360.0, PEN_FINE))
         }
         val r = TAG_RADIUS_MM * scale
-        val wide = maxOf(r, (lines.first().length + 1) * 0.9 * scale)
+        val wide = maxOf(r, (text.length + 1) * 0.9 * scale)
         when (BimTags.shape(document, tag)) {
             BimTagShape.CIRCLE -> drawing.add(BimSheetArc(at, wide, 0.0, 360.0, PEN_FINE))
             BimTagShape.HEXAGON -> drawing.path(
@@ -812,12 +809,17 @@ object BimPlanSheetBuilder {
                 )),
                 true, pen = PEN_FINE
             )
-            BimTagShape.NONE -> Unit
+            // Rombo apaisado: el número del recinto.
+            BimTagShape.DIAMOND -> drawing.path(
+                listOf(listOf(
+                    BimPoint2(at.xMm - wide * 2, at.yMm), BimPoint2(at.xMm, at.yMm + r * 1.2),
+                    BimPoint2(at.xMm + wide * 2, at.yMm), BimPoint2(at.xMm, at.yMm - r * 1.2)
+                )),
+                true, pen = PEN_FINE
+            )
         }
-        if (tag.target == BimTagTarget.ROOM) {
-            drawing.add(BimSheetText(at, lines.first(), 3.5, true))
-            lines.getOrNull(1)?.let { drawing.add(BimSheetText(at, "\n$it", 2.8, true)) }
-        } else drawing.add(BimSheetText(at, lines.first(), 2.5, true, dropMm = 0.9))
+        drawing.add(BimSheetText(at, text, 2.5, true, dropMm = 0.9))
+
     }
 
     /** Pasa los dibujos de mm de modelo a mm de papel, centrados, y añade marco y rótulo. */

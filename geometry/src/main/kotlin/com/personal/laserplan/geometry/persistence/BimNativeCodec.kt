@@ -242,7 +242,8 @@ object BimNativeCodec {
         val suspended = document.levels().any { it.foundation?.sanitary != null }
         // Los formatos más altos escriben también todo lo anterior.
         val finishTyped = document.partTypes().any { it is BimCeilingType || it is BimTilingType }
-        val tagged = document.draftingItems().any { it is BimTag }
+        val tagged = document.draftingItems().any { it is BimTag } ||
+            document.spaces().any { it.number.isNotEmpty() }
         val sloped = tagged || document.elements().any { it is BimRoof && it.falls != null }
         val renderedTop = sloped || document.elements().any { it is BimRoof && it.parapetFinish?.rendered == true }
         // La versión 40 escribe también las listas de tipos, aunque estén vacías.
@@ -434,6 +435,7 @@ object BimNativeCodec {
                     "verticalExtent" to extent
                 ).apply {
                     if (rooms) put("location", it.location?.let { p -> linkedMapOf("xMm" to p.xMm, "yMm" to p.yMm) })
+                    if (it.number.isNotEmpty()) put("number", it.number)
                 }
             },
             "documentation" to document.documentation().sortedBy { it.id.value }.map {
@@ -785,7 +787,8 @@ object BimNativeCodec {
                 val item = objectValue(raw, path)
                 exactKeys(item, setOf("id", "name", "levelId", "boundaryNodeIds",
                     "boundaryWallIds", "verticalExtent") +
-                    if (version >= ROOMS_SCHEMA_VERSION) setOf("location") else emptySet(), path)
+                    (if (version >= ROOMS_SCHEMA_VERSION) setOf("location") else emptySet()) +
+                    (if (version >= TAGS_SCHEMA_VERSION && "number" in item) setOf("number") else emptySet()), path)
                 val location = if (version >= ROOMS_SCHEMA_VERSION) item["location"]?.let { raw ->
                     val point = objectValue(raw, path + ".location")
                     exactKeys(point, setOf("xMm", "yMm"), path + ".location")
@@ -811,7 +814,8 @@ object BimNativeCodec {
                     stringArray(item["boundaryNodeIds"], path + ".boundaryNodeIds").map(::BimNodeId),
                     stringArray(item["boundaryWallIds"], path + ".boundaryWallIds").map(::BimWallId),
                     extent,
-                    location
+                    location,
+                    if ("number" in item) string(item, "number", path) else ""
                 )
             }
             val documentation = array(payload, "documentation", "payload").mapIndexed { index, raw ->

@@ -10,6 +10,7 @@ import com.personal.laserplan.geometry.jts.BimRoomFace
 import com.personal.laserplan.geometry.bim.BimProjectionOutcome
 import com.personal.laserplan.geometry.bim.BimPlanProjector
 import com.personal.laserplan.geometry.bim.BimRoomCommands
+import com.personal.laserplan.geometry.bim.BimTags
 import com.personal.laserplan.geometry.bim.BimSlab
 import com.personal.laserplan.geometry.bim.BimSlabCommands
 import com.personal.laserplan.geometry.bim.BimSlabId
@@ -46,6 +47,7 @@ internal fun BimEditorViewModel.placeRoom(point: BimPoint2) {
     }
     try {
         val room = BimRoomCommands.create(state.document, state.activeLevelId, face, state.roomName)
+            .copy(number = BimTags.nextRoomNumber(state.document))
         runWallCommand(BimCommand.PutSpace(room), "«" + room.name + "» creado.")
     } catch (error: Exception) {
         state = state.copy(message = error.message ?: "No se pudo crear el recinto.")
@@ -219,7 +221,7 @@ fun BimEditorViewModel.selectSpace(id: BimSpaceId?) {
 }
 
 /** Cambia nombre y altura libre del recinto seleccionado. */
-fun BimEditorViewModel.updateSelectedSpace(name: String, heightMm: Double?) {
+fun BimEditorViewModel.updateSelectedSpace(name: String, heightMm: Double?, number: String? = null) {
     val room = state.selectedSpaceId?.let(state.document::space) ?: return
     if (name.isBlank() || heightMm == null || !heightMm.isFinite() || heightMm <= 0.0) {
         state = state.copy(message = "Indica un nombre y una altura válida en milímetros.")
@@ -227,9 +229,14 @@ fun BimEditorViewModel.updateSelectedSpace(name: String, heightMm: Double?) {
     }
     runWallCommand(
         BimCommand.PutSpace(
-            room.copy(name = name.trim(), verticalExtent = BimSpaceVerticalExtent.Unconnected(heightMm))
+            room.copy(
+                name = name.trim(), verticalExtent = BimSpaceVerticalExtent.Unconnected(heightMm),
+                number = number?.trim()?.take(12) ?: room.number
+            )
         ),
-        "Recinto actualizado."
+        state.document.spaces().firstOrNull {
+            it.id != room.id && !number.isNullOrBlank() && it.number == number.trim()
+        }?.let { "Ojo: «" + it.name + "» ya tiene ese número." } ?: "Recinto actualizado."
     )
 }
 

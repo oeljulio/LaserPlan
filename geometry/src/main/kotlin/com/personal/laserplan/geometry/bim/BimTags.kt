@@ -2,7 +2,6 @@ package com.personal.laserplan.geometry.bim
 
 import com.personal.laserplan.geometry.jts.BimRoomFace
 import com.personal.laserplan.geometry.jts.BimRoomGeometry
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -27,7 +26,7 @@ data class BimTag(
 ) : BimDraftingItem
 
 /** Forma del recuadro de una etiqueta. */
-enum class BimTagShape { CIRCLE, HEXAGON, BOX, NONE }
+enum class BimTagShape { CIRCLE, HEXAGON, BOX, DIAMOND }
 
 /** Dónde va cada etiqueta, qué dice y cuáles faltan. */
 object BimTags {
@@ -57,7 +56,7 @@ object BimTags {
     }
 
     fun shape(document: BimDocument, tag: BimTag): BimTagShape = when (tag.target) {
-        BimTagTarget.ROOM -> BimTagShape.NONE
+        BimTagTarget.ROOM -> BimTagShape.DIAMOND
         BimTagTarget.COLUMN -> BimTagShape.BOX
         BimTagTarget.OPENING ->
             if (document.opening(BimOpeningId(tag.targetId))?.type == BimOpeningType.WINDOW) BimTagShape.HEXAGON
@@ -73,16 +72,32 @@ object BimTags {
                 .orEmpty()
         }
         BimTagTarget.COLUMN -> (document.element(BimBuildingId(tag.targetId)) as? BimColumn)?.name.orEmpty()
-        BimTagTarget.ROOM -> document.spaces().firstOrNull { it.id.value == tag.targetId }?.name.orEmpty()
+        BimTagTarget.ROOM -> document.spaces().firstOrNull { it.id.value == tag.targetId }?.number.orEmpty()
     }
 
-    /** Líneas de texto de la etiqueta; un recinto añade su superficie si está cerrado. */
-    fun lines(document: BimDocument, tag: BimTag, faces: List<BimRoomFace>): List<String> {
-        val name = tag.code.ifBlank { automaticCode(document, tag) }
-        if (tag.target != BimTagTarget.ROOM) return listOf(name)
-        val location = anchor(document, tag.target, tag.targetId) ?: return listOf(name)
-        val face = BimRoomGeometry.faceAt(faces, location) ?: return listOf(name)
-        return listOf(name, String.format(Locale.US, "%.2f", face.areaMm2 / 1e6).replace('.', ',') + " m²")
+    /** Texto de la etiqueta: el código del elemento o, en un recinto, su número. */
+    fun text(document: BimDocument, tag: BimTag): String = tag.code.ifBlank { automaticCode(document, tag) }
+
+    /** El primer número sin usar después del mayor que haya. */
+    fun nextRoomNumber(document: BimDocument): String =
+        ((document.spaces().mapNotNull { it.number.toIntOrNull() }.maxOrNull() ?: 0) + 1).toString()
+
+    /**
+     * Órdenes que dejan puestas [tags]. El número de un recinto es suyo, no de la etiqueta:
+     * lo que se escriba en ella cambia el recinto, y el que no tenga número recibe el siguiente.
+     */
+    fun commands(document: BimDocument, tags: List<BimTag>): List<BimCommand> {
+        var next = nextRoomNumber(document).toInt()
+        return tags.flatMap { tag ->
+            if (tag.target != BimTagTarget.ROOM) return@flatMap listOf(BimCommand.PutDrafting(tag))
+            val room = document.spaces().firstOrNull { it.id.value == tag.targetId }
+                ?: return@flatMap listOf(BimCommand.PutDrafting(tag))
+            val number = tag.code.trim().ifBlank { room.number }.ifBlank { (next++).toString() }
+            listOfNotNull(
+                BimCommand.PutSpace(room.copy(number = number)).takeIf { number != room.number },
+                BimCommand.PutDrafting(tag.copy(code = ""))
+            )
+        }
     }
 
     /**
@@ -95,7 +110,8 @@ object BimTags {
     ): BimTag? {
         val anchor = anchor(document, target, targetId) ?: return null
         val tag = BimTag(BimDraftingId.generate(), levelId, target, targetId, 0.0, 0.0, leader = leader)
-        if (automaticCode(document, tag).isBlank()) return null
+        // Un recinto sin número lo recibe al ponerle la etiqueta.
+        if (target != BimTagTarget.ROOM && automaticCode(document, tag).isBlank()) return null
         return when (target) {
             BimTagTarget.ROOM -> moved(
                 document, tag, BimRoomGeometry.faceAt(faces, anchor)?.interiorPoint ?: anchor

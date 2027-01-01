@@ -883,7 +883,7 @@ fun BimEditorScreen(
                 drawWallHandles(state, primaryColor)
             }
             BimDimensionLayer(state, canvasSize)
-            BimTagLayer(state, canvasSize, roomFaces)
+            BimTagLayer(state, canvasSize)
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             BimViewFrame(viewModel, state, canvasSize, surfaceColor, primaryColor)

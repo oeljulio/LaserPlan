@@ -29,7 +29,7 @@ object BimRoomReport {
     fun rows(document: BimDocument, levelId: BimLevelId, faces: List<BimRoomFace>): List<BimRoomRow> {
         val counted = HashSet<BimRoomFace>()
         return document.spaces().filter { it.levelId == levelId && it.location != null }
-            .sortedBy { it.name.lowercase() }
+            .sortedWith(compareBy<BimSpace>({ it.number.toIntOrNull() ?: Int.MAX_VALUE }, { it.name.lowercase() }))
             .map { room ->
                 val face = BimRoomGeometry.faceAt(faces, room.location!!)
                 val shared = face != null && !counted.add(face)

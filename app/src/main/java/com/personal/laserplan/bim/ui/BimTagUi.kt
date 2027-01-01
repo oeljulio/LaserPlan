@@ -45,12 +45,11 @@ import com.personal.laserplan.geometry.bim.BimTag
 import com.personal.laserplan.geometry.bim.BimTagShape
 import com.personal.laserplan.geometry.bim.BimTagTarget
 import com.personal.laserplan.geometry.bim.BimTags
-import com.personal.laserplan.geometry.jts.BimRoomFace
 import kotlin.math.hypot
 
 /** Etiquetas de la planta y la que se está colocando, que sigue al dedo. */
 @Composable
-internal fun BimTagLayer(state: BimEditorUiState, size: IntSize, faces: List<BimRoomFace>) {
+internal fun BimTagLayer(state: BimEditorUiState, size: IntSize) {
     val pending = state.tagPending?.takeIf { state.activeTool == BimEditorTool.TAG }
     val tags = state.shownTags().filter { it.id != pending?.id }
     if (size.width <= 0 || size.height <= 0 || (tags.isEmpty() && pending == null)) return
@@ -59,17 +58,17 @@ internal fun BimTagLayer(state: BimEditorUiState, size: IntSize, faces: List<Bim
     val ink = Color(0xFF344054)
     val selected = MaterialTheme.colorScheme.primary
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
-        tags.forEach { drawTag(state, it, faces, ink, measurer, style) }
+        tags.forEach { drawTag(state, it, ink, measurer, style) }
         pending?.let {
             val finger = state.previewPoint
             val shown = if (finger == null) it else BimTags.moved(state.document, it, finger)
-            drawTag(state, shown, faces, selected, measurer, style)
+            drawTag(state, shown, selected, measurer, style)
         }
     }
 }
 
 private fun DrawScope.drawTag(
-    state: BimEditorUiState, tag: BimTag, faces: List<BimRoomFace>, color: Color,
+    state: BimEditorUiState, tag: BimTag, color: Color,
     measurer: TextMeasurer, style: TextStyle
 ) {
     fun screen(point: BimPoint2) =
@@ -78,7 +77,7 @@ private fun DrawScope.drawTag(
     val anchor = BimTags.anchor(state.document, tag.target, tag.targetId)?.let(::screen) ?: return
     val at = BimTags.position(state.document, tag)?.let(::screen) ?: return
     val text = measurer.measure(
-        BimTags.lines(state.document, tag, faces).joinToString("\n"),
+        BimTags.text(state.document, tag),
         style.copy(color = color, textAlign = TextAlign.Center)
     )
     val halfHeight = text.size.height / 2f + 2.dp.toPx()
@@ -107,12 +106,17 @@ private fun DrawScope.drawTag(
         BimTagShape.BOX -> path.addRect(
             androidx.compose.ui.geometry.Rect(at - Offset(halfWidth, halfHeight), Size(halfWidth * 2, halfHeight * 2))
         )
-        BimTagShape.NONE -> Unit
+        BimTagShape.DIAMOND -> {
+            val wide = maxOf(halfWidth * 1.6f, halfHeight * 2.2f)
+            path.moveTo(at.x - wide, at.y)
+            path.lineTo(at.x, at.y - halfHeight * 1.3f)
+            path.lineTo(at.x + wide, at.y)
+            path.lineTo(at.x, at.y + halfHeight * 1.3f)
+            path.close()
+        }
     }
-    if (tag.target != BimTagTarget.ROOM) {
-        drawPath(path, Color.White.copy(alpha = 0.9f))
-        drawPath(path, color, style = Stroke(1.5.dp.toPx()))
-    }
+    drawPath(path, Color.White.copy(alpha = 0.9f))
+    drawPath(path, color, style = Stroke(1.5.dp.toPx()))
     val corner = at - Offset(text.size.width / 2f, text.size.height / 2f)
     // Fuera de pantalla no se puede pintar texto.
     if (corner.x >= 0f && corner.y >= 0f && corner.x + text.size.width <= size.width &&
@@ -145,7 +149,12 @@ internal fun BimTagOptions(state: BimEditorUiState, viewModel: BimEditorViewMode
     if (pending != null) {
         OutlinedTextField(
             pending.code, viewModel::setTagCode, singleLine = true, modifier = Modifier.width(220.dp).testTag("tag-code"),
-            label = { Text("Texto (automático: " + BimTags.automaticCode(state.document, pending) + ")") }
+            label = {
+                Text(
+                    if (pending.target == BimTagTarget.ROOM) "Número del recinto"
+                    else "Código (automático: " + BimTags.automaticCode(state.document, pending) + ")"
+                )
+            }
         )
     }
 }

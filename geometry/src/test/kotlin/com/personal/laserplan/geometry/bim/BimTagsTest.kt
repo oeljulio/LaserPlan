@@ -45,8 +45,8 @@ class BimTagsTest {
     fun laEtiquetaDeUnaPuertaLlevaElCodigoDelCuadroYSigueAlHueco() {
         val document = wall()
         val tag = draft(document)
-        assertEquals(listOf("PT1"), BimTags.lines(document, tag, emptyList()))
-        assertEquals(listOf("PT9"), BimTags.lines(document, tag.copy(code = "PT9"), emptyList()))
+        assertEquals(listOf("PT1"), listOf(BimTags.text(document, tag)))
+        assertEquals(listOf("PT9"), listOf(BimTags.text(document, tag.copy(code = "PT9"))))
         assertEquals(BimTagShape.CIRCLE, BimTags.shape(document, tag))
         val before = BimTags.position(document, tag)!!
         val opening = document.opening(BimOpeningId("p"))!!

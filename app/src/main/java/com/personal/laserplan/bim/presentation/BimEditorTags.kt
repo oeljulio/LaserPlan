@@ -45,9 +45,15 @@ internal fun BimEditorViewModel.placeTag(point: BimPoint2, toleranceMm: Double) 
             return
         }
         val existing = touched ?: state.shownTags().firstOrNull { it.target == target.first && it.targetId == target.second }
-        val tag = existing ?: BimTags.draft(
+        val found = existing ?: BimTags.draft(
             state.document, state.activeLevelId, target.first, target.second, roomFaces(), state.tagLeader
         )
+        // En un recinto el campo enseña su número, o el que va a recibir.
+        val tag = found?.let {
+            if (it.target != BimTagTarget.ROOM) it
+            else it.copy(code = BimTags.automaticCode(state.document, it)
+                .ifBlank { BimTags.nextRoomNumber(state.document) })
+        }
         state = if (tag == null) state.copy(message = "Este hueco no lleva código.")
         else state.copy(
             tagPending = tag, tagLeader = tag.leader,
@@ -62,8 +68,17 @@ private fun BimEditorViewModel.commitTag(tag: BimTag) {
     val back = state.tagFromSelect
     state = state.copy(tagPending = null, previewPoint = null)
     // Sin cambios no hay nada que anotar ni que deshacer.
-    if (state.document.draftingItems().none { it == tag }) {
-        runWallCommand(BimCommand.PutDrafting(tag), "Etiqueta puesta.")
+    val commands = BimTags.commands(state.document, listOf(tag)).filterNot { command ->
+        command is BimCommand.PutDrafting && state.document.draftingItems().any { it == command.value }
+    }
+    if (commands.isNotEmpty()) {
+        val twin = state.document.spaces().firstOrNull {
+            tag.target == BimTagTarget.ROOM && it.id.value != tag.targetId && it.number == tag.code.trim()
+        }
+        runWallCommand(
+            commands.singleOrNull() ?: BimCommand.Batch(commands),
+            if (twin == null) "Etiqueta puesta." else "Ojo: «" + twin.name + "» ya tiene ese número."
+        )
     }
     if (back) setTool(BimEditorTool.SELECT)
 }
@@ -97,15 +112,15 @@ fun BimEditorViewModel.tagAll() {
     try {
         val done = state.shownTags().map { it.target to it.targetId }.toSet()
         val faces = roomFaces()
-        val commands = BimTags.taggable(state.document, state.activeLevelId)
+        val tags = BimTags.taggable(state.document, state.activeLevelId)
             .filter { it !in done && it.second !in state.hiddenIds }
             .mapNotNull { (target, id) ->
                 BimTags.draft(state.document, state.activeLevelId, target, id, faces, state.tagLeader)
             }
-            .map { BimCommand.PutDrafting(it) }
+        val commands = BimTags.commands(state.document, tags)
         state = state.copy(tagPending = null)
         if (commands.isEmpty()) state = state.copy(message = "No queda nada por etiquetar.")
-        else runWallCommand(BimCommand.Batch(commands), "Etiquetas puestas: " + commands.size + ".")
+        else runWallCommand(BimCommand.Batch(commands), "Etiquetas puestas: " + tags.size + ".")
     } catch (error: Exception) {
         state = state.copy(message = error.message ?: "No se pudo etiquetar.")
     }

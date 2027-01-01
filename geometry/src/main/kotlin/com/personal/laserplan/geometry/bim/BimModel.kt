@@ -423,7 +423,9 @@ data class BimSpace(
      * Punto de un recinto que se deduce de las caras de los muros; en ese caso
      * las listas de contorno están vacías.
      */
-    val location: BimPoint2? = null
+    val location: BimPoint2? = null,
+    /** Número que enseña la etiqueta en planta; vacío en recintos que aún no lo tienen. */
+    val number: String = ""
 )
 
 /**
