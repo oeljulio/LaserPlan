@@ -68,6 +68,8 @@ internal fun BimMoveChip(viewModel: BimEditorViewModel, modifier: Modifier = Mod
             millimetres(move.distanceMm), { Text("Distancia desde donde estaba (mm)") }, steps = true,
             onAccept = { text ->
                 typing = false
+                // La cifra se muestra redondeada: aceptarla sin tocarla no debe mover nada.
+                if (text == millimetres(move.distanceMm)) return@BimKeypadDialog
                 val value = text.trim().replace(',', '.').toDoubleOrNull()
                 if (value == null) viewModel.showMessage("Revisa los números.") else viewModel.setMoveDistance(value)
             },

@@ -10,34 +10,23 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.personal.laserplan.bim.presentation.BimEditorUiState
@@ -63,7 +52,9 @@ private class BimTapDimension(
     val from: Offset,
     val to: Offset,
     val valueMm: Double,
-    val apply: (Double) -> Unit
+    val apply: (Double) -> Unit,
+    /** Puntos medidos, cuando la cota se dibuja apartada de ellos. */
+    val origin: Pair<Offset, Offset>? = null
 )
 
 private fun BimDimensionReference.shortLabel() = when (this) {
@@ -86,7 +77,9 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     val height = size.height.toDouble()
     fun screen(point: BimPoint2) = state.viewport.modelToScreen(point, width, height)
         .let { Offset(it.xPx.toFloat(), it.yPx.toFloat()) }
-    val gap = with(LocalDensity.current) { 40.dp.toPx() }
+    // Separación que deja libres el objeto y sus tiradores.
+    val gap = with(LocalDensity.current) { 52.dp.toPx() }
+    val sideGap = with(LocalDensity.current) { 24.dp.toPx() }
 
     /** Separa la cota del muro, hacia el lado [side] de la línea de [from] a [to]. */
     fun aside(from: BimPoint2, to: BimPoint2, side: Int): Pair<Offset, Offset> {
@@ -94,7 +87,9 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         val b = screen(to)
         val length = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1f)
         // La pantalla invierte el eje Y, y con él la izquierda del modelo.
-        val shift = Offset((b.y - a.y) / length, -(b.x - a.x) / length) * (gap * side)
+        val normal = Offset((b.y - a.y) / length, -(b.x - a.x) / length)
+        // La etiqueta es más ancha que alta: junto a un muro vertical necesita más sitio.
+        val shift = normal * ((gap + sideGap * abs(normal.x)) * side)
         return a + shift to b + shift
     }
 
@@ -103,6 +98,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     val faces = remember(state.projection) {
         state.projection?.let { BimRoomGeometry.faces(it.wallRegions) }.orEmpty()
     }
+    val under = with(LocalDensity.current) { 36.dp.toPx() }
     var moveStart by remember(wall?.id) { mutableStateOf<Boolean?>(null) }
     val dimensions = ArrayList<BimTapDimension>()
     var arrow: Pair<Offset, String>? = null
@@ -116,6 +112,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         return end to if (abs(dx) >= abs(dy)) (if (dx > 0) "→" else "←") else (if (dy > 0) "↓" else "↑")
     }
     var reference: Offset? = null
+    val referenceStep = with(LocalDensity.current) { 44.dp.toPx() }
 
     val line = state.selectedDimensionId?.let { id ->
         state.document.draftingItems().firstOrNull { it.id == id } as? BimDimensionLine
@@ -144,7 +141,11 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
             from, to, span.lengthMm) { viewModel.setWallFaceLength(it, span.lengthMm, movesStart) }
         arrow = if (movesStart) arrowAt(from, to) else arrowAt(to, from)
         onArrow = { moveStart = !(moveStart ?: BimWallStretch.movesStartByDefault(state.document, wall.id)) }
-        reference = (from + to) / 2f
+        // El cambio de línea va por fuera de la cifra, nunca de vuelta sobre el muro.
+        val label = (from + to) / 2f
+        val onWall = (screen(span.from) + screen(span.to)) / 2f
+        val below = abs(label.y - onWall.y) < abs(label.x - onWall.x) || label.y >= onWall.y
+        reference = label + Offset(0f, if (below) referenceStep else -referenceStep)
     } else if (opening != null) {
         val host = state.document.wall(opening.hostWallId)
         val a = host?.let { state.document.node(it.startNodeId)?.position }
@@ -177,21 +178,27 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         if (element != null) {
             val centre = BimElementPlacement.centre(element)
             val rings = state.projection?.wallRegions.orEmpty().flatMap { listOf(it.outerRing) + it.holes }
+            // Las cotas se apartan del objeto: la horizontal por debajo y la vertical a su izquierda.
+            val points = BimElementPlacement.rings(element).flatten().map(::screen)
+            val bottom = (points.maxOfOrNull { it.y } ?: screen(centre).y) + under
+            val left = (points.minOfOrNull { it.x } ?: screen(centre).x) - gap - sideGap
             nearestFace(rings, centre, horizontal = true)?.let { face ->
                 val value = abs(centre.xMm - face.xMm)
                 val side = if (centre.xMm > face.xMm) 1.0 else -1.0
+                val from = screen(face)
+                val to = screen(centre)
                 dimensions += BimTapDimension("dimension-x", "Del centro a la cara, en horizontal",
-                    screen(face), screen(centre), value) {
-                    viewModel.moveSelectedElement((it - value) * side, 0.0)
-                }
+                    Offset(from.x, bottom), Offset(to.x, bottom), value,
+                    { viewModel.moveSelectedElement((it - value) * side, 0.0) }, from to to)
             }
             nearestFace(rings, centre, horizontal = false)?.let { face ->
                 val value = abs(centre.yMm - face.yMm)
                 val side = if (centre.yMm > face.yMm) 1.0 else -1.0
+                val from = screen(face)
+                val to = screen(centre)
                 dimensions += BimTapDimension("dimension-y", "Del centro a la cara, en vertical",
-                    screen(face), screen(centre), value) {
-                    viewModel.moveSelectedElement(0.0, (it - value) * side)
-                }
+                    Offset(left, from.y), Offset(left, to.y), value,
+                    { viewModel.moveSelectedElement(0.0, (it - value) * side) }, from to to)
             }
         }
     }
@@ -200,6 +207,10 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
     val ink = MaterialTheme.colorScheme.primary
     Canvas(Modifier.matchParentSize()) {
         dimensions.forEach {
+            it.origin?.let { (from, to) ->
+                drawLine(ink, from, it.from, 1f)
+                drawLine(ink, to, it.to, 1f)
+            }
             drawLine(ink, it.from, it.to, 2f)
             val length = hypot(it.to.x - it.from.x, it.to.y - it.from.y).coerceAtLeast(1f)
             val tick = Offset(-(it.to.y - it.from.y) / length, (it.to.x - it.from.x) / length) * 10f
@@ -214,9 +225,8 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
             editing = dimension.tag
         }
     }
-    val below = with(LocalDensity.current) { Offset(0f, 44.dp.toPx()) }
     reference?.let {
-        BimDimensionTag(state.dimensionReference.shortLabel(), it + below, "dimension-reference") {
+        BimDimensionTag(state.dimensionReference.shortLabel(), it, "dimension-reference") {
             viewModel.cycleDimensionReference()
         }
     }
@@ -224,38 +234,21 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
         BimDimensionTag(symbol, point, "dimension-moving-end", onArrow)
     }
 
+    // Directamente el teclado, sin tarjeta intermedia: deja ver el muro que se cambia.
     dimensions.firstOrNull { it.tag == editing }?.let { dimension ->
-        var text by remember(dimension.tag) { mutableStateOf("") }
-        val focus = remember { FocusRequester() }
-        fun apply() {
-            text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
-                ?.let(dimension.apply)
-            editing = null
-        }
-        // Una tarjeta sobre el plano, no un diálogo: deja ver el muro que se cambia.
-        Surface(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 148.dp, start = 24.dp, end = 24.dp),
-            tonalElevation = 8.dp,
-            shadowElevation = 4.dp,
-            shape = MaterialTheme.shapes.medium
-        ) {
-            Column(Modifier.padding(12.dp)) {
-                Text(dimension.title, style = MaterialTheme.typography.titleSmall)
-                BimNumberField(
-                    value = text,
-                    onValueChange = { text = it },
-                    label = { Text("mm (ahora " + millimetres(dimension.valueMm) + ")") },
-                    modifier = Modifier.focusRequester(focus).testTag("dimension-field"),
-                    onDone = { apply() },
-                    openAtOnce = true
-                )
-                Row {
-                    TextButton(onClick = { editing = null }) { Text("Cerrar") }
-                    TextButton(onClick = { apply() }) { Text("Aplicar") }
+        val shown = millimetres(dimension.valueMm)
+        BimKeypadDialog(
+            shown, { Text(dimension.title + " (mm)", style = MaterialTheme.typography.titleSmall) }, steps = true,
+            onAccept = { text ->
+                editing = null
+                // La cifra se muestra redondeada: aceptarla sin tocarla no debe mover nada.
+                if (text != shown) {
+                    text.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
+                        ?.let(dimension.apply)
                 }
-                LaunchedEffect(Unit) { focus.requestFocus() }
-            }
-        }
+            },
+            onDismiss = { editing = null }
+        )
     }
 }
 

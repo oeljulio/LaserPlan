@@ -746,7 +746,8 @@ fun BimEditorScreen(
                     )
                 }
             }
-            if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null) BimTapDimensions(state, viewModel, canvasSize)
+            // Mientras se arrastra, las cifras se retiran para dejar ver lo que se mueve.
+            if (state.activeTool == BimEditorTool.SELECT && state.wallDrag == null && dragFinger == null) BimTapDimensions(state, viewModel, canvasSize)
             // Mira y lupa van por encima de cotas, textos y del velo de la vista.
             aimFinger?.let { finger ->
                 val measurer = rememberTextMeasurer()

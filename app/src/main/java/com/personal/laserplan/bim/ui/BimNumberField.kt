@@ -1,5 +1,13 @@
 package com.personal.laserplan.bim.ui
 
+import android.view.Gravity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -7,7 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import java.math.BigDecimal
@@ -115,7 +122,10 @@ internal fun BimNumberField(
     }
 }
 
-/** Teclado numérico. Empieza con el valor actual, que la primera cifra sustituye. */
+/**
+ * Teclado numérico pegado al borde inferior y sin oscurecer el plano, para que se siga
+ * viendo lo que se cambia. Empieza con el valor actual, que la primera cifra sustituye.
+ */
 @Composable
 internal fun BimKeypadDialog(
     initial: String,
@@ -127,48 +137,59 @@ internal fun BimKeypadDialog(
     var text by remember { mutableStateOf(initial) }
     var fresh by remember { mutableStateOf(true) }
     val tight = PaddingValues(0.dp)
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                title()
-                Text(
-                    text.ifEmpty { " " }, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.End,
-                    modifier = Modifier.fillMaxWidth().testTag("keypad-value")
-                )
-                if (steps) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    val gap = Arrangement.spacedBy(4.dp)
+
+    @Composable
+    fun RowScope.key(key: String, weight: Float = 1f) {
+        OutlinedButton(
+            onClick = { text = BimKeypad.press(text, key, fresh); fresh = false },
+            contentPadding = tight, modifier = Modifier.weight(weight).height(44.dp).testTag("keypad-$key")
+        ) { Text(key, style = MaterialTheme.typography.titleLarge) }
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            window?.setGravity(Gravity.BOTTOM)
+            window?.setDimAmount(0f)
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large,
+            tonalElevation = 6.dp, shadowElevation = 8.dp
+        ) {
+            Column(Modifier.padding(8.dp), verticalArrangement = gap) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
+                    Box(Modifier.weight(1f)) { title() }
+                    Text(
+                        text.ifEmpty { " " }, style = MaterialTheme.typography.headlineSmall,
+                        modifier = Modifier.testTag("keypad-value")
+                    )
+                }
+                if (steps) Row(horizontalArrangement = gap) {
                     listOf(-100, -10, 10, 100).forEach { delta ->
                         OutlinedButton(
                             onClick = { text = BimKeypad.step(text, delta); fresh = false },
-                            contentPadding = tight, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                            contentPadding = tight, modifier = Modifier.weight(1f).height(40.dp)
                         ) { Text((if (delta > 0) "+" else "−") + kotlin.math.abs(delta)) }
                     }
                 }
-                listOf(
-                    listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"),
-                    listOf(".", "0", BimKeypad.ERASE)
-                ).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { key ->
-                            OutlinedButton(
-                                onClick = { text = BimKeypad.press(text, key, fresh); fresh = false },
-                                contentPadding = tight,
-                                modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("keypad-$key")
-                            ) { Text(key, style = MaterialTheme.typography.titleLarge) }
-                        }
-                    }
+                Row(horizontalArrangement = gap) {
+                    key("7"); key("8"); key("9"); key(BimKeypad.ERASE)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = { text = BimKeypad.press(text, BimKeypad.SIGN, fresh); fresh = false },
-                        contentPadding = tight, modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                    ) { Text(BimKeypad.SIGN) }
+                Row(horizontalArrangement = gap) {
+                    key("4"); key("5"); key("6"); key(BimKeypad.SIGN)
+                }
+                Row(horizontalArrangement = gap) {
+                    key("1"); key("2"); key("3")
                     TextButton(
-                        onClick = onDismiss, contentPadding = tight,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        onClick = onDismiss, contentPadding = tight, modifier = Modifier.weight(1f).height(44.dp)
                     ) { Text("Cancelar") }
+                }
+                Row(horizontalArrangement = gap) {
+                    key("."); key("0", 2f)
                     Button(
                         onClick = { onAccept(text) }, contentPadding = tight,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("keypad-accept")
+                        modifier = Modifier.weight(1f).height(44.dp).testTag("keypad-accept")
                     ) { Text("Aceptar") }
                 }
             }
