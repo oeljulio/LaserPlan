@@ -26,7 +26,7 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Mejora táctil, tanda C (rama `bim/tactil-c`, sin unir; pendiente de prueba en el móvil)
+## Mejora táctil, tanda C (en `main`)
 
 - Barra: nuevas categorías «Pluviales» y «Cerrajería»; las categorías se deslizan y miden 48 dp; «Ayudas» queda fija.
 - Ficha compacta: botón «Tipo» (muro, hueco, forjado y objetos con tipos guardados en el proyecto).
