@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.text.KeyboardOptions
@@ -247,14 +248,20 @@ fun BimEditorScreen(
     }
     // Elegir varios es cosa de una planta concreta: al cambiar de planta o pasar a 3D se termina.
     LaunchedEffect(view3d, state.activeLevelId) { viewModel.endGroup() }
-    // En 3D solo se puede seleccionar o colocar huecos.
+    // En 3D solo se puede seleccionar o colocar muros, huecos y pilares.
     LaunchedEffect(view3d) {
-        if (view3d && state.activeTool !in setOf(BimEditorTool.SELECT, BimEditorTool.OPENING)) {
+        if (view3d && state.activeTool !in setOf(
+                BimEditorTool.SELECT, BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL
+            )
+        ) {
             viewModel.setTool(BimEditorTool.SELECT)
         }
     }
-    BackHandler(enabled = view3d && state.activeTool == BimEditorTool.OPENING) {
-        viewModel.setTool(BimEditorTool.SELECT)
+    val placing3d = view3d &&
+        state.activeTool in setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL)
+    BackHandler(enabled = placing3d) {
+        if (state.pendingConnection != null) viewModel.cancelConnection()
+        else viewModel.setTool(BimEditorTool.SELECT)
     }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
     var editingFoundation by remember { mutableStateOf(false) }
@@ -288,8 +295,10 @@ fun BimEditorScreen(
                 (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
                     millimetres(abs(it.valueMm)) + " mm"
             },
-            if (aimFinger != null) bimAimText(state)
-            else viewModel.draggedDistanceMm()?.let { "Desplazado " + millimetres(it) + " mm" },
+            // En 3D el dedo lo sigue la capa de apuntado; el nombre del imán se dice igual.
+            if (aimFinger != null || moving3d && placing3d && state.activeTool != BimEditorTool.OPENING) {
+                bimAimText(state)
+            } else viewModel.draggedDistanceMm()?.let { "Desplazado " + millimetres(it) + " mm" },
             state.openingPreview?.let {
                 // En 3D «izquierda» y «arriba» dependen del giro: las distancias van dibujadas en el muro.
                 if (view3d && state.activeTool == BimEditorTool.OPENING) "Ancho " + millimetres(it.widthMm) +
@@ -491,7 +500,7 @@ fun BimEditorScreen(
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
                 Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d, { moving3d = it }, creating = true)
-                if (!moving3d && state.activeTool == BimEditorTool.OPENING) BimNotice(
+                if (!moving3d && placing3d) BimNotice(
                     state, Modifier.align(Alignment.BottomCenter)
                         .padding(bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 4.dp).zIndex(1f)
                 )
@@ -865,7 +874,7 @@ fun BimEditorScreen(
             // Los paneles flotan sobre el lienzo: su tamaño no cambia y el plano no se mueve.
             // Se hace invisible sin salir de la composición: no pierde su estado ni mueve el plano.
             val drawing = aimFinger != null || dragFinger != null || state.wallDrag != null ||
-                state.elementPreview != null || view3d && moving3d && state.activeTool == BimEditorTool.OPENING
+                state.elementPreview != null || moving3d && placing3d
             Surface(
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                     .onSizeChanged { overlayHeight = it.height }
@@ -978,6 +987,36 @@ fun BimEditorScreen(
                         BimOpeningOptions(state, viewModel)
                         return@Column
                     }
+                    if (view3d && state.activeTool == BimEditorTool.WALL) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Apunta al suelo y suelta en cada punto. Dos dedos mueven; gira con el cubo.",
+                                modifier = Modifier.weight(1f).padding(8.dp),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Button(
+                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                                modifier = Modifier.testTag("bim-3d-done")
+                            ) { Text(if (state.pendingWallStart != null) "Cancelar" else "Listo") }
+                        }
+                        state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
+                        if (state.pendingConnection == null) BimWallOptions(state, viewModel)
+                        return@Column
+                    }
+                    if (view3d && state.activeTool == BimEditorTool.COLUMN) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Apunta al suelo y suelta. Dos dedos mueven; gira con el cubo.",
+                                modifier = Modifier.weight(1f).padding(8.dp),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            Button(
+                                onClick = { viewModel.setTool(BimEditorTool.SELECT) },
+                                modifier = Modifier.testTag("bim-3d-done")
+                            ) { Text("Listo") }
+                        }
+                        return@Column
+                    }
                     if (view3d) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -988,6 +1027,16 @@ fun BimEditorScreen(
                             Button(onClick = { camera3d = null }) { Text("Ajustar") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedButton(
+                                onClick = { viewModel.setTool(BimEditorTool.WALL) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("bim-3d-wall"),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
+                            ) { Text("Muro", maxLines = 1) }
+                            OutlinedButton(
+                                onClick = { viewModel.setTool(BimEditorTool.COLUMN) },
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("bim-3d-column"),
+                                contentPadding = PaddingValues(horizontal = 2.dp)
+                            ) { Text("Pilar", maxLines = 1) }
                             listOf(
                                 Triple("Puerta", BimOpeningType.DOOR, "bim-3d-door"),
                                 Triple("Ventana", BimOpeningType.WINDOW, "bim-3d-window"),
@@ -998,7 +1047,8 @@ fun BimEditorScreen(
                                         viewModel.setOpeningType(type)
                                         viewModel.setTool(BimEditorTool.OPENING)
                                     },
-                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag)
+                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(tag),
+                                    contentPadding = PaddingValues(horizontal = 2.dp)
                                 ) { Text(label, maxLines = 1) }
                             }
                         }
