@@ -750,7 +750,13 @@ object BimSceneBuilder {
             val cutting = (ringBeams.filter { span.under <= it.top + 1.0 } + resistant + beams)
                 .filter { overlapsBox(it.footprint, span.footprint) }
             val cap = nodes.cap(span)
-            val end = cap?.from ?: span.top
+            // Bajo un zuncho que pasa por encima el pilar acaba entero, también lo que
+            // sobresalga del muro: el zuncho no queda cortado por delante.
+            val over = ringBeams.filter {
+                span.under <= it.top + 1.0 && it.base > span.base + 1.0 && it.base < span.under - 1.0 &&
+                    BimRoomGeometry.common(span.footprint, it.footprint).isNotEmpty()
+            }.minOfOrNull { it.base }
+            val end = cap?.from ?: over ?: span.top
             val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < end - 0.01 } +
                 span.base + end).distinct().sorted()
             for ((low, high) in levels.zipWithNext()) {
