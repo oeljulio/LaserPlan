@@ -1,5 +1,10 @@
 package com.personal.laserplan.bim.ui
 
+import org.junit.Assert.assertTrue
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
+import androidx.compose.ui.test.hasText
+import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimSheetSet
 import com.personal.laserplan.geometry.bim.BimPrintZone
 import com.personal.laserplan.geometry.bim.BimViewKind
@@ -473,12 +478,12 @@ class BimEditorScreenTest {
             assertEquals(50, editor().sheets.textScales[note.id.value])
             // En la vista se ve; en el modelo no.
             assertEquals(emptySet<String>(), editor().state.ownedDrafting)
-            editor().changeView { it.copy(detail = BimViewDetail.LOW) }
+            editor().changeView { it.copy(detail = BimViewDetail.HIGH) }
         }
         // ↶ deshace lo hecho en la vista: primero el detalle y después la nota.
         composeRule.onNodeWithText("↶").performClick()
         composeRule.runOnIdle {
-            assertEquals("HIGH", editor().sheets.views.single().detail.name)
+            assertEquals("LOW", editor().sheets.views.single().detail.name)
             assertEquals(1, editor().state.document.draftingItems().size)
         }
         composeRule.onNodeWithText("↶").performClick()
@@ -564,6 +569,54 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun theSamePlanChangesItsCutAndItsDetailWithoutOpeningViews() {
+        fun editor() = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("menu-foundation").performClick()
+        composeRule.onNodeWithText("Rango").assertIsDisplayed()
+        composeRule.onNodeWithTag("plan-detail").performClick()
+        composeRule.onNodeWithText("Bajo").performClick()
+        composeRule.onNodeWithText("Detalle: Bajo ▾").assertIsDisplayed()
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("menu-roofs").performClick()
+        composeRule.onNodeWithText("Rango").assertIsDisplayed()
+        composeRule.runOnIdle {
+            assertEquals(null, editor().state.openView)
+            assertEquals(0, editor().sheets.views.size)
+        }
+    }
+
+    /** Espera un cálculo en segundo plano, entregando en el hilo principal lo que vaya llegando. */
+    private fun awaitState(condition: () -> Boolean) {
+        repeat(500) {
+            composeRule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        assertTrue("El cálculo en segundo plano no terminó", condition())
+    }
+
+    @Test
+    fun theFoundationPlanLeavesOutTheWallsThatStandAboveIt() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(2000.0, 0.0))
+            viewModel.setTool(BimEditorTool.SELECT)
+        }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNodeWithTag("menu-foundation").performClick()
+        val wall = { viewModel.state.document.walls().single().id.value }
+        awaitState { wall() in viewModel.state.rangeHidden }
+        composeRule.onNodeWithTag("level-current").performClick()
+        composeRule.onNode(hasText("Nivel 0 · ", substring = true)).performClick()
+        awaitState { viewModel.state.rangeHidden.isEmpty() }
+    }
+
+    @Test
     fun aTextIsWrittenOnThePlanAndTheTitleBlockIsFilled() {
         composeRule.onNodeWithText("Planos").performScrollTo().performClick()
         composeRule.onNodeWithText("Texto").performClick()
@@ -635,20 +688,13 @@ class BimEditorScreenTest {
             viewModel.addLevel(copyWalls = false)
             viewModel.goToLevel(viewModel.state.document.levels().minBy { it.elevationMm }.id)
         }
-        composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("level-up").performClick()
-        composeRule.runOnIdle {
-            assertEquals(
-                viewModel.state.document.levels().maxBy { it.elevationMm }.id, viewModel.state.activeLevelId
-            )
+        fun choose(level: BimLevel) {
+            composeRule.onNodeWithTag("level-current").performClick()
+            composeRule.onNode(hasText(level.name + " · ", substring = true)).performClick()
+            composeRule.runOnIdle { assertEquals(level.id, viewModel.state.activeLevelId) }
         }
-        composeRule.onNodeWithTag("level-current").performClick()
-        composeRule.onNodeWithTag("level-down").performClick()
-        composeRule.runOnIdle {
-            assertEquals(
-                viewModel.state.document.levels().minBy { it.elevationMm }.id, viewModel.state.activeLevelId
-            )
-        }
+        choose(viewModel.state.document.levels().maxBy { it.elevationMm })
+        choose(viewModel.state.document.levels().minBy { it.elevationMm })
     }
 
     @Test

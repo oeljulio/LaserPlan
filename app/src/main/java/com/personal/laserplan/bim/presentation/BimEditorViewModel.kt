@@ -1,6 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
 import java.util.concurrent.ConcurrentHashMap
+import com.personal.laserplan.geometry.bim.BimViewRange
 import com.personal.laserplan.geometry.bim.BimViewContent
 import com.personal.laserplan.geometry.bim.BimSheetSet
 import com.personal.laserplan.geometry.bim.BimCeiling
@@ -297,6 +298,10 @@ data class BimEditorUiState(
     val generalCutHeightMm: Double = BimCutPlane.DEFAULT_HEIGHT_MM,
     /** Altura de corte propia de cada planta, por su identificador. */
     val levelCuts: Map<String, Double> = emptyMap(),
+    /** «Desde», «Hasta» y corte de cimentación cambiados a mano; ver [BimRangeTarget.key]. */
+    val workRanges: Map<String, BimViewRange> = emptyMap(),
+    /** Lo que el rango de la planta deja fuera: no se dibuja ni se toca en 2D. */
+    val rangeHidden: Set<String> = emptySet(),
     /** Altura de corte de la vista abierta; nula sin vista abierta. */
     val viewCutHeightMm: Double? = null,
     /** Papel, escala y trama de la vista de plano. */
@@ -515,6 +520,7 @@ class BimEditorViewModel(
                     val value = entry.substringAfter('=', "").toDoubleOrNull()
                     if (value == null || !value.isFinite() || value <= 0.0) null else entry.substringBefore('=') to value
                 }.toMap(),
+                workRanges = decodeRanges(saved.viewRanges),
                 planSettings = decodePlan(saved.plan),
                 printViews = BimPrintView.decode(saved.printViews),
                 printViewIndex = saved.printView ?: -1,
@@ -1094,6 +1100,17 @@ class BimEditorViewModel(
         savePreferences()
     }
 
+    /** Guarda los cortes y rangos de las plantas del modelo. */
+    internal fun storeRanges(levelCuts: Map<String, Double>, workRanges: Map<String, BimViewRange>) {
+        state = state.copy(levelCuts = levelCuts, workRanges = workRanges)
+        savePreferences()
+    }
+
+    /** Lo que el rango visible deja fuera. */
+    fun setRangeHidden(ids: Set<String>) {
+        if (ids != state.rangeHidden) state = state.copy(rangeHidden = ids)
+    }
+
     /** Cambia el papel, la escala o la trama del plano. */
     fun setPlanSettings(settings: BimPlanSettings) {
         state = state.copy(planSettings = settings)
@@ -1166,7 +1183,8 @@ class BimEditorViewModel(
                 encodeBuilding(state.building),
                 state.roofTypeId?.value,
                 twoFingerUndo = state.twoFingerUndo,
-                levelCuts = state.levelCuts.entries.joinToString(";") { it.key + "=" + it.value }
+                levelCuts = state.levelCuts.entries.joinToString(";") { it.key + "=" + it.value },
+                viewRanges = encodeRanges(state.workRanges)
             ),
             state.document.id.value
         )

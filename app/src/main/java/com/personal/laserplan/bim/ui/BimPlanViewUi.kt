@@ -114,8 +114,12 @@ private fun Path.ringTo(state: BimEditorUiState, ring: List<BimPoint2>, width: D
 }
 
 /** Lo que se ve bajo el corte, de abajo arriba, tapando lo que queda debajo. */
-internal fun DrawScope.drawPlanBelow(state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color) {
-    val floor = state.document.level(state.activeLevelId)?.elevationMm ?: 0.0
+internal fun DrawScope.drawPlanBelow(
+    state: BimEditorUiState, view: BimPlanView, surface: Color, primary: Color,
+    /** Cota desde la que lo visto tapa lo de debajo; nula es la de la planta activa. */
+    floorMm: Double? = null
+) {
+    val floor = floorMm ?: state.document.level(state.activeLevelId)?.elevationMm ?: 0.0
     view.below.forEach { piece ->
         val path = modelPath(state, listOf(piece))
         val selected = piece.id != null &&
@@ -124,6 +128,30 @@ internal fun DrawScope.drawPlanBelow(state: BimEditorUiState, view: BimPlanView,
         if (piece.heightMm > floor + 1.0) drawPath(path, surface)
         if (selected) drawPath(path, primary.copy(alpha = 0.15f))
         drawPath(path, if (selected) primary else SOFT, style = Stroke(if (selected) 3f else 1.2f))
+    }
+}
+
+/** El color de cada clase de pieza en el 3D, para que la planta de cubiertas se vea igual. */
+private fun surfaceInk(kind: BimMeshKind): Color = when (kind) {
+    BimMeshKind.SLAB -> Color(0.76f, 0.73f, 0.68f)
+    BimMeshKind.ROOF, BimMeshKind.UPSTAND -> Color(0.73f, 0.42f, 0.30f)
+    BimMeshKind.COLUMN, BimMeshKind.STAIR, BimMeshKind.RING_BEAM, BimMeshKind.LINTEL, BimMeshKind.FOOTING,
+    BimMeshKind.RAILING, BimMeshKind.BEAM -> Color(0.62f, 0.64f, 0.68f)
+    BimMeshKind.DRAINAGE, BimMeshKind.DOOR, BimMeshKind.SHUTTER -> Color(0.66f, 0.49f, 0.33f)
+    BimMeshKind.TILING, BimMeshKind.WINDOW -> Color(0.45f, 0.70f, 0.90f)
+    else -> Color(0.86f, 0.87f, 0.89f)
+}
+
+/** El edificio visto desde arriba con superficies opacas: cada faldón con su tono. */
+internal fun DrawScope.drawPlanSurfaces(state: BimEditorUiState, view: BimPlanView, primary: Color) {
+    view.below.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        val selected = piece.id != null &&
+            (piece.id == state.selectedSlabId?.value || piece.id == state.selectedElementId?.value)
+        val base = surfaceInk(piece.kind)
+        drawPath(path, Color(base.red * piece.tone, base.green * piece.tone, base.blue * piece.tone))
+        if (selected) drawPath(path, primary.copy(alpha = 0.30f))
+        drawPath(path, if (selected) primary else INK.copy(alpha = 0.55f), style = Stroke(if (selected) 3f else 1f))
     }
 }
 
@@ -190,6 +218,22 @@ private fun DrawScope.drawWallSelection(
     (walls + view.marks).distinct().forEach { piece ->
         val part = Path.combine(PathOperation.Intersect, shape, modelPath(state, listOf(piece)))
         if (!part.isEmpty) drawPath(part, color)
+    }
+}
+
+/** Solo lo elegido, para resaltarlo sobre un dibujo de símbolos. */
+internal fun DrawScope.drawPlanSelection(
+    state: BimEditorUiState, view: BimPlanView, primary: Color, selectedWalls: Set<String>
+) {
+    drawWallSelection(state, view, primary, selectedWalls)
+    val chosen = listOfNotNull(
+        state.selectedElementId?.value, state.selectedOpeningId?.value, state.selectedSlabId?.value
+    ).toSet()
+    if (chosen.isEmpty()) return
+    (view.below + view.cut + view.above + view.marks + view.voids).filter { it.id in chosen }.forEach { piece ->
+        val path = modelPath(state, listOf(piece))
+        drawPath(path, primary.copy(alpha = 0.2f))
+        drawPath(path, primary, style = Stroke(3f))
     }
 }
 

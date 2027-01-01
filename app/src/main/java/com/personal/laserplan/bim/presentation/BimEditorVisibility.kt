@@ -25,8 +25,12 @@ private object HiddenMemo {
     }
 }
 
-/** Identificadores que las vistas no deben dibujar ni dejar tocar. */
+/** Identificadores que las plantas no deben dibujar ni dejar tocar: lo oculto y lo fuera de rango. */
 internal val BimEditorUiState.hiddenIds: Set<String>
+    get() = if (rangeHidden.isEmpty()) modelHiddenIds else modelHiddenIds + rangeHidden
+
+/** Solo lo oculto a mano; el 3D no tiene rango de planta. */
+internal val BimEditorUiState.modelHiddenIds: Set<String>
     get() = if (visibility.isEmpty) emptySet() else HiddenMemo.of(document, visibility)
 
 /** Lo que está tocado y se puede ocultar; en un muro, todos sus tramos. */

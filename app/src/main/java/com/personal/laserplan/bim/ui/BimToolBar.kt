@@ -65,7 +65,8 @@ internal fun BimToolBar(
     onPlan: () -> Unit,
     onSheets: () -> Unit,
     onSchedule: () -> Unit,
-    onFit: () -> Unit
+    onFit: () -> Unit,
+    onGeneral3D: () -> Unit
 ) {
     var category by rememberSaveable { mutableStateOf(BimToolCategory.ARCHITECTURE) }
     var editingGrid by rememberSaveable { mutableStateOf(false) }
@@ -79,7 +80,7 @@ internal fun BimToolBar(
     var columnSchedule by rememberSaveable { mutableStateOf(false) }
     if (columnSchedule) BimColumnScheduleDialog(state, viewModel) { columnSchedule = false }
     var views by rememberSaveable { mutableStateOf(false) }
-    if (views) BimViewsDialog(viewModel) { views = false }
+    if (views) BimViewsDialog(viewModel, onGeneral3D) { views = false }
     var schedules by rememberSaveable { mutableStateOf(false) }
     if (schedules) AlertDialog(
         onDismissRequest = { schedules = false },

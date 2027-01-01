@@ -5,7 +5,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import com.personal.laserplan.bim.presentation.showCropHandles
 import com.personal.laserplan.geometry.bim.BimCreationView
 import com.personal.laserplan.bim.presentation.BimEditorTool
-import com.personal.laserplan.bim.presentation.hiddenIds
+import com.personal.laserplan.bim.presentation.modelHiddenIds
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -104,9 +104,9 @@ internal fun Bim3DView(
         state.activeTool in
         setOf(BimEditorTool.OPENING, BimEditorTool.COLUMN, BimEditorTool.WALL)
     // Al crear se aparta un momento lo que tapa la planta en la que se trabaja.
-    val hidden = remember(state.hiddenIds, state.document, state.activeLevelId, placing) {
-        if (placing) state.hiddenIds + BimCreationView.covering(state.document, state.activeLevelId)
-        else state.hiddenIds
+    val hidden = remember(state.modelHiddenIds, state.document, state.activeLevelId, placing) {
+        if (placing) state.modelHiddenIds + BimCreationView.covering(state.document, state.activeLevelId)
+        else state.modelHiddenIds
     }
     val immediate = remember(state.document, hidden, small) {
         BimSceneBuilder.ready(state.document, hidden)

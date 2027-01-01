@@ -16,6 +16,7 @@ import com.personal.laserplan.geometry.bim.BimSheet
 import com.personal.laserplan.geometry.bim.BimSheetSet
 import com.personal.laserplan.geometry.bim.BimViewDetail
 import com.personal.laserplan.geometry.bim.BimViewKind
+import com.personal.laserplan.geometry.bim.BimWallDrawing
 import com.personal.laserplan.geometry.bim.BimVisibilityCategory
 
 /**
@@ -35,11 +36,21 @@ object BimSheetCodec {
     private const val SPATIAL_VERSION = 7L
     /** Altura de corte por vista, plantas ocultas, y ejes o niveles en 3D. */
     private const val VIEW_OPTIONS_VERSION = 8L
+    /** Nivel de detalle aparte del dibujo de muros. Antes «detail» decía cómo eran los muros. */
+    private const val DETAIL_VERSION = 9L
+    /** «Desde» y «Hasta» propios de una vista. */
+    private const val RANGE_VERSION = 10L
 
-    fun encode(set: BimSheetSet): String = JsonWriter().write(
+    fun encode(set: BimSheetSet): String {
+        val ranged = set.views.any { it.topMm != null || it.bottomMm != null }
+        // La versión 10 se lee como la 9: escribe siempre el detalle y el dibujo de muros.
+        val detailed = ranged || set.views.any { it.detail != BimViewDetail.LOW }
+        return JsonWriter().write(
         linkedMapOf(
             "format" to FORMAT,
-            "version" to if (set.views.any {
+            "version" to if (ranged) RANGE_VERSION
+            else if (detailed) DETAIL_VERSION
+            else if (set.views.any {
                     it.cutHeightMm != null || it.hiddenLevels.isNotEmpty() || it.axes3d || it.levels3d
                 }) VIEW_OPTIONS_VERSION
             else if (set.views.any { it.kind == BimViewKind.SPATIAL }) SPATIAL_VERSION
@@ -54,11 +65,17 @@ object BimSheetCodec {
                     "rotation" to view.rotationDegrees,
                     "hiddenCategories" to view.hiddenCategories.map { it.name }.sorted(),
                     "hiddenIds" to view.hiddenIds.sorted(),
-                    "detail" to view.detail.name, "tags" to view.tags,
+                    // Sin niveles de detalle se escribe como antes, para quien no los conoce.
+                    "detail" to if (detailed) view.detail.name
+                    else oldDetail(view.walls).name,
+                    "tags" to view.tags,
                     "draftingIds" to view.draftingIds.sorted(), "levelNotes" to view.levelNotes,
                     "hiddenTypes" to view.hiddenTypes.sorted(),
                     "hiddenModel" to view.hiddenModel.map { it.name }.sorted()
                 ).apply {
+                    if (detailed) put("walls", view.walls.name)
+                    view.topMm?.let { put("top", it) }
+                    view.bottomMm?.let { put("bottom", it) }
                     view.cutHeightMm?.let { put("cutHeight", it) }
                     if (view.hiddenLevels.isNotEmpty()) put("hiddenLevels", view.hiddenLevels.sorted())
                     if (view.axes3d) put("axes3d", true)
@@ -97,13 +114,26 @@ object BimSheetCodec {
                 )
             }
         )
-    )
+        )
+    }
+
+    private fun oldDetail(walls: BimWallDrawing) = when (walls) {
+        BimWallDrawing.SOLID -> BimViewDetail.LOW
+        BimWallDrawing.LAYERS -> BimViewDetail.MEDIUM
+        BimWallDrawing.HATCHED -> BimViewDetail.HIGH
+    }
+
+    private fun oldWalls(detail: BimViewDetail) = when (detail) {
+        BimViewDetail.LOW -> BimWallDrawing.SOLID
+        BimViewDetail.MEDIUM -> BimWallDrawing.LAYERS
+        BimViewDetail.HIGH -> BimWallDrawing.HATCHED
+    }
 
     /** Falla si el texto no es un archivo de láminas completo: nunca devuelve una parte. */
     fun decode(text: String): BimSheetSet = runCatching {
         val root = JsonParser(JsonLexer(text).tokenize()).parse() as Map<*, *>
         val version = (root["version"] as Number).toLong()
-        require(root["format"] == FORMAT && version in 1L..VIEW_OPTIONS_VERSION) {
+        require(root["format"] == FORMAT && version in 1L..RANGE_VERSION) {
             "Versión de láminas no soportada."
         }
         fun maps(value: Any?) = (value as List<*>).map { it as Map<*, *> }
@@ -141,13 +171,19 @@ object BimSheetCodec {
                 cutHeightMm = item["cutHeight"]?.let(::number),
                 hiddenLevels = (item["hiddenLevels"] as List<*>?)?.map { it as String }?.toSet().orEmpty(),
                 axes3d = item["axes3d"] as Boolean? ?: false,
-                levels3d = item["levels3d"] as Boolean? ?: false
+                levels3d = item["levels3d"] as Boolean? ?: false,
+                topMm = item["top"]?.let(::number),
+                bottomMm = item["bottom"]?.let(::number)
             )
             // La primera versión solo sabía si había trama y no tenía cotas propias.
+            // Hasta la versión 8 todas las vistas eran planos con símbolos.
             if (version == 1L) options.copy(
-                detail = if (item["hatched"] as Boolean) BimViewDetail.HIGH else BimViewDetail.LOW
+                walls = if (item["hatched"] as Boolean) BimWallDrawing.HATCHED else BimWallDrawing.SOLID
             ) else options.copy(
-                detail = BimViewDetail.valueOf(item["detail"] as String),
+                detail = if (version < DETAIL_VERSION) BimViewDetail.LOW
+                else BimViewDetail.valueOf(item["detail"] as String),
+                walls = if (version < DETAIL_VERSION) oldWalls(BimViewDetail.valueOf(item["detail"] as String))
+                else BimWallDrawing.valueOf(item["walls"] as String),
                 draftingIds = strings("draftingIds"), levelNotes = item["levelNotes"] as Boolean,
                 hiddenTypes = strings("hiddenTypes"),
                 hiddenModel = strings("hiddenModel").map(BimVisibilityCategory::valueOf).toSet()

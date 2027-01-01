@@ -22,30 +22,44 @@ import com.personal.laserplan.bim.presentation.BimEditorViewModel
 import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimStoreys
 
-/** Plantas para el menú de la barra superior: la lista de todas y subir o bajar una. */
+/** Plantas para el menú de la barra superior: cubiertas, cada planta y la cimentación. */
 @Composable
-internal fun BimLevelMenu(state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit) {
-    val levels = state.document.levels().sortedBy { it.elevationMm }
-    val index = levels.indexOfFirst { it.id == state.activeLevelId }
-    levels.asReversed().forEach { level ->
+internal fun BimLevelMenu(
+    state: BimEditorUiState, viewModel: BimEditorViewModel, close: () -> Unit,
+    cut: BimPlanCut, onCut: (BimPlanCut) -> Unit
+) {
+    fun mark(chosen: Boolean) = if (chosen) "● " else "○ "
+    DropdownMenuItem(
+        text = { Text(mark(cut == BimPlanCut.ROOFS) + BimPlanCut.ROOFS.title) },
+        modifier = Modifier.testTag("menu-roofs"),
+        onClick = { close(); onCut(BimPlanCut.ROOFS) }
+    )
+    state.document.levels().sortedByDescending { it.elevationMm }.forEach { level ->
         DropdownMenuItem(
             text = {
                 Text(
-                    (if (level.id == state.activeLevelId) "● " else "○ ") +
-                        level.name + " · cota " + level.elevationMm.toInt()
+                    mark(level.id == state.activeLevelId && cut == BimPlanCut.LEVEL) +
+                        level.name + " · " + elevationLabel(level.elevationMm)
                 )
             },
-            onClick = { close(); viewModel.goToLevel(level.id) }
+            onClick = { close(); onCut(BimPlanCut.LEVEL); viewModel.goToLevel(level.id) }
         )
     }
-    if (index < levels.lastIndex && index >= 0) DropdownMenuItem(
-        text = { Text("▲ Subir una planta") }, modifier = Modifier.testTag("level-up"),
-        onClick = { close(); viewModel.goToLevel(levels[index + 1].id) }
+    DropdownMenuItem(
+        text = { Text(mark(cut == BimPlanCut.FOUNDATION) + BimPlanCut.FOUNDATION.title) },
+        modifier = Modifier.testTag("menu-foundation"),
+        onClick = { close(); onCut(BimPlanCut.FOUNDATION) }
     )
-    if (index > 0) DropdownMenuItem(
-        text = { Text("▼ Bajar una planta") }, modifier = Modifier.testTag("level-down"),
-        onClick = { close(); viewModel.goToLevel(levels[index - 1].id) }
-    )
+}
+
+/** Cota de una planta como se rotula en los planos: «±0,00 m», «+3,00 m». */
+internal fun elevationLabel(elevationMm: Double): String {
+    val metres = String.format(java.util.Locale("es"), "%.2f m", kotlin.math.abs(elevationMm) / 1000.0)
+    return when {
+        kotlin.math.abs(elevationMm) < 5.0 -> "±" + metres
+        elevationMm > 0.0 -> "+" + metres
+        else -> "−" + metres
+    }
 }
 
 /** Cambios de un toque sobre la escalera recién encajada. */

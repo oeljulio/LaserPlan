@@ -32,6 +32,8 @@ import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimPaperBox
 import com.personal.laserplan.geometry.bim.BimSheetComposer
 import com.personal.laserplan.geometry.bim.BimSheetSet
+import com.personal.laserplan.geometry.bim.BimViewCatalog
+import com.personal.laserplan.geometry.bim.BimViewGroup
 import com.personal.laserplan.geometry.bim.BimViewKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,7 +45,7 @@ private fun freeName(name: String, used: Set<String>): String =
 
 /** Lista de vistas del proyecto: crear, abrir sobre la planta, renombrar, duplicar y borrar. */
 @Composable
-internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) {
+internal fun BimViewsDialog(viewModel: BimEditorViewModel, onGeneral3D: () -> Unit, onClose: () -> Unit) {
     val state = viewModel.state
     val set = viewModel.sheets
     var chosen by remember { mutableStateOf<String?>(null) }
@@ -56,13 +58,33 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
     var viewing by remember { mutableStateOf<String?>(null) }
     var drawingSection by remember { mutableStateOf(false) }
 
+    val automatic = BimViewCatalog.automatic(state.document, state.effectiveTitleBlock.northDegrees)
+    val entries = automatic.map { entry ->
+        // La guardada conserva su nombre y lo cambiado; la planta, la que ahora corresponde.
+        entry.group to (set.view(entry.view.id)?.copy(levelId = entry.view.levelId) ?: entry.view)
+    } + set.views.filterNot { view -> automatic.any { it.view.id == view.id } }.map { view ->
+        when (view.kind) {
+            BimViewKind.SECTION -> BimViewGroup.SECTIONS
+            BimViewKind.SPATIAL -> BimViewGroup.SPATIAL
+            else -> BimViewGroup.OWN
+        } to view
+    }
+
+    /** Guarda la vista automática la primera vez que se usa. */
+    fun ensure(view: BimDrawingView) {
+        val current = viewModel.sheets
+        if (current.view(view.id) != view) viewModel.updateSheets(current.withView(view))
+    }
+
     fun open(view: BimDrawingView) {
+        ensure(view)
         onClose()
         if (view.kind == BimViewKind.SPATIAL) viewModel.openSpatialView(view.id) else viewModel.openView(view.id)
     }
 
     fun place(view: BimDrawingView, sheetId: String?) {
         placing = false
+        ensure(view)
         val base = viewModel.sheets.let { if (sheetId == null) it.withNewSheet() else it }
         val sheet = sheetId?.let(base::sheet) ?: base.sheets.last()
         scope.launch {
@@ -92,74 +114,7 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
         title = { Text("Vistas") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (set.views.isEmpty()) Text("Todavía no hay vistas. Crea una con «Nueva vista».")
-                set.views.forEach { view ->
-                    val sheets = set.sheets.filter { it.placements.any { p -> p.viewId == view.id } }
-                    TextButton(onClick = {
-                        chosen = view.id.takeIf { chosen != view.id }
-                        renaming = null
-                        placing = false
-                    }) {
-                        Column(Modifier.fillMaxWidth()) {
-                            Text(view.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                if (view.kind == BimViewKind.SPATIAL) view.kind.label else
-                                (if (view.kind.isTable) view.kind.label else "${view.kind.label} · 1:${view.scale}") +
-                                    " · " + (sheets.joinToString { it.name }.ifEmpty { "sin lámina" }),
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                    if (chosen != view.id) return@forEach
-                    Row {
-                        if (view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL) {
-                            TextButton(onClick = { open(view) }) { Text("Abrir") }
-                        }
-                        if (view.kind.isVertical) TextButton(onClick = { viewing = view.id }) { Text("Ver") }
-                        TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
-                        TextButton(onClick = {
-                            val current = viewModel.sheets
-                            current.duplicated(viewModel.state.document, view.id)?.let { copy ->
-                                val name = freeName(view.name, current.views.map { it.name }.toSet())
-                                viewModel.updateSheets(
-                                    copy.set.withView(copy.set.view(copy.viewId)!!.copy(name = name))
-                                )
-                                viewModel.addViewNotes(copy.notes, "Vista duplicada.")
-                                chosen = copy.viewId
-                            }
-                        }) { Text("Duplicar") }
-                    }
-                    Row {
-                        if (view.kind != BimViewKind.SPATIAL) Box {
-                            TextButton(onClick = { placing = true }) { Text("A lámina") }
-                            DropdownMenu(expanded = placing, onDismissRequest = { placing = false }) {
-                                set.sheets.forEach { sheet ->
-                                    DropdownMenuItem(
-                                        text = { Text(sheet.name) }, onClick = { place(view, sheet.id) }
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("Lámina nueva") }, onClick = { place(view, null) }
-                                )
-                            }
-                        }
-                        TextButton(onClick = { deleting = view }) { Text("Borrar") }
-                    }
-                    renaming?.let { name ->
-                        OutlinedTextField(
-                            value = name, onValueChange = { renaming = it }, singleLine = true,
-                            label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth().testTag("view-name")
-                        )
-                        TextButton(
-                            onClick = {
-                                viewModel.updateSheets(viewModel.sheets.withView(view.copy(name = name.trim())))
-                                renaming = null
-                            },
-                            enabled = name.isNotBlank()
-                        ) { Text("Guardar nombre") }
-                    }
-                }
-                note?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                Text("Para trabajar en una planta, elígela arriba.", style = MaterialTheme.typography.bodySmall)
                 Box {
                     TextButton(onClick = { creating = true }) { Text("Nueva vista") }
                     DropdownMenu(expanded = creating, onDismissRequest = { creating = false }) {
@@ -190,6 +145,87 @@ internal fun BimViewsDialog(viewModel: BimEditorViewModel, onClose: () -> Unit) 
                             })
                         }
                     }
+                }
+                note?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+                BimViewGroup.values().forEach { group ->
+                val members = entries.filter { it.first == group }.map { it.second }
+                if (members.isNotEmpty() || group == BimViewGroup.SPATIAL) {
+                    Text(group.label, style = MaterialTheme.typography.labelLarge)
+                }
+                if (group == BimViewGroup.SPATIAL) {
+                    TextButton(onClick = { onClose(); onGeneral3D() }) { Text("3D general") }
+                }
+                members.forEach { view ->
+                    val saved = set.view(view.id) != null
+                    val automaticView = BimViewCatalog.isAutomatic(view)
+                    val sheets = set.sheets.filter { it.placements.any { p -> p.viewId == view.id } }
+                    TextButton(onClick = {
+                        chosen = view.id.takeIf { chosen != view.id }
+                        renaming = null
+                        placing = false
+                    }) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Text(view.name, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (view.kind == BimViewKind.SPATIAL) view.kind.label else
+                                (if (view.kind.isTable) view.kind.label else "${view.kind.label} · 1:${view.scale}") +
+                                    " · " + (sheets.joinToString { it.name }.ifEmpty { "sin lámina" }),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    if (chosen != view.id) return@forEach
+                    Row {
+                        if (view.kind.opensOnPlan || view.kind == BimViewKind.SPATIAL) {
+                            TextButton(onClick = { open(view) }) { Text("Abrir") }
+                        }
+                        if (view.kind.isVertical) {
+                            TextButton(onClick = { ensure(view); viewing = view.id }) { Text("Ver") }
+                        }
+                        TextButton(onClick = { renaming = view.name }) { Text("Nombre") }
+                        TextButton(onClick = {
+                            ensure(view)
+                            val current = viewModel.sheets
+                            current.duplicated(viewModel.state.document, view.id)?.let { copy ->
+                                val name = freeName(view.name, current.views.map { it.name }.toSet())
+                                viewModel.updateSheets(
+                                    copy.set.withView(copy.set.view(copy.viewId)!!.copy(name = name))
+                                )
+                                viewModel.addViewNotes(copy.notes, "Vista duplicada.")
+                                chosen = copy.viewId
+                            }
+                        }) { Text("Duplicar") }
+                    }
+                    Row {
+                        if (view.kind != BimViewKind.SPATIAL) Box {
+                            TextButton(onClick = { placing = true }) { Text("A lámina") }
+                            DropdownMenu(expanded = placing, onDismissRequest = { placing = false }) {
+                                set.sheets.forEach { sheet ->
+                                    DropdownMenuItem(
+                                        text = { Text(sheet.name) }, onClick = { place(view, sheet.id) }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Lámina nueva") }, onClick = { place(view, null) }
+                                )
+                            }
+                        }
+                        if (saved && !automaticView) TextButton(onClick = { deleting = view }) { Text("Borrar") }
+                    }
+                    renaming?.let { name ->
+                        OutlinedTextField(
+                            value = name, onValueChange = { renaming = it }, singleLine = true,
+                            label = { Text("Nombre") }, modifier = Modifier.fillMaxWidth().testTag("view-name")
+                        )
+                        TextButton(
+                            onClick = {
+                                viewModel.updateSheets(viewModel.sheets.withView(view.copy(name = name.trim())))
+                                renaming = null
+                            },
+                            enabled = name.isNotBlank()
+                        ) { Text("Guardar nombre") }
+                    }
+                }
                 }
             }
         },

@@ -187,7 +187,9 @@ private fun middle(ring: List<BimPoint2>, edge: Int): BimPoint2 {
 
 /** Contornos propios de la planta, a trazos, y los tiradores del que se edita. */
 internal fun DrawScope.drawOutlines(
-    state: BimEditorUiState, viewModel: BimEditorViewModel, measurer: TextMeasurer, ink: Color
+    state: BimEditorUiState, viewModel: BimEditorViewModel, measurer: TextMeasurer, ink: Color,
+    /** Dibuja a rayas los contornos de forjados y cubiertas de la planta. */
+    own: Boolean = true
 ) {
     val width = size.width.toDouble()
     val height = size.height.toDouble()
@@ -201,10 +203,10 @@ internal fun DrawScope.drawOutlines(
         close()
     }
     val dashes = PathEffect.dashPathEffect(floatArrayOf(18f, 10f))
-    val own = state.document.slabs().filter { it.levelId == state.activeLevelId }.map { it.outline } +
+    val contours = state.document.slabs().filter { it.levelId == state.activeLevelId }.map { it.outline } +
         state.document.elements().filterIsInstance<BimRoof>().filter { it.levelId == state.activeLevelId }
             .map { it.outline }
-    own.filter { it.isNotEmpty() }.forEach {
+    if (own) contours.filter { it.isNotEmpty() }.forEach {
         drawPath(path(it), Color(0xFF667085), style = Stroke(1.5.dp.toPx(), pathEffect = dashes))
     }
     val edit = state.outline ?: return

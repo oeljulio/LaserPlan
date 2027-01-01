@@ -28,11 +28,19 @@ object BimRoofPlan {
         }.sortedBy { it.id.value }
 
     /** [unit] es lo que mide en el modelo un milímetro de papel. */
-    fun of(document: BimDocument, level: BimLevel, unit: Double): Plan {
+    fun of(document: BimDocument, level: BimLevel, unit: Double): Plan =
+        of(document, roofs(document, level), level.elevationMm - BELOW_MM, unit, outlines = true)
+
+    /**
+     * Anotaciones de [roofs]. Las bajantes salen si cruzan la cota [pipesAt] o, sin ella,
+     * todas por su arranque. Sin [outlines] no repite los contornos, que ya dibuja la proyección.
+     */
+    fun of(
+        document: BimDocument, roofs: List<BimRoof>, pipesAt: Double?, unit: Double, outlines: Boolean
+    ): Plan {
         val lines = ArrayList<Line>()
         val labels = ArrayList<Label>()
         val drawn = LinkedHashSet<BimBuildingId>()
-        val roofs = roofs(document, level)
         val pieces = document.elements().filterIsInstance<BimDrainage>().sortedBy { it.id.value }
         val all = ArrayList<BimPoint2>()
         for (roof in roofs) {
@@ -49,19 +57,37 @@ object BimRoofPlan {
             val top = document.level(roof.levelId)!!.elevationMm + roof.baseOffsetMm +
                 roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
             for (face in faces) {
-                lines += Line(face.ring, true, heavy = true)
+                if (outlines) lines += Line(face.ring, true, heavy = true)
                 all += face.ring
             }
-            if (roof.parapetMm > 0.0) {
+            if (outlines && roof.parapetMm > 0.0) {
                 BimRoomGeometry.inset(ring, BimSceneBuilder.PARAPET_THICKNESS_MM)
                     .forEach { lines += Line(it, true) }
             }
-            roof.holes.forEach { lines += Line(it.ring, true) }
+            if (outlines) roof.holes.forEach { lines += Line(it.ring, true) }
             val centre = centre(ring)
             if (roof.form == BimRoofForm.FLAT) {
                 val drains = own.filter { it.part == BimDrainPart.DRAIN }
-                // Limas: de cada esquina al sumidero más próximo.
-                if (drains.isNotEmpty()) ring.forEach { corner ->
+                val falls = BimRoofSlopes.plan(document, roof)
+                if (falls.active) {
+                    // Las limas y limatesas son las aristas de los paños que se ven en 3D.
+                    for (face in falls.faces) {
+                        lines += Line(face.ring, true)
+                        val middle = centre(face.ring)
+                        val step = 10.0
+                        val gx = face.heightAt(BimPoint2(middle.xMm + step, middle.yMm)) -
+                            face.heightAt(BimPoint2(middle.xMm - step, middle.yMm))
+                        val gy = face.heightAt(BimPoint2(middle.xMm, middle.yMm + step)) -
+                            face.heightAt(BimPoint2(middle.xMm, middle.yMm - step))
+                        val slope = kotlin.math.hypot(gx, gy)
+                        if (slope > 1e-9) {
+                            arrow(lines, middle, -gx / slope, -gy / slope, 8.0 * unit, unit)
+                            val rounded = Math.round(face.slopePercent * 10.0) / 10.0
+                            labels += Label(BimPoint2(middle.xMm, middle.yMm + 4.0 * unit), percent(rounded))
+                        }
+                    }
+                } else if (drains.isNotEmpty()) ring.forEach { corner ->
+                    // Sin pendientes automáticas, limas de cada esquina al sumidero más próximo.
                     lines += Line(listOf(corner, drains.minByOrNull { it.location.distanceTo(corner) }!!.location), false)
                 }
                 labels += Label(centre, roof.name + " · " + height(top))
@@ -104,9 +130,10 @@ object BimRoofPlan {
                 }
             }
         }
-        for (pipe in pieces.filter { it.part == BimDrainPart.DOWNPIPE && pipe(document, it, level.elevationMm - BELOW_MM) != null }) {
+        for (pipe in pieces.filter { it.part == BimDrainPart.DOWNPIPE }) {
+            val at = if (pipesAt != null) pipe(document, pipe, pipesAt) ?: continue
+            else pipe.route.firstOrNull()?.let { BimPoint2(it.xMm, it.yMm) } ?: continue
             drawn += pipe.id
-            val at = pipe(document, pipe, level.elevationMm - BELOW_MM)!!
             lines += Line(circle(at, maxOf(pipe.diameterMm / 2.0, 1.0 * unit)), true, filled = true)
             labels += Label(BimPoint2(at.xMm, at.yMm - 4.0 * unit), "Bajante Ø" + pipe.diameterMm.toInt())
         }
@@ -184,7 +211,7 @@ object BimRoofPlan {
 
     private fun metres(mm: Double) = String.format(Locale.US, "%.2f", mm / 1000.0).replace('.', ',')
 
-    private fun height(mm: Double) = (if (mm >= 0.0) "+" else "") + metres(mm)
+    internal fun height(mm: Double) = (if (mm >= 0.0) "+" else "") + metres(mm)
 
     private fun percent(value: Double) = value.toString().removeSuffix(".0").replace('.', ',') + " %"
 }

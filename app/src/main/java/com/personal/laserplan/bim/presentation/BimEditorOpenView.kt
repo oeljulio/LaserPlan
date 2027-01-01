@@ -42,8 +42,8 @@ internal class BimModelSnapshot(
     val viewport: BimViewportTransform
 )
 
-/** Solo las plantas se editan sobre el modelo: ni los cuadros ni la planta de cubiertas. */
-val BimViewKind.opensOnPlan: Boolean get() = !isTable && !isVertical && this != BimViewKind.ROOF && this != BimViewKind.SITE && this != BimViewKind.SPATIAL
+/** Las plantas, cubiertas incluidas, se editan sobre el modelo; ni cuadros, ni alzados, ni emplazamiento. */
+val BimViewKind.opensOnPlan: Boolean get() = !isTable && !isVertical && this != BimViewKind.SITE && this != BimViewKind.SPATIAL
 
 /** La vista abierta, tal como está guardada. */
 fun BimEditorViewModel.openDrawingView(): BimDrawingView? = state.openView?.let { sheets.view(it.viewId) }

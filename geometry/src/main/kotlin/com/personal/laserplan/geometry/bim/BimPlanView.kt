@@ -11,7 +11,9 @@ data class BimPlanPiece(
     val kind: BimMeshKind,
     val rings: List<List<BimPoint2>>,
     val heightMm: Double = 0.0,
-    val materialId: BimMaterialId? = null
+    val materialId: BimMaterialId? = null,
+    /** Luz sobre una cara vista desde arriba: 1 en horizontal, menos según hacia dónde caiga. */
+    val tone: Float = 1f
 )
 
 /** Planta derivada del volumen 3D: no se guarda. */
@@ -220,6 +222,7 @@ object BimPlanViewBuilder {
         // Caras que miran arriba: horizontales por cota, inclinadas juntas.
         val faces = HashMap<Long, MutableList<List<BimPoint2>>>()
         val heights = HashMap<Long, Double>()
+        val tones = HashMap<Long, Float>()
         val hidden = ArrayList<List<BimPoint2>>()
         for (triangle in triangles) {
             val (a, b, c) = triangle
@@ -235,6 +238,11 @@ object BimPlanViewBuilder {
                     val flat = nz / length > 0.9999
                     val key = if (flat) Math.round(height) else
                         Math.round(nx / length * 100.0) * 1_000_003L + Math.round(ny / length * 100.0)
+                    if (!flat) {
+                        // Con la luz fija, cada caída sale con un tono distinto, también la de una azotea.
+                        val across = sqrt(nx * nx + ny * ny)
+                        if (across > 0.0) tones[key] = (0.92 + 0.08 * (nx * 0.8 + ny * 0.6) / across).toFloat()
+                    }
                     faces.getOrPut(key) { ArrayList() } += low.map { BimPoint2(it.xMm, it.yMm) }
                     heights[key] = maxOf(heights[key] ?: height, height)
                 }
@@ -247,7 +255,7 @@ object BimPlanViewBuilder {
         faces.forEach { (key, rings) ->
             if (mesh.kind in MASONRY) lowWalls.getOrPut(key) { ArrayList() } += rings
             else BimSectionGeometry.union(rings).forEach {
-                below += BimPlanPiece(mesh.elementId, mesh.kind, it, heights.getValue(key))
+                below += BimPlanPiece(mesh.elementId, mesh.kind, it, heights.getValue(key), tone = tones[key] ?: 1f)
             }
         }
         if (own && bottom >= plane && mesh.kind in DASHED_ABOVE) {
