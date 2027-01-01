@@ -162,7 +162,7 @@ internal fun BoxScope.BimTapDimensions(state: BimEditorUiState, viewModel: BimEd
                 // La anchura va en una segunda línea: en huecos estrechos las cifras se pisan.
                 val further = if (tag == "dimension-width") referenceStep else 0f
                 val (p, q) = aside(at(from), at(to), if (host.flipped) -1 else 1, further)
-                dimensions += BimTapDimension(tag, title, p, q, value, apply)
+                dimensions += BimTapDimension(tag, title, p, q, value, apply = apply)
             }
             dimension("dimension-before", "Distancia a la esquina", left - before, left, before) {
                 viewModel.updateOpening(opening.copy(offsetFromStartMm = left - before + it))
