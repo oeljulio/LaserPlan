@@ -44,6 +44,7 @@ import com.personal.laserplan.geometry.bim.BimFoundationIds
 import com.personal.laserplan.geometry.bim.BimNumericParameterIds
 import com.personal.laserplan.geometry.bim.BimOpening
 import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimParapetFinish
 import com.personal.laserplan.geometry.bim.BimRoof
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimSillHeight
@@ -308,7 +309,15 @@ private fun measures(element: BimBuildingElement): List<Measure> = when (element
         Measure("Desnivel", element.riseMm) { e, v -> (e as BimStair).copy(riseMm = v, topLink = null).adapted() }
     )
     is BimRoof -> if (element.form == BimRoofForm.FLAT) listOf(
-        Measure("Peto", element.parapetMm) { e, v -> (e as BimRoof).copy(parapetMm = v.coerceAtLeast(0.0)) },
+        Measure("Peto", element.parapetMm) { e, v ->
+            val roof = e as BimRoof
+            // Un peto nuevo nace con albardilla.
+            val added = roof.parapetMm <= 0.0 && v > 0.0
+            roof.copy(
+                parapetMm = v.coerceAtLeast(0.0),
+                parapetFinish = roof.parapetFinish ?: if (added) BimParapetFinish() else null
+            )
+        },
         Measure("Alero", element.overhangMm) { e, v -> (e as BimRoof).copy(overhangMm = v) }
     ) else listOf(
         Measure("Pendiente %", element.slopePercent) { e, v -> (e as BimRoof).copy(slopePercent = v) },

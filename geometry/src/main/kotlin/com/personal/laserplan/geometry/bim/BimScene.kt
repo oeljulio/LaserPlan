@@ -577,11 +577,32 @@ object BimSceneBuilder {
                         for (face in faces) {
                             if (flat) {
                                 val range = BimStoreys.resistantRange(document, element.typeId, vertical)
-                                layered(
-                                    face.ring, cuts, base, base + vertical, base + range.first,
-                                    base + range.second, allColumns, beams + drainRecesses(document, level.id, element),
-                                    resistant, triangles, edges
-                                )
+                                val recesses = beams + drainRecesses(document, level.id, element)
+                                // El forjado llega al borde y se ve como hormigón; lo de encima
+                                // es la cubierta, que con peto muere contra él.
+                                val structural = structureTop(document, element) ?: 0.0
+                                if (structural > 0.01) {
+                                    val slab = ArrayList<BimPoint3>()
+                                    layered(
+                                        face.ring, cuts, base, base + structural, base + range.first,
+                                        base + structural, allColumns, recesses, resistant, slab, edges
+                                    )
+                                    meshes += BimMesh(element.id.value, BimMeshKind.SLAB, slab)
+                                }
+                                val within = if (element.parapetMm > 0.0) {
+                                    BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
+                                } else listOf(face.ring)
+                                if (vertical - structural > 0.01) {
+                                    // La resistente ya está anotada si se dibujó arriba.
+                                    val from = if (structural > 0.01) base + structural else base + range.first
+                                    val to = if (structural > 0.01) base + structural else base + range.second
+                                    for (inside in within) {
+                                        layered(
+                                            inside, cuts, base + structural, base + vertical,
+                                            from, to, allColumns, recesses, resistant, triangles, edges
+                                        )
+                                    }
+                                }
                             } else {
                                 // Como en obra: un pilar que acaba bajo la teja muere dentro del
                                 // faldón; solo lo atraviesa el que asoma por encima donde está.
@@ -675,18 +696,23 @@ object BimSceneBuilder {
                         if (element.form == BimRoofForm.FLAT && element.parapetMm > 0.0) {
                             val parapet = ArrayList<BimPoint3>()
                             val roofTop = base + vertical
+                            // El peto arranca del forjado y las capas mueren contra él; su
+                            // altura se sigue midiendo desde la cara de arriba de la cubierta.
+                            val structural = structureTop(document, element) ?: vertical
+                            val support = base + structural
+                            val height = element.parapetMm + vertical - structural
                             for (face in faces) {
                                 val finish = element.parapetFinish
                                 if (finish != null) {
                                     meshes += BimParapetGeometry.meshes(
-                                        element, finish, face.ring, face.ring, upper, { roofTop },
-                                        element.parapetMm, edges
+                                        element, finish, face.ring, face.ring, upper, { support },
+                                        height, edges
                                     )
                                     continue
                                 }
                                 val inner = BimRoomGeometry.inset(face.ring, PARAPET_THICKNESS_MM)
                                 for (rings in BimRoomGeometry.minus(face.ring, inner + upper)) {
-                                    solid(rings, { roofTop }, { roofTop + element.parapetMm }, parapet, edges)
+                                    solid(rings, { support }, { roofTop + element.parapetMm }, parapet, edges)
                                 }
                             }
                             if (parapet.isNotEmpty()) {
@@ -1196,6 +1222,14 @@ object BimSceneBuilder {
                     )
                 )
             }
+    }
+
+    /** Altura sobre su base a la que acaba el forjado de una cubierta; nulo si no tiene. */
+    private fun structureTop(document: BimDocument, roof: BimRoof): Double? {
+        if (roof.typeId?.let(document::slabType)?.layers?.any { it.isResistant } != true) return null
+        return BimStoreys.resistantRange(
+            document, roof.typeId, roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
+        ).second
     }
 
     private fun layered(

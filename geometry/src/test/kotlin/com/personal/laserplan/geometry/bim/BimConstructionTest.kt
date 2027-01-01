@@ -2,6 +2,7 @@ package com.personal.laserplan.geometry.bim
 
 import kotlin.test.assertSame
 import com.personal.laserplan.geometry.persistence.BimNativeCodec
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -91,19 +92,50 @@ class BimConstructionTest {
         val pieces = BimSceneBuilder.build(document).meshes.filter { it.kind == BimMeshKind.PARAPET }
         fun of(material: String) = pieces.filter { it.materialId == BimMaterialId(material) }
             .flatMap { it.triangles }
-        // La albardilla de 240 vuela 45 mm sobre un peto de 150 y corona a la altura del peto.
+        // La albardilla de 240 vuela 45 mm sobre un peto de 150. Cae 10° hacia la cubierta
+        // y su borde exterior, el alto, corona a la altura del peto.
+        val fall = kotlin.math.tan(Math.toRadians(10.0))
         assertEquals(-45.0, of("gres").minOf { it.xMm }, 1e-6)
         assertEquals(3400.0, of("gres").maxOf { it.zMm }, 1e-6)
-        assertEquals(3375.0, of("mortero").maxOf { it.zMm }, 1e-6)
-        assertEquals(3275.0, of("bloque-hormigon").maxOf { it.zMm }, 1e-6)
+        assertEquals(3400.0 - 240.0 * fall, of("gres").filter { abs(it.xMm - 195.0) < 1e-6 }.maxOf { it.zMm }, 1e-6)
+        assertEquals(3375.0 - 45.0 * fall, of("mortero").maxOf { it.zMm }, 1e-6)
+        // La correa de 100 queda bajo el punto más bajo de la coronación.
+        val band = 3375.0 - 180.0 * fall - 100.0
+        assertEquals(band, of("bloque-hormigon").maxOf { it.zMm }, 1e-6)
         assertEquals(15.0, of("bloque-hormigon").minOf { it.xMm }, 1e-6)
         assertTrue(of("hormigon-armado").isNotEmpty())
         // Nada de dentro dibuja líneas sobre el enfoscado: ni caras interiores ni la correa.
         val lines = BimSceneBuilder.build(document).edges
         assertTrue(lines.none { kotlin.math.abs(it.xMm - 15.0) < 1e-6 || kotlin.math.abs(it.xMm - 135.0) < 1e-6 })
-        assertTrue(lines.none { kotlin.math.abs(it.zMm - 3275.0) < 1e-6 })
+        assertTrue(lines.none { kotlin.math.abs(it.zMm - band) < 1e-6 })
         val encoded = BimNativeCodec.encode(document)
         assertEquals(35, BimNativeCodec.schemaVersionOf(encoded))
+        assertEquals(roof, BimNativeCodec.decode(encoded).elements().single())
+    }
+
+    @Test
+    fun aRenderedParapetHasNoCopingAndIsSavedAsSuch() {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        val ring = listOf(
+            BimPoint2(0.0, 0.0), BimPoint2(4000.0, 0.0), BimPoint2(4000.0, 6000.0), BimPoint2(0.0, 6000.0)
+        )
+        val roof = BimRoof(
+            BimBuildingId("c"), "Cubierta 1", level, BimPoint2(2000.0, 3000.0), BimRoofForm.FLAT, 0.0, 0.0,
+            0.0, 2600.0, 300.0, outline = ring, parapetMm = 500.0,
+            parapetFinish = BimParapetFinish(rendered = true)
+        )
+        document = run(document, BimCommand.PutElement(roof))
+        val pieces = BimSceneBuilder.build(document).meshes.filter { it.kind == BimMeshKind.PARAPET }
+        assertTrue(pieces.none { it.materialId == BimMaterialId("gres") })
+        val points = pieces.flatMap { it.triangles }
+        // Sin vuelo: el enfoscado llega arriba por fuera y baja 10° hacia dentro.
+        assertEquals(0.0, points.minOf { it.xMm }, 1e-6)
+        assertEquals(3400.0, points.maxOf { it.zMm }, 1e-6)
+        val inner = 3400.0 - 150.0 * kotlin.math.tan(Math.toRadians(10.0))
+        assertEquals(inner, points.filter { abs(it.xMm - 150.0) < 1e-6 }.maxOf { it.zMm }, 1e-6)
+        val encoded = BimNativeCodec.encode(document)
+        assertEquals(40, BimNativeCodec.schemaVersionOf(encoded))
         assertEquals(roof, BimNativeCodec.decode(encoded).elements().single())
     }
 

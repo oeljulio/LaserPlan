@@ -331,6 +331,10 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     element.copy(
                         slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
                         parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm,
+                        // Un peto nuevo nace con albardilla.
+                        parapetFinish = if (element.parapetMm <= 0.0 && (it.getOrNull(4) ?: 0.0) > 0.0) {
+                            element.parapetFinish ?: BimParapetFinish()
+                        } else element.parapetFinish,
                         upstandMm = it.getOrNull(5)?.coerceAtLeast(0.0) ?: element.upstandMm,
                         // Se escribe lo que se encarga; se guarda la altura desde el pavimento.
                         railingMm = it.getOrNull(6)?.let { over -> if (over > 0.0) it[4].coerceAtLeast(0.0) + over else 0.0 }
@@ -346,10 +350,20 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                                 element.copy(parapetFinish = if (finish == null) BimParapetFinish() else null)
                             )
                         },
-                        label = { Text("Albardilla, correa y enfoscado") }
+                        label = { Text("Peto con correa y enfoscado") }
                     )
                 }
                 if (element.parapetMm > 0.0 && finish != null) {
+                    Text("Remate del peto (cae 10° hacia la cubierta)", style = MaterialTheme.typography.bodyMedium)
+                    for ((rendered, label) in listOf(false to "Albardilla", true to "Enfoscado")) {
+                        FilterChip(
+                            selected = finish.rendered == rendered,
+                            onClick = {
+                                viewModel.updateElement(element.copy(parapetFinish = finish.copy(rendered = rendered)))
+                            },
+                            label = { Text(label) }
+                        )
+                    }
                     Numbers(element, listOf(
                         Field("Albardilla ancho mm", finish.copingWidthMm),
                         Field("Albardilla grueso mm", finish.copingMm),

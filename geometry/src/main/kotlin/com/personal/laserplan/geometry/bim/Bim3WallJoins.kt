@@ -145,8 +145,18 @@ internal object Bim3WallJoins {
     /** Recorta las huellas de los nodos con tres o más muros. */
     fun trim(arms: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
         arms.groupBy { it.nodeId }.values.forEach { incident ->
-            if (incident.size < 3) return@forEach
-            val cuts = cuts(incident) ?: return@forEach
+            if (incident.size >= 3) join(incident, polygons)
+        }
+    }
+
+    /**
+     * Une todos los muros del nodo a la vez. Si no se puede porque difieren en altura
+     * o en grosor, se unen primero los principales (los más altos y, a igualdad, los
+     * más gruesos) y los demás mueren contra sus caras.
+     */
+    private fun join(incident: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+        val cuts = cuts(incident)
+        if (cuts != null) {
             fun cut(source: Map<BimWallId, List<Corner>>): Map<BimWallId, List<Corner>> {
                 val result = incident.associate { it.wall.wallId to source.getValue(it.wall.wallId) }
                     .toMutableMap()
@@ -159,7 +169,67 @@ internal object Bim3WallJoins {
             // La prolongación exterior solo vale si, tras los cortes, todo sigue convexo.
             val closed = cut(outerCorner(incident, polygons))
             polygons.putAll(if (closed.values.all(::convex)) closed else cut(polygons))
+            return
         }
+        val principal = principal(incident) ?: return
+        if (principal.size >= 3) join(principal, polygons)
+        else if (principal.size == 2) corner(principal.sortedBy { it.wall.wallId.value }, polygons)
+        for (other in incident.filter { it !in principal }) butt(other, principal, polygons)
+    }
+
+    /** Los muros que mandan en el nodo; nulo si todos son iguales en altura y grosor. */
+    private fun principal(incident: List<Arm>): List<Arm>? {
+        val top = incident.maxOf { it.wall.topMm }
+        val tallest = incident.filter { it.wall.topMm == top }
+        val bottom = tallest.minOf { it.wall.bottomMm }
+        val high = tallest.filter { it.wall.bottomMm == bottom }
+        if (high.size < incident.size) return high
+        val thickness = incident.maxOf { it.wall.thicknessMm }
+        val thickest = incident.filter { it.wall.thicknessMm == thickness }
+        return thickest.takeIf { it.size < incident.size }
+    }
+
+    /** Inglete entre los dos muros principales de un nodo. */
+    private fun corner(pair: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+        val (a, b) = pair
+        if (cosine(a, b) !in MIN_COSINE..ACUTE_COSINE) return
+        val first = intersection(
+            a.footprint[a.left], a.footprint[a.leftFar], b.footprint[b.right], b.footprint[b.rightFar]
+        )
+        val second = intersection(
+            a.footprint[a.right], a.footprint[a.rightFar], b.footprint[b.left], b.footprint[b.leftFar]
+        )
+        val limit = MITER_LIMIT * maxOf(a.wall.thicknessMm, b.wall.thicknessMm)
+        val fits = listOf(first, second).all { corner ->
+            val point = corner.rounded()
+            point.distanceTo(a.node) <= limit && a.admits(point) && b.admits(point)
+        }
+        if (!fits) return
+        val closed = outerCorner(pair, polygons)
+        val result = pair.associate { arm ->
+            val cut = Cut(arm, first, second, side(first, second, arm.opposite))
+            arm.wall.wallId to clip(closed.getValue(arm.wall.wallId), cut, if (arm.atStart) 3 else 1)
+        }
+        if (result.values.all(::convex)) polygons.putAll(result)
+    }
+
+    /** Lleva el extremo de [stem] hasta las caras de los muros principales que no siguen su recta. */
+    private fun butt(stem: Arm, principal: List<Arm>, polygons: MutableMap<BimWallId, List<Corner>>) {
+        var polygon = polygons.getValue(stem.wall.wallId)
+        for (main in principal) {
+            if (cosine(main, stem) !in -ACUTE_COSINE..ACUTE_COSINE) continue
+            val onLeft = main.ux * stem.uy - main.uy * stem.ux > 0
+            val from = main.footprint[if (onLeft) main.left else main.right]
+            val to = main.footprint[if (onLeft) main.leftFar else main.rightFar]
+            val fits = listOf(
+                intersection(from, to, stem.footprint[stem.left], stem.footprint[stem.leftFar]),
+                intersection(from, to, stem.footprint[stem.right], stem.footprint[stem.rightFar])
+            ).all { stem.admits(it.rounded()) }
+            if (!fits) continue
+            val cut = Cut(stem, from, to, side(from, to, stem.opposite))
+            polygon = clip(polygon, cut, if (stem.atStart) 3 else 1)
+        }
+        polygons[stem.wall.wallId] = polygon
     }
 
     /**
@@ -218,6 +288,7 @@ internal object Bim3WallJoins {
     private fun cuts(incident: List<Arm>): List<Cut>? {
         val sorted = incident.sortedBy { it.wall.wallId.value }
         val first = sorted.first().wall
+        // Alturas distintas: lo resuelve [join] por jerarquía.
         if (sorted.any { it.wall.bottomMm != first.bottomMm || it.wall.topMm != first.topMm }) return null
 
         val through = sorted.flatMapIndexed { i, a ->

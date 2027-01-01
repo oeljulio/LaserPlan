@@ -206,6 +206,8 @@ object BimNativeCodec {
     const val PART_TYPES_SCHEMA_VERSION = 38
     /** Tipos de falso techo y alicatado. */
     const val FINISH_TYPES_SCHEMA_VERSION = 39
+    /** Peto rematado con el propio enfoscado, sin albardilla. */
+    const val PARAPET_TOP_SCHEMA_VERSION = 40
 
     /** Serializa un snapshot completo en JSON canónico, ordenado y con digest SHA-256. */
     fun encode(document: BimDocument): String {
@@ -233,7 +235,9 @@ object BimNativeCodec {
         val suspended = document.levels().any { it.foundation?.sanitary != null }
         // Los formatos más altos escriben también todo lo anterior.
         val finishTyped = document.partTypes().any { it is BimCeilingType || it is BimTilingType }
-        val parted = document.partTypes().isNotEmpty()
+        val renderedTop = document.elements().any { it is BimRoof && it.parapetFinish?.rendered == true }
+        // La versión 40 escribe también las listas de tipos, aunque estén vacías.
+        val parted = renderedTop || document.partTypes().isNotEmpty()
         val sectioned = parted || document.sectionTypes().isNotEmpty()
         val louvred = sectioned || document.openingStyles().any { it.louvred || it.shutter != null } ||
             document.elements().any {
@@ -587,7 +591,7 @@ object BimNativeCodec {
         val canonicalPayload = JsonWriter().write(payload)
         val root = linkedMapOf<String, Any?>(
             "format" to FORMAT_ID,
-            "schemaVersion" to if (finishTyped) FINISH_TYPES_SCHEMA_VERSION else if (parted) PART_TYPES_SCHEMA_VERSION else if (sectioned) SECTION_TYPES_SCHEMA_VERSION else if (finished) FINISHES_SCHEMA_VERSION else if (louvred) LOUVRE_SCHEMA_VERSION else if (suspended) SANITARY_SCHEMA_VERSION else if (metal) METALWORK_SCHEMA_VERSION else if (stripped) STRIP_FOOTING_SCHEMA_VERSION else if (drained) DRAINAGE_SCHEMA_VERSION else if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
+            "schemaVersion" to if (renderedTop) PARAPET_TOP_SCHEMA_VERSION else if (finishTyped) FINISH_TYPES_SCHEMA_VERSION else if (parted) PART_TYPES_SCHEMA_VERSION else if (sectioned) SECTION_TYPES_SCHEMA_VERSION else if (finished) FINISHES_SCHEMA_VERSION else if (louvred) LOUVRE_SCHEMA_VERSION else if (suspended) SANITARY_SCHEMA_VERSION else if (metal) METALWORK_SCHEMA_VERSION else if (stripped) STRIP_FOOTING_SCHEMA_VERSION else if (drained) DRAINAGE_SCHEMA_VERSION else if (shifted) BEAM_OFFSET_SCHEMA_VERSION else if (landed) STAIR_LANDING_SCHEMA_VERSION else if (detailed) FOUNDATION_DETAIL_SCHEMA_VERSION else if (located) LOCATION_SCHEMA_VERSION else if (based) WALL_BASE_SCHEMA_VERSION else if (anchored) OBJECT_DIMENSIONS_SCHEMA_VERSION else if (site) SITE_SCHEMA_VERSION else if (founded) FOUNDATION_SCHEMA_VERSION else if (ringed) RING_BEAM_SCHEMA_VERSION else if (outlined) OUTLINE_SCHEMA_VERSION else if (grids) GRID_SCHEMA_VERSION else if (ruledStairs) STAIR_RULES_SCHEMA_VERSION else if (links.isNotEmpty()) TOP_LINKS_SCHEMA_VERSION else if (customStairs) STAIR_OPENING_SCHEMA_VERSION else if (fixed.isNotEmpty()) FIXED_HEIGHT_SCHEMA_VERSION else if (building) BUILDING_SCHEMA_VERSION else if (slabTyped) SLAB_TYPES_SCHEMA_VERSION else if (slabbed) SLABS_SCHEMA_VERSION else if (dimensioned) DIMENSIONS_SCHEMA_VERSION else if (separators) SEPARATORS_SCHEMA_VERSION else if (rooms) ROOMS_SCHEMA_VERSION else if (performance) PERFORMANCE_SCHEMA_VERSION else if (styled) STYLES_SCHEMA_VERSION else if (swing) SWING_SCHEMA_VERSION else if (physics) PHYSICS_SCHEMA_VERSION else if (layered) LAYERS_SCHEMA_VERSION else if (typed) TYPES_SCHEMA_VERSION else if (runs) RUNS_SCHEMA_VERSION else SCHEMA_VERSION,
             "payload" to payload,
             "integrity" to sha256(canonicalPayload)
         )
@@ -633,7 +637,7 @@ object BimNativeCodec {
                 throw BimNativeFormatException("El identificador no corresponde al formato nativo BIM.")
             }
             val version = integer(root, "schemaVersion", "raíz")
-            if (version !in 1L..FINISH_TYPES_SCHEMA_VERSION.toLong()) {
+            if (version !in 1L..PARAPET_TOP_SCHEMA_VERSION.toLong()) {
                 throw BimNativeFormatException("Versión nativa no soportada: " + version + ".")
             }
             val payload = objectValue(root["payload"], "payload")
@@ -1314,7 +1318,10 @@ object BimNativeCodec {
                     map["parapetFinish"] = linkedMapOf<String, Any?>(
                         "copingWidthMm" to it.copingWidthMm, "copingMm" to it.copingMm, "renderMm" to it.renderMm,
                         "postSpacingMm" to it.postSpacingMm, "postMm" to it.postMm, "bandMm" to it.bandMm
-                    )
+                    ).also { values ->
+                        // Solo se escribe si cambia, para que el resto de planos conserve su versión.
+                        if (it.rendered) values["rendered"] = true
+                    }
                 }
             }
             is BimStair -> map.putAll(linkedMapOf<String, Any?>(
@@ -1569,12 +1576,15 @@ object BimNativeCodec {
                 if ("parapetFinish" !in outline) null else {
                     val where = path + ".parapetFinish"
                     val finish = objectValue(item["parapetFinish"], where)
+                    val optional = setOf("rendered").filter { it in finish }.toSet()
                     exactKeys(finish, setOf("copingWidthMm", "copingMm", "renderMm", "postSpacingMm", "postMm",
-                        "bandMm"), where)
+                        "bandMm") + optional, where)
                     BimParapetFinish(
                         number(finish, "copingWidthMm", where), number(finish, "copingMm", where),
                         number(finish, "renderMm", where), number(finish, "postSpacingMm", where),
-                        number(finish, "postMm", where), number(finish, "bandMm", where)
+                        number(finish, "postMm", where), number(finish, "bandMm", where),
+                        "rendered" in optional && (finish["rendered"] as? Boolean
+                            ?: throw BimNativeFormatException(where + ".rendered debe ser verdadero o falso."))
                     )
                 }
             )
