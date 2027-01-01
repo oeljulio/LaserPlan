@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.hiddenIds
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.Canvas
@@ -86,7 +87,9 @@ internal fun Bim3DView(
     onPick: (String?) -> Unit,
     viewModel: BimEditorViewModel,
     showTimings: Boolean = false,
-    host: Bim3DHost = rememberBim3DHost()
+    host: Bim3DHost = rememberBim3DHost(),
+    /** Avisa mientras el dedo está moviendo algo, para enseñar sus medidas. */
+    onMoving: (Boolean) -> Unit = {}
 ) {
     // Lo ya calculado se usa al momento; los modelos pequeños se generan en el acto
     // y los grandes, fuera del hilo de la interfaz, mostrando mientras la escena anterior.
@@ -149,6 +152,7 @@ internal fun Bim3DView(
     val latestState = rememberUpdatedState(state)
     val latestScene = rememberUpdatedState(scene)
     val latestPick = rememberUpdatedState(onPick)
+    val latestMoving = rememberUpdatedState(onMoving)
     val latestSelected = rememberUpdatedState(selected)
     // Punto alrededor del que se está girando; se marca mientras dura el gesto.
     var pivot by remember { mutableStateOf<BimPoint3?>(null) }
@@ -195,6 +199,7 @@ internal fun Bim3DView(
                         if (pressed.size >= 2) {
                             move?.cancel(viewModel)
                             move = null
+                            latestMoving.value(false)
                             pivot = null
                             val centre = event.calculateCentroid()
                             if (centre.x.isFinite()) {
@@ -220,7 +225,14 @@ internal fun Bim3DView(
                                     )
                                     probed = face != null
                                 }
-                                if (!probed && model != null) {
+                                // Buscar en todo el modelo frena el giro: solo si el dedo está sobre lo seleccionado.
+                                if (!probed && model != null && latestState.value.activeTool == BimEditorTool.SELECT &&
+                                    start.touches(
+                                        model, latestSelected.value, down.position.x.toDouble(),
+                                        down.position.y.toDouble(), width.toDouble(), height.toDouble(),
+                                        (TOUCH_TOLERANCE_DP * density).toDouble()
+                                    )
+                                ) {
                                     probed = true
                                     val hit = start.pickNear(
                                         model, down.position.x.toDouble(), down.position.y.toDouble(),
@@ -246,10 +258,13 @@ internal fun Bim3DView(
                                 cropped = next
                                 cropDraft = pulled to next
                             }
-                            move?.drag(
-                                viewModel, start, change.position - down.position,
-                                width.toDouble(), height.toDouble()
-                            )
+                            move?.let {
+                                it.drag(
+                                    viewModel, start, change.position - down.position,
+                                    width.toDouble(), height.toDouble()
+                                )
+                                latestMoving.value(true)
+                            }
                             if (dragging && around != null) {
                                 val delta = change.positionChange()
                                 val step = DEGREES_PER_DP / density
@@ -263,6 +278,7 @@ internal fun Bim3DView(
                         event.changes.forEach { it.consume() }
                     }
                     move?.drop(viewModel)
+                    latestMoving.value(false)
                     cropped?.let(viewModel::setCropBox)
                     cropDraft = null
                     pivot = null

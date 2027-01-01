@@ -17,7 +17,9 @@ data class BimLastMove(
     val element: BimBuildingElement?,
     val opening: BimOpening?,
     val distanceMm: Double,
-    val revision: Long
+    val revision: Long,
+    /** Para un muro, la dirección (de longitud 1) en la que se desplazó. */
+    val wallDirection: Pair<Double, Double>? = null
 )
 
 /** Distancia entre el objeto y el lugar donde estaba; nulo si no se ha desplazado o ha cambiado de muro. */
@@ -53,6 +55,17 @@ internal fun BimEditorViewModel.rememberMove(target: BimEditorViewModel.DragTarg
     state = state.copy(lastMove = move)
 }
 
+/** Anota el muro que acaba de desplazarse ([dxMm], [dyMm]). */
+internal fun BimEditorViewModel.rememberWallMove(dxMm: Double, dyMm: Double) {
+    val id = state.selectedWallId ?: return
+    val length = hypot(dxMm, dyMm)
+    state = state.copy(
+        lastMove = BimLastMove(
+            id.value, null, null, length, state.document.revision, dxMm / length to dyMm / length
+        )
+    )
+}
+
 /** El último movimiento, mientras siga seleccionado lo que se movió y no se haya cambiado nada más. */
 fun BimEditorViewModel.editableMove(): BimLastMove? = state.lastMove?.takeIf {
     state.activeTool == BimEditorTool.SELECT && it.revision == state.document.revision && it.id == selectedPickId()
@@ -65,7 +78,11 @@ fun BimEditorViewModel.setMoveDistance(distanceMm: Double) {
     val before = state.document.revision
     val element = move.element
     val opening = move.opening
-    if (element != null) {
+    val direction = move.wallDirection
+    if (direction != null) {
+        val delta = distanceMm - move.distanceMm
+        if (delta != 0.0) moveSelectedWall(direction.first * delta, direction.second * delta)
+    } else if (element != null) {
         val now = state.document.element(BimBuildingId(move.id)) ?: return
         val dx = now.location.xMm - element.location.xMm
         val dy = now.location.yMm - element.location.yMm

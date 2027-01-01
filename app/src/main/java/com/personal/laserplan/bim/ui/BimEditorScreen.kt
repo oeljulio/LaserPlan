@@ -271,7 +271,8 @@ fun BimEditorScreen(
         var aimFinger by remember(state.activeTool) { mutableStateOf<Offset?>(null) }
         BimSnapHaptics(state, aimFinger != null)
         var dragFinger by remember { mutableStateOf<Offset?>(null) }
-        val live = if (aimFinger == null && dragFinger == null) emptyList() else listOfNotNull(
+        var moving3d by remember { mutableStateOf(false) }
+        val live = if (aimFinger == null && dragFinger == null && !moving3d) emptyList() else listOfNotNull(
             state.wallDrag?.let {
                 (if (it.handle == BimWallHandle.MIDDLE) "Desplazado " else "Longitud por el eje ") +
                     millimetres(abs(it.valueMm)) + " mm"
@@ -279,7 +280,9 @@ fun BimEditorScreen(
             if (aimFinger != null) bimAimText(state)
             else viewModel.draggedDistanceMm()?.let { "Desplazado " + millimetres(it) + " mm" },
             state.openingPreview?.let { bimOpeningText(state.document, it) },
-            state.cornerHint?.takeIf { state.pendingWallStart != null }
+            state.cornerHint?.takeIf { state.pendingWallStart != null },
+            // En 3D no hay imanes dibujados sobre el objeto: se dice a qué se ha ajustado.
+            state.message.takeIf { moving3d && state.elementPreview != null }
         )
         Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,12 +460,17 @@ fun BimEditorScreen(
         }
         if (split && !view3d) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d)
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d) { moving3d = it }
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (view3d) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d)
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d) { moving3d = it }
+                if (!moving3d) BimMoveChip(
+                    viewModel,
+                    Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 4.dp).zIndex(1f)
+                )
                 BimHiddenEye(
                     state, viewModel, { visibilityOpen = true },
                     Modifier.align(Alignment.TopStart).padding(6.dp)

@@ -73,6 +73,20 @@ class BimSceneTest {
     }
 
     @Test
+    fun onlyAFingerOnTheSelectionCountsAsTouchingIt() {
+        val document = model()
+        val scene = BimSceneBuilder.build(document)
+        val wall = document.walls().first { wall ->
+            document.openings().any { it.hostWallId == wall.id }
+        }.id.value
+        val camera = BimOrbitCamera(BimPoint3(2000.0, 0.0, 1300.0), -90.0, 10.0, 9000.0)
+        val on = camera.project(BimPoint3(500.0, -100.0, 1300.0), 1000.0, 2000.0)!!
+        assertTrue(camera.touches(scene, setOf(wall), on.first, on.second, 1000.0, 2000.0, 40.0))
+        assertTrue(!camera.touches(scene, emptySet(), on.first, on.second, 1000.0, 2000.0, 40.0))
+        assertTrue(!camera.touches(scene, setOf(wall), 5.0, 5.0, 1000.0, 2000.0, 40.0))
+    }
+
+    @Test
     fun theViewCubeGivesPlanElevationsAndIsometrics() {
         val top = BimViewCube.of(0, 0, 1)!!
         assertEquals(-90.0, top.yawDegrees, 1e-9)
