@@ -26,10 +26,11 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
-## Mejora táctil, tanda B (en `bim/tactil-b`, sin unir)
+## Mejora táctil, tanda B (en `main`)
 
 01-01-2027. CI #672 (`608b745`) correcta, APK Debug (artefacto `18370827878`) con la firma habitual.
-Corregida tras la primera prueba del usuario; pendiente de una segunda. No cambia el formato de archivo.
+Corregida tras la primera prueba del usuario, probada de nuevo y unida a `main` el 01-01-2027 (`9317cb8`);
+CI #673 correcta y firma habitual. No cambia el formato de archivo.
 
 - Lupa al arrastrar objetos y tiradores de muro en la planta.
 - Mientras el dedo está en el plano, las medidas ocupan la barra superior; al soltar, «Movido N mm ✎»,
