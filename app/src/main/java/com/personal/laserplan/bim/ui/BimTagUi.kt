@@ -128,6 +128,8 @@ internal fun BimTagOptions(state: BimEditorUiState, viewModel: BimEditorViewMode
         Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // De una en una es lo normal: se toca el elemento y se arrastra su etiqueta.
+        FilterChip(selected = true, onClick = {}, label = { Text("Una") }, modifier = Modifier.testTag("tag-one"))
         FilledTonalButton(onClick = viewModel::tagAll, modifier = Modifier.testTag("tag-all")) { Text("Todas") }
         FilterChip(
             selected = state.tagLeader, onClick = { viewModel.setTagLeader(!state.tagLeader) },
