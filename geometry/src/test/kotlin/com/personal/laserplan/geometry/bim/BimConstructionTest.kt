@@ -165,6 +165,57 @@ class BimConstructionTest {
         assertEquals(level.elevationMm + 2615.0, mesh.triangles.maxOf { it.zMm }, 1e-6)
     }
 
+    /** Muro con zuncho, pilar en su extremo y cubierta plana de varias capas apoyada en [support]. */
+    private fun cornerWithRingBeam(support: Double): BimDocument {
+        var document = BimDocument.empty()
+        val level = document.levels().single().id
+        document = wall(document, level, BimPoint2(0.0, 0.0), BimPoint2(3000.0, 0.0))
+        document = run(document, BimCommand.PutWall(document.walls().single().copy(ringBeam = BimRingBeam())))
+        val template = BimSlabCatalog.templates.first { it.name == "Azotea transitable" }
+        val type = BimSlabType(BimSlabTypeId("t"), template.name, BimSlabUse.ROOF, template.layers)
+        val ring = listOf(
+            BimPoint2(-500.0, -500.0), BimPoint2(4000.0, -500.0), BimPoint2(4000.0, 4000.0),
+            BimPoint2(-500.0, 4000.0)
+        )
+        document = run(document, BimCommand.Batch(
+            type.layers.map { it.materialId }.distinct().map {
+                BimCommand.PutMaterial(BimSlabCatalog.material(it)!!)
+            } + BimCommand.PutSlabType(type) + BimCommand.PutElement(BimRoof(
+                BimBuildingId("c"), "Cubierta 1", level, BimPoint2(2000.0, 2000.0), BimRoofForm.FLAT, 0.0, 0.0,
+                0.0, support, type.thicknessMm, type.id, outline = ring
+            ))
+        ))
+        document = run(document, concrete)
+        return run(document, BimCommand.PutElement(column("p", level, 0.0)))
+    }
+
+    @Test
+    fun theRingBeamUnderAMultiLayerRoofRunsOverItsColumn() {
+        val document = cornerWithRingBeam(2600.0)
+        val level = document.levels().single()
+        val meshes = BimSceneBuilder.build(document).meshes
+        val drawn = meshes.single { it.kind == BimMeshKind.COLUMN }
+        val beam = meshes.single { it.kind == BimMeshKind.RING_BEAM }
+        // El pilar se ve hasta la cara inferior del zuncho, que llega entero a la esquina.
+        assertEquals(beam.triangles.minOf { it.zMm }, drawn.triangles.maxOf { it.zMm }, 1e-6)
+        assertTrue(beam.triangles.any { kotlin.math.abs(it.xMm) < 1.0 })
+        // Solo cambia el dibujo: el pilar sigue midiendo hasta la parte resistente.
+        assertEquals(level.elevationMm + 2915.0, BimStoreys.columns(document).single().top, 1e-6)
+    }
+
+    @Test
+    fun aLowRingBeamStillDiesAgainstATallerColumn() {
+        // La cubierta queda un metro por encima del muro: el pilar sigue y el zuncho muere en él.
+        val document = cornerWithRingBeam(3600.0)
+        val level = document.levels().single()
+        val meshes = BimSceneBuilder.build(document).meshes
+        val drawn = meshes.single { it.kind == BimMeshKind.COLUMN }
+        val beam = meshes.single { it.kind == BimMeshKind.RING_BEAM }
+        assertTrue(drawn.triangles.maxOf { it.zMm } > beam.triangles.maxOf { it.zMm } + 500.0)
+        assertTrue(beam.triangles.none { it.xMm < 150.0 - 1e-6 })
+        assertTrue(level.elevationMm + 2600.0 >= beam.triangles.maxOf { it.zMm } - 1e-6)
+    }
+
     @Test
     fun footingTypesStructureDataAndRoofRematesSurviveSaving() {
         var document = BimDocument.empty()

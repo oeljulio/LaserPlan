@@ -745,8 +745,9 @@ object BimSceneBuilder {
             val triangles = ArrayList<BimPoint3>()
             val from = edges.size
             // Solo lo que ocupa su sitio: lo demás lo trocearía con rayas sin cortarlo.
-            // El zuncho que queda por debajo de la cabeza del pilar muere contra él.
-            val cutting = (ringBeams.filter { span.top <= it.top + 1.0 } + resistant + beams)
+            // Como en obra: el zuncho que llega bajo lo que cubre el pilar pasa continuo sobre
+            // él; el que queda más bajo (un peto, un muro corto) muere contra sus caras.
+            val cutting = (ringBeams.filter { span.under <= it.top + 1.0 } + resistant + beams)
                 .filter { overlapsBox(it.footprint, span.footprint) }
             val cap = nodes.cap(span)
             val end = cap?.from ?: span.top
@@ -949,7 +950,7 @@ object BimSceneBuilder {
         val beamBottom = wall.ringBeam?.let { maxOf(base, top - it.heightMm) } ?: top
         val beam = ArrayList<BimPoint3>()
         if (beamBottom < top) {
-            val taller = columns.filter { it.top > top + 1.0 }.map { it.footprint }
+            val taller = columns.filter { it.under > top + 1.0 }.map { it.footprint }
             for (rings in BimRoomGeometry.minus(outline, taller)) {
                 bands.getOrPut(beamBottom to top) { ArrayList() } +=
                     BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
@@ -1032,7 +1033,7 @@ object BimSceneBuilder {
             fun span(low: Double, high: Double) {
                 if (minOf(high, beamBottom) > low) body(low, minOf(high, beamBottom))
                 if (high > maxOf(low, beamBottom)) {
-                    val taller = columns.filter { it.top > top + 1.0 }.map { Band(it.footprint, it.base, it.top) }
+                    val taller = columns.filter { it.under > top + 1.0 }.map { Band(it.footprint, it.base, it.top) }
                     addWall(beam, piece, maxOf(low, beamBottom), high, beams + taller)
                 }
             }
