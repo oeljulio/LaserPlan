@@ -112,6 +112,10 @@ class BimEditorTouchTest {
         editor.setTool(BimEditorTool.WALL)
         editor.onCanvasTap(BimPoint2(0.0, 0.0))
         editor.onCanvasTap(BimPoint2(4000.0, 0.0))
+        // Un segundo muro aparte: encadenado con el primero contaría como el mismo.
+        editor.setTool(BimEditorTool.SELECT)
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 3000.0))
         editor.onCanvasTap(BimPoint2(4000.0, 3000.0))
         editor.setTool(BimEditorTool.SELECT)
         val general = editor.state.cutHeightMm
