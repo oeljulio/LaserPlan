@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.geometry.bim.BimCreationView
 import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.hiddenIds
 import androidx.compose.foundation.layout.widthIn
@@ -89,12 +90,19 @@ internal fun Bim3DView(
     showTimings: Boolean = false,
     host: Bim3DHost = rememberBim3DHost(),
     /** Avisa mientras el dedo está moviendo algo, para enseñar sus medidas. */
-    onMoving: (Boolean) -> Unit = {}
+    onMoving: (Boolean) -> Unit = {},
+    /** En la vista 3D completa se puede crear; en la pantalla dividida, solo mirar. */
+    creating: Boolean = false
 ) {
     // Lo ya calculado se usa al momento; los modelos pequeños se generan en el acto
     // y los grandes, fuera del hilo de la interfaz, mostrando mientras la escena anterior.
     val small = state.document.walls().size + state.document.elements().size <= SYNC_SCENE_LIMIT
-    val hidden = state.hiddenIds
+    val placing = creating && state.activeTool == BimEditorTool.OPENING
+    // Al crear se aparta un momento lo que tapa la planta en la que se trabaja.
+    val hidden = remember(state.hiddenIds, state.document, state.activeLevelId, placing) {
+        if (placing) state.hiddenIds + BimCreationView.covering(state.document, state.activeLevelId)
+        else state.hiddenIds
+    }
     val immediate = remember(state.document, hidden, small) {
         BimSceneBuilder.ready(state.document, hidden)
             ?: if (small) runCatching { BimSceneBuilder.build(state.document, hidden) }.getOrNull() else null
@@ -296,6 +304,8 @@ internal fun Bim3DView(
                 }
             }
         )
+        // Encima de los gestos de mirar y debajo del cubo de vistas, que sigue girando.
+        if (placing) Bim3DAim(state, viewModel, camera, onCamera, scene) { latestMoving.value(it) }
         val cropBox = cropDraft?.second ?: state.crop3d.box.takeIf { state.cropHandles }
         if (camera != null && cropBox != null) {
             val cropInk = MaterialTheme.colorScheme.tertiary

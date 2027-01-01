@@ -739,6 +739,15 @@ class BimEditorScreenTest {
     }
 
     @Test
+    fun the3dViewOffersDoorsAndWindowsAndLeavesTheToolWithDone() {
+        composeRule.onNodeWithTag("toggle-3d").performClick()
+        composeRule.onNodeWithTag("bim-3d-window").performScrollTo().performClick()
+        composeRule.onNodeWithTag("bim-3d-aim").assertExists()
+        composeRule.onNodeWithTag("bim-3d-done").performScrollTo().performClick()
+        composeRule.onNodeWithTag("bim-3d-aim").assertDoesNotExist()
+    }
+
+    @Test
     fun aWallOpensCompactOnTheFirstTapAndFullOnTheSecond() {
         composeRule.runOnIdle {
             val viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor

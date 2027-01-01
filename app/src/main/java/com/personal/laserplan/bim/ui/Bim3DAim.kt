@@ -1,0 +1,178 @@
+package com.personal.laserplan.bim.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.personal.laserplan.bim.presentation.BimEditorUiState
+import com.personal.laserplan.bim.presentation.BimEditorViewModel
+import com.personal.laserplan.bim.presentation.aimOpeningAt
+import com.personal.laserplan.bim.presentation.placeOpening
+import com.personal.laserplan.bim.presentation.previewOpening
+import com.personal.laserplan.geometry.bim.BimOpening
+import com.personal.laserplan.geometry.bim.BimOpeningPlacement
+import com.personal.laserplan.geometry.bim.BimOrbitCamera
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimScene
+import com.personal.laserplan.geometry.bim.BimStoreys
+import kotlin.math.roundToInt
+
+/**
+ * Capa de apuntado en 3D: un dedo señala (la mira va por encima) y al soltar se coloca;
+ * dos dedos desplazan y acercan. Para girar queda el cubo de vistas.
+ */
+@Composable
+internal fun Bim3DAim(
+    state: BimEditorUiState,
+    viewModel: BimEditorViewModel,
+    camera: BimOrbitCamera?,
+    onCamera: (BimOrbitCamera?) -> Unit,
+    scene: BimScene?,
+    onAiming: (Boolean) -> Unit
+) {
+    val latestState = rememberUpdatedState(state)
+    val latestCamera = rememberUpdatedState(camera)
+    val latestScene = rememberUpdatedState(scene)
+    val latestAiming = rememberUpdatedState(onAiming)
+    var aim by remember { mutableStateOf<Offset?>(null) }
+    val measurer = rememberTextMeasurer()
+    Canvas(
+        Modifier.fillMaxSize().testTag("bim-3d-aim").pointerInput(viewModel) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val lift = 64.dp.toPx()
+                val width = size.width.toDouble()
+                val height = size.height.toDouble()
+                var current = latestCamera.value
+                var navigating = false
+                var finger = down.position
+                fun point() {
+                    val target = if (!latestState.value.offsetAim) finger
+                    else Offset(finger.x, if (finger.y < 2 * lift) finger.y / 2 else finger.y - lift)
+                    aim = target
+                    val view = current ?: return
+                    val model = latestScene.value ?: return
+                    viewModel.aimOpeningAt(
+                        view.hit(model, target.x.toDouble(), target.y.toDouble(), width, height)
+                    )
+                    latestAiming.value(true)
+                }
+                fun stop() {
+                    aim = null
+                    viewModel.previewOpening(null, 0.0)
+                    latestAiming.value(false)
+                }
+                point()
+                down.consume()
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val pressed = event.changes.filter { it.pressed }
+                    if (pressed.size >= 2) {
+                        if (!navigating) {
+                            navigating = true
+                            stop()
+                        }
+                        val centre = event.calculateCentroid()
+                        val start = current
+                        if (start != null && centre.x.isFinite()) {
+                            val pan = event.calculatePan()
+                            val next = start.pan(pan.x.toDouble(), pan.y.toDouble(), height).zoomAt(
+                                event.calculateZoom().toDouble(), centre.x.toDouble(), centre.y.toDouble(),
+                                width, height
+                            )
+                            current = next
+                            onCamera(next)
+                        }
+                    } else if (!navigating && pressed.isNotEmpty() && pressed.first().position != finger) {
+                        finger = pressed.first().position
+                        point()
+                    }
+                    event.changes.forEach { it.consume() }
+                    if (pressed.isEmpty()) break
+                }
+                if (!navigating) {
+                    viewModel.placeOpening()
+                    stop()
+                }
+            }
+        }
+    ) {
+        val view = camera ?: return@Canvas
+        state.openingPreview?.let { drawOpeningAim(state, it, view, measurer) }
+        aim?.let { at ->
+            val colour = if (state.openingPreview == null) Color(0xFFD92D20) else Color(0xFF12B76A)
+            drawCircle(colour, 5.dp.toPx(), at)
+            drawLine(colour, Offset(at.x - 16.dp.toPx(), at.y), Offset(at.x + 16.dp.toPx(), at.y), 2.dp.toPx())
+            drawLine(colour, Offset(at.x, at.y - 16.dp.toPx()), Offset(at.x, at.y + 16.dp.toPx()), 2.dp.toPx())
+        }
+    }
+}
+
+/** El hueco sobre la cara del muro que se está mirando y la distancia libre a cada lado. */
+private fun DrawScope.drawOpeningAim(
+    state: BimEditorUiState, opening: BimOpening, camera: BimOrbitCamera, measurer: TextMeasurer
+) {
+    val document = state.document
+    val wall = document.wall(opening.hostWallId) ?: return
+    val a = document.node(wall.startNodeId)?.position ?: return
+    val b = document.node(wall.endNodeId)?.position ?: return
+    val length = a.distanceTo(b)
+    val ux = (b.xMm - a.xMm) / length
+    val uy = (b.yMm - a.yMm) / length
+    val eye = camera.eye()
+    // La cara del lado desde el que se mira.
+    val side = if (ux * (eye.yMm - a.yMm) - uy * (eye.xMm - a.xMm) >= 0.0) 1.0 else -1.0
+    val offset = side * wall.thicknessMm / 2.0
+    val base = BimStoreys.wallBase(document, wall)
+    val sill = (opening.sillHeightMm as? com.personal.laserplan.geometry.bim.BimSillHeight.Defined)?.valueMm ?: 0.0
+    val bottom = base + sill
+    val top = bottom + opening.heightMm
+    fun screen(station: Double, z: Double): Offset? = camera.project(
+        BimPoint3(a.xMm + ux * station - uy * offset, a.yMm + uy * station + ux * offset, z),
+        size.width.toDouble(), size.height.toDouble()
+    )?.let { Offset(it.first.toFloat(), it.second.toFloat()) }
+    val ink = Color(0xFF12B76A)
+    fun line(from: Offset?, to: Offset?, width: Float = 3f) {
+        if (from != null && to != null) drawLine(ink, from, to, width.dp.toPx())
+    }
+    val start = opening.offsetFromStartMm
+    val end = start + opening.widthMm
+    val corners = listOf(screen(start, bottom), screen(end, bottom), screen(end, top), screen(start, top))
+    corners.indices.forEach { line(corners[it], corners[(it + 1) % corners.size]) }
+    val gaps = BimOpeningPlacement.distances(document, opening)
+    val middle = (bottom + top) / 2.0
+    listOf(Triple(start - gaps.first, start, gaps.first), Triple(end, end + gaps.second, gaps.second))
+        .forEach { (from, to, value) ->
+            if (value < 1.0) return@forEach
+            val one = screen(from, middle)
+            val two = screen(to, middle)
+            line(one, two, 2f)
+            val at = screen((from + to) / 2.0, middle) ?: return@forEach
+            val text = measurer.measure(
+                value.roundToInt().toString(),
+                TextStyle(color = Color.White, background = Color(0xDD10213A), fontSize = 14.sp)
+            )
+            drawText(text, topLeft = Offset(at.x - text.size.width / 2f, at.y - text.size.height - 4.dp.toPx()))
+        }
+}
