@@ -43,9 +43,11 @@ object BimDrainageGeometry {
             val face = faces.firstOrNull { BimRoomGeometry.shellAt(listOf(it.ring), point) != null } ?: continue
             val vertical = roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
             val base = level.elevationMm + roof.baseOffsetMm + vertical
+            val falls = BimRoofSlopes.plan(document, roof)
+            val covering = BimRoofBuildUp.coveringMm(document, roof)
             return Surface(
-                roof, { base + face.heightAt(it) }, vertical, ring, BimRoofBuildUp.coveringMm(document, roof),
-                membrane(document, roof)
+                roof, { base + face.heightAt(it) + falls.shiftAt(it) }, vertical, ring,
+                covering?.let { it + if (falls.active) falls.shiftMm else 0.0 }, membrane(document, roof)
             )
         }
         return null

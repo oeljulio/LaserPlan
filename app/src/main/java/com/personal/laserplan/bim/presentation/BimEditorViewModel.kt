@@ -44,6 +44,7 @@ import com.personal.laserplan.geometry.bim.BimStairShape
 import com.personal.laserplan.geometry.bim.BimStair
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimRoofSlopes
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimElementPlacement
@@ -1533,7 +1534,10 @@ class BimEditorViewModel(
             return
         }
         runWallCommand(
-            BimBuildingCommands.put(state.document, element), "«" + element.name + "» guardado." + holeNote
+            // Con la cubierta, las bajantes que cuelgan de sus sumideros.
+            if (element is BimRoof) BimRoofSlopes.commands(state.document, element)
+            else BimBuildingCommands.put(state.document, element),
+            "«" + element.name + "» guardado." + holeNote
         )
         if (state.document.element(element.id) != element) return
         val old = state.building

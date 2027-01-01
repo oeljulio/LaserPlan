@@ -28,6 +28,13 @@ object BimSiteReview {
                 result += BimSiteIssue("${roof.name}: sin tipo, no tiene capas.", level.id, elementId = roof.id)
             }
             if (roof.form != BimRoofForm.FLAT) continue
+            val falls = BimRoofSlopes.plan(document, roof)
+            falls.problem?.let {
+                result += BimSiteIssue("${roof.name}: sin pendientes, $it", level.id, elementId = roof.id)
+            }
+            for (warning in falls.warnings) {
+                result += BimSiteIssue("${roof.name}: $warning", level.id, elementId = roof.id)
+            }
             val drop = level.elevationMm + roof.baseOffsetMm + roof.thicknessMm - ground
             val needed = if (drop > HIGH_DROP_MM) HIGH_BARRIER_MM else LOW_BARRIER_MM
             val protection = maxOf(roof.parapetMm, roof.railingMm)
@@ -48,10 +55,12 @@ object BimSiteReview {
             val upstand = if (BimRoofDetails.waterproofed(document, roof)) roof.upstandMm else 0.0
             val required = if (upstand > 0.0) upstand else BimRoof.DEFAULT_UPSTAND_MM
             for (door in BimRoofDetails.exits(document, level, roof)) {
-                if (BimRoofDetails.sill(door) >= required) continue
+                // El umbral se mide desde el pavimento, que con pendientes sube en el borde.
+                val sill = BimRoofDetails.sill(door) - if (falls.active) falls.edgeShiftMm else 0.0
+                if (sill >= required) continue
                 val wall = document.wall(door.hostWallId) ?: continue
                 result += BimSiteIssue(
-                    "Salida a ${roof.name}: umbral de ${BimRoofDetails.sill(door).toInt()} mm; " +
+                    "Salida a ${roof.name}: umbral de ${sill.toInt()} mm; " +
                         "la impermeabilización pide ${required.toInt()} mm.",
                     wall.levelId, openingId = door.id
                 )

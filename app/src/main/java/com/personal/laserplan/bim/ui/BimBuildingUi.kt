@@ -55,6 +55,8 @@ import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimMaterialId
 import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimRoofFalls
+import com.personal.laserplan.geometry.bim.BimRoofSlopes
 import com.personal.laserplan.geometry.bim.BimRoofForm
 import com.personal.laserplan.geometry.bim.BimSlabCatalog
 import com.personal.laserplan.geometry.bim.BimSlabHole
@@ -197,6 +199,38 @@ internal fun BimTopChoice(
     }
 }
 
+private fun tenths(value: Double) = kotlin.math.round(value * 10.0) / 10.0
+
+/** Pendientes automáticas de una cubierta plana: activarlas, medidas y lo que resulta. */
+@Composable
+private fun RoofFallsControls(document: BimDocument, roof: BimRoof, viewModel: BimEditorViewModel) {
+    val falls = roof.falls
+    FilterChip(
+        selected = falls != null,
+        onClick = { viewModel.updateElement(roof.copy(falls = if (falls == null) BimRoofFalls() else null)) },
+        label = { Text("Pendientes automáticas") }
+    )
+    if (falls == null) return
+    Numbers(roof, listOf(
+        Field("Pendiente del paño más largo %", falls.slopePercent),
+        Field("Hormigón en el sumidero mm", falls.drainMm)
+    ), viewModel) {
+        roof.copy(falls = BimRoofFalls(it[0].coerceIn(0.5, 15.0), it[1].coerceIn(10.0, 200.0)))
+    }
+    val plan = remember(document.revision, roof.id) { BimRoofSlopes.plan(document, roof) }
+    val problem = plan.problem
+    Text(
+        if (problem != null) "Sin pendientes: $problem"
+        else "El borde sube " + millimeters(tenths(plan.riseMm)) + " mm sobre el sumidero. Paños entre " +
+            millimeters(tenths(plan.faces.minOfOrNull { it.slopePercent } ?: 0.0)) + " y " +
+            millimeters(tenths(plan.faces.maxOfOrNull { it.slopePercent } ?: 0.0)) + " %.",
+        style = MaterialTheme.typography.bodyMedium
+    )
+    for (warning in plan.warnings) {
+        Text("Aviso: $warning", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** Fila de números y botón Guardar; [build] recibe los valores en el mismo orden. */
 @Composable
 private fun Numbers(
@@ -320,27 +354,37 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     }
                 }
                 }
-                Numbers(element, listOf(
-                    Field("Pendiente %", element.slopePercent), Field("Orientación °", element.directionDeg),
+                // En una cubierta plana no hay pendiente ni orientación de faldón: van sus pendientes aparte.
+                val flat = element.form == BimRoofForm.FLAT
+                Numbers(element, (if (flat) emptyList() else listOf(
+                    Field("Pendiente %", element.slopePercent), Field("Orientación °", element.directionDeg)
+                )) + listOf(
                     Field("Alero mm", element.overhangMm), Field("Apoyo mm", element.baseOffsetMm)
-                ) + if (element.form == BimRoofForm.FLAT) listOf(
+                ) + if (flat) listOf(
                     Field("Peto mm", element.parapetMm), Field("Remonte mm", element.upstandMm),
                     Field("Barandilla sobre peto mm", maxOf(0.0, element.railingMm - element.parapetMm))
                 )
                 else listOf(Field("Peto sobre forjado mm", element.parapetMm)), viewModel) {
+                    // Los dos primeros campos solo existen en las inclinadas.
+                    val from = if (flat) 0 else 2
+                    val parapet = it.getOrNull(from + 2)
                     element.copy(
-                        slopePercent = it[0], directionDeg = it[1], overhangMm = it[2], baseOffsetMm = it[3],
-                        parapetMm = it.getOrNull(4)?.coerceAtLeast(0.0) ?: element.parapetMm,
+                        slopePercent = if (flat) element.slopePercent else it[0],
+                        directionDeg = if (flat) element.directionDeg else it[1],
+                        overhangMm = it[from], baseOffsetMm = it[from + 1],
+                        parapetMm = parapet?.coerceAtLeast(0.0) ?: element.parapetMm,
                         // Un peto nuevo nace con albardilla.
-                        parapetFinish = if (element.parapetMm <= 0.0 && (it.getOrNull(4) ?: 0.0) > 0.0) {
+                        parapetFinish = if (element.parapetMm <= 0.0 && (parapet ?: 0.0) > 0.0) {
                             element.parapetFinish ?: BimParapetFinish()
                         } else element.parapetFinish,
-                        upstandMm = it.getOrNull(5)?.coerceAtLeast(0.0) ?: element.upstandMm,
+                        upstandMm = it.getOrNull(from + 3)?.coerceAtLeast(0.0) ?: element.upstandMm,
                         // Se escribe lo que se encarga; se guarda la altura desde el pavimento.
-                        railingMm = it.getOrNull(6)?.let { over -> if (over > 0.0) it[4].coerceAtLeast(0.0) + over else 0.0 }
-                            ?: element.railingMm
+                        railingMm = it.getOrNull(from + 4)?.let { over ->
+                            if (over > 0.0) (parapet ?: 0.0).coerceAtLeast(0.0) + over else 0.0
+                        } ?: element.railingMm
                     )
                 }
+                if (flat) RoofFallsControls(document, element, viewModel)
                 val finish = element.parapetFinish
                 if (element.parapetMm > 0.0) {
                     FilterChip(
