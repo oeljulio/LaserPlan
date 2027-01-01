@@ -38,6 +38,12 @@ correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habit
 - Uniones: los dos muros principales (más altos; a igualdad, más gruesos) cierran su esquina y los demás mueren contra sus caras, solo si no se pierde volumen. La referencia de volumen de `Bim3AdversarialCorpusTest` incorpora esa regla.
 - Verificado: CI #701 (run 53151344246, commit `024f4f2`) en verde, firma correcta. Incluye el cierre del muro bajo cubierta sobre el pilar (visto en el móvil el 2027-01-01) y del peto bajo que subía por la esquina hasta el tejado. Falta la prueba en el móvil. Sin unir a `main`.
 
+## Pie del pilar y solera (misma rama, aprobado el 2027-01-01)
+
+- El solado y el mortero ya no dejan una lámina sin espesor delante de muros y pilares, ni una raya a cota de piso terminado que los cruce.
+- La solera usa los contornos de muro con la unión recortada: ya no asoma en el chaflán.
+- Pendiente de decidir: junta perimetral de 3 cm en la solera (no modelada).
+- Verificado en CI #703 (`a3138ff`); falta la prueba en el móvil.
 
 ## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
 
