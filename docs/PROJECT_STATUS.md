@@ -6,7 +6,10 @@ Actualizado: 2026-12-31. Solo el estado vigente; el historial está en
 
 ## Unificación de vistas, entrega 1 (rama `bim/vistas-unificadas`, sin unir; pendiente de probar)
 
-CI `53182130547` (#714) correcta sobre `f696214`: pruebas, lint y APK Debug con la firma de siempre.
+CI `53185730574` (#716) correcta sobre `8d8505b`: pruebas, lint y APK Debug con la firma de siempre.
+
+- La pantalla de planta tiene botones de corte (planta, cubiertas, cimentación u otra altura) y de
+  detalle (Bajo, Medio, Alto): es la misma proyección editable, sin abrir vistas. Pedido por el usuario.
 
 - Lista «Vistas y planos»: automáticas (plantas, cubiertas, cimentación, estructura por nivel, cuatro
   alzados con nombre según el norte, cuadros, emplazamiento, 3D general) y las del usuario. Láminas
