@@ -1,6 +1,8 @@
 package com.personal.laserplan.geometry.bim
 
+import com.personal.laserplan.geometry.jts.BimRoomGeometry
 import java.math.BigDecimal
+import kotlin.math.abs
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -29,6 +31,8 @@ import kotlin.math.hypot
  */
 internal object Bim3WallJoins {
     private const val MITER_LIMIT = 2.0
+    /** Superficie que se admite perder al unir por redondeo: 1 cm². */
+    private const val LOST_MM2 = 100.0
     /** Cosenos entre brazos admitidos: entre 30 y 175 grados. */
     private const val MAX_COSINE = 0.8660254037844387
     private const val MIN_COSINE = -0.9961946980917455
@@ -172,9 +176,28 @@ internal object Bim3WallJoins {
             return
         }
         val principal = principal(incident) ?: return
-        if (principal.size >= 3) join(principal, polygons)
-        else if (principal.size == 2) corner(principal.sortedBy { it.wall.wallId.value }, polygons)
-        for (other in incident.filter { it !in principal }) butt(other, principal, polygons)
+        // Un muro solo cede sitio a otro que lo cubre de abajo arriba.
+        val bottom = principal.maxOf { it.wall.bottomMm }
+        val top = principal.minOf { it.wall.topMm }
+        if (incident.any { it.wall.bottomMm < bottom || it.wall.topMm > top }) return
+        val result = LinkedHashMap(polygons)
+        if (principal.size >= 3) join(principal, result)
+        else if (principal.size == 2) corner(principal.sortedBy { it.wall.wallId.value }, result)
+        for (other in incident.filter { it !in principal }) butt(other, principal, result)
+        if (incident.all { keeps(it, principal, polygons, result) }) {
+            incident.forEach { polygons[it.wall.wallId] = result.getValue(it.wall.wallId) }
+        }
+    }
+
+    /** Verdadero si lo que ocupaba [arm] sigue ocupado por él o por un muro principal. */
+    private fun keeps(
+        arm: Arm, principal: List<Arm>, before: Map<BimWallId, List<Corner>>, after: Map<BimWallId, List<Corner>>
+    ): Boolean {
+        fun ring(source: Map<BimWallId, List<Corner>>, of: Arm) =
+            source.getValue(of.wall.wallId).map { it.point.rounded() }
+        val covering = (principal + arm).distinct().map { ring(after, it) }.filter { it.size >= 3 }
+        return BimRoomGeometry.minus(ring(before, arm), covering)
+            .sumOf { abs(BimRoomGeometry.signedArea(it.first())) } < LOST_MM2
     }
 
     /** Los muros que mandan en el nodo; nulo si todos son iguales en altura y grosor. */
