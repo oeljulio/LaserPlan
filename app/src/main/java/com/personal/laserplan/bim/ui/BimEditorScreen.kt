@@ -875,7 +875,9 @@ fun BimEditorScreen(
                     }
                     val foundation = state.selectedFoundation?.takeIf { !view3d || unopened }
                     val hasCard = unopened && (state.selectedOpeningId != null || state.selectedWallId != null ||
-                        state.selectedSlabId != null || state.selectedElementId != null || state.group != null) || foundation != null
+                        state.selectedSlabId != null || state.selectedElementId != null) || foundation != null ||
+                        // Eligiendo varios no queda nada seleccionado, pero su ficha sigue.
+                        selecting && state.group != null
                     if (hasCard) {
                         BimSelectionCard(state, viewModel, canGroup = !view3d) {
                             when {
