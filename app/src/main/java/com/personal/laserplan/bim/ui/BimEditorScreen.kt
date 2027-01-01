@@ -872,7 +872,7 @@ fun BimEditorScreen(
                     }
                     val foundation = state.selectedFoundation?.takeIf { !view3d || unopened }
                     val hasCard = unopened && (state.selectedOpeningId != null || state.selectedWallId != null ||
-                        state.selectedSlabId != null || state.selectedElementId != null) || foundation != null
+                        state.selectedSlabId != null || state.selectedElementId != null || state.group != null) || foundation != null
                     if (hasCard) {
                         BimSelectionCard(state, viewModel) {
                             when {

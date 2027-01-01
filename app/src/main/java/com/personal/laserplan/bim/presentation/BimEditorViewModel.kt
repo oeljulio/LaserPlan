@@ -279,6 +279,8 @@ data class BimEditorUiState(
     val offsetAim: Boolean = true,
     /** Un toque con dos dedos cancela lo empezado o deshace. */
     val twoFingerUndo: Boolean = true,
+    /** Objetos elegidos para mover o copiar a la vez; nulo fuera de ese modo. */
+    val group: List<BimBuildingId>? = null,
     /** Último objeto movido arrastrando, para poder escribir la distancia exacta. */
     val lastMove: BimLastMove? = null,
     /** Línea del muro que se marca al dibujar. */
@@ -538,6 +540,7 @@ class BimEditorViewModel(
         state = state.copy(beamStart = null, divertPipe = null, trapdoorCeiling = null)
         state = state.copy(
             activeTool = tool,
+            group = null,
             previewGhost = null, previewRing = null, previewNote = null, previewCota = null, previewReference = null,
             axis = null,
             selectedFoundation = null,
@@ -609,6 +612,10 @@ class BimEditorViewModel(
     ) {
         if (state.storageError != null || state.migrationRequired) return
         if (tapOnViewBorder(point, hitToleranceMm)) return
+        if (state.activeTool == BimEditorTool.SELECT && state.group != null) {
+            toggleGroup(point, hitToleranceMm)
+            return
+        }
         if (outsideOpenView(point)) {
             state = state.copy(message = "Fuera del recuadro de la vista. Toca su borde para agrandarlo.")
             return
@@ -1234,6 +1241,7 @@ class BimEditorViewModel(
             selectedTextId = null,
             selectedSpaceId = null, selectedSlabId = null, selectedElementId = null,
             selectedSeparatorId = null,
+            group = null,
             propertiesOpen = id != null, detailsId = null,
             editingTypeId = null, editingSlabTypeId = null,
             message = if (id == null) "Sin selección." else "Muro seleccionado."

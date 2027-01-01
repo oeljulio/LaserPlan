@@ -48,7 +48,8 @@ import com.personal.laserplan.geometry.bim.BimOpeningType
 
 /** Categorías de la barra inferior, en el orden en que se construye. */
 private enum class BimToolCategory(val label: String) {
-    SETOUT("Replanteo"), STRUCTURE("Estructura"), ARCHITECTURE("Arquitectura"), SLABS("Forjados"), PLANS("Planos")
+    SETOUT("Replanteo"), STRUCTURE("Estructura"), ARCHITECTURE("Arquitectura"), SLABS("Forjados"),
+    DRAINS("Pluviales"), METAL("Cerrajería"), PLANS("Planos")
 }
 
 /**
@@ -153,10 +154,14 @@ internal fun BimToolBar(
         )
         BimToolCategory.SLABS -> listOf(
             tool("Forjado", BimEditorTool.SLAB), tool("Cubierta", BimEditorTool.ROOF),
-            tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE),
+            tool("Escalera", BimEditorTool.STAIR), tool("Hueco", BimEditorTool.HOLE)
+        )
+        BimToolCategory.DRAINS -> listOf(
             tool("Sumidero", BimEditorTool.DRAIN), tool("Canalón", BimEditorTool.GUTTER),
             tool("Bajante", BimEditorTool.DOWNPIPE), tool("Rebosadero", BimEditorTool.OVERFLOW),
-            tool("Canaleta", BimEditorTool.CHANNEL),
+            tool("Canaleta", BimEditorTool.CHANNEL)
+        )
+        BimToolCategory.METAL -> listOf(
             tool("Barandilla", BimEditorTool.RAILING), tool("Verja", BimEditorTool.GATE)
         )
         BimToolCategory.PLANS -> listOf(
@@ -195,19 +200,18 @@ internal fun BimToolBar(
                 tools.forEach { (label, action) -> ToolButton(label, action, Modifier.width(76.dp)) }
             }
         }
-        // Todas las categorías a la vista: cada una ocupa según lo largo de su nombre.
+        // Las categorías se deslizan y «Ayudas», que no es una, queda fija al final.
         Row(
             Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             @Composable
             fun tab(label: String, chosen: Boolean, onClick: () -> Unit) = Surface(
-                modifier = Modifier.weight(label.length + 1f).heightIn(min = 40.dp)
-                    .semantics { selected = chosen },
+                modifier = Modifier.heightIn(min = 48.dp).semantics { selected = chosen },
                 onClick = onClick,
                 color = MaterialTheme.colorScheme.surface
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Column(Modifier.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Text(
                         label, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall,
                         fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
@@ -221,7 +225,12 @@ internal fun BimToolBar(
                     )
                 }
             }
-            BimToolCategory.values().forEach { item -> tab(item.label, category == item) { category = item } }
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()).testTag("bim-category-row"),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                BimToolCategory.values().forEach { item -> tab(item.label, category == item) { category = item } }
+            }
             // Las ayudas no son una categoría: van aparte.
             VerticalDivider(Modifier.fillMaxHeight().padding(vertical = 8.dp))
             tab("Ayudas", aidsOpen) { onAids(!aidsOpen) }
