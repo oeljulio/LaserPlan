@@ -36,7 +36,7 @@ correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habit
 - Albardilla con 10° hacia la cubierta (CTE DB-HS 1, 2.3.3.7) y goterón a 2 cm del paramento; la altura del peto se mide al borde alto. Alternativa «Enfoscado», sin vuelo. Predeterminado: albardilla en petos nuevos; los petos sin remate existentes no cambian. Formato 40 solo si se usa «Enfoscado».
 - Cubierta plana: el forjado se dibuja como hormigón, el peto arranca de él y las capas mueren contra el peto.
 - Uniones: los dos muros principales (más altos; a igualdad, más gruesos) cierran su esquina y los demás mueren contra sus caras, solo si no se pierde volumen. La referencia de volumen de `Bim3AdversarialCorpusTest` incorpora esa regla.
-- Verificado: CI #700 (run 53149224620, commit `6d7039a`) en verde, firma correcta. Incluye el cierre del muro bajo cubierta sobre el pilar (visto en el móvil el 2027-01-01). Falta la prueba en el móvil. Sin unir a `main`.
+- Verificado: CI #701 (run 53151344246, commit `024f4f2`) en verde, firma correcta. Incluye el cierre del muro bajo cubierta sobre el pilar (visto en el móvil el 2027-01-01) y del peto bajo que subía por la esquina hasta el tejado. Falta la prueba en el móvil. Sin unir a `main`.
 
 
 ## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
