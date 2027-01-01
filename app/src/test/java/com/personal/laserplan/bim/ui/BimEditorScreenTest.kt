@@ -19,7 +19,6 @@ import com.personal.laserplan.bim.presentation.setCropBox
 import com.personal.laserplan.bim.presentation.changeView
 import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaReference
-import com.personal.laserplan.bim.presentation.setCotaWholeWall
 import android.view.WindowManager
 
 import androidx.compose.ui.test.assertIsDisplayed
@@ -408,7 +407,6 @@ class BimEditorScreenTest {
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
             viewModel.setTool(BimEditorTool.DIMENSION)
             viewModel.setCotaReference(BimDimensionReference.AXIS)
-            viewModel.setCotaWholeWall(false)
             viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
             viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
             // Falta colocar la línea: hasta el tercer toque no hay cota.
@@ -420,6 +418,30 @@ class BimEditorScreenTest {
             viewModel.selectDimension(line.id)
         }
         composeRule.onNodeWithTag("dimension-value").assertIsDisplayed()
+    }
+
+    @Test
+    fun theDimensionToolMeasuresAWholeWallWhenItIsTouchedAndEndsAPointChainWithListo() {
+        lateinit var viewModel: BimEditorViewModel
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setTool(BimEditorTool.DIMENSION)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            assertEquals(1, viewModel.state.document.draftingItems().size)
+            // Tocarlo otra vez no repite la cota.
+            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            assertEquals(1, viewModel.state.document.draftingItems().size)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(0.0, 2000.0))
+        }
+        composeRule.onNodeWithTag("cota-done").performClick()
+        composeRule.runOnIdle {
+            assertEquals(2, viewModel.state.document.draftingItems().size)
+            assertEquals(null, viewModel.state.cotaStart)
+        }
     }
 
     @Test

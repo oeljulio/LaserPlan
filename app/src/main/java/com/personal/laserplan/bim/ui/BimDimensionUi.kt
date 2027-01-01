@@ -7,7 +7,7 @@ import com.personal.laserplan.bim.presentation.deleteDimension
 import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaOrientation
 import com.personal.laserplan.bim.presentation.setCotaReference
-import com.personal.laserplan.bim.presentation.setCotaWholeWall
+import com.personal.laserplan.bim.presentation.finishDimension
 import com.personal.laserplan.bim.presentation.startMovingDimension
 import com.personal.laserplan.bim.presentation.toggleCotaCenters
 import com.personal.laserplan.bim.presentation.toggleDimensionLock
@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -116,13 +118,18 @@ internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
     }
 }
 
-/** Variantes de la herramienta Cota; se recuerdan. */
+/** Ajustes de la herramienta Cota; se recuerdan. */
 @Composable
 internal fun BimDimensionOptions(state: BimEditorUiState, viewModel: BimEditorViewModel) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (state.cotaStart != null || state.cotaPending != null) {
+            FilledTonalButton(onClick = viewModel::finishDimension, modifier = Modifier.testTag("cota-done")) {
+                Text("Listo")
+            }
+        }
         listOf(
             "Cara int." to BimDimensionReference.INTERIOR, "Cara ext." to BimDimensionReference.EXTERIOR,
-            "Eje" to BimDimensionReference.AXIS, "Puntos" to null
+            "Eje" to BimDimensionReference.AXIS
         ).forEach { (label, reference) ->
             FilterChip(
                 selected = state.cotaReference == reference,
@@ -132,34 +139,21 @@ internal fun BimDimensionOptions(state: BimEditorUiState, viewModel: BimEditorVi
         }
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (state.cotaReference == null) {
-            listOf(
-                "Alineada" to BimDimensionOrientation.ALIGNED,
-                "Horizontal" to BimDimensionOrientation.HORIZONTAL,
-                "Vertical" to BimDimensionOrientation.VERTICAL
-            ).forEach { (label, orientation) ->
-                FilterChip(
-                    selected = state.cotaOrientation == orientation,
-                    onClick = { viewModel.setCotaOrientation(orientation) },
-                    label = { Text(label) }
-                )
-            }
-        } else {
+        listOf(
+            "Alineada" to BimDimensionOrientation.ALIGNED,
+            "Horizontal" to BimDimensionOrientation.HORIZONTAL,
+            "Vertical" to BimDimensionOrientation.VERTICAL
+        ).forEach { (label, orientation) ->
             FilterChip(
-                selected = !state.cotaWholeWall, onClick = { viewModel.setCotaWholeWall(false) },
-                label = { Text("Una a una") }
+                selected = state.cotaOrientation == orientation,
+                onClick = { viewModel.setCotaOrientation(orientation) },
+                label = { Text(label) }
             )
-            FilterChip(
-                selected = state.cotaWholeWall, onClick = { viewModel.setCotaWholeWall(true) },
-                label = { Text("Muro entero") }
-            )
-            if (state.cotaWholeWall) {
-                FilterChip(
-                    selected = state.cotaCenters, onClick = viewModel::toggleCotaCenters,
-                    label = { Text("Huecos a ejes") }
-                )
-            }
         }
+        FilterChip(
+            selected = state.cotaCenters, onClick = viewModel::toggleCotaCenters,
+            label = { Text("Huecos a ejes") }
+        )
     }
 }
 

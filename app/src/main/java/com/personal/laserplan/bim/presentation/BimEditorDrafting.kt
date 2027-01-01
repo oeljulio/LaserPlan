@@ -166,10 +166,8 @@ internal fun BimEditorViewModel.changeCota(next: BimEditorUiState) {
     savePreferences()
 }
 
-/** Referencia de las cotas nuevas; nula, de punto a punto. */
-fun BimEditorViewModel.setCotaReference(reference: BimDimensionReference?) = changeCota(state.copy(cotaReference = reference))
-
-fun BimEditorViewModel.setCotaWholeWall(wholeWall: Boolean) = changeCota(state.copy(cotaWholeWall = wholeWall))
+/** Por dónde se acota al tocar un elemento. */
+fun BimEditorViewModel.setCotaReference(reference: BimDimensionReference) = changeCota(state.copy(cotaReference = reference))
 
 fun BimEditorViewModel.toggleCotaCenters() = changeCota(state.copy(cotaCenters = !state.cotaCenters))
 
@@ -200,9 +198,13 @@ internal fun BimEditorViewModel.defaultOffset(line: BimDimensionLine): Double {
     return if (away >= 0) BimEditorViewModel.DIMENSION_OFFSET_MM else -BimEditorViewModel.DIMENSION_OFFSET_MM
 }
 
-internal fun BimEditorViewModel.newDimension(from: BimDimensionAnchor, to: BimDimensionAnchor, through: BimPoint2?): BimDimensionLine {
+internal fun BimEditorViewModel.newDimension(
+    from: BimDimensionAnchor, to: BimDimensionAnchor, through: BimPoint2?,
+    /** La orientación elegida vale para las cotas por puntos, no para las de un elemento. */
+    byPoints: Boolean = state.cotaStart != null
+): BimDimensionLine {
     val perpendicular = from.kind.isLine || to.kind.isLine
-    val orientation = if (state.cotaReference == null && !perpendicular) state.cotaOrientation
+    val orientation = if (byPoints && !perpendicular) state.cotaOrientation
         else BimDimensionOrientation.ALIGNED
     val line = BimDimensionLine(
         BimDraftingId.generate(), state.activeLevelId, from, to, 0.0, orientation
@@ -215,56 +217,16 @@ internal fun BimEditorViewModel.newDimension(from: BimDimensionAnchor, to: BimDi
     return placed.copy(offsetMm = offset)
 }
 
-internal fun BimEditorViewModel.placeDimension(point: BimPoint2, toleranceMm: Double) {
-    try {
-        if (state.cotaWholeWall && state.cotaReference != null) placeWallDimensions(point, toleranceMm)
-        else placeSingleDimension(point, toleranceMm)
-    } catch (error: Exception) {
-        state = state.copy(message = error.message ?: "No se pudo acotar.")
-    }
+/** Coloca la línea de la primera cota de una cadena por puntos. */
+internal fun BimEditorViewModel.placeCotaLine(point: BimPoint2) {
+    val pending = state.cotaPending ?: return
+    addDimension(pending.copy(offsetMm = BimDimensions.offsetThrough(
+        pending, pending.from.point, pending.to.point, point
+    )))
 }
 
-/** Cadena del muro tocado; en un tabique cuenta la cara más cercana al dedo. */
-internal fun BimEditorViewModel.placeWallDimensions(point: BimPoint2, toleranceMm: Double) {
-    val reference = state.cotaReference ?: return
-    val wall = wallAt(point, toleranceMm)
-    if (wall == null) {
-        state = state.copy(message = "Toca un muro para acotarlo entero.")
-        return
-    }
-    val test = inRoom()
-    val interior = BimWallDimensions.interiorSide(state.document, wall.id, test)
-    val run = BimWallRuns.of(state.document, wall.id)
-    val a = state.document.node(run.startNodeId)!!.position
-    val b = state.document.node(run.endNodeId)!!.position
-    val touched = if ((b.xMm - a.xMm) * (point.yMm - a.yMm) - (b.yMm - a.yMm) * (point.xMm - a.xMm) >= 0) 1 else -1
-    val sides = BimDimensions.facingSides(state.document, wall.id, reference, interior, test)
-    val side = if (touched in sides) touched else sides.first()
-    val chain = BimDimensions.wholeWall(state.document, wall.id, side, state.cotaCenters)
-    var through: BimPoint2? = null
-    val commands = chain.zipWithNext().map { (from, to) ->
-        val line = newDimension(from, to, through)
-        through = through ?: BimDimensions.layout(state.document, line).lineFrom
-        BimCommand.PutDrafting(line)
-    }
-    if (commands.isNotEmpty()) runWallCommand(BimCommand.Batch(commands), "Muro acotado.")
-}
-
-internal fun BimEditorViewModel.placeSingleDimension(point: BimPoint2, toleranceMm: Double) {
-    state.cotaPending?.let { pending ->
-        // Tercer toque: por dónde pasa la línea; no se engancha a nada.
-        addDimension(pending.copy(offsetMm = BimDimensions.offsetThrough(
-            pending, pending.from.point, pending.to.point, point
-        )))
-        return
-    }
-    val reach = maxOf(toleranceMm, 1.0)
-    val found = BimDimensions.snap(state.document, state.activeLevelId, state.cotaReference, point, reach, inRoom())
-        ?: if (state.cotaReference == null) BimDimensionAnchor(BimAnchorKind.FREE, null, 0, point) else null
-    if (found == null) {
-        state = state.copy(message = "Acerca el toque a una esquina o a una línea.")
-        return
-    }
+/** Un punto o línea de una cota por puntos. */
+internal fun BimEditorViewModel.placeCotaPoint(found: BimDimensionAnchor) {
     val start = state.cotaStart
     if (start == null) {
         state = state.copy(cotaStart = found, cotaThrough = null, message = "Toca el segundo punto.")
@@ -291,7 +253,7 @@ internal fun BimEditorViewModel.placeSingleDimension(point: BimPoint2, tolerance
 }
 
 /** Crea la cota y deja su segundo extremo como principio de la siguiente de la cadena. */
-private fun BimEditorViewModel.addDimension(line: BimDimensionLine) {
+internal fun BimEditorViewModel.addDimension(line: BimDimensionLine) {
     val through = BimDimensions.layout(state.document, line).lineFrom
     runWallCommand(BimCommand.PutDrafting(line), "Cota creada. Toca otro punto para seguir la cadena.")
     if (state.document.draftingItems().any { it.id == line.id }) {
