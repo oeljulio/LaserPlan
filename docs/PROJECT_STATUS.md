@@ -4,6 +4,14 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
+## Etiquetas (en `bim/etiquetas`; sin probar en móvil y sin unir)
+
+- Herramienta «Etiqueta» en Planos para puertas, ventanas, pilares y recintos: «Una» (se toca el elemento, se arrastra y se suelta), «Todas», «Línea» opcional y código editable.
+- Códigos: puertas PT y ventanas V (los del cuadro de carpintería, que deja de usar P para puertas), pilares su nombre, recintos nombre y superficie. Los huecos iguales comparten código.
+- La etiqueta sigue al elemento y sustituye en láminas a la marca o rótulo automático. Formato nativo 42, solo si hay etiquetas.
+- La flecha de pendiente ya existía en la planta de cubiertas en detalle Bajo.
+- Verificación: `7acc317`, CI 53206026964 correcta, firma comprobada.
+
 ## Unificación de vistas, entrega 1 (en `main`; aprobada el 2027-01-01)
 
 CI `53185730574` (#716) correcta sobre `8d8505b`: pruebas, lint y APK Debug con la firma de siempre.
