@@ -26,6 +26,12 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Nudo pilar-zuncho y maqueta de uniones (rama `bim/nudo-pilar`, sin unir; pendiente de prueba en el móvil)
+
+- El zuncho que llega bajo el forjado o la cubierta pasa continuo y el pilar, también lo que sobresale del muro, acaba bajo él. Solo cambia el dibujo: alturas y volúmenes de la ficha, igual.
+- Un zuncho más bajo que la cabeza del pilar (peto) sigue muriendo contra sus caras.
+- `BimBenchyTest` genera la maqueta de uniones (proyecto importable) y deja el archivo en su salida.
+
 ## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
 
 - «Visibilidad»: plantas enteras, ejes y niveles en 3D, y lista de lo ocultado a mano con «Mostrar» por fila.
