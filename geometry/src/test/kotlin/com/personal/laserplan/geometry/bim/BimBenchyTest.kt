@@ -322,6 +322,18 @@ class BimBenchyTest {
     }
 
     @Test
+    fun theGableClosesTheCornerAboveAColumnThatEndsUnderTheRingBeam() {
+        build()
+        val walls = BimSceneBuilder.build(document).meshes.filter { it.kind == BimMeshKind.WALL }
+            .flatMap { it.triangles }
+        // Por encima del zuncho de la planta 1, el muro llega a la esquina exterior.
+        for (x in listOf(9125.0, 2875.0)) {
+            val corner = walls.filter { kotlin.math.abs(it.xMm - x) < 1.0 && kotlin.math.abs(it.yMm - 7125.0) < 1.0 }
+            assertTrue("sin muro en la esquina x=$x", corner.any { it.zMm > 5710.0 })
+        }
+    }
+
+    @Test
     fun theBenchyIsBuiltDrawnAndSaved() {
         build()
         val scene = BimSceneBuilder.build(document)

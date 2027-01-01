@@ -460,9 +460,14 @@ object BimSceneBuilder {
                     val raised = ArrayList<BimPoint3>()
                     val from = edges.size
                     val joins = ArrayList<Seam>()
+                    // Solo le quitan sitio los pilares que suben más que el muro: el que
+                    // acaba bajo el zuncho deja el recrecido entero encima.
+                    val rising = columns.filter {
+                        nodes.cap(it) != null || (passing(it, ringBeams) ?: it.top) > top + 1.0
+                    }.map { it.footprint }
                     for (face in faces) {
                         val open = BimRoomGeometry.common(outline, face.ring)
-                            .flatMap { BimRoomGeometry.minus(it, covered) }.map { it.first() }
+                            .flatMap { BimRoomGeometry.minus(it, covered + rising) }.map { it.first() }
                         for (piece in open) {
                             if (piece.all { support + face.heightAt(it) <= top + 1.0 }) continue
                             val beamsAbove = nodeSoffits.filter { soffit ->
@@ -778,10 +783,7 @@ object BimSceneBuilder {
             val cap = nodes.cap(span)
             // Bajo un zuncho que pasa por encima el pilar acaba entero, también lo que
             // sobresalga del muro: el zuncho no queda cortado por delante.
-            val over = ringBeams.filter {
-                span.under <= it.top + 1.0 && it.base > span.base + 1.0 && it.base < span.under - 1.0 &&
-                    BimRoomGeometry.common(span.footprint, it.footprint).isNotEmpty()
-            }.minOfOrNull { it.base }
+            val over = passing(span, ringBeams)
             val end = cap?.from ?: over ?: span.top
             val levels = (cutting.flatMap { listOf(it.base, it.top) }.filter { it > span.base && it < end - 0.01 } +
                 span.base + end).distinct().sorted()
@@ -890,9 +892,9 @@ object BimSceneBuilder {
             bands.getOrPut(base to top) { ArrayList() } +=
                 BimPlanRegion(rings.first(), rings.drop(1), listOf(wall.id), 0.0)
         }
-        // El recrecido bajo cubierta cuenta con toda la planta: las vigas lo limitan allí.
-        BimRoomGeometry.minus(outline, columns.map { it.footprint })
-            .forEach { wallTops += Triple(wall.id.value, it.first(), top) }
+        // El recrecido bajo cubierta cuenta con toda la planta: las vigas lo limitan allí y
+        // los pilares, cuando ya se sabe hasta dónde llegan.
+        wallTops += Triple(wall.id.value, outline, top)
         // Aristas propias de la parte que queda bajo una viga.
         for (soffit in beamsOver) {
             for (below in BimRoomGeometry.common(outline, soffit.ring)) {
@@ -1231,6 +1233,12 @@ object BimSceneBuilder {
             document, roof.typeId, roof.thicknessMm * BimBuildingGeometry.verticalFactor(roof)
         ).second
     }
+
+    /** Cara inferior del zuncho que pasa continuo sobre el pilar [span]; nulo si ninguno. */
+    private fun passing(span: BimStoreys.ColumnSpan, ringBeams: List<Band>): Double? = ringBeams.filter {
+        span.under <= it.top + 1.0 && it.base > span.base + 1.0 && it.base < span.under - 1.0 &&
+            BimRoomGeometry.common(span.footprint, it.footprint).isNotEmpty()
+    }.minOfOrNull { it.base }
 
     private fun layered(
         ring: List<BimPoint2>, cuts: List<List<BimPoint2>>, bottom: Double, top: Double,
