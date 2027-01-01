@@ -52,6 +52,13 @@ correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habit
 - Mientras tanto se apartan las plantas superiores y la cubierta; no cambia el modelo. Sin cambio de formato.
 - Verificado: CI #705 (`cc04314`) en verde, firma habitual.
 
+## Modelar en 3D, entrega 4: muros (rama `bim/3d-pilares`, sin unir; pendiente de prueba en el móvil)
+
+- Botón «Muro» en 3D: se apunta al suelo de la planta activa y cada punto se fija al soltar, con los imanes, la longitud en vivo, el tipo, el eje o cara, «Encadenar» y la longitud fija de la planta.
+- Antes de soltar se ve el muro con su grosor y sus 2500 mm de altura, y la guía de alineación.
+- En un proyecto vacío la vista mira el suelo de la planta para poder empezar (muros y pilares).
+- Verificado: CI #707 (`c2633be`) en verde, firma habitual. La entrega 3 la probó el usuario el 2027-01-01.
+
 ## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
 
 - «Visibilidad»: plantas enteras, ejes y niveles en 3D, y lista de lo ocultado a mano con «Mostrar» por fila.
