@@ -249,6 +249,34 @@ class BimBenchyTest {
             tiled, outline = rect(2875, 3500, 9125, 7125)
         )))
 
+        // Cerrajería, pluviales y contraventanas.
+        run(BimCommand.PutElement(BimRailing(
+            BimBuildingId("pasamanos"), "Pasamanos", pb, p(8350, 300), BimRailingKind.HANDRAIL,
+            heightMm = BimRailing.HANDRAIL_HEIGHT_MM, stairId = BimBuildingId("escalera")
+        )))
+        run(BimCommand.PutElement(BimRailing(
+            BimBuildingId("barandilla"), "Barandilla", pb, p(3200, -900), BimRailingKind.BARS, p(5800, -900), 900.0
+        )))
+        run(BimCommand.PutElement(BimGate(
+            BimBuildingId("porton"), "Portón", pb, p(6200, -900), p(8600, -900), 1400.0
+        )))
+        val drain = p(8300, 700)
+        run(BimCommand.PutElement(BimDrainage(
+            BimBuildingId("sumidero"), "Sumidero", p1, drain, BimDrainPart.DRAIN, 80.0, 200.0
+        )))
+        val elevation = document.level(p1)!!.elevationMm
+        val surface = BimDrainageGeometry.surface(document, p1, drain)!!
+        val start = BimDrainageGeometry.outletAt(surface, emptyList(), drain) - 150.0 - elevation
+        run(BimCommand.PutElement(BimDrainage(
+            BimBuildingId("bajante"), "Bajante", p1, drain, BimDrainPart.DOWNPIPE, 63.0,
+            route = listOf(BimPoint3(drain.xMm, drain.yMm, start), BimPoint3(drain.xMm, drain.yMm, -elevation))
+        )))
+        run(BimCommand.PutOpeningStyle(
+            document.openingStyle(v12)!!.copy(id = BimOpeningStyleId("v12c"), name = "Ventana con contraventana",
+                shutter = BimShutter(1))
+        ))
+        opening("o-contraventana", "este1", BimOpeningStyleId("v12c"), 1500.0, 900.0)
+
         // Acabados de un recinto y rótulos que dicen qué mirar en cada zona.
         room(pb, "Cruce en X", p(1500, 1700))
         room(pb, "Chaflán", p(1500, 4500))
@@ -273,6 +301,19 @@ class BimBenchyTest {
         val packed = ByteArrayOutputStream().also { out ->
             GZIPOutputStream(out).use { it.write(encoded.toByteArray()) }
         }
+        val dump = StringBuilder()
+        scene.meshes.forEach { mesh ->
+            dump.append(mesh.kind.name)
+            mesh.triangles.forEach {
+                dump.append(' ').append(Math.round(it.xMm)).append(',').append(Math.round(it.yMm))
+                    .append(',').append(Math.round(it.zMm))
+            }
+            dump.append('\n')
+        }
+        val drawn = ByteArrayOutputStream().also { out ->
+            GZIPOutputStream(out).use { it.write(dump.toString().toByteArray()) }
+        }
+        println("MALLAS " + Base64.getEncoder().encodeToString(drawn.toByteArray()))
         println("MAQUETA " + Base64.getEncoder().encodeToString(packed.toByteArray()))
     }
 }
