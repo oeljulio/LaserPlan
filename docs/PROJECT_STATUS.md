@@ -45,6 +45,13 @@ correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habit
 - Pendiente de decidir: junta perimetral de 3 cm en la solera (no modelada).
 - Verificado en CI #703 (`a3138ff`); probado en el móvil por el usuario; unido a main el 2027-01-01.
 
+## Modelar en 3D, entrega 3: pilares (rama `bim/3d-pilares`, sin unir; pendiente de prueba en el móvil)
+
+- Botón «Pilar» en 3D: un dedo apunta al suelo de la planta activa y al soltar se coloca, con los mismos imanes que en planta. Dos dedos desplazan y acercan; se gira con el cubo.
+- Se ve el pilar antes de soltar y a trazos con qué pilares queda alineado. Con la vista casi de canto no coloca y lo avisa.
+- Mientras tanto se apartan las plantas superiores y la cubierta; no cambia el modelo. Sin cambio de formato.
+- Verificado: CI #705 (`cc04314`) en verde, firma habitual.
+
 ## Visibilidad y plano de corte (en `main`; probado en el móvil el 2027-01-01)
 
 - «Visibilidad»: plantas enteras, ejes y niveles en 3D, y lista de lo ocultado a mano con «Mostrar» por fila.
