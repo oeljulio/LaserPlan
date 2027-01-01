@@ -15,6 +15,7 @@ internal fun toolGuide(state: BimEditorUiState): String? = when (state.activeToo
         BimOpeningType.PASSAGE -> "paso"
     }
     BimEditorTool.COLUMN -> "Apunta y suelta para poner el pilar"
+    BimEditorTool.OBJECT -> "Elige, apunta y suelta"
     BimEditorTool.BEAM -> if (state.beamStart == null) "1 · Inicio de la viga" else "2 · Final de la viga"
     BimEditorTool.DRAIN -> "Apunta a la cubierta y suelta"
     BimEditorTool.GUTTER -> if (state.beamStart == null) "1 · Principio del canalón" else "2 · Desagüe del canalón"

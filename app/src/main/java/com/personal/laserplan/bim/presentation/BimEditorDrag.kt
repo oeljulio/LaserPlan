@@ -1,6 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
 import com.personal.laserplan.bim.presentation.BimEditorViewModel.DragTarget
+import com.personal.laserplan.geometry.bim.BimObjects
+import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimColumnPlacement
 import com.personal.laserplan.geometry.bim.BimElementPlacement
@@ -25,7 +27,7 @@ fun BimEditorViewModel.grabAt(point: BimPoint2, toleranceMm: Double): Boolean {
     if (state.storageError != null || state.migrationRequired || outsideOpenView(point)) return false
     val draggingTools = setOf(
         BimEditorTool.SELECT, BimEditorTool.COLUMN, BimEditorTool.STAIR,
-        BimEditorTool.HOLE, BimEditorTool.ROOF
+        BimEditorTool.HOLE, BimEditorTool.ROOF, BimEditorTool.OBJECT
     )
     if (state.activeTool !in draggingTools) return false
     // La escalera recién puesta por el asistente también se puede recolocar.
@@ -52,6 +54,9 @@ fun BimEditorViewModel.dragBy(dxMm: Double, dyMm: Double, finger: BimPoint2, tol
             val raw = BimElementPlacement.moved(original, dxMm, dyMm)
             val aligned = if (raw is BimColumn && state.snapEnabled) {
                 onAxes(raw, toleranceMm) ?: aligned(raw, toleranceMm)
+            } else if (raw is BimObject && state.snapEnabled) {
+                // Los de pared siguen la cara del muro mientras el dedo esté cerca de él.
+                BimObjects.seated(state.document, raw, maxOf(toleranceMm, 400.0))
             } else raw
             val snap = if (!state.snapEnabled || aligned != raw) null else BimElementPlacement.snap(
                 state.document, raw, toleranceMm, stackedWith(original).map { it.id }.toSet()

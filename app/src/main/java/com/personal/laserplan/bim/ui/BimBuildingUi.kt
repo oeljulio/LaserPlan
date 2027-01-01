@@ -1,6 +1,7 @@
 package com.personal.laserplan.bim.ui
 
 import com.personal.laserplan.bim.presentation.createSlabTypeFromSelection
+import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimCeiling
 import com.personal.laserplan.geometry.bim.BimTiling
 import com.personal.laserplan.geometry.bim.BimCeilingFinish
@@ -644,6 +645,11 @@ internal fun BimElementProperties(document: BimDocument, element: BimBuildingEle
                     ), viewModel) { element.copy(heightMm = it[0], railMm = it[1], wallGapMm = it[2]) }
                 }
             }
+            is BimObject -> Text(
+                element.definition.name + ". " + element.definition.parts.size + " piezas, " +
+                    element.definition.mount.label.lowercase() + ". Las medidas se cambian en la ficha.",
+                style = MaterialTheme.typography.bodySmall
+            )
             is BimGate -> {
                 BimPartTypeRow(document, element, viewModel)
                 Text(

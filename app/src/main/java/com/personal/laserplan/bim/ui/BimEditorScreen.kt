@@ -322,6 +322,7 @@ fun BimEditorScreen(
         else viewModel.setTool(BimEditorTool.SELECT)
     }
     BackHandler(enabled = state.axis != null) { viewModel.closeAxes() }
+    state.objectDraft?.let { BimObjectEditor(state, it, viewModel) }
     var editingFoundation by remember { mutableStateOf(false) }
     if (editingFoundation) BimFoundationDialog(state, viewModel) { editingFoundation = false }
 
@@ -1253,6 +1254,7 @@ fun BimEditorScreen(
                         BimSlabTypeSelector(state.document, state.slabTypeId, viewModel, viewModel::chooseSlabType)
                     }
                     if (state.activeTool == BimEditorTool.OPENING) BimOpeningOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.OBJECT) BimObjectPicker(state, viewModel)
 
                     if (state.activeTool == BimEditorTool.WALL && state.pendingConnection == null) {
                         BimWallOptions(state, viewModel)

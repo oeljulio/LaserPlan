@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimObjects
+import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimCommand
 import com.personal.laserplan.geometry.bim.BimWallId
 import com.personal.laserplan.geometry.bim.BimStripFooting
@@ -85,6 +87,9 @@ internal fun BimEditorViewModel.elementsAt(
     found += BimStoreys.columnsOn(state.document, level).filter {
         it.column.id.value !in hidden && (it.column.location.distanceTo(point) <= toleranceMm || inside(it.footprint))
     }.map { it.column }
+    // Lo más alto primero: el mueble alto se ve encima del bajo.
+    found += elements.filterIsInstance<BimObject>().filter { inside(BimObjects.outline(it)) }
+        .sortedByDescending { it.elevationMm + it.heightMm }
     found += elements.filterIsInstance<BimStair>().filter { stair ->
         BimBuildingGeometry.steps(stair).any { inside(it.ring) }
     }

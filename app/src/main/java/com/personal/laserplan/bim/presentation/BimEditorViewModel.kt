@@ -1,5 +1,7 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimObjectDefinition
+import com.personal.laserplan.geometry.bim.BimObject
 import com.personal.laserplan.geometry.bim.BimTag
 import java.util.concurrent.ConcurrentHashMap
 import com.personal.laserplan.geometry.bim.BimViewRange
@@ -144,7 +146,7 @@ import com.personal.laserplan.geometry.bim.BimLevelCommands
 import com.personal.laserplan.geometry.bim.BimTopLink
 
 /** Herramienta activa del editor de planta BIM. */
-enum class BimEditorTool { TEXT, AREA, DIMENSION, TAG, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT, CEILING, TILING, CHANNEL }
+enum class BimEditorTool { TEXT, AREA, DIMENSION, TAG, SELECT, WALL, OPENING, ROOM, SLAB, HOLE, COLUMN, STAIR, ROOF, BEAM, DRAIN, GUTTER, DOWNPIPE, OVERFLOW, RAILING, GATE, VENT, CEILING, TILING, CHANNEL, OBJECT }
 
 /** Medidas con las que se coloca un hueco; el alféizar solo cuenta en ventanas. */
 data class BimOpeningSize(val widthMm: Double, val heightMm: Double, val sillMm: Double = 0.0)
@@ -403,7 +405,11 @@ data class BimEditorUiState(
     val ownedDrafting: Set<String> = emptySet(),
     /** Vista de impresión que se está editando sobre la planta; nulo en el modelo. */
     val openView: BimOpenView? = null,
-    val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro."
+    val message: String = "Activa Muro, toca el inicio y arrastra el extremo para previsualizar el muro.",
+    /** Objeto de la biblioteca que se coloca con la herramienta Objeto. */
+    val objectId: String = "cat:inodoro",
+    /** Definición abierta en el editor de objetos. */
+    val objectDraft: BimObjectDefinition? = null
 ) {
     /** Altura de corte de lo que se está viendo. */
     val cutHeightMm: Double get() = viewCutHeightMm ?: levelCuts[activeLevelId.value] ?: generalCutHeightMm
@@ -608,6 +614,7 @@ class BimEditorViewModel(
                 BimEditorTool.ROOM -> "Toca dentro de una zona cerrada."
                 BimEditorTool.HOLE -> "Toca el centro del hueco en el forjado."
                 BimEditorTool.COLUMN -> "Toca donde va el pilar."
+                BimEditorTool.OBJECT -> "Elige el objeto y toca donde va."
                 BimEditorTool.STAIR -> "Toca donde arranca la escalera."
                 BimEditorTool.ROOF -> "Toca dentro del edificio para cubrirlo."
                 BimEditorTool.BEAM -> "Toca el pilar o punto donde empieza la viga."
@@ -746,6 +753,10 @@ class BimEditorViewModel(
             )
         ) {
             placeElement(point, hitToleranceMm)
+            return
+        }
+        if (state.activeTool == BimEditorTool.OBJECT) {
+            placeObject(point, hitToleranceMm)
             return
         }
         if (state.activeTool == BimEditorTool.ROOM) {
@@ -1585,6 +1596,7 @@ class BimEditorViewModel(
         val old = state.building
         state = state.copy(
             building = when (element) {
+                is BimObject -> old
                 is BimColumn -> old.copy(
                     columnCircular = element.circular, columnWidthMm = element.widthMm,
                     columnDepthMm = element.depthMm, columnRotationDeg = element.rotationDeg,

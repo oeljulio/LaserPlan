@@ -139,6 +139,7 @@ private fun surfaceInk(kind: BimMeshKind): Color = when (kind) {
     BimMeshKind.RAILING, BimMeshKind.BEAM -> Color(0.62f, 0.64f, 0.68f)
     BimMeshKind.DRAINAGE, BimMeshKind.DOOR, BimMeshKind.SHUTTER -> Color(0.66f, 0.49f, 0.33f)
     BimMeshKind.TILING, BimMeshKind.WINDOW -> Color(0.45f, 0.70f, 0.90f)
+    BimMeshKind.OBJECT -> Color(0.90f, 0.88f, 0.84f)
     else -> Color(0.86f, 0.87f, 0.89f)
 }
 
