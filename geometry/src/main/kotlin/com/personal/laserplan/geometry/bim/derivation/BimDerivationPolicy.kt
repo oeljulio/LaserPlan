@@ -69,6 +69,7 @@ object BimCommandDerivationPolicy {
         is BimCommand.PutSectionType, is BimCommand.RemoveSectionType,
         is BimCommand.PutPartType, is BimCommand.RemovePartType,
         is BimCommand.PutSite,
+        is BimCommand.PutObjectDefinition, is BimCommand.RemoveObjectDefinition,
         is BimCommand.PutElement, is BimCommand.RemoveElement,
         is BimCommand.PutDocumentation, is BimCommand.RemoveDocumentation,
         is BimCommand.PutDrafting, is BimCommand.RemoveDrafting,
