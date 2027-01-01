@@ -482,7 +482,7 @@ fun BimEditorScreen(
         }
         if (split && !view3d) {
             Box(Modifier.weight(0.8f).fillMaxWidth().clipToBounds().testTag("bim-split-3d")) {
-                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d) { moving3d = it }
+                Bim3DView(state, camera3d, { camera3d = it }, pick3d, viewModel, timings3d, host3d, { moving3d = it })
             }
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
