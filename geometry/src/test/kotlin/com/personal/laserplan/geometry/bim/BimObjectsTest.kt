@@ -139,7 +139,7 @@ class BimObjectsTest {
         val meshes = scene.meshes.filter { it.elementId == bed.id.value }
         assertEquals(meshes.size, meshes.map { it.finish }.toSet().size)
         assertTrue(meshes.all { it.kind == BimMeshKind.OBJECT && it.finish != null })
-        val view = BimPlanView.of(document, bed.levelId, 1100.0, scene)
+        val view = BimPlanViewBuilder.of(document, bed.levelId, 1100.0, scene)
         assertTrue(view.below.any { it.id == bed.id.value })
         assertTrue(view.cut.none { it.id == bed.id.value })
         // El mueble alto queda sobre el corte: a rayas.
