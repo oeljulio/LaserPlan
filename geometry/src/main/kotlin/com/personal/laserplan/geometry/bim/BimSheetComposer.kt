@@ -94,7 +94,9 @@ object BimSheetComposer {
         val built = lazy { scene ?: BimSceneBuilder.build(document) }
         val hidden = view.unseen(document) { built.value }
         val shown = projection.copy(drafting = projection.drafting.filter {
-            (it !is BimDimensionLine && it !is BimDraftingText) || (view.showsNote(it.id.value, owned) &&
+            (it !is BimDimensionLine && it !is BimDraftingText && it !is BimTag) || (view.showsNote(it.id.value, owned) &&
+                // La etiqueta de algo oculto se oculta con ello.
+                (it !is BimTag || it.targetId !in hidden) &&
                 // La cota de algo oculto se oculta con ello.
                 (it !is BimDimensionLine || listOf(it.from, it.to).none { anchor ->
                     BimViewPick.anchorHidden(document, anchor, hidden)

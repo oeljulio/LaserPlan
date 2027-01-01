@@ -137,6 +137,7 @@ object BimSnapEngine {
                     )
                     is BimDimensionLine -> Unit
                     is BimGridLine -> Unit
+                    is BimTag -> Unit
                     is BimDraftingText -> consider(
                         item.anchor, BimSnapKind.DRAFTING_POINT, NODE_PRIORITY, listOf(item.id.value)
                     )

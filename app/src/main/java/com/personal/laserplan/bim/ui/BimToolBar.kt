@@ -166,7 +166,8 @@ internal fun BimToolBar(
             tool("Barandilla", BimEditorTool.RAILING), tool("Verja", BimEditorTool.GATE)
         )
         BimToolCategory.PLANS -> listOf(
-            tool("Cota", BimEditorTool.DIMENSION), tool("Texto", BimEditorTool.TEXT),
+            tool("Cota", BimEditorTool.DIMENSION), tool("Etiqueta", BimEditorTool.TAG),
+            tool("Texto", BimEditorTool.TEXT),
             tool("Área", BimEditorTool.AREA), "Vistas" to { views = true }, "Plano" to onPlan,
             "Láminas" to onSheets, "Cuadros" to { schedules = true }
         // Con una vista abierta no se cambian las áreas ni se abre el plano entero.
@@ -270,6 +271,7 @@ private fun toolName(state: BimEditorUiState): String = when (state.activeTool) 
     BimEditorTool.STAIR -> "Escalera"
     BimEditorTool.HOLE -> "Hueco"
     BimEditorTool.DIMENSION -> "Cota"
+    BimEditorTool.TAG -> "Etiqueta"
     BimEditorTool.TEXT -> "Texto"
     BimEditorTool.AREA -> "Área"
     else -> ""

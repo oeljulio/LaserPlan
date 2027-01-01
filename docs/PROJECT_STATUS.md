@@ -4,6 +4,15 @@ Actualizado: 2027-01-01. Solo el estado vigente; el historial está en
 `history/PROJECT_STATUS_hasta_2026-12-29.md`. Los pendientes, en el documento
 `pendientes-priorizados.md` del proyecto de claude.ai.
 
+## Etiquetas (en `main`; probadas y aprobadas el 2027-01-01)
+
+- Herramienta «Etiqueta» en Planos para puertas, ventanas, pilares y recintos: «Una» (se toca el elemento, se arrastra y se suelta), «Todas», «Línea» opcional y código editable.
+- Códigos: puertas PT y ventanas V (los del cuadro de carpintería, que deja de usar P para puertas), pilares su nombre, recintos nombre y superficie. Los huecos iguales comparten código.
+- Las plantas no rotulan solas puertas, ventanas ni recintos: solo se ven las etiquetas puestas, que siguen al elemento y se mueven, editan y borran (también tocándolas con Seleccionar). Los nombres de recinto se ven además con la herramienta Recinto, y el aviso «sin cerrar» se mantiene. Las plantas de cimentación y estructura conservan sus nombres. Formato nativo 42, solo si hay etiquetas.
+- La flecha de pendiente ya existía en la planta de cubiertas en detalle Bajo.
+- Los recintos tienen número (correlativo, editable) además de nombre; su etiqueta es un rombo apaisado con solo el número. Los recintos antiguos lo reciben al etiquetarlos.
+- Verificación: `5ea8882`, CI 53209207100 correcta, firma comprobada.
+
 ## Unificación de vistas, entrega 1 (en `main`; aprobada el 2027-01-01)
 
 CI `53185730574` (#716) correcta sobre `8d8505b`: pruebas, lint y APK Debug con la firma de siempre.

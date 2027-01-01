@@ -27,7 +27,7 @@ class BimAnnotationsTest {
         val document = wallWithDoors()
         val level = document.levels().single().id
         val rows = BimCarpentrySchedule.rows(document, level)
-        assertEquals(listOf("P1" to 1, "P2" to 2), rows.map { it.mark to it.openings.size })
+        assertEquals(listOf("PT1" to 1, "PT2" to 2), rows.map { it.mark to it.openings.size })
 
         val projection = (BimPlanProjector.project(document, level) as BimProjectionOutcome.Success).projection
         val block = BimTitleBlock("Casa | 1", author = "Autor", northDegrees = 30.0)
@@ -36,6 +36,6 @@ class BimAnnotationsTest {
             document, projection, BimPlanSettings(BimPaper.A3, schedule = true), 1200.0, "Casa", null, block
         )
         val texts = (sheet.items + sheet.frame).filterIsInstance<BimSheetText>().map { it.text }
-        assertTrue(texts.containsAll(listOf("P1", "P2", "Casa | 1", "N", "Marca")))
+        assertTrue(texts.containsAll(listOf("PT1", "PT2", "Casa | 1", "N", "Marca")))
     }
 }

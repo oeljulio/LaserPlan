@@ -16,7 +16,7 @@ data class BimCarpentryRow(
 
 /**
  * Marcas de carpintería derivadas del modelo: las piezas iguales comparten marca
- * (P1, V1). No se guardan; al añadir una medida nueva pueden renumerarse.
+ * (PT1, V1); la P es de los pilares. No se guardan; al añadir una medida nueva pueden renumerarse.
  */
 object BimCarpentrySchedule {
     fun rows(document: BimDocument, levelId: BimLevelId): List<BimCarpentryRow> {
@@ -41,7 +41,7 @@ object BimCarpentrySchedule {
             val number = (counters[key.type] ?: 0) + 1
             counters[key.type] = number
             BimCarpentryRow(
-                (if (key.type == BimOpeningType.DOOR) "P" else "V") + number,
+                (if (key.type == BimOpeningType.DOOR) "PT" else "V") + number,
                 key.type, key.styleName, key.width, key.height, key.sill,
                 groups.getValue(key).map { it.id }.sortedBy { it.value }
             )

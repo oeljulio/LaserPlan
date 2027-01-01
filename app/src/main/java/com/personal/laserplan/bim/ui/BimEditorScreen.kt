@@ -751,6 +751,8 @@ fun BimEditorScreen(
                             drawRect(Color(0xFF667085), topLeft = Offset(min(a.xPx, b.xPx).toFloat(), min(a.yPx, b.yPx).toFloat()), size = Size(kotlin.math.abs(b.xPx - a.xPx).toFloat(), kotlin.math.abs(b.yPx - a.yPx).toFloat()), style = Stroke(1.5f))
                         }
                         is BimDimensionLine -> Unit
+                        // Las etiquetas tienen su propia capa.
+                        is com.personal.laserplan.geometry.bim.BimTag -> Unit
                         // Los ejes se dibujan aparte, en todas las plantas.
                         is com.personal.laserplan.geometry.bim.BimGridLine -> Unit
                         // Los textos se dibujan en su propia capa.
@@ -881,6 +883,7 @@ fun BimEditorScreen(
                 drawWallHandles(state, primaryColor)
             }
             BimDimensionLayer(state, canvasSize)
+            BimTagLayer(state, canvasSize)
             BimTextLayer(state, canvasSize)
             if (state.activeTool == BimEditorTool.AREA) BimPrintAreaLayer(state, areaDraft, canvasSize)
             BimViewFrame(viewModel, state, canvasSize, surfaceColor, primaryColor)
@@ -1228,6 +1231,7 @@ fun BimEditorScreen(
                     }
                     state.pendingConnection?.let { ConnectionPanel(state, it, viewModel) }
                     if (state.activeTool == BimEditorTool.DIMENSION) BimDimensionOptions(state, viewModel)
+                    if (state.activeTool == BimEditorTool.TAG) BimTagOptions(state, viewModel)
                     if (state.activeTool == BimEditorTool.AREA) {
                         BimPrintAreaOptions(state, viewModel, aligningArea, { aligningArea = it }, onPlan)
                     }

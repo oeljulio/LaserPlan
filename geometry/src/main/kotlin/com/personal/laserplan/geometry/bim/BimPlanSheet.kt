@@ -19,7 +19,7 @@ data class BimPlanSettings(
     val scale: Int = 100,
     /** Muros cortados con trama por capas; si no, con relleno sólido. */
     val hatched: Boolean = true,
-    /** Etiquetas de puertas y ventanas. */
+    /** Muestra las etiquetas puestas en la planta. */
     val tags: Boolean = true,
     /** Cuadro de carpinterías en la lámina. */
     val schedule: Boolean = false,
@@ -218,15 +218,16 @@ object BimPlanSheetBuilder {
         }
         drawDrafting(
             drawing, document, projection, settings.scale, settings.textScales, warnings,
-            if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
-                .filterIsInstance<BimDraftingText>().map { it.id.value },
+            (if (shows(BimPrintCategory.TEXTS)) hidden else hidden + document.draftingItems()
+                .filter { it is BimDraftingText || it is BimTag }.map { it.id.value }) +
+                // Las plantas no rotulan solas: «Etiquetas» y cada categoría ocultan las puestas a mano.
+                projection.drafting.filterIsInstance<BimTag>().filter {
+                    !settings.tags || (it.target == BimTagTarget.OPENING && !shows(BimPrintCategory.OPENINGS)) ||
+                        (it.target == BimTagTarget.ROOM && !shows(BimPrintCategory.ROOMS))
+                }.map { it.id.value },
             shows(BimPrintCategory.DIMENSIONS)
         )
         val rows = BimCarpentrySchedule.rows(document, level)
-        if (shows(BimPrintCategory.OPENINGS) && settings.tags) {
-            drawTags(drawing, document, rows, hidden, settings.scale)
-        }
-        if (shows(BimPrintCategory.ROOMS)) drawRooms(drawing, document, projection, warnings, hidden)
         if (projection.wallRegions.isEmpty()) warnings += "No hay muros que dibujar."
         val rotation = view?.rotationDegrees ?: 0.0
         val items = drawing.items.map { turn(it, rotation) }
@@ -360,29 +361,6 @@ object BimPlanSheetBuilder {
             document, levelId, drawing.items.map { turn(it, rotation) }, settings, title, warnings, view?.zone,
             titleBlock, table, rotation, kind.label
         ).copy(rotationDegrees = rotation, loose = drawing.loose)
-    }
-
-    /** Marca en un círculo, al lado del hueco contrario a la apertura. */
-    private fun drawTags(
-        drawing: Drawing, document: BimDocument, rows: List<BimCarpentryRow>, hidden: Set<String>, scale: Int
-    ) {
-        val marks = rows.flatMap { row -> row.openings.map { it to row.mark } }.toMap()
-        document.openings().sortedBy { it.id.value }.forEach { opening ->
-            val mark = marks[opening.id] ?: return@forEach
-            if (opening.id.value in hidden || opening.hostWallId.value in hidden) return@forEach
-            val wall = document.wall(opening.hostWallId) ?: return@forEach
-            val a = document.node(wall.startNodeId)?.position ?: return@forEach
-            val b = document.node(wall.endNodeId)?.position ?: return@forEach
-            val length = a.distanceTo(b)
-            val ux = (b.xMm - a.xMm) / length
-            val uy = (b.yMm - a.yMm) / length
-            val along = opening.offsetFromStartMm + opening.widthMm / 2.0
-            val side = if (opening.opensRight) 1.0 else -1.0
-            val out = side * (wall.thicknessMm / 2.0 + 5.0 * scale)
-            val centre = BimPoint2(a.xMm + ux * along - uy * out, a.yMm + uy * along + ux * out)
-            drawing.add(BimSheetArc(centre, TAG_RADIUS_MM * scale, 0.0, 360.0, PEN_FINE))
-            drawing.add(BimSheetText(centre, mark, 2.5, true, dropMm = 0.9))
-        }
     }
 
     private fun columnTable(rows: List<BimColumnRow>) = fitted(
@@ -756,6 +734,7 @@ object BimPlanSheetBuilder {
                         )
                     )
                 is BimDraftingPoint, is BimRoomSeparator, is BimGridLine -> Unit
+                is BimTag -> if (item.targetId !in hidden) drawTag(drawing, document, projection, item, scale.toDouble())
                 is BimDimensionLine -> drawDimension(drawing, document, item, scale.toDouble(), warnings)
             }
             if (item.id.value in drawing.free) drawing.loose.addAll(first until drawing.items.size)
@@ -795,29 +774,52 @@ object BimPlanSheetBuilder {
         )
     }
 
-    private fun drawRooms(
-        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, warnings: MutableList<String>,
-        hidden: Set<String>
+    /** Una etiqueta con su recuadro y, si la lleva, la línea hasta el elemento. */
+    private fun drawTag(
+        drawing: Drawing, document: BimDocument, projection: BimPlanProjection, tag: BimTag, scale: Double
     ) {
-        val rooms = document.spaces().filter { it.levelId == projection.levelId && it.location != null && it.id.value !in hidden }
-        if (rooms.isEmpty()) return
-        val faces = BimRoomGeometry.faces(
-            projection.wallRegions, projection.drafting.filterIsInstance<BimRoomSeparator>()
-        )
-        val labelled = HashSet<BimRoomFace>()
-        rooms.sortedBy { it.name.lowercase() }.forEach { room ->
-            val face = BimRoomGeometry.faceAt(faces, room.location!!)
-            if (face == null) {
-                warnings += "«" + room.name + "» está sin cerrar y no se imprime."
-            } else if (!labelled.add(face)) {
-                warnings += "«" + room.name + "» comparte zona con otro recinto y no se imprime."
-            } else {
-                val area = String.format(Locale.US, "%.2f", face.areaMm2 / 1e6).replace('.', ',') + " m²"
-                drawing.add(BimSheetText(face.interiorPoint, room.name, 3.5, true))
-                // La segunda línea se separa en papel al maquetar.
-                drawing.add(BimSheetText(face.interiorPoint, "\n$area", 2.8, true))
-            }
+        val anchor = BimTags.anchor(document, tag.target, tag.targetId) ?: return
+        val at = BimTags.position(document, tag) ?: return
+        val text = BimTags.text(document, tag)
+        if (tag.leader && anchor.distanceTo(at) > TAG_RADIUS_MM * scale) {
+            val cut = 1.0 - TAG_RADIUS_MM * scale / anchor.distanceTo(at)
+            drawing.line(
+                anchor,
+                BimPoint2(anchor.xMm + (at.xMm - anchor.xMm) * cut, anchor.yMm + (at.yMm - anchor.yMm) * cut),
+                PEN_FINE
+            )
+            drawing.add(BimSheetArc(anchor, 0.5 * scale, 0.0, 360.0, PEN_FINE))
         }
+        val r = TAG_RADIUS_MM * scale
+        val wide = maxOf(r, (text.length + 1) * 0.9 * scale)
+        when (BimTags.shape(document, tag)) {
+            BimTagShape.CIRCLE -> drawing.add(BimSheetArc(at, wide, 0.0, 360.0, PEN_FINE))
+            BimTagShape.HEXAGON -> drawing.path(
+                listOf(listOf(
+                    BimPoint2(at.xMm - wide, at.yMm + r), BimPoint2(at.xMm + wide, at.yMm + r),
+                    BimPoint2(at.xMm + wide + r / 2, at.yMm), BimPoint2(at.xMm + wide, at.yMm - r),
+                    BimPoint2(at.xMm - wide, at.yMm - r), BimPoint2(at.xMm - wide - r / 2, at.yMm)
+                )),
+                true, pen = PEN_FINE
+            )
+            BimTagShape.BOX -> drawing.path(
+                listOf(listOf(
+                    BimPoint2(at.xMm - wide, at.yMm - r), BimPoint2(at.xMm + wide, at.yMm - r),
+                    BimPoint2(at.xMm + wide, at.yMm + r), BimPoint2(at.xMm - wide, at.yMm + r)
+                )),
+                true, pen = PEN_FINE
+            )
+            // Rombo apaisado: el número del recinto.
+            BimTagShape.DIAMOND -> drawing.path(
+                listOf(listOf(
+                    BimPoint2(at.xMm - wide * 2, at.yMm), BimPoint2(at.xMm, at.yMm + r * 1.2),
+                    BimPoint2(at.xMm + wide * 2, at.yMm), BimPoint2(at.xMm, at.yMm - r * 1.2)
+                )),
+                true, pen = PEN_FINE
+            )
+        }
+        drawing.add(BimSheetText(at, text, 2.5, true, dropMm = 0.9))
+
     }
 
     /** Pasa los dibujos de mm de modelo a mm de papel, centrados, y añade marco y rótulo. */

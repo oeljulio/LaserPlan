@@ -1,5 +1,6 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.BimEditorTool
 import com.personal.laserplan.bim.presentation.deleteSelectedSpace
 import com.personal.laserplan.bim.presentation.selectSpace
 import com.personal.laserplan.bim.presentation.setRoomName
@@ -106,8 +107,11 @@ internal fun DrawScope.drawRooms(
             shared -> "zona compartida"
             else -> squareMeters(face.areaMm2)
         }
+        // Sin etiquetas propias la planta va limpia: solo con Recinto se ven los nombres, para
+        // saber cuáles hay; un recinto roto se avisa siempre.
+        if (face != null && !shared && state.activeTool != BimEditorTool.ROOM) return@forEach
         val layout = measurer.measure(
-            room.name + "\n" + detail,
+            numbered(room) + "\n" + detail,
             TextStyle(color = if (face == null || shared) warning else ink, fontSize = 12.sp, textAlign = TextAlign.Center)
         )
         val anchor = screen(if (face == null || shared) location else face.interiorPoint)
@@ -152,6 +156,7 @@ internal fun BimRoomProperties(
 ) {
     val focus = LocalFocusManager.current
     var name by remember(room) { mutableStateOf(room.name) }
+    var number by remember(room) { mutableStateOf(room.number) }
     val row = BimRoomReport.rows(state.document, room.levelId, faces).firstOrNull { it.room.id == room.id }
     var height by remember(room) { mutableStateOf(row?.heightMm?.let { it.toInt().toString() } ?: "") }
     Column(modifier = Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -163,6 +168,10 @@ internal fun BimRoomProperties(
             }
             TextButton(onClick = { viewModel.selectSpace(null) }) { Text("Cerrar") }
         }
+        OutlinedTextField(
+            value = number, onValueChange = { number = it }, label = { Text("Número") },
+            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("room-number")
+        )
         OutlinedTextField(
             value = name, onValueChange = { name = it }, label = { Text("Nombre") },
             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("room-name")
@@ -190,12 +199,15 @@ internal fun BimRoomProperties(
         Button(
             onClick = {
                 focus.clearFocus(force = true)
-                viewModel.updateSelectedSpace(name, height.trim().replace(',', '.').toDoubleOrNull())
+                viewModel.updateSelectedSpace(name, height.trim().replace(',', '.').toDoubleOrNull(), number)
             },
             modifier = Modifier.fillMaxWidth()
         ) { Text("Guardar") }
     }
 }
+
+private fun numbered(room: BimSpace) =
+    if (room.number.isEmpty()) room.name else room.number + " · " + room.name
 
 private fun meters(millimeters: Double) = String.format(Locale.US, "%.2f m", millimeters / 1000.0)
 
@@ -217,7 +229,7 @@ internal fun BimRoomSchedule(state: BimEditorUiState, faces: List<BimRoomFace>, 
                 if (rows.isEmpty()) Text("Todavía no hay recintos.")
                 rows.forEach { row ->
                     Row {
-                        Text(row.room.name, modifier = Modifier.weight(1f))
+                        Text(numbered(row.room), modifier = Modifier.weight(1f))
                         Text(
                             when {
                                 row.areaMm2 == null -> "sin cerrar"

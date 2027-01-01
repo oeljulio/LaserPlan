@@ -50,5 +50,7 @@ internal fun toolGuide(state: BimEditorUiState): String? = when (state.activeToo
         state.cotaStart == null -> "1 · Primer punto de la cota"
         else -> "2 · Siguiente punto (repite uno para terminar)"
     }
+    BimEditorTool.TAG -> if (state.tagPending != null) "2 · Arrastra la etiqueta y suelta donde la quieras"
+        else "1 · Suelta sobre una puerta, ventana, pilar o recinto"
     BimEditorTool.TEXT -> if (state.textPoint == null) "Suelta donde va el texto" else "Escribe el texto abajo"
 }

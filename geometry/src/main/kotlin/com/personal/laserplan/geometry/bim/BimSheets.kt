@@ -240,6 +240,7 @@ data class BimSheetSet(
             val copy = when (item) {
                 is BimDimensionLine -> item.copy(id = BimDraftingId(newItemId()))
                 is BimDraftingText -> item.copy(id = BimDraftingId(newItemId()))
+                is BimTag -> item.copy(id = BimDraftingId(newItemId()))
                 else -> null
             }
             copy?.also { ids[item.id] = it.id }

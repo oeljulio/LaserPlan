@@ -5,6 +5,7 @@ import com.personal.laserplan.geometry.bim.BimDimensionLine
 import com.personal.laserplan.geometry.bim.BimDocument
 import com.personal.laserplan.geometry.bim.BimDraftingId
 import com.personal.laserplan.geometry.bim.BimDraftingText
+import com.personal.laserplan.geometry.bim.BimTag
 import com.personal.laserplan.geometry.bim.BimDrawingView
 import com.personal.laserplan.geometry.bim.BimLevelId
 import com.personal.laserplan.geometry.bim.BimPoint2
@@ -116,6 +117,8 @@ internal fun BimEditorViewModel.syncOpenView() {
                 listOf(item.from, item.to).any { BimViewPick.anchorHidden(document, it, hidden) }
             is BimDraftingText -> !view.showsNote(item.id.value, owned) ||
                 BimPrintCategory.TEXTS in view.hiddenCategories
+            is BimTag -> !view.showsNote(item.id.value, owned) ||
+                BimPrintCategory.TEXTS in view.hiddenCategories || !view.tags || item.targetId in hidden
             else -> false
         }
     }.map { it.id.value }.toSet()
@@ -130,7 +133,7 @@ internal fun BimEditorViewModel.adoptIntoOpenView(before: BimDocument, after: Bi
     val view = openDrawingView() ?: return
     val known = before.draftingItems().map { it.id }.toSet()
     val made = after.draftingItems().filter {
-        it.id !in known && (it is BimDimensionLine || it is BimDraftingText)
+        it.id !in known && (it is BimDimensionLine || it is BimDraftingText || it is BimTag)
     }
     val previous = sheets
     if (made.isNotEmpty()) {
@@ -178,9 +181,10 @@ fun BimEditorViewModel.changeView(next: (BimDrawingView) -> BimDrawingView) {
 }
 
 private fun BimEditorViewModel.changesNotes(command: BimCommand): Boolean = when (command) {
-    is BimCommand.PutDrafting -> command.value is BimDimensionLine || command.value is BimDraftingText
+    is BimCommand.PutDrafting ->
+        command.value is BimDimensionLine || command.value is BimDraftingText || command.value is BimTag
     is BimCommand.RemoveDrafting -> state.document.draftingItems()
-        .any { it.id == command.id && (it is BimDimensionLine || it is BimDraftingText) }
+        .any { it.id == command.id && (it is BimDimensionLine || it is BimDraftingText || it is BimTag) }
     is BimCommand.Batch -> command.commands.any { changesNotes(it) }
     else -> false
 }
@@ -190,6 +194,7 @@ private fun moved(command: BimCommand, id: (BimDraftingId) -> BimDraftingId): Bi
     is BimCommand.PutDrafting -> when (val item = command.value) {
         is BimDimensionLine -> BimCommand.PutDrafting(item.copy(id = id(item.id)))
         is BimDraftingText -> BimCommand.PutDrafting(item.copy(id = id(item.id)))
+        is BimTag -> BimCommand.PutDrafting(item.copy(id = id(item.id)))
         else -> command
     }
     is BimCommand.RemoveDrafting -> BimCommand.RemoveDrafting(id(command.id))

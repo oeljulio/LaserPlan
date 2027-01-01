@@ -1,5 +1,13 @@
 package com.personal.laserplan.bim.ui
 
+import com.personal.laserplan.bim.presentation.deleteTag
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.bim.presentation.setOpeningType
+import com.personal.laserplan.geometry.bim.BimTag
+import com.personal.laserplan.geometry.bim.BimTags
+import com.personal.laserplan.bim.presentation.setTagCode
+import com.personal.laserplan.bim.presentation.setTagLeader
+import com.personal.laserplan.bim.presentation.tagAll
 import org.junit.Assert.assertTrue
 import org.robolectric.Shadows.shadowOf
 import android.os.Looper
@@ -464,6 +472,47 @@ class BimEditorScreenTest {
         composeRule.runOnIdle {
             assertEquals(2, viewModel.state.document.draftingItems().size)
             assertEquals(null, viewModel.state.cotaStart)
+        }
+    }
+
+    @Test
+    fun aDoorTagIsPlacedWhereTheFingerIsReleasedAndCanHaveALeader() {
+        lateinit var viewModel: BimEditorViewModel
+        fun tags() = viewModel.state.document.draftingItems().filterIsInstance<BimTag>()
+        composeRule.runOnIdle {
+            viewModel = ViewModelProvider(composeRule.activity)[BimProjectsViewModel::class.java].editor
+            viewModel.setTool(BimEditorTool.WALL)
+            viewModel.onCanvasTap(BimPoint2(0.0, 0.0))
+            viewModel.onCanvasTap(BimPoint2(3000.0, 0.0))
+            viewModel.setOpeningType(BimOpeningType.DOOR)
+            viewModel.setTool(BimEditorTool.OPENING)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            viewModel.setTool(BimEditorTool.TAG)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 0.0))
+            assertEquals(0, tags().size)
+            viewModel.onCanvasTap(BimPoint2(1500.0, 900.0))
+            val door = viewModel.state.document.openings().single()
+            val tag = tags().single()
+            assertEquals(door.id.value, tag.targetId)
+            assertEquals(900.0, BimTags.position(viewModel.state.document, tag)!!.yMm, 1.0)
+            // Tocar la etiqueta puesta la coge para darle línea y código.
+            viewModel.onCanvasTap(BimPoint2(BimTags.position(viewModel.state.document, tag)!!.xMm, 900.0))
+            viewModel.setTagLeader(true)
+            viewModel.setTagCode("PT1")
+        }
+        composeRule.onNodeWithTag("tag-done").performClick()
+        composeRule.runOnIdle {
+            assertEquals("PT1", tags().single().code)
+            assertEquals(true, tags().single().leader)
+            viewModel.tagAll()
+            assertEquals(1, tags().size)
+            // Con Seleccionar se toca la etiqueta, se borra y se vuelve a Seleccionar.
+            viewModel.setTool(BimEditorTool.SELECT)
+            viewModel.onCanvasTap(BimTags.position(viewModel.state.document, tags().single())!!)
+            assertEquals(BimEditorTool.TAG, viewModel.state.activeTool)
+            viewModel.deleteTag()
+            assertEquals(0, tags().size)
+            assertEquals(BimEditorTool.SELECT, viewModel.state.activeTool)
         }
     }
 

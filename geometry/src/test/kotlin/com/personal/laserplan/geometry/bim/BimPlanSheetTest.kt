@@ -40,7 +40,7 @@ class BimPlanSheetTest {
         BimPlanSheetBuilder.build(document, project(document), settings, 1200.0, "Casa")
 
     @Test
-    fun drawsAtTheExactScaleAndLabelsTheRoom() {
+    fun drawsAtTheExactScaleAndNumbersOnlyATaggedRoom() {
         val result = sheet(room(), BimPlanSettings(BimPaper.A4, 100))
         assertTrue(result.fits)
         // Más ancha que alta: papel apaisado.
@@ -50,8 +50,23 @@ class BimPlanSheetTest {
         assertEquals(42.0, outline.maxOf { it.xMm } - outline.minOf { it.xMm }, 0.01)
         assertEquals(32.0, outline.maxOf { it.yMm } - outline.minOf { it.yMm }, 0.01)
         val texts = result.items.filterIsInstance<BimSheetText>().map { it.text }
-        assertTrue("Salón" in texts)
-        assertTrue("10,64 m²" in texts)
+        // La planta no rotula sola: el recinto sale cuando se le pone su etiqueta.
+        assertFalse("Salón" in texts)
+        val document = room()
+        val level = document.levels().single().id
+        val faces = com.personal.laserplan.geometry.jts.BimRoomGeometry.faces(project(document).wallRegions)
+        val tag = BimTags.draft(
+            document, level, BimTagTarget.ROOM, document.spaces().single().id.value, faces, false
+        )!!
+        val changed = document.run(BimCommand.Batch(BimTags.commands(document, listOf(tag))))
+        assertEquals("1", changed.spaces().single().number)
+        val tagged = sheet(changed, BimPlanSettings(BimPaper.A4, 100))
+            .items.filterIsInstance<BimSheetText>().map { it.text }
+        // En la etiqueta solo va el número.
+        assertTrue("1" in tagged)
+        assertFalse("Salón" in tagged)
+        val saved = com.personal.laserplan.geometry.persistence.BimNativeCodec.encode(changed)
+        assertEquals(changed.spaces(), com.personal.laserplan.geometry.persistence.BimNativeCodec.decode(saved).spaces())
     }
 
     @Test
