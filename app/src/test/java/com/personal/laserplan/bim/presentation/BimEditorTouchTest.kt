@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.presentation
 
+import com.personal.laserplan.geometry.bim.BimOpeningType
+import com.personal.laserplan.geometry.bim.BimPoint3
+import com.personal.laserplan.geometry.bim.BimPickHit
 import com.personal.laserplan.geometry.bim.BimElementPlacement
 import com.personal.laserplan.geometry.bim.BimPoint2
 import java.nio.file.Files
@@ -62,6 +65,27 @@ class BimEditorTouchTest {
         assertEquals(1000.0, height(), 1e-6)
         editor.undo()
         assertNull(editor.editableMove())
+    }
+
+    @Test
+    fun aWindowIsPlacedByPointingAtAWallIn3d() {
+        val editor = editor()
+        editor.setTool(BimEditorTool.WALL)
+        editor.onCanvasTap(BimPoint2(0.0, 0.0))
+        editor.onCanvasTap(BimPoint2(4000.0, 0.0))
+        val wall = editor.state.document.walls().single()
+        editor.setOpeningType(BimOpeningType.WINDOW)
+        editor.setTool(BimEditorTool.OPENING)
+        val face = BimPoint3(2000.0, -wall.thicknessMm / 2.0, 1200.0)
+
+        editor.aimOpeningAt(BimPickHit("otra-cosa", false, 1.0, face))
+        assertNull(editor.state.openingPreview)
+        editor.aimOpeningAt(BimPickHit(wall.id.value, false, 1.0, face))
+        assertNotNull(editor.state.openingPreview)
+        editor.placeOpening()
+        val window = editor.state.document.openings().single()
+        assertEquals(wall.id, window.hostWallId)
+        assertEquals(2000.0, window.offsetFromStartMm + window.widthMm / 2.0, 50.0)
     }
 
     @Test

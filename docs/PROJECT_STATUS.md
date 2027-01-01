@@ -26,6 +26,13 @@ APK Debug (artefacto `18332423881`) con la firma habitual.
 correcta sobre `ec97ed0`, APK Debug (artefacto `18337827136`) con la firma habitual. Unida a `main`
 (`a549917`).
 
+## Modelar en 3D, entrega 2: puertas, ventanas y pasos (rama `bim/3d-huecos`, sin unir; pendiente de prueba en el móvil)
+
+- En 3D, botones «Puerta», «Ventana» y «Paso». Un dedo apunta a la cara de un muro (mira por encima del dedo) y coloca al soltar; dos desplazan y acercan; se gira con el cubo.
+- Contorno del hueco sobre el muro con las distancias libres a cada lado. La puerta abre hacia la cara que se toca.
+- Al colocar se ocultan temporalmente las plantas superiores, las cubiertas y los falsos techos (`BimCreationView`).
+- Límites: solo muros de la planta activa; sin lupa; las medidas exactas se escriben después, en la ficha.
+
 ## Modelar en 3D, entrega 1: mover con precisión (en `main`)
 
 - Giro: ya no busca en todo el modelo al empezar a arrastrar; solo si el dedo está sobre lo seleccionado (`BimOrbitCamera.touches`). Causa deducida del código, sin medir en el teléfono.
