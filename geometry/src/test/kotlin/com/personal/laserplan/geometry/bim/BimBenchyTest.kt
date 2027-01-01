@@ -334,6 +334,18 @@ class BimBenchyTest {
     }
 
     @Test
+    fun aLowParapetNeverClimbsToTheRoofBesideIt() {
+        build()
+        val upper = BimLevelId("planta-1")
+        assertTrue(outline(upper, "peto-chaflan").all { it.xMm <= 2876.0 })
+        val top = document.level(upper)!!.elevationMm + 1000.0
+        val ids = setOf("peto-sur", "peto-oeste1", "peto-chaflan")
+        val meshes = BimSceneBuilder.build(document).meshes.filter { it.elementId in ids }
+        assertTrue(meshes.isNotEmpty())
+        assertTrue(meshes.all { mesh -> mesh.triangles.all { it.zMm <= top + 1.0 } })
+    }
+
+    @Test
     fun theBenchyIsBuiltDrawnAndSaved() {
         build()
         val scene = BimSceneBuilder.build(document)

@@ -196,10 +196,12 @@ internal object Bim3WallJoins {
         else if (principal.size == 2) corner(principal.sortedBy { it.wall.wallId.value }, result)
         if (!principal.all { keeps(it, principal, polygons, result) }) return false
         for (other in incident.filter { it !in principal }) {
-            val previous = result.getValue(other.wall.wallId)
-            butt(other, principal, result)
-            // Si un principal no lo tapa del todo, conserva su testero: antes solape que hueco.
-            if (!keeps(other, principal, polygons, result)) result[other.wall.wallId] = previous
+            for (main in principal) {
+                val previous = result.getValue(other.wall.wallId)
+                butt(other, listOf(main), result)
+                // Cara a cara: si un corte dejaría hueco no se hace, y los demás sí.
+                if (!keeps(other, principal, polygons, result)) result[other.wall.wallId] = previous
+            }
         }
         incident.forEach { polygons[it.wall.wallId] = result.getValue(it.wall.wallId) }
         return true

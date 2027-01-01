@@ -456,6 +456,8 @@ object BimSceneBuilder {
                     // Una cubierta apoyada por debajo del muro no lo recrece. Un muro de altura
                     // automática que solo asoma dentro del espesor del faldón sí llega a ella.
                     val fixed = document.wall(BimWallId(wallId))?.fixedHeight != false
+                    // Un muro de altura fija que se queda por debajo (un peto) no crece hasta ella.
+                    if (fixed && support > top + 1.0) continue
                     if (support < top - 1.0 && (fixed || top > support + roofDepth + 1.0)) continue
                     val raised = ArrayList<BimPoint3>()
                     val from = edges.size
