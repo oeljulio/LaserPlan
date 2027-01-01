@@ -53,6 +53,7 @@ import com.personal.laserplan.geometry.bim.BimPad
 import com.personal.laserplan.geometry.bim.BimTieBeam
 import com.personal.laserplan.geometry.bim.BimStripFooting
 import com.personal.laserplan.geometry.bim.BimRoof
+import com.personal.laserplan.geometry.bim.BimRoofFalls
 import com.personal.laserplan.geometry.bim.BimColumn
 import com.personal.laserplan.geometry.bim.BimTiling
 import com.personal.laserplan.geometry.bim.BimCeilingFinish
