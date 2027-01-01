@@ -326,6 +326,11 @@ data class BimEditorUiState(
     val cornerSnapEnabled: Boolean = true,
     /** Aviso de la esquina en L que se va a crear. */
     val cornerHint: String? = null,
+    /** Cota por puntos; si no, se toca un elemento entero. Al abrir la herramienta, elemento. */
+    val cotaByPoints: Boolean = false,
+    /** Cotas de un elemento a falta de colocar su línea, y cómo quedarían donde está el dedo. */
+    val cotaElement: List<BimDimensionLine> = emptyList(),
+    val previewCotas: List<BimDimensionLine> = emptyList(),
     /** Ajustes de la herramienta Cota. */
     val cotaReference: BimDimensionReference = BimDimensionReference.INTERIOR,
     val cotaCenters: Boolean = false,
@@ -563,6 +568,9 @@ class BimEditorViewModel(
             cotaStart = null,
             cotaThrough = null,
             cotaPending = null,
+            cotaByPoints = false,
+            cotaElement = emptyList(),
+            previewCotas = emptyList(),
             selectedDimensionId = null,
             movingDimension = false,
             selectedTextId = null,
@@ -608,7 +616,7 @@ class BimEditorViewModel(
                 BimEditorTool.SLAB -> "Toca dentro del edificio para poner su forjado."
                 BimEditorTool.TEXT -> "Toca dónde va el texto."
                 BimEditorTool.AREA -> "Arrastra para marcar el área que quieres imprimir."
-                BimEditorTool.DIMENSION -> "Toca un elemento para acotarlo o un punto para acotar por puntos."
+                BimEditorTool.DIMENSION -> "Toca un muro, un hueco o un pilar."
                 BimEditorTool.SELECT -> "Toca un muro, un hueco o un recinto para seleccionarlo."
             }
         )

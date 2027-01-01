@@ -8,6 +8,7 @@ import com.personal.laserplan.bim.presentation.selectDimension
 import com.personal.laserplan.bim.presentation.setCotaOrientation
 import com.personal.laserplan.bim.presentation.setCotaReference
 import com.personal.laserplan.bim.presentation.finishDimension
+import com.personal.laserplan.bim.presentation.setCotaByPoints
 import com.personal.laserplan.bim.presentation.startMovingDimension
 import com.personal.laserplan.bim.presentation.toggleCotaCenters
 import com.personal.laserplan.bim.presentation.toggleDimensionLock
@@ -43,7 +44,14 @@ import com.personal.laserplan.geometry.bim.BimDimensions
 import com.personal.laserplan.geometry.bim.BimPoint2
 import kotlin.math.hypot
 
-/** Cota que se está colocando: la que sigue al dedo o la que espera su línea. */
+/** Cotas que se están colocando: las que siguen al dedo o las que esperan su línea. */
+internal fun BimEditorUiState.dimensionPreviews(): List<BimDimensionLine> = when {
+    activeTool != BimEditorTool.DIMENSION -> emptyList()
+    cotaElement.isNotEmpty() -> previewCotas.takeIf { previewPoint != null && it.isNotEmpty() } ?: cotaElement
+    else -> listOfNotNull(dimensionPreview())
+}
+
+/** Cota por puntos que se está colocando. */
 internal fun BimEditorUiState.dimensionPreview(): BimDimensionLine? =
     if (activeTool != BimEditorTool.DIMENSION) null
     else previewCota.takeIf { previewPoint != null } ?: cotaPending
@@ -90,8 +98,8 @@ internal fun DrawScope.drawDimensionLine(
 internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
     val lines = state.document.draftingItems().filterIsInstance<BimDimensionLine>()
         .filter { it.levelId == state.activeLevelId && it.id.value !in state.ownedDrafting }
-    val preview = state.dimensionPreview()
-    if (size.width <= 0 || size.height <= 0 || (lines.isEmpty() && state.cotaStart == null && preview == null)) return
+    val previews = state.dimensionPreviews()
+    if (size.width <= 0 || size.height <= 0 || (lines.isEmpty() && state.cotaStart == null && previews.isEmpty())) return
     val width = size.width.toDouble()
     val height = size.height.toDouble()
     val measurer = rememberTextMeasurer()
@@ -111,7 +119,7 @@ internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
                 measurer, style, chosen, !chosen || broken
             )
         }
-        preview?.let { drawDimensionLine(state, it, selected, measurer, style) }
+        previews.forEach { drawDimensionLine(state, it, selected, measurer, style) }
         state.cotaStart?.takeIf { state.activeTool == BimEditorTool.DIMENSION }?.let {
             drawCircle(selected, 10f, screen(it.point))
         }
@@ -122,11 +130,21 @@ internal fun BimDimensionLayer(state: BimEditorUiState, size: IntSize) {
 @Composable
 internal fun BimDimensionOptions(state: BimEditorUiState, viewModel: BimEditorViewModel) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (state.cotaStart != null || state.cotaPending != null) {
+        FilterChip(
+            selected = !state.cotaByPoints, onClick = { viewModel.setCotaByPoints(false) },
+            label = { Text("Elemento") }, modifier = Modifier.testTag("cota-element")
+        )
+        FilterChip(
+            selected = state.cotaByPoints, onClick = { viewModel.setCotaByPoints(true) },
+            label = { Text("Puntos") }, modifier = Modifier.testTag("cota-points")
+        )
+        if (state.cotaStart != null || state.cotaPending != null || state.cotaElement.isNotEmpty()) {
             FilledTonalButton(onClick = viewModel::finishDimension, modifier = Modifier.testTag("cota-done")) {
                 Text("Listo")
             }
         }
+    }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(
             "Cara int." to BimDimensionReference.INTERIOR, "Cara ext." to BimDimensionReference.EXTERIOR,
             "Eje" to BimDimensionReference.AXIS
@@ -137,23 +155,24 @@ internal fun BimDimensionOptions(state: BimEditorUiState, viewModel: BimEditorVi
                 label = { Text(label) }
             )
         }
-    }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(
-            "Alineada" to BimDimensionOrientation.ALIGNED,
-            "Horizontal" to BimDimensionOrientation.HORIZONTAL,
-            "Vertical" to BimDimensionOrientation.VERTICAL
-        ).forEach { (label, orientation) ->
+        if (state.cotaByPoints) {
+            listOf(
+                "Alineada" to BimDimensionOrientation.ALIGNED,
+                "Horizontal" to BimDimensionOrientation.HORIZONTAL,
+                "Vertical" to BimDimensionOrientation.VERTICAL
+            ).forEach { (label, orientation) ->
+                FilterChip(
+                    selected = state.cotaOrientation == orientation,
+                    onClick = { viewModel.setCotaOrientation(orientation) },
+                    label = { Text(label) }
+                )
+            }
+        } else {
             FilterChip(
-                selected = state.cotaOrientation == orientation,
-                onClick = { viewModel.setCotaOrientation(orientation) },
-                label = { Text(label) }
+                selected = state.cotaCenters, onClick = viewModel::toggleCotaCenters,
+                label = { Text("Huecos a ejes") }
             )
         }
-        FilterChip(
-            selected = state.cotaCenters, onClick = viewModel::toggleCotaCenters,
-            label = { Text("Huecos a ejes") }
-        )
     }
 }
 

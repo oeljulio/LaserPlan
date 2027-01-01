@@ -27,7 +27,8 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     if (point == null || state.storageError != null || state.migrationRequired) {
         state = state.copy(
             previewPoint = null, snapCandidate = null, previewGhost = null, previewRing = null,
-            previewNote = null, openingPreview = null, previewCota = null, previewReference = null
+            previewNote = null, openingPreview = null, previewCota = null, previewReference = null,
+            previewCotas = emptyList()
         )
         return
     }
@@ -37,6 +38,7 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     var note: String? = null
     var cota: BimDimensionLine? = null
     var reference: BimDimensionAnchor? = null
+    var chain = emptyList<BimDimensionLine>()
     try {
         when (tool) {
             BimEditorTool.OPENING -> {
@@ -127,7 +129,11 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
                     pending, pending.from.point, pending.to.point, point
                 ))
                 note = "Coloca la línea"
+            } else if (state.cotaElement.isNotEmpty()) {
+                chain = cotaLinesThrough(state.cotaElement, point)
+                note = "Suelta para fijar la línea"
             } else when (val target = cotaTarget(point, toleranceMm)) {
+                null -> note = "Apunta a un muro, hueco o pilar"
                 is BimCotaTarget.Wall -> note = "Acotar este muro"
                 is BimCotaTarget.Opening -> note = "Acotar este hueco"
                 is BimCotaTarget.Column -> note = "Acotar este pilar"
@@ -166,7 +172,7 @@ internal fun BimEditorViewModel.previewTool(point: BimPoint2?, toleranceMm: Doub
     }
     state = state.copy(
         previewPoint = at, previewGhost = ghost, previewRing = ring, previewNote = note,
-        previewCota = cota, previewReference = reference
+        previewCota = cota, previewReference = reference, previewCotas = chain
     )
 }
 

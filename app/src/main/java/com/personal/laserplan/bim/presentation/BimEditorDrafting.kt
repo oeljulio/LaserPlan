@@ -162,7 +162,7 @@ fun BimEditorViewModel.deleteDimension() {
 }
 
 internal fun BimEditorViewModel.changeCota(next: BimEditorUiState) {
-    state = next.copy(cotaStart = null, cotaThrough = null, cotaPending = null)
+    state = next.copy(cotaStart = null, cotaThrough = null, cotaPending = null, cotaElement = emptyList())
     savePreferences()
 }
 
