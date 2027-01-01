@@ -150,7 +150,7 @@ internal fun BimToolBar(
         BimToolCategory.ARCHITECTURE -> listOf(
             tool("Muro", BimEditorTool.WALL), opening("Puerta", BimOpeningType.DOOR),
             opening("Ventana", BimOpeningType.WINDOW), opening("Paso", BimOpeningType.PASSAGE),
-            tool("Objeto", BimEditorTool.OBJECT), tool("Recinto", BimEditorTool.ROOM),
+            tool("Recinto", BimEditorTool.ROOM), tool("Objeto", BimEditorTool.OBJECT),
             tool("Falso techo", BimEditorTool.CEILING), tool("Alicatado", BimEditorTool.TILING)
         )
         BimToolCategory.SLABS -> listOf(

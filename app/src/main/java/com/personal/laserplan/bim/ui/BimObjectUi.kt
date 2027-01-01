@@ -198,7 +198,7 @@ internal fun BimObjectEditor(
                 // La vista previa queda fija mientras se desplaza lo demás.
                 BimObjectPreview(draft, index, Modifier.fillMaxWidth().height(220.dp))
                 if (problem != null) Text(problem, color = MaterialTheme.colorScheme.error)
-                state.message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                if (state.message.isNotEmpty()) Text(state.message, style = MaterialTheme.typography.bodySmall)
                 Column(
                     Modifier.weight(1f).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
