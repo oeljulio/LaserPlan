@@ -26,11 +26,11 @@ la planta más baja; las vistas 3D todavía no van a láminas.
 
 ## Cotas, entrega 1 (rama `bim/cotas`, sin unir; pendiente de probar)
 
-CI `53196908187` (#720) correcta sobre `66ecb63`: pruebas, lint y APK Debug con la firma de siempre.
+CI `53199595327` (#721) correcta sobre `13c6380`: pruebas, lint y APK Debug con la firma de siempre.
 
-- Sin modos: tocar sobre un muro lo acota entero con sus huecos; tocar un hueco, su anchura y lo que hay a
+- Sin modos: tocar sobre un muro o cerca de él lo acota entero con sus huecos; tocar un hueco, su anchura y lo que hay a
   cada lado; tocar un pilar, su posición a los ejes o, sin ellos, a los muros.
-- Tocar una esquina, junto a una cara o en el vacío empieza una cota por puntos; «Listo» la termina.
+- Tocar una esquina o en el vacío empieza una cota por puntos; «Listo» la termina.
 - No se repite una cota ya puesta. Cara interior, exterior o eje, orientación y «Huecos a ejes» se siguen
   eligiendo abajo. Mismo formato de proyecto.
 - Falta: el resto de cotas (entre muros con un toque, forjado, cubierta, escalera) y acotar en alzados.
