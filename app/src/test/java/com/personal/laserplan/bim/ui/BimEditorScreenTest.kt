@@ -1,5 +1,8 @@
 package com.personal.laserplan.bim.ui
 
+import org.junit.Assert.assertTrue
+import org.robolectric.Shadows.shadowOf
+import android.os.Looper
 import androidx.compose.ui.test.hasText
 import com.personal.laserplan.geometry.bim.BimLevel
 import com.personal.laserplan.geometry.bim.BimSheetSet
@@ -583,6 +586,17 @@ class BimEditorScreenTest {
         }
     }
 
+    /** Espera un cálculo en segundo plano, entregando en el hilo principal lo que vaya llegando. */
+    private fun awaitState(condition: () -> Boolean) {
+        repeat(500) {
+            composeRule.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            Thread.sleep(10)
+        }
+        assertTrue("El cálculo en segundo plano no terminó", condition())
+    }
+
     @Test
     fun theFoundationPlanLeavesOutTheWallsThatStandAboveIt() {
         lateinit var viewModel: BimEditorViewModel
@@ -596,10 +610,10 @@ class BimEditorScreenTest {
         composeRule.onNodeWithTag("level-current").performClick()
         composeRule.onNodeWithTag("menu-foundation").performClick()
         val wall = { viewModel.state.document.walls().single().id.value }
-        composeRule.waitUntil(5_000) { wall() in viewModel.state.rangeHidden }
+        awaitState { wall() in viewModel.state.rangeHidden }
         composeRule.onNodeWithTag("level-current").performClick()
         composeRule.onNode(hasText("Nivel 0 · ", substring = true)).performClick()
-        composeRule.waitUntil(5_000) { viewModel.state.rangeHidden.isEmpty() }
+        awaitState { viewModel.state.rangeHidden.isEmpty() }
     }
 
     @Test
